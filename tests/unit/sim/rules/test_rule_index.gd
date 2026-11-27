@@ -197,6 +197,24 @@ func test_payloads_hold_only_primitives_and_round_trip_through_the_ledger() -> v
 	w.feed()
 	w.away_to(T0 + 7 * H + 10 * DAY)
 	check(w.events.size() >= 6, "a 10-day neglect raises at least 6 events, got %d" % w.events.size())
+	_check_payloads(w)
+	# The Phase 4 payloads: big_bubble (ints), off_to_nap (int), trait_revealed (String and bool).
+	var p4: World = new_game(T0 + 7 * H)
+	p4.state.name = "Bubbles"
+	p4.feed_u = 0.9
+	p4.feed(2.0)
+	p4.live_to(p4.state.sim_time_unix + 10 * H)
+	p4.move(&"fridge")
+	p4.move(&"counter")
+	for i: int in 16:
+		p4.away_to(p4.state.sim_time_unix + 12 * H)
+		p4.feed(2.0)
+	for id: StringName in [&"big_bubble", &"off_to_nap", &"trait_revealed"]:
+		check_eq(p4.of(id).size(), 1, "%s fired in the Phase 4 run" % id)
+	_check_payloads(p4)
+
+
+func _check_payloads(w: World) -> void:
 	for e: SimEvent in w.events:
 		for k: Variant in e.payload:
 			check(typeof(k) == TYPE_STRING, "%s payload key %s is a String" % [e.id, str(k)])
