@@ -20,6 +20,8 @@ RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-600}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
+# Set when tests/perf/ failed and its one retry passed (OD-39). Shown on the RUN line, never hidden.
+PERF_NOTE=""
 
 MODE=main
 STRICT="${RUN_STRICT:-0}"
@@ -61,6 +63,51 @@ keep_crash_log() {
   dest="$dest_dir/import_crash_$(date +%Y%m%d_%H%M%S)_$$.txt"
   cp "$1" "$dest"
   echo "$dest"
+}
+
+# True when every failure in the runner output OUT (N of them, from its RESULT line) is a test in
+# tests/perf/. Any other failure means no retry: the run has failed for a reason load can't explain.
+only_perf_failed() {
+  local out="$1" n="$2" all perf
+  all="$(grep -c '^FAIL ' "$out")"
+  perf="$(grep -c '^FAIL res://tests/perf/' "$out")"
+  [ "$perf" -gt 0 ] && [ "$perf" -eq "$all" ] && [ "$perf" -eq "$n" ]
+}
+
+# OD-39 (director, 2026-11-27), on the same terms as R-0's import retry: heavy load from other processes
+# can push even the fastest of 7 timed runs over budget with no code change (test-plan §7). When the only
+# failures are in tests/perf/, run tests/perf/ once more in a fresh process (where R-2 already runs it
+# first). Both runs print. A pass replaces the perf results and sets PERF_NOTE for the RUN line; a second
+# failure fails the gate. Updates SUITE_P, SUITE_F, SUITE_S. Returns 0 when the retry passed.
+retry_perf() {
+  local dir="$1" quiet="$2" limit="$3" out="$4"
+  local rout="$WORK/perf_retry_out.txt" rerr="$WORK/perf_retry_err.txt" code line pp pf ps
+  pp="$(grep -c '^PASS res://tests/perf/' "$out")"
+  pf="$(grep -c '^FAIL res://tests/perf/' "$out")"
+  ps="$(grep -c '^SKIP res://tests/perf/' "$out")"
+  echo "WARN $pf timed test(s) in tests/perf/ failed; retrying only tests/perf/ once in a fresh process (OD-39)"
+  if [ "$quiet" = 1 ]; then
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- --filter=res://tests/perf/ \
+      >"$rout" 2>"$rerr"
+    code=$?
+    cat "$rout" "$rerr"
+  else
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- --filter=res://tests/perf/ \
+      | tee "$rout"
+    code=${PIPESTATUS[0]}
+  fi
+  line="$(tail -n 1 "$rout" | tr -d '\r')"
+  if [ $code -eq 0 ] && [[ "$line" =~ $RESULT_RE ]] && [ "${BASH_REMATCH[2]}" -eq 0 ] \
+      && [ "${BASH_REMATCH[1]}" -gt 0 ]; then
+    SUITE_P=$((SUITE_P - pp + ${BASH_REMATCH[1]}))
+    SUITE_F=$((SUITE_F - pf))
+    SUITE_S=$((SUITE_S - ps + ${BASH_REMATCH[3]}))
+    PERF_NOTE="perf retried after load"
+    echo "PASS tests/perf/ on the retry ($line): perf retried after load"
+    return 0
+  fi
+  echo "FAIL tests/perf/ failed again on the retry (exit $code): $line"
+  return 1
 }
 
 # run_suite DIR IMPORT(1|0) QUIET(1|0) LIMIT [runner args...]
@@ -118,6 +165,9 @@ run_suite() {
     return 1
   fi
   SUITE_P="${BASH_REMATCH[1]}"; SUITE_F="${BASH_REMATCH[2]}"; SUITE_S="${BASH_REMATCH[3]}"
+  if [ "$SUITE_F" -gt 0 ] && [ $code -eq 1 ] && only_perf_failed "$out" "$SUITE_F"; then
+    retry_perf "$dir" "$quiet" "$limit" "$out" && code=0
+  fi
   if [ "$SUITE_F" -gt 0 ] || [ $code -ne 0 ]; then
     [ $code -eq 0 ] && echo "FAIL the runner exited 0 but reported $SUITE_F failures"
     [ "$SUITE_F" -eq 0 ] && echo "FAIL the runner exited $code but reported 0 failures"
@@ -327,5 +377,6 @@ if [ "$STRICT" = 1 ] && [ $((SUITE_S + LINT_S)) -gt 0 -o $SUITE_RC -eq 2 ]; then
 fi
 RUN_NOTE=""
 [ -n "$IMPORT_NOTE" ] && RUN_NOTE="; $IMPORT_NOTE"
+[ -n "$PERF_NOTE" ] && RUN_NOTE="$RUN_NOTE; $PERF_NOTE"
 echo "RUN: $STATUS ($GODOT_SUMMARY; lints $LINT_P passed, $LINT_F failed, $LINT_S skipped$RUN_NOTE)"
 [ "$STATUS" = PASS ]
