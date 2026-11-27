@@ -1,7 +1,6 @@
 extends SliceCase
-## Phase 4, AC-13.5, AC-13.6, AC-13.7 (the save part) and AC-13.8, through the real Session: the onboarding
-## seam that exists before T1's Phase 4 contracts (Demo, Session.adopt_starter, AdoptStarterAction).
-## The B1 start state is a stand-in until T1 names its preset (see tests/scenario/test_ac13_demo.gd).
+## Phase 4, AC-13.5 (with EC-26), AC-13.6, AC-13.7 (the save part) and AC-13.8, through the real Session:
+## Demo, Session.adopt_starter, AdoptStarterAction, and T1's B1 preset `demo_start`.
 
 const OFF_GRID_S: int = 37
 
@@ -27,10 +26,12 @@ func test_ac_13_5_the_demo_never_touches_the_clock_or_the_save() -> void:
 	h.clock.set_now(T0 + OFF_GRID_S + 2 * DAY)
 	s = h.launch()
 	check(s.is_first_run(), "still no name after the relaunch, so onboarding starts again")
+	# EC-26 (QA finding, fixed in T1's p4_contracts): an unnamed starter's days leave nothing behind.
+	check(not s.get_return_summary().show, "no return flow for a starter with no name")
+	check_eq(s.get_journal().size(), 0, "no journal lines from the unnamed days")
 	s.adopt_starter(peak, SliceHarness.STARTER_NAME)
-	# EC-26 (QA finding, 2026-11-27, sent to T1): today the 2 unnamed days leave 5 journal entries
-	# (collapsing, hungry, peaked_while_away, hungry_again, hooch_forming) and a pending hungry_again after
-	# naming, and the relaunch builds a return summary. The commit that fixes it adds those checks here.
+	check_eq(s.get_pending_events().size(), 0, "adoption starts with no pending events")
+	check_eq(s.get_journal().size(), 0, "and an empty journal")
 	var st: StarterState = h.disk_starter()
 	check_eq(st.sim_time_unix, Sim.grid(h.clock.now_unix()), "adopted at grid(now), not 2 days back")
 	check_eq(StateDeriver.derive(st, s.get_environment()).rise_phase, &"at_peak", "fresh at its peak")
@@ -89,9 +90,5 @@ func test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry() -> void:
 
 
 func _b1() -> StarterState:
-	var s: StarterState = SimFixtures.young()
-	SimFixtures.feed_ratio(s)
-	# The B1 feed adds about 0.008 maturity; StarterPresets resets it, so the tour and skip paths both start
-	# at 0.2 (game-mechanics §8.2). T1's B1 preset must do the same (AC-13.6, AC-13.7).
-	s.maturity = StarterPresets.PRESET_MATURITY
-	return s
+	# T1's B1 preset (p4_contracts): just mixed, young, at the counter.
+	return StarterPresets.make(&"demo_start", SliceHarness.T0)

@@ -2,13 +2,12 @@ extends TestCase
 ## Phase 4, AC-17.1 to AC-17.3: the P1 inspection kinds follow spec §14, and every key any inspection can
 ## return is in the catalog.
 ## - AC-17.1 `consistency` at its thresholds (h_eff 75 and 110, acid 0.66, cold dormant), and over sampled
-##   real states against an independent copy of spec §14's first-match rules.
+##   real states against an independent copy of spec §14's first-match rules (v1.1: rye `airy_pasty`).
 ## - AC-17.2 `development` at maturity 0.33, 0.50, 0.83 and vigor 0.6, 0.85, and the copy key it picks.
 ## - AC-17.3 every observation and meaning key of all 5 kinds, over states from real sim runs (every flour,
 ##   60, 100 and 125%, every place, fed then neglected to moldy), exists in en.csv with text and no digit.
 ## The spec numbers are written out here, not read from SimConstants, so a drifted constant fails.
-## Spec v1.1 (scientist, 2026-11-27, not yet in the code) changes rye-majority airy paste to `airy_pasty`. The
-## sampled comparison leaves that one case out until T1's commit, which adds it here in the same merge (OD-36).
+## Spec v1.1 (scientist, 2026-11-27): a rye-majority starter's airy paste reads `airy_pasty` (T1, p4_contracts).
 
 const EPS: float = 1e-6
 ## Spec §4 `absorb`.
@@ -84,22 +83,22 @@ func test_ac_17_1_consistency_matches_spec_14_over_real_states() -> void:
 	if not require(&"m2_sim"):
 		return
 	var compared: int = 0
-	var left_out: int = 0
+	var pasty: int = 0
 	var misses: PackedStringArray = PackedStringArray()
 	for sample: Array in _all_samples():
 		var s: StarterState = sample[0]
 		var env: EnvironmentState = sample[1]
 		var d: DerivedState = StateDeriver.derive(s, env)
 		var want: StringName = _consistency_oracle(s, d)
-		if want == &"airy_webby" and s.flour_mix.get(&"rye", 0.0) >= 0.5:
-			left_out += 1  # spec v1.1 `airy_pasty`, added with T1's commit
-			continue
+		if want == &"airy_pasty":
+			pasty += 1
 		compared += 1
 		var got: StringName = _obs(s, env, &"consistency")
 		if got != want and misses.size() < 8:
 			misses.append("%s: got %s, spec §14 gives %s" % [sample[2], got, want])
-	print("    AC-17.1: %d sampled states compared, %d rye-majority airy states left for spec v1.1" % [compared, left_out])
+	print("    AC-17.1: %d sampled states compared, %d of them rye-majority airy_pasty (spec v1.1)" % [compared, pasty])
 	check(compared > 1000, "enough states compared (%d)" % compared)
+	check(pasty > 0, "the samples include rye-majority airy paste")
 	check(misses.is_empty(), "consistency differs from spec §14:\n    " + "\n    ".join(misses))
 
 
@@ -190,7 +189,7 @@ static func _consistency_oracle(s: StarterState, d: DerivedState) -> StringName:
 	if d.state == &"dormant" and d.dormant_cause == &"cold":
 		return &"firm_cold"
 	if AIRY.has(d.rise_phase):
-		return &"airy_webby"
+		return &"airy_pasty" if float(s.flour_mix.get(&"rye", 0.0)) >= 0.5 else &"airy_webby"
 	if h_eff >= 110.0:
 		return &"loose_batter"
 	return &"thick_batter"

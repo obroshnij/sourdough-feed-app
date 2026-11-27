@@ -1,8 +1,7 @@
 extends TestCase
-## Phase 4, AC-13.2 and AC-13.3 (BT-12): the B6 demo is the real sim on a copy (architecture §5.5).
-## The B1 start state is T1's to name (TBD-T1). Until it lands, these use what StarterPresets builds before it
-## steps: the young fixture (maturity 0.2) just fed 1:1:1 with white flour, at the counter. The commit with
-## T1's preset switches the start state here.
+## Phase 4, AC-13.2, AC-13.3, AC-13.6 and AC-13.7 (BT-12): the B6 demo is the real sim on a copy
+## (architecture §5.5), from T1's B1 preset `demo_start`, and the tour and skip paths start from the same
+## at-peak state (game-mechanics §8.1, §8.2).
 
 const PHASES: Array[StringName] = [&"freshly_fed", &"developing", &"active", &"near_peak", &"at_peak"]
 
@@ -56,13 +55,25 @@ func test_ac_13_3_demo_rises_through_the_phases_in_order_and_stops_at_peak() -> 
 
 
 func _b1() -> StarterState:
-	var s: StarterState = SimFixtures.young()
-	SimFixtures.feed_ratio(s)
-	# The B1 feed adds about 0.008 maturity; StarterPresets resets it, so the tour and skip paths both start
-	# at 0.2 (game-mechanics §8.2). T1's B1 preset must do the same (AC-13.6, AC-13.7).
-	s.maturity = StarterPresets.PRESET_MATURITY
-	return s
+	# T1's B1 preset (p4_contracts): just mixed, young, at the counter.
+	return StarterPresets.make(&"demo_start", SliceHarness.T0)
 
 
 static func _text(s: StarterState) -> String:
 	return SaveCodec.payload_text({"starter": s.to_dict()})
+
+
+func test_ac_13_6_and_13_7_tour_and_skip_start_from_the_same_state() -> void:
+	if not require(&"p4_contracts"):
+		return
+	var env: EnvironmentState = EnvironmentState.at_location(&"counter")
+	var b1: StarterState = _b1()
+	check_eq(StateDeriver.derive(b1, env).rise_phase, &"freshly_fed", "B1 is just mixed")
+	check_close(b1.maturity, 0.2, 0.0, 1e-12, "B1 maturity 0.2")
+	var tour: StarterState = Demo.run_to_peak(b1, env)
+	tour.rebase_to(SliceHarness.T0)
+	var skip: StarterState = StarterPresets.make(&"new_game", SliceHarness.T0)
+	tour.id = ""
+	tour.name = ""
+	check_eq(_text(tour), _text(skip), "the demo's end state is exactly the skip path's new_game preset")
+	check_close(skip.maturity, 0.2, 0.0, 1e-12, "both at maturity 0.2")
