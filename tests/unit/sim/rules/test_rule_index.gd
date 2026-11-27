@@ -1,22 +1,39 @@
 extends RulesCase
 ## RuleIndex (the list T1's EventRules.registry() returns): the catalog's ids, tiers, cooldowns and copy
-## keys, and that rules are pure and deterministic (architecture.md §7). Owner: T4.
+## keys, the tie order, and that rules are pure and deterministic (architecture.md §7). Owner: T4.
 
-## id -> [tier, cooldown_s] (events-catalog §2 and §3, game-mechanics §7.4). One-time and per-cycle
-## limits are in the rules themselves (per starter or per cycle), so no rule uses the per-save one_time.
+## id -> [tier, cooldown_s, one_time] (events-catalog §2 to §4, game-mechanics §7.4). Per-starter and
+## per-cycle limits are in the rules themselves. Only first_acetone ("one-time per player") uses the
+## scheduler's per-save one_time flag, because the ledger is kept across starters.
 const CATALOG: Dictionary = {
-	&"mold_found": [&"attention", 0],
-	&"warning_signs": [&"attention", 0],
-	&"first_rise": [&"info", 0],
-	&"peak_now": [&"info", 0],
-	&"peaked_while_away": [&"info", 0],
-	&"hungry_again": [&"nudge", 12 * 3600],
-	&"hooch_forming": [&"info", 24 * 3600],
-	&"back_to_strength": [&"info", 24 * 3600],
+	&"mold_found": [&"attention", 0, false],
+	&"warning_signs": [&"attention", 0, false],
+	&"waking_up": [&"info", 0, false],
+	&"first_rise": [&"info", 0, false],
+	&"getting_stretchy": [&"info", 0, false],
+	&"first_acetone": [&"info", 0, true],
+	&"peak_now": [&"info", 0, false],
+	&"peaked_while_away": [&"info", 0, false],
+	&"hungry_again": [&"nudge", 12 * 3600, false],
+	&"hooch_forming": [&"info", 24 * 3600, false],
+	&"back_to_strength": [&"info", 24 * 3600, false],
+	&"fed_before_peak": [&"nudge", 72 * 3600, false],
+	&"big_bubble": [&"info", 48 * 3600, false],
 }
+## The tie order: D-048 for the slice rules, rule_index.gd for where the Phase 4 rules go.
+const ORDER: Array[StringName] = [&"mold_found", &"warning_signs", &"waking_up", &"first_rise",
+	&"getting_stretchy", &"first_acetone", &"peak_now", &"peaked_while_away", &"hungry_again",
+	&"hooch_forming", &"back_to_strength", &"fed_before_peak", &"big_bubble"]
 
-## The copy each event needs (events-catalog §1 and §3, narrative §9 for the mold sheet).
+## The copy each event needs (events-catalog §1, §3 and §4, narrative §9 for the mold sheet). Events that
+## only follow a player action (first_acetone, fed_before_peak, getting_stretchy) or only fire in the
+## foreground (big_bubble) never reach the return summary, so they have no _AWAY line.
 const KEYS: Dictionary = {
+	&"first_acetone": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"waking_up": ["TOAST", "AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"fed_before_peak": ["TITLE", "BODY", "BTN", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"getting_stretchy": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"big_bubble": ["TOAST_1", "TOAST_2", "TOAST_3", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"first_rise": ["TOAST", "AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"peak_now": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"peaked_while_away": ["AWAY_SMALL", "AWAY_NEAR", "AWAY_DOUBLE", "AWAY_BIG", "JOURNAL_TITLE", "JOURNAL_BODY"],
@@ -34,18 +51,20 @@ const MOLD_SHEET_KEYS: Array[String] = ["MOLD_SHEET_TITLE", "MOLD_SHEET_BODY", "
 func test_ids_tiers_and_cooldowns_match_the_catalog() -> void:
 	var rules: Array[EventRule] = RuleIndex.all()
 	var seen: Dictionary = {}
+	var order: Array[StringName] = []
 	for r: EventRule in rules:
 		check(CATALOG.has(r.id), "%s is a catalog id" % r.id)
 		check(not seen.has(r.id), "%s is listed once" % r.id)
 		seen[r.id] = true
+		order.append(r.id)
 		if CATALOG.has(r.id):
 			var row: Array = CATALOG[r.id]
 			check_eq(r.tier, row[0], "%s tier" % r.id)
 			check_eq(r.cooldown_s, row[1], "%s cooldown" % r.id)
-		check(not r.one_time, "%s doesn't use the per-save one_time flag" % r.id)
+			check_eq(r.one_time, row[2], "%s per-save one_time flag" % r.id)
 		check(SimConstants.TIERS.has(r.tier), "%s tier is canonical" % r.id)
-	check_eq(seen.size(), CATALOG.size(), "all 8 slice rules are listed (D-017)")
-	check_eq(rules[0].id, &"mold_found", "attention first: the order is the tie-break")
+	check_eq(seen.size(), CATALOG.size(), "every rule is listed")
+	check_eq(order, ORDER, "the tie order (attention first)")
 	check(RuleIndex.all()[0] != rules[0], "each call returns fresh instances")
 
 
@@ -104,6 +123,33 @@ func test_rules_are_pure_and_deterministic() -> void:
 		check_eq(_snapshot(ctx), before, "evaluating changes nothing at %s" % hours(t))
 		# Admit what fired, as the engine would, so the next context sees the same ledger as the probe.
 		EventRules.process(ctx, w.rules)
+
+
+func test_action_rules_are_pure_and_deterministic() -> void:
+	if not require(&"m5_catchup"):
+		return
+	# Every action context of a real run evaluated twice before admission: same events, nothing changed.
+	var fired: Dictionary = {}
+	var w: World = new_game(T0 + 7 * H)
+	w.before_admit = func(ctx: EventContext) -> void:
+		var before: String = _snapshot(ctx)
+		var first: Array = _evaluate_all(ctx)
+		check_eq(_evaluate_all(ctx), first, "same action context, same events at %s" % hours(ctx.now_unix))
+		check_eq(_snapshot(ctx), before, "evaluating an action changes nothing at %s" % hours(ctx.now_unix))
+		for r: EventRule in RuleIndex.all():
+			if r.evaluate(ctx) != null:
+				fired[r.id] = true
+	w.feed()
+	for i: int in 3:
+		w.away_to(w.state.sim_time_unix + 3 * H)
+		w.feed()
+	w.away_to(w.state.sim_time_unix + 30 * H)
+	w.smell()
+	for i: int in 16:
+		w.feed(2.0)
+		w.away_to(w.state.sim_time_unix + 12 * H)
+	for id: StringName in [&"fed_before_peak", &"first_acetone", &"getting_stretchy"]:
+		check(fired.has(id), "%s fired on an action in this run" % id)
 
 
 func test_payloads_hold_only_primitives_and_round_trip_through_the_ledger() -> void:
