@@ -13,7 +13,7 @@ const CATALOG: Dictionary = {
 	&"getting_stretchy": [&"info", 0, false, false, true],
 	&"trait_revealed": [&"info", 0, false, true, false],
 	&"first_acetone": [&"info", 0, true, false, true],
-	&"peak_now": [&"info", 0, false, true, true],
+	&"peak_now": [&"info", 0, false, true, false],
 	&"peaked_while_away": [&"info", 0, false, true, true],
 	&"hungry_again": [&"nudge", 12 * 3600, false, true, true],
 	&"hooch_forming": [&"info", 24 * 3600, false, true, true],
@@ -114,7 +114,7 @@ func test_step_registry_leaves_out_only_rules_that_cannot_fire_on_a_step() -> vo
 			if row[4]:
 				want_back.append(id)
 	check_eq(front, want_front, "foreground steps: every rule but the action-only ones, in order")
-	check_eq(back, want_back, "background steps: also without big_bubble and trait_revealed")
+	check_eq(back, want_back, "background steps: also without peak_now, big_bubble and trait_revealed")
 
 
 func test_rules_are_pure_and_deterministic() -> void:
