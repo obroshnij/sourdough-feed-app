@@ -9,14 +9,14 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | Step | Owner | Status |
 |---|---|---|
 | Contracts: P1 sim content (4 flours, hydration 60/100/125, `window_sill`, `proofing_box`, traits, `consistency` and `development`), empty jar state and discard at "Discard", onboarding demo seam, journal merge of quick place moves (OD-22), `Notifier` wrapper, haptics hook | `t1-sim-core` | in progress |
-| iOS device build script (signing from a gitignored local file), first run on the iPhone | `t1-toolchain` | in progress |
+| iOS device build script (signing from a gitignored local file), first run on the iPhone | `t1-toolchain` | done (8432052). First device run 2026-11-27 on the iPhone 13 Pro (iOS 26.6): Metal 4.0, Forward Mobile, Apple A15 GPU; 0 script errors, 0 shader errors, 1 engine error (`mouse_get_position()` from inside Godot, harmless, to find and silence: T2/T3); engine start to `main.tscn` loaded 4.7 s on the phone clock with `--verbose` |
 | The 8 remaining events: `first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `big_bubble`, `getting_stretchy`, `trait_revealed` | `t4-events` | in progress |
 | Phase 4 acceptance criteria and the iPhone play checklist | `qa-engineer` | in progress |
 | Audio direction and the sound set (synthesized, CC0 only where needed) | `sound-designer` | in progress |
 | A computable rule for an ambiguous smell (for "Try inspecting the surface") | `sourdough-scientist` | in progress |
 | UX pass: onboarding screens, compact feed sheet, forecast hint length and duration, inspect "What it means", empty-jar screen | `ux-designer` | in progress |
 | Set dressing and light for `window_sill` and `proofing_box`, the flour looks | `art-director` | in progress |
-| Places, flour looks, VFX, transitions, audio playback, battery (idle frame cap, low-processor mode) | `t2-view` | after contracts |
+| Places, flour looks, VFX, transitions, audio playback, battery (idle frame cap, low-processor mode). Also: the place-change lift and its 5 conditions (architecture §8.1 "Places"); commit the 31 `assets/audio/*.import` files (QOA, no normalize, loop on the 2 Ogg); the idle cap from every interaction, not only the camera (QA OD-27); silence the startup `mouse_get_position()` engine error seen on the iPhone; route `orbit_camera.gd`'s direct `vibrate_handheld` through T1's haptics hook so it obeys the Vibration setting (QA OD-30); play `docs/audio-direction.md` §5 and §6 | `t2-view` | after contracts |
 | Onboarding B1 to B8 with skip, P1 UI, empty-jar screen, compact feed sheet, inspect "What it means". Also wire spec v1.1 copy (D-060): the smell card picks `SMELL_FAINT_*` or `SMELL_FAINT_MILD_*` by `faint_cause`; "Try inspecting the surface" for `faint` only; the Inspect button for `faint` and `musty`; the rye surface keys (`INSPECT_SURFACE_RISING_RYE_OBS`, `_AT_PEAK_RYE_OBS`, `_SUNKEN_RYE_OBS`) and `_RYE_` consistency keys for `airy_pasty`; `INSPECT_ANY_DORMANT_RISEN_MEAN` | `t3-ui` | after contracts |
 | Exit: Phase 4 acceptance rows green under `--strict` on a fresh clone, the build runs on the user's iPhone, and the user plays it | director | |
 
