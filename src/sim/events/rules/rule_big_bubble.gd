@@ -22,6 +22,7 @@ func _init() -> void:
 	id = &"big_bubble"
 	tier = &"info"
 	cooldown_s = COOLDOWN_S
+	background = false
 
 
 func evaluate(ctx: EventContext) -> SimEvent:

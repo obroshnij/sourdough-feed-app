@@ -2,38 +2,46 @@ extends RulesCase
 ## RuleIndex (the list T1's EventRules.registry() returns): the catalog's ids, tiers, cooldowns and copy
 ## keys, the tie order, and that rules are pure and deterministic (architecture.md §7). Owner: T4.
 
-## id -> [tier, cooldown_s, one_time] (events-catalog §2 to §4, game-mechanics §7.4). Per-starter and
-## per-cycle limits are in the rules themselves. Only first_acetone ("one-time per player") uses the
-## scheduler's per-save one_time flag, because the ledger is kept across starters.
+## id -> [tier, cooldown_s, one_time, on_steps, background] (events-catalog §2 to §4, game-mechanics §7.4,
+## D-061). Per-starter and per-cycle limits are in the rules themselves. Only first_acetone ("one-time per
+## player", OD-35) uses the scheduler's per-save one_time flag, because the ledger is kept across starters.
 const CATALOG: Dictionary = {
-	&"mold_found": [&"attention", 0, false],
-	&"warning_signs": [&"attention", 0, false],
-	&"waking_up": [&"info", 0, false],
-	&"first_rise": [&"info", 0, false],
-	&"getting_stretchy": [&"info", 0, false],
-	&"first_acetone": [&"info", 0, true],
-	&"peak_now": [&"info", 0, false],
-	&"peaked_while_away": [&"info", 0, false],
-	&"hungry_again": [&"nudge", 12 * 3600, false],
-	&"hooch_forming": [&"info", 24 * 3600, false],
-	&"back_to_strength": [&"info", 24 * 3600, false],
-	&"fed_before_peak": [&"nudge", 72 * 3600, false],
-	&"big_bubble": [&"info", 48 * 3600, false],
+	&"mold_found": [&"attention", 0, false, true, true],
+	&"warning_signs": [&"attention", 0, false, true, true],
+	&"waking_up": [&"info", 0, false, true, true],
+	&"first_rise": [&"info", 0, false, true, true],
+	&"getting_stretchy": [&"info", 0, false, false, true],
+	&"trait_revealed": [&"info", 0, false, true, false],
+	&"first_acetone": [&"info", 0, true, false, true],
+	&"peak_now": [&"info", 0, false, true, true],
+	&"peaked_while_away": [&"info", 0, false, true, true],
+	&"hungry_again": [&"nudge", 12 * 3600, false, true, true],
+	&"hooch_forming": [&"info", 24 * 3600, false, true, true],
+	&"back_to_strength": [&"info", 24 * 3600, false, true, true],
+	&"warm_and_quick": [&"info", 72 * 3600, false, true, true],
+	&"off_to_nap": [&"info", 24 * 3600, false, false, true],
+	&"fed_before_peak": [&"nudge", 72 * 3600, false, false, true],
+	&"big_bubble": [&"info", 48 * 3600, false, true, false],
 }
-## The tie order: D-048 for the slice rules, rule_index.gd for where the Phase 4 rules go.
+## The tie order: D-048 for the slice rules, D-061 and rule_index.gd for where the Phase 4 rules go.
 const ORDER: Array[StringName] = [&"mold_found", &"warning_signs", &"waking_up", &"first_rise",
-	&"getting_stretchy", &"first_acetone", &"peak_now", &"peaked_while_away", &"hungry_again",
-	&"hooch_forming", &"back_to_strength", &"fed_before_peak", &"big_bubble"]
+	&"getting_stretchy", &"trait_revealed", &"first_acetone", &"peak_now", &"peaked_while_away",
+	&"hungry_again", &"hooch_forming", &"back_to_strength", &"warm_and_quick", &"off_to_nap",
+	&"fed_before_peak", &"big_bubble"]
 
 ## The copy each event needs (events-catalog §1, §3 and §4, narrative §9 for the mold sheet). Events that
-## only follow a player action (first_acetone, fed_before_peak, getting_stretchy) or only fire in the
-## foreground (big_bubble) never reach the return summary, so they have no _AWAY line.
+## only follow a player action (first_acetone, fed_before_peak, getting_stretchy, off_to_nap) or only fire
+## in the foreground (big_bubble, trait_revealed) never reach the return summary, so they have no _AWAY line.
+## trait_revealed's keys are by trait (TRAIT_KEYS below), not by its id.
 const KEYS: Dictionary = {
 	&"first_acetone": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"waking_up": ["TOAST", "AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"fed_before_peak": ["TITLE", "BODY", "BTN", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"getting_stretchy": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"big_bubble": ["TOAST_1", "TOAST_2", "TOAST_3", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"warm_and_quick": ["TOAST", "AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
+	&"off_to_nap": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY", "PATIENT", "ENERGETIC", "SENSITIVE", "RESILIENT"],
+	&"trait_drift": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"first_rise": ["TOAST", "AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"peak_now": ["TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"peaked_while_away": ["AWAY_SMALL", "AWAY_NEAR", "AWAY_DOUBLE", "AWAY_BIG", "JOURNAL_TITLE", "JOURNAL_BODY"],
@@ -62,6 +70,8 @@ func test_ids_tiers_and_cooldowns_match_the_catalog() -> void:
 			check_eq(r.tier, row[0], "%s tier" % r.id)
 			check_eq(r.cooldown_s, row[1], "%s cooldown" % r.id)
 			check_eq(r.one_time, row[2], "%s per-save one_time flag" % r.id)
+			check_eq(r.on_steps, row[3], "%s on_steps (D-061)" % r.id)
+			check_eq(r.background, row[4], "%s background (D-061)" % r.id)
 		check(SimConstants.TIERS.has(r.tier), "%s tier is canonical" % r.id)
 	check_eq(seen.size(), CATALOG.size(), "every rule is listed")
 	check_eq(order, ORDER, "the tie order (attention first)")
@@ -80,6 +90,31 @@ func test_every_copy_key_exists() -> void:
 			check(keys.has(key), "%s is in en.csv" % key)
 	for key: String in MOLD_SHEET_KEYS:
 		check(keys.has(key), "%s is in en.csv" % key)
+	# trait_revealed: the reveal toast and journal page per trait (narrative §7.3).
+	for t: StringName in Traits.IDS:
+		for part: String in ["REVEAL_TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"]:
+			var key: String = "TRAIT_%s_%s" % [String(t).to_upper(), part]
+			check(keys.has(key), "%s is in en.csv" % key)
+
+
+func test_step_registry_leaves_out_only_rules_that_cannot_fire_on_a_step() -> void:
+	# D-061: catch-up's step loop skips action-only rules, and in the background the foreground-only ones.
+	var back: Array[StringName] = []
+	for r: EventRule in EventRules.step_registry(false):
+		back.append(r.id)
+	var front: Array[StringName] = []
+	for r: EventRule in EventRules.step_registry(true):
+		front.append(r.id)
+	var want_back: Array[StringName] = []
+	var want_front: Array[StringName] = []
+	for id: StringName in ORDER:
+		var row: Array = CATALOG[id]
+		if row[3]:
+			want_front.append(id)
+			if row[4]:
+				want_back.append(id)
+	check_eq(front, want_front, "foreground steps: every rule but the action-only ones, in order")
+	check_eq(back, want_back, "background steps: also without big_bubble and trait_revealed")
 
 
 func test_rules_are_pure_and_deterministic() -> void:
@@ -145,10 +180,13 @@ func test_action_rules_are_pure_and_deterministic() -> void:
 		w.feed()
 	w.away_to(w.state.sim_time_unix + 30 * H)
 	w.smell()
+	w.move(&"fridge")
+	w.move(&"counter")
 	for i: int in 16:
 		w.feed(2.0)
 		w.away_to(w.state.sim_time_unix + 12 * H)
-	for id: StringName in [&"fed_before_peak", &"first_acetone", &"getting_stretchy"]:
+	for id: StringName in [&"fed_before_peak", &"first_acetone", &"off_to_nap", &"getting_stretchy",
+			&"trait_revealed"]:
 		check(fired.has(id), "%s fired on an action in this run" % id)
 
 

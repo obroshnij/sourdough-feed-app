@@ -59,13 +59,14 @@ class World:
 				env = move.env.copy()
 				env.changed_unix = state.sim_time_unix
 		var derived: DerivedState = StateDeriver.derive(state, env)
-		history.record_action(action, before, derived_before, env_before)
+		history.record_action(action, before, derived_before, env_before, state, utc_offset_s)
 		var ctx := EventContext.new()
 		ctx.prev_state = before
 		ctx.prev_derived = derived_before
 		ctx.state = state
 		ctx.derived = derived
 		ctx.env = env
+		ctx.prev_env = env_before
 		ctx.history = history
 		ctx.ledger = ledger
 		ctx.now_unix = state.sim_time_unix
@@ -91,14 +92,17 @@ class World:
 	func smell(foreground: bool = true) -> Array[SimEvent]:
 		return act(SmellAction.new(), foreground)
 
-	## Discard and restart, as GameSession._discard_starter does: a new starter from `preset`, born now,
-	## on the counter. The ledger is kept; the history's per-starter fields reset.
+	## Discard and restart, as GameSession._new_starter_from does: a new starter from `preset`, born now,
+	## on the counter. The ledger is kept; the history's per-starter fields reset. M.'s spare (first_restart)
+	## comes out of the fridge cold, so it counts as a fridge wake (mechanics §8.2).
 	func new_starter(preset: StringName) -> void:
 		var t: int = state.sim_time_unix
 		state = StarterPresets.make(preset, t)
 		state.id = "t4_%s_%d" % [preset, t]
 		env = StarterPresets.environment_for(preset, t)
 		history.reset_for_new_starter()
+		if preset == &"first_restart":
+			history.fridge_left_unix = Sim.grid(state.born_unix)
 
 	## The player acknowledges every waiting event (closes the sheet or card).
 	func ack_all() -> void:

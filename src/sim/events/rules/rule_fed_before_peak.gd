@@ -21,6 +21,7 @@ func _init() -> void:
 	id = &"fed_before_peak"
 	tier = &"nudge"
 	cooldown_s = COOLDOWN_S
+	on_steps = false
 
 
 func evaluate(ctx: EventContext) -> SimEvent:

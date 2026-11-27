@@ -15,6 +15,7 @@ const STEADY_STAGE: int = 1
 func _init() -> void:
 	id = &"getting_stretchy"
 	tier = &"info"
+	on_steps = false
 
 
 func evaluate(ctx: EventContext) -> SimEvent:

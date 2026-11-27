@@ -16,6 +16,7 @@ func _init() -> void:
 	id = &"first_acetone"
 	tier = &"info"
 	one_time = true
+	on_steps = false
 
 
 func evaluate(ctx: EventContext) -> SimEvent:

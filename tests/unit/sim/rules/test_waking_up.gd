@@ -111,6 +111,33 @@ func test_first_rise_yields_when_the_first_rise_is_a_wake() -> void:
 	check_eq(w.of(&"first_rise").size(), 0, "and never fires later for this starter")
 
 
+func test_the_first_restart_starter_wakes_up_instead_of_a_first_rise() -> void:
+	if not require(&"p4_contracts"):
+		return
+	# Mechanics §8.2: M.'s spare comes out of the fridge cold, so its first rise is a wake. T1 marks it as a
+	# fridge wake when the starter starts (GameSession._new_starter_from; World.new_starter mirrors it).
+	var w: World = new_game(T0 + 7 * H)
+	w.feed()
+	w.away_to(T0 + 20 * H)
+	check_eq(w.of(&"first_rise").size(), 1, "the first starter had its first rise")
+	w.new_starter(&"first_restart")
+	check_eq(w.derived().dormant_cause, &"cold", "M.'s spare is cold-dormant on the counter")
+	check_eq(w.history.fridge_left_unix, Sim.grid(w.state.born_unix), "a fridge wake at its start")
+	w.feed()
+	var cross: int = first_time(w, w.state.sim_time_unix + 24 * H, _crosses_noticeable())
+	check(cross > 0, "its first feed rises past 1.25 (%s)" % hours(cross))
+	w.away_to(cross - SimConstants.GRID_S)
+	check_eq(w.of(ID).size(), 0, "nothing one step before")
+	w.away_to(cross)
+	check_eq(w.times(ID), [cross], "the wake fires on the crossing step")
+	for i: int in 3:
+		w.away_to(w.state.sim_time_unix + 12 * H)
+		w.feed()
+	w.away_to(w.state.sim_time_unix + 12 * H)
+	check_eq(w.of(&"first_rise").size(), 1, "no first_rise for M.'s spare: one toast for its first rise")
+	check_eq(w.of(ID).size(), 1, "and one wake")
+
+
 func test_same_in_live_play_and_catch_up() -> void:
 	if not require(&"m5_catchup"):
 		return
