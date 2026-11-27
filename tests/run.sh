@@ -93,8 +93,9 @@ retry_perf() {
     cat "$rout" "$rerr"
   else
     godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- --filter=res://tests/perf/ \
-      | tee "$rout"
+      2>"$rerr" | tee "$rout"
     code=${PIPESTATUS[0]}
+    cat "$rerr" >&2
   fi
   line="$(tail -n 1 "$rout" | tr -d '\r')"
   if [ $code -eq 0 ] && [[ "$line" =~ $RESULT_RE ]] && [ "${BASH_REMATCH[2]}" -eq 0 ] \
@@ -117,6 +118,7 @@ run_suite() {
   local dir="$1" do_import="$2" quiet="$3" limit="$4"; shift 4
   local out="$WORK/suite_out.txt" err="$WORK/suite_err.txt" code line
   SUITE_P=0; SUITE_F=0; SUITE_S=0
+  rm -f "$out" "$err" "$WORK/perf_retry_out.txt" "$WORK/perf_retry_err.txt"
   if [ ! -f "$dir/project.godot" ]; then
     echo "SKIP godot: no project.godot in $dir (it arrives with T1's contracts commit)"
     return 2
@@ -152,8 +154,10 @@ run_suite() {
     code=$?
     cat "$out" "$err"
   else
-    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- "$@" | tee "$out"
+    # stderr goes to a file (and is printed after the run) so the leak guard below can read it.
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- "$@" 2>"$err" | tee "$out"
     code=${PIPESTATUS[0]}
+    cat "$err" >&2
   fi
   line="$(tail -n 1 "$out" | tr -d '\r')"
   if [ $code -eq 142 ]; then
@@ -176,6 +180,19 @@ run_suite() {
   if [ "$SUITE_P" -eq 0 ]; then
     echo "FAIL no test passed: an empty run is a failure"
     return 1
+  fi
+  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr. Under --strict any
+  # "leaked at exit" or "still in use at exit" line fails the run, so a new leak shows in the commit that
+  # adds it. Without --strict it is a WARN.
+  local leaks
+  leaks="$(cat "$out" "$err" "$WORK/perf_retry_out.txt" "$WORK/perf_retry_err.txt" 2>/dev/null \
+    | grep -E 'leaked at exit|still in use at exit' | head -n 3 | tr '\n' ' ')"
+  if [ -n "$leaks" ]; then
+    if [ "${CASE_STRICT:-$STRICT}" = 1 ]; then
+      echo "FAIL leaked at exit under --strict (D-063): $leaks"
+      return 1
+    fi
+    echo "WARN leaked at exit (this fails --strict, D-063): $leaks"
   fi
   return 0
 }
@@ -290,6 +307,7 @@ selftest_case() {
   limit=60; [ -f "$case_dir/timeout" ] && limit="$(tr -d ' \n' <"$case_dir/timeout")"
   (
     [ -f "$case_dir/env" ] && { set -a; . "$case_dir/env"; set +a; }
+    CASE_STRICT="${RUN_STRICT:-0}"
     args=()
     if [ -f "$case_dir/args" ]; then
       while IFS= read -r a || [ -n "$a" ]; do [ -n "$a" ] && args+=("$a"); done <"$case_dir/args"
