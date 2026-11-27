@@ -36,9 +36,19 @@ func test_ac_06_1_each_place_applies_with_its_fixed_climate() -> void:
 		check_eq(env.temperature_c, PLACES[place].x, "%s: temperature" % place)
 		check_eq(env.humidity_pct, PLACES[place].y, "%s: humidity is the place's, not the caller's" % place)
 		check_eq(env.changed_unix, h.session.get_starter().sim_time_unix, "%s: changed at the grid point" % place)
-		check(r.journal_entry != null and r.journal_entry.kind == &"environment", "%s: journaled" % place)
-		check_eq(r.journal_entry.text_key if r.journal_entry != null else &"",
-			StringName("JOURNAL_LOG_MOVE_%s" % String(place).to_upper()), "%s: journal line" % place)
+		if place == &"fridge":
+			# Phase 4 (T4's off_to_nap, game-copy §11): the first fridge move in 24 h is told by the event's own
+			# journal entry, and Session drops the move line.
+			var napped: bool = false
+			for e: SimEvent in r.events:
+				napped = napped or e.id == &"off_to_nap"
+			check(napped, "fridge: the move fires off_to_nap")
+			check(r.journal_entry == null, "fridge: no separate move line")
+			check_eq(_event_entries(h, "off_to_nap"), 1, "fridge: journaled as the off_to_nap entry")
+		else:
+			check(r.journal_entry != null and r.journal_entry.kind == &"environment", "%s: journaled" % place)
+			check_eq(r.journal_entry.text_key if r.journal_entry != null else &"",
+				StringName("JOURNAL_LOG_MOVE_%s" % String(place).to_upper()), "%s: journal line" % place)
 		check_eq(h.count(&"state_changed"), 1, "%s: one state_changed" % place)
 		var saved_env: Variant = h.disk_payload().get("environment", {})
 		check(typeof(saved_env) == TYPE_DICTIONARY and (saved_env as Dictionary).get("location") == String(place),
@@ -192,4 +202,16 @@ func test_ac_06_5_flipping_places_is_one_segment_per_stay() -> void:
 			Sim.step(reference, env)
 	check_eq(spread.session.get_starter().to_dict(), reference.to_dict(),
 		"12 stays of 10 min equal the pure sim with one segment per stay")
-	check_eq(spread.journal_of(&"environment").size(), places.size(), "one journal line per move")
+	# Phase 4: the first fridge move in 24 h is told by off_to_nap's entry instead of a move line (game-copy §11).
+	check_eq(spread.journal_of(&"environment").size() + _event_entries(spread, "off_to_nap"), places.size(),
+		"one journal line per move (move lines plus the off_to_nap entry)")
+	check_eq(_event_entries(spread, "off_to_nap"), 1, "off_to_nap once in 2 h (24 h cooldown)")
+
+
+## Journal entries told by event `event_id` (kind &"event").
+static func _event_entries(h: SliceHarness, event_id: String) -> int:
+	var n: int = 0
+	for e: JournalEntry in h.journal_of(&"event"):
+		if String(e.data.get("event_id", "")) == event_id:
+			n += 1
+	return n
