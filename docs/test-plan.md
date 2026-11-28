@@ -995,7 +995,7 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 
 ### 3A.15 Traceability (Phase 4)
 
-Final round (D-069, D-070) closed on `phase-4-polish` fa57d0c (every track's final round except T2's, below) plus QA's final-round tests. **covered** = a test in `tests/run.sh --strict` asserts the Then (for a capture row, the named probe rows passed; for a review row, the review is done); **part** = some of it is asserted and the rest is named with its owner; **manual** = it needs the iPhone; **waived** = dropped or deferred in writing, with its decision; **open** = nothing asserts it yet.
+Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's final round: T1 and T4 559d38c, T2 1134876, T3 375df6e) plus QA's final-round tests. **covered** = a test in `tests/run.sh --strict` asserts the Then (for a capture row, the named probe rows passed; for a review row, the review is done); **part** = some of it is asserted and the rest is named with its owner; **manual** = it needs the iPhone; **waived** = dropped or deferred in writing, with its decision; **open** = nothing asserts it yet.
 
 | Group | Rows | covered | part | manual | waived | open |
 |---|---|---|---|---|---|---|
@@ -1003,18 +1003,18 @@ Final round (D-069, D-070) closed on `phase-4-polish` fa57d0c (every track's fin
 | AC-14 Flours and hydration | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-15 Places | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-16 Traits and renaming | 6 | 6 | 0 | 0 | 0 | 0 |
-| AC-17 Inspection | 9 | 8 | 1 | 0 | 0 | 0 |
+| AC-17 Inspection | 9 | 9 | 0 | 0 | 0 | 0 |
 | AC-18 Empty jar | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-19 Events | 13 | 13 | 0 | 0 | 0 | 0 |
 | AC-20 Notification | 11 | 10 | 0 | 1 | 0 | 0 |
 | AC-21 Haptics | 6 | 5 | 0 | 1 | 0 | 0 |
-| AC-22 Audio | 12 | 7 | 2 | 1 | 0 | 2 |
-| AC-23 Battery | 5 | 3 | 1 | 1 | 0 | 0 |
+| AC-22 Audio | 12 | 11 | 0 | 1 | 0 | 0 |
+| AC-23 Battery | 5 | 4 | 0 | 1 | 0 | 0 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 | 0 | 0 |
 | AC-26 Saves | 2 | 2 | 0 | 0 | 0 | 0 |
 | AC-27 Richer journal | 6 | 6 | 0 | 0 | 0 | 0 |
-| **Total** | **116** | **104** | **4** | **5** | **1** | **2** |
+| **Total** | **116** | **110** | **0** | **5** | **1** | **0** |
 
 At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open.
 
@@ -1051,7 +1051,7 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 16.6 | covered | `t3/p4::test_journal_card_rename_and_merge` |
 | 17.1 to 17.3 | covered | `property/p1_inspection` |
 | 17.4 | covered | `t1/phase4_sim::test_surface_from_the_watch_stage_is_a_warning` |
-| 17.5 | part | The camera presets exist (`t2/orbit_camera::test_focus_presets_and_release`). The spoon strand and the development orbit aren't asserted. T2 |
+| 17.5 | covered | `t2/p4_final_rows::test_ac_17_5_*` (the mouth from 50° in 500 ms and a spoon strand, the handle clearing the rim at every height, the 40° orbit over 3 s at 1.2 × home, reduce motion's 200 ms cut and still 3/4 view); the chip-to-move link, every inspect kind's `camera_target` through Session to a real close-up pose (`int/ac17_5_inspect_targets`); T2's Mac windowed captures (not committed) |
 | 17.6, 17.7 | covered | `t3/p4::test_inspect_five_chips_and_what_it_means` |
 | 17.8 | covered | `t1/phase4_sim::test_rye_cracks_show_exactly_when_the_text_says_so` |
 | 17.9 | covered | `int/ac17_dormant_risen` through Session: 1.898x at 2 h and 1.454x at 12 h in the fridge (feed_u 0.5; 1.876 to 1.920 and 1.449 to 1.457 over the draws, all within the spec's 1.90 and 1.45 ± 0.05; QA's `sim.py` run gives the same to 3 decimals). Hourly inspections: 17 h still risen with the shared meaning and rise-phase keys, never `bubbles` `none`, then the `dormant` keys under 1.1. Keys exist: `t1/phase4_session::test_v11_readouts_use_catalog_keys` |
@@ -1076,18 +1076,18 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
 | 21.6 | manual | MAN-D4 |
 | 22.1 to 22.3 | covered | `lint audio` |
-| 22.4 | part | Sound off is saved (`t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip`). Master muted while haptics still fire isn't asserted. T2 |
+| 22.4 | covered | `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip` |
 | 22.5 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db`, `t3/p4` (saved on release, previews) |
 | 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
-| 22.7 | **open** | The voice limit (2 Room, 6 Sfx, 2 Ui, at most 2 pops, oldest stops). T2; headless, it must check the pool bookkeeping, since playback is skipped (OD-44) |
-| 22.8 | **open** | Pops only for drawn pops, and none under a sheet, the feed, the smell moment or the time-lapse. T2 |
-| 22.9 | part | `event_presented` is sent when a card shows (`t3/p4`). The chime waiting for it isn't asserted. T2 |
+| 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44) |
+| 22.8 | covered | `t2/p4_final_rows::test_ac_22_8_a_pop_sounds_only_for_a_pop_the_view_draws`, `::test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_lapse` |
+| 22.9 | covered | `t2/p4_final_rows::test_ac_22_9_no_chime_until_the_event_is_presented` (a 3-day resume with 2 events), `t3/p4` (`event_presented` when a card shows) |
 | 22.10 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_*` |
 | 22.11 | manual | MAN-D5's loudest-overlap listening item on the iPhone (D-069) |
 | 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5 |
 | 23.1 | covered | `int/ac23_idle_cap` |
 | 23.2 | covered | T2's `World.is_busy()` report (`t2/places`), `t3/p4::test_ui_tweens_report_busy_to_the_frame_cap` |
-| 23.3 | part | Low-processor mode off (`lint/p4_settings`). UI half (T3): a full sheet sends a zero-height jar region (`t3/rows::test_23_3_full_sheet_covers_the_jar`). `World` hidden while it's covered (3D draw calls 0) isn't built or asserted: `world.gd` only passes the region to the camera rig. T2 |
+| 23.3 | covered | Low-processor mode off (`lint/p4_settings`). UI half: a full sheet sends a zero-height jar region (`t3/rows::test_23_3_full_sheet_covers_the_jar`). View half: `t2/p4_final_rows::test_ac_23_3_world_hidden_under_an_opaque_sheet_and_back_within_a_frame`; T2's Mac windowed run counted 0 draw calls covered and 7 shown (Mac estimate) |
 | 23.4 | covered | `lint/p4_settings`, `t1/project_settings` |
 | 23.5 | manual | MAN-D7 |
 | 24.1, 24.3 | covered | `t3/p4::test_compact_feed_sheet_everything_unlocked` |
@@ -1118,9 +1118,7 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | AC-11.4 | waived | D-069: no save version change in Phase 4 |
 | BT-12 | covered | AC-13.2 to AC-13.6 |
 
-**Not closed on `phase-4-polish` fa57d0c**, by owner:
-- **T2:** 17.5's spoon and orbit, 22.4's Master mute, 22.7's voice limit (open), 22.8's pops (open), 22.9's chime wait, 23.3's hidden `World`. T2's final round (`tests/unit/view/test_p4_final_rows.gd`, branch commit 1134876) covers all six; it is not merged yet. QA's trial merge is in the Phase 4 exit report.
-- **The user, on the iPhone:** MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the plugin), 21.6, 22.11, 23.5 and AC-02.1's feel.
+**Not closed at the Phase 4 exit:** no auto row. What remains is the user's, on the iPhone: MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the notification plugin, D-057), 21.6, 22.11, 23.5 and AC-02.1's feel.
 
 ---
 
