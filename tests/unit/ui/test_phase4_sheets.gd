@@ -126,6 +126,153 @@ func test_ui_tweens_report_busy_to_the_frame_cap() -> void:
 	check(ui.card.is_animating() and ui.is_animating(), "a card's fade counts too")
 
 
+static func _readout(check_id: StringName, cause: StringName, primary: StringName, value: float) -> SmellReadout:
+	var r := SmellReadout.new()
+	r.check = check_id
+	r.faint_cause = cause
+	r.primary = primary
+	if primary != &"":
+		r.intensities[primary] = value
+	return r
+
+
+## D-060, spec v1.1 §13.1: faint picks the cold or mild set and offers the line and the button; musty gets
+## the button only, never "Hard to say"; a clear smell gets neither.
+func test_smell_check_drives_the_card() -> void:
+	var cold: SmellCardText = SmellCardText.build(_readout(&"faint", &"cold", &"wet_flour", 0.2), false, 0, 1)
+	check(str(cold.body_key).begins_with("SMELL_FAINT_") and not str(cold.body_key).contains("MILD"), "cold: the cold lines")
+	check_eq(cold.meaning_key, &"SMELL_FAINT_MEANING", "cold meaning")
+	check(cold.try_inspect_line and cold.inspect_button, "faint: the line and the button")
+	var mild: SmellCardText = SmellCardText.build(_readout(&"faint", &"mild", &"wet_flour", 0.2), false, 1, 1)
+	check(str(mild.body_key).begins_with("SMELL_FAINT_MILD_"), "mild: SMELL_FAINT_MILD_*")
+	check_eq(mild.meaning_key, &"SMELL_FAINT_MILD_MEANING", "mild meaning")
+	var musty: SmellCardText = SmellCardText.build(_readout(&"musty", &"", &"musty", 0.4), false, 0, 9)
+	check(musty.inspect_button and not musty.try_inspect_line, "musty: the Inspect button only")
+	check(not musty.meaning_hidden, "and its meaning never fades")
+	var clear: SmellCardText = SmellCardText.build(_readout(&"", &"", &"yogurt", 0.6), false, 0, 1)
+	check(not clear.inspect_button and not clear.try_inspect_line, "a clear smell: neither")
+	for k: StringName in [cold.body_key, cold.meaning_key, mild.body_key, mild.meaning_key, &"SMELL_TRY_INSPECT", &"SMELL_TRY_INSPECT_BTN"]:
+		check(tr(k) != String(k), "%s is in the catalog" % k)
+
+
+func test_faint_smell_inspect_button_opens_the_surface() -> void:
+	await boot("active")
+	# The card for a cold faint readout (the readout-to-card rule is test_smell_check_drives_the_card).
+	ui._present_smell(SmellCardText.build(_readout(&"faint", &"cold", &"wet_flour", 0.2), false, 0, 1), false)
+	await wait(0.3)
+	var look: Button = ui.card.buttons.get_node_or_null(^"TryInspect") as Button
+	check(look != null, "a faint smell offers Inspect")
+	if look == null:
+		return
+	check(ui.card.body_label.text.ends_with(tr(&"SMELL_TRY_INSPECT")), "and the 'Hard to say' line last")
+	look.pressed.emit()
+	await wait(0.4)
+	check(ui.inspect_sheet.is_open() and ui.inspect_sheet.current_kind == &"surface", "straight to the surface result")
+
+
+## ux §14.3: the Phase 4 rows save through the Session; Volume dims while Sound is off.
+func test_settings_sound_volume_time_lapse() -> void:
+	await _boot_unlocked()
+	var sheet: SettingsSheet = await _open(&"settings") as SettingsSheet
+	var store: SettingsStore = session.get_settings()
+	check(sheet.sound_row.button_pressed and sheet.time_lapse_row.button_pressed, "Sound and Time-lapse default on")
+	check_close(sheet.volume_slider.value, 1.0, 0.0, 0.001, "Volume defaults to 100%")
+	sheet.sound_row.button_pressed = false
+	sheet.sound_row.pressed.emit()
+	await H.settle(tree, 2)
+	check(not store.sound, "Sound off is saved")
+	check(not sheet.volume_slider.editable, "Volume is disabled while Sound is off")
+	check(heard(&"feedback").has(&"toggle_off"), "the toggle sends toggle_off")
+	sheet.time_lapse_row.button_pressed = false
+	await H.settle(tree, 2)
+	check(not store.show_time_lapse, "Time-lapse on return off is saved")
+	sheet.volume_slider.value = 0.5
+	sheet.volume_slider.drag_ended.emit(true)
+	await H.settle(tree, 2)
+	check_close(store.master_volume, 0.5, 0.0, 0.001, "the volume is saved on release")
+	check(heard(&"feedback").has(&"preview"), "the release previews the level")
+	check(heard(&"feedback").has(&"tick"), "each step ticks")
+
+
+## ux §14.1 and §14.2: the starter card, Rename replacing the journal's content, OD-22's merged rows.
+func test_journal_card_rename_and_merge() -> void:
+	await _boot_unlocked()
+	check(session.apply(session.last_feed_action()).ok, "a feed, so the journal has lines")
+	await wait(0.2)
+	var sheet: JournalSheet = await _open(&"journal") as JournalSheet
+	check(sheet.content.get_node_or_null(^"StarterCard") != null, "the starter card on top")
+	check_eq(sheet.starter_name_label.text, "Bramble", "with the name")
+	check(sheet.trait_row == null, "no trait row before the reveal, never a placeholder")
+	var rows_before: int = sheet.rows
+	session.journal_appended.emit(session.get_journal().back())
+	await H.settle(tree, 2)
+	check_eq(sheet.rows, rows_before, "a repeated uid replaces its row (OD-22)")
+	var size_before: int = session.get_journal().size()
+	sheet.show_rename()
+	await H.settle(tree, 2)
+	check_eq(sheet.page, &"rename", "Rename replaces the journal's content")
+	check_eq(sheet.rename_field.text, "Bramble", "prefilled with the current name")
+	check_eq(sheet.rename_field.max_length, 16, "16 characters at most (D-063)")
+	sheet.done_button.pressed.emit()
+	await H.settle(tree, 2)
+	check_eq(session.get_journal().size(), size_before, "unchanged: nothing written")
+	check_eq(sheet.page, &"journal", "and back to the journal")
+	sheet.show_rename()
+	sheet.rename_field.text = "  Crumb  "
+	sheet.done_button.pressed.emit()
+	await H.settle(tree, 2)
+	check_eq(session.get_starter().name, "Crumb", "RenameAction, trimmed")
+	check_eq(sheet.starter_name_label.text, "Crumb", "the card shows the new name")
+	check(heard(&"feedback").has(&"name"), "with the name moment")
+
+
+func test_trait_reveal_toast_uses_the_trait_line() -> void:
+	await _boot_unlocked()
+	var e: SimEvent = event(&"trait_revealed", &"info", 9901)
+	e.payload = {"trait": "patient"}
+	ui._present_event_toast(e)
+	await H.settle(tree, 2)
+	check_eq(ui.toast.label.text, session.format_text(&"TRAIT_PATIENT_REVEAL_TOAST", {"name": "Bramble"}),
+		"the trait's own reveal line, with the name")
+	check(heard(&"event_presented").has([&"trait_revealed", &"info"]), "event_presented tells the view it's on screen")
+
+
+## ux §14.5, D-047, D-059: Discard commits an empty jar; "Not today" shows its card and locks; "Start again"
+## then "Pick for me" is 2 taps to a new starter.
+func test_empty_jar_screen() -> void:
+	await boot("moldy")
+	var flow: FlowSheet = ui.flow_sheet
+	flow.start_discard()
+	await wait(0.3)
+	flow._secondary.pressed.emit()
+	await wait(0.2)
+	check(session.is_jar_empty(), "'Discard' empties the jar at once")
+	check(heard(&"feedback").has(&"discard"), "with the discard moment")
+	flow.done_button.pressed.emit()
+	await wait(0.2)
+	check_eq(flow.page, &"restart", "memorial, then the restart page")
+	flow._secondary.pressed.emit()
+	await wait(0.5)
+	check(not flow.is_open(), "'Not today' closes the flow")
+	check_eq(ui.hud.variant, &"empty", "the empty HUD variant")
+	check(ui.card.is_shown() and ui.card.kind == &"empty" and not ui.card.dismissable, "a card that can't be dismissed")
+	for id: StringName in [&"feed", &"smell", &"inspect", &"environment"]:
+		check_eq(ui.hud.bar_button(id).locked_reason_key, &"REASON_EMPTY_JAR", "%s is locked" % id)
+	check_eq(ui.hud.bar_button(&"journal").locked_reason_key, &"", "Journal works")
+	await tap_action(&"smell")
+	check_eq(ui.toast.label.text, tr(&"REASON_EMPTY_JAR"), "a locked tap shows the reason")
+	(ui.card.buttons.get_node(^"StartAgain") as Button).pressed.emit()
+	await wait(0.3)
+	check(flow.is_open() and flow.page == &"naming" and flow._secondary.visible, "naming with 'Pick for me'")
+	var pick: String = flow._suggestion()
+	flow._secondary.pressed.emit()
+	await wait(0.4)
+	check(not session.is_jar_empty(), "StartAgainAction: a new starter")
+	check_eq(session.get_starter().name, pick, "named in one tap")
+	check_eq(ui.hud.variant, &"normal", "the HUD returns to normal")
+	check(not ui.card.is_shown(), "the empty card is gone")
+
+
 func test_five_places_and_the_warmth_dial() -> void:
 	await _boot_unlocked()
 	var sheet: PlaceSheet = await _open(&"environment") as PlaceSheet

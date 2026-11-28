@@ -103,6 +103,10 @@ func _ready() -> void:
 	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
+	settings_sheet.volume_changed.connect(func(v: float, done: bool) -> void:
+		settings.master_volume = v
+		if done:
+			_save_settings())
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
@@ -369,7 +373,15 @@ func _on_flow_finished(outcome: StringName) -> void:
 # ------------------------------------------------------------------ events (ux §12)
 func _present_event_toast(e: SimEvent) -> void:
 	# Every info event is journaled, so its toast links to the journal (ux §12).
-	toast.show_text(session.format_text(e.key_for("TOAST"), e.payload), &"", true)
+	var key: StringName = e.key_for("TOAST")
+	var args: Dictionary = e.payload.duplicate()
+	if e.id == &"trait_revealed":
+		# ux §14.1: the reveal uses the trait's own toast (narrative §7.3); a drift uses the drift line.
+		var trait_id: String = str(e.payload.get("trait", ""))
+		var drift: bool = bool(e.payload.get("drift", false)) or trait_id.is_empty()
+		key = &"EVENT_TRAIT_DRIFT_TOAST" if drift else StringName("TRAIT_%s_REVEAL_TOAST" % trait_id.to_upper())
+		args["name"] = session.get_starter().name
+	toast.show_text(session.format_text(key, args), &"", true)
 	_bus_emit2(&"event_presented", e.id, e.tier)
 
 
@@ -682,6 +694,8 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 	var body: String = tr(text.body_key)
 	if text.note_key != &"":
 		body += " " + session.format_text(text.note_key, text.note_args)
+	if text.try_inspect_line:
+		body += "\n" + tr(&"SMELL_TRY_INSPECT")
 	var meaning: String = tr(text.meaning_key) if text.meaning_key != &"" and not text.meaning_hidden else ""
 	var buttons: Array[Button] = []
 	if text.meaning_key != &"" and text.meaning_hidden:
@@ -694,6 +708,14 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 			card.extra_label.visible = true
 			why.visible = false)
 		buttons.append(why)
+	if text.inspect_button:
+		# D-060: Smell then Inspect is 2 taps to the surface result (ux §9).
+		var look := SdButton.new(&"SMELL_TRY_INSPECT_BTN", SdButton.Variant.TEXT)
+		look.name = "TryInspect"
+		look.pressed.connect(func() -> void:
+			card.dismiss(true)
+			inspect_sheet.open_to(&"surface"))
+		buttons.append(look)
 	# During the tour the card waits for the player (ux §14.4 B3: no auto-hide).
 	var hold: float = 0.0 if onboarding.active else CARD_HOLD_S
 	card.present(&"smell", tr(text.title_key), body, meaning, buttons, true, hold,
@@ -776,6 +798,10 @@ func _on_setting_toggled(setting: StringName, on: bool) -> void:
 		&"keep_messages":
 			settings.keep_messages = on
 			Toast.keep_messages = on
+		&"sound":
+			settings.sound = on
+		&"show_time_lapse":
+			settings.show_time_lapse = on
 	_save_settings()
 
 
