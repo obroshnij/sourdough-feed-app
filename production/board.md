@@ -2,7 +2,18 @@
 
 Owner: director (the only writer). Teammates report by message. Last updated 2026-11-27.
 
-## Phase 4: polish and the rest of the MVP (branch `phase-4-polish`): in progress (D-059)
+## Phase 4 exit (branch `phase-4-polish`, 396a352): code done, waiting for the user's iPhone play session
+
+| Exit criterion (D-059) | Result |
+|---|---|
+| `tests/run.sh --strict` green on a fresh clone | 598 passed, 0 failed, 0 skipped, 6 lints. No import retry (D-066 holds), no leak lines (D-063 guard). Clean `git status` after import |
+| Phase 4 acceptance rows (AC-13 to AC-27, 116 rows) | 110 covered, 5 manual (the iPhone's MAN-D checks), 1 waived (13.11), 0 open (D-069, D-071). Phase 3's carried rows: AC-02.3 and AC-10.7 covered, AC-02.1 manual, AC-11.4 waived |
+| Budgets (Mac estimates, D-004) | 14-day catch-up with all 16 rules: 225.7 ms against 250. Save write: 5.47 ms against 10. save.json stays under 128 KB in long play |
+| Reference model and copy | 269 of 269 checks. 689 strings. The copy review (AC-18.7) passed with narrative's and the scientist's fixes |
+| Runs on the user's iPhone | Yes: Metal 4.0, Forward Mobile, Apple A15, 0 script errors (D-058). The full Phase 4 build is installed |
+| The user plays it on the iPhone | Waiting on the user |
+
+## Phase 4: how it ran (D-059)
 
 iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a mix (D-056). Notifications iOS only, wrapper first (D-057). Device builds on the user's iPhone 13 Pro (D-058).
 
@@ -134,5 +145,5 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | Phase | Status |
 |---|---|
 | 3. Vertical slice | Merged into `main` (PR #2) |
-| 4. Polish and the rest of the MVP | In progress |
+| 4. Polish and the rest of the MVP | Code done, waiting for the user's iPhone play session |
 | 5. Mobile validation | |

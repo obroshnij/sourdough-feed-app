@@ -13,7 +13,15 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | [`production/board.md`](production/board.md) | Who is doing what right now. |
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
-**Status:** Phase 2 is merged into `main`. Phase 3 (the vertical slice) is code-complete on branch `phase-3-slice` and waiting for the user's play session and review. It adds the feed, place, smell and inspect flows, the 8 live event rules, the away summary and time-lapse, the journal, naming, the mold-to-restart flow, day and night lighting, the wider kitchen wall, and the F3 dev overlay for time travel. All 107 acceptance rows are covered, manual or waived (D-052). Phase 4 (polish and the rest of the MVP) is next. Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
+**Status:** Phases 2 and 3 are merged into `main`. Phase 4 (polish and the rest of the MVP) is code-complete on branch `phase-4-polish`, waiting for the user's iPhone play session and review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 4 adds:
+- the onboarding tour with its demo, and the skip path
+- the P1 content: 4 flours, 3 hydrations, the window sill and proofing box, traits and renaming, and consistency and development inspection
+- the empty jar as a real state, and 16 live event rules
+- the synthesized sound set and haptics
+- the compact feed sheet and the new settings
+- the notification scheduler, wrapper only (the plugin is a Phase 5 item)
+
+All 116 Phase 4 acceptance rows are covered, manual or waived (D-069, D-071). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
 
@@ -42,7 +50,7 @@ python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 269 run, 0 faile
 # Full test gate: imports first, runs every Godot test plus 5 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
-tests/run.sh --strict   # "RESULT: 399 passed, 0 failed, 0 skipped" / "RUN: PASS" on a fresh clone (Phase 3 exit, 2f7645b; about 3.5 min)
+tests/run.sh --strict   # "RESULT: 598 passed, 0 failed, 0 skipped" / "RUN: PASS" on a fresh clone (Phase 4 exit, 396a352; about 5 min)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
 python3 -I tools/i18n/check_copy.py .              # 640 strings, "OK: ... pending CSVs", exit 0
