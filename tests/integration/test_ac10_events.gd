@@ -19,6 +19,15 @@ const SPEC_STRENGTH_SHARE: float = 0.85
 const QUIET_FROM_MIN: int = 22 * 60
 const QUIET_UNTIL_MIN: int = 8 * 60
 const CAPS: Dictionary[StringName, int] = {&"info": 4, &"nudge": 2, &"attention": 1}
+## The 8 Phase 4 rules (events-catalog §4) and their published cooldowns (game-mechanics §7.4).
+const P1_RULES: Array[StringName] = [
+	&"first_acetone", &"off_to_nap", &"waking_up", &"fed_before_peak", &"warm_and_quick", &"getting_stretchy",
+	&"big_bubble", &"trait_revealed",
+]
+const P1_COOLDOWNS: Dictionary[StringName, int] = {
+	&"off_to_nap": 24 * 3600, &"fed_before_peak": 72 * 3600, &"warm_and_quick": 72 * 3600,
+	&"big_bubble": 48 * 3600,
+}
 const POSITIVE: Array[StringName] = [
 	&"first_rise", &"peaked_while_away", &"peak_now", &"hooch_forming", &"back_to_strength",
 ]
@@ -397,6 +406,40 @@ func test_ac_10_2_caps_cooldowns_and_quiet_hours_over_random_months() -> void:
 	check(problems.is_empty(), "%d problems:\n    %s" % [problems.size(), "\n    ".join(problems.slice(0, 12))])
 
 
+## AC-19.9: the same caps and holds with all 16 rules over P1 play. Random months from a young starter (so
+## getting_stretchy and the trait reveal can happen) with every flour, the 3 hydration presets, all 5 places
+## (the proofing box at 24 to 30 °C), smells, inspections, quick fridge flips, runs of early feeds, and some
+## foreground play after each visit (for the foreground-only rules). On top of AC-10.2's checks: the new timed
+## cooldowns (game-mechanics §7.4: off_to_nap 24 h, fed_before_peak 72 h, warm_and_quick 72 h, big_bubble 48 h),
+## getting_stretchy and the trait reveal once per starter, and first_acetone once per player (OD-35).
+## Events are collected from launch catch-ups, action results and event_raised while playing, once per uid.
+func test_ac_19_9_p1_places_and_flours_over_random_months() -> void:
+	if not (ready_for_rules() and require(&"p4_contracts")):
+		return
+	var offsets: Array[int] = [-5 * 3600, 0, 3 * 3600, 9 * 3600]
+	var problems: PackedStringArray = PackedStringArray()
+	var seen: Dictionary[StringName, int] = {}
+	var schedules: int = maxi(3, seeds() / 20)
+	for i: int in schedules:
+		var offset: int = offsets[i % offsets.size()]
+		var out: Dictionary = _random_month_p1("p1_month_%d" % i, 19900 + i, offset)
+		var events: Array[SimEvent] = []
+		events.assign(out["events"])
+		var found: PackedStringArray = out["problems"]
+		problems.append_array(found)
+		problems.append_array(_judge_month(events, out["discards"], offset, i))
+		problems.append_array(_judge_p1(events, out["discards"], i))
+		for e: SimEvent in events:
+			seen[e.id] = seen.get(e.id, 0) + 1
+	print("    AC-19.9 events over %d P1 months: %s" % [schedules, str(seen)])
+	var new_rules: int = 0
+	for id: StringName in P1_RULES:
+		if seen.has(id):
+			new_rules += 1
+	check(new_rules >= 6, "the months exercised at least 6 of the 8 Phase 4 rules (%d)" % new_rules)
+	check(problems.is_empty(), "%d problems:\n    %s" % [problems.size(), "\n    ".join(problems.slice(0, 12))])
+
+
 # ------------------------------------------------------------------ helpers
 
 func _mature(label: String, offset: int) -> SliceHarness:
@@ -561,4 +604,118 @@ static func _signature(events: Array[SimEvent]) -> Array:
 	var out: Array = []
 	for e: SimEvent in events:
 		out.append([String(e.id), e.created_unix, String(e.tier)])
+	return out
+
+
+## One random P1 month on a new phone, from a young starter. Returns {"events" (by created time, once per uid),
+## "discards", "problems"}.
+func _random_month_p1(label: String, schedule_seed: int, offset: int) -> Dictionary:
+	var gen := RandomNumberGenerator.new()
+	gen.seed = schedule_seed
+	var h: SliceHarness = phone(label, T0, offset)
+	check_eq(h.seed_save(SimFixtures.young(), null, SliceHarness.seed_for_draw(0.5)), OK, label + ": seeded")
+	h.launch()
+	var by_uid: Dictionary[int, SimEvent] = {}
+	var discards: Array[int] = []
+	var problems: PackedStringArray = PackedStringArray()
+	var ratios: Array[float] = [1.0, 2.0, 5.0]
+	var flours: Array[StringName] = [&"white_bread", &"whole_wheat", &"rye", &"spelt"]
+	var hydrations: Array[float] = [60.0, 100.0, 125.0]
+	var places: Array[StringName] = [&"counter", &"warm_spot", &"fridge", &"window_sill", &"proofing_box"]
+	var kinds: Array[StringName] = [&"height", &"bubbles", &"surface", &"consistency", &"development"]
+	var t: int = T0
+	var end: int = T0 + 30 * DAY
+	while t < end:
+		var gap: int = gen.randi_range(2 * HOUR, 30 * HOUR) + gen.randi_range(0, 59) * MIN
+		if gen.randf() < 0.08:
+			gap = gen.randi_range(3 * DAY, 9 * DAY)
+		t = mini(t + gap, end)
+		h.reopen_at(t)
+		_collect(by_uid, h.session.get_last_catch_up().events)
+		_check_waiting(h, problems, "%s after the launch at %s" % [label, hours(t)])
+		if h.state() == &"moldy":
+			var d: ActionResult = h.apply(DiscardStarterAction.new("Fern"))
+			if d.ok:
+				discards.append(t)
+				_collect(by_uid, d.events)
+			continue
+		var roll: float = gen.randf()
+		if roll < 0.55:
+			var f: float = ratios[gen.randi_range(0, 2)]
+			var feed: FeedAction = FeedAction.from_preset(f, flours[gen.randi_range(0, 3)],
+				hydrations[gen.randi_range(0, 2)])
+			var r: ActionResult = h.apply(feed)
+			if not r.ok:
+				problems.append("%s: a P1 feed was refused at %s (%s)" % [label, hours(t), r.reason_key])
+			_collect(by_uid, r.events)
+		elif roll < 0.62:
+			# A run of early feeds (EC-04): 3 feeds 20 minutes apart.
+			for k: int in 3:
+				_collect(by_uid, h.apply(feed_111(flours[gen.randi_range(0, 3)])).events)
+				h.play(20 * MIN)
+		elif roll < 0.80:
+			var place: StringName = places[gen.randi_range(0, 4)]
+			var temp: float = float(gen.randi_range(24, 30)) if place == &"proofing_box" else NAN
+			_collect(by_uid, h.apply(SetEnvironmentAction.to_location(place, temp)).events)
+		elif roll < 0.85:
+			# Quick flips into and out of the fridge within a minute.
+			for k: int in 6:
+				_collect(by_uid, h.apply(SetEnvironmentAction.to_location(&"fridge" if k % 2 == 0 else &"counter")).events)
+				h.clock.advance(5)
+		elif roll < 0.93:
+			_collect(by_uid, h.apply(SmellAction.new()).events)
+		else:
+			_collect(by_uid, h.apply(InspectAction.new(kinds[gen.randi_range(0, 4)])).events)
+		for e: SimEvent in h.session.get_pending_events():
+			if e.tier == &"attention" and gen.randf() < 0.5:
+				_collect(by_uid, h.apply(AckEventAction.new(e.uid)).events)
+		# Foreground play after the visit, so the foreground-only rules (big_bubble, trait_revealed) get a chance.
+		h.play(gen.randi_range(0, 7) * HOUR)
+		_check_waiting(h, problems, "%s after the actions at %s" % [label, hours(t)])
+		t = h.clock.now_unix()
+	# Everything raised on the Session while playing (ticks don't return their events).
+	for rec: Dictionary in h.heard_of(&"event_raised"):
+		var args: Array = rec["args"]
+		var ev: SimEvent = args[0] as SimEvent
+		if ev != null:
+			_collect(by_uid, [ev])
+	h.kill()
+	var events: Array[SimEvent] = []
+	events.assign(by_uid.values())
+	events.sort_custom(func(a: SimEvent, b: SimEvent) -> bool:
+		return a.created_unix < b.created_unix or (a.created_unix == b.created_unix and a.uid < b.uid))
+	return {"events": events, "discards": discards, "problems": problems}
+
+
+static func _collect(by_uid: Dictionary[int, SimEvent], events: Array) -> void:
+	for item: Variant in events:
+		var e: SimEvent = item as SimEvent
+		if e != null and not by_uid.has(e.uid):
+			by_uid[e.uid] = e
+
+
+func _judge_p1(events: Array[SimEvent], discards: Array[int], i: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var last: Dictionary[StringName, int] = {}
+	var per_starter: Dictionary[String, int] = {}
+	var acetone: int = 0
+	for e: SimEvent in events:
+		if P1_COOLDOWNS.has(e.id):
+			if last.has(e.id) and e.created_unix - last[e.id] < P1_COOLDOWNS[e.id]:
+				out.append("month %d: %s %d s after the last one" % [i, e.id, e.created_unix - last[e.id]])
+			last[e.id] = e.created_unix
+		if e.id == &"first_acetone":
+			acetone += 1
+		var reveal: bool = e.id == &"trait_revealed" and not bool(e.payload.get("drift", false))
+		if e.id == &"getting_stretchy" or reveal:
+			var epoch: int = 0
+			for d: int in discards:
+				if e.created_unix >= d:
+					epoch += 1
+			var key: String = "%s %d" % [e.id, epoch]
+			per_starter[key] = per_starter.get(key, 0) + 1
+			if per_starter[key] > 1:
+				out.append("month %d: %s twice for starter %d" % [i, e.id, epoch])
+	if acetone > 1:
+		out.append("month %d: first_acetone %d times (once per player, OD-35)" % [i, acetone])
 	return out

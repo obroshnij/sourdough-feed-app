@@ -1,6 +1,6 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 4 (polish and the rest of the MVP). Last updated 2026-11-27.
+Owner: `qa-engineer`. Status: Phase 4 (polish and the rest of the MVP). Last updated 2026-11-28 (the Phase 4 final round, §3A.15).
 
 **Phase 4 additions:** the re-scope for iOS first and no screen readers (§3.14), the Phase 4 acceptance criteria AC-13 to AC-27 with their traceability (§3A), new edge cases EC-26 to EC-32 (§5), the iPhone play checklist MAN-D0 to MAN-D7 (§6), and Phase 4 open items (§13).
 
@@ -350,9 +350,9 @@ Every Then is measurable. "Looks good" is never a pass condition. Slice scope co
 
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
-| AC-02.1 | Each non-moldy fixture, idle | Two frames 2 s apart | The mean absolute pixel difference in the starter region is ≥ TBD-ART (proposed 0.3%), so it's alive, and ≤ TBD-ART (proposed 5%), so it's calm. | capture |
+| AC-02.1 | Each non-moldy fixture, idle | Two frames 2 s apart | The mean absolute pixel difference in the starter region is ≥ 0.02% when alive, ≤ 0.40% for every fixture (calm), and ≤ 0.005% when still (art-direction §22; the capture setup and the classes are in §3A.14). | capture |
 | AC-02.2 | 1:1:1 `white_bread` at 24 °C | Sim and mapper, 60 s steps, through peak and collapse | `rise` equals the mapper's output for the sim state at every step, rises monotonically to `at_peak`, and no field jumps more than `max_delta` per step. | auto |
-| AC-02.3 | All 11 state fixtures | Mapped | These pairs differ in at least one `VisualParams` field by at least the visible delta (TBD-ART): `freshly_fed`/`at_peak`, `at_peak`/`collapsing`, `freshly_fed`/`hungry`, `hungry`/`unhealthy`, and `moldy` vs. every other state. | auto |
+| AC-02.3 | All 11 state fixtures | Mapped | These pairs differ in at least one `VisualParams` field by at least the visible delta (TBD-ART): `freshly_fed`/`at_peak`, `at_peak`/`collapsing`, `freshly_fed`/`hungry`, `hungry`/`unhealthy`, and `moldy` vs. every other state. The deltas are art-direction §22's, listed in §3A.14. | auto |
 | AC-02.4 | Six rise-phase stills, no HUD, random order | Named by a reviewer who didn't build them | At least 5 of 6 are correct. | review |
 | AC-02.5 | `moldy`, iPhone SE size, no HUD | Shown to 3 reviewers | 3 of 3 identify mold. art-director confirms it shows every `moldy` tell from `jar_v0_moldy.png` (stylized, not gross). | review |
 | AC-02.6 | Reduce motion on | Any state | The sim-driven rise, bubbles and hooch still animate (UX §15). The decorative motion listed in UX §15 is off. | auto + capture |
@@ -792,7 +792,7 @@ Play order (game-design §3): B1, B2, B3, B5, B6, B4, B7, B8. The B6 demo is the
 | AC-13.9 | B7 | The schedule question, then Mix | The 3 answers of game-mechanics §2.2 are offered, and the feed is the starter's first real-time feed. B8 shows the forecast in time-of-day words (no digits, AC-08.3) and the one fridge line. From the feed on, each minute's tick advances exactly 1 step. | auto, T3 |
 | AC-13.10 | Any beat after B4 (named) | Killed, then relaunched | The named starter is there: never a second starter, never a lost name. If the B7 feed wasn't made, onboarding resumes at B7 only while the starter is still `at_peak`; otherwise normal play starts (ux §14.4). | auto, QA + T3 |
 | AC-13.13 | Tap budgets (ux §7, Phase 4 rows) | Scripted | The tour takes at least 11 taps and no path through it needs more than its budget. The skip path takes 3. A new starter from the empty jar takes 2 (AC-18.6). | auto, T3 |
-| AC-13.11 | A running game | Settings, "Replay tutorial" (ux §14), if it ships in Phase 4 | The coach marks and demo play on a copy. The real starter, journal and save are byte-unchanged apart from `meta`. | auto, T3 |
+| AC-13.11 | A running game | Settings, "Replay tutorial" (ux §14), if it ships in Phase 4 | The coach marks and demo play on a copy. The real starter, journal and save are byte-unchanged apart from `meta`. | **dropped (D-069):** D-062 cut "Replay tutorial" from the MVP |
 | AC-13.12 | The iPhone 13 Pro | MAN-D2 | Every item is ticked. | manual |
 
 ### AC-14 Flours and hydration (P1 feeding)
@@ -871,7 +871,7 @@ Rules: game-mechanics §7.4 and events-catalog §4. T4 writes each rule's unit t
 | AC-19.3 | `waking_up` (info, once per fridge stay) | After a fridge stay, the first rise crossing 1.25 upward after a feed | A rise with no fridge stay; the second rise after the same stay; leaving the fridge with no feed | Fires once per stay, on the crossing step. `first_wake` is journal only. | auto, T4 + QA |
 | AC-19.4 | `fed_before_peak` (nudge, 72 h) | A 3rd feed in a row with `rise_phase` `freshly_fed`, `developing` or `active` | An `on_time` feed in between resets the count | One "Got it" button. Nudge rules hold: deferred to 08:00 in quiet hours, dropped when stale, ≤ 2 nudges a day. EC-04 (12 feeds in 2 h) fires it once. | auto, T4 + QA |
 | AC-19.5 | `warm_and_quick` (info, 72 h) | A feed at `warm_spot`, or the proofing box at 26 to 30 °C | `counter`, `window_sill`, `fridge` | Fires at the peak when feed-to-peak ≤ 0.85 × the forecast for the same feed at 22 °C (spec §14.1; warm spot about 0.80). | auto, T4 + QA |
-| AC-19.6 | `getting_stretchy` (info, one-time per starter) | `maturity` crosses 0.33 | Maturity already ≥ 0.33 at load | Fires once per starter. `stage_steady` is journal only. The P1 chips open with it (AC-17.6). | auto, T4 + QA |
+| AC-19.6 | `getting_stretchy` (info, one-time per starter) | `maturity` crosses 0.33 | Maturity already ≥ 0.33 at load; a rye-majority starter (rye share ≥ 0.5, D-069: its "pulls into strands" copy is false for rye) | Fires once per starter. A rye starter that later turns mostly wheat gets it on its first qualifying feed under 0.5 rye share (D-070). `stage_steady` is journal only. The P1 chips open with it (AC-17.6). | auto, T4 + QA |
 | AC-19.7 | `big_bubble` (info, ambient, 48 h, ≤ 1 a day) | `rise_phase` enters `near_peak` with `feed_u` ≥ 0.85 | `feed_u` 0.8499; a second qualifying cycle within 48 h | Fires on the entering step, and the jar shows it (`VisualParams.big_bubble`, CLAUDE.md rule 2). Variant `_TOAST_<1 + feed_count % 3>`. The first line dropped from a return summary. | auto, T4 + QA |
 | AC-19.8 | `trait_revealed` (info, one-time per trait) | Stage `steady` (AC-16.1), and a drift (AC-16.3) | The same trait again | Once per trait. A drift uses `EVENT_TRAIT_DRIFT_*`. | auto, T4 + QA |
 
@@ -928,7 +928,7 @@ Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 
 | AC-22.8 | Bubble pops | Any state | A pop sound plays only for a pop the view draws: none under hooch, none at mold, none when still. None while a sheet is open, during the feed sequence, the smell moment or the time-lapse. | auto, T2 |
 | AC-22.9 | A catch-up, or an open sheet | An event | No event chime until it is presented (`Bus.event_presented`): never during a catch-up and never behind an open sheet (AC-10.8). | auto, T2 |
 | AC-22.10 | The night factor from 0 to 1 | Day into night | The room tone crossfades from `room_day` to `room_night` with the night factor (art's one curve, D-043), with no step. | auto, T2 |
-| AC-22.11 | The loudest overlap: the feed sequence, 2 pops and the room tone | The master bus | Peak ≤ 0 dBFS. | capture (Mac), T2 |
+| AC-22.11 | The loudest overlap: the feed sequence, 2 pops and the room tone | The master bus | Peak ≤ 0 dBFS (no audible clipping). | manual (MAN-D5's listening check on the iPhone, D-069) |
 | AC-22.12 | `project.godot`; the iPhone | Lint; the silent switch and other apps' music | `audio/general/ios/session_category` is Ambient and `mix_with_others` is true (requested of T1). On the phone, the silent switch mutes the game and the player's own music keeps playing. Sound stops in the background and comes back on return. | auto (setting) + manual (MAN-D5) |
 
 ### AC-23 Battery
@@ -979,44 +979,46 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 | AC-27.1 | A starter lost and a new one started | The journal | Every entry keeps the `starter_id` of its starter. The new starter's entries form a new chapter after the memorial, and no old-starter entry follows them. Old chapters are never edited. | auto, QA |
 | AC-27.2 | A revealed trait, then a drift (AC-16.1, AC-16.3) | The journal | One trait card per trait, in words (`TRAIT_*`), and one drift line (`EVENT_TRAIT_DRIFT_*`). Never a number or a bar. | auto, T1 + T3 |
 | AC-27.3 | Unlocks earned in play (progression §3) | The journal | One milestone line per unlock (`UNLOCK_<ID>_TOAST`, body `UNLOCK_<ID>_BODY`, both in `en.csv`), in `Unlocks.EARNED` order when several open at once, never twice. Unlocks are per player, so a new starter neither loses them nor repeats their lines. | auto, QA |
-| AC-27.4 | A starter's first real-time feed | The journal | Exactly one Day one page per starter (AC-13.8). | auto, QA |
-| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3 (`{days}` at least 6). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
+| AC-27.4 | A starter's first real-time feed | The journal | Exactly one Day one page for a starter adopted through the tour or the skip path (AC-13.8). A "Start again" starter gets none, because the page is about taking over from M. (D-070). | auto, QA |
+| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3 (`{days}` at least 4, and at least 6 once fed, D-070). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
 | AC-27.6 | The whole journal | Rendered, and over a long play | Every entry kind renders with its copy (T1's `test_journal_copy`), and the journal stays inside SAVE-13's caps. | auto, T1 + QA |
 
 ### 3A.14 Carried from Phase 3 (D-052)
 
 | Row | Phase 4 proof | Check |
 |---|---|---|
-| AC-02.1 | art-director's alive and calm bounds (TBD-ART, proposed 0.3% to 5% mean pixel change in 2 s) on Mac captures, plus the feel on the iPhone (MAN-D3) | capture + manual |
-| AC-02.3 | art-director's visible delta per `VisualParams` field, then an auto test over the 5 pairs | auto, QA |
+| AC-02.1 | art-direction §22 (measured in Blender, 2026-11-28). Capture: the scrubber pose (720 × 1280, yaw 0), motion on, bubble pops hidden, frames at `time_override` 0.0 and 2.0 s (not real time: some 2 s pairs of the breathing sine are equal). Region: the bounding box of a ring of radius 0.038 m projected at the starter floor (y 0.008) and at `JarGeometry.surface_top_m()` + 1 mm. Metric: mean \|A − B\| over R, G and B, as a percent of full scale. Bounds: ALIVE (activity ≥ 0.3 and `hooch_depth` < 0.15) ≥ 0.02%; CALM (every non-moldy fixture) ≤ 0.40%; STILL (`hooch_depth` ≥ 0.15 or activity < 0.05) ≤ 0.005%; fixtures between 0.05 and 0.3 activity (`freshly_fed`) are checked for calm only. Art measured 0.028% to 0.145% across the fixtures, so the proposed 0.3% floor could never pass. The headless runner draws no pixels, so this is a Mac capture run, plus the feel on the iPhone (MAN-D3). | capture + manual |
+| AC-02.3 | art-direction §22's visible delta per `VisualParams` field: `rise` 0.05, `level_m` 0.0015 m, `dome` 0.15, `lumps` 0.3, `bubble_density` 0.12, `bubble_size` 0.15, `peak_line` 0.1 (only while `streak_amount` ≥ 0.15), `streak_amount` 0.15, `hooch_depth` 0.1, `surface_dryness` 0.25, `sheen` 0.25, `dullness` 0.3, `fleck` 0.2, `big_bubble` 0.5, `tint` 0.03 on any channel, `mold` and `crack` any value above 0. `activity` is motion only (AC-02.1), never a still tell. A pair passes when any one field differs by at least its delta. Auto test over the 5 pairs on the §4.3 recipe fixtures. | auto, QA |
 | AC-10.7 | The Phase 4 milestone pairs: `off_to_nap` with `first_nap`, `waking_up` with `first_wake`, `getting_stretchy` with `stage_steady`, `trait_revealed` with its milestone. One toast each, and the milestone in the journal only. | auto, QA |
 | AC-11.4 | The first save-version bump (D-051) migrates `v1_slice.json` to a frozen expected payload (AC-26.2) | auto, QA |
 | BT-12 | AC-13.2 to AC-13.6 | auto |
 
 ### 3A.15 Traceability (Phase 4)
 
-Updated as tests land. **planned** means the row waits for the named track's code. `today` means QA built it against the API on `phase-4-polish` before T1's contracts.
+Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's final round: T1 and T4 559d38c, T2 1134876, T3 375df6e) plus QA's final-round tests. **covered** = a test in `tests/run.sh --strict` asserts the Then (for a capture row, the named probe rows passed; for a review row, the review is done); **part** = some of it is asserted and the rest is named with its owner; **manual** = it needs the iPhone; **waived** = dropped or deferred in writing, with its decision; **open** = nothing asserts it yet.
 
-| Group | Rows | covered | part | manual | open |
-|---|---|---|---|---|---|
-| AC-13 Onboarding | 13 | 9 | 1 | 1 | 2 |
-| AC-14 Flours and hydration | 7 | 6 | 1 | 0 | 0 |
-| AC-15 Places | 7 | 7 | 0 | 0 | 0 |
-| AC-16 Traits and renaming | 6 | 5 | 0 | 0 | 1 |
-| AC-17 Inspection | 9 | 7 | 2 | 0 | 0 |
-| AC-18 Empty jar | 7 | 6 | 0 | 1 | 0 |
-| AC-19 Events | 13 | 10 | 3 | 0 | 0 |
-| AC-20 Notification | 11 | 9 | 1 | 1 | 0 |
-| AC-21 Haptics | 6 | 5 | 0 | 1 | 0 |
-| AC-22 Audio | 12 | 7 | 2 | 0 | 3 |
-| AC-23 Battery | 5 | 3 | 1 | 1 | 0 |
-| AC-24 Compact feed sheet and sheets | 7 | 5 | 2 | 0 | 0 |
-| AC-25 Journal merge | 5 | 3 | 0 | 0 | 2 |
-| AC-26 Saves | 2 | 1 | 1 | 0 | 0 |
-| AC-27 Richer journal | 6 | 5 | 1 | 0 | 0 |
-| **Total** | **116** | **88** | **15** | **5** | **8** |
+| Group | Rows | covered | part | manual | waived | open |
+|---|---|---|---|---|---|---|
+| AC-13 Onboarding | 13 | 11 | 0 | 1 | 1 | 0 |
+| AC-14 Flours and hydration | 7 | 7 | 0 | 0 | 0 | 0 |
+| AC-15 Places | 7 | 7 | 0 | 0 | 0 | 0 |
+| AC-16 Traits and renaming | 6 | 6 | 0 | 0 | 0 | 0 |
+| AC-17 Inspection | 9 | 9 | 0 | 0 | 0 | 0 |
+| AC-18 Empty jar | 7 | 7 | 0 | 0 | 0 | 0 |
+| AC-19 Events | 13 | 13 | 0 | 0 | 0 | 0 |
+| AC-20 Notification | 11 | 10 | 0 | 1 | 0 | 0 |
+| AC-21 Haptics | 6 | 5 | 0 | 1 | 0 | 0 |
+| AC-22 Audio | 12 | 11 | 0 | 1 | 0 | 0 |
+| AC-23 Battery | 5 | 4 | 0 | 1 | 0 | 0 |
+| AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 | 0 | 0 |
+| AC-25 Journal merge | 5 | 5 | 0 | 0 | 0 | 0 |
+| AC-26 Saves | 2 | 2 | 0 | 0 | 0 | 0 |
+| AC-27 Richer journal | 6 | 6 | 0 | 0 | 0 | 0 |
+| **Total** | **116** | **110** | **0** | **5** | **1** | **0** |
 
-**Status per row (2026-11-28, `phase-4-polish` 65c0456 with every Phase 4 track merged).** covered = a test in `tests/run.sh --strict` asserts the Then (or, for a capture row, the named probe rows passed); part = some of it is asserted and the rest is named; manual = it needs the iPhone or a reviewer; open = nothing asserts it yet. Short names: `int/` = `tests/integration/`, `t1/` `t2/` `t3/` `t4/` = each track's unit tests, `t3/onb` = `test_onboarding.gd`, `t3/p4` = `test_phase4_sheets.gd`.
+At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open.
+
+**Status per row.** Short names: `int/` = `tests/integration/`, `t1/` `t2/` `t3/` `t4/` = each track's unit tests, `t3/onb` = `test_onboarding.gd`, `t3/p4` = `test_phase4_sheets.gd`, `t3/rows` = `test_phase4_rows.gd`.
 
 | Row | Status | Proved by, or what is missing |
 |---|---|---|
@@ -1028,93 +1030,95 @@ Updated as tests land. **planned** means the row waits for the named track's cod
 | 13.7 | covered | `t3/onb::test_skip_path_is_three_taps`, `::test_mid_tour_skip_keeps_unlocks_closed`, `t1/phase4_session::test_skip_opens_every_unlock_*`, `int/ac13_onboarding` |
 | 13.8 | covered | `int/ac13_onboarding::test_ac_13_7_and_13_8_*` |
 | 13.9 | covered | `t3/onb::test_full_tour_b1_to_b8` (B7 tiles, the feed, B8 and its coaches) |
-| 13.10 | **open** | A kill and relaunch after B4: resume at B7 only while still `at_peak` (ux §14.4). T3 with QA |
-| 13.11 | **open** | "Replay tutorial" (ux §14) was not built. Director: build it or drop the row |
+| 13.10 | covered | Session half (QA): `int/ac13_onboarding::test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak` (one named starter after every kill; tour and no real feed; `at_peak` through the last peak minute and not one minute later; the B7 feed closes the tour; the skip path saves `skip`). UI half (T3): `t3/rows::test_13_10_relaunch_resumes_b7_only_at_peak`, `::test_13_10_no_resume_after_skip_or_feed` |
+| 13.11 | waived | Dropped (D-069): D-062 cut "Replay tutorial" from the MVP |
 | 13.12 | manual | MAN-D2 |
-| 13.13 | part | Skip in 3 taps (`t3/onb`) and a new starter from the empty jar in 2 (`t3/p4::test_empty_jar_screen`). The tour's 11-tap minimum isn't asserted (T3) |
+| 13.13 | covered | `t3/rows::test_13_13_tour_minimum_taps`, skip in 3 taps (`t3/onb`), a new starter from the empty jar in 2 (`t3/p4::test_empty_jar_screen`) |
 | 14.1 to 14.3 | covered | `int/ac14_15_flours_places`, `t1/phase4_sim::test_hydration_presets_keep_about_150_g` |
 | 14.4 | covered | `t1/phase4_sim::test_rye_cracks_*`, `::test_consistency_reads_pasty_for_rye`, T2's FL1 to FL9 probe rows (Mobile, D-065) |
 | 14.5 | covered | `t1/phase4_sim::test_unlocks_follow_progression_and_outlive_the_starter`, `t3/p4::test_compact_feed_sheet_everything_unlocked`, `int/ac27_journal` |
 | 14.6 | covered | `t3/p4::test_same_as_last_caption_follows_the_choices` |
-| 14.7 | part | Stiff plans and feeds 60% (`t3/p4`). The forecast updating with the water preset isn't asserted (T3) |
+| 14.7 | covered | Stiff plans and feeds 60% (`t3/p4`), `t3/rows::test_14_7_forecast_follows_the_water_preset` |
 | 15.1 to 15.4 | covered | `int/ac14_15_flours_places`; the dial's ticks in `t3/p4::test_five_places_and_the_warmth_dial` |
 | 15.5 | covered | `t1/phase4_sim::test_unlocks_follow_progression_and_outlive_the_starter` |
 | 15.6 | covered | `t3/p4::test_five_places_and_the_warmth_dial` |
 | 15.7 | covered (capture) | T2's WS1 to WS8 and PB1 to PB8 probe rows on Mobile (D-065); `t2/places` (lift, no stacking, reduce motion) |
 | 16.1 | covered | `t1/phase4_sim::test_trait_scores_reveal_and_tie_break`, `t4/trait_revealed` |
-| 16.2 | **open** | Two runs that differ only in the revealed trait give byte-identical starter and environment. QA, small |
+| 16.2 | covered | `int/ac16_traits::test_ac_16_2_the_sim_is_byte_identical_whatever_the_trait`: four phones, one scripted trait ring each, the same 4-day P1 schedule (rye 60%, spelt 125%, sill, box at 28 °C, fridge); four different traits revealed, and starter, environment, sim RNG, `VisualParams` and the snapshot's state are byte-identical at all 20 checkpoints |
 | 16.3 | covered | `t1/phase4_sim::test_trait_drift_*` |
 | 16.4 | covered | `t1/phase4_session::test_trait_reveal_reaches_the_snapshot_and_memorial`, `t3/p4::test_trait_reveal_toast_uses_the_trait_line` |
 | 16.5 | covered | `int/ac16_rename` |
 | 16.6 | covered | `t3/p4::test_journal_card_rename_and_merge` |
 | 17.1 to 17.3 | covered | `property/p1_inspection` |
 | 17.4 | covered | `t1/phase4_sim::test_surface_from_the_watch_stage_is_a_warning` |
-| 17.5 | part | The camera presets exist (`t2/orbit_camera::test_focus_presets_and_release`). The spoon strand and the development orbit aren't asserted (T2) |
+| 17.5 | covered | `t2/p4_final_rows::test_ac_17_5_*` (the mouth from 50° in 500 ms and a spoon strand, the handle clearing the rim at every height, the 40° orbit over 3 s at 1.2 × home, reduce motion's 200 ms cut and still 3/4 view); the chip-to-move link, every inspect kind's `camera_target` through Session to a real close-up pose (`int/ac17_5_inspect_targets`); T2's Mac windowed captures (not committed) |
 | 17.6, 17.7 | covered | `t3/p4::test_inspect_five_chips_and_what_it_means` |
 | 17.8 | covered | `t1/phase4_sim::test_rye_cracks_show_exactly_when_the_text_says_so` |
-| 17.9 | part | Its keys exist (`t1/phase4_session::test_v11_readouts_use_catalog_keys`, `property/p1_inspection`). The fixture's rise of about 1.90 at 2 h and 1.45 at 12 h isn't asserted. QA, small |
+| 17.9 | covered | `int/ac17_dormant_risen` through Session: 1.898x at 2 h and 1.454x at 12 h in the fridge (feed_u 0.5; 1.876 to 1.920 and 1.449 to 1.457 over the draws, all within the spec's 1.90 and 1.45 ± 0.05; QA's `sim.py` run gives the same to 3 decimals). Hourly inspections: 17 h still risen with the shared meaning and rise-phase keys, never `bubbles` `none`, then the `dormant` keys under 1.1. Keys exist: `t1/phase4_session::test_v11_readouts_use_catalog_keys` |
 | 18.1 | covered | `int/ac18_empty_jar`, `t1/phase4_session::test_discard_commits_at_discard_*` |
 | 18.2 | covered | `t3/p4::test_empty_jar_screen` |
 | 18.3 to 18.5 | covered | `int/ac18_empty_jar`, `t3/p4::test_empty_jar_screen` ("Pick for me") |
 | 18.6 | covered | `t3/p4::test_empty_jar_screen` |
-| 18.7 | manual | Narrative and scientist review of the restart and empty-jar copy |
-| 19.1 to 19.8 | covered | `t4/first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `getting_stretchy`, `big_bubble`, `trait_revealed` (each also in live play and catch-up) |
-| 19.9 | part | `int/ac10::test_ac_10_2_*` now runs all 16 rules. Its random months don't yet use the P1 places and flours. QA |
-| 19.10 | part | Determinism holds (`t4/rule_index`). The tie order over all 16 isn't written down or tested. T4 |
-| 19.11 | part | `off_to_nap` and `first_acetone` never fire while unhealthy (`t4`). `waking_up`, `warm_and_quick`, `big_bubble`, `getting_stretchy` and `trait_revealed` aren't asserted. T4 |
+| 18.7 | covered (review) | Narrative's review (6b57f53, 4 wording fixes) and the scientist's (a214338, 10 accuracy fixes) |
+| 19.1 to 19.5, 19.7, 19.8 | covered | `t4/first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `big_bubble`, `trait_revealed` (each also in live play and catch-up) |
+| 19.6 | covered | `t4/getting_stretchy`: the crossing feed, once per starter, and D-069 and D-070's rye cases (`::test_a_mostly_rye_starter_never_gets_it_and_a_white_bread_one_does`, `::test_the_rye_cut_is_at_a_share_of_0_5`, `::test_a_rye_starter_that_turns_mostly_wheat_gets_it_then`). QA found the rye case failing on a65a262 (OD-45); sim-final fixed it in 559d38c |
+| 19.9 | covered | `int/ac10_events::test_ac_19_9_p1_places_and_flours_over_random_months`: random months from a young starter with all 4 flours, the 3 hydration presets, all 5 places (box at 24 to 30 °C), smells, inspections, fridge flips, early-feed runs and foreground play; AC-10.2's caps and holds plus the new cooldowns, once-per-starter and once-per-player rules. 5 months per gate (50 at `--seeds=1000`) exercised 7 of the 8 new rules (not `big_bubble`, which T4's test covers) |
+| 19.10 | covered | `t4/tie_order` (the 16-rule order is `rule_index.gd`, D-070), `t4/rule_index` |
+| 19.11 | covered | `t4/good_news_guards::test_the_phase_4_good_news_never_fires_while_unhealthy_or_moldy`, `::test_the_slice_good_news_and_the_neutral_info_rules_too`, `::test_every_info_rule_is_listed_here` |
 | 19.12 | covered | `t4/rule_index::test_rules_are_pure_and_deterministic`, `property/prop_sim` (PROP-13) |
 | 19.13 | covered | `perf/catch_up` with the full registry. Device number in MAN-D7 |
 | 20.1 to 20.5, 20.7, 20.8 | covered | `int/ac20_notifier`, `t1/phase4_session::test_notifier_plans_*`, `::test_session_schedules_*` |
-| 20.6 | part | The time-scale case (always real time, D-068) waits for T1 |
-| 20.9 | covered | `perf/notify` (14 days in the fridge, fastest 94.9 ms of 7, Mac estimate). Device number in MAN-D7 |
+| 20.6 | covered | Fridge, unhealthy, moldy and the empty jar schedule nothing (`int/ac20_notifier::test_ac_20_6_*`). Real time under a time scale or time travel (D-068): `t1/notify_real_time` (4 tests). That was a real bug, fixed in 559d38c (D-070) |
+| 20.9 | covered | `perf/notify` (14 days in the fridge, fastest of 7, Mac estimate). Device number in MAN-D7 |
 | 20.10 | manual | MAN-D6, after the iOS plugin |
 | 20.11 | covered | `lint copy` |
 | 21.1, 21.2, 21.4, 21.5 | covered | `int/ac21_haptics` |
 | 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
 | 21.6 | manual | MAN-D4 |
 | 22.1 to 22.3 | covered | `lint audio` |
-| 22.4 | part | Sound off is saved (`t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip`). Master muted while haptics still fire isn't asserted. T2 |
+| 22.4 | covered | `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip` |
 | 22.5 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db`, `t3/p4` (saved on release, previews) |
 | 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
-| 22.7 | **open** | The voice limit (2 Room, 6 Sfx, 2 Ui, at most 2 pops, oldest stops). T2; in a headless run it must check the pool bookkeeping, since playback is skipped (OD-44) |
-| 22.8 | **open** | Pops only for drawn pops, and none under a sheet, the feed, the smell moment or the time-lapse. T2 |
-| 22.9 | part | `event_presented` is sent when a card shows (`t3/p4`). The chime waiting for it isn't asserted. T2 |
+| 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44) |
+| 22.8 | covered | `t2/p4_final_rows::test_ac_22_8_a_pop_sounds_only_for_a_pop_the_view_draws`, `::test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_lapse` |
+| 22.9 | covered | `t2/p4_final_rows::test_ac_22_9_no_chime_until_the_event_is_presented` (a 3-day resume with 2 events), `t3/p4` (`event_presented` when a card shows) |
 | 22.10 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_*` |
-| 22.11 | **open** | The master peak with the loudest overlap (Mac capture). T2, or the director accepts MAN-D5's listening instead |
+| 22.11 | manual | MAN-D5's loudest-overlap listening item on the iPhone (D-069) |
 | 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5 |
 | 23.1 | covered | `int/ac23_idle_cap` |
 | 23.2 | covered | T2's `World.is_busy()` report (`t2/places`), `t3/p4::test_ui_tweens_report_busy_to_the_frame_cap` |
-| 23.3 | part | Low-processor mode off (`lint/p4_settings`). `World` hidden under an opaque sheet isn't asserted. T2 and T3 |
+| 23.3 | covered | Low-processor mode off (`lint/p4_settings`). UI half: a full sheet sends a zero-height jar region (`t3/rows::test_23_3_full_sheet_covers_the_jar`). View half: `t2/p4_final_rows::test_ac_23_3_world_hidden_under_an_opaque_sheet_and_back_within_a_frame`; T2's Mac windowed run counted 0 draw calls covered and 7 shown (Mac estimate) |
 | 23.4 | covered | `lint/p4_settings`, `t1/project_settings` |
 | 23.5 | manual | MAN-D7 |
 | 24.1, 24.3 | covered | `t3/p4::test_compact_feed_sheet_everything_unlocked` |
-| 24.2 | part | Full height at Largest (`t3/p4::test_feed_sheet_full_at_largest_text`). The iPhone SE scroll cases of ux §8.1 aren't asserted. T3 |
+| 24.2 | covered | Full height at Largest (`t3/p4::test_feed_sheet_full_at_largest_text`), the SE scroll cases (`t3/rows::test_24_2_se_scrolls_with_hooch_and_pins_mix`) |
 | 24.4, 24.6 | covered | `t3/p4::test_jar_band_and_hud_tuck` |
 | 24.5 | covered | `t3/p4::test_same_as_last_caption_follows_the_choices`, AC-05.3 |
-| 24.7 | part | The forecast hint shows only while rising (T3, 1eded9d). Every hint key on 1 line at 360 pt isn't asserted. T3 |
+| 24.7 | covered | The forecast hint only while rising (T3, 1eded9d), every hint key on 1 line at 360 pt (`t3/rows::test_24_7_every_hint_is_one_line_at_360`) |
 | 25.1 | covered | `t1/phase4_session::test_quick_moves_merge_into_one_journal_line`, `t3/p4::test_journal_card_rename_and_merge` |
 | 25.2 | covered | `int/ac06::test_ac_06_5_*` |
-| 25.3 | **open** | The merged line survives a reload, and a kill mid-window leaves at most one line. QA, small |
+| 25.3 | covered | `int/ac25_journal_merge::test_ac_25_3_*`: the merged line is bit-identical after a close and a kill, keeps its uid, still merges a move made after the relaunch, holds one line after a kill at each of the 4 save fault points (naming the place the save holds), and a move after the window starts a new line |
 | 25.4 | covered | `int/ac06` (D-067), `t4/off_to_nap` |
-| 25.5 | **open** | A day of 50 flips a minute stays inside SAVE-13. QA, small |
-| 26.1 | part | Event fields (`t4`, payload round trip), sound settings (`t1`), the empty jar (`int/ac18`). One SAVE-01 round trip over every new field is open. QA |
+| 25.5 | covered | `int/ac25_journal_merge::test_ac_25_5_*`: 50 flips a minute (6 h per gate, the full day at `--seeds=1000`; QA ran the full day: 72,000 flips, 10 lines added, save 13,364 bytes, 74 s) and bursts just past the window for 2 days (567 bursts, 278 move lines, the byte cap holds, save 108,052 bytes of 128 KB); the memorial and Day one are kept |
+| 26.1 | covered | `int/ac26_save_fields`: the tour adoption (onboarding path), a rich mid-game (trait ring with warm and cool hours, a revealed trait, unlocks, the feed reference time, an open merge window, notifications on) and the empty jar with its memorial, each bit for bit through a close and relaunch and through the `save.prev` fallback; 12 corrupt new-field values (unknown trait, past trait, challenger, unlock, path, memorial trait; text in place of numbers; a bucket as a number; the empty flag as text) are each quarantined with `save.prev` loading bit for bit and no logged error, against a control that loads. The pending notification id is the constant `Notifier.WARNING_ID` in the OS, never saved; a relaunch cancels it (AC-20.4) |
 | 26.2 | covered | `t1/phase4_session::test_od_29_old_saves_get_the_unlocks_they_earned`, `save/year_and_v1::save_11_*` |
 | 27.1, 27.3 | covered | `int/ac27_journal` |
 | 27.2 | covered | `t1/phase4_session::test_trait_reveal_reaches_*`, `t3/p4` (trait toast, journal card) |
-| 27.4 | covered | `int/ac13_onboarding` |
-| 27.5 | part | One memorial per loss (`int/ac18`). Its stats and that it's never dropped by the caps aren't asserted. T1 |
+| 27.4 | covered | One page each for the tour and the skip path (`int/ac13_onboarding`); none for a seeded or a "Start again" starter (`int/ac27_journal`), and exactly one after a loss and a new starter (`int/ac25_journal_merge`) |
+| 27.5 | covered | `t1/memorial_pages` (each loss's page with every narrative §9.3 stat, never dropped by the caps), `t1/memorial_days` (`{days}` at least 4, 6 once fed, D-070), `int/ac18`, and memorials kept through 2 days of bursts and 120 days of care (`int/ac25_journal_merge`, `save/year_and_v1`) |
 | 27.6 | covered | `t1/journal_copy` (with D-067), `save/year_and_v1::save_13_*` |
 
-Plus the carried rows (§3A.14): BT-12 covered (AC-13.2 to 13.6); AC-10.7 part (T4's `waking_up` yields to `first_rise`, and `off_to_nap` writes the only line; a test that every milestone pair shows one toast is open, QA); AC-02.1 and AC-02.3 open (art-director's numbers); AC-11.4 waived again (T1's Phase 4 fields need no save version bump, so there is still no second version to migrate to). AC-19.13, AC-20.9 and AC-22.12 also have a device part in MAN-D.
+**The carried rows (§3A.14):**
 
-**Phase 4 exit work** (the open and part rows above, by owner):
-- **QA:** 16.2, 17.9's numbers, 19.9's P1 generator, 25.3, 25.5, 26.1's full round trip, AC-10.7's milestone pairs, and 13.10 with T3.
-- **T1:** 20.6's time-scale case (D-068), 27.5's memorial stats and caps.
-- **T2:** 17.5's spoon and orbit, 22.4's Master mute, 22.7's voice limit, 22.8's pops, 22.9's chime wait, 22.11's master peak (or the director accepts MAN-D5), 23.3's hidden `World` (with T3).
-- **T3:** 13.10 (with QA), 13.13's tour taps, 14.7's forecast update, 24.2's SE scroll cases, 24.7's one-line hints.
-- **T4:** 19.10's tie order, 19.11's good-news guards.
-- **Director:** 13.11 (build "Replay tutorial" or drop it). **Art:** AC-02.1 and AC-02.3 numbers.
-- **The user, on the iPhone:** MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the plugin), 21.6 and 23.5. 18.7 is a copy review by narrative and the scientist.
+| Row | Status | Proved by, or what is missing |
+|---|---|---|
+| AC-02.1 | manual | Art's measured bounds (§3A.14). The headless runner draws no pixels, so the capture is a Mac windowed run, and the feel is MAN-D3 on the iPhone |
+| AC-02.3 | covered | `int/ac02_visible_delta`: the 11 §4.3 recipe fixtures, mapped; every pair clears art's deltas (largest tells: `freshly_fed`/`at_peak` rise ×22.3, `at_peak`/`collapsing` dome ×7.9, `freshly_fed`/`hungry` rise ×10.0, `hungry`/`unhealthy` rise ×10.2, `moldy` against each other state by `mold`) |
+| AC-10.7 | covered | `int/ac10_7_milestone_pairs`: `getting_stretchy`, `trait_revealed`, `off_to_nap` and `waking_up` each raise one toast and write one journal entry; `first_rise` yields to `waking_up`; no move line for `first_nap`; nothing is raised or journaled under `first_nap`, `first_wake` or `stage_steady` (game-copy §14.1; the MVP journal has no separate stage line, D-068) |
+| AC-11.4 | waived | D-069: no save version change in Phase 4 |
+| BT-12 | covered | AC-13.2 to AC-13.6 |
+
+**Not closed at the Phase 4 exit:** no auto row. What remains is the user's, on the iPhone: MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the notification plugin, D-057), 21.6, 22.11, 23.5 and AC-02.1's feel.
 
 ---
 
@@ -1471,7 +1475,7 @@ The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iO
 
 #### MAN-D3 Feel
 
-- [ ] Left alone, the starter looks alive but calm, with no flicker or stutter.
+- [ ] Left alone, the starter looks alive but calm, with no flicker or stutter (AC-02.1). A rising starter visibly breathes; a dormant one, or one under hooch, is still.
 - [ ] Turning the jar with either thumb is comfortable, and it stops softly near the sides. Pinch zoom is smooth, with no jump when the second finger lands. Double-tap resets the view.
 - [ ] Start a drag on the jar and slide over the action bar. The jar keeps turning, and no button fires.
 - [ ] Feed, then Mix (2 taps). The feed plays smoothly the whole way, never choppy. At the standard text size, the feed sheet shows every choice without scrolling.
@@ -1492,6 +1496,7 @@ The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iO
 #### MAN-D5 Sound
 
 - [ ] Sound on, ringer on, medium volume: the room tone is quiet, and pops, lid, pour and stir match what you see. Nothing is loud, harsh or crackly.
+- [ ] AC-22.11 (D-069): volume at maximum, feed a starter that is bubbling (the loudest overlap: the feed sequence, pops and the room tone together). No crackle, buzz or distortion at the loudest moment.
 - [ ] Sound off in Settings: silence through a feed and a smell.
 - [ ] Each lower volume step is quieter, and the lowest is silent.
 - [ ] Flip the ring/silent switch to silent. Write down whether the game goes quiet.
@@ -1735,3 +1740,7 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-42 | ux §15's three haptic levels (light, medium, firm) and the feed beats' sequences aren't in T1's per-moment `Haptics.PATTERNS` (tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke). | ux-designer, T1, T3 | **Resolved (D-068):** T1's moment ids are the contract, T3 maps each ux §15 beat to one, and strengths are judged on the iPhone. |
 | OD-43 | **The fresh-clone import crash (signal 11, twice on 2026-11-27).** Both macOS reports show the same null read (0x10) on a worker thread at the very start of the import, while the first threaded batch runs: `en.csv`, the two fonts and the two Ogg room tones (T2's new `.import` files joined that batch). Phase 3's double free hit the same batch. QA could not reproduce it: 0 crashes in 82 fresh imports on scratch copies (my branch, the director's own crashed clone, 6 or 10 at once, and under 8 busy CPU loops). | T1 (project.godot), director | **Accepted as D-066** (project.godot change by T1). Set `editor/import/use_multiple_threads=false` in project.godot. QA checked the setting exists in 4.7.2 and is honored (the batch then imports one file at a time). Cost: a full fresh import takes 2.6 to 2.8 s instead of 2.4 to 2.5 s (Mac estimate, two runs each). It affects only importing. Keep R-0's single retry as the backstop. |
 | OD-44 | **A new leak at exit from T2's `tests/unit/view/test_places.gd`.** `test_empty_jar_hides_the_starter_and_refills` leaves the empty jar, so `JarAudio` plays `starter_new.wav`. In a headless run that playback is never released, so the exit reports an AudioStreamPlaybackWAV and an AudioStreamWAV leaked and the file still in use. QA ran every view test file with `--verbose`; only this one leaks. On a scratch copy, stopping the players in `_exit_tree` did not help, and skipping `play()` when `DisplayServer.get_name() == "headless"` did (0 leaked). | T2 | Keep `JarAudio`'s pool bookkeeping but skip the actual `play()` in a headless run, or let tests turn playback off. The leak guard (R-6c) fails `--strict` on it once the suite's other failures are fixed. |
+| OD-45 | **Resolved (559d38c, D-070).** **D-069's rye rule for `getting_stretchy` wasn't built** (AC-19.6). QA ran it through Session on a65a262: a starter at maturity 0.329 fed `FeedAction.from_preset(1.0, &"rye", 100.0)` (rye share 0.667) still gets `getting_stretchy`, whose copy says it pulls into strands. | T4 (stopped; the director assigns) | Skip the rule while rye share ≥ 0.5 (the cutoff the rye cracks and `airy_pasty` use), with a negative case in `t4/getting_stretchy`. To decide: once the starter goes white-majority later, does it fire then (once per starter) or never? |
+| OD-46 | **The stage milestones aren't written** (progression §4 lists `stage_steady`, `stage_mature`, `stage_seasoned`, `one_week` and others as P0). Only Day one and the unlock lines exist, so `MILESTONE_STAGE_*` and the other `MILESTONE_*` keys in `en.csv` are unused. mvp-scope's minimal journal lists no milestones, and D-068 adds nothing, so AC-10.7 reads `stage_steady` as told by `getting_stretchy` and the unlock lines. | game-designer, director | Proposal: record it as Phase 5 (or drop the keys), so progression §4 and the catalog stop promising entries the MVP doesn't write. |
+| OD-47 | **Move lines are the journal's largest entries.** Each carries the whole environment record (place, temperature, humidity, container, cover, time) plus `from_location`. Two days of moves just past the merge window fill the byte cap at 278 move lines and bring save.json to 108,052 bytes, 84% of the 128 KB budget (AC-25.5, Mac). It passes, with less headroom than any other run. | T1 | Optional: keep only the place and its temperature in a move line's data. |
+| OD-48 | **The steady day spends the info cap.** The feed that crosses `steady` fires `getting_stretchy` and `trait_revealed`; with `first_rise` and `peak_now` later that day, the 4 info toasts are used, so a first fridge move the same day gets no `off_to_nap` (it writes a plain move line, as D-067 says). Seen in AC-10.7's run. | game-designer | Accept (the caps work as designed), or let the action-triggered `off_to_nap` bypass the info cap. |
