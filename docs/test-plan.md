@@ -871,7 +871,7 @@ Rules: game-mechanics §7.4 and events-catalog §4. T4 writes each rule's unit t
 | AC-19.3 | `waking_up` (info, once per fridge stay) | After a fridge stay, the first rise crossing 1.25 upward after a feed | A rise with no fridge stay; the second rise after the same stay; leaving the fridge with no feed | Fires once per stay, on the crossing step. `first_wake` is journal only. | auto, T4 + QA |
 | AC-19.4 | `fed_before_peak` (nudge, 72 h) | A 3rd feed in a row with `rise_phase` `freshly_fed`, `developing` or `active` | An `on_time` feed in between resets the count | One "Got it" button. Nudge rules hold: deferred to 08:00 in quiet hours, dropped when stale, ≤ 2 nudges a day. EC-04 (12 feeds in 2 h) fires it once. | auto, T4 + QA |
 | AC-19.5 | `warm_and_quick` (info, 72 h) | A feed at `warm_spot`, or the proofing box at 26 to 30 °C | `counter`, `window_sill`, `fridge` | Fires at the peak when feed-to-peak ≤ 0.85 × the forecast for the same feed at 22 °C (spec §14.1; warm spot about 0.80). | auto, T4 + QA |
-| AC-19.6 | `getting_stretchy` (info, one-time per starter) | `maturity` crosses 0.33 | Maturity already ≥ 0.33 at load; a rye-majority starter (rye share ≥ 0.5, D-069: its "pulls into strands" copy is false for rye) | Fires once per starter. `stage_steady` is journal only. The P1 chips open with it (AC-17.6). | auto, T4 + QA |
+| AC-19.6 | `getting_stretchy` (info, one-time per starter) | `maturity` crosses 0.33 | Maturity already ≥ 0.33 at load; a rye-majority starter (rye share ≥ 0.5, D-069: its "pulls into strands" copy is false for rye) | Fires once per starter. A rye starter that later turns mostly wheat gets it on its first qualifying feed under 0.5 rye share (D-070). `stage_steady` is journal only. The P1 chips open with it (AC-17.6). | auto, T4 + QA |
 | AC-19.7 | `big_bubble` (info, ambient, 48 h, ≤ 1 a day) | `rise_phase` enters `near_peak` with `feed_u` ≥ 0.85 | `feed_u` 0.8499; a second qualifying cycle within 48 h | Fires on the entering step, and the jar shows it (`VisualParams.big_bubble`, CLAUDE.md rule 2). Variant `_TOAST_<1 + feed_count % 3>`. The first line dropped from a return summary. | auto, T4 + QA |
 | AC-19.8 | `trait_revealed` (info, one-time per trait) | Stage `steady` (AC-16.1), and a drift (AC-16.3) | The same trait again | Once per trait. A drift uses `EVENT_TRAIT_DRIFT_*`. | auto, T4 + QA |
 
@@ -979,8 +979,8 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 | AC-27.1 | A starter lost and a new one started | The journal | Every entry keeps the `starter_id` of its starter. The new starter's entries form a new chapter after the memorial, and no old-starter entry follows them. Old chapters are never edited. | auto, QA |
 | AC-27.2 | A revealed trait, then a drift (AC-16.1, AC-16.3) | The journal | One trait card per trait, in words (`TRAIT_*`), and one drift line (`EVENT_TRAIT_DRIFT_*`). Never a number or a bar. | auto, T1 + T3 |
 | AC-27.3 | Unlocks earned in play (progression §3) | The journal | One milestone line per unlock (`UNLOCK_<ID>_TOAST`, body `UNLOCK_<ID>_BODY`, both in `en.csv`), in `Unlocks.EARNED` order when several open at once, never twice. Unlocks are per player, so a new starter neither loses them nor repeats their lines. | auto, QA |
-| AC-27.4 | A starter's first real-time feed | The journal | Exactly one Day one page per starter (AC-13.8). | auto, QA |
-| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3 (`{days}` at least 6). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
+| AC-27.4 | A starter's first real-time feed | The journal | Exactly one Day one page for a starter adopted through the tour or the skip path (AC-13.8). A "Start again" starter gets none, because the page is about taking over from M. (D-070). | auto, QA |
+| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3 (`{days}` at least 4, and at least 6 once fed, D-070). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
 | AC-27.6 | The whole journal | Rendered, and over a long play | Every entry kind renders with its copy (T1's `test_journal_copy`), and the journal stays inside SAVE-13's caps. | auto, T1 + QA |
 
 ### 3A.14 Carried from Phase 3 (D-052)
@@ -995,7 +995,7 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 
 ### 3A.15 Traceability (Phase 4)
 
-Final round (D-069) closed on `phase-4-polish` a65a262 plus QA's final-round tests. **covered** = a test in `tests/run.sh --strict` asserts the Then (for a capture row, the named probe rows passed; for a review row, the review is done); **part** = some of it is asserted and the rest is named with its owner; **manual** = it needs the iPhone; **waived** = dropped or deferred in writing, with its decision; **open** = nothing asserts it yet.
+Final round (D-069, D-070) closed on `phase-4-polish` fa57d0c (every track's final round except T2's, below) plus QA's final-round tests. **covered** = a test in `tests/run.sh --strict` asserts the Then (for a capture row, the named probe rows passed; for a review row, the review is done); **part** = some of it is asserted and the rest is named with its owner; **manual** = it needs the iPhone; **waived** = dropped or deferred in writing, with its decision; **open** = nothing asserts it yet.
 
 | Group | Rows | covered | part | manual | waived | open |
 |---|---|---|---|---|---|---|
@@ -1005,16 +1005,16 @@ Final round (D-069) closed on `phase-4-polish` a65a262 plus QA's final-round tes
 | AC-16 Traits and renaming | 6 | 6 | 0 | 0 | 0 | 0 |
 | AC-17 Inspection | 9 | 8 | 1 | 0 | 0 | 0 |
 | AC-18 Empty jar | 7 | 7 | 0 | 0 | 0 | 0 |
-| AC-19 Events | 13 | 10 | 3 | 0 | 0 | 0 |
-| AC-20 Notification | 11 | 9 | 1 | 1 | 0 | 0 |
+| AC-19 Events | 13 | 13 | 0 | 0 | 0 | 0 |
+| AC-20 Notification | 11 | 10 | 0 | 1 | 0 | 0 |
 | AC-21 Haptics | 6 | 5 | 0 | 1 | 0 | 0 |
 | AC-22 Audio | 12 | 7 | 2 | 1 | 0 | 2 |
 | AC-23 Battery | 5 | 3 | 1 | 1 | 0 | 0 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 | 0 | 0 |
 | AC-26 Saves | 2 | 2 | 0 | 0 | 0 | 0 |
-| AC-27 Richer journal | 6 | 5 | 1 | 0 | 0 | 0 |
-| **Total** | **116** | **99** | **9** | **5** | **1** | **2** |
+| AC-27 Richer journal | 6 | 6 | 0 | 0 | 0 | 0 |
+| **Total** | **116** | **104** | **4** | **5** | **1** | **2** |
 
 At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open.
 
@@ -1061,14 +1061,14 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 18.6 | covered | `t3/p4::test_empty_jar_screen` |
 | 18.7 | covered (review) | Narrative's review (6b57f53, 4 wording fixes) and the scientist's (a214338, 10 accuracy fixes) |
 | 19.1 to 19.5, 19.7, 19.8 | covered | `t4/first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `big_bubble`, `trait_revealed` (each also in live play and catch-up) |
-| 19.6 | part | `t4/getting_stretchy` covers the crossing feed and once per starter. **D-069's rye case fails today** (QA, 2026-11-28): a starter at maturity 0.329 fed `FeedAction.from_preset(1.0, &"rye", 100.0)` has rye share 0.667 and still gets `getting_stretchy`. Rule and test: T4 |
+| 19.6 | covered | `t4/getting_stretchy`: the crossing feed, once per starter, and D-069 and D-070's rye cases (`::test_a_mostly_rye_starter_never_gets_it_and_a_white_bread_one_does`, `::test_the_rye_cut_is_at_a_share_of_0_5`, `::test_a_rye_starter_that_turns_mostly_wheat_gets_it_then`). QA found the rye case failing on a65a262 (OD-45); sim-final fixed it in 559d38c |
 | 19.9 | covered | `int/ac10_events::test_ac_19_9_p1_places_and_flours_over_random_months`: random months from a young starter with all 4 flours, the 3 hydration presets, all 5 places (box at 24 to 30 °C), smells, inspections, fridge flips, early-feed runs and foreground play; AC-10.2's caps and holds plus the new cooldowns, once-per-starter and once-per-player rules. 5 months per gate (50 at `--seeds=1000`) exercised 7 of the 8 new rules (not `big_bubble`, which T4's test covers) |
-| 19.10 | part | Determinism holds (`t4/rule_index`). The tie order over all 16 isn't written down or tested. T4 |
-| 19.11 | part | `off_to_nap` and `first_acetone` never fire while unhealthy (`t4`). `waking_up`, `warm_and_quick`, `big_bubble`, `getting_stretchy` and `trait_revealed` aren't asserted. T4 |
+| 19.10 | covered | `t4/tie_order` (the 16-rule order is `rule_index.gd`, D-070), `t4/rule_index` |
+| 19.11 | covered | `t4/good_news_guards::test_the_phase_4_good_news_never_fires_while_unhealthy_or_moldy`, `::test_the_slice_good_news_and_the_neutral_info_rules_too`, `::test_every_info_rule_is_listed_here` |
 | 19.12 | covered | `t4/rule_index::test_rules_are_pure_and_deterministic`, `property/prop_sim` (PROP-13) |
 | 19.13 | covered | `perf/catch_up` with the full registry. Device number in MAN-D7 |
 | 20.1 to 20.5, 20.7, 20.8 | covered | `int/ac20_notifier`, `t1/phase4_session::test_notifier_plans_*`, `::test_session_schedules_*` |
-| 20.6 | part | Fridge, unhealthy, moldy and the empty jar schedule nothing (`int/ac20_notifier`). The time-scale case (always real time, D-068) isn't asserted. T1 |
+| 20.6 | covered | Fridge, unhealthy, moldy and the empty jar schedule nothing (`int/ac20_notifier::test_ac_20_6_*`). Real time under a time scale or time travel (D-068): `t1/notify_real_time` (4 tests). That was a real bug, fixed in 559d38c (D-070) |
 | 20.9 | covered | `perf/notify` (14 days in the fridge, fastest of 7, Mac estimate). Device number in MAN-D7 |
 | 20.10 | manual | MAN-D6, after the iOS plugin |
 | 20.11 | covered | `lint copy` |
@@ -1104,8 +1104,8 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 26.2 | covered | `t1/phase4_session::test_od_29_old_saves_get_the_unlocks_they_earned`, `save/year_and_v1::save_11_*` |
 | 27.1, 27.3 | covered | `int/ac27_journal` |
 | 27.2 | covered | `t1/phase4_session::test_trait_reveal_reaches_*`, `t3/p4` (trait toast, journal card) |
-| 27.4 | covered | `int/ac13_onboarding` |
-| 27.5 | part | One memorial per loss (`int/ac18`), and memorials survive the caps over 2 days of bursts and 120 days of care (`int/ac25_journal_merge`, `save/year_and_v1`). The memorial's stats and epitaph aren't asserted. T1 |
+| 27.4 | covered | One page each for the tour and the skip path (`int/ac13_onboarding`); none for a seeded or a "Start again" starter (`int/ac27_journal`), and exactly one after a loss and a new starter (`int/ac25_journal_merge`) |
+| 27.5 | covered | `t1/memorial_pages` (each loss's page with every narrative §9.3 stat, never dropped by the caps), `t1/memorial_days` (`{days}` at least 4, 6 once fed, D-070), `int/ac18`, and memorials kept through 2 days of bursts and 120 days of care (`int/ac25_journal_merge`, `save/year_and_v1`) |
 | 27.6 | covered | `t1/journal_copy` (with D-067), `save/year_and_v1::save_13_*` |
 
 **The carried rows (§3A.14):**
@@ -1118,10 +1118,8 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | AC-11.4 | waived | D-069: no save version change in Phase 4 |
 | BT-12 | covered | AC-13.2 to AC-13.6 |
 
-**Not closed at the Phase 4 exit**, by owner:
-- **T1:** 20.6's time-scale case (D-068), 27.5's memorial stats and epitaph.
-- **T2:** 17.5's spoon and orbit, 22.4's Master mute, 22.7's voice limit (open), 22.8's pops (open), 22.9's chime wait, 23.3's hidden `World`.
-- **T4:** 19.6's rye case (D-069, fails today), 19.10's tie order, 19.11's good-news guards.
+**Not closed on `phase-4-polish` fa57d0c**, by owner:
+- **T2:** 17.5's spoon and orbit, 22.4's Master mute, 22.7's voice limit (open), 22.8's pops (open), 22.9's chime wait, 23.3's hidden `World`. T2's final round (`tests/unit/view/test_p4_final_rows.gd`, branch commit 1134876) covers all six; it is not merged yet. QA's trial merge is in the Phase 4 exit report.
 - **The user, on the iPhone:** MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the plugin), 21.6, 22.11, 23.5 and AC-02.1's feel.
 
 ---
@@ -1744,7 +1742,7 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-42 | ux §15's three haptic levels (light, medium, firm) and the feed beats' sequences aren't in T1's per-moment `Haptics.PATTERNS` (tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke). | ux-designer, T1, T3 | **Resolved (D-068):** T1's moment ids are the contract, T3 maps each ux §15 beat to one, and strengths are judged on the iPhone. |
 | OD-43 | **The fresh-clone import crash (signal 11, twice on 2026-11-27).** Both macOS reports show the same null read (0x10) on a worker thread at the very start of the import, while the first threaded batch runs: `en.csv`, the two fonts and the two Ogg room tones (T2's new `.import` files joined that batch). Phase 3's double free hit the same batch. QA could not reproduce it: 0 crashes in 82 fresh imports on scratch copies (my branch, the director's own crashed clone, 6 or 10 at once, and under 8 busy CPU loops). | T1 (project.godot), director | **Accepted as D-066** (project.godot change by T1). Set `editor/import/use_multiple_threads=false` in project.godot. QA checked the setting exists in 4.7.2 and is honored (the batch then imports one file at a time). Cost: a full fresh import takes 2.6 to 2.8 s instead of 2.4 to 2.5 s (Mac estimate, two runs each). It affects only importing. Keep R-0's single retry as the backstop. |
 | OD-44 | **A new leak at exit from T2's `tests/unit/view/test_places.gd`.** `test_empty_jar_hides_the_starter_and_refills` leaves the empty jar, so `JarAudio` plays `starter_new.wav`. In a headless run that playback is never released, so the exit reports an AudioStreamPlaybackWAV and an AudioStreamWAV leaked and the file still in use. QA ran every view test file with `--verbose`; only this one leaks. On a scratch copy, stopping the players in `_exit_tree` did not help, and skipping `play()` when `DisplayServer.get_name() == "headless"` did (0 leaked). | T2 | Keep `JarAudio`'s pool bookkeeping but skip the actual `play()` in a headless run, or let tests turn playback off. The leak guard (R-6c) fails `--strict` on it once the suite's other failures are fixed. |
-| OD-45 | **D-069's rye rule for `getting_stretchy` isn't built** (AC-19.6). QA ran it through Session on a65a262: a starter at maturity 0.329 fed `FeedAction.from_preset(1.0, &"rye", 100.0)` (rye share 0.667) still gets `getting_stretchy`, whose copy says it pulls into strands. | T4 (stopped; the director assigns) | Skip the rule while rye share ≥ 0.5 (the cutoff the rye cracks and `airy_pasty` use), with a negative case in `t4/getting_stretchy`. To decide: once the starter goes white-majority later, does it fire then (once per starter) or never? |
+| OD-45 | **Resolved (559d38c, D-070).** **D-069's rye rule for `getting_stretchy` wasn't built** (AC-19.6). QA ran it through Session on a65a262: a starter at maturity 0.329 fed `FeedAction.from_preset(1.0, &"rye", 100.0)` (rye share 0.667) still gets `getting_stretchy`, whose copy says it pulls into strands. | T4 (stopped; the director assigns) | Skip the rule while rye share ≥ 0.5 (the cutoff the rye cracks and `airy_pasty` use), with a negative case in `t4/getting_stretchy`. To decide: once the starter goes white-majority later, does it fire then (once per starter) or never? |
 | OD-46 | **The stage milestones aren't written** (progression §4 lists `stage_steady`, `stage_mature`, `stage_seasoned`, `one_week` and others as P0). Only Day one and the unlock lines exist, so `MILESTONE_STAGE_*` and the other `MILESTONE_*` keys in `en.csv` are unused. mvp-scope's minimal journal lists no milestones, and D-068 adds nothing, so AC-10.7 reads `stage_steady` as told by `getting_stretchy` and the unlock lines. | game-designer, director | Proposal: record it as Phase 5 (or drop the keys), so progression §4 and the catalog stop promising entries the MVP doesn't write. |
 | OD-47 | **Move lines are the journal's largest entries.** Each carries the whole environment record (place, temperature, humidity, container, cover, time) plus `from_location`. Two days of moves just past the merge window fill the byte cap at 278 move lines and bring save.json to 108,052 bytes, 84% of the 128 KB budget (AC-25.5, Mac). It passes, with less headroom than any other run. | T1 | Optional: keep only the place and its temperature in a move line's data. |
 | OD-48 | **The steady day spends the info cap.** The feed that crosses `steady` fires `getting_stretchy` and `trait_revealed`; with `first_rise` and `peak_now` later that day, the 4 info toasts are used, so a first fridge move the same day gets no `off_to_nap` (it writes a plain move line, as D-067 says). Seen in AC-10.7's run. | game-designer | Accept (the caps work as designed), or let the action-triggered `off_to_nap` bypass the info cap. |

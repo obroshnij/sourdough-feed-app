@@ -62,6 +62,15 @@ func test_ac_27_1_and_27_3_unlock_lines_and_a_chapter_per_starter() -> void:
 		if e.starter_id == old_id:
 			old_left += 1
 	check(old_left > lines.size(), "the old chapter is kept (%d entries)" % old_left)
+	# AC-27.4 (D-070): the Day one page is for a starter adopted through the tour or the skip path (one each:
+	# int/ac13_onboarding). This phone's first starter was seeded, not adopted, and a "Start again" starter's
+	# first feed writes none either.
+	check(h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")).ok, "the new starter's first feed")
+	var day_one: Array[String] = []
+	for e: JournalEntry in s.get_journal():
+		if e.kind == &"milestone" and String(e.data.get("milestone", "")) == "day_one":
+			day_one.append(e.starter_id)
+	check_eq(day_one.size(), 0, "no Day one page for a seeded or a Start again starter (%s)" % str(day_one))
 
 
 static func _unlock_lines(h: SliceHarness) -> Array[String]:

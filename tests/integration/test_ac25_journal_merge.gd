@@ -157,7 +157,8 @@ func _check_caps(h: SliceHarness, where: String) -> void:
 	for e: JournalEntry in journal:
 		if e.kind == &"milestone" and str(e.data.get("milestone", "")) == "day_one":
 			day_one += 1
-	check(day_one >= 1, "%s: the Day one page is never dropped" % where)
+	# One page: the adopted starter's. Its replacement after the loss gets none (AC-27.4, D-070).
+	check_eq(day_one, 1, "%s: the Day one page is never dropped, and there is only one" % where)
 	var size: int = h.bytes_of(SaveStore.FILE_MAIN).size()
 	check(size <= SIZE_BUDGET, "%s: save.json %d bytes within %d" % [where, size, SIZE_BUDGET])
 
