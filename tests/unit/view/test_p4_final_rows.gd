@@ -389,7 +389,7 @@ func test_ac_17_5_the_spoon_handle_clears_the_rim_at_every_surface_height() -> v
 			spoon._pose(x)
 			var tr: Transform3D = world.jar.global_transform.affine_inverse() * spoon.handle.global_transform
 			var axis: Vector3 = tr.basis.y.normalized()
-			var low: Vector3 = tr.origin - axis * 0.065
+			var low: Vector3 = tr.origin - axis * InspectSpoon.HANDLE_M * 0.5
 			if low.y < JarGeometry.HEIGHT_M:
 				var at_rim: Vector3 = low + axis * ((JarGeometry.HEIGHT_M - low.y) / axis.y)
 				worst = maxf(worst, Vector2(at_rim.x, at_rim.z).length())

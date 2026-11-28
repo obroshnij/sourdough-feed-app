@@ -27,6 +27,8 @@ const STRAND_TIP_R_M: float = 0.0009
 ## Where the bowl works: a little off center, toward the camera's right.
 const BOWL_XZ: Vector2 = Vector2(0.006, 0.004)
 const HANDLE_LEAN_DEG: float = 10.0
+## Long enough to leave the top of the 50 degree close-up, so it never ends in mid air.
+const HANDLE_M: float = 0.2
 const STEEL: Color = Color(0.78, 0.79, 0.80)
 const CREAM: Color = Color(0.93, 0.89, 0.80)
 
@@ -73,13 +75,13 @@ func _init(jar: JarView) -> void:
 	var handle_mesh := CylinderMesh.new()
 	handle_mesh.top_radius = 0.0022
 	handle_mesh.bottom_radius = 0.0026
-	handle_mesh.height = 0.13
+	handle_mesh.height = HANDLE_M
 	handle_mesh.material = steel
 	handle = _mesh("Handle", handle_mesh)
 	# Leans toward the camera's right, out of the jar mouth. 10 degrees clears the rim (inner radius
 	# 38.5 mm) from the lowest surface: 6 mm + tan(10) x 134 mm = 30 mm. 18 degrees grazed it.
 	handle.basis = Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(-HANDLE_LEAN_DEG))
-	handle.position = handle.basis * Vector3(0.0, 0.065, 0.0) + Vector3(0.0, 0.002, 0.0)
+	handle.position = handle.basis * Vector3(0.0, HANDLE_M * 0.5, 0.0) + Vector3(0.0, 0.002, 0.0)
 	var full_mesh := SphereMesh.new()
 	full_mesh.radius = 0.0075
 	full_mesh.height = 0.005
