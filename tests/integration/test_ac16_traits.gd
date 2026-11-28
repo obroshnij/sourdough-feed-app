@@ -104,25 +104,25 @@ func _schedule() -> Array[Callable]:
 	var steps: Array[Callable] = []
 	var at: Callable = func(h: SliceHarness, hours_from_t0: float) -> void:
 		h.reopen_at(T0 + roundi(hours_from_t0 * HOUR))
-	steps.append(func(h: SliceHarness) -> void: h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, FeedAction.from_ratio(1.0, 1.0, &"white_bread")))
 	steps.append(func(h: SliceHarness) -> void: h.play(3 * HOUR))
-	steps.append(func(h: SliceHarness) -> void: h.apply(SmellAction.new()))
-	steps.append(func(h: SliceHarness) -> void: h.apply(InspectAction.new(&"consistency")))
-	steps.append(func(h: SliceHarness) -> void: h.apply(SetEnvironmentAction.to_location(&"window_sill")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, SmellAction.new()))
+	steps.append(func(h: SliceHarness) -> void: _do(h, InspectAction.new(&"consistency")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, SetEnvironmentAction.to_location(&"window_sill")))
 	steps.append(func(h: SliceHarness) -> void: at.call(h, 12.0))
-	steps.append(func(h: SliceHarness) -> void: h.apply(FeedAction.from_ratio(1.0, 1.0, &"rye", 60.0)))
-	steps.append(func(h: SliceHarness) -> void: h.apply(SetEnvironmentAction.to_location(&"proofing_box", 28.0)))
+	steps.append(func(h: SliceHarness) -> void: _do(h, FeedAction.from_preset(1.0, &"rye", 60.0)))
+	steps.append(func(h: SliceHarness) -> void: _do(h, SetEnvironmentAction.to_location(&"proofing_box", 28.0)))
 	steps.append(func(h: SliceHarness) -> void: h.play(5 * HOUR))
 	steps.append(func(h: SliceHarness) -> void: at.call(h, 24.0))
-	steps.append(func(h: SliceHarness) -> void: h.apply(FeedAction.from_ratio(2.0, 2.0, &"spelt", 125.0)))
-	steps.append(func(h: SliceHarness) -> void: h.apply(SetEnvironmentAction.to_location(&"fridge")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, FeedAction.from_preset(2.0, &"spelt", 125.0)))
+	steps.append(func(h: SliceHarness) -> void: _do(h, SetEnvironmentAction.to_location(&"fridge")))
 	steps.append(func(h: SliceHarness) -> void: at.call(h, 60.0))
-	steps.append(func(h: SliceHarness) -> void: h.apply(SetEnvironmentAction.to_location(&"counter")))
-	steps.append(func(h: SliceHarness) -> void: h.apply(FeedAction.from_ratio(1.0, 1.0, &"whole_wheat")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, SetEnvironmentAction.to_location(&"counter")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, FeedAction.from_ratio(1.0, 1.0, &"whole_wheat")))
 	steps.append(func(h: SliceHarness) -> void: h.play_irregular(8 * HOUR))
-	steps.append(func(h: SliceHarness) -> void: h.apply(InspectAction.new(&"development")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, InspectAction.new(&"development")))
 	steps.append(func(h: SliceHarness) -> void: at.call(h, 96.0))
-	steps.append(func(h: SliceHarness) -> void: h.apply(FeedAction.from_ratio(5.0, 5.0, &"white_bread")))
+	steps.append(func(h: SliceHarness) -> void: _do(h, FeedAction.from_ratio(5.0, 5.0, &"white_bread")))
 	steps.append(func(h: SliceHarness) -> void: h.play(2 * HOUR))
 	return steps
 
@@ -133,3 +133,9 @@ static func _trait_events(h: SliceHarness) -> int:
 		if String(e.data.get("event_id", "")) == "trait_revealed":
 			n += 1
 	return n
+
+
+## Every scheduled action must apply, or the four runs would agree only because none of them did anything.
+func _do(h: SliceHarness, action: GameAction) -> void:
+	var r: ActionResult = h.apply(action)
+	check(r.ok, "%s applies (%s)" % [action.kind, r.reason_key])
