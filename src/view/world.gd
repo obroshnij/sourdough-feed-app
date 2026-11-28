@@ -391,10 +391,8 @@ func _play_time_lapse(delta: float) -> void:
 			set_visuals(session.get_visuals())
 			set_night(session.get_night_factor())
 		rig.set_input_enabled(true)
-		if _demo:
-			_demo = false
-		else:
-			_bus_emit(&"time_lapse_finished")
+		_demo = false
+		_bus_emit(&"time_lapse_finished")
 
 
 func _poll_night(delta: float) -> void:
@@ -434,14 +432,15 @@ func _bus_emit(sig: StringName) -> void:
 		bus.emit_signal(sig)
 
 
-## The onboarding demo (Session.play_demo, D-059): its keyframes play like the away time-lapse.
-## It does not emit the time-lapse signals: the away summary must not follow the demo.
+## The onboarding demo (Session.play_demo, D-059): its keyframes play exactly like the away
+## time-lapse, with Bus.time_lapse_started and time_lapse_finished around it (T3 keeps its tour in
+## sync, Skip included). Unlike the return time-lapse, orbit and pinch stay on (ux-design §14.4 B6).
 func play_demo(result: CatchUpResult) -> void:
 	if result == null or result.keyframes.size() < 2:
 		return
 	time_lapse = TimeLapsePlayer.new(result.keyframes, result.time_lapse_duration_s(), reduce_motion)
 	_demo = true
-	rig.set_input_enabled(false)
+	_bus_emit(&"time_lapse_started")
 	_play_time_lapse(0.0)
 
 
