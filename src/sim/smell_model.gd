@@ -27,7 +27,7 @@ static func intensities(s: StarterState, env: EnvironmentState) -> Dictionary[St
 	out[&"mildly_fruity"] = 0.9 * gas_n * tri(p, 0.05, 0.3, 0.7) * damp
 	out[&"fresh_yeasty"] = gas_n * clampf(s.yeast / 0.5, 0.0, 1.0) * damp
 	out[&"yogurt"] = tri(s.acid, 0.25, 0.45, 0.70) * clampf(0.3 + gas_n, 0.0, 1.0) * damp
-	out[&"pleasantly_tangy"] = tri(s.acid, 0.40, 0.58, 0.72) * damp
+	out[&"pleasantly_tangy"] = tri(s.acid, 0.40, 0.58, 0.80) * damp  # spec v1.1 §13: was 0.72
 	out[&"strongly_acidic"] = clampf((s.acid - 0.66) / 0.15, 0.0, 1.0) * damp
 	out[&"alcohol"] = (0.8 * clampf(s.starved_h / 10.0, 0.0, 1.0) + 0.2 * s.hooch) * damp
 	out[&"acetone"] = clampf((s.starved_h - 14.0) / 24.0, 0.0, 1.0) * damp

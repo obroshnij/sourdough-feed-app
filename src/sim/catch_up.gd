@@ -48,6 +48,8 @@ static func run_with_rules(state: StarterState, env: EnvironmentState, history: 
 	var prev: StarterState = null
 	if has_rules:
 		prev = StarterState.new()
+		# One full copy; each step then copies only what Sim.step changes (no feeds in a catch-up).
+		prev.copy_from(state)
 		# Fields that stay the same object for the whole run are set once.
 		ctx = EventContext.new()
 		ctx.prev_state = prev
@@ -62,7 +64,7 @@ static func run_with_rules(state: StarterState, env: EnvironmentState, history: 
 		ctx.last_action = null
 	for i: int in steps:
 		if has_rules:
-			prev.copy_from(state)
+			prev.copy_step_fields_from(state)
 		var hooch_before: float = state.hooch
 		Sim.step(state, env)
 		var d: DerivedState = StateDeriver.derive(state, env)
