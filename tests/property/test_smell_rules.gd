@@ -123,7 +123,7 @@ static func _spec_13(s: StarterState, env: EnvironmentState) -> Dictionary[Strin
 		&"mildly_fruity": 0.9 * gas_n * _tri(p, 0.05, 0.3, 0.7),
 		&"fresh_yeasty": gas_n * clampf(s.yeast / 0.5, 0.0, 1.0),
 		&"yogurt": _tri(s.acid, 0.25, 0.45, 0.70) * clampf(0.3 + gas_n, 0.0, 1.0),
-		&"pleasantly_tangy": _tri(s.acid, 0.40, 0.58, 0.72),
+		&"pleasantly_tangy": _tri(s.acid, 0.40, 0.58, 0.80),
 		&"strongly_acidic": clampf((s.acid - 0.66) / 0.15, 0.0, 1.0),
 		&"alcohol": 0.8 * clampf(s.starved_h / 10.0, 0.0, 1.0) + 0.2 * s.hooch,
 		&"acetone": clampf((s.starved_h - 14.0) / 24.0, 0.0, 1.0),

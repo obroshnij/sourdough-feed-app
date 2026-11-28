@@ -538,7 +538,8 @@ func apply(action: GameAction) -> ActionResult:
 		var ctx: EventContext = _context(before, derived_before, action)
 		ctx.prev_env = env_before
 		result.events = EventRules.process(ctx, rules)
-	# A fridge move that fires off_to_nap is told by the event's own journal entry (game-copy §11).
+	# A fridge move that fires off_to_nap is told by the event's own journal entry, with no separate move line
+	# (game-copy §11, the director's ruling; QA's AC-06.1 and AC-06.5).
 	if main_entry != null and main_entry.kind == &"environment":
 		for e: SimEvent in result.events:
 			if e.id == &"off_to_nap":

@@ -31,6 +31,9 @@ const EXPECTED: Dictionary = {
 	# file) honors the silent switch, and mixing lets the player's own music keep playing.
 	"audio/general/ios/session_category": 0,
 	"audio/general/ios/mix_with_others": true,
+	# D-066: single-threaded import. 4.7.2's worker-thread import races in the first batch of a fresh import
+	# (signal 11, QA); one thread costs about 0.3 s per fresh import and doesn't touch the game.
+	"editor/import/use_multiple_threads": false,
 }
 
 

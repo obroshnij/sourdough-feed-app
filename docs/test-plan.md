@@ -79,9 +79,11 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 | R-4 | Tests extend `TestCase` (`tests/lib/case_base.gd`) and assert through its `check*` methods. A test with 0 checks fails. Tests never rely on `assert()`, which release builds strip. `skip(reason)` marks a test skipped. A failure recorded before the skip still fails it. `expect_error(fragment)` declares one logged error, which then fails the test only if it never appears. |
 | R-5 | One `PASS`, `SKIP <file>::<test> <reason>` or `FAIL <file>::<test> <message>` line per test (a FAIL may add indented detail lines). The last line is exactly `RESULT: <n> passed, <m> failed, <k> skipped`. Then `quit(1 if m > 0 else 0)`. |
 | R-6 | `run.sh` applies the outer timeout `perl -e 'alarm 600; exec @ARGV'` (`RUN_TIMEOUT_S`; 300 until the Phase 3 exit, when the suite reached about 210 s on the Mac). It passes only if the exit code is 0, the last stdout line matches `^RESULT: [0-9]+ passed, 0 failed, [0-9]+ skipped$`, and n > 0. Skips are printed and counted, never passes. `run.sh --strict` (the phase exit gate) also fails on any skip. Before the runner it runs five Python lints: `check_copy.py`, `build_catalog.py --check`, `sim.py vectors`, `verify_glb.py` on `assets/3d/jar_v0.glb` (AC-01.1, D-031, added in Phase 3), golden-fresh (the committed traces equal a fresh `sim.py trace`), and audio (`art/audio/scripts/verify_audio.py`, AC-22.1 to AC-22.3, added in Phase 4, OD-38). The audio lint **fails** when `ffmpeg` or numpy is missing, never skips: it runs with the first `python3` on PATH that can import numpy in `-I` mode (on this Mac `/opt/homebrew/bin/python3`; `/usr/bin/python3` 3.9 has none). QA checked all three outcomes on 2026-11-27: no ffmpeg on PATH gives `FAIL lint audio: ffmpeg not found`, ffmpeg without a numpy python gives `FAIL lint audio: no python3 on PATH can import numpy`, the normal PATH gives `PASS lint audio: RESULT: PASS`. |
+| R-6b | **Perf retry (OD-39, director 2026-11-27), on the same terms as R-0.** When the only failures are tests in `tests/perf/`, `run.sh` prints `WARN ... retrying only tests/perf/ once in a fresh process (OD-39)` and reruns `run_tests.gd -- --filter=res://tests/perf/`. Both runs print. A pass replaces the perf results, prints `PASS tests/perf/ on the retry (...): perf retried after load`, and the `RUN:` line ends with `perf retried after load`, which any phase-exit report must quote. A second failure fails the run (`FAIL tests/perf/ failed again on the retry`). Any other failure is never retried. Self-test cases `r6_perf_retry_passes` and `r6_perf_retry_fails` (37 of 37 on 2026-11-27). |
+| R-6c | **Leak guard (D-063, OD-34).** Godot reports leaks only at exit, after `RESULT`, on stderr, so `run.sh` now writes the runner's stderr to a file (printed after the run). Any "leaked at exit" or "still in use at exit" line fails `--strict` (`FAIL leaked at exit under --strict (D-063): ...`) and is a WARN otherwise. Self-test cases `r6_leak_fails_strict` and `r6_leak_warns_without_strict`. |
 | R-7 | User args after `--`: `--filter=<substring of file::test>` and `--seeds=<n>` (default 100). `--update-golden` is refused when `CI=1`. Any other argument fails the run. Every test file is loaded before filtering, so a filter never hides a broken file. |
 | R-8 | Loads every `.gd` under `res://src/` and fails on any that can't instantiate (LINT-03, `tests/lint/test_lint_03_typing.gd`). |
-| R-9 | `run.sh --selftest` runs each case in `tests/runner_selftest/cases/` as a throwaway project through `run.sh`'s own judge, and checks both the outcome and the reason (`expect_output`). 35 cases (35 of 35 on 2026-11-27). The two added in Phase 3 run a stand-in engine, `tests/runner_selftest/fake_godot_abort.sh`, whose `--import` dies like the crash above: once (retried, then passes with the WARN) and twice (fails with "crashed again"). The original 33: a positive control, a parse error, an untyped declaration, a non-TestCase file, an empty suite, a null call, `push_error`, a failed `assert`, an error in a test's `_init`, 0 checks, skips (counted, can't hide a failure, fail under `--strict`, milestone gate), a hang, no tests, a runner parse error, a runner exiting 0 with failures or 1 without, output after `RESULT`, the filter (and that it can't hide a parse error), `--update-golden` under `CI=1`, an unknown argument, a fresh checkout and a stale `.godot/` (each also run without `--import` to prove R-0 is what makes it come out right), and planted LINT-01 and LINT-03 violations plus a clean near-miss file. |
+| R-9 | `run.sh --selftest` runs each case in `tests/runner_selftest/cases/` as a throwaway project through `run.sh`'s own judge, and checks both the outcome and the reason (`expect_output`). 39 cases (39 of 39 on 2026-11-27, with R-6b's and R-6c's two each). The two added in Phase 3 run a stand-in engine, `tests/runner_selftest/fake_godot_abort.sh`, whose `--import` dies like the crash above: once (retried, then passes with the WARN) and twice (fails with "crashed again"). The original 33: a positive control, a parse error, an untyped declaration, a non-TestCase file, an empty suite, a null call, `push_error`, a failed `assert`, an error in a test's `_init`, 0 checks, skips (counted, can't hide a failure, fail under `--strict`, milestone gate), a hang, no tests, a runner parse error, a runner exiting 0 with failures or 1 without, output after `RESULT`, the filter (and that it can't hide a parse error), `--update-golden` under `CI=1`, an unknown argument, a fresh checkout and a stale `.godot/` (each also run without `--import` to prove R-0 is what makes it come out right), and planted LINT-01 and LINT-03 violations plus a clean near-miss file. |
 | R-10 | Tests that need T1 code call `require(&"<milestone>")` and SKIP until T1 lists that id in `Milestones.LANDED` (`src/core/milestones.gd`). Stubs from the contracts commit skip instead of failing, and each test turns on in the commit that makes its code real. Ids: `contracts`, `m2_sim`, `m3_clock`, `m4_save`, `m5_catchup` (`tests/lib/t1_api.gd`). QA only: `QA_FORCE_MILESTONES=m3_clock,m4_save tests/run.sh` runs gated tests early to report problems to T1. Never set it in CI or in a green-run report. |
 
 ---
@@ -905,8 +907,8 @@ Tested with a stand-in backend that records every call (TBD-T1). The real iOS pl
 |---|---|---|---|---|
 | AC-21.1 | `src/**` | Lint | `Input.vibrate_handheld` appears only in T1's haptics hook (TBD-T1). **Today** `src/view/orbit_camera.gd` calls it directly for the pinch-limit tick (Android only, ignoring the haptics setting). | auto (lint), QA |
 | AC-21.2 | Haptics off | A full feed with hooch, a smell, 10 pokes, a pinch to both limits, a long press, a discard | 0 calls reach the backend (A11Y-06). With haptics on, the same script reaches it at least once, so the spy is live. | auto, QA |
-| AC-21.3 | Haptics on, a fake clock | Each moment | The ux §6, §8, §9 and §15 pattern: poke, glass tap, pill tap, chip select, long press and pinch limit are light. Feed: hooch light, scrape light, flour medium, water 3 × light 150 ms apart, stir light every 180 ms, settle firm. Reduce motion feed: one firm. Smell: light, light, medium, 330 ms apart. Discard: firm. Timings within 1 frame. | auto, T2 + T3 |
-| AC-21.4 | The level table | Read by the test | light, medium and firm map to one pure table: ux §15 (10 ms at 0.3, 20 ms at 0.6, 35 ms at 1.0), or the iOS values the user picks on the iPhone (D-059). | auto, T1 |
+| AC-21.3 | Haptics on, a fake clock | Each moment | Every UI and view moment reaches the hook as `Bus.feedback(moment)` with the moment the ux pattern names (ux §6, §8, §9, §15). T1's table (`Haptics.PATTERNS`: tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke) is per moment, with first values to judge on the iPhone (D-059). The feed beats (water 3 × 150 ms, stir every 180 ms) and the smell swells are sequences T2 and T3 emit; their timing is checked within 1 frame. | auto, T2 + T3 |
+| AC-21.4 | The pulse table | Read by the test | One pure table, `Haptics.PATTERNS`: every pulse 1 to 35 ms (ux §15's firm is the longest) with amplitude in (0, 1]; sound-only moments (`preview`) have none. The iPhone may change the values (D-059). | auto, QA |
 | AC-21.5 | Every haptic moment | The audio trigger list | Also has a sound (ux §15: haptics are never the only cue). | auto, QA |
 | AC-21.6 | The iPhone 13 Pro | MAN-D4 | Every item is ticked. | manual |
 
@@ -935,7 +937,7 @@ Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 
 |---|---|---|---|---|
 | AC-23.1 | The app open | `interaction_ended`, then 3 s (`IDLE_AFTER_S`) with no input | `Engine.max_fps` is 30. On `interaction_started` it is 60 again at once (PERF-02). | auto, QA |
 | AC-23.2 | Any animation that isn't a camera move: a sheet opening, the feed sequence, the smell moment, the time-lapse, a card, the demo | While it runs | `Engine.max_fps` stays 60, and the 3 s idle timer restarts when it ends. **Fails today (QA, from the code):** only `OrbitCamera` emits `interaction_started` and `interaction_ended`, and `Session.start()` arms the idle timer at boot, so 3 s after launch every non-camera animation runs at 30 fps. | auto, T2 |
-| AC-23.3 | An opaque full-screen sheet (journal, settings) | Open, then closed | While open, low-processor mode is on or `World` is hidden, so 3D draw calls are 0 (PERF-09). Off again within 1 frame of closing. Never while the jar is visible, because the starter breathes (TBD-ARCH, T2). | auto, T2 |
+| AC-23.3 | An opaque full-screen sheet (journal, settings) | Open, then closed | `World` is hidden while it is open, so 3D draw calls are 0 (PERF-09), and shown again within 1 frame of closing. Low-processor mode stays off everywhere (D-065: the jar breathes continuously). | auto, T2 |
 | AC-23.4 | `project.godot` | PERF-10 | `keep_screen_on` = false, render scale 0.75, MSAA 2x, unless a decision row moves them. | auto, QA |
 | AC-23.5 | The iPhone 13 Pro | MAN-D7 | 10 minutes idle on the main screen: battery drop, Xcode's Energy Impact level and whether the phone gets warm are recorded, labeled "iPhone 13 Pro". | manual |
 
@@ -996,44 +998,54 @@ Updated as tests land. **planned** means the row waits for the named track's cod
 
 | Group | Rows | auto | manual, capture or review | Covered now (full + part) |
 |---|---|---|---|---|
-| AC-13 Onboarding | 13 | 12 | 1 | 4 + 2 |
-| AC-14 Flours and hydration | 7 | 7 | 0 | 2 + 1 |
+| AC-13 Onboarding | 13 | 12 | 1 | 5 + 1 |
+| AC-14 Flours and hydration | 7 | 7 | 0 | 3 + 0 |
 | AC-15 Places | 7 | 6 | 1 | 3 + 1 |
 | AC-16 Traits and renaming | 6 | 6 | 0 | 1 + 0 |
-| AC-17 Inspection | 9 | 9 | 0 | 2 + 1 |
-| AC-18 Empty jar | 7 | 6 | 1 | 0 |
+| AC-17 Inspection | 9 | 9 | 0 | 3 + 0 |
+| AC-18 Empty jar | 7 | 6 | 1 | 2 + 2 |
 | AC-19 Events | 13 | 13 | 0 | 0 |
-| AC-20 Notification | 11 | 10 | 1 | 0 |
-| AC-21 Haptics | 6 | 5 | 1 | 0 |
+| AC-20 Notification | 11 | 10 | 1 | 7 + 1 |
+| AC-21 Haptics | 6 | 5 | 1 | 4 + 0 |
 | AC-22 Audio | 12 | 11 | 1 | 3 + 0 |
-| AC-23 Battery | 5 | 4 | 1 | 1 + 0 |
+| AC-23 Battery | 5 | 4 | 1 | 1 + 1 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 |
 | AC-26 Saves | 2 | 2 | 0 | 0 |
 | AC-27 Richer journal | 5 | 5 | 0 | 0 |
-| **Total** | **115** | **108** | **7** | **16 + 5** |
+| **Total** | **115** | **108** | **7** | **32 + 6** |
 
-**Covered now (QA, 2026-11-27, against `phase-4-polish` before T1's Phase 4 contracts).** Each passes under `tests/run.sh`; "part" means the rest waits for the named track.
+**Covered now (QA, 2026-11-28, on `phase-4-polish` 3c11469 with T1's contracts, T2's view work and T4's events 73c650e).** Each passes under `tests/run.sh --strict`. "part" means the rest waits for the named track.
 
 | Row | Proved by | Status |
 |---|---|---|
-| AC-13.2 | `scenario/ac13_demo::test_ac_13_2_demo_frames_are_plain_60_s_steps_on_a_copy` | covered (stand-in B1 state until T1's preset) |
-| AC-13.3 | `scenario/ac13_demo::test_ac_13_3_demo_rises_through_the_phases_in_order_and_stops_at_peak` (393 steps, 6.55 h) | covered (same) |
-| AC-13.5 | `int/ac13_onboarding::test_ac_13_5_the_demo_never_touches_the_clock_or_the_save` | part: the EC-26 checks wait for T1's fix (QA bug sent 2026-11-27) |
-| AC-13.6 | `int/ac13_onboarding::test_ac_13_6_adopting_the_demo_saves_at_grid_now_with_no_time_travel` | covered |
-| AC-13.7 | `int/ac13_onboarding::test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry` (the skip path's B7 feed is on time) | part: the unlocks wait for T1, the beats for T3 |
-| AC-13.8 | same test | covered |
-| AC-14.1 | `int/ac14_15_flours_places::test_ac_14_1_every_flour_ratio_and_hydration_is_accepted` (36 feeds) | part: uses QA's grams until T1's planner takes the hydration (OD-25) |
+| AC-13.2 | `scenario/ac13_demo::test_ac_13_2_demo_frames_are_plain_60_s_steps_on_a_copy` (T1's `demo_start`) | covered |
+| AC-13.3 | `scenario/ac13_demo::test_ac_13_3_demo_rises_through_the_phases_in_order_and_stops_at_peak` (393 steps, 6.55 h) | covered |
+| AC-13.5 | `int/ac13_onboarding::test_ac_13_5_the_demo_never_touches_the_clock_or_the_save` (with EC-26: no return flow, no journal, no pending events for a starter with no name) | covered |
+| AC-13.6 | `int/ac13_onboarding::test_ac_13_6_*`, `scenario/ac13_demo::test_ac_13_6_and_13_7_tour_and_skip_start_from_the_same_state` | covered |
+| AC-13.7 | the same scenario test, and `int/ac13_onboarding::test_ac_13_7_and_13_8_*` (the skip path's B7 feed is on time) | part: the unlocks for T1's unit tests, the beats for T3 |
+| AC-13.8 | `int/ac13_onboarding::test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry` | covered |
+| AC-14.1 | `int/ac14_15_flours_places::test_ac_14_1_every_flour_ratio_and_hydration_is_accepted` (36 feeds through T1's `FeedAction.from_preset`, checked against the table) | covered |
 | AC-14.2 | `int/ac14_15_flours_places::test_ac_14_2_the_culture_follows_spec_6` | covered |
 | AC-14.3 | `int/ac14_15_flours_places::test_ac_14_3_v5_and_v6_through_the_session` | covered |
 | AC-15.1 | `int/ac14_15_flours_places::test_ac_15_1_the_new_places_take_their_climate` | covered |
 | AC-15.2 | `int/ac14_15_flours_places::test_ac_15_2_the_proofing_box_dial_stays_in_24_to_30` | part: the steppers are T3's |
 | AC-15.3 | `int/ac14_15_flours_places::test_ac_15_3_peak_order_across_places` (box 30 °C 4.53 h, warm spot and box 26 °C 5.02 h, counter 6.22 h, window sill 8.68 h) | covered |
 | AC-15.4 | `int/ac14_15_flours_places::test_ac_15_4_neglect_at_the_window_sill_and_the_hot_box` (sill unhealthy 5.83 d, moldy 11.44 d; box 30 °C gap 75.8 h) | covered |
-| AC-16.5 | `int/ac16_rename::test_ac_16_5_names_are_trimmed_bounded_and_survive_a_reload`, `::test_ec_31_two_hundred_renames_stay_inside_the_journal_caps` | covered |
-| AC-17.1 | `property/p1_inspection::test_ac_17_1_*` (thresholds, and 1,836 real states against spec §14) | part: rye `airy_pasty` waits for T1's v1.1 commit |
+| AC-16.5 | `int/ac16_rename::test_ac_16_5_*`, `::test_ec_31_*` | covered |
+| AC-17.1 | `property/p1_inspection::test_ac_17_1_*` (thresholds, and 1,872 real states against spec §14 v1.1, 36 of them rye `airy_pasty`) | covered |
 | AC-17.2 | `property/p1_inspection::test_ac_17_2_development_thresholds_and_keys` | covered |
-| AC-17.3 | `property/p1_inspection::test_ac_17_3_every_inspection_key_is_in_the_catalog_without_digits` (9,360 readouts) | covered |
+| AC-17.3 | `property/p1_inspection::test_ac_17_3_every_inspection_key_is_in_the_catalog_without_digits` (9,360 readouts, 93 keys) | covered |
+| AC-18.1 | `int/ac18_empty_jar::test_ac_18_1_discard_commits_the_memorial_and_the_empty_jar_in_one_save` | covered |
+| AC-18.3 | `int/ac18_empty_jar::test_ac_18_3_the_empty_jar_stays_empty_across_any_absence` (1 min, 8 h, 30 d, and the clock set back) | covered |
+| AC-18.4, AC-18.5 | `int/ac18_empty_jar::test_ac_18_4_and_18_5_start_again_from_the_empty_jar` (first loss `first_restart`, a second loss by 8 days' neglect gives `restart`, one memorial each) | part: "Pick for me" is T3's |
+| EC-25 | `int/ac18_empty_jar::test_ec_25_a_kill_around_discard_never_brings_the_mold_back` (cases a to d) | covered |
+| AC-20.1 to AC-20.5, AC-20.7, AC-20.8 | `int/ac20_notifier` (7 tests; the quiet-hours shift runs at UTC, the no-shift branch at UTC-10) | covered |
+| AC-20.6 | `int/ac20_notifier::test_ac_20_6_*` (fridge, already unhealthy, moldy, empty jar, no name yet) | part: the debug time-scale case is OD-40 |
+| AC-21.1 | `int/ac21_haptics::test_ac_21_1_only_the_hook_calls_vibrate_handheld` (no exceptions since T2's e41f4a5) | covered |
+| AC-21.5 | `int/ac21_haptics::test_ac_21_5_every_haptic_moment_also_makes_a_sound` (the poke's sound is `starter_poke` from `Bus.starter_tapped`) | covered |
+| AC-23.2 | T2's `World.is_busy()` reports every view animation (time-lapse, place move, feed, smell, camera, easing) through `Bus.interaction_started` every 0.5 s (630823d, D-065) | part: UI sheet and card tweens (T3) don't report yet, so they still drop to 30 fps after 3 s idle |
+| AC-21.2, AC-21.4 | `int/ac21_haptics::test_ac_21_2_*`, `::test_ac_21_4_*` | covered |
 | AC-22.1 to AC-22.3 | `lint audio` in `run.sh` (OD-38) | covered |
 | AC-23.1 | `int/ac23_idle_cap::test_ac_23_1_idle_cap_after_three_seconds_and_back_at_once` | covered |
 
@@ -1366,15 +1378,15 @@ Start from your named starter. Feed it, open F3, and use "+3 d" three times (onc
 
 ### iPhone play session (Phase 4, D-058)
 
-The user's iPhone 13 Pro (390 × 844 pt, iOS 27.2.1). Every number here is a real device number: label it "iPhone 13 Pro" with the build's commit, and it replaces a Mac estimate where one exists (D-058). For any fail, note what you saw and the time, and send it to the director.
+The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iOS 26.6, Metal 4.0, Forward Mobile, 0 script errors). Every number here is a real device number: label it "iPhone 13 Pro" with the build's commit, and it replaces a Mac estimate where one exists (D-058). For any fail, note what you saw and the time, and send it to the director.
 
-**Not reachable on the phone yet:** the dev overlay opens with F3, and a phone has no F3 key. QA asked T1 for a touch way to open it in debug builds. Until it lands, skip the items marked **F3**.
+**The dev overlay on the phone:** a phone has no F3 key, so in debug builds a **three-finger hold of 1 s** anywhere shows and hides it (T1, D-063). Items marked **F3** use it. Its frame line shows the frame time's p50 and p95 over 10 s, the FPS cap and the renderer.
 
 #### MAN-D0 Run steps
 
 1. One-time setup, which only you can do, is in the board's "Waiting on the user": sign in to Xcode, turn on Developer Mode, and trust the developer after the first install.
-2. Build and install with t1-toolchain's device script (its name and flags will be in `tools/build/README.md`). Keep the phone unlocked and nearby.
-3. To read the game's log: in Xcode, Window, then Devices and Simulators, select the phone, then Open Console. Or use the script's own log output.
+2. Build and install: `tools/build/export_ios_device.sh --run` (details in `tools/build/README.md`). Keep the phone unlocked and nearby. After the first install, trust the developer, then `--launch-only`. Free-team builds expire after 7 days: run `--run` again.
+3. To read the game's log: the script's `--run` summary prints the renderer line, error counts and launch timings, labeled "iPhone 13 Pro (device)". Debug builds also print one `[timing]` line per catch-up and per notification forecast, with steps and milliseconds. Or, in Xcode: Window, then Devices and Simulators, select the phone, then Open Console.
 4. For a true first launch, delete the app from the home screen (this deletes its save), then install again.
 
 #### MAN-D1 Install, first launch and the renderer line
@@ -1436,12 +1448,12 @@ Label each "iPhone 13 Pro" with the commit.
 | What | How | Target | Result |
 |---|---|---|---|
 | Launch to the first jar frame | Stopwatch from tapping the icon to the jar. 3 cold launches (swipe the app away in between), take the middle one | ≤ 2 s (PERF-05, AC-09.7) | |
-| Frame rate while turning the jar | Xcode's FPS gauge (Debug navigator), or the F3 frame line once T1 adds it. 60 s of turning | a steady 60 (PERF-01) | |
+| Frame rate while turning the jar | The **F3** frame line (p50 and p95 over 10 s), or Xcode's FPS gauge. 60 s of turning | a steady 60 (PERF-01) | |
 | CPU and GPU time per frame while turning | Xcode's GPU report | CPU ≤ 8 ms, GPU ≤ 10 ms (PERF-01) | |
 | Frame rate with no touch | After 3 s idle on the main screen | 30 (AC-23.1) | |
-| Frame rate during the feed with no touch | Same gauge | 60 (AC-23.2) | |
-| 14-day catch-up | The catch-up log line (asked of T1) after an **F3** jump | recorded (Mac estimate budget 250 ms) | |
-| The notification forecast on background | Its log line (asked of T1) | recorded (AC-20.9) | |
+| Frame rate during the feed with no touch | The **F3** frame line's cap | 60 while the view animates (AC-23.2: T2's busy report) | |
+| 14-day catch-up | The `[timing]` catch-up line in the log after an **F3** jump of +3 d, repeated to 14 d away | recorded (Mac estimate budget 250 ms) | |
+| The notification forecast on background | The `[timing]` forecast line in the log, with notifications on | recorded (AC-20.9) | |
 | Memory | Xcode's memory gauge, highest value in a session | recorded | |
 | Battery, 10 min idle on the main screen | Battery % before and after, Xcode's Energy Impact, warm or not | recorded (PERF-08, AC-23.5) | |
 | Heat after 15 min of play | Is the phone warm to the touch? | not hot | |
@@ -1652,3 +1664,9 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-36 | Spec v1.1 (scientist, 2026-11-27): `pleasantly_tangy` peaks at acid 0.80, was 0.72. `tests/property/test_smell_rules.gd` transcribes 0.72 | QA, T1 | QA changes its copy in the merge that brings T1's `SmellModel` change, so the gate never sees one without the other. The other v1.1 changes are AC-14.4, AC-16.1 and AC-17.4. |
 | OD-38 | `verify_audio.py` as a `run.sh` lint: it needs `ffmpeg` on PATH for the 2 Ogg loops | director | **Resolved (director, 2026-11-27):** the sixth lint in `run.sh` (R-6), failing rather than skipping when `ffmpeg` or numpy is missing. Wired after merging the sound set (b5b5cca). |
 | OD-37 | `mvp-scope.md` still says Godot 4.8 before any store release, and `roadmap.md` Phase 4 still lists the 4.8 upgrade and a screen-reader pass | director | The director is fixing both (2026-11-27). |
+| OD-39 | **The fastest of 7 can still fail under extreme load.** At cc1f700, one strict run right after the Mac restarted (load average 38) failed only PERF-03 at 311 ms. Rerun alone at load 4.7: 234.4 ms; the next full gate passed (230.8 ms, 419 passed). No code had changed. | director | **Resolved (director, 2026-11-27):** R-6b. One retry of `tests/perf/` in a fresh process, both runs printed, "perf retried after load" on the RUN line, a second failure fails the gate. |
+| OD-40 | **A debug time-scale run schedules the warning notification from the scaled clock** (AC-20.6). `Session._update_notification()` checks the opt-in and the name, not `is_time_traveling()`, so after F3 at 600x the plan's fire time is far off the wall clock. On the iPhone that would put a real notification at a wrong time. MAN-D6 also needs a way to see one real notification without waiting 4 days. | T1 | Skip the plan while time traveling, and add a debug-only "notify in 1 minute" control to the F3 overlay for MAN-D6. QA adds the case to `int/ac20_notifier` with the fix. |
+| OD-41 | **PERF-03 headroom is down to about 3 ms.** With T1's Phase 4 contracts the fastest of 7 rose from 230.8 to 246.8 ms (load average about 5 both times, Mac estimate), and T4's 8 new rules are still to come. | tech-architect, T1, T4 | Measure with T4's rules before deciding. Options: a cheaper rule path in catch-up (D-061 already skips foreground-only rules), or move the budget for the synchronous path only, since the app runs long catch-ups on a worker thread (D-050). Not QA's to tune. |
+| OD-42 | ux §15's three haptic levels (light, medium, firm) and the feed beats' sequences aren't in T1's per-moment `Haptics.PATTERNS` (tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke). | ux-designer, T1, T3 | Agree which `Bus.feedback` moment each beat of the feed and smell sequences emits, so AC-21.3 can be tested. |
+| OD-43 | **The fresh-clone import crash (signal 11, twice on 2026-11-27).** Both macOS reports show the same null read (0x10) on a worker thread at the very start of the import, while the first threaded batch runs: `en.csv`, the two fonts and the two Ogg room tones (T2's new `.import` files joined that batch). Phase 3's double free hit the same batch. QA could not reproduce it: 0 crashes in 82 fresh imports on scratch copies (my branch, the director's own crashed clone, 6 or 10 at once, and under 8 busy CPU loops). | T1 (project.godot), director | **Accepted as D-066** (project.godot change by T1). Set `editor/import/use_multiple_threads=false` in project.godot. QA checked the setting exists in 4.7.2 and is honored (the batch then imports one file at a time). Cost: a full fresh import takes 2.6 to 2.8 s instead of 2.4 to 2.5 s (Mac estimate, two runs each). It affects only importing. Keep R-0's single retry as the backstop. |
+| OD-44 | **A new leak at exit from T2's `tests/unit/view/test_places.gd`.** `test_empty_jar_hides_the_starter_and_refills` leaves the empty jar, so `JarAudio` plays `starter_new.wav`. In a headless run that playback is never released, so the exit reports an AudioStreamPlaybackWAV and an AudioStreamWAV leaked and the file still in use. QA ran every view test file with `--verbose`; only this one leaks. On a scratch copy, stopping the players in `_exit_tree` did not help, and skipping `play()` when `DisplayServer.get_name() == "headless"` did (0 leaked). | T2 | Keep `JarAudio`'s pool bookkeeping but skip the actual `play()` in a headless run, or let tests turn playback off. The leak guard (R-6c) fails `--strict` on it once the suite's other failures are fixed. |

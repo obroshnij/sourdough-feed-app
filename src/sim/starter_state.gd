@@ -117,6 +117,28 @@ func copy_from(other: StarterState) -> void:
 	feed_jitter = other.feed_jitter
 
 
+## PERF-03: copies only the 16 fields Sim.step writes (spec §7's step order; checked against sim.gd). Every
+## other field changes only at a feed, and a catch-up has none, so after one copy_from() this keeps the
+## previous-step buffer exact at about half the cost.
+func copy_step_fields_from(other: StarterState) -> void:
+	sim_time_unix = other.sim_time_unix
+	food = other.food
+	yeast = other.yeast
+	lab = other.lab
+	acid = other.acid
+	rise = other.rise
+	peak_rise = other.peak_rise
+	peak_rate = other.peak_rate
+	hooch = other.hooch
+	dryness = other.dryness
+	vigor = other.vigor
+	starved_h = other.starved_h
+	mold_risk = other.mold_risk
+	moldy = other.moldy
+	temp_c = other.temp_c
+	since_feed_s = other.since_feed_s
+
+
 func copy() -> StarterState:
 	var s := StarterState.new()
 	s.id = id

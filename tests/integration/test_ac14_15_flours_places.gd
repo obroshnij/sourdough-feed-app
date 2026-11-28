@@ -1,8 +1,6 @@
 extends SliceCase
-## Phase 4, AC-14 (flours and hydration) and AC-15 (the new places) through the real Session, with the API
-## that exists before T1's Phase 4 contracts. Grams for 60% and 125% use AC-14.1's proposed rule (OD-25):
-## today's FeedAction.from_ratio(f, f, flour, h) keeps w = f and Session rejects those feeds with
-## REASON_MASS. The commit that lands T1's hydration rule switches `_feed()` to T1's planner.
+## Phase 4, AC-14 (flours and hydration) and AC-15 (the new places) through the real Session. Feeds come from
+## T1's FeedAction.from_preset(f, flour, hydration) (D-063, OD-25), checked against AC-14.1's table here.
 
 const FLOURS: Array[StringName] = [&"white_bread", &"whole_wheat", &"rye", &"spelt"]
 ## AC-14.1's table: [f, hydration %, keep g, flour g, water g].
@@ -232,20 +230,9 @@ func test_ac_15_4_neglect_at_the_window_sill_and_the_hot_box() -> void:
 
 # ------------------------------------------------------------------ helpers
 
-## AC-14.1's proposed rule (OD-25): keep = round(150 / (1 + f + f × h / 100)), flour = keep × f,
-## water = flour × h / 100; 1:5:5 rounds flour and water to 5 g.
+## T1's hydration presets (D-063): keep = round(150 / (1 + f + f × h / 100)), 1:5:5 rounded to 5 g.
 static func _feed(f: float, h: float, flour: StringName) -> FeedAction:
-	var a := FeedAction.new()
-	var keep: float = roundf(150.0 / (1.0 + f + f * h / 100.0))
-	var fl: float = keep * f
-	var water: float = fl * h / 100.0
-	if f >= 5.0:
-		fl = roundf(fl / 5.0) * 5.0
-		water = roundf(water / 5.0) * 5.0
-	a.kept_g = keep
-	a.flour_g = {flour: fl}
-	a.water_g = water
-	return a
+	return FeedAction.from_preset(f, flour, h)
 
 
 ## Hours from a 1:1:1 feed (feed_u 0.5, temp_c at the place) to the first unhealthy and the first moldy
