@@ -19,6 +19,18 @@ const BAR_HEIGHT: float = 72.0
 const MOLDY_LOCKS: Dictionary[StringName, StringName] = {
 	&"feed": &"MOLD_FEED_BLOCKED", &"smell": &"SMELL_MOLDY_BODY", &"environment": &"REASON_MOLDY_LOCKED",
 }
+## ux §14.5: in the empty jar Feed, Smell, Inspect and Place are locked with one reason. Journal works.
+const EMPTY_LOCKS: Array[StringName] = [&"feed", &"smell", &"inspect", &"environment"]
+const EMPTY_REASON: StringName = &"REASON_EMPTY_JAR"
+## ux §4 HUD variants: normal, unnamed (the tour before B4) and empty (the empty jar, §14.5).
+const VARIANTS: Array[StringName] = [&"normal", &"unnamed", &"empty"]
+## ux §3 and §15: the plate tucks away (fade + 12 pt rise, 180 ms in) while a sheet is open, back in 240 ms.
+const TUCK_RISE: float = 12.0
+const TUCK_OUT_S: float = 0.18
+const TUCK_BACK_S: float = 0.24
+const TUCK_REDUCED_S: float = 0.12
+## ux §14.4: bar buttons the current tour beat doesn't use are dimmed to 40% and inert.
+const TOUR_DIM: float = 0.4
 
 @onready var top_plate: PanelContainer = $TopPlate
 @onready var name_label: FitLabel = $TopPlate/Rows/NameRow/Name
@@ -28,8 +40,15 @@ const MOLDY_LOCKS: Dictionary[StringName, StringName] = {
 @onready var action_bar: PanelContainer = $ActionBar
 
 var snapshot: StarterSnapshot = null
+var variant: StringName = &"normal"
+## The tour's allowed bar actions; empty means every button works (ux §14.4).
+var tour_allowed: Array[StringName] = []
+var status_row: HBoxContainer = null
 var _hint_override: String = ""
 var _insets: SafeInsets = SafeInsets.new()
+var _tuck: float = 0.0
+var _tuck_tween: Tween = null
+var _name_row: HBoxContainer = null
 
 
 func _ready() -> void:
@@ -40,6 +59,7 @@ func _ready() -> void:
 	for b: ActionBarButton in bar_buttons():
 		b.activated.connect(func(id: StringName) -> void: action_requested.emit(id))
 		b.locked_pressed.connect(func(id: StringName, key: StringName) -> void: locked_pressed.emit(id, key))
+	_build_status_row()
 	top_plate.resized.connect(func() -> void: layout_changed.emit())
 	action_bar.resized.connect(func() -> void: layout_changed.emit())
 	apply_insets(_insets)
@@ -70,8 +90,8 @@ func apply_insets(insets: SafeInsets) -> void:
 	top_plate.grow_vertical = Control.GROW_DIRECTION_END
 	top_plate.offset_left = insets.gutter_left()
 	top_plate.offset_right = -insets.gutter_right()
-	top_plate.offset_top = insets.hud_top()
-	top_plate.offset_bottom = insets.hud_top()
+	top_plate.offset_top = insets.hud_top() - TUCK_RISE * _tuck
+	top_plate.offset_bottom = insets.hud_top() - TUCK_RISE * _tuck
 	action_bar.anchor_left = 0.0
 	action_bar.anchor_right = 1.0
 	action_bar.anchor_top = 1.0
@@ -85,9 +105,9 @@ func apply_insets(insets: SafeInsets) -> void:
 	layout_changed.emit()
 
 
-## The bottom of the top plate, in this control's coordinates.
+## The bottom of the top plate, in this control's coordinates, where it rests when not tucked away.
 func plate_bottom() -> float:
-	return top_plate.position.y + top_plate.size.y
+	return _insets.hud_top() + top_plate.size.y
 
 
 func bar_top() -> float:
@@ -96,14 +116,107 @@ func bar_top() -> float:
 
 func set_snapshot(snap: StarterSnapshot) -> void:
 	snapshot = snap
-	name_label.set_fit_text(snap.name)
-	status_pill.set_status(snap.state, snap.dormant_cause)
-	_apply_hint()
+	if snap.empty_jar:
+		set_variant(&"empty")
+	elif snap.name.strip_edges().is_empty():
+		set_variant(&"unnamed")
+	else:
+		set_variant(&"normal")
+	if variant != &"empty":
+		name_label.set_fit_text(snap.name)
+		status_pill.set_status(snap.state, snap.dormant_cause)
+		_apply_hint()
 	var feed: ActionBarButton = bar_button(&"feed")
-	feed.emphasized = StatusStyle.FEED_EMPHASIS.has(snap.state) and snap.can_feed
+	feed.emphasized = StatusStyle.FEED_EMPHASIS.has(snap.state) and snap.can_feed and not snap.empty_jar
 	# D-043: while moldy, Feed, Smell and Place are locked, each with its reason. Inspect and Journal work.
-	for id: StringName in MOLDY_LOCKS:
-		bar_button(id).locked_reason_key = &"" if snap.can_feed else MOLDY_LOCKS[id]
+	# ux §14.5: in the empty jar, Inspect is locked too, all with REASON_EMPTY_JAR.
+	for id: StringName in ACTIONS:
+		var key: StringName = &""
+		if snap.empty_jar and EMPTY_LOCKS.has(id):
+			key = EMPTY_REASON
+		elif not snap.can_feed and MOLDY_LOCKS.has(id):
+			key = MOLDY_LOCKS[id]
+		bar_button(id).locked_reason_key = key
+
+
+## ux §4: normal, unnamed (no name row; the gear sits at the end of the pill row; the pill is inert) or
+## empty (EMPTY_JAR_TITLE in the name row, no pill, no hint). Sends layout_changed through the plate.
+func set_variant(v: StringName) -> void:
+	if not VARIANTS.has(v):
+		return
+	variant = v
+	name_label.visible = v != &"unnamed"
+	status_row.visible = v != &"empty"
+	hint_label.visible = v != &"empty"
+	var gear_parent: Node = status_row if v == &"unnamed" else _name_row
+	if settings_button.get_parent() != gear_parent:
+		settings_button.reparent(gear_parent, false)
+	_name_row.visible = v != &"unnamed"
+	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE if v == &"unnamed" else Control.MOUSE_FILTER_STOP
+	if v == &"unnamed":
+		status_pill.show_new_dot = false
+	if v == &"empty":
+		name_label.set_fit_text(tr(&"EMPTY_JAR_TITLE"))
+
+
+## ux §3: tucks the top plate away while a sheet is open (fade + 12 pt rise), and brings it back.
+func set_tucked(on: bool) -> void:
+	var target: float = 1.0 if on else 0.0
+	if _tuck_tween != null and _tuck_tween.is_valid():
+		_tuck_tween.kill()
+	if is_equal_approx(_tuck, target):
+		_set_tuck(target)
+		return
+	var secs: float = TUCK_REDUCED_S if UiMotion.reduce else (TUCK_OUT_S if on else TUCK_BACK_S)
+	_tuck_tween = create_tween()
+	_tuck_tween.tween_method(_set_tuck, _tuck, target, secs * UiMotion.time_scale) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN if on else Tween.EASE_OUT)
+
+
+func is_tucked() -> bool:
+	return _tuck > 0.5
+
+
+## The tuck animation is running (AC-23.2).
+func is_animating() -> bool:
+	return _tuck_tween != null and _tuck_tween.is_running()
+
+
+func _set_tuck(v: float) -> void:
+	_tuck = v
+	top_plate.modulate.a = 1.0 - v
+	var rise: float = 0.0 if UiMotion.reduce else TUCK_RISE * v
+	top_plate.offset_top = _insets.hud_top() - rise
+	top_plate.offset_bottom = _insets.hud_top() - rise
+	top_plate.visible = v < 0.999
+
+
+## ux §14.4: only `allowed` bar buttons work during a tour beat; the rest are dimmed to 40%. Empty: all.
+func set_tour_allowed(allowed: Array[StringName]) -> void:
+	tour_allowed = allowed.duplicate()
+	for b: ActionBarButton in bar_buttons():
+		b.modulate.a = TOUR_DIM if not allowed.is_empty() and not allowed.has(b.action_id) else 1.0
+
+
+func is_tour_allowed(action_id: StringName) -> bool:
+	return tour_allowed.is_empty() or tour_allowed.has(action_id)
+
+
+## The pill sits in its own row so the gear can join it in the unnamed variant (ux §4).
+func _build_status_row() -> void:
+	_name_row = settings_button.get_parent() as HBoxContainer
+	var rows: Node = status_pill.get_parent()
+	status_row = HBoxContainer.new()
+	status_row.name = "StatusRow"
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(status_row)
+	rows.move_child(status_row, status_pill.get_index())
+	status_pill.reparent(status_row, false)
+	var spacer := Control.new()
+	spacer.name = "Spacer"
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(spacer)
 
 
 ## D-050: disabled and quiet while the Session catches up on a worker thread.

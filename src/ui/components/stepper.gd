@@ -69,6 +69,7 @@ func step(direction: int) -> void:
 
 func _on_down(direction: int) -> void:
 	step(direction)
+	UiFeedback.send(self, &"tick")
 	_repeat_dir = direction
 	_repeat.start(REPEAT_DELAY)
 

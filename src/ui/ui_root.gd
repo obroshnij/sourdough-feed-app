@@ -55,6 +55,10 @@ var feed_running: bool = false
 ## The return flow (time-lapse, then the away card) holds events until it's done (ux §12).
 var return_running: bool = false
 var presenter: EventPresenter = null
+## The onboarding tour (ux §14.4). Drawn above the sheets, so its coach marks can sit in the jar band.
+var onboarding: Onboarding = null
+## ux §14.5: the empty-jar card rises this long after the restart page closes.
+const EMPTY_CARD_DELAY_S: float = 0.6
 ## Safety net if the view never reports the time-lapse's end (T2 owns playback).
 const TIME_LAPSE_WAIT_MAX_S: float = 12.0
 const READY_POLL_S: float = 0.1
@@ -73,6 +77,14 @@ var _prompt_lines: Array[String] = []
 var _time_lapse_done: bool = false
 ## During the time-lapse a tap anywhere skips it (ux §12), so a full-screen catcher sits under the pill.
 var _tap_catcher: Control = null
+## AC-23.2: UI animations report busy to the idle frame cap like T2's view does (Bus.interaction_started
+## re-sent every 0.5 s while busy, interaction_ended once when it stops), so Session never drops to 30 fps
+## in the middle of a sheet slide or a card fade.
+const BUSY_PING_S: float = 0.5
+var _busy: bool = false
+var _busy_ping: float = 0.0
+## True while UiRoot itself sends interaction_started or _ended, so listeners can tell it from the view's.
+var reporting_busy: bool = false
 
 
 func _ready() -> void:
@@ -86,9 +98,15 @@ func _ready() -> void:
 	hud.layout_changed.connect(_place_overlays)
 	sheets.sheet_opened.connect(_on_sheet_opened)
 	sheets.sheet_closed.connect(_on_sheet_closed)
+	for sh: Sheet in sheets.sheets():
+		sh.height_changed.connect(_on_sheet_height_changed)
 	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
+	settings_sheet.volume_changed.connect(func(v: float, done: bool) -> void:
+		settings.master_volume = v
+		if done:
+			_save_settings())
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
@@ -116,6 +134,11 @@ func _ready() -> void:
 	_ready_poll.timeout.connect(_refresh_ready)
 	add_child(_ready_poll)
 	skip_pill.pressed.connect(_on_skip)
+	flow_sheet.settings_requested.connect(func() -> void: onboarding.open_settings_from_page())
+	onboarding = Onboarding.new()
+	onboarding.name = "Onboarding"
+	add_child(onboarding)
+	onboarding.setup(self)
 	toast.link_opened.connect(func() -> void: open_sheet(&"journal"))
 	_tap_catcher = Control.new()
 	_tap_catcher.name = "TimeLapseTapCatcher"
@@ -146,6 +169,40 @@ func _ready() -> void:
 	_relayout()
 
 
+func _process(delta: float) -> void:
+	_report_busy(delta)
+
+
+## Any UI tween running now: a sheet, the card, the toast, the HUD tuck or a coach mark, or a UI moment.
+func is_animating() -> bool:
+	if feed_running or smell_running or card.is_animating() or toast.is_animating() or hud.is_animating():
+		return true
+	if onboarding != null and onboarding.coach.is_animating():
+		return true
+	for s: Sheet in sheets.sheets():
+		if s.is_animating():
+			return true
+	return false
+
+
+func _report_busy(delta: float) -> void:
+	var busy: bool = is_animating()
+	if busy:
+		_busy_ping -= delta
+		if not _busy or _busy_ping <= 0.0:
+			_busy_ping = BUSY_PING_S
+			_emit_busy(&"interaction_started")
+	elif _busy:
+		_emit_busy(&"interaction_ended")
+	_busy = busy
+
+
+func _emit_busy(signal_name: StringName) -> void:
+	reporting_busy = true
+	_bus_emit(signal_name)
+	reporting_busy = false
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_RESUMED:
@@ -173,6 +230,7 @@ func bind_session(s: GameSession) -> void:
 	s.resumed.connect(_on_session_ready)
 	s.save_failed.connect(func(reason: StringName) -> void: toast.show_key(reason))
 	presenter.bind(s)
+	onboarding.session = s
 	if s.is_booted():
 		_on_session_ready(s.get_last_catch_up())
 
@@ -197,7 +255,8 @@ func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> voi
 ## True when nothing holds the screen: no sheet, no smell moment, no feed sequence, no return flow
 ## (ux §12 queue rule).
 func is_idle() -> bool:
-	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running
+	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running \
+		and not (onboarding != null and onboarding.active)
 
 
 ## D-050: while a long catch-up runs on its worker thread, the saved state shows and apply() would refuse.
@@ -216,8 +275,14 @@ func _start_return_flow(result: CatchUpResult) -> void:
 	if session.recovered_this_launch():
 		card.present(&"notice", tr(&"RECOVERED_TITLE"), tr(&"RECOVERED_BODY"), "", [], true, CARD_HOLD_S)
 	if session.is_first_run():
-		flow_sheet.start_new_game()
+		# EC-26: a nameless starter never gets a time-lapse or an away summary; the tour starts instead.
+		onboarding.start()
 		return
+	if session.is_jar_empty():
+		# ux §14.5: nothing happened in an empty jar, so no time-lapse and no summary.
+		show_empty_card()
+		return
+	onboarding.resume_if_needed()
 	var rs: ReturnSummary = session.get_return_summary()
 	if rs.show and rs.prompt != null:
 		# A pending attention event: no away card; its rows go on top of the attention sheet (ux §12).
@@ -264,7 +329,7 @@ func _present_away(rs: ReturnSummary) -> void:
 ## After "Not yet" (or on a launch while moldy, with no mold sheet waiting): a card that stays above the bar
 ## until the discard starts (narrative §9.2).
 func _show_discard_card_if_moldy() -> void:
-	if session == null or session.get_snapshot().can_feed:
+	if session == null or session.get_snapshot().can_feed or session.is_jar_empty():
 		return
 	for e: SimEvent in session.get_pending_events():
 		if e.id == &"mold_found":
@@ -277,10 +342,27 @@ func _show_discard_card_if_moldy() -> void:
 	card.present(&"discard", tr(&"STATUS_MOLDY_WORD"), tr(&"STATUS_MOLDY_HINT"), "", [discard], false)
 
 
+## ux §14.5: the empty jar's card. It can't be dismissed; "Start again" opens naming with "Pick for me".
+func show_empty_card() -> void:
+	var again := SdButton.new(&"RESTART_BTN_YES", SdButton.Variant.PRIMARY)
+	again.name = "StartAgain"
+	again.pressed.connect(func() -> void:
+		card.dismiss(true)
+		flow_sheet.restart = true
+		flow_sheet._presses = 0
+		flow_sheet.reshow(&"naming"))
+	card.present(&"empty", "", tr(&"EMPTY_JAR_BODY"), "", [again], false)
+
+
 func _on_flow_finished(outcome: StringName) -> void:
 	match outcome:
 		&"adopted":
 			toast.show_text(session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name}))
+			onboarding.on_adopted()
+		&"empty":
+			await get_tree().create_timer(EMPTY_CARD_DELAY_S * UiMotion.time_scale).timeout
+			if session.is_jar_empty() and not sheets.has_open_sheet():
+				show_empty_card()
 		&"discarded":
 			card.dismiss(true)
 			toast.show_key(&"MOLD_DONE_TOAST")
@@ -291,7 +373,16 @@ func _on_flow_finished(outcome: StringName) -> void:
 # ------------------------------------------------------------------ events (ux §12)
 func _present_event_toast(e: SimEvent) -> void:
 	# Every info event is journaled, so its toast links to the journal (ux §12).
-	toast.show_text(session.format_text(e.key_for("TOAST"), e.payload), &"", true)
+	var key: StringName = e.key_for("TOAST")
+	var args: Dictionary = e.payload.duplicate()
+	if e.id == &"trait_revealed":
+		# ux §14.1: the reveal uses the trait's own toast (narrative §7.3); a drift uses the drift line.
+		var trait_id: String = str(e.payload.get("trait", ""))
+		var drift: bool = bool(e.payload.get("drift", false)) or trait_id.is_empty()
+		key = &"EVENT_TRAIT_DRIFT_TOAST" if drift else StringName("TRAIT_%s_REVEAL_TOAST" % trait_id.to_upper())
+		args["name"] = session.get_starter().name
+	toast.show_text(session.format_text(key, args), &"", true)
+	_bus_emit2(&"event_presented", e.id, e.tier)
 
 
 func _present_event_card(e: SimEvent) -> void:
@@ -310,6 +401,7 @@ func _present_event_card(e: SimEvent) -> void:
 		card.dismiss(true))
 	card.present(&"nudge", tr(e.key_for("TITLE")), session.format_text(e.key_for("BODY"), e.payload), "",
 		[later, act], true)
+	_bus_emit2(&"event_presented", e.id, e.tier)
 
 
 func _ack_nudge(choice: StringName) -> void:
@@ -326,6 +418,7 @@ func _present_event_sheet(e: SimEvent) -> void:
 	_prompt_lines = []
 	card.dismiss(true)
 	flow_sheet.show_event(e, lines)
+	_bus_emit2(&"event_presented", e.id, e.tier)
 
 
 func _on_event_withdrawn(uid: int) -> void:
@@ -336,9 +429,13 @@ func _on_event_withdrawn(uid: int) -> void:
 
 # ------------------------------------------------------------------ test and driver seams
 func apply_snapshot(snapshot: StarterSnapshot) -> void:
+	if onboarding != null and onboarding.demo_running:
+		return
 	hud.set_snapshot(snapshot)
 	hud.set_hint_override(_forecast_hint(snapshot))
-	hud.status_pill.show_new_dot = _is_state_new(snapshot.state)
+	# No "new" dots during the tour or in the unnamed and empty variants (ux §4, §14.4).
+	var touring: bool = onboarding != null and onboarding.active
+	hud.status_pill.show_new_dot = _is_state_new(snapshot.state) and not touring and hud.variant == &"normal"
 	if card.is_shown() and card.kind == &"explainer":
 		_show_explainer()
 
@@ -423,6 +520,8 @@ func _place_overlays() -> void:
 	_base_region = Rect2(Vector2(0.0, top), Vector2(size.x, maxf(bottom - top, 0.0)))
 	if not sheets.has_open_sheet():
 		_emit_region(_base_region)
+	else:
+		_emit_sheet_region(sheets.current_id())
 
 
 func _emit_region(region: Rect2) -> void:
@@ -454,6 +553,9 @@ func _refresh_night() -> void:
 func _on_action(action_id: StringName) -> void:
 	if feed_running or smell_running:
 		return
+	if not onboarding.allows(action_id):
+		return
+	onboarding.on_action(action_id)
 	_dismiss_card_on_action()
 	if action_id == &"smell":
 		start_smell()
@@ -463,7 +565,7 @@ func _on_action(action_id: StringName) -> void:
 
 ## D-043: a locked button shows its reason. Smell shows the "Best not" card, the others a toast.
 func _on_locked(action_id: StringName, reason_key: StringName) -> void:
-	if action_id == &"smell":
+	if action_id == &"smell" and reason_key != Hud.EMPTY_REASON:
 		card.present(&"smell", tr(&"SMELL_MOLDY_TITLE"), tr(&"SMELL_MOLDY_BODY"), "", [], true, CARD_HOLD_S)
 	else:
 		toast.show_key(reason_key)
@@ -482,20 +584,36 @@ func _on_card_dismissed(kind: StringName) -> void:
 		_ack_nudge(&"dismiss")
 
 
+## D-062 and ux §3: the HUD plate tucks away while any sheet is open, and the jar band runs from safe top + 8
+## to the sheet's top edge. Re-sent on every open, close and resize (a fit sheet growing).
 func _on_sheet_opened(sheet_id: StringName) -> void:
 	hud.set_open_action(sheet_id if SHEET_FOR_ACTION.values().has(sheet_id) else &"")
+	hud.set_tucked(true)
 	_bus_emit(&"sheet_opened", sheet_id)
-	var s: Sheet = sheets.sheet(sheet_id)
-	if s != null and s.height_kind != Sheet.Height.FULL:
-		var top: float = _base_region.position.y
-		_emit_region(Rect2(Vector2(0.0, top), Vector2(size.x, maxf(s.open_top() - top, 0.0))))
+	_emit_sheet_region(sheet_id)
 
 
 func _on_sheet_closed(sheet_id: StringName) -> void:
 	if not sheets.has_open_sheet():
 		hud.set_open_action(&"")
+		hud.set_tucked(false)
 		_emit_region(_base_region)
 	_bus_emit(&"sheet_closed", sheet_id)
+
+
+func _on_sheet_height_changed(sheet_id: StringName) -> void:
+	if sheets.current_id() == sheet_id:
+		_emit_sheet_region(sheet_id)
+
+
+## The band between safe top + 8 (the HUD is tucked) and the open sheet's top edge. A full sheet hides the
+## jar, so the region stays as it was.
+func _emit_sheet_region(sheet_id: StringName) -> void:
+	var s: Sheet = sheets.sheet(sheet_id)
+	if s == null or s.height_kind == Sheet.Height.FULL:
+		return
+	var top: float = s.band_top()
+	_emit_region(Rect2(Vector2(0.0, top), Vector2(size.x, maxf(s.open_top() - top, 0.0))))
 
 
 # ------------------------------------------------------------------ status explainer
@@ -576,6 +694,8 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 	var body: String = tr(text.body_key)
 	if text.note_key != &"":
 		body += " " + session.format_text(text.note_key, text.note_args)
+	if text.try_inspect_line:
+		body += "\n" + tr(&"SMELL_TRY_INSPECT")
 	var meaning: String = tr(text.meaning_key) if text.meaning_key != &"" and not text.meaning_hidden else ""
 	var buttons: Array[Button] = []
 	if text.meaning_key != &"" and text.meaning_hidden:
@@ -588,7 +708,17 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 			card.extra_label.visible = true
 			why.visible = false)
 		buttons.append(why)
-	card.present(&"smell", tr(text.title_key), body, meaning, buttons, true, CARD_HOLD_S,
+	if text.inspect_button:
+		# D-060: Smell then Inspect is 2 taps to the surface result (ux §9).
+		var look := SdButton.new(&"SMELL_TRY_INSPECT_BTN", SdButton.Variant.TEXT)
+		look.name = "TryInspect"
+		look.pressed.connect(func() -> void:
+			card.dismiss(true)
+			inspect_sheet.open_to(&"surface"))
+		buttons.append(look)
+	# During the tour the card waits for the player (ux §14.4 B3: no auto-hide).
+	var hold: float = 0.0 if onboarding.active else CARD_HOLD_S
+	card.present(&"smell", tr(text.title_key), body, meaning, buttons, true, hold,
 		tr(&"SMELL_NEW_RIBBON") if first_time else "")
 
 
@@ -641,6 +771,8 @@ func _sleep(seconds: float) -> void:
 func _on_skip() -> void:
 	if feed_running:
 		_feed_skipped = true
+	elif onboarding.demo_running:
+		onboarding.skip_demo()
 	elif return_running:
 		# The view ends playback and then sends time_lapse_finished; the away card waits for that.
 		_bus_emit(&"time_lapse_skip_requested")
@@ -666,6 +798,10 @@ func _on_setting_toggled(setting: StringName, on: bool) -> void:
 		&"keep_messages":
 			settings.keep_messages = on
 			Toast.keep_messages = on
+		&"sound":
+			settings.sound = on
+		&"show_time_lapse":
+			settings.show_time_lapse = on
 	_save_settings()
 
 
@@ -675,6 +811,12 @@ func _save_settings() -> void:
 		session.save_settings()
 	elif settings.path != "":
 		settings.save_settings()
+
+
+func _bus_emit2(signal_name: StringName, a: Variant, b: Variant) -> void:
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus != null and bus.has_signal(signal_name):
+		bus.emit_signal(signal_name, a, b)
 
 
 func _bus_emit(signal_name: StringName, arg: Variant = null) -> void:

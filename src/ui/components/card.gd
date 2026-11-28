@@ -63,6 +63,11 @@ func is_shown() -> bool:
 	return _shown
 
 
+## The in or out animation is running (AC-23.2).
+func is_animating() -> bool:
+	return _tween != null and _tween.is_running()
+
+
 ## Shows a card. `extra` is the optional ink_muted line (a smell meaning). `hold_s` > 0 auto-hides it after
 ## that long unless "keep messages on screen" is on.
 func present(card_kind: StringName, title: String, body: String, extra: String = "",
@@ -70,6 +75,7 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	kind = card_kind
 	dismissable = can_dismiss
 	title_label.text = title
+	title_label.visible = title != ""
 	body_label.text = body
 	body_label.visible = body != ""
 	extra_label.text = extra

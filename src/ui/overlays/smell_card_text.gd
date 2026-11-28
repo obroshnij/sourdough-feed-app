@@ -9,11 +9,11 @@ const DESCRIPTOR_ORDER: Array[StringName] = [
 	&"wet_flour", &"mildly_fruity", &"fresh_yeasty", &"yogurt", &"pleasantly_tangy", &"strongly_acidic",
 	&"alcohol", &"acetone", &"cheesy", &"musty",
 ]
+## Spec v1.1 §13.1 (D-060): the readout's `check` picks the faint lines (cold or mild by `faint_cause`) and the
+## "Try inspecting the surface" offer: the line for `faint` only, the Inspect button for `faint` and `musty`.
 ## A second descriptor shows as a note from this intensity (game-copy §5.1, ASSUMED there).
 const NOTE_MIN: float = 0.15
 const NOTE_CLEAR_MIN: float = 0.5
-## Below this for every descriptor (and no musty), the faint lines are used (cold dormant).
-const FAINT_MAX: float = 0.3
 ## The meaning line shows the first 3 times a descriptor is smelled; musty's never fades.
 const MEANING_VIEWS: int = 3
 
@@ -28,6 +28,10 @@ var meaning_key: StringName = &""
 var meaning_hidden: bool = false
 var primary: StringName = &""
 var is_warning: bool = false
+## SMELL_TRY_INSPECT as the last body line (check `faint` only; never for musty, ux §9).
+var try_inspect_line: bool = false
+## The SMELL_TRY_INSPECT_BTN button, which opens the surface inspection (check `faint` or `musty`).
+var inspect_button: bool = false
 
 
 ## `feed_count` is PlayerHistory.real_feeds. `seen` is how many times the primary has been smelled,
@@ -46,14 +50,14 @@ static func build(r: SmellReadout, moldy: bool, feed_count: int, seen: int) -> S
 		top = &"musty"
 	c.primary = top
 	c.is_warning = top == &"musty" or r.is_warning
-	var all_faint: bool = true
-	for d: StringName in values:
-		if values[d] >= FAINT_MAX:
-			all_faint = false
-	if top == &"" or (all_faint and musty <= 0.0):
+	c.try_inspect_line = r.check == &"faint"
+	c.inspect_button = r.check == &"faint" or r.check == &"musty"
+	if top == &"" or r.check == &"faint":
+		# game-copy §5.1: the cold set (a fridge-cold jar) or the mild set (early in some rises).
+		var mild: String = "MILD_" if r.faint_cause == &"mild" else ""
 		c.title_key = &"SMELL_FAINT_TITLE"
-		c.body_key = StringName("SMELL_FAINT_%d" % (1 + posmod(feed_count, 2)))
-		c.meaning_key = &"SMELL_FAINT_MEANING"
+		c.body_key = StringName("SMELL_FAINT_%s%d" % [mild, 1 + posmod(feed_count, 2)])
+		c.meaning_key = StringName("SMELL_FAINT_%sMEANING" % mild)
 		c.meaning_hidden = seen > MEANING_VIEWS
 		if top != &"":
 			c.note_key = &"SMELL_NOTE_FAINT"
