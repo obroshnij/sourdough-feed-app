@@ -183,7 +183,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 
 | Key | Text | Max |
 |---|---|---|
-| `EVENT_FIRST_ACETONE_TOAST` | Sharp and boozy? That's hunger. A feed fixes it. | 60 |
+| `EVENT_FIRST_ACETONE_TOAST` | Sharp and boozy? That's usually hunger. A feed fixes it. | 60 |
 | `EVENT_FIRST_ACETONE_JOURNAL_TITLE` | A sharp smell | 26 |
 | `EVENT_FIRST_ACETONE_JOURNAL_BODY` | First whiff of alcohol or nail polish remover. Startling, but normal: a hungry starter makes these as it runs out of food. A feed or two clears it. | 200 |
 
@@ -229,10 +229,10 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 | Key | Text | Max |
 |---|---|---|
 | `EVENT_FED_BEFORE_PEAK_TITLE` | Try waiting for the peak | 26 |
-| `EVENT_FED_BEFORE_PEAK_BODY` | Fed mid-rise a few times now. That's fine, but it dilutes it, so each peak comes later. The dome is the sweet spot. | 120 |
+| `EVENT_FED_BEFORE_PEAK_BODY` | Fed mid-rise a few times now. That's fine, but it dilutes it, so each peak comes later. The peak is the sweet spot. | 120 |
 | `EVENT_FED_BEFORE_PEAK_BTN` | Got it | 18 |
 | `EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE` | Worth remembering | 26 |
-| `EVENT_FED_BEFORE_PEAK_JOURNAL_BODY` | Peak is the sweet spot for feeding. Look for a full dome and big bubbles near the top. | 200 |
+| `EVENT_FED_BEFORE_PEAK_JOURNAL_BODY` | Peak is the sweet spot for feeding. Look for a full dome, or a cracked top on rye, and big bubbles near the top. | 200 |
 
 ### 4.5 `warm_and_quick`
 
@@ -244,7 +244,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 
 | Key | Text | Max |
 |---|---|---|
-| `EVENT_WARM_AND_QUICK_TOAST` | Peaked early. The warm spot speeds everything up. | 60 |
+| `EVENT_WARM_AND_QUICK_TOAST` | Peaked early. Warmth speeds everything up. | 60 |
 | `EVENT_WARM_AND_QUICK_AWAY` | It was warm, so it peaked early. | 44 |
 | `EVENT_WARM_AND_QUICK_JOURNAL_TITLE` | Warm and quick | 26 |
 | `EVENT_WARM_AND_QUICK_JOURNAL_BODY` | Peaked well ahead of its usual counter time. Warmth speeds it up, and it gets hungry sooner too. Handy when you want a peak soon. | 200 |

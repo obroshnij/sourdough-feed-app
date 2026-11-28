@@ -535,7 +535,7 @@ The surface is where the player learns the real discard rule, so its warning and
 | `INSPECT_CONSISTENCY_DORMANT_OBS_STARVED` | Thin and runny. | 90 |
 | `INSPECT_CONSISTENCY_DORMANT_MEAN_COLD` | The cold keeps it firm and quiet. | 90 |
 | `INSPECT_CONSISTENCY_DORMANT_MEAN_STARVED` | It has waited a long time. Feed it to bring it round. | 90 |
-| `INSPECT_CONSISTENCY_UNHEALTHY_OBS` | Slack and flat under a dry skin. | 90 |
+| `INSPECT_CONSISTENCY_UNHEALTHY_OBS` | Soft and flat under a dry skin. | 90 |
 | `INSPECT_CONSISTENCY_UNHEALTHY_MEAN` | A warning sign. Check the surface, then feed it. | 90 |
 | `INSPECT_CONSISTENCY_FRESHLY_FED_STIFF_OBS` | Firm, like a soft bread dough. | 90 |
 | `INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS` | Airy and bubbly, a little pasty, like a thick mousse. | 90 |
@@ -560,7 +560,7 @@ Keyed by maturity stage (progression §2), not by state. Overlays win in this or
 | `INSPECT_DEVELOPMENT_STEADY_MEAN` | Maturing nicely. Keep doing what you're doing. | 90 |
 | `INSPECT_DEVELOPMENT_MATURE_OBS` | Strong and reliable. It doubles, and bounces back well. | 90 |
 | `INSPECT_DEVELOPMENT_MATURE_MEAN` | A mature starter, strong enough to raise bread. | 90 |
-| `INSPECT_DEVELOPMENT_SEASONED_OBS` | Robust and dependable. It has seen a few things. | 90 |
+| `INSPECT_DEVELOPMENT_SEASONED_OBS` | Dependable, with a long history. It has seen a few things. | 90 |
 | `INSPECT_DEVELOPMENT_SEASONED_MEAN` | A seasoned starter. The kind people hand down. | 90 |
 | `INSPECT_DEVELOPMENT_WEAKENED_OBS` | Weaker than usual after a hard stretch. | 90 |
 | `INSPECT_DEVELOPMENT_WEAKENED_MEAN` | Regular feeds at room temperature rebuild it. | 90 |
@@ -632,7 +632,7 @@ Presets from scientist v1: stiff 60%, standard 100%, loose 125%. No speed or fla
 | `HYDRATION_LOOSE` | Loose | 14 |
 | `HYDRATION_STIFF_NOTE` | Water at 60% of the flour. Thick and firm. | 60 |
 | `HYDRATION_STANDARD_NOTE` | Equal weights of flour and water. The usual. | 60 |
-| `HYDRATION_LOOSE_NOTE` | Water at 125% of the flour. Loose and pourable. | 60 |
+| `HYDRATION_LOOSE_NOTE` | Water at 125% of the flour. A looser, runnier paste. | 60 |
 
 ## 8. Reactions
 
@@ -652,7 +652,7 @@ Toasts after an action. Trait versions are in [`narrative.md`](narrative.md) §7
 | `REACT_FRIDGE_OUT_NEUTRAL` | Out of the cold. A feed or two will wake it. | 60 |
 | `REACT_MOVE_COUNTER` | Back on the counter. Its usual pace. | 60 |
 | `REACT_MOVE_WARM` | Somewhere warmer. A faster rise, and hungry sooner. | 60 |
-| `REACT_MOVE_COOL` | A cooler spot. Things will slow down a little. | 60 |
+| `REACT_MOVE_COOL` | A cooler spot. Things will slow down. | 60 |
 | `REACT_MOVE_PROOFING` | Into the proofing box. Warm and steady. | 60 |
 
 Moving into the fridge is the `off_to_nap` event ([`events-catalog.md`](events-catalog.md) §4.2).
@@ -817,7 +817,7 @@ Ids from [`progression.md`](progression.md) §4. A milestone that fires with an 
 | `MILESTONE_STAGE_MATURE_BODY` | A mature starter: it doubles reliably and bounces back well. Strong enough to raise a loaf. M. would be pleased. | 200 |
 | `MILESTONE_STAGE_SEASONED_TOAST` | Seasoned. It has seen a few things. | 60 |
 | `MILESTONE_STAGE_SEASONED_TITLE` | Seasoned | 26 |
-| `MILESTONE_STAGE_SEASONED_BODY` | Robust, reliable and hard to rattle. This is the kind of starter people hand down. | 200 |
+| `MILESTONE_STAGE_SEASONED_BODY` | Reliable, with a long history now. This is the kind of starter people hand down. | 200 |
 | `MILESTONE_ONE_WEEK_TOAST` | One week together. | 60 |
 | `MILESTONE_ONE_WEEK_TITLE` | One week | 26 |
 | `MILESTONE_ONE_WEEK_BODY` | A week of rising and falling. It has settled into your kitchen, and you've settled into its rhythm. | 200 |
@@ -832,7 +832,7 @@ Ids from [`progression.md`](progression.md) §4. A milestone that fires with an 
 | `MILESTONE_FLOUR_RYE_BODY` | Fed with rye for the first time. Rye makes the sourest starter of all, with a lower rise and a cracked, pitted top. | 200 |
 | `MILESTONE_FLOUR_SPELT_TOAST` | First spelt feed. Looser, with a softer dome. | 60 |
 | `MILESTONE_FLOUR_SPELT_TITLE` | Spelt | 26 |
-| `MILESTONE_FLOUR_SPELT_BODY` | Fed with spelt for the first time. Spelt is an old relative of wheat. It makes a looser starter with a lower dome. | 200 |
+| `MILESTONE_FLOUR_SPELT_BODY` | Fed with spelt for the first time. Spelt is an old kind of wheat. It makes a looser starter with a lower dome. | 200 |
 
 ### 14.2 Unlock intros
 
@@ -849,7 +849,7 @@ One toast and one journal entry each (progression §3).
 | `UNLOCK_HYDRATION_TOAST` | New: stiffer or looser feeds. | 60 |
 | `UNLOCK_HYDRATION_BODY` | You can now change how much water goes in. Stiff, standard or loose. Standard is equal weights of flour and water. | 200 |
 | `UNLOCK_INSPECT_TOAST` | Two new things to inspect: Consistency and Development. | 60 |
-| `UNLOCK_INSPECT_BODY` | It's steady enough now to show more. Consistency shows how strong it is. Development shows how far it has come. | 200 |
+| `UNLOCK_INSPECT_BODY` | It's steady enough now to show more. Consistency shows its texture. Development shows how far it has come, and how strong it is. | 200 |
 | `UNLOCK_SPELT_TOAST` | New in the pantry: spelt flour. | 60 |
 | `UNLOCK_SPELT_BODY` | Spelt is in the pantry now. Try it in the feed sheet. | 200 |
 | `UNLOCK_PROOFING_BOX_TOAST` | New spot: a proofing box. You set the warmth. | 60 |
