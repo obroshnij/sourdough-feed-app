@@ -43,6 +43,38 @@ var night: float = 0.0
 var time_lapse: TimeLapsePlayer
 var _night_poll: float = 0.0
 var _sky_mat: ShaderMaterial
+var audio: JarAudio
+## Where the jar lives (art-direction.md §19) and the blended preset every light reads.
+var place: StringName = &"counter"
+var _place_now: Dictionary = PlacePresets.preset(&"counter")
+var _place_from: Dictionary = {}
+var _place_to: Dictionary = {}
+var _move_t: float = -1.0
+var _wall_a: bool = false
+var _wall_b: bool = false
+var _pending_focus: StringName = &""
+var _pending_release: bool = false
+var _pending_region: Rect2 = Rect2()
+var _has_pending_region: bool = false
+## The empty jar (snapshot.empty_jar) and the onboarding demo (Session.demo_played).
+var empty_jar: bool = false
+var _demo: bool = false
+## OD-27: the view reports its own activity so the idle frame cap never starts mid-animation.
+var _busy: bool = false
+var _busy_ping: float = 0.0
+var _smelling: bool = false
+var _sheets_open: int = 0
+## The Session this view follows (bind_session), or null for the dev scrubber and captures.
+var _session: GameSession = null
+## AC-23.3: hidden while an opaque full-screen sheet covers the jar (a zero-height jar region).
+var covered: bool = false
+## The consistency inspection's spoon (ux-design §10).
+var spoon: InspectSpoon
+## Seconds left of reduce motion's crossfade cut (OrbitCamera.cut), and its overlay.
+var cut_left: float = 0.0
+var _cut_s: float = 0.0
+var _cut_layer: CanvasLayer
+var _cut_rect: TextureRect
 
 
 func _ready() -> void:
@@ -50,32 +82,56 @@ func _ready() -> void:
 	look = ViewLook.for_renderer(renderer)
 	jar.bind($Jar/Model as Node3D)
 	jar.bind_wall($Wall as Node3D)
+	var places_root: Node3D = get_node_or_null(^"Places") as Node3D
+	if places_root != null:
+		jar.bind_places(places_root)
 	_place_lights()
 	apply_look(look)
 	set_reduce_effects(false)
 	rig.tapped.connect(_on_tapped)
+	rig.cut.connect(_on_cut)
 	_make_vfx()
+	spoon = InspectSpoon.new(jar)
+	spoon.floor_y = jar.floor_y
+	jar.add_child(spoon)
+	audio = JarAudio.new()
+	audio.name = "Audio"
+	add_child(audio)
+	jar.pops.popped.connect(audio.play_pop)
+	jar.lid_moved.connect(_on_lid_moved)
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
 		bus.connect(&"sheet_closed", _on_sheet_closed)
-		bus.connect(&"camera_focus_requested", rig.focus)
-		bus.connect(&"camera_focus_released", rig.release_focus)
+		bus.connect(&"camera_focus_requested", _on_focus_requested)
+		bus.connect(&"camera_focus_released", _on_focus_released)
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
+		bus.connect(&"feedback", audio.on_feedback)
+		bus.connect(&"event_presented", audio.on_event)
+		bus.connect(&"starter_tapped", _on_starter_tapped)
 		bus.connect(&"smell_moment_started", _on_smell_started)
 		bus.connect(&"smell_moment_finished", _on_smell_finished)
 		if bus.has_signal(&"time_lapse_skip_requested"):
 			bus.connect(&"time_lapse_skip_requested", skip_time_lapse)
 	if follow_session:
-		var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
-		if session != null:
-			session.state_changed.connect(_on_state_changed)
-			session.session_ready.connect(_on_session_ready)
-			session.resumed.connect(_on_resumed)
-			if session.is_booted():
-				_on_session_ready(null)
+		bind_session(get_node_or_null(^"/root/Session") as GameSession)
+
+
+## Follows a Session: the autoload in the game, a test harness's Session in tests. Every read of
+## the starter, settings and clock goes through it.
+func bind_session(session: GameSession) -> void:
+	if session == null or _session == session:
+		return
+	_session = session
+	session.state_changed.connect(_on_state_changed)
+	session.session_ready.connect(_on_session_ready)
+	session.resumed.connect(_on_resumed)
+	if session.has_signal(&"demo_played"):
+		session.connect(&"demo_played", play_demo)
+	if session.is_booted():
+		_on_session_ready(null)
 
 
 func _place_lights() -> void:
@@ -90,6 +146,8 @@ func apply_look(p_look: ViewLook) -> void:
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = load(SKY_SHADER) as Shader
 	world_env.environment = look.make_environment(_sky_mat)
+	if covered:
+		world_env.environment.background_mode = Environment.BG_CLEAR_COLOR
 	key_light.light_energy = look.key_energy
 	key_light.light_color = look.key_color
 	key_light.shadow_blur = look.shadow_blur
@@ -106,27 +164,34 @@ func apply_look(p_look: ViewLook) -> void:
 ## the lamp on, and the drop shadow turned toward the lamp. The jar stays lit.
 func set_night(n: float) -> void:
 	night = clampf(n, 0.0, 1.0)
-	# Art's night ruling: the key stays front-left at 45% and warms to #FFE6CC, so the camera-facing
-	# paste is lit from the front; the lamp behind the jar only adds the warm pool and the cap glow.
-	key_light.light_energy = look.key_energy * lerpf(1.0, look.night_key, night)
-	key_light.light_color = look.key_color.lerp(look.night_key_color, night)
-	rim_light.light_energy = look.rim_energy * lerpf(1.0, 0.35, night)
+	var pl: Dictionary = _place_now
+	# §19.5: at night every place shares the signed-off night look (multipliers go to 1).
+	key_light.light_energy = look.key_energy * lerpf(float(pl["key"]), 1.0, night) * lerpf(1.0, look.night_key, night)
+	key_light.light_color = (pl["key_color"] as Color).lerp(look.night_key_color, night)
+	rim_light.light_energy = look.rim_energy * lerpf(float(pl["rim"]), 1.0, night) * lerpf(1.0, 0.35, night)
+	rim_light.light_color = (pl["rim_color"] as Color).lerp(look.rim_color, night)
 	night_lamp.visible = night > 0.001
 	night_lamp.light_energy = look.lamp_energy * night
 	night_lamp.light_color = look.lamp_color
 	if _sky_mat != null:
-		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(1.0, look.night_sky, night))
-		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * (1.0 - night))
+		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(float(pl["sky"]), 1.0, night) * lerpf(1.0, look.night_sky, night))
+		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * lerpf(float(pl["window"]), 1.0, night) * (1.0 - night))
 	if jar.quality != null:
-		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(1.0, 0.5, night))
+		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(float(pl["glass"]), 1.0, night) * lerpf(1.0, 0.5, night))
 	if jar.counter_mat != null:
 		jar.counter_mat.set_shader_parameter(&"grade_value", look.dressing_value * lerpf(1.0, look.night_counter, night))
 		jar.counter_mat.set_shader_parameter(&"key_dir", KEY_DIR.normalized().lerp(NIGHT_SHADOW_DIR.normalized(), night).normalized())
 	jar.set_wall_night(night)
+	var wall_mix: float = 0.0
+	if _move_t >= 0.0 and _wall_a != _wall_b:
+		wall_mix = PlacePresets.set_progress(_move_t, reduce_motion)
+	jar.set_place_look(pl, wall_mix, night)
+	if audio != null:
+		audio.night = night
 	# Under the warm lamp the tonemapper lifts the cream's saturation in the darker range (N1, §18.6).
 	for m: ShaderMaterial in jar.starter_materials():
 		if m != null:
-			m.set_shader_parameter(&"grade_saturation", look.starter_saturation * (1.0 - look.night_desat * night))
+			m.set_shader_parameter(&"grade_saturation", look.starter_saturation * lerpf(float(pl["sat"]), 1.0, night) * (1.0 - look.night_desat * night))
 	# Night pockets stay cream cavities, not a dark sponge (N7): less cavity contrast at night.
 	if jar.starter_mat != null:
 		jar.starter_mat.set_shader_parameter(&"pocket_k", look.pocket_k * lerpf(1.0, look.night_pocket, night))
@@ -145,6 +210,8 @@ func set_tier(t: QualityTier.Tier) -> void:
 
 func set_reduce_motion(on: bool) -> void:
 	reduce_motion = on
+	if audio != null:
+		audio.reduce_motion = on
 	rig.reduce_motion = on
 	jar.set_motion(not on)
 
@@ -160,13 +227,149 @@ func set_visuals(p: VisualParams) -> void:
 func follow_visuals(p: VisualParams) -> void:
 	easer.set_goal(p)
 	if feed.active():
+		# The fed fields jump; the band snap and the lid wait for T1's settle beat (or the timeout).
 		if _band_from < 0.0:
 			_band_from = easer.shown.level_m
 		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth"])
-		feed.settle()
+
+
+## Moves the jar to a place (art-direction.md §19.4): the set and lights cross-fade while the jar
+## lifts 18 mm and sets down. A second move during one retargets it. The root ends at the origin.
+func set_place(id: StringName, animated: bool) -> void:
+	id = PlacePresets.resolve(id)
+	if id == place and _move_t < 0.0:
+		return
+	_place_from = _place_now.duplicate()
+	_place_to = PlacePresets.preset(id)
+	place = id
+	_wall_b = float(_place_to["window_set"]) > 0.5
+	_set_wall_textures()
+	if not animated:
+		_finish_move()
+		return
+	_move_t = 0.0
+
+
+func is_moving() -> bool:
+	return _move_t >= 0.0
+
+
+func _step_move(dt: float) -> void:
+	_move_t += dt
+	var lights: Dictionary = PlacePresets.blend(_place_from, _place_to, PlacePresets.light_progress(_move_t, reduce_motion))
+	var set_now: Dictionary = PlacePresets.blend(_place_from, _place_to, PlacePresets.set_progress(_move_t, reduce_motion))
+	lights["sill"] = set_now["sill"]
+	lights["box"] = set_now["box"]
+	_place_now = lights
+	jar.position = Vector3(0.0, PlacePresets.lift_offset(_move_t, reduce_motion), 0.0)
+	set_night(night)
+	if _move_t >= PlacePresets.duration(reduce_motion):
+		_finish_move()
+
+
+func _finish_move() -> void:
+	_place_now = _place_to.duplicate()
+	_wall_a = _wall_b
+	_set_wall_textures()
+	jar.position = Vector3.ZERO
+	_move_t = -1.0
+	set_night(night)
+	if _has_pending_region:
+		_has_pending_region = false
+		_on_jar_region_changed(_pending_region)
+	if _pending_focus != &"":
+		_focus(_pending_focus)
+		_pending_focus = &""
+	elif _pending_release:
+		rig.release_focus()
+	_pending_release = false
+
+
+func _set_wall_textures() -> void:
+	var fa: Color = PlacePresets.preset(&"window_sill" if _wall_a else &"counter")["night_floor"]
+	var fb: Color = PlacePresets.preset(&"window_sill" if _wall_b else &"counter")["night_floor"]
+	jar.set_wall_textures(PlacePresets.WINDOW_WALL if _wall_a else PlacePresets.KITCHEN_WALL,
+			PlacePresets.WINDOW_NIGHT if _wall_a else PlacePresets.KITCHEN_NIGHT, fa,
+			PlacePresets.WINDOW_WALL if _wall_b else PlacePresets.KITCHEN_WALL,
+			PlacePresets.WINDOW_NIGHT if _wall_b else PlacePresets.KITCHEN_NIGHT, fb)
+
+
+## Focus requests and reframes wait for a lift to end (§19.4, at most 1.3 s).
+func _on_focus_requested(target: StringName) -> void:
+	if _move_t >= 0.0:
+		_pending_focus = target
+		_pending_release = false
+	else:
+		_focus(target)
+
+
+func _on_focus_released() -> void:
+	spoon.stop()
+	if _move_t >= 0.0:
+		_pending_focus = &""
+		_pending_release = true
+	else:
+		rig.release_focus()
+
+
+## A camera preset, plus the consistency spoon at the jar mouth (&"top", ux-design §10). No spoon in
+## an empty jar or at mold: the readout there says to discard, and nothing goes into that jar.
+func _focus(target: StringName) -> void:
+	rig.focus(target)
+	if target != &"top":
+		spoon.stop()
+		return
+	if empty_jar or jar.visuals.mold > 0.0:
+		return
+	var v: VisualParams = jar.visuals
+	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+
+
+## Reduce motion's crossfade cut (ux-design §16): the last frame stays on top of the 3D (below the UI)
+## and fades out over fade_s while the camera is already at its new pose. No frame to grab headless.
+func _on_cut(fade_s: float) -> void:
+	_cut_s = maxf(fade_s, 0.001)
+	cut_left = _cut_s
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var img: Image = get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	if _cut_layer == null:
+		_cut_layer = CanvasLayer.new()
+		_cut_layer.name = "CutFade"
+		_cut_layer.layer = -1
+		_cut_rect = TextureRect.new()
+		_cut_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_cut_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_cut_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		_cut_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cut_layer.add_child(_cut_rect)
+		add_child(_cut_layer)
+	_cut_rect.texture = ImageTexture.create_from_image(img)
+	_cut_rect.modulate.a = 1.0
+	_cut_layer.visible = true
+
+
+func _step_cut(delta: float) -> void:
+	if cut_left <= 0.0:
+		return
+	cut_left = maxf(cut_left - delta, 0.0)
+	if _cut_rect != null:
+		_cut_rect.modulate.a = cut_left / _cut_s
+		if cut_left <= 0.0:
+			_cut_layer.visible = false
+			_cut_rect.texture = null
 
 
 func _process(delta: float) -> void:
+	_report_busy(delta)
+	if _move_t >= 0.0:
+		_step_move(delta)
+	_update_pop_mute()
+	_step_cut(delta)
+	if spoon.active():
+		spoon.step(delta)
 	if time_lapse != null:
 		_play_time_lapse(delta)
 		return
@@ -178,6 +381,17 @@ func _process(delta: float) -> void:
 	if easer.is_settled() and not feed.active() and not was_active:
 		return
 	_show(easer.step(delta))
+
+
+## AC-22.8: pop sounds are ambient, so they stop while a sheet is open (or the jar is covered), during
+## the feed sequence, the smell moment and the time-lapse. Set at once by each of those changes, and
+## again every frame (the feed sequence ends on its own clock).
+func pops_should_mute() -> bool:
+	return _sheets_open > 0 or covered or feed.active() or _smelling or time_lapse != null
+
+
+func _update_pop_mute() -> void:
+	audio.pops_muted = pops_should_mute()
 
 
 func _show(p: VisualParams) -> void:
@@ -205,26 +419,34 @@ func _set_starter_for_camera(p: VisualParams) -> void:
 ## Reduce effects swaps the glass tier, reduce motion stops camera inertia. Read at session_ready
 ## (no signal fires at launch) and on every Bus.settings_changed.
 func _read_settings() -> void:
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
-	if session == null:
-		return
-	var settings: SettingsStore = session.get_settings()
-	if settings != null:
-		set_reduce_effects(settings.reduce_effects)
-		set_reduce_motion(settings.reduce_motion)
+	if _session != null and _session.get_settings() != null:
+		apply_settings(_session.get_settings())
+
+
+## The view's settings. Sound off mutes Master; haptics are Session's alone, so they never touch this.
+func apply_settings(settings: SettingsStore) -> void:
+	set_reduce_effects(settings.reduce_effects)
+	set_reduce_motion(settings.reduce_motion)
+	audio.apply_settings(settings.sound, settings.master_volume)
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
 	_read_settings()
-	var session: GameSession = get_node(^"/root/Session") as GameSession
+	var session: GameSession = _session
+	var snap: StarterSnapshot = session.get_snapshot()
+	if snap != null:
+		set_place(snap.location, false)
+		set_empty(snap.empty_jar)
 	var v: VisualParams = session.get_visuals()
 	if v != null:
 		set_visuals(v)
 	set_night(session.get_night_factor())
+	audio.room_fade(true, 2.0)
 	start_time_lapse(summary)
 
 
 func _on_resumed(summary: CatchUpResult) -> void:
+	audio.room_fade(true, 1.5)
 	start_time_lapse(summary)
 
 
@@ -234,6 +456,7 @@ func start_time_lapse(summary: CatchUpResult) -> bool:
 	if not TimeLapsePlayer.can_play(summary):
 		return false
 	time_lapse = TimeLapsePlayer.new(summary.keyframes, summary.time_lapse_duration_s(), reduce_motion)
+	_update_pop_mute()
 	rig.set_input_enabled(false)
 	_bus_emit(&"time_lapse_started")
 	_play_time_lapse(0.0)
@@ -249,7 +472,7 @@ func skip_time_lapse() -> void:
 
 func _play_time_lapse(delta: float) -> void:
 	time_lapse.advance(delta)
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	var offset: int = session.local_utc_offset_s() if session != null else 0
 	set_night(NightFade.at_unix(time_lapse.unix_now(), offset))
 	jar.apply_visuals(time_lapse.sample())
@@ -259,19 +482,40 @@ func _play_time_lapse(delta: float) -> void:
 			set_visuals(session.get_visuals())
 			set_night(session.get_night_factor())
 		rig.set_input_enabled(true)
+		_demo = false
 		_bus_emit(&"time_lapse_finished")
 
 
 func _poll_night(delta: float) -> void:
 	_night_poll -= delta
-	if _night_poll > 0.0 or not follow_session:
+	if _night_poll > 0.0 or _session == null:
 		return
 	_night_poll = 1.0
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	if session != null and session.is_booted():
 		var n: float = session.get_night_factor()
 		if absf(n - night) > 0.001:
 			set_night(n)
+
+
+func is_busy() -> bool:
+	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
+			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion)
+
+
+## Bus.interaction_started while any view animation runs (re-sent every 0.5 s, so a gesture's end
+## can't start Session's idle timer mid-animation), interaction_ended once when it all stops.
+func _report_busy(delta: float) -> void:
+	var busy: bool = is_busy()
+	if busy:
+		_busy_ping -= delta
+		if not _busy or _busy_ping <= 0.0:
+			_bus_emit(&"interaction_started")
+			_busy_ping = 0.5
+	elif _busy:
+		_bus_emit(&"interaction_ended")
+	_busy = busy
 
 
 func _bus_emit(sig: StringName) -> void:
@@ -280,7 +524,34 @@ func _bus_emit(sig: StringName) -> void:
 		bus.emit_signal(sig)
 
 
-func _on_state_changed(_snapshot: StarterSnapshot, visuals: VisualParams) -> void:
+## The onboarding demo (Session.play_demo, D-059): its keyframes play exactly like the away
+## time-lapse, with Bus.time_lapse_started and time_lapse_finished around it (T3 keeps its tour in
+## sync, Skip included). Unlike the return time-lapse, orbit and pinch stay on (ux-design §14.4 B6).
+func play_demo(result: CatchUpResult) -> void:
+	if result == null or result.keyframes.size() < 2:
+		return
+	time_lapse = TimeLapsePlayer.new(result.keyframes, result.time_lapse_duration_s(), reduce_motion)
+	_update_pop_mute()
+	_demo = true
+	_bus_emit(&"time_lapse_started")
+	_play_time_lapse(0.0)
+
+
+## Empty jar on or off. Leaving it starts the fill with the starter_new sound (audio-direction §3).
+func set_empty(empty: bool) -> void:
+	if empty == empty_jar:
+		return
+	empty_jar = empty
+	jar.set_empty(empty)
+	if not empty:
+		audio.play("starter_new")
+
+
+func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void:
+	if snapshot != null:
+		set_empty(snapshot.empty_jar)
+	if snapshot != null and PlacePresets.resolve(snapshot.location) != place:
+		set_place(snapshot.location, true)
 	follow_visuals(visuals)
 
 
@@ -288,13 +559,18 @@ func _on_feed_moment(step: StringName) -> void:
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
+	_update_pop_mute()
+	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
 func _on_smell_started() -> void:
+	_smelling = true
+	_update_pop_mute()
+	audio.on_smell(true)
 	_tween_lid(1.0)
 	rig.nudge(true)
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	if session == null or reduce_motion or session.get_starter() == null:
 		return
 	var smell: SmellReadout = SmellModel.read(session.get_starter(), session.get_environment())
@@ -302,6 +578,9 @@ func _on_smell_started() -> void:
 
 
 func _on_smell_finished() -> void:
+	_smelling = false
+	_update_pop_mute()
+	audio.on_smell(false)
 	wisps.stop()
 	rig.nudge(false)
 	_tween_lid(0.0)
@@ -358,19 +637,63 @@ func _make_vfx() -> void:
 	vfx.add_child(dust)
 
 
+func _on_starter_tapped(where: StringName) -> void:
+	audio.play("glass_tink" if where == &"glass" else "starter_poke")
+
+
+var _last_lid: float = 0.0
+
+
+## Lid sounds: lid_lift as it starts rising, lid_set once it is back within 5% of rest (§3).
+func _on_lid_moved(k: float) -> void:
+	if _last_lid <= 0.001 and k > 0.001:
+		audio.play("lid_lift")
+	elif _last_lid >= 0.05 and k < 0.05:
+		audio.play("lid_set")
+	_last_lid = k
+
+
 func _on_sheet_opened(sheet_id: StringName) -> void:
+	_sheets_open += 1
+	_update_pop_mute()
+	audio.on_sheet(true)
 	rig.set_input_enabled(false)
 	rig.set_sheet_cover(SHEET_COVER.get(sheet_id, 0.5))
 
 
 func _on_sheet_closed(_sheet_id: StringName) -> void:
+	_sheets_open = maxi(_sheets_open - 1, 0)
+	_update_pop_mute()
+	audio.on_sheet(false)
 	rig.set_input_enabled(true)
 	rig.set_sheet_cover(0.0)
 
 
+## T3's seam for AC-23.3: a zero-height region means an opaque full-screen sheet covers the jar, so
+## the world hides (0 3D draw calls, PERF-09) until the next region with height. The hide and show
+## apply at once, even during a place move; the reframe itself waits for the move.
 func _on_jar_region_changed(region: Rect2) -> void:
+	set_covered(region.size.y < 1.0)
+	if covered:
+		return
+	if _move_t >= 0.0:
+		_pending_region = region
+		_has_pending_region = true
+		return
 	var screen_h_pt: float = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
 	rig.set_jar_region(region, screen_h_pt)
+
+
+## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
+## breathing, the room tone and the frame-cap report stay current for the moment it shows again.
+func set_covered(on: bool) -> void:
+	if on == covered:
+		return
+	covered = on
+	visible = not on
+	if world_env.environment != null:
+		world_env.environment.background_mode = Environment.BG_CLEAR_COLOR if on else Environment.BG_SKY
+	_update_pop_mute()
 
 
 ## A tap on the jar: starter or glass, by intersecting the tap ray with the two cylinders.

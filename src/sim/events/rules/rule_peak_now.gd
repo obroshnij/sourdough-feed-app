@@ -12,6 +12,8 @@ const OTHER: StringName = &"peaked_while_away"
 func _init() -> void:
 	id = &"peak_now"
 	tier = &"info"
+	# It needs the app in the foreground, so background catch-ups skip it (D-061, PERF-03).
+	background = false
 
 
 func evaluate(ctx: EventContext) -> SimEvent:

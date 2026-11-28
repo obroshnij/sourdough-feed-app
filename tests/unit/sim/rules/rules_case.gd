@@ -24,6 +24,10 @@ class World:
 	var utc_offset_s: int = 0
 	## Every admitted event, in order.
 	var events: Array[SimEvent] = []
+	## The per-feed draw the next feeds use (spec §17). The game draws it from sim_rng; tests pick it.
+	var feed_u: float = 0.5
+	## Optional. Called with each action's context before its events are admitted (purity checks).
+	var before_admit: Callable = Callable()
 
 	## Background catch-up to `t` in one call.
 	func away_to(t: int) -> CatchUpResult:
@@ -49,19 +53,20 @@ class World:
 		match action.kind:
 			&"feed":
 				var feed: FeedAction = action
-				Sim.feed(state, feed.kept_g, feed.flour_g, feed.water_g, 0.5, feed.hooch_choice == &"stir_in")
+				Sim.feed(state, feed.kept_g, feed.flour_g, feed.water_g, feed_u, feed.hooch_choice == &"stir_in")
 			&"environment":
 				var move: SetEnvironmentAction = action
 				env = move.env.copy()
 				env.changed_unix = state.sim_time_unix
 		var derived: DerivedState = StateDeriver.derive(state, env)
-		history.record_action(action, before, derived_before, env_before)
+		history.record_action(action, before, derived_before, env_before, state, utc_offset_s)
 		var ctx := EventContext.new()
 		ctx.prev_state = before
 		ctx.prev_derived = derived_before
 		ctx.state = state
 		ctx.derived = derived
 		ctx.env = env
+		ctx.prev_env = env_before
 		ctx.history = history
 		ctx.ledger = ledger
 		ctx.now_unix = state.sim_time_unix
@@ -70,25 +75,34 @@ class World:
 		ctx.app_foreground = foreground
 		ctx.last_action = action
 		ctx.catalog = catalog
+		if before_admit.is_valid():
+			before_admit.call(ctx)
 		var admitted: Array[SimEvent] = EventRules.process(ctx, rules)
 		events.append_array(admitted)
 		return admitted
 
-	## A 1:f:f feed of white_bread at 100% (game-mechanics §2.3), feed_u 0.5.
+	## A 1:f:f feed of white_bread at 100% (game-mechanics §2.3), with this world's feed_u.
 	func feed(f: float = 1.0) -> Array[SimEvent]:
 		return act(FeedAction.from_ratio(f, f, &"white_bread"))
 
 	func move(location: StringName) -> Array[SimEvent]:
 		return act(SetEnvironmentAction.to_location(location))
 
-	## Discard and restart, as GameSession._discard_starter does: a new starter from `preset`, born now,
-	## on the counter. The ledger is kept; the history's per-starter fields reset.
+	## Smelling changes no sim variable (data-models §4); only the rules see it.
+	func smell(foreground: bool = true) -> Array[SimEvent]:
+		return act(SmellAction.new(), foreground)
+
+	## Discard and restart, as GameSession._new_starter_from does: a new starter from `preset`, born now,
+	## on the counter. The ledger is kept; the history's per-starter fields reset. M.'s spare (first_restart)
+	## comes out of the fridge cold, so it counts as a fridge wake (mechanics §8.2).
 	func new_starter(preset: StringName) -> void:
 		var t: int = state.sim_time_unix
 		state = StarterPresets.make(preset, t)
 		state.id = "t4_%s_%d" % [preset, t]
 		env = StarterPresets.environment_for(preset, t)
 		history.reset_for_new_starter()
+		if preset == &"first_restart":
+			history.fridge_left_unix = Sim.grid(state.born_unix)
 
 	## The player acknowledges every waiting event (closes the sheet or card).
 	func ack_all() -> void:

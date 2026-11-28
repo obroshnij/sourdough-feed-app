@@ -14,6 +14,9 @@ extends Node3D
 
 signal tapped(screen_pos: Vector2)
 signal zoom_limit_reached()
+## Reduce motion: a move was made as a cut. The view crossfades from the old frame over fade_s
+## (ux-design §16: 200 ms for inspect and "Show me", 150 ms for the double-tap reset).
+signal cut(fade_s: float)
 
 const HOME_TARGET: Vector3 = Vector3(0.0, 0.105, 0.0)
 const HOME_DISTANCE: float = 0.58
@@ -54,6 +57,16 @@ const COUNTER_CLEARANCE_M: float = 0.02
 const BUBBLES_YAW: float = -28.0
 const BUBBLES_PITCH: float = 4.4
 const BUBBLES_DIST_M: float = 0.36
+## Development inspection (ux-design §10): a slow 40 degree orbit over 3 s at 1.2 x the home distance,
+## centered on the home yaw, after the usual 500 ms move to its start. Reduce motion: a still wide
+## 3/4 view at the same distance.
+const DEV_ORBIT_DEG: float = 40.0
+const DEV_ORBIT_S: float = 3.0
+const DEV_DIST_MUL: float = 1.2
+const DEV_STILL_YAW: float = -45.0
+## Reduce motion cuts (ux-design §16).
+const CUT_S: float = 0.2
+const RESET_CUT_S: float = 0.15
 
 ## Pose (degrees and meters).
 var yaw: float = HOME_YAW
@@ -90,6 +103,9 @@ var _anim_to: Pose
 var _anim_t: float = -1.0
 var _anim_s: float = 0.0
 var _anim_ease: int = 0
+## A second move that starts when the current one ends (the development orbit after its lead-in).
+var _then: Pose = null
+var _then_s: float = 0.0
 var _free_pose: Pose = null
 var _interacting: bool = false
 var _nudge_from: float = -1.0
@@ -159,6 +175,7 @@ func distance() -> float:
 ## Snaps to a pose. Used by captures, tests and the scrubber.
 func set_pose(p_yaw: float, p_pitch: float, p_distance: float, p_target: Vector3) -> void:
 	_anim_t = -1.0
+	_then = null
 	yaw = p_yaw
 	pitch = p_pitch
 	zoom = home_dist / maxf(p_distance, 0.001)
@@ -172,9 +189,12 @@ func go_home(animated: bool) -> void:
 	focus_target = &""
 	_free_pose = null
 	_move_to(home_pose(), RESET_S if animated and not reduce_motion else 0.0, Ease.OUT_CUBIC)
+	if animated and reduce_motion:
+		cut.emit(RESET_CUT_S)
 
 
-## Inspection and event presets (Bus.camera_focus_requested): bubbles, surface, height, top, home.
+## Inspection and event presets (Bus.camera_focus_requested): bubbles, surface, height, top,
+## development, mold, home.
 func focus(what: StringName) -> void:
 	if what == &"home":
 		go_home(true)
@@ -186,7 +206,14 @@ func focus(what: StringName) -> void:
 	gestures.cancel_all()
 	yaw_velocity = 0.0
 	pitch_velocity = 0.0
-	_move_to(pose, 0.0 if reduce_motion else FOCUS_S, Ease.IN_OUT_CUBIC)
+	if reduce_motion:
+		_move_to(development_still_pose() if what == &"development" else pose, 0.0, Ease.IN_OUT_CUBIC)
+		cut.emit(CUT_S)
+		return
+	_move_to(pose, FOCUS_S, Ease.IN_OUT_CUBIC)
+	if what == &"development":
+		_then = Pose.new(pose.yaw + DEV_ORBIT_DEG, pose.pitch, pose.zoom, pose.target)
+		_then_s = DEV_ORBIT_S
 
 
 ## Smell moment dolly: 12% closer over 600 ms, back over 400 ms (ux-design.md §15). Off with reduce motion.
@@ -209,6 +236,8 @@ func release_focus() -> void:
 	var back: Pose = _free_pose if _free_pose != null else home_pose()
 	_free_pose = null
 	_move_to(back, 0.0 if reduce_motion else FOCUS_S, Ease.IN_OUT_CUBIC)
+	if reduce_motion:
+		cut.emit(CUT_S)
 
 
 ## The pose for a focus preset. Close-ups match art-direction.md §16.2.
@@ -217,7 +246,8 @@ func focus_pose(what: StringName) -> Pose:
 	match what:
 		&"bubbles":
 			# Raised with the paste, so the camera stays just above the rim and the cap stays in frame.
-			var y: float = maxf(starter_mid_y, starter_top_y - 0.028)
+			# X1 recheck: in the 160 pt band with the HUD tucked, -0.028 let the cap leave the band at max rise.
+			var y: float = maxf(starter_mid_y, starter_top_y - 0.020)
 			return Pose.new(BUBBLES_YAW, BUBBLES_PITCH, home_dist / BUBBLES_DIST_M, Vector3(0.0, y, 0.0))
 		&"mold":
 			# Colony close-up (D-023): the top and the glass just above it, from the front left.
@@ -229,8 +259,17 @@ func focus_pose(what: StringName) -> Pose:
 			var band_y: float = floor_y + starter_level_m
 			return Pose.new(0.0, 4.0, home_dist / 0.30, Vector3(0.0, (band_y + starter_top_y) * 0.5, 0.0))
 		&"top":
+			# Consistency (ux-design §10): the jar mouth from 50 degrees above, where the spoon works.
 			return Pose.new(0.0, 50.0, home_dist / 0.36, Vector3(0.0, 0.15, 0.0))
+		&"development":
+			# The orbit's start; it then turns DEV_ORBIT_DEG to end as far past home on the other side.
+			return Pose.new(HOME_YAW - DEV_ORBIT_DEG * 0.5, HOME_PITCH, 1.0 / DEV_DIST_MUL, home_target)
 	return home_pose()
+
+
+## Development under reduce motion: a still, wide 3/4 view (ux-design §10).
+func development_still_pose() -> Pose:
+	return Pose.new(DEV_STILL_YAW, HOME_PITCH, 1.0 / DEV_DIST_MUL, home_target)
 
 
 ## The free region (Bus.jar_region_changed) in pt, and the screen height in pt.
@@ -325,6 +364,7 @@ func _input(event: InputEvent) -> void:
 func _on_began() -> void:
 	_idle_s = 0.0
 	_anim_t = -1.0
+	_then = null
 	stop_inertia()
 	_set_interacting(true)
 
@@ -368,8 +408,10 @@ func _zoom_by(scale: float, held: bool) -> void:
 	var at_limit: bool = zoom >= hi or zoom <= lo
 	if at_limit and not _zoom_at_limit:
 		zoom_limit_reached.emit()
-		if OS.get_name() == "Android":
-			Input.vibrate_handheld(10, 0.3)
+		# OD-30: the view never vibrates. The tick goes through Bus.feedback (sound here, pulse in Session).
+		var bus: Node = get_node_or_null(^"/root/Bus")
+		if bus != null:
+			bus.emit_signal(&"feedback", &"tick")
 	_zoom_at_limit = at_limit
 
 
@@ -463,6 +505,7 @@ func _idle(delta: float) -> void:
 
 func _move_to(pose: Pose, seconds: float, ease_kind: int) -> void:
 	stop_inertia()
+	_then = null
 	if seconds <= 0.0:
 		yaw = pose.yaw
 		pitch = pose.pitch
@@ -482,6 +525,9 @@ func _animate(delta: float) -> void:
 	if _anim_t < 0.0:
 		return
 	_anim_t = minf(_anim_t + delta / _anim_s, 1.0)
+	# N frames of s/N add up to a hair under 1.0 in floats; finish on that frame, not one later.
+	if _anim_t > 1.0 - 1e-6:
+		_anim_t = 1.0
 	var x: float = _anim_t
 	var k: float
 	match _anim_ease:
@@ -497,6 +543,8 @@ func _animate(delta: float) -> void:
 	target = _anim_from.target.lerp(_anim_to.target, k)
 	if _anim_t >= 1.0:
 		_anim_t = -1.0
+		if _then != null:
+			_move_to(_then, _then_s, Ease.IN_OUT_SINE)
 
 
 func is_animating() -> bool:

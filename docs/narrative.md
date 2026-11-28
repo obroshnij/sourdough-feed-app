@@ -252,7 +252,7 @@ Notes: "Barm" is the old word for the yeasty foam on fermenting beer. "Mother" i
 | `EVENT_OFF_TO_NAP_ENERGETIC` | Into the fridge. It seems mildly offended. | 60 |
 | `EVENT_OFF_TO_NAP_SENSITIVE` | Into the fridge. It takes the cold a bit personally. | 60 |
 | `EVENT_OFF_TO_NAP_RESILIENT` | Into the fridge. It takes this in stride. | 60 |
-| `REACT_FRIDGE_OUT_PATIENT` | Out of the cold. It'll wake when it's ready. A feed helps. | 60 |
+| `REACT_FRIDGE_OUT_PATIENT` | Out of the cold. It takes its time. A feed or two wakes it. | 60 |
 | `REACT_FRIDGE_OUT_ENERGETIC` | Out of the cold. A feed or two and it'll be itself again. | 60 |
 | `REACT_FRIDGE_OUT_SENSITIVE` | Out of the cold. Be gentle. A feed or two will wake it. | 60 |
 | `REACT_FRIDGE_OUT_RESILIENT` | Out of the cold, unbothered. A feed or two will wake it. | 60 |
@@ -296,6 +296,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_NOTE_BODY` | A sourdough starter: flour and water, alive with wild yeast and bacteria. Feed it, and it will raise bread for years. M. | 120 |
 | `ONBOARD_NOTE_BTN_TOUR` | Show me around | 18 |
 | `ONBOARD_NOTE_BTN_SKIP` | I know starters | 18 |
+| `ONBOARD_SKIP_TOUR_BTN` | Skip tour | 18 |
 | `ONBOARD_LOOK_COACH` | Drag to turn the jar. Pinch to look closer. | 60 |
 | `ONBOARD_LOOK_DONE` | The jar shows you almost everything. Almost. | 60 |
 | `ONBOARD_SMELL_COACH` | Now smell it. Tap Smell. | 60 |
@@ -394,7 +395,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 
 **Epitaph pick (deterministic):** if a trait was revealed, use `MEMORIAL_EPITAPH_<TRAIT>`. Otherwise `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`.
 
-**`{days}` in `MEMORIAL_CAUSE_UNFED`** counts days since the last feed spent at `temp_c` ≥ 11 °C. Fridge days don't count toward mold (scientist). The in-game minimum is 6, so the plural is always correct.
+**`{days}` in `MEMORIAL_CAUSE_UNFED`** counts days since the last feed spent at `temp_c` ≥ 11 °C. Fridge days don't count toward mold (scientist). The in-game minimum is at least 4 (6 once fed), so the plural is always correct. A spare left unfed after "Start again" molds after 5 warm days at `warm_spot` and after 4 in a 30 °C `proofing_box` (sim-final, `tests/unit/sim/test_memorial_days.gd`).
 
 **Stat values** are numbers or short words (`{height}` such as "2.3×", a trait name). They use the 12-character value slot.
 

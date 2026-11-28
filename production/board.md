@@ -2,7 +2,36 @@
 
 Owner: director (the only writer). Teammates report by message. Last updated 2026-11-27.
 
-## Phase 3 exit (branch `phase-3-slice`, 2f7645b): code done, waiting for the user's play session
+## Phase 4 exit (branch `phase-4-polish`, 396a352): code done, waiting for the user's iPhone play session
+
+| Exit criterion (D-059) | Result |
+|---|---|
+| `tests/run.sh --strict` green on a fresh clone | 598 passed, 0 failed, 0 skipped, 6 lints. No import retry (D-066 holds), no leak lines (D-063 guard). Clean `git status` after import |
+| Phase 4 acceptance rows (AC-13 to AC-27, 116 rows) | 110 covered, 5 manual (the iPhone's MAN-D checks), 1 waived (13.11), 0 open (D-069, D-071). Phase 3's carried rows: AC-02.3 and AC-10.7 covered, AC-02.1 manual, AC-11.4 waived |
+| Budgets (Mac estimates, D-004) | 14-day catch-up with all 16 rules: 225.7 ms against 250. Save write: 5.47 ms against 10. save.json stays under 128 KB in long play |
+| Reference model and copy | 269 of 269 checks. 689 strings. The copy review (AC-18.7) passed with narrative's and the scientist's fixes |
+| Runs on the user's iPhone | Yes: Metal 4.0, Forward Mobile, Apple A15, 0 script errors (D-058). The full Phase 4 build is installed |
+| The user plays it on the iPhone | Waiting on the user |
+
+## Phase 4: how it ran (D-059)
+
+iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a mix (D-056). Notifications iOS only, wrapper first (D-057). Device builds on the user's iPhone 13 Pro (D-058).
+
+| Step | Owner | Status |
+|---|---|---|
+| Contracts: P1 sim content (4 flours, hydration 60/100/125, `window_sill`, `proofing_box`, traits, `consistency` and `development`), empty jar state and discard at "Discard", onboarding demo seam, journal merge of quick place moves (OD-22), `Notifier` wrapper, haptics hook | `t1-sim-core` | in progress |
+| iOS device build script (signing from a gitignored local file), first run on the iPhone | `t1-toolchain` | done (8432052). First device run 2026-11-27 on the iPhone 13 Pro (iOS 26.6): Metal 4.0, Forward Mobile, Apple A15 GPU; 0 script errors, 0 shader errors, 1 engine error (`mouse_get_position()` from inside Godot, harmless, to find and silence: T2/T3); engine start to `main.tscn` loaded 4.7 s on the phone clock with `--verbose` |
+| The 8 remaining events: `first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `big_bubble`, `getting_stretchy`, `trait_revealed` | `t4-events` | in progress |
+| Phase 4 acceptance criteria and the iPhone play checklist | `qa-engineer` | in progress |
+| Audio direction and the sound set (synthesized, CC0 only where needed) | `sound-designer` | in progress |
+| A computable rule for an ambiguous smell (for "Try inspecting the surface") | `sourdough-scientist` | in progress |
+| UX pass: onboarding screens, compact feed sheet, forecast hint length and duration, inspect "What it means", empty-jar screen | `ux-designer` | in progress |
+| Set dressing and light for `window_sill` and `proofing_box`, the flour looks | `art-director` | in progress |
+| Places, flour looks, VFX, transitions, audio playback, battery (idle frame cap, low-processor mode). Also: the place-change lift and its 5 conditions (architecture §8.1 "Places"); commit the 31 `assets/audio/*.import` files (QOA, no normalize, loop on the 2 Ogg); the idle cap from every interaction, not only the camera (QA OD-27); silence the startup `mouse_get_position()` engine error seen on the iPhone; route `orbit_camera.gd`'s direct `vibrate_handheld` through T1's haptics hook so it obeys the Vibration setting (QA OD-30); play `docs/audio-direction.md` §5 and §6 | `t2-view` | after contracts |
+| Onboarding B1 to B8 with skip, P1 UI, empty-jar screen, compact feed sheet, inspect "What it means". Also wire spec v1.1 copy (D-060): the smell card picks `SMELL_FAINT_*` or `SMELL_FAINT_MILD_*` by `faint_cause`; "Try inspecting the surface" for `faint` only; the Inspect button for `faint` and `musty`; the rye surface keys (`INSPECT_SURFACE_RISING_RYE_OBS`, `_AT_PEAK_RYE_OBS`, `_SUNKEN_RYE_OBS`) and `_RYE_` consistency keys for `airy_pasty`; `INSPECT_ANY_DORMANT_RISEN_MEAN`. Also the iPhone startup error: `action_bar_button.gd:140` calls `get_local_mouse_position()`, which iOS can't answer (T2 traced it) | `t3-ui` | in progress (fresh session; paused on the usage limit) |
+| Exit: Phase 4 acceptance rows green under `--strict` on a fresh clone, the build runs on the user's iPhone, and the user plays it | director | |
+
+## Phase 3 exit (branch `phase-3-slice`, 2f7645b): merged into `main` (PR #2)
 
 | Exit criterion (D-046) | Result |
 |---|---|
@@ -73,6 +102,22 @@ Owner: director (the only writer). Teammates report by message. Last updated 202
 | A flaky test seen once: `test_sheets.gd::test_every_sheet_fits_at_every_size` on 360×640 at 125% | T3, QA |
 | Performance re-measure after the shader and texture changes (Mac estimates) | T2 |
 
+## Phase 4 gate notes
+
+- 2026-11-27, gate on 07bc7f5: "import retried after signal 11". Godot's first import crashed once (SIGSEGV this time, SIGABRT in Phase 3) and the retry passed: 458 passed, 0 failed. Engine-side, not our code (test-plan §1). Quote this in the Phase 4 exit report.
+- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it.
+
+## Phase 5 follow-ups raised in Phase 4
+
+| Item | Owner |
+|---|---|
+| The HUD plate's height snaps between variants (only its rows cross-fade); a true height tween needs the plate restructured | T3 |
+| If the starter feels static on the iPhone (MAN-D3), slowly move the side bubbles (art §16.4), then re-measure AC-02.1 | art, T2 |
+| Compatibility-renderer look rows (PB2, PB5, WS5, FL2, FL5) for the Android phase (D-065) | T2, art |
+| The iOS "warning signs" notification plugin: download (asked first, with its size), wire, and check on the iPhone (D-057, MAN-D6) | T1 |
+| The consistency spoon's look (steel, 200 mm handle, 10° lean, the lid slid 120 mm aside) for art to review. The strand is the same for every state, because `VisualParams` has no consistency field (T1 could add one) | art, T2, T1 |
+| About 300 "Unicode parsing error" lines on stderr from `tests/save/` (QA's corrupt-save fixtures); harmless, but noise in the gate log | QA |
+
 ## Phase 4 follow-ups raised in Phase 3
 
 | Item | Owner |
@@ -90,14 +135,15 @@ Owner: director (the only writer). Teammates report by message. Last updated 202
 
 ## Waiting on the user
 
-- Play the Phase 3 build on the Mac (MAN-S0 to S5 in test-plan §6), then review `phase-3-slice` for merging.
+- iPhone setup for device builds (D-058), which only the user can do: sign in to Xcode with an Apple ID (Xcode > Settings > Accounts), turn on Developer Mode on the iPhone (Settings > Privacy & Security), keep it unlocked and nearby, and after the first install trust the developer (Settings > General > VPN & Device Management).
 - The kitchen wall shape: keep the curved sweep, or a straight backsplash with side walls (D-049).
+- iOS simulator note (2026-11-27): the boot check (`tools/build/export_ios_sim.sh --run`) now builds, launches and loads `main.tscn` with 0 script errors, then crashes about a frame later with SIGSEGV in Godot's `RasterizerCanvasGLES3::_render_items`. The simulator's OpenGL can't compile shaders or allocate buffers (D-044), and Phase 3's larger UI now hits an engine crash where Phase 2 only showed a blank screen. The translation loads (`en.en.translation`). The export's "Failed loading resource: res://src/i18n/en.csv" line is exporter noise. Real iPhones use Metal (Phase 5). `tools/build/README.md` (T1) still says "screen stays blank".
 - Before Phase 5: the bundle id and Apple Team ID, and whether to download the Metal Toolchain (about 0.7 GB, unverified) for iOS shader baking.
 
 ## Later phases
 
 | Phase | Status |
 |---|---|
-| 3. Vertical slice | Code done, waiting for the user's play session |
-| 4. Polish and the rest of the MVP | |
+| 3. Vertical slice | Merged into `main` (PR #2) |
+| 4. Polish and the rest of the MVP | Code done, waiting for the user's iPhone play session |
 | 5. Mobile validation | |

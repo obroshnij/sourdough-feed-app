@@ -33,6 +33,7 @@ func _ready() -> void:
 	clip_text = false
 	button_down.connect(UiMotion.press.bind(self, true))
 	button_up.connect(UiMotion.press.bind(self, false))
+	pressed.connect(func() -> void: UiFeedback.send(self, &"tap"))
 	if state_id != &"":
 		_apply()
 

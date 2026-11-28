@@ -13,7 +13,15 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | [`production/board.md`](production/board.md) | Who is doing what right now. |
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
-**Status:** Phase 2 is merged into `main`. Phase 3 (the vertical slice) is code-complete on branch `phase-3-slice` and waiting for the user's play session and review. It adds the feed, place, smell and inspect flows, the 8 live event rules, the away summary and time-lapse, the journal, naming, the mold-to-restart flow, day and night lighting, the wider kitchen wall, and the F3 dev overlay for time travel. All 107 acceptance rows are covered, manual or waived (D-052). Phase 4 (polish and the rest of the MVP) is next. Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
+**Status:** Phases 2 and 3 are merged into `main`. Phase 4 (polish and the rest of the MVP) is code-complete on branch `phase-4-polish`, waiting for the user's iPhone play session and review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 4 adds:
+- the onboarding tour with its demo, and the skip path
+- the P1 content: 4 flours, 3 hydrations, the window sill and proofing box, traits and renaming, and consistency and development inspection
+- the empty jar as a real state, and 16 live event rules
+- the synthesized sound set and haptics
+- the compact feed sheet and the new settings
+- the notification scheduler, wrapper only (the plugin is a Phase 5 item)
+
+All 116 Phase 4 acceptance rows are covered, manual or waived (D-069, D-071). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
 
@@ -23,9 +31,10 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | Blender | `/Applications/Blender.app/Contents/MacOS/Blender` | 5.3.0 |
 | Xcode | `/Applications/Xcode.app` | 27.2, iPhone 17 Pro simulators |
 | JDK | `/Applications/Android Studio.app/Contents/jbr/Contents/Home` | OpenJDK 21.0.10 |
-| Android SDK | `~/Library/Android/sdk` | Missing platform 36, build-tools 36.1.0 and the NDK |
+| Android SDK | `~/Library/Android/sdk` | Missing platform 36, build-tools 36.1.0 and the NDK. Deferred to the Android phase (D-054) |
+| ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Needed by the audio lint (`art/audio/scripts/verify_audio.py`) and the Ogg room loops |
 
-Godot 4.7.2 export templates are installed in `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`, checksum-verified against the official SHA512-SUMS (2026-11-26). There is no physical test phone yet: performance numbers from the Mac or simulators are estimates and must be labeled that way.
+Godot 4.7.2 export templates are installed in `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`, checksum-verified against the official SHA512-SUMS (2026-11-26). The physical test phone is the user's iPhone 13 Pro (D-058), built and installed with `tools/build/export_ios_device.sh --run`. Numbers from it are labeled "iPhone 13 Pro (device)". Numbers from the Mac or simulators are estimates and must be labeled that way.
 
 ## Verified commands
 
@@ -35,13 +44,13 @@ Only commands that have actually been run go here.
 /Applications/Godot.app/Contents/MacOS/Godot --version      # 4.7.2.stable.official.ed1daf0bf
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
-# Reference simulation: checks test vectors V1 to V20 against the spec (about 3 s)
-python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 243 run, 0 failed", exit 0; exit 1 on any miss
+# Reference simulation: checks test vectors V1 to V21 against the spec (about 3 s)
+python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 269 run, 0 failed", exit 0; exit 1 on any miss (spec v1.1)
 
 # Full test gate: imports first, runs every Godot test plus 5 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
-tests/run.sh --strict   # "RESULT: 399 passed, 0 failed, 0 skipped" / "RUN: PASS" on a fresh clone (Phase 3 exit, 2f7645b; about 3.5 min)
+tests/run.sh --strict   # "RESULT: 598 passed, 0 failed, 0 skipped" / "RUN: PASS" on a fresh clone (Phase 4 exit, 396a352; about 5 min)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
 python3 -I tools/i18n/check_copy.py .              # 640 strings, "OK: ... pending CSVs", exit 0
@@ -54,8 +63,13 @@ python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date", exit 0 (d
 /Applications/Godot.app/Contents/MacOS/Godot --path . res://src/main/main.tscn   # Metal, Forward Mobile, 0 errors
 
 # Builds (see tools/build/README.md): Android debug APK on a running emulator; iOS simulator is boot-check only
-tools/build/export_android_debug.sh --run
-tools/build/export_ios_sim.sh --run
+tools/build/export_android_debug.sh --run   # Android phase (D-054)
+tools/build/export_ios_sim.sh --run          # boot check only; crashes in the GLES3 canvas renderer since Phase 3
+
+# iPhone build, install and launch (D-058; signing from the keychain or tools/build/local.env, never committed).
+# Phone unlocked and connected. "renderer: Metal 4.0 - Forward Mobile ... Apple A15 GPU", 0 script errors (2026-11-27)
+tools/build/export_ios_device.sh --run
+tools/build/export_ios_device.sh --verify   # unsigned build only, proves export and compile
 
 # Jar GLB contract and triangle budgets: "PASS: contract nodes ..." and exit 0
 python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
@@ -65,6 +79,12 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 
 # Kitchen wall contract (D-049): "PASS: kitchen wall node ..." and exit 0
 python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_wall.glb
+
+# Places set (D-059, art §19): "PASS ..." and exit 0. Rebuild with build_places.py (about 80 s, run by art-director;
+# ends with 0 blocked rays and 0 wall misses). Flour reference renders: render_flour_reference.py
+python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_places.py
+/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/render_flour_reference.py
 
 # Rebuild the kitchen wall GLB, day and night textures and check sheet (about 60 s, run by art-director).
 # Ends with a ray coverage check over the whole orbit: 0 misses within the limits.

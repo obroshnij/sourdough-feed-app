@@ -1,0 +1,2 @@
+PASS res://tests/test_leaks_a_cycle.gd::test_a_cycle_that_leaks_at_exit
+FAIL leaked at exit under --strict (D-063)

@@ -4,6 +4,10 @@ extends EventRule
 ## `rise` crosses RISE_NOTICEABLE (1.25, spec §14.1) upward. info, one-time per starter.
 ## "Real-time feed" means the cycle's feed happened on this starter's own clock (at or after born_unix),
 ## so the preset's and the B6 demo's cycles never count. The first such cycle that reaches 1.25 fires.
+## It yields to waking_up (Phase 4, listed just before it): when this starter's first rise was its wake
+## from the fridge, waking_up told that rise, so it never fires for that starter (one toast per rise).
+
+const WAKING_UP: StringName = &"waking_up"
 
 
 func _init() -> void:
@@ -20,6 +24,6 @@ func evaluate(ctx: EventContext) -> SimEvent:
 		return null
 	if RuleFacts.feed_unix(s) < Sim.grid(s.born_unix):
 		return null
-	if RuleFacts.fired_for_starter(ctx.ledger, id, s):
+	if RuleFacts.fired_for_starter(ctx.ledger, id, s) or RuleFacts.fired_for_starter(ctx.ledger, WAKING_UP, s):
 		return null
 	return make_event(ctx)

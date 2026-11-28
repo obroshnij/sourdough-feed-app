@@ -136,10 +136,17 @@ func test_sheet_heights_follow_the_spec() -> void:
 	_ui = H.mount(_tree.root, "iphone_17e_390x844")
 	await H.settle(_tree)
 	var insets: SafeInsets = H.device_insets("iphone_17e_390x844")
-	check_close(_ui.sheets.sheet(&"inspect").sheet_height(), 844.0 * 0.42, 0.0, EPS, "peek 42%")
-	check_close(_ui.sheets.sheet(&"feed").sheet_height(), 844.0 * 0.60, 0.0, EPS, "half 60%")
+	var inspect: Sheet = _ui.sheets.sheet(&"inspect")
+	check_close(inspect.sheet_height(), maxf(844.0 * 0.42, inspect.sheet_height()), 0.0, EPS, "peek 42%, or the grid if taller")
+	check(inspect.sheet_height() >= 844.0 * 0.42 - EPS, "never under 42%")
+	var feed: Sheet = _ui.sheets.sheet(&"feed")
+	check_close(feed.sheet_height(), minf(feed.fit_height(), feed.max_height()), 0.0, EPS, "the feed sheet fits its content")
 	check_close(_ui.sheets.sheet(&"journal").sheet_height(), 844.0 - insets.top - 12.0, 0.0, EPS, "full")
-	check(844.0 - _ui.sheets.sheet(&"feed").sheet_height() >= 0.40 * 844.0 - EPS, "a half sheet's top stays below 40%")
+	# D-062: every non-full sheet leaves at least 160 pt of jar below safe top + 8.
+	check_close(feed.max_height(), 844.0 - insets.top - 168.0, 0.0, EPS, "the cap is screen - safe top - 168 (629 on the 17e)")
+	for s: Sheet in _ui.sheets.sheets():
+		if s.height_kind != Sheet.Height.FULL:
+			check(844.0 - s.sheet_height() >= insets.top + 8.0 + 160.0 - EPS, "%s leaves the 160 pt jar band" % s.sheet_id)
 
 
 ## Waits until `cond` is true, at most `max_s` seconds.

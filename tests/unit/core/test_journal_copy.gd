@@ -44,6 +44,14 @@ func test_every_journal_entry_renders() -> void:
 		clock.advance(3 * 3600)
 		s.tick()
 	s.apply(SetEnvironmentAction.to_location(&"counter"))
+	# The first fridge move fires off_to_nap, whose own journal line replaces the move line (game-copy §11). A
+	# second one inside its 24 h cooldown writes the plain JOURNAL_LOG_MOVE_FRIDGE line (T4's fix).
+	clock.advance(3600)
+	s.tick()
+	s.apply(SetEnvironmentAction.to_location(&"fridge"))
+	clock.advance(3600)
+	s.tick()
+	s.apply(SetEnvironmentAction.to_location(&"counter"))
 	s.on_background()
 	clock.set_now(clock.now_unix() + 5 * 86400)
 	s.on_resume()
@@ -67,7 +75,8 @@ func test_every_journal_entry_renders() -> void:
 		check(kinds.has(kind), "the script wrote a %s entry" % kind)
 	for key: StringName in [&"JOURNAL_LOG_FEED", &"JOURNAL_LOG_FEED_AT_PEAK", &"JOURNAL_LOG_FEED_RESCUE",
 			&"JOURNAL_LOG_MOVE_FRIDGE", &"JOURNAL_LOG_MOVE_PROOFING_BOX", &"STATUS_DORMANT_COLD_WORD",
-			&"STATUS_DORMANT_STARVED_WORD", &"JOURNAL_LOG_HOOCH_STIRRED", &"JOURNAL_DAY_ONE_TITLE"]:
+			&"STATUS_DORMANT_STARVED_WORD", &"JOURNAL_LOG_HOOCH_STIRRED", &"JOURNAL_DAY_ONE_TITLE",
+			&"EVENT_OFF_TO_NAP_JOURNAL_TITLE"]:
 		check(keys.has(key), "covered %s" % key)
 	s.free()
 

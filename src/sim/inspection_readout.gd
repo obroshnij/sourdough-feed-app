@@ -13,5 +13,5 @@ var text_key: StringName = &""
 ## Not in data-models v0; added so the UI never builds keys itself.
 var meaning_key: StringName = &""
 var is_warning: bool = false
-## &"bubbles", &"top", &"height", &"surface" or &"home".
+## &"bubbles", &"top", &"height", &"surface", &"development" or &"home" (Inspection.CAMERA_TARGETS).
 var camera_target: StringName = &"home"

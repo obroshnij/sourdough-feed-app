@@ -36,6 +36,7 @@ func _ready() -> void:
 	toggled.connect(func(_on: bool) -> void: _refresh_icon())
 	button_down.connect(UiMotion.press.bind(self, true))
 	button_up.connect(UiMotion.press.bind(self, false))
+	pressed.connect(func() -> void: UiFeedback.send(self, &"tick" if toggles else &"tap"))
 
 
 func _notification(what: int) -> void:

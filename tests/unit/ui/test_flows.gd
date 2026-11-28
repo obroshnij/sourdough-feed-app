@@ -7,10 +7,12 @@ extends SliceUiCase
 func test_new_game_note_then_naming_adopts() -> void:
 	await boot_new()
 	check(session.is_first_run(), "a first launch has an unnamed starter")
+	await wait(0.3)
 	var flow: FlowSheet = ui.flow_sheet
 	check(flow.is_open() and flow.page == &"note", "M.'s note shows first")
 	check(not flow.dismissable and not flow.close_button.visible, "the note can't be dismissed")
-	flow.done_button.pressed.emit()
+	# "I know starters" goes straight to naming (the tour is in test_onboarding.gd).
+	flow._secondary.pressed.emit()
 	await wait(0.2)
 	check_eq(flow.page, &"naming", "then naming")
 	var first: String = flow.name_field.text
@@ -110,7 +112,8 @@ func test_mold_flow_to_memorial_and_restart() -> void:
 	flow.done_button.pressed.emit()
 	await wait(0.2)
 	check_eq(flow.page, &"restart", "then the restart page")
-	check(not flow._secondary.visible, "only 'Start again' (D-047)")
+	check(session.is_jar_empty(), "'Discard' committed the discard: the jar is empty (D-059)")
+	check(flow._secondary.visible and flow._secondary.text_key == &"RESTART_BTN_LATER", "'Not today' is offered (ux §14.5)")
 	flow.done_button.pressed.emit()
 	await wait(0.2)
 	check_eq(flow.page, &"naming", "then naming")
@@ -191,7 +194,7 @@ func test_forecast_becomes_the_hint_after_a_feed() -> void:
 	if window == &"":
 		skip("no forecast window right after this feed")
 		return
-	check_eq(ui.hud.hint_label.text, session.format_text(&"FORECAST_LINE", {"window": String(window)}),
+	check_eq(ui.hud.hint_label.text, session.format_text(&"FORECAST_HINT", {"window": String(window)}),
 		"after a feed, the forecast is the hint (ux §8)")
 	check(not RegEx.create_from_string("[0-9]").search(ui.hud.hint_label.text), "with no digits")
 

@@ -7,8 +7,12 @@ extends RefCounted
 const UNIFORMS: Array[StringName] = [
 	&"level_m", &"rise", &"dome", &"activity", &"bubble_density", &"peak_line", &"lumps",
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
-	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override",
+	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
 ]
+## Fields that are real in the sim but not yet shader uniforms. T2 declares each in the starter shaders, then
+## T1 moves it into UNIFORMS in one small commit (T2's test_starter_uniforms checks every UNIFORMS name against
+## the shaders). copy() and to_dict() carry them. Empty since `crack` moved (Phase 4).
+const PENDING_UNIFORMS: Array[StringName] = []
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -45,6 +49,9 @@ var mold: float = 0.0
 var big_bubble: float = 0.0
 ## -1 = use shader TIME. Tests and captures set a fixed value.
 var time_override: float = -1.0
+## Phase 4. 0..1, rye's fissured top (art-direction §20). Invariant (spec v1.1 §14): crack > 0 exactly when
+## Inspection.read(..., &"surface") lists `cracked` or `sunken_cracked`.
+var crack: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 
@@ -52,6 +59,8 @@ var cover: StringName = &"loose_lid"
 func copy() -> VisualParams:
 	var v := VisualParams.new()
 	for u: StringName in UNIFORMS:
+		v.set(u, get(u))
+	for u: StringName in PENDING_UNIFORMS:
 		v.set(u, get(u))
 	v.cover = cover
 	return v
@@ -64,5 +73,7 @@ func to_dict() -> Dictionary:
 			d["tint"] = [tint.r, tint.g, tint.b, tint.a]
 		else:
 			d[String(u)] = get(u)
+	for u: StringName in PENDING_UNIFORMS:
+		d[String(u)] = get(u)
 	d["cover"] = String(cover)
 	return d

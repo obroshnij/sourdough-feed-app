@@ -30,6 +30,7 @@ func _ready() -> void:
 	_refresh_text()
 	button_down.connect(UiMotion.press.bind(self, true))
 	button_up.connect(UiMotion.press.bind(self, false))
+	pressed.connect(func() -> void: UiFeedback.send(self, &"tap"))
 
 
 func _notification(what: int) -> void:

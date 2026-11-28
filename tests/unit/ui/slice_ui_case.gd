@@ -31,7 +31,11 @@ func before_each() -> void:
 		for sig: Dictionary in script.get_script_signal_list():
 			var sig_name: StringName = sig["name"]
 			var argc: int = (sig["args"] as Array).size()
-			var cb: Callable = _record0.bind(sig_name) if argc == 0 else _record1.bind(sig_name)
+			var cb: Callable = _record0.bind(sig_name)
+			if argc == 1:
+				cb = _record1.bind(sig_name)
+			elif argc == 2:
+				cb = _record2.bind(sig_name)
 			bus.connect(sig_name, cb)
 			_links.append([bus, sig_name, cb])
 
@@ -118,3 +122,8 @@ func _record0(signal_name: StringName) -> void:
 
 func _record1(arg: Variant, signal_name: StringName) -> void:
 	bus_heard.append([signal_name, arg])
+
+
+## Two-argument signals (event_presented) record both, as an array.
+func _record2(a: Variant, b: Variant, signal_name: StringName) -> void:
+	bus_heard.append([signal_name, [a, b]])

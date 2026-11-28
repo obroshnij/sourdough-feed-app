@@ -20,6 +20,8 @@ RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-600}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
+# Set when tests/perf/ failed and its one retry passed (OD-39). Shown on the RUN line, never hidden.
+PERF_NOTE=""
 
 MODE=main
 STRICT="${RUN_STRICT:-0}"
@@ -63,6 +65,52 @@ keep_crash_log() {
   echo "$dest"
 }
 
+# True when every failure in the runner output OUT (N of them, from its RESULT line) is a test in
+# tests/perf/. Any other failure means no retry: the run has failed for a reason load can't explain.
+only_perf_failed() {
+  local out="$1" n="$2" all perf
+  all="$(grep -c '^FAIL ' "$out")"
+  perf="$(grep -c '^FAIL res://tests/perf/' "$out")"
+  [ "$perf" -gt 0 ] && [ "$perf" -eq "$all" ] && [ "$perf" -eq "$n" ]
+}
+
+# OD-39 (director, 2026-11-27), on the same terms as R-0's import retry: heavy load from other processes
+# can push even the fastest of 7 timed runs over budget with no code change (test-plan §7). When the only
+# failures are in tests/perf/, run tests/perf/ once more in a fresh process (where R-2 already runs it
+# first). Both runs print. A pass replaces the perf results and sets PERF_NOTE for the RUN line; a second
+# failure fails the gate. Updates SUITE_P, SUITE_F, SUITE_S. Returns 0 when the retry passed.
+retry_perf() {
+  local dir="$1" quiet="$2" limit="$3" out="$4"
+  local rout="$WORK/perf_retry_out.txt" rerr="$WORK/perf_retry_err.txt" code line pp pf ps
+  pp="$(grep -c '^PASS res://tests/perf/' "$out")"
+  pf="$(grep -c '^FAIL res://tests/perf/' "$out")"
+  ps="$(grep -c '^SKIP res://tests/perf/' "$out")"
+  echo "WARN $pf timed test(s) in tests/perf/ failed; retrying only tests/perf/ once in a fresh process (OD-39)"
+  if [ "$quiet" = 1 ]; then
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- --filter=res://tests/perf/ \
+      >"$rout" 2>"$rerr"
+    code=$?
+    cat "$rout" "$rerr"
+  else
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- --filter=res://tests/perf/ \
+      2>"$rerr" | tee "$rout"
+    code=${PIPESTATUS[0]}
+    cat "$rerr" >&2
+  fi
+  line="$(tail -n 1 "$rout" | tr -d '\r')"
+  if [ $code -eq 0 ] && [[ "$line" =~ $RESULT_RE ]] && [ "${BASH_REMATCH[2]}" -eq 0 ] \
+      && [ "${BASH_REMATCH[1]}" -gt 0 ]; then
+    SUITE_P=$((SUITE_P - pp + ${BASH_REMATCH[1]}))
+    SUITE_F=$((SUITE_F - pf))
+    SUITE_S=$((SUITE_S - ps + ${BASH_REMATCH[3]}))
+    PERF_NOTE="perf retried after load"
+    echo "PASS tests/perf/ on the retry ($line): perf retried after load"
+    return 0
+  fi
+  echo "FAIL tests/perf/ failed again on the retry (exit $code): $line"
+  return 1
+}
+
 # run_suite DIR IMPORT(1|0) QUIET(1|0) LIMIT [runner args...]
 # Imports DIR (R-0), runs its tests/run_tests.gd, and judges the result (R-6).
 # Sets SUITE_P, SUITE_F, SUITE_S. Returns 0 pass, 1 fail, 2 skipped (no project.godot).
@@ -70,6 +118,7 @@ run_suite() {
   local dir="$1" do_import="$2" quiet="$3" limit="$4"; shift 4
   local out="$WORK/suite_out.txt" err="$WORK/suite_err.txt" code line
   SUITE_P=0; SUITE_F=0; SUITE_S=0
+  rm -f "$out" "$err" "$WORK/perf_retry_out.txt" "$WORK/perf_retry_err.txt"
   if [ ! -f "$dir/project.godot" ]; then
     echo "SKIP godot: no project.godot in $dir (it arrives with T1's contracts commit)"
     return 2
@@ -105,8 +154,10 @@ run_suite() {
     code=$?
     cat "$out" "$err"
   else
-    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- "$@" | tee "$out"
+    # stderr goes to a file (and is printed after the run) so the leak guard below can read it.
+    godot_timed "$limit" --headless --path "$dir" -s res://tests/run_tests.gd -- "$@" 2>"$err" | tee "$out"
     code=${PIPESTATUS[0]}
+    cat "$err" >&2
   fi
   line="$(tail -n 1 "$out" | tr -d '\r')"
   if [ $code -eq 142 ]; then
@@ -118,6 +169,9 @@ run_suite() {
     return 1
   fi
   SUITE_P="${BASH_REMATCH[1]}"; SUITE_F="${BASH_REMATCH[2]}"; SUITE_S="${BASH_REMATCH[3]}"
+  if [ "$SUITE_F" -gt 0 ] && [ $code -eq 1 ] && only_perf_failed "$out" "$SUITE_F"; then
+    retry_perf "$dir" "$quiet" "$limit" "$out" && code=0
+  fi
   if [ "$SUITE_F" -gt 0 ] || [ $code -ne 0 ]; then
     [ $code -eq 0 ] && echo "FAIL the runner exited 0 but reported $SUITE_F failures"
     [ "$SUITE_F" -eq 0 ] && echo "FAIL the runner exited $code but reported 0 failures"
@@ -126,6 +180,19 @@ run_suite() {
   if [ "$SUITE_P" -eq 0 ]; then
     echo "FAIL no test passed: an empty run is a failure"
     return 1
+  fi
+  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr. Under --strict any
+  # "leaked at exit" or "still in use at exit" line fails the run, so a new leak shows in the commit that
+  # adds it. Without --strict it is a WARN.
+  local leaks
+  leaks="$(cat "$out" "$err" "$WORK/perf_retry_out.txt" "$WORK/perf_retry_err.txt" 2>/dev/null \
+    | grep -E 'leaked at exit|still in use at exit' | head -n 3 | tr '\n' ' ')"
+  if [ -n "$leaks" ]; then
+    if [ "${CASE_STRICT:-$STRICT}" = 1 ]; then
+      echo "FAIL leaked at exit under --strict (D-063): $leaks"
+      return 1
+    fi
+    echo "WARN leaked at exit (this fails --strict, D-063): $leaks"
   fi
   return 0
 }
@@ -172,6 +239,36 @@ lint_golden_fresh() {
   fi
 }
 
+# AC-22.1 to AC-22.3 (OD-38): sound-designer's offline check of assets/audio (files, peaks, loudness,
+# edges, loops, the 2 MB budget). It needs ffmpeg for the Ogg loops and numpy. A missing tool FAILS this
+# lint, never skips it (director, 2026-11-27). The first python3 on PATH that can import numpy in -I mode
+# runs it: on this Mac /usr/bin/python3 (3.9) has no numpy and /opt/homebrew/bin/python3 does.
+lint_audio() {
+  local script="art/audio/scripts/verify_audio.py" log="$WORK/lint_audio.txt" py="" cand code
+  if [ ! -f "$ROOT/$script" ]; then
+    echo "FAIL lint audio: $script is missing"; LINT_F=$((LINT_F + 1)); return
+  fi
+  if ! command -v ffmpeg >/dev/null 2>&1; then
+    echo "FAIL lint audio: ffmpeg not found on PATH (it decodes the Ogg loops; on macOS: brew install ffmpeg)"
+    LINT_F=$((LINT_F + 1)); return
+  fi
+  for cand in $(which -a python3 2>/dev/null); do
+    if "$cand" -I -c 'import numpy' >/dev/null 2>&1; then py="$cand"; break; fi
+  done
+  if [ -z "$py" ]; then
+    echo "FAIL lint audio: no python3 on PATH can import numpy in -I mode (verify_audio.py needs it)"
+    LINT_F=$((LINT_F + 1)); return
+  fi
+  (cd "$ROOT" && "$py" -I "$script") >"$log" 2>&1
+  code=$?
+  if [ $code -eq 0 ]; then
+    echo "PASS lint audio: $(tail -n 1 "$log") ($py)"; LINT_P=$((LINT_P + 1))
+  else
+    echo "FAIL lint audio: $py -I $script exited $code"; sed 's/^/    /' "$log" | tail -n 40
+    LINT_F=$((LINT_F + 1))
+  fi
+}
+
 # ------------------------------------------------------------------ self-test (R-9)
 #
 # Each tests/runner_selftest/cases/<case>/ holds:
@@ -210,6 +307,7 @@ selftest_case() {
   limit=60; [ -f "$case_dir/timeout" ] && limit="$(tr -d ' \n' <"$case_dir/timeout")"
   (
     [ -f "$case_dir/env" ] && { set -a; . "$case_dir/env"; set +a; }
+    CASE_STRICT="${RUN_STRICT:-0}"
     args=()
     if [ -f "$case_dir/args" ]; then
       while IFS= read -r a || [ -n "$a" ]; do [ -n "$a" ] && args+=("$a"); done <"$case_dir/args"
@@ -281,6 +379,7 @@ run_lint sim-vectors tools/sim-reference/sim.py vectors
 # AC-01.1 and D-031: the jar GLB's node contract and triangle budgets (art's checker, about 0.02 s).
 run_lint glb art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 lint_golden_fresh
+lint_audio
 
 echo "== godot tests"
 run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
@@ -296,5 +395,6 @@ if [ "$STRICT" = 1 ] && [ $((SUITE_S + LINT_S)) -gt 0 -o $SUITE_RC -eq 2 ]; then
 fi
 RUN_NOTE=""
 [ -n "$IMPORT_NOTE" ] && RUN_NOTE="; $IMPORT_NOTE"
+[ -n "$PERF_NOTE" ] && RUN_NOTE="$RUN_NOTE; $PERF_NOTE"
 echo "RUN: $STATUS ($GODOT_SUMMARY; lints $LINT_P passed, $LINT_F failed, $LINT_S skipped$RUN_NOTE)"
 [ "$STATUS" = PASS ]

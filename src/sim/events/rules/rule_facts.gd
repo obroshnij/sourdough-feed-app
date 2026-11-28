@@ -9,6 +9,9 @@ const RISE_NOTICEABLE: float = 1.25
 const STRENGTH_SHARE: float = 0.85
 ## events-catalog §3.6: warning_signs is re-armed after 24 h out of `unhealthy`.
 const WARNING_REARM_S: int = 24 * 3600
+## spec v1.1 §14: a rye share of 0.5 or more makes a mostly-rye starter, with no gluten web to stretch. The
+## same cut as the rye cracks and `airy_pasty` (Inspection).
+const RYE_MAJORITY: float = 0.5
 
 
 ## Sim time of the feed that started the current cycle. since_feed_s is a whole number of grid steps

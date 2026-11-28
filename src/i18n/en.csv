@@ -3,7 +3,7 @@ ACH_DEEP_SLEEPER_BODY,Woke a starter after two weeks or more in the fridge.
 ACH_DEEP_SLEEPER_TITLE,Deep sleeper
 ACH_FLOUR_TOUR_BODY,Fed it all four flours.
 ACH_FLOUR_TOUR_TITLE,Flour tour
-ACH_FULL_NOSE_BODY,Smelled every stage of a healthy rise and fall.
+ACH_FULL_NOSE_BODY,Smelled every stage of a full rise and fall.
 ACH_FULL_NOSE_TITLE,Full nose
 ACH_GOOD_TIMING_BODY,Fed it at or just after its peak 10 times.
 ACH_GOOD_TIMING_TITLE,Good timing
@@ -48,21 +48,21 @@ EVENT_BIG_BUBBLE_JOURNAL_TITLE,Big bubble
 EVENT_BIG_BUBBLE_TOAST_1,"One big bubble just rose and popped. Showing off, really."
 EVENT_BIG_BUBBLE_TOAST_2,"Pop. A big one, right at the top."
 EVENT_BIG_BUBBLE_TOAST_3,A big bubble surfaced and burst. It’s in fine form.
-EVENT_FED_BEFORE_PEAK_BODY,"Fed mid-rise a few times now. That’s fine, but it dilutes it, so each peak comes later. The dome is the sweet spot."
+EVENT_FED_BEFORE_PEAK_BODY,"Fed mid-rise a few times now. That’s fine, but it dilutes it, so each peak comes later. The peak is the sweet spot."
 EVENT_FED_BEFORE_PEAK_BTN,Got it
-EVENT_FED_BEFORE_PEAK_JOURNAL_BODY,Peak is the sweet spot for feeding. Look for a full dome and big bubbles near the top.
-EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE,Note to self
+EVENT_FED_BEFORE_PEAK_JOURNAL_BODY,"Peak is the sweet spot for feeding. Look for a full dome, or a cracked top on rye, and big bubbles near the top."
+EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE,Worth remembering
 EVENT_FED_BEFORE_PEAK_TITLE,Try waiting for the peak
 EVENT_FIRST_ACETONE_JOURNAL_BODY,"First whiff of alcohol or nail polish remover. Startling, but normal: a hungry starter makes these as it runs out of food. A feed or two clears it."
 EVENT_FIRST_ACETONE_JOURNAL_TITLE,A sharp smell
-EVENT_FIRST_ACETONE_TOAST,Sharp and boozy? That’s hunger. A feed fixes it.
+EVENT_FIRST_ACETONE_TOAST,Sharp and boozy? That’s usually hunger. A feed fixes it.
 EVENT_FIRST_RISE_AWAY,"It began to rise, all by itself."
 EVENT_FIRST_RISE_JOURNAL_BODY,"The first rise on the real clock. Fresh flour, a little time, and it climbed past the rubber band on its own. That never really gets old."
 EVENT_FIRST_RISE_JOURNAL_TITLE,First rise
 EVENT_FIRST_RISE_TOAST,"Look at the band. It’s rising, all by itself."
 EVENT_GETTING_STRETCHY_JOURNAL_BODY,"Lift a spoonful at its peak and it pulls into strands now. That’s a stronger, steadier starter. Check any time with Inspect, then Consistency."
 EVENT_GETTING_STRETCHY_JOURNAL_TITLE,Getting stretchy
-EVENT_GETTING_STRETCHY_TOAST,It’s getting stretchy. A sign it’s growing up.
+EVENT_GETTING_STRETCHY_TOAST,It’s getting stretchy. A sign it’s getting stronger.
 EVENT_HOOCH_FORMING_AWAY,A layer of hooch formed on top.
 EVENT_HOOCH_FORMING_JOURNAL_BODY,"Liquid on top, gray to brown and sometimes even black, called hooch. It’s mostly water and alcohol from a hungry starter, and it’s normal. Pour it off or stir it in, then feed."
 EVENT_HOOCH_FORMING_JOURNAL_TITLE,Hooch
@@ -107,7 +107,7 @@ EVENT_WAKING_UP_TOAST,It’s rising again. The nap is over.
 EVENT_WARM_AND_QUICK_AWAY,"It was warm, so it peaked early."
 EVENT_WARM_AND_QUICK_JOURNAL_BODY,"Peaked well ahead of its usual counter time. Warmth speeds it up, and it gets hungry sooner too. Handy when you want a peak soon."
 EVENT_WARM_AND_QUICK_JOURNAL_TITLE,Warm and quick
-EVENT_WARM_AND_QUICK_TOAST,Peaked early. The warm spot speeds everything up.
+EVENT_WARM_AND_QUICK_TOAST,Peaked early. Warmth speeds everything up.
 EVENT_WARNING_SIGNS_AWAY_DAYS,Warning signs began about {days} days ago.
 EVENT_WARNING_SIGNS_AWAY_HOURS,Warning signs began about {hours} hours ago.
 EVENT_WARNING_SIGNS_BODY,"It smells musty, and it looks run down: flat, few bubbles, maybe a dry skin on top. These are warning signs. No mold yet. Look at the surface first: fuzz of any color, or pink or orange, means discard. If you see none, feed it now. One feed usually turns it around."
@@ -142,7 +142,7 @@ FEED_SHEET_TITLE,Feed
 FEED_SKIP_ANIM_BTN,Skip
 FEED_STEP_FLOUR,Flour
 FEED_STEP_HOOCH,Hooch
-FEED_STEP_HYDRATION,Hydration
+FEED_STEP_HYDRATION,Water
 FEED_STEP_TIMING,Timing
 FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
@@ -153,6 +153,7 @@ FLOUR_WHITE_BREAD,Bread flour
 FLOUR_WHITE_BREAD_NOTE,"The mildest. A tall, smooth dome."
 FLOUR_WHOLE_WHEAT,Whole wheat
 FLOUR_WHOLE_WHEAT_NOTE,"Tan and flecked, with a sourer smell."
+FORECAST_HINT,At its best {window}
 FORECAST_LINE,It should be at its best {window}.
 GLOSS_DISCARD,"Discard: the part you take out before feeding, so the jar doesn’t overflow."
 GLOSS_FEED,"Feed: fresh flour and water, so it has food again."
@@ -163,11 +164,12 @@ GLOSS_RATIO,"Ratio: starter, flour and water by weight. 1:1:1 means equal parts.
 GLOSS_RUBBER_BAND,The rubber band marks where it started after a feed. Bakers really do this.
 GLOSS_STARTER,"Starter: flour and water, alive with wild yeast and bacteria. It raises sourdough bread."
 HYDRATION_LOOSE,Loose
-HYDRATION_LOOSE_NOTE,Water at 125% of the flour. Loose and pourable.
+HYDRATION_LOOSE_NOTE,"Water at 125% of the flour. A looser, runnier paste."
 HYDRATION_STANDARD,Standard
 HYDRATION_STANDARD_NOTE,Equal weights of flour and water. The usual.
 HYDRATION_STIFF,Stiff
 HYDRATION_STIFF_NOTE,Water at 60% of the flour. Thick and firm.
+INSPECT_ANY_DORMANT_RISEN_MEAN,The cold has paused it partway. It will sink slowly while it rests.
 INSPECT_ANY_MOLDY_MEAN,Please discard all of it and wash the jar.
 INSPECT_ANY_MOLDY_OBS,There’s mold on the surface. No need to look closer.
 INSPECT_BUBBLES_ACTIVE_MEAN,It’s making gas steadily. That gas is what raises bread.
@@ -198,9 +200,11 @@ INSPECT_CONSISTENCY_ACTIVE_MEAN,Good activity. It’s on track.
 INSPECT_CONSISTENCY_ACTIVE_OBS,Softer and airier as it fills with gas.
 INSPECT_CONSISTENCY_AT_PEAK_MEAN,This texture means it’s strong and ready.
 INSPECT_CONSISTENCY_AT_PEAK_OBS,"Light, stretchy and webby, like marshmallow fluff."
+INSPECT_CONSISTENCY_AT_PEAK_RYE_OBS,"Bubbly and pasty, like wet clay full of bubbles. No strands."
 INSPECT_CONSISTENCY_AT_PEAK_STIFF_OBS,"Puffy and spongy, like a well-risen dough."
 INSPECT_CONSISTENCY_COLLAPSING_MEAN,Acid and time soften it as the food runs out. Feed soon.
 INSPECT_CONSISTENCY_COLLAPSING_OBS,Looser now. The web is breaking down.
+INSPECT_CONSISTENCY_COLLAPSING_RYE_OBS,Looser now. The bubbly paste is settling.
 INSPECT_CONSISTENCY_DEVELOPING_MEAN,Mostly fresh food so far. Give it time.
 INSPECT_CONSISTENCY_DEVELOPING_OBS,"Still thick, with a few small air pockets."
 INSPECT_CONSISTENCY_DORMANT_MEAN_COLD,The cold keeps it firm and quiet.
@@ -216,12 +220,14 @@ INSPECT_CONSISTENCY_HUNGRY_OBS,"Thin and soupy, almost pourable."
 INSPECT_CONSISTENCY_HUNGRY_STIFF_OBS,"Softer and sticky, but it still holds its shape."
 INSPECT_CONSISTENCY_NEAR_PEAK_MEAN,Strands are forming. A sign of a strong rise.
 INSPECT_CONSISTENCY_NEAR_PEAK_OBS,Light and spongy. It stretches a little off the spoon.
+INSPECT_CONSISTENCY_NEAR_PEAK_RYE_MEAN,"Rye makes a bubbly paste, not strands. Bubbles are the sign."
+INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS,"Airy and bubbly, a little pasty, like a thick mousse."
 INSPECT_CONSISTENCY_UNHEALTHY_MEAN,"A warning sign. Check the surface, then feed it."
-INSPECT_CONSISTENCY_UNHEALTHY_OBS,Slack and lifeless under a dry skin.
+INSPECT_CONSISTENCY_UNHEALTHY_OBS,Soft and flat under a dry skin.
 INSPECT_DEVELOPMENT_MATURE_MEAN,"A mature starter, strong enough to raise bread."
 INSPECT_DEVELOPMENT_MATURE_OBS,"Strong and reliable. It doubles, and bounces back well."
 INSPECT_DEVELOPMENT_SEASONED_MEAN,A seasoned starter. The kind people hand down.
-INSPECT_DEVELOPMENT_SEASONED_OBS,Robust and dependable. It has seen a few things.
+INSPECT_DEVELOPMENT_SEASONED_OBS,"Dependable, with a long history. It has seen a few things."
 INSPECT_DEVELOPMENT_STEADY_MEAN,Maturing nicely. Keep doing what you’re doing.
 INSPECT_DEVELOPMENT_STEADY_OBS,Steadier now. It rises higher and sooner than it did when young.
 INSPECT_DEVELOPMENT_UNHEALTHY_MEAN,"Check the surface, then feed it. It can still recover."
@@ -281,6 +287,8 @@ INSPECT_SURFACE_MOLDY_MEAN,"It can’t be saved. Discard all of it, even parts t
 INSPECT_SURFACE_MOLDY_TINT_OBS,"Fuzzy spots of mold, and pink or orange spoilage."
 INSPECT_SURFACE_NEAR_PEAK_MEAN,Nearly at its peak.
 INSPECT_SURFACE_NEAR_PEAK_OBS,"Domed, with bubbles stretching the top."
+INSPECT_SURFACE_RISING_RYE_OBS,No dome. The top is opening into cracks as it rises.
+INSPECT_SURFACE_SUNKEN_RYE_OBS,"The cracked top has sunk a little, and the cracks are softening."
 INSPECT_SURFACE_UNHEALTHY_MEAN,"Warning sign. Fuzz, or pink or orange color, means discard. If none, feed it now."
 INSPECT_SURFACE_UNHEALTHY_OBS,"A dull, dry skin across the top, maybe with dark liquid."
 JAR_A11Y_DESC,Drag to turn the jar. Pinch to look closer.
@@ -344,7 +352,7 @@ MILESTONE_FIRST_PEAK_TOAST,Its first peak with you. Domed and very pleased.
 MILESTONE_FLOUR_RYE_BODY,"Fed with rye for the first time. Rye makes the sourest starter of all, with a lower rise and a cracked, pitted top."
 MILESTONE_FLOUR_RYE_TITLE,Rye
 MILESTONE_FLOUR_RYE_TOAST,"First rye feed. Expect it sourer, and a bit lower."
-MILESTONE_FLOUR_SPELT_BODY,Fed with spelt for the first time. Spelt is an old relative of wheat. It makes a looser starter with a lower dome.
+MILESTONE_FLOUR_SPELT_BODY,Fed with spelt for the first time. Spelt is an old kind of wheat. It makes a looser starter with a lower dome.
 MILESTONE_FLOUR_SPELT_TITLE,Spelt
 MILESTONE_FLOUR_SPELT_TOAST,"First spelt feed. Looser, with a softer dome."
 MILESTONE_FLOUR_WHOLE_WHEAT_BODY,"Fed with whole wheat for the first time. It turns the starter tan and flecked, and a little sourer than white flour."
@@ -367,7 +375,7 @@ MILESTONE_RESCUED_TOAST,Out of the woods. The warning signs are gone.
 MILESTONE_STAGE_MATURE_BODY,A mature starter: it doubles reliably and bounces back well. Strong enough to raise a loaf. M. would be pleased.
 MILESTONE_STAGE_MATURE_TITLE,Ready to bake
 MILESTONE_STAGE_MATURE_TOAST,Ready to bake. It doubles reliably now.
-MILESTONE_STAGE_SEASONED_BODY,"Robust, reliable and hard to rattle. This is the kind of starter people hand down."
+MILESTONE_STAGE_SEASONED_BODY,"Reliable, with a long history now. This is the kind of starter people hand down."
 MILESTONE_STAGE_SEASONED_TITLE,Seasoned
 MILESTONE_STAGE_SEASONED_TOAST,Seasoned. It has seen a few things.
 MILESTONE_STAGE_STEADY_BODY,It rises higher and sooner now than the young thing M. left behind. A steady starter.
@@ -450,6 +458,7 @@ ONBOARD_NOTE_BTN_SKIP,I know starters
 ONBOARD_NOTE_BTN_TOUR,Show me around
 ONBOARD_NOTE_TITLE,It came with a note
 ONBOARD_SKIP_DONE,All yours. The journal has notes if you want them.
+ONBOARD_SKIP_TOUR_BTN,Skip tour
 ONBOARD_SMELL_AFTER,The smell changes as it rises. Your nose will learn it.
 ONBOARD_SMELL_COACH,Now smell it. Tap Smell.
 ONBOARD_TIMELAPSE_BADGE,Time-lapse
@@ -472,14 +481,15 @@ REACT_FEED_RESILIENT,Fed. Business as usual.
 REACT_FEED_SENSITIVE,Fed. It seems to appreciate the attention.
 REACT_FRIDGE_OUT_ENERGETIC,Out of the cold. A feed or two and it’ll be itself again.
 REACT_FRIDGE_OUT_NEUTRAL,Out of the cold. A feed or two will wake it.
-REACT_FRIDGE_OUT_PATIENT,Out of the cold. It’ll wake when it’s ready. A feed helps.
+REACT_FRIDGE_OUT_PATIENT,Out of the cold. It takes its time. A feed or two wakes it.
 REACT_FRIDGE_OUT_RESILIENT,"Out of the cold, unbothered. A feed or two will wake it."
 REACT_FRIDGE_OUT_SENSITIVE,Out of the cold. Be gentle. A feed or two will wake it.
-REACT_MOVE_COOL,A cooler spot. Things will slow down a little.
+REACT_MOVE_COOL,A cooler spot. Things will slow down.
 REACT_MOVE_COUNTER,Back on the counter. Its usual pace.
 REACT_MOVE_PROOFING,Into the proofing box. Warm and steady.
 REACT_MOVE_WARM,"Somewhere warmer. A faster rise, and hungry sooner."
 REASON_ADOPT,It already has a name.
+REASON_EMPTY_JAR,The jar is empty. Start again when you’re ready.
 REASON_ENVIRONMENT,That place isn’t available.
 REASON_EVENT,That note is already gone.
 REASON_FLOUR,Pick a flour to feed with.
@@ -504,11 +514,16 @@ SETTINGS_A11Y,Settings
 SETTINGS_HAPTICS,Vibration
 SETTINGS_KEEP_MESSAGES,Keep messages on screen
 SETTINGS_REDUCE_MOTION,Reduce motion
+SETTINGS_SOUND,Sound
 SETTINGS_TEXT_LARGE,Large
 SETTINGS_TEXT_LARGEST,Largest
 SETTINGS_TEXT_SIZE,Text size
 SETTINGS_TEXT_STANDARD,Standard
+SETTINGS_TIME_LAPSE,Time-lapse on return
 SETTINGS_TITLE,Settings
+SETTINGS_VOLUME,Volume
+SETTINGS_WARNING_ALERT,Warning alert
+SETTINGS_WARNING_ALERT_NOTE,One alert if it shows warning signs while you’re away.
 SMELL_ACETONE_1,"Sharp and solvent, like nail polish remover."
 SMELL_ACETONE_2,"Sharp and chemical. Nail polish remover, clearly."
 SMELL_ACETONE_3,"Like nail polish remover. Odd, from flour and water."
@@ -530,6 +545,9 @@ SMELL_CHEESY_TITLE,Cheesy
 SMELL_FAINT_1,Barely anything. The cold keeps its smells to itself.
 SMELL_FAINT_2,"Faint and cool. A ghost of tang, not much more."
 SMELL_FAINT_MEANING,"It’s cold, so everything slows down, smells included."
+SMELL_FAINT_MILD_1,"Mild and mixed. A little flour, a little yeast."
+SMELL_FAINT_MILD_2,Soft and quiet. Flour and a touch of yeast.
+SMELL_FAINT_MILD_MEANING,A mild smell is normal. It grows as the starter works.
 SMELL_FAINT_TITLE,Very faint
 SMELL_FRESH_YEASTY_1,"Fresh and bready, like a bakery door opening."
 SMELL_FRESH_YEASTY_2,"Warm and yeasty, like bread dough left to rise."
@@ -646,7 +664,7 @@ UI_DONE_BTN,Done
 UI_INCREASE_A11Y,Increase
 UNLOCK_HYDRATION_BODY,"You can now change how much water goes in. Stiff, standard or loose. Standard is equal weights of flour and water."
 UNLOCK_HYDRATION_TOAST,New: stiffer or looser feeds.
-UNLOCK_INSPECT_BODY,It’s steady enough now to show more. Consistency shows how strong it is. Development shows how far it has come.
+UNLOCK_INSPECT_BODY,"It’s steady enough now to show more. Consistency shows its texture. Development shows how far it has come, and how strong it is."
 UNLOCK_INSPECT_TOAST,Two new things to inspect: Consistency and Development.
 UNLOCK_PROOFING_BOX_BODY,"A proofing box holds a steady warmth you choose, from 24 to 30 °C. Handy for timing a peak just so."
 UNLOCK_PROOFING_BOX_TOAST,New spot: a proofing box. You set the warmth.

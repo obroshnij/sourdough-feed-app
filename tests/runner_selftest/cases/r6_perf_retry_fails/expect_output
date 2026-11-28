@@ -1,0 +1,3 @@
+FAIL res://tests/perf/test_always_slow.gd::test_over_budget_every_time
+retrying only tests/perf/ once in a fresh process (OD-39)
+FAIL tests/perf/ failed again on the retry

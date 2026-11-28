@@ -71,6 +71,11 @@ func is_shown() -> bool:
 	return _shown
 
 
+## The in or out animation is running (AC-23.2).
+func is_animating() -> bool:
+	return _tween != null and _tween.is_running()
+
+
 func show_key(key: StringName, args: Dictionary = {}, icon_id: StringName = &"") -> void:
 	show_text(tr(key).format(args), icon_id)
 

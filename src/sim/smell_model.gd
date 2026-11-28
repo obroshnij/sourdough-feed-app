@@ -27,7 +27,7 @@ static func intensities(s: StarterState, env: EnvironmentState) -> Dictionary[St
 	out[&"mildly_fruity"] = 0.9 * gas_n * tri(p, 0.05, 0.3, 0.7) * damp
 	out[&"fresh_yeasty"] = gas_n * clampf(s.yeast / 0.5, 0.0, 1.0) * damp
 	out[&"yogurt"] = tri(s.acid, 0.25, 0.45, 0.70) * clampf(0.3 + gas_n, 0.0, 1.0) * damp
-	out[&"pleasantly_tangy"] = tri(s.acid, 0.40, 0.58, 0.72) * damp
+	out[&"pleasantly_tangy"] = tri(s.acid, 0.40, 0.58, 0.80) * damp  # spec v1.1 §13: was 0.72
 	out[&"strongly_acidic"] = clampf((s.acid - 0.66) / 0.15, 0.0, 1.0) * damp
 	out[&"alcohol"] = (0.8 * clampf(s.starved_h / 10.0, 0.0, 1.0) + 0.2 * s.hooch) * damp
 	out[&"acetone"] = clampf((s.starved_h - 14.0) / 24.0, 0.0, 1.0) * damp
@@ -67,9 +67,26 @@ static func intensity_word(value: float) -> StringName:
 	return &""
 
 
+## spec v1.1 §13.1 (sim.py smell_check, V21), first match wins: moldy &""; musty present (mold_risk >= 0.3)
+## &"musty"; every other intensity under SMELL_FAINT_MAX (after cold damping) &"faint"; else &"". The UI
+## offers "Try inspecting the surface" whenever it isn't &"", and the "Hard to say" line only for &"faint".
+static func smell_check(s: StarterState, values: Dictionary[StringName, float]) -> StringName:
+	if s.moldy:
+		return &""
+	if values.get(&"musty", 0.0) > 0.0:
+		return &"musty"
+	for id: StringName in values:
+		if id != &"musty" and values[id] >= SimConstants.SMELL_FAINT_MAX:
+			return &""
+	return &"faint"
+
+
 static func read(s: StarterState, env: EnvironmentState) -> SmellReadout:
 	var out := SmellReadout.new()
 	out.intensities = intensities(s, env)
+	out.check = smell_check(s, out.intensities)
+	if out.check == &"faint":
+		out.faint_cause = &"cold" if Sim.ferm(s.temp_c) < SimConstants.DORMANT_COLD_FERM else &"mild"
 	var list: Array[StringName] = shown(out.intensities)
 	if list.is_empty():
 		return out

@@ -49,6 +49,7 @@ func _ready() -> void:
 	toggled.connect(func(_on: bool) -> void: queue_redraw())
 	button_down.connect(UiMotion.press.bind(self, true))
 	button_up.connect(UiMotion.press.bind(self, false))
+	pressed.connect(func() -> void: UiFeedback.send(self, &"tick"))
 	_resize()
 
 
