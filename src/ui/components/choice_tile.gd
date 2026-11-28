@@ -45,6 +45,7 @@ func _ready() -> void:
 	theme_type_variation = &"ChoiceTile"
 	toggle_mode = true
 	text = ""
+	custom_minimum_size = Vector2(0, MIN_HEIGHT)
 	focus_mode = Control.FOCUS_ALL
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_stretch_ratio = 1.0

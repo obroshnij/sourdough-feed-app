@@ -72,7 +72,7 @@ func _build_content(box: VBoxContainer) -> void:
 	box.add_child(pad)
 	box.move_child(pad, 0)
 	# 1. Hooch: the first physical step, an inline row.
-	_hooch_box = HBoxContainer.new()
+	_hooch_box = BoxContainer.new()
 	_hooch_box.name = "Hooch"
 	box.add_child(_hooch_box)
 	_hooch_label = _label(&"FEED_STEP_HOOCH", &"SectionLabel")
@@ -113,7 +113,7 @@ func _build_content(box: VBoxContainer) -> void:
 				_choose_flour(f))
 		flour_chips[f] = t
 	# 4. Water: an inline row of the 3 hydration presets.
-	_water_box = HBoxContainer.new()
+	_water_box = BoxContainer.new()
 	_water_box.name = "Water"
 	box.add_child(_water_box)
 	_water_label = _label(&"FEED_STEP_HYDRATION", &"SectionLabel")

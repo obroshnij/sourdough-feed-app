@@ -52,7 +52,7 @@ func test_answer_and_flour_change_the_preview() -> void:
 	await tree.process_frame
 	check_eq(sheet.preview.action.main_flour(), &"whole_wheat", "the flour chip changes the planned feed")
 	check(sheet.rows[&"tomorrow"].text_fits(), "the row's title and sub-line fit")
-	var forecast: Label = sheet.content.get_node(^"Forecast") as Label
+	var forecast: Label = sheet.forecast_label
 	check(not RegEx.create_from_string(DIGITS).search(forecast.text), "the forecast line has no digits: " + forecast.text)
 
 
@@ -99,8 +99,20 @@ func test_place_sheet_applies_at_once() -> void:
 	await tap_action(&"environment")
 	var sheet: PlaceSheet = ui.place_sheet
 	check(sheet.is_open(), "Place opens the place sheet")
-	check_close(sheet.sheet_height(), 844.0 * 0.45, 0.0, 0.51, "the place sheet is 45% of the screen")
-	check_eq(sheet.cards.keys(), [&"counter", &"warm_spot", &"fridge"], "the slice's three places, no cover or container")
+	# D-062: a fit sheet, under the jar band's cap (ux §3, §13).
+	check_close(sheet.sheet_height(), minf(sheet.fit_height(), sheet.max_height()), 0.0, 0.51, "the place sheet fits its cards")
+	check(sheet.open_top() >= 47.0 + 8.0 + 160.0 - 0.51, "at least 160 pt of jar stays visible above it")
+	var shown: Array[StringName] = []
+	for p: StringName in sheet.cards:
+		if sheet.cards[p].visible:
+			shown.append(p)
+	var unlocked: Array[StringName] = []
+	for p: StringName in PlaceSheet.places_by_warmth():
+		if session.is_unlocked(p):
+			unlocked.append(p)
+	check_eq(shown, unlocked, "only the unlocked places, coolest first (ux §13), no cover or container")
+	check_eq(PlaceSheet.places_by_warmth().slice(0, 3), [&"fridge", SimConstants.LOCATION_IDS[3], &"counter"],
+		"the grid reads like a thermometer")
 	check(sheet.cards[&"counter"].button_pressed, "the current place is selected")
 	var region: Rect2 = ui.jar_region()
 	check_close(region.end.y, sheet.open_top(), 0.0, 0.51, "the jar region ends at the sheet's top while it's open")
@@ -139,7 +151,16 @@ func test_inspect_chip_moves_the_camera_and_reads_the_sim() -> void:
 	await boot("active")
 	await tap_action(&"inspect")
 	var sheet: InspectSheet = ui.inspect_sheet
-	check_eq(sheet.chips.keys(), [&"bubbles", &"height", &"surface"], "the P0 chips only (AC-08.4)")
+	var shown: Array[StringName] = []
+	for k: StringName in sheet.chips:
+		if sheet.chips[k].visible:
+			shown.append(k)
+	var expect: Array[StringName] = []
+	for k: StringName in InspectSheet.all_kinds():
+		if InspectSheet.KINDS.has(k) or session.is_unlocked(k):
+			expect.append(k)
+	check_eq(shown, expect, "the P0 chips, then the P1 kinds only once unlocked (AC-08.4, ux §10)")
+	check_eq(InspectSheet.all_kinds().slice(0, 3), [&"bubbles", &"height", &"surface"], "P0 first")
 	sheet.chips[&"bubbles"].pressed.emit()
 	await wait(0.3)
 	var targets: Array = heard(&"camera_focus_requested")
