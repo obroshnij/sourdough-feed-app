@@ -119,8 +119,14 @@ func play(file: String) -> AudioStreamPlayer:
 		var i: int = _pitch_i.get(file, 0)
 		p.pitch_scale = PITCH_CYCLE[i % PITCH_CYCLE.size()]
 		_pitch_i[file] = i + 1
-	p.play()
+	if _can_sound():
+		p.play()
 	return p
+
+
+## Headless playback is never released and leaks at exit (QA, OD-44); iOS is never headless.
+static func _can_sound() -> bool:
+	return DisplayServer.get_name() != "headless"
 
 
 func play_pop(serial: int) -> void:
@@ -180,7 +186,7 @@ func on_smell(started: bool) -> void:
 func room_fade(on: bool, seconds: float) -> void:
 	_room_target = 1.0 if on else 0.0
 	_room_rate = 1.0 / maxf(seconds, 0.01)
-	if on and not _room_day.playing:
+	if on and not _room_day.playing and _can_sound():
 		_room_day.play()
 		_room_night.play()
 
