@@ -217,7 +217,8 @@ func focus_pose(what: StringName) -> Pose:
 	match what:
 		&"bubbles":
 			# Raised with the paste, so the camera stays just above the rim and the cap stays in frame.
-			var y: float = maxf(starter_mid_y, starter_top_y - 0.028)
+			# X1 recheck: in the 160 pt band with the HUD tucked, -0.028 let the cap leave the band at max rise.
+			var y: float = maxf(starter_mid_y, starter_top_y - 0.020)
 			return Pose.new(BUBBLES_YAW, BUBBLES_PITCH, home_dist / BUBBLES_DIST_M, Vector3(0.0, y, 0.0))
 		&"mold":
 			# Colony close-up (D-023): the top and the glass just above it, from the front left.
@@ -368,8 +369,10 @@ func _zoom_by(scale: float, held: bool) -> void:
 	var at_limit: bool = zoom >= hi or zoom <= lo
 	if at_limit and not _zoom_at_limit:
 		zoom_limit_reached.emit()
-		if OS.get_name() == "Android":
-			Input.vibrate_handheld(10, 0.3)
+		# OD-30: the view never vibrates. The tick goes through Bus.feedback (sound here, pulse in Session).
+		var bus: Node = get_node_or_null(^"/root/Bus")
+		if bus != null:
+			bus.emit_signal(&"feedback", &"tick")
 	_zoom_at_limit = at_limit
 
 

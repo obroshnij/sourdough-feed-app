@@ -17,7 +17,7 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | UX pass: onboarding screens, compact feed sheet, forecast hint length and duration, inspect "What it means", empty-jar screen | `ux-designer` | in progress |
 | Set dressing and light for `window_sill` and `proofing_box`, the flour looks | `art-director` | in progress |
 | Places, flour looks, VFX, transitions, audio playback, battery (idle frame cap, low-processor mode). Also: the place-change lift and its 5 conditions (architecture §8.1 "Places"); commit the 31 `assets/audio/*.import` files (QOA, no normalize, loop on the 2 Ogg); the idle cap from every interaction, not only the camera (QA OD-27); silence the startup `mouse_get_position()` engine error seen on the iPhone; route `orbit_camera.gd`'s direct `vibrate_handheld` through T1's haptics hook so it obeys the Vibration setting (QA OD-30); play `docs/audio-direction.md` §5 and §6 | `t2-view` | after contracts |
-| Onboarding B1 to B8 with skip, P1 UI, empty-jar screen, compact feed sheet, inspect "What it means". Also wire spec v1.1 copy (D-060): the smell card picks `SMELL_FAINT_*` or `SMELL_FAINT_MILD_*` by `faint_cause`; "Try inspecting the surface" for `faint` only; the Inspect button for `faint` and `musty`; the rye surface keys (`INSPECT_SURFACE_RISING_RYE_OBS`, `_AT_PEAK_RYE_OBS`, `_SUNKEN_RYE_OBS`) and `_RYE_` consistency keys for `airy_pasty`; `INSPECT_ANY_DORMANT_RISEN_MEAN` | `t3-ui` | after contracts |
+| Onboarding B1 to B8 with skip, P1 UI, empty-jar screen, compact feed sheet, inspect "What it means". Also wire spec v1.1 copy (D-060): the smell card picks `SMELL_FAINT_*` or `SMELL_FAINT_MILD_*` by `faint_cause`; "Try inspecting the surface" for `faint` only; the Inspect button for `faint` and `musty`; the rye surface keys (`INSPECT_SURFACE_RISING_RYE_OBS`, `_AT_PEAK_RYE_OBS`, `_SUNKEN_RYE_OBS`) and `_RYE_` consistency keys for `airy_pasty`; `INSPECT_ANY_DORMANT_RISEN_MEAN`. Also the iPhone startup error: `action_bar_button.gd:140` calls `get_local_mouse_position()`, which iOS can't answer (T2 traced it) | `t3-ui` | in progress (fresh session; paused on the usage limit) |
 | Exit: Phase 4 acceptance rows green under `--strict` on a fresh clone, the build runs on the user's iPhone, and the user plays it | director | |
 
 ## Phase 3 exit (branch `phase-3-slice`, 2f7645b): merged into `main` (PR #2)
@@ -90,6 +90,11 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | Look probe rows R12 and R13; the 411×914 Android profile in the layout test | T2, T3, QA |
 | A flaky test seen once: `test_sheets.gd::test_every_sheet_fits_at_every_size` on 360×640 at 125% | T3, QA |
 | Performance re-measure after the shader and texture changes (Mac estimates) | T2 |
+
+## Phase 4 gate notes
+
+- 2026-11-27, gate on 07bc7f5: "import retried after signal 11". Godot's first import crashed once (SIGSEGV this time, SIGABRT in Phase 3) and the retry passed: 458 passed, 0 failed. Engine-side, not our code (test-plan §1). Quote this in the Phase 4 exit report.
+- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it.
 
 ## Phase 4 follow-ups raised in Phase 3
 
