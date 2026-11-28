@@ -150,6 +150,7 @@ func _on_up() -> void:
 
 func _on_hold() -> void:
 	_long_pressed = true
+	UiFeedback.send(self, &"tap")
 	_popup_label.text = _label
 	_popup.reset_size()
 	_popup.show()
@@ -164,6 +165,7 @@ func _on_pressed() -> void:
 	if _long_pressed:
 		_long_pressed = false
 		return
+	UiFeedback.send(self, &"tap")
 	if locked_reason_key != &"":
 		locked_pressed.emit(action_id, locked_reason_key)
 		return

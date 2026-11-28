@@ -22,6 +22,9 @@ const TYPES: Dictionary[Variant, StringName] = {
 		_refresh_text()
 ## Defaults to text_key.
 @export var a11y_key: StringName = &""
+## The Bus.feedback moment a tap sends (ux §15): &"tap" for most buttons, &"mix", &"discard" or &"name" for
+## those moments, &"" for none.
+var feedback_moment: StringName = &"tap"
 
 
 func _init(key: StringName = &"", kind: Variant = Variant.SECONDARY) -> void:
@@ -38,6 +41,7 @@ func _ready() -> void:
 	_refresh_text()
 	button_down.connect(UiMotion.press.bind(self, true))
 	button_up.connect(UiMotion.press.bind(self, false))
+	pressed.connect(func() -> void: UiFeedback.send(self, feedback_moment))
 
 
 func _notification(what: int) -> void:

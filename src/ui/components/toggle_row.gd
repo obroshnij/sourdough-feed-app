@@ -28,6 +28,7 @@ func _ready() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_text()
 	toggled.connect(func(_on: bool) -> void: queue_redraw())
+	pressed.connect(func() -> void: UiFeedback.send(self, &"toggle_on" if button_pressed else &"toggle_off"))
 
 
 func _notification(what: int) -> void:

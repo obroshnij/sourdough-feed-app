@@ -86,6 +86,8 @@ func _ready() -> void:
 	hud.layout_changed.connect(_place_overlays)
 	sheets.sheet_opened.connect(_on_sheet_opened)
 	sheets.sheet_closed.connect(_on_sheet_closed)
+	for sh: Sheet in sheets.sheets():
+		sh.height_changed.connect(_on_sheet_height_changed)
 	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
@@ -423,6 +425,8 @@ func _place_overlays() -> void:
 	_base_region = Rect2(Vector2(0.0, top), Vector2(size.x, maxf(bottom - top, 0.0)))
 	if not sheets.has_open_sheet():
 		_emit_region(_base_region)
+	else:
+		_emit_sheet_region(sheets.current_id())
 
 
 func _emit_region(region: Rect2) -> void:
@@ -482,20 +486,36 @@ func _on_card_dismissed(kind: StringName) -> void:
 		_ack_nudge(&"dismiss")
 
 
+## D-062 and ux §3: the HUD plate tucks away while any sheet is open, and the jar band runs from safe top + 8
+## to the sheet's top edge. Re-sent on every open, close and resize (a fit sheet growing).
 func _on_sheet_opened(sheet_id: StringName) -> void:
 	hud.set_open_action(sheet_id if SHEET_FOR_ACTION.values().has(sheet_id) else &"")
+	hud.set_tucked(true)
 	_bus_emit(&"sheet_opened", sheet_id)
-	var s: Sheet = sheets.sheet(sheet_id)
-	if s != null and s.height_kind != Sheet.Height.FULL:
-		var top: float = _base_region.position.y
-		_emit_region(Rect2(Vector2(0.0, top), Vector2(size.x, maxf(s.open_top() - top, 0.0))))
+	_emit_sheet_region(sheet_id)
 
 
 func _on_sheet_closed(sheet_id: StringName) -> void:
 	if not sheets.has_open_sheet():
 		hud.set_open_action(&"")
+		hud.set_tucked(false)
 		_emit_region(_base_region)
 	_bus_emit(&"sheet_closed", sheet_id)
+
+
+func _on_sheet_height_changed(sheet_id: StringName) -> void:
+	if sheets.current_id() == sheet_id:
+		_emit_sheet_region(sheet_id)
+
+
+## The band between safe top + 8 (the HUD is tucked) and the open sheet's top edge. A full sheet hides the
+## jar, so the region stays as it was.
+func _emit_sheet_region(sheet_id: StringName) -> void:
+	var s: Sheet = sheets.sheet(sheet_id)
+	if s == null or s.height_kind == Sheet.Height.FULL:
+		return
+	var top: float = s.band_top()
+	_emit_region(Rect2(Vector2(0.0, top), Vector2(size.x, maxf(s.open_top() - top, 0.0))))
 
 
 # ------------------------------------------------------------------ status explainer
