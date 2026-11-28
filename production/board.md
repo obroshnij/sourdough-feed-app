@@ -96,6 +96,15 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 - 2026-11-27, gate on 07bc7f5: "import retried after signal 11". Godot's first import crashed once (SIGSEGV this time, SIGABRT in Phase 3) and the retry passed: 458 passed, 0 failed. Engine-side, not our code (test-plan §1). Quote this in the Phase 4 exit report.
 - 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it.
 
+## Phase 5 follow-ups raised in Phase 4
+
+| Item | Owner |
+|---|---|
+| The HUD plate's height snaps between variants (only its rows cross-fade); a true height tween needs the plate restructured | T3 |
+| If the starter feels static on the iPhone (MAN-D3), slowly move the side bubbles (art §16.4), then re-measure AC-02.1 | art, T2 |
+| Compatibility-renderer look rows (PB2, PB5, WS5, FL2, FL5) for the Android phase (D-065) | T2, art |
+| The iOS "warning signs" notification plugin: download (asked first, with its size), wire, and check on the iPhone (D-057, MAN-D6) | T1 |
+
 ## Phase 4 follow-ups raised in Phase 3
 
 | Item | Owner |
