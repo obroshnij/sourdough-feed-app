@@ -535,7 +535,7 @@ The surface is where the player learns the real discard rule, so its warning and
 | `INSPECT_CONSISTENCY_DORMANT_OBS_STARVED` | Thin and runny. | 90 |
 | `INSPECT_CONSISTENCY_DORMANT_MEAN_COLD` | The cold keeps it firm and quiet. | 90 |
 | `INSPECT_CONSISTENCY_DORMANT_MEAN_STARVED` | It has waited a long time. Feed it to bring it round. | 90 |
-| `INSPECT_CONSISTENCY_UNHEALTHY_OBS` | Slack and lifeless under a dry skin. | 90 |
+| `INSPECT_CONSISTENCY_UNHEALTHY_OBS` | Slack and flat under a dry skin. | 90 |
 | `INSPECT_CONSISTENCY_UNHEALTHY_MEAN` | A warning sign. Check the surface, then feed it. | 90 |
 | `INSPECT_CONSISTENCY_FRESHLY_FED_STIFF_OBS` | Firm, like a soft bread dough. | 90 |
 | `INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS` | Airy and bubbly, a little pasty, like a thick mousse. | 90 |
@@ -864,7 +864,7 @@ Quiet, on the journal's back page only (progression §6).
 | `ACH_PEAK_WATCHER_TITLE` | Peak watcher | 26 |
 | `ACH_PEAK_WATCHER_BODY` | Looked in at its peak 5 times. | 90 |
 | `ACH_FULL_NOSE_TITLE` | Full nose | 26 |
-| `ACH_FULL_NOSE_BODY` | Smelled every stage of a healthy rise and fall. | 90 |
+| `ACH_FULL_NOSE_BODY` | Smelled every stage of a full rise and fall. | 90 |
 | `ACH_FLOUR_TOUR_TITLE` | Flour tour | 26 |
 | `ACH_FLOUR_TOUR_BODY` | Fed it all four flours. | 90 |
 | `ACH_GOOD_TIMING_TITLE` | Good timing | 26 |

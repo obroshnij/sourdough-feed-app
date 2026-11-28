@@ -3,7 +3,7 @@ ACH_DEEP_SLEEPER_BODY,Woke a starter after two weeks or more in the fridge.
 ACH_DEEP_SLEEPER_TITLE,Deep sleeper
 ACH_FLOUR_TOUR_BODY,Fed it all four flours.
 ACH_FLOUR_TOUR_TITLE,Flour tour
-ACH_FULL_NOSE_BODY,Smelled every stage of a healthy rise and fall.
+ACH_FULL_NOSE_BODY,Smelled every stage of a full rise and fall.
 ACH_FULL_NOSE_TITLE,Full nose
 ACH_GOOD_TIMING_BODY,Fed it at or just after its peak 10 times.
 ACH_GOOD_TIMING_TITLE,Good timing
@@ -51,7 +51,7 @@ EVENT_BIG_BUBBLE_TOAST_3,A big bubble surfaced and burst. It’s in fine form.
 EVENT_FED_BEFORE_PEAK_BODY,"Fed mid-rise a few times now. That’s fine, but it dilutes it, so each peak comes later. The dome is the sweet spot."
 EVENT_FED_BEFORE_PEAK_BTN,Got it
 EVENT_FED_BEFORE_PEAK_JOURNAL_BODY,Peak is the sweet spot for feeding. Look for a full dome and big bubbles near the top.
-EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE,Note to self
+EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE,Worth remembering
 EVENT_FED_BEFORE_PEAK_TITLE,Try waiting for the peak
 EVENT_FIRST_ACETONE_JOURNAL_BODY,"First whiff of alcohol or nail polish remover. Startling, but normal: a hungry starter makes these as it runs out of food. A feed or two clears it."
 EVENT_FIRST_ACETONE_JOURNAL_TITLE,A sharp smell
@@ -62,7 +62,7 @@ EVENT_FIRST_RISE_JOURNAL_TITLE,First rise
 EVENT_FIRST_RISE_TOAST,"Look at the band. It’s rising, all by itself."
 EVENT_GETTING_STRETCHY_JOURNAL_BODY,"Lift a spoonful at its peak and it pulls into strands now. That’s a stronger, steadier starter. Check any time with Inspect, then Consistency."
 EVENT_GETTING_STRETCHY_JOURNAL_TITLE,Getting stretchy
-EVENT_GETTING_STRETCHY_TOAST,It’s getting stretchy. A sign it’s growing up.
+EVENT_GETTING_STRETCHY_TOAST,It’s getting stretchy. A sign it’s getting stronger.
 EVENT_HOOCH_FORMING_AWAY,A layer of hooch formed on top.
 EVENT_HOOCH_FORMING_JOURNAL_BODY,"Liquid on top, gray to brown and sometimes even black, called hooch. It’s mostly water and alcohol from a hungry starter, and it’s normal. Pour it off or stir it in, then feed."
 EVENT_HOOCH_FORMING_JOURNAL_TITLE,Hooch
@@ -223,7 +223,7 @@ INSPECT_CONSISTENCY_NEAR_PEAK_OBS,Light and spongy. It stretches a little off th
 INSPECT_CONSISTENCY_NEAR_PEAK_RYE_MEAN,"Rye makes a bubbly paste, not strands. Bubbles are the sign."
 INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS,"Airy and bubbly, a little pasty, like a thick mousse."
 INSPECT_CONSISTENCY_UNHEALTHY_MEAN,"A warning sign. Check the surface, then feed it."
-INSPECT_CONSISTENCY_UNHEALTHY_OBS,Slack and lifeless under a dry skin.
+INSPECT_CONSISTENCY_UNHEALTHY_OBS,Slack and flat under a dry skin.
 INSPECT_DEVELOPMENT_MATURE_MEAN,"A mature starter, strong enough to raise bread."
 INSPECT_DEVELOPMENT_MATURE_OBS,"Strong and reliable. It doubles, and bounces back well."
 INSPECT_DEVELOPMENT_SEASONED_MEAN,A seasoned starter. The kind people hand down.

@@ -231,7 +231,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 | `EVENT_FED_BEFORE_PEAK_TITLE` | Try waiting for the peak | 26 |
 | `EVENT_FED_BEFORE_PEAK_BODY` | Fed mid-rise a few times now. That's fine, but it dilutes it, so each peak comes later. The dome is the sweet spot. | 120 |
 | `EVENT_FED_BEFORE_PEAK_BTN` | Got it | 18 |
-| `EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE` | Note to self | 26 |
+| `EVENT_FED_BEFORE_PEAK_JOURNAL_TITLE` | Worth remembering | 26 |
 | `EVENT_FED_BEFORE_PEAK_JOURNAL_BODY` | Peak is the sweet spot for feeding. Look for a full dome and big bubbles near the top. | 200 |
 
 ### 4.5 `warm_and_quick`
@@ -258,7 +258,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 
 | Key | Text | Max |
 |---|---|---|
-| `EVENT_GETTING_STRETCHY_TOAST` | It's getting stretchy. A sign it's growing up. | 60 |
+| `EVENT_GETTING_STRETCHY_TOAST` | It's getting stretchy. A sign it's getting stronger. | 60 |
 | `EVENT_GETTING_STRETCHY_JOURNAL_TITLE` | Getting stretchy | 26 |
 | `EVENT_GETTING_STRETCHY_JOURNAL_BODY` | Lift a spoonful at its peak and it pulls into strands now. That's a stronger, steadier starter. Check any time with Inspect, then Consistency. | 200 |
 
