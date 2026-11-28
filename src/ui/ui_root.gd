@@ -606,11 +606,14 @@ func _on_sheet_height_changed(sheet_id: StringName) -> void:
 		_emit_sheet_region(sheet_id)
 
 
-## The band between safe top + 8 (the HUD is tucked) and the open sheet's top edge. A full sheet hides the
-## jar, so the region stays as it was.
+## The band between safe top + 8 (the HUD is tucked) and the open sheet's top edge. An opaque full sheet
+## covers the jar: the region is sent with zero height, so the view can hide World (AC-23.3, the UI half).
 func _emit_sheet_region(sheet_id: StringName) -> void:
 	var s: Sheet = sheets.sheet(sheet_id)
-	if s == null or s.height_kind == Sheet.Height.FULL:
+	if s == null:
+		return
+	if s.height_kind == Sheet.Height.FULL:
+		_emit_region(Rect2(Vector2(0.0, s.band_top()), Vector2(size.x, 0.0)))
 		return
 	var top: float = s.band_top()
 	_emit_region(Rect2(Vector2(0.0, top), Vector2(size.x, maxf(s.open_top() - top, 0.0))))

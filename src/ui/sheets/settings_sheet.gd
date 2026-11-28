@@ -25,6 +25,8 @@ var sound_row: ToggleRow = null
 var time_lapse_row: ToggleRow = null
 var volume_label: Label = null
 var volume_slider: HSlider = null
+## ux §17: the slider thumb is 28 pt.
+const THUMB: int = 28
 var _group := ButtonGroup.new()
 var _syncing: bool = false
 
@@ -109,6 +111,26 @@ func _style_slider() -> void:
 	volume_slider.add_theme_stylebox_override(&"slider", track)
 	volume_slider.add_theme_stylebox_override(&"grabber_area", fill)
 	volume_slider.add_theme_stylebox_override(&"grabber_area_highlight", fill)
+	# ux §14.3 and §17: a 28 pt thumb (the row's 48 pt height is the hit area), accent, a disabled twin.
+	volume_slider.add_theme_icon_override(&"grabber", thumb_texture(UiPalette.ACCENT))
+	volume_slider.add_theme_icon_override(&"grabber_highlight", thumb_texture(UiPalette.pressed(UiPalette.ACCENT)))
+	volume_slider.add_theme_icon_override(&"grabber_disabled", thumb_texture(UiPalette.DISABLED))
+
+
+## A THUMB x THUMB filled circle with a soft edge.
+static func thumb_texture(c: Color) -> Texture2D:
+	var grad := Gradient.new()
+	grad.set_color(0, c)
+	grad.set_color(1, Color(c, 0.0))
+	grad.add_point(0.92, c)
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = THUMB
+	tex.height = THUMB
+	return tex
 
 
 func _set_volume_enabled(on: bool) -> void:
