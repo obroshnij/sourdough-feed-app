@@ -95,7 +95,12 @@ func test_empty_jar_hides_the_starter_and_refills() -> void:
 	check(world.jar.starter.visible and world.jar.band.visible, "refilled")
 
 
-func test_demo_plays_without_the_away_signals() -> void:
+func test_demo_plays_with_input_on_and_bracketing_signals() -> void:
+	var seen: Array[StringName] = []
+	var bus: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"Bus")
+	if bus != null:
+		bus.connect(&"time_lapse_started", func() -> void: seen.append(&"started"))
+		bus.connect(&"time_lapse_finished", func() -> void: seen.append(&"finished"))
 	var r := CatchUpResult.new()
 	var a := TimeLapseKeyframe.new()
 	a.at_unix = 0
@@ -107,7 +112,10 @@ func test_demo_plays_without_the_away_signals() -> void:
 	r.keyframes = [a, b]
 	world.play_demo(r)
 	check(world.time_lapse != null, "the demo plays")
+	check(world.rig.input_enabled, "orbit and pinch stay on during the demo (ux B6)")
 	check(world.is_busy(), "busy while it plays (the idle cap waits)")
 	_run(10.0)
 	check(world.time_lapse == null, "the demo ends")
 	check(not world.is_busy(), "idle afterward")
+	if bus != null:
+		check_eq(seen, [&"started", &"finished"] as Array[StringName], "started and finished around the demo")
