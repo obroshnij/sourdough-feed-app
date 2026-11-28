@@ -30,6 +30,10 @@ var clock: FakeClock = null
 var store: SaveStore = null
 var settings: SettingsStore = null
 var session: GameSession = null
+## The phone's notification center and vibration motor (Phase 4, T1's recording stand-ins). They outlive a
+## relaunch, like the OS's own, so a test sees what a previous launch scheduled.
+var notifier_backend: NotifierBackend = NotifierBackend.new()
+var haptics_backend: HapticsBackend = HapticsBackend.new()
 ## Each {"source": &"session" or &"bus", "signal": StringName, "args": Array, "at_unix": int}.
 var heard: Array[Dictionary] = []
 
@@ -63,7 +67,7 @@ func launch_with(launch_clock: Clock) -> GameSession:
 	settings.load_settings()
 	session = GameSession.new()
 	_tree.root.add_child(session)
-	session.setup(launch_clock, store, settings)
+	session.setup(launch_clock, store, settings, notifier_backend, haptics_backend)
 	_listen(session, &"session")
 	session.boot()
 	return session
@@ -94,7 +98,7 @@ func launch_fixture(fixture_path: String) -> GameSession:
 	settings = SettingsStore.new(dir.path_join("settings.cfg"))
 	session = GameSession.new()
 	_tree.root.add_child(session)
-	session.setup(clock, store, settings)
+	session.setup(clock, store, settings, notifier_backend, haptics_backend)
 	_listen(session, &"session")
 	session.boot_from_fixture(fixture_path)
 	return session

@@ -1,0 +1,1 @@
+WARN leaked at exit (this fails --strict, D-063)
