@@ -1,15 +1,14 @@
 extends TestCase
-## Slice scope in the UI (test-plan §3.13) and LINT-12. Static checks over src/ui (.gd and .tscn):
+## MVP scope in the UI (test-plan §3.13, §3A) and LINT-12. Static checks over src/ui (.gd and .tscn):
 ## - AC-06.1, D-018: humidity is never shown (the UI never reads it).
-## - AC-06.6, D-018, D-019: no P1 place (window_sill, proofing_box) and no P2 cover or container is offered.
-## - AC-08.4, D-021: no P1 inspection kind (consistency, development).
-## - LINT-12: at the Phase 3 exit every pending_*.csv is header only, so no placeholder copy ships.
-## When P1 lands, the owner removes the matching ids from OUT_OF_SLICE in the same commit.
+## - D-019: no P2 cover or container is offered.
+## - The P1 places (window_sill, proofing_box) and inspect kinds (consistency, development) left this list
+##   when T3's Phase 4 UI landed (bca24d9): they now show once unlocked (AC-15, AC-17, progression §3).
+## - LINT-12: every pending_*.csv is header only, so no placeholder copy ships.
 
 const UI_DIR: String = "res://src/ui"
 const OUT_OF_SLICE: PackedStringArray = [
-	"humidity", "window_sill", "proofing_box", "tight_lid", "\"cloth\"", "wide_mouth_jar", "ceramic_crock",
-	"fermentation_vessel", "&\"consistency\"", "&\"development\"",
+	"humidity", "tight_lid", "\"cloth\"", "wide_mouth_jar", "ceramic_crock", "fermentation_vessel",
 ]
 const PENDING: PackedStringArray = [
 	"res://src/i18n/pending_core.csv", "res://src/i18n/pending_ui.csv", "res://src/i18n/pending_view.csv",

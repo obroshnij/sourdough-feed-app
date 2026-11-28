@@ -77,3 +77,12 @@ func test_ac_13_6_and_13_7_tour_and_skip_start_from_the_same_state() -> void:
 	tour.name = ""
 	check_eq(_text(tour), _text(skip), "the demo's end state is exactly the skip path's new_game preset")
 	check_close(skip.maturity, 0.2, 0.0, 1e-12, "both at maturity 0.2")
+
+
+func test_ac_13_4_the_demo_lasts_90_to_120_seconds() -> void:
+	if not require(&"p4_contracts"):
+		return
+	check_between(Demo.DURATION_S, 90.0, 120.0, "the demo plays %.0f s (BT-12: 90 to 120 s, D-064)" % Demo.DURATION_S)
+	var result: CatchUpResult = Demo.playback(_b1(), EnvironmentState.at_location(&"counter"))
+	check_eq(result.playback_s, Demo.DURATION_S, "the playback asks for that length")
+	check(result.keyframes.size() >= 2, "it has frames to play (%d)" % result.keyframes.size())

@@ -997,64 +997,124 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 
 Updated as tests land. **planned** means the row waits for the named track's code. `today` means QA built it against the API on `phase-4-polish` before T1's contracts.
 
-| Group | Rows | auto | manual, capture or review | Covered now (full + part) |
-|---|---|---|---|---|
-| AC-13 Onboarding | 13 | 12 | 1 | 5 + 1 |
-| AC-14 Flours and hydration | 7 | 7 | 0 | 3 + 0 |
-| AC-15 Places | 7 | 6 | 1 | 3 + 1 |
-| AC-16 Traits and renaming | 6 | 6 | 0 | 1 + 0 |
-| AC-17 Inspection | 9 | 9 | 0 | 3 + 0 |
-| AC-18 Empty jar | 7 | 6 | 1 | 2 + 2 |
-| AC-19 Events | 13 | 13 | 0 | 0 |
-| AC-20 Notification | 11 | 10 | 1 | 7 + 1 |
-| AC-21 Haptics | 6 | 5 | 1 | 4 + 0 |
-| AC-22 Audio | 12 | 11 | 1 | 3 + 0 |
-| AC-23 Battery | 5 | 4 | 1 | 1 + 1 |
-| AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 |
-| AC-25 Journal merge | 5 | 5 | 0 | 0 |
-| AC-26 Saves | 2 | 2 | 0 | 0 |
-| AC-27 Richer journal | 6 | 6 | 0 | 3 + 2 |
-| **Total** | **116** | **109** | **7** | **35 + 8** |
+| Group | Rows | covered | part | manual | open |
+|---|---|---|---|---|---|
+| AC-13 Onboarding | 13 | 9 | 1 | 1 | 2 |
+| AC-14 Flours and hydration | 7 | 6 | 1 | 0 | 0 |
+| AC-15 Places | 7 | 7 | 0 | 0 | 0 |
+| AC-16 Traits and renaming | 6 | 5 | 0 | 0 | 1 |
+| AC-17 Inspection | 9 | 7 | 2 | 0 | 0 |
+| AC-18 Empty jar | 7 | 6 | 0 | 1 | 0 |
+| AC-19 Events | 13 | 10 | 3 | 0 | 0 |
+| AC-20 Notification | 11 | 9 | 1 | 1 | 0 |
+| AC-21 Haptics | 6 | 5 | 0 | 1 | 0 |
+| AC-22 Audio | 12 | 7 | 2 | 0 | 3 |
+| AC-23 Battery | 5 | 3 | 1 | 1 | 0 |
+| AC-24 Compact feed sheet and sheets | 7 | 5 | 2 | 0 | 0 |
+| AC-25 Journal merge | 5 | 3 | 0 | 0 | 2 |
+| AC-26 Saves | 2 | 1 | 1 | 0 | 0 |
+| AC-27 Richer journal | 6 | 5 | 1 | 0 | 0 |
+| **Total** | **116** | **88** | **15** | **5** | **8** |
 
-**Covered now (QA, 2026-11-28, on `phase-4-polish` 3c11469 with T1's contracts, T2's view work and T4's events 73c650e).** Each passes under `tests/run.sh --strict`. "part" means the rest waits for the named track.
+**Status per row (2026-11-28, `phase-4-polish` 65c0456 with every Phase 4 track merged).** covered = a test in `tests/run.sh --strict` asserts the Then (or, for a capture row, the named probe rows passed); part = some of it is asserted and the rest is named; manual = it needs the iPhone or a reviewer; open = nothing asserts it yet. Short names: `int/` = `tests/integration/`, `t1/` `t2/` `t3/` `t4/` = each track's unit tests, `t3/onb` = `test_onboarding.gd`, `t3/p4` = `test_phase4_sheets.gd`.
 
-| Row | Proved by | Status |
+| Row | Status | Proved by, or what is missing |
 |---|---|---|
-| AC-13.2 | `scenario/ac13_demo::test_ac_13_2_demo_frames_are_plain_60_s_steps_on_a_copy` (T1's `demo_start`) | covered |
-| AC-13.3 | `scenario/ac13_demo::test_ac_13_3_demo_rises_through_the_phases_in_order_and_stops_at_peak` (393 steps, 6.55 h) | covered |
-| AC-13.5 | `int/ac13_onboarding::test_ac_13_5_the_demo_never_touches_the_clock_or_the_save` (with EC-26: no return flow, no journal, no pending events for a starter with no name) | covered |
-| AC-13.6 | `int/ac13_onboarding::test_ac_13_6_*`, `scenario/ac13_demo::test_ac_13_6_and_13_7_tour_and_skip_start_from_the_same_state` | covered |
-| AC-13.7 | the same scenario test, and `int/ac13_onboarding::test_ac_13_7_and_13_8_*` (the skip path's B7 feed is on time) | part: the unlocks for T1's unit tests, the beats for T3 |
-| AC-13.8 | `int/ac13_onboarding::test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry` | covered |
-| AC-14.1 | `int/ac14_15_flours_places::test_ac_14_1_every_flour_ratio_and_hydration_is_accepted` (36 feeds through T1's `FeedAction.from_preset`, checked against the table) | covered |
-| AC-14.2 | `int/ac14_15_flours_places::test_ac_14_2_the_culture_follows_spec_6` | covered |
-| AC-14.3 | `int/ac14_15_flours_places::test_ac_14_3_v5_and_v6_through_the_session` | covered |
-| AC-15.1 | `int/ac14_15_flours_places::test_ac_15_1_the_new_places_take_their_climate` | covered |
-| AC-15.2 | `int/ac14_15_flours_places::test_ac_15_2_the_proofing_box_dial_stays_in_24_to_30` | part: the steppers are T3's |
-| AC-15.3 | `int/ac14_15_flours_places::test_ac_15_3_peak_order_across_places` (box 30 °C 4.53 h, warm spot and box 26 °C 5.02 h, counter 6.22 h, window sill 8.68 h) | covered |
-| AC-15.4 | `int/ac14_15_flours_places::test_ac_15_4_neglect_at_the_window_sill_and_the_hot_box` (sill unhealthy 5.83 d, moldy 11.44 d; box 30 °C gap 75.8 h) | covered |
-| AC-16.5 | `int/ac16_rename::test_ac_16_5_*`, `::test_ec_31_*` | covered |
-| AC-17.1 | `property/p1_inspection::test_ac_17_1_*` (thresholds, and 1,872 real states against spec §14 v1.1, 36 of them rye `airy_pasty`) | covered |
-| AC-17.2 | `property/p1_inspection::test_ac_17_2_development_thresholds_and_keys` | covered |
-| AC-17.3 | `property/p1_inspection::test_ac_17_3_every_inspection_key_is_in_the_catalog_without_digits` (9,360 readouts, 93 keys) | covered |
-| AC-18.1 | `int/ac18_empty_jar::test_ac_18_1_discard_commits_the_memorial_and_the_empty_jar_in_one_save` | covered |
-| AC-18.3 | `int/ac18_empty_jar::test_ac_18_3_the_empty_jar_stays_empty_across_any_absence` (1 min, 8 h, 30 d, and the clock set back) | covered |
-| AC-18.4, AC-18.5 | `int/ac18_empty_jar::test_ac_18_4_and_18_5_start_again_from_the_empty_jar` (first loss `first_restart`, a second loss by 8 days' neglect gives `restart`, one memorial each) | part: "Pick for me" is T3's |
-| EC-25 | `int/ac18_empty_jar::test_ec_25_a_kill_around_discard_never_brings_the_mold_back` (cases a to d) | covered |
-| AC-20.1 to AC-20.5, AC-20.7, AC-20.8 | `int/ac20_notifier` (7 tests; the quiet-hours shift runs at UTC, the no-shift branch at UTC-10) | covered |
-| AC-20.6 | `int/ac20_notifier::test_ac_20_6_*` (fridge, already unhealthy, moldy, empty jar, no name yet) | part: the debug time-scale case waits for T1 (D-068: always from real time) |
-| AC-21.1 | `int/ac21_haptics::test_ac_21_1_only_the_hook_calls_vibrate_handheld` (no exceptions since T2's e41f4a5) | covered |
-| AC-21.5 | `int/ac21_haptics::test_ac_21_5_every_haptic_moment_also_makes_a_sound` (the poke's sound is `starter_poke` from `Bus.starter_tapped`) | covered |
-| AC-27.1, AC-27.3 | `int/ac27_journal::test_ac_27_1_and_27_3_unlock_lines_and_a_chapter_per_starter`, and `int/ac18_empty_jar` | covered |
-| AC-27.4 | `int/ac13_onboarding::test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry` | covered |
-| AC-27.5 | `int/ac18_empty_jar::test_ac_18_4_and_18_5_*` (one memorial per loss) | part: the never-dropped and stats checks are T1's |
-| AC-27.6 | T1's `test_journal_copy`, QA's `save/year_and_v1::save_13_*` | part: T1's journal copy test waits on D-067 |
-| AC-23.2 | T2's `World.is_busy()` reports every view animation (time-lapse, place move, feed, smell, camera, easing) through `Bus.interaction_started` every 0.5 s (630823d, D-065) | part: UI sheet and card tweens (T3) don't report yet, so they still drop to 30 fps after 3 s idle |
-| AC-21.2, AC-21.4 | `int/ac21_haptics::test_ac_21_2_*`, `::test_ac_21_4_*` | covered |
-| AC-22.1 to AC-22.3 | `lint audio` in `run.sh` (OD-38) | covered |
-| AC-23.1 | `int/ac23_idle_cap::test_ac_23_1_idle_cap_after_three_seconds_and_back_at_once` | covered |
+| 13.1 | covered | `t3/onb::test_full_tour_b1_to_b8` |
+| 13.2, 13.3 | covered | `scenario/ac13_demo` (QA, T1's `demo_start`) |
+| 13.4 | covered | `scenario/ac13_demo::test_ac_13_4_*` (105 s, D-064), `t2/places::test_demo_plays_with_input_on_and_bracketing_signals` |
+| 13.5 | covered | `int/ac13_onboarding` (EC-26 included), `t1/phase4_session::test_the_onboarding_demo_never_touches_the_save` |
+| 13.6 | covered | `int/ac13_onboarding`, `scenario/ac13_demo::test_ac_13_6_and_13_7_*` |
+| 13.7 | covered | `t3/onb::test_skip_path_is_three_taps`, `::test_mid_tour_skip_keeps_unlocks_closed`, `t1/phase4_session::test_skip_opens_every_unlock_*`, `int/ac13_onboarding` |
+| 13.8 | covered | `int/ac13_onboarding::test_ac_13_7_and_13_8_*` |
+| 13.9 | covered | `t3/onb::test_full_tour_b1_to_b8` (B7 tiles, the feed, B8 and its coaches) |
+| 13.10 | **open** | A kill and relaunch after B4: resume at B7 only while still `at_peak` (ux §14.4). T3 with QA |
+| 13.11 | **open** | "Replay tutorial" (ux §14) was not built. Director: build it or drop the row |
+| 13.12 | manual | MAN-D2 |
+| 13.13 | part | Skip in 3 taps (`t3/onb`) and a new starter from the empty jar in 2 (`t3/p4::test_empty_jar_screen`). The tour's 11-tap minimum isn't asserted (T3) |
+| 14.1 to 14.3 | covered | `int/ac14_15_flours_places`, `t1/phase4_sim::test_hydration_presets_keep_about_150_g` |
+| 14.4 | covered | `t1/phase4_sim::test_rye_cracks_*`, `::test_consistency_reads_pasty_for_rye`, T2's FL1 to FL9 probe rows (Mobile, D-065) |
+| 14.5 | covered | `t1/phase4_sim::test_unlocks_follow_progression_and_outlive_the_starter`, `t3/p4::test_compact_feed_sheet_everything_unlocked`, `int/ac27_journal` |
+| 14.6 | covered | `t3/p4::test_same_as_last_caption_follows_the_choices` |
+| 14.7 | part | Stiff plans and feeds 60% (`t3/p4`). The forecast updating with the water preset isn't asserted (T3) |
+| 15.1 to 15.4 | covered | `int/ac14_15_flours_places`; the dial's ticks in `t3/p4::test_five_places_and_the_warmth_dial` |
+| 15.5 | covered | `t1/phase4_sim::test_unlocks_follow_progression_and_outlive_the_starter` |
+| 15.6 | covered | `t3/p4::test_five_places_and_the_warmth_dial` |
+| 15.7 | covered (capture) | T2's WS1 to WS8 and PB1 to PB8 probe rows on Mobile (D-065); `t2/places` (lift, no stacking, reduce motion) |
+| 16.1 | covered | `t1/phase4_sim::test_trait_scores_reveal_and_tie_break`, `t4/trait_revealed` |
+| 16.2 | **open** | Two runs that differ only in the revealed trait give byte-identical starter and environment. QA, small |
+| 16.3 | covered | `t1/phase4_sim::test_trait_drift_*` |
+| 16.4 | covered | `t1/phase4_session::test_trait_reveal_reaches_the_snapshot_and_memorial`, `t3/p4::test_trait_reveal_toast_uses_the_trait_line` |
+| 16.5 | covered | `int/ac16_rename` |
+| 16.6 | covered | `t3/p4::test_journal_card_rename_and_merge` |
+| 17.1 to 17.3 | covered | `property/p1_inspection` |
+| 17.4 | covered | `t1/phase4_sim::test_surface_from_the_watch_stage_is_a_warning` |
+| 17.5 | part | The camera presets exist (`t2/orbit_camera::test_focus_presets_and_release`). The spoon strand and the development orbit aren't asserted (T2) |
+| 17.6, 17.7 | covered | `t3/p4::test_inspect_five_chips_and_what_it_means` |
+| 17.8 | covered | `t1/phase4_sim::test_rye_cracks_show_exactly_when_the_text_says_so` |
+| 17.9 | part | Its keys exist (`t1/phase4_session::test_v11_readouts_use_catalog_keys`, `property/p1_inspection`). The fixture's rise of about 1.90 at 2 h and 1.45 at 12 h isn't asserted. QA, small |
+| 18.1 | covered | `int/ac18_empty_jar`, `t1/phase4_session::test_discard_commits_at_discard_*` |
+| 18.2 | covered | `t3/p4::test_empty_jar_screen` |
+| 18.3 to 18.5 | covered | `int/ac18_empty_jar`, `t3/p4::test_empty_jar_screen` ("Pick for me") |
+| 18.6 | covered | `t3/p4::test_empty_jar_screen` |
+| 18.7 | manual | Narrative and scientist review of the restart and empty-jar copy |
+| 19.1 to 19.8 | covered | `t4/first_acetone`, `off_to_nap`, `waking_up`, `fed_before_peak`, `warm_and_quick`, `getting_stretchy`, `big_bubble`, `trait_revealed` (each also in live play and catch-up) |
+| 19.9 | part | `int/ac10::test_ac_10_2_*` now runs all 16 rules. Its random months don't yet use the P1 places and flours. QA |
+| 19.10 | part | Determinism holds (`t4/rule_index`). The tie order over all 16 isn't written down or tested. T4 |
+| 19.11 | part | `off_to_nap` and `first_acetone` never fire while unhealthy (`t4`). `waking_up`, `warm_and_quick`, `big_bubble`, `getting_stretchy` and `trait_revealed` aren't asserted. T4 |
+| 19.12 | covered | `t4/rule_index::test_rules_are_pure_and_deterministic`, `property/prop_sim` (PROP-13) |
+| 19.13 | covered | `perf/catch_up` with the full registry. Device number in MAN-D7 |
+| 20.1 to 20.5, 20.7, 20.8 | covered | `int/ac20_notifier`, `t1/phase4_session::test_notifier_plans_*`, `::test_session_schedules_*` |
+| 20.6 | part | The time-scale case (always real time, D-068) waits for T1 |
+| 20.9 | covered | `perf/notify` (14 days in the fridge, fastest 94.9 ms of 7, Mac estimate). Device number in MAN-D7 |
+| 20.10 | manual | MAN-D6, after the iOS plugin |
+| 20.11 | covered | `lint copy` |
+| 21.1, 21.2, 21.4, 21.5 | covered | `int/ac21_haptics` |
+| 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
+| 21.6 | manual | MAN-D4 |
+| 22.1 to 22.3 | covered | `lint audio` |
+| 22.4 | part | Sound off is saved (`t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip`). Master muted while haptics still fire isn't asserted. T2 |
+| 22.5 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db`, `t3/p4` (saved on release, previews) |
+| 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
+| 22.7 | **open** | The voice limit (2 Room, 6 Sfx, 2 Ui, at most 2 pops, oldest stops). T2; in a headless run it must check the pool bookkeeping, since playback is skipped (OD-44) |
+| 22.8 | **open** | Pops only for drawn pops, and none under a sheet, the feed, the smell moment or the time-lapse. T2 |
+| 22.9 | part | `event_presented` is sent when a card shows (`t3/p4`). The chime waiting for it isn't asserted. T2 |
+| 22.10 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_*` |
+| 22.11 | **open** | The master peak with the loudest overlap (Mac capture). T2, or the director accepts MAN-D5's listening instead |
+| 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5 |
+| 23.1 | covered | `int/ac23_idle_cap` |
+| 23.2 | covered | T2's `World.is_busy()` report (`t2/places`), `t3/p4::test_ui_tweens_report_busy_to_the_frame_cap` |
+| 23.3 | part | Low-processor mode off (`lint/p4_settings`). `World` hidden under an opaque sheet isn't asserted. T2 and T3 |
+| 23.4 | covered | `lint/p4_settings`, `t1/project_settings` |
+| 23.5 | manual | MAN-D7 |
+| 24.1, 24.3 | covered | `t3/p4::test_compact_feed_sheet_everything_unlocked` |
+| 24.2 | part | Full height at Largest (`t3/p4::test_feed_sheet_full_at_largest_text`). The iPhone SE scroll cases of ux §8.1 aren't asserted. T3 |
+| 24.4, 24.6 | covered | `t3/p4::test_jar_band_and_hud_tuck` |
+| 24.5 | covered | `t3/p4::test_same_as_last_caption_follows_the_choices`, AC-05.3 |
+| 24.7 | part | The forecast hint shows only while rising (T3, 1eded9d). Every hint key on 1 line at 360 pt isn't asserted. T3 |
+| 25.1 | covered | `t1/phase4_session::test_quick_moves_merge_into_one_journal_line`, `t3/p4::test_journal_card_rename_and_merge` |
+| 25.2 | covered | `int/ac06::test_ac_06_5_*` |
+| 25.3 | **open** | The merged line survives a reload, and a kill mid-window leaves at most one line. QA, small |
+| 25.4 | covered | `int/ac06` (D-067), `t4/off_to_nap` |
+| 25.5 | **open** | A day of 50 flips a minute stays inside SAVE-13. QA, small |
+| 26.1 | part | Event fields (`t4`, payload round trip), sound settings (`t1`), the empty jar (`int/ac18`). One SAVE-01 round trip over every new field is open. QA |
+| 26.2 | covered | `t1/phase4_session::test_od_29_old_saves_get_the_unlocks_they_earned`, `save/year_and_v1::save_11_*` |
+| 27.1, 27.3 | covered | `int/ac27_journal` |
+| 27.2 | covered | `t1/phase4_session::test_trait_reveal_reaches_*`, `t3/p4` (trait toast, journal card) |
+| 27.4 | covered | `int/ac13_onboarding` |
+| 27.5 | part | One memorial per loss (`int/ac18`). Its stats and that it's never dropped by the caps aren't asserted. T1 |
+| 27.6 | covered | `t1/journal_copy` (with D-067), `save/year_and_v1::save_13_*` |
 
-Plus the 4 carried rows and BT-12 (§3A.14). AC-17.5 counts as auto with a capture part, and AC-15.7 as capture plus review. AC-19.13, AC-20.9 and AC-22.12 have a device part in MAN-D.
+Plus the carried rows (§3A.14): BT-12 covered (AC-13.2 to 13.6); AC-10.7 part (T4's `waking_up` yields to `first_rise`, and `off_to_nap` writes the only line; a test that every milestone pair shows one toast is open, QA); AC-02.1 and AC-02.3 open (art-director's numbers); AC-11.4 waived again (T1's Phase 4 fields need no save version bump, so there is still no second version to migrate to). AC-19.13, AC-20.9 and AC-22.12 also have a device part in MAN-D.
+
+**Phase 4 exit work** (the open and part rows above, by owner):
+- **QA:** 16.2, 17.9's numbers, 19.9's P1 generator, 25.3, 25.5, 26.1's full round trip, AC-10.7's milestone pairs, and 13.10 with T3.
+- **T1:** 20.6's time-scale case (D-068), 27.5's memorial stats and caps.
+- **T2:** 17.5's spoon and orbit, 22.4's Master mute, 22.7's voice limit, 22.8's pops, 22.9's chime wait, 22.11's master peak (or the director accepts MAN-D5), 23.3's hidden `World` (with T3).
+- **T3:** 13.10 (with QA), 13.13's tour taps, 14.7's forecast update, 24.2's SE scroll cases, 24.7's one-line hints.
+- **T4:** 19.10's tie order, 19.11's good-news guards.
+- **Director:** 13.11 (build "Replay tutorial" or drop it). **Art:** AC-02.1 and AC-02.3 numbers.
+- **The user, on the iPhone:** MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the plugin), 21.6 and 23.5. 18.7 is a copy review by narrative and the scientist.
 
 ---
 
