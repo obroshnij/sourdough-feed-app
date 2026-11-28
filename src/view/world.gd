@@ -43,6 +43,27 @@ var night: float = 0.0
 var time_lapse: TimeLapsePlayer
 var _night_poll: float = 0.0
 var _sky_mat: ShaderMaterial
+var audio: JarAudio
+## Where the jar lives (art-direction.md §19) and the blended preset every light reads.
+var place: StringName = &"counter"
+var _place_now: Dictionary = PlacePresets.preset(&"counter")
+var _place_from: Dictionary = {}
+var _place_to: Dictionary = {}
+var _move_t: float = -1.0
+var _wall_a: bool = false
+var _wall_b: bool = false
+var _pending_focus: StringName = &""
+var _pending_release: bool = false
+var _pending_region: Rect2 = Rect2()
+var _has_pending_region: bool = false
+## The empty jar (snapshot.empty_jar) and the onboarding demo (Session.demo_played).
+var empty_jar: bool = false
+var _demo: bool = false
+## OD-27: the view reports its own activity so the idle frame cap never starts mid-animation.
+var _busy: bool = false
+var _busy_ping: float = 0.0
+var _smelling: bool = false
+var _sheets_open: int = 0
 
 
 func _ready() -> void:
@@ -50,20 +71,31 @@ func _ready() -> void:
 	look = ViewLook.for_renderer(renderer)
 	jar.bind($Jar/Model as Node3D)
 	jar.bind_wall($Wall as Node3D)
+	var places_root: Node3D = get_node_or_null(^"Places") as Node3D
+	if places_root != null:
+		jar.bind_places(places_root)
 	_place_lights()
 	apply_look(look)
 	set_reduce_effects(false)
 	rig.tapped.connect(_on_tapped)
 	_make_vfx()
+	audio = JarAudio.new()
+	audio.name = "Audio"
+	add_child(audio)
+	jar.pops.popped.connect(audio.play_pop)
+	jar.lid_moved.connect(_on_lid_moved)
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
 		bus.connect(&"sheet_closed", _on_sheet_closed)
-		bus.connect(&"camera_focus_requested", rig.focus)
-		bus.connect(&"camera_focus_released", rig.release_focus)
+		bus.connect(&"camera_focus_requested", _on_focus_requested)
+		bus.connect(&"camera_focus_released", _on_focus_released)
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
+		bus.connect(&"feedback", audio.on_feedback)
+		bus.connect(&"event_presented", audio.on_event)
+		bus.connect(&"starter_tapped", _on_starter_tapped)
 		bus.connect(&"smell_moment_started", _on_smell_started)
 		bus.connect(&"smell_moment_finished", _on_smell_finished)
 		if bus.has_signal(&"time_lapse_skip_requested"):
@@ -74,6 +106,8 @@ func _ready() -> void:
 			session.state_changed.connect(_on_state_changed)
 			session.session_ready.connect(_on_session_ready)
 			session.resumed.connect(_on_resumed)
+			if session.has_signal(&"demo_played"):
+				session.connect(&"demo_played", play_demo)
 			if session.is_booted():
 				_on_session_ready(null)
 
@@ -106,27 +140,34 @@ func apply_look(p_look: ViewLook) -> void:
 ## the lamp on, and the drop shadow turned toward the lamp. The jar stays lit.
 func set_night(n: float) -> void:
 	night = clampf(n, 0.0, 1.0)
-	# Art's night ruling: the key stays front-left at 45% and warms to #FFE6CC, so the camera-facing
-	# paste is lit from the front; the lamp behind the jar only adds the warm pool and the cap glow.
-	key_light.light_energy = look.key_energy * lerpf(1.0, look.night_key, night)
-	key_light.light_color = look.key_color.lerp(look.night_key_color, night)
-	rim_light.light_energy = look.rim_energy * lerpf(1.0, 0.35, night)
+	var pl: Dictionary = _place_now
+	# §19.5: at night every place shares the signed-off night look (multipliers go to 1).
+	key_light.light_energy = look.key_energy * lerpf(float(pl["key"]), 1.0, night) * lerpf(1.0, look.night_key, night)
+	key_light.light_color = (pl["key_color"] as Color).lerp(look.night_key_color, night)
+	rim_light.light_energy = look.rim_energy * lerpf(float(pl["rim"]), 1.0, night) * lerpf(1.0, 0.35, night)
+	rim_light.light_color = (pl["rim_color"] as Color).lerp(look.rim_color, night)
 	night_lamp.visible = night > 0.001
 	night_lamp.light_energy = look.lamp_energy * night
 	night_lamp.light_color = look.lamp_color
 	if _sky_mat != null:
-		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(1.0, look.night_sky, night))
-		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * (1.0 - night))
+		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(float(pl["sky"]), 1.0, night) * lerpf(1.0, look.night_sky, night))
+		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * lerpf(float(pl["window"]), 1.0, night) * (1.0 - night))
 	if jar.quality != null:
-		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(1.0, 0.5, night))
+		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(float(pl["glass"]), 1.0, night) * lerpf(1.0, 0.5, night))
 	if jar.counter_mat != null:
 		jar.counter_mat.set_shader_parameter(&"grade_value", look.dressing_value * lerpf(1.0, look.night_counter, night))
 		jar.counter_mat.set_shader_parameter(&"key_dir", KEY_DIR.normalized().lerp(NIGHT_SHADOW_DIR.normalized(), night).normalized())
 	jar.set_wall_night(night)
+	var wall_mix: float = 0.0
+	if _move_t >= 0.0 and _wall_a != _wall_b:
+		wall_mix = PlacePresets.set_progress(_move_t, reduce_motion)
+	jar.set_place_look(pl, wall_mix, night)
+	if audio != null:
+		audio.night = night
 	# Under the warm lamp the tonemapper lifts the cream's saturation in the darker range (N1, §18.6).
 	for m: ShaderMaterial in jar.starter_materials():
 		if m != null:
-			m.set_shader_parameter(&"grade_saturation", look.starter_saturation * (1.0 - look.night_desat * night))
+			m.set_shader_parameter(&"grade_saturation", look.starter_saturation * lerpf(float(pl["sat"]), 1.0, night) * (1.0 - look.night_desat * night))
 	# Night pockets stay cream cavities, not a dark sponge (N7): less cavity contrast at night.
 	if jar.starter_mat != null:
 		jar.starter_mat.set_shader_parameter(&"pocket_k", look.pocket_k * lerpf(1.0, look.night_pocket, night))
@@ -145,6 +186,8 @@ func set_tier(t: QualityTier.Tier) -> void:
 
 func set_reduce_motion(on: bool) -> void:
 	reduce_motion = on
+	if audio != null:
+		audio.reduce_motion = on
 	rig.reduce_motion = on
 	jar.set_motion(not on)
 
@@ -160,13 +203,95 @@ func set_visuals(p: VisualParams) -> void:
 func follow_visuals(p: VisualParams) -> void:
 	easer.set_goal(p)
 	if feed.active():
+		# The fed fields jump; the band snap and the lid wait for T1's settle beat (or the timeout).
 		if _band_from < 0.0:
 			_band_from = easer.shown.level_m
 		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth"])
-		feed.settle()
+
+
+## Moves the jar to a place (art-direction.md §19.4): the set and lights cross-fade while the jar
+## lifts 18 mm and sets down. A second move during one retargets it. The root ends at the origin.
+func set_place(id: StringName, animated: bool) -> void:
+	id = PlacePresets.resolve(id)
+	if id == place and _move_t < 0.0:
+		return
+	_place_from = _place_now.duplicate()
+	_place_to = PlacePresets.preset(id)
+	place = id
+	_wall_b = float(_place_to["window_set"]) > 0.5
+	_set_wall_textures()
+	if not animated:
+		_finish_move()
+		return
+	_move_t = 0.0
+
+
+func is_moving() -> bool:
+	return _move_t >= 0.0
+
+
+func _step_move(dt: float) -> void:
+	_move_t += dt
+	var lights: Dictionary = PlacePresets.blend(_place_from, _place_to, PlacePresets.light_progress(_move_t, reduce_motion))
+	var set_now: Dictionary = PlacePresets.blend(_place_from, _place_to, PlacePresets.set_progress(_move_t, reduce_motion))
+	lights["sill"] = set_now["sill"]
+	lights["box"] = set_now["box"]
+	_place_now = lights
+	jar.position = Vector3(0.0, PlacePresets.lift_offset(_move_t, reduce_motion), 0.0)
+	set_night(night)
+	if _move_t >= PlacePresets.duration(reduce_motion):
+		_finish_move()
+
+
+func _finish_move() -> void:
+	_place_now = _place_to.duplicate()
+	_wall_a = _wall_b
+	_set_wall_textures()
+	jar.position = Vector3.ZERO
+	_move_t = -1.0
+	set_night(night)
+	if _has_pending_region:
+		_has_pending_region = false
+		_on_jar_region_changed(_pending_region)
+	if _pending_focus != &"":
+		rig.focus(_pending_focus)
+		_pending_focus = &""
+	elif _pending_release:
+		rig.release_focus()
+	_pending_release = false
+
+
+func _set_wall_textures() -> void:
+	var fa: Color = PlacePresets.preset(&"window_sill" if _wall_a else &"counter")["night_floor"]
+	var fb: Color = PlacePresets.preset(&"window_sill" if _wall_b else &"counter")["night_floor"]
+	jar.set_wall_textures(PlacePresets.WINDOW_WALL if _wall_a else PlacePresets.KITCHEN_WALL,
+			PlacePresets.WINDOW_NIGHT if _wall_a else PlacePresets.KITCHEN_NIGHT, fa,
+			PlacePresets.WINDOW_WALL if _wall_b else PlacePresets.KITCHEN_WALL,
+			PlacePresets.WINDOW_NIGHT if _wall_b else PlacePresets.KITCHEN_NIGHT, fb)
+
+
+## Focus requests and reframes wait for a lift to end (§19.4, at most 1.3 s).
+func _on_focus_requested(target: StringName) -> void:
+	if _move_t >= 0.0:
+		_pending_focus = target
+		_pending_release = false
+	else:
+		rig.focus(target)
+
+
+func _on_focus_released() -> void:
+	if _move_t >= 0.0:
+		_pending_focus = &""
+		_pending_release = true
+	else:
+		rig.release_focus()
 
 
 func _process(delta: float) -> void:
+	_report_busy(delta)
+	if _move_t >= 0.0:
+		_step_move(delta)
+	audio.pops_muted = _sheets_open > 0 or feed.active() or _smelling or time_lapse != null
 	if time_lapse != null:
 		_play_time_lapse(delta)
 		return
@@ -212,19 +337,26 @@ func _read_settings() -> void:
 	if settings != null:
 		set_reduce_effects(settings.reduce_effects)
 		set_reduce_motion(settings.reduce_motion)
+		audio.apply_settings(settings.sound, settings.master_volume)
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
 	_read_settings()
 	var session: GameSession = get_node(^"/root/Session") as GameSession
+	var snap: StarterSnapshot = session.get_snapshot()
+	if snap != null:
+		set_place(snap.location, false)
+		set_empty(snap.empty_jar)
 	var v: VisualParams = session.get_visuals()
 	if v != null:
 		set_visuals(v)
 	set_night(session.get_night_factor())
+	audio.room_fade(true, 2.0)
 	start_time_lapse(summary)
 
 
 func _on_resumed(summary: CatchUpResult) -> void:
+	audio.room_fade(true, 1.5)
 	start_time_lapse(summary)
 
 
@@ -259,7 +391,10 @@ func _play_time_lapse(delta: float) -> void:
 			set_visuals(session.get_visuals())
 			set_night(session.get_night_factor())
 		rig.set_input_enabled(true)
-		_bus_emit(&"time_lapse_finished")
+		if _demo:
+			_demo = false
+		else:
+			_bus_emit(&"time_lapse_finished")
 
 
 func _poll_night(delta: float) -> void:
@@ -274,13 +409,57 @@ func _poll_night(delta: float) -> void:
 			set_night(n)
 
 
+func is_busy() -> bool:
+	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
+			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0
+
+
+## Bus.interaction_started while any view animation runs (re-sent every 0.5 s, so a gesture's end
+## can't start Session's idle timer mid-animation), interaction_ended once when it all stops.
+func _report_busy(delta: float) -> void:
+	var busy: bool = is_busy()
+	if busy:
+		_busy_ping -= delta
+		if not _busy or _busy_ping <= 0.0:
+			_bus_emit(&"interaction_started")
+			_busy_ping = 0.5
+	elif _busy:
+		_bus_emit(&"interaction_ended")
+	_busy = busy
+
+
 func _bus_emit(sig: StringName) -> void:
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null and bus.has_signal(sig):
 		bus.emit_signal(sig)
 
 
-func _on_state_changed(_snapshot: StarterSnapshot, visuals: VisualParams) -> void:
+## The onboarding demo (Session.play_demo, D-059): its keyframes play like the away time-lapse.
+## It does not emit the time-lapse signals: the away summary must not follow the demo.
+func play_demo(result: CatchUpResult) -> void:
+	if result == null or result.keyframes.size() < 2:
+		return
+	time_lapse = TimeLapsePlayer.new(result.keyframes, result.time_lapse_duration_s(), reduce_motion)
+	_demo = true
+	rig.set_input_enabled(false)
+	_play_time_lapse(0.0)
+
+
+## Empty jar on or off. Leaving it starts the fill with the starter_new sound (audio-direction §3).
+func set_empty(empty: bool) -> void:
+	if empty == empty_jar:
+		return
+	empty_jar = empty
+	jar.set_empty(empty)
+	if not empty:
+		audio.play("starter_new")
+
+
+func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void:
+	if snapshot != null:
+		set_empty(snapshot.empty_jar)
+	if snapshot != null and PlacePresets.resolve(snapshot.location) != place:
+		set_place(snapshot.location, true)
 	follow_visuals(visuals)
 
 
@@ -288,10 +467,13 @@ func _on_feed_moment(step: StringName) -> void:
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
+	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
 func _on_smell_started() -> void:
+	_smelling = true
+	audio.on_smell(true)
 	_tween_lid(1.0)
 	rig.nudge(true)
 	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
@@ -302,6 +484,8 @@ func _on_smell_started() -> void:
 
 
 func _on_smell_finished() -> void:
+	_smelling = false
+	audio.on_smell(false)
 	wisps.stop()
 	rig.nudge(false)
 	_tween_lid(0.0)
@@ -358,17 +542,41 @@ func _make_vfx() -> void:
 	vfx.add_child(dust)
 
 
+func _on_starter_tapped(where: StringName) -> void:
+	audio.play("glass_tink" if where == &"glass" else "starter_poke")
+
+
+var _last_lid: float = 0.0
+
+
+## Lid sounds: lid_lift as it starts rising, lid_set once it is back within 5% of rest (§3).
+func _on_lid_moved(k: float) -> void:
+	if _last_lid <= 0.001 and k > 0.001:
+		audio.play("lid_lift")
+	elif _last_lid >= 0.05 and k < 0.05:
+		audio.play("lid_set")
+	_last_lid = k
+
+
 func _on_sheet_opened(sheet_id: StringName) -> void:
+	_sheets_open += 1
+	audio.on_sheet(true)
 	rig.set_input_enabled(false)
 	rig.set_sheet_cover(SHEET_COVER.get(sheet_id, 0.5))
 
 
 func _on_sheet_closed(_sheet_id: StringName) -> void:
+	_sheets_open = maxi(_sheets_open - 1, 0)
+	audio.on_sheet(false)
 	rig.set_input_enabled(true)
 	rig.set_sheet_cover(0.0)
 
 
 func _on_jar_region_changed(region: Rect2) -> void:
+	if _move_t >= 0.0:
+		_pending_region = region
+		_has_pending_region = true
+		return
 	var screen_h_pt: float = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
 	rig.set_jar_region(region, screen_h_pt)
 
