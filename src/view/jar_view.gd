@@ -249,6 +249,28 @@ func set_lid_lift(k: float) -> void:
 	lid_moved.emit(k)
 
 
+## The consistency spoon needs the mouth open: 0 on the jar, 1 slid LID_ASIDE_M to the side, out of the
+## 50 degree close-up (InspectSpoon lifts it with set_lid_lift first). Moves every cover; only the
+## visible one shows.
+const LID_ASIDE_M: float = 0.12
+var _cover_rest_x: Dictionary[StringName, float] = {}
+
+
+func set_lid_aside(k: float) -> void:
+	for cover: StringName in covers:
+		var mi: MeshInstance3D = covers[cover]
+		if not _cover_rest_x.has(cover):
+			_cover_rest_x[cover] = mi.position.x
+		mi.position.x = _cover_rest_x[cover] + LID_ASIDE_M * k
+
+
+func lid_aside() -> float:
+	for cover: StringName in covers:
+		if _cover_rest_x.has(cover):
+			return (covers[cover].position.x - _cover_rest_x[cover]) / LID_ASIDE_M
+	return 0.0
+
+
 ## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops.
 func set_empty(empty: bool) -> void:
 	for mi: MeshInstance3D in [starter, liner, band]:
