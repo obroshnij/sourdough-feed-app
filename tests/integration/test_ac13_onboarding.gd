@@ -89,6 +89,80 @@ func test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry() -> void:
 			check_eq(String(day_one[0].args.get("name", "")), SliceHarness.STARTER_NAME, "%s: with the name" % path)
 
 
+## AC-13.10, the Session half (T3 owns Onboarding.resume_if_needed, which reads exactly these facts): after B4 the
+## named starter is saved at once, so a kill at any later beat relaunches to it: never a first run, never a
+## second starter, never a lost name. Before the B7 feed the save still says "tour, no real feed", and the
+## starter reads `at_peak` only until its peak ends; one minute later it doesn't, so normal play starts. The B7
+## feed closes the tour for good (one Day one page, and the path is cleared).
+func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
+	if not require(&"p3_contracts"):
+		return
+	var start: int = T0 + OFF_GRID_S
+	# How long the adopted starter stays at_peak with nothing done (pure sim, from the saved state).
+	var probe: SliceHarness = phone("ac13_10_probe", start)
+	probe.launch()
+	probe.session.begin_demo()
+	probe.session.play_demo()
+	probe.session.adopt_starter(null, SliceHarness.STARTER_NAME)
+	var s0: StarterState = probe.disk_starter()
+	var env: EnvironmentState = probe.session.get_environment()
+	var peak_min: int = 0
+	while StateDeriver.derive(s0, env).state == &"at_peak" and peak_min < 24 * 60:
+		Sim.step(s0, env)
+		peak_min += 1
+	if not check_between(float(peak_min), 30.0, 12.0 * 60.0, "the adopted starter stays at_peak a while (min)"):
+		return
+	# One phone per relaunch time: just after naming, the last at_peak minute, the first minute after it.
+	var adopted_grid: int = Sim.grid(start)
+	for case: Array in [["just after", adopted_grid + 2 * MIN, true],
+			["last peak minute", adopted_grid + (peak_min - 1) * MIN, true],
+			["peak over", adopted_grid + peak_min * MIN, false]]:
+		var label: String = case[0]
+		var h: SliceHarness = phone("ac13_10_" + label.replace(" ", "_"), start)
+		var s: GameSession = h.launch()
+		s.begin_demo()
+		s.play_demo()
+		s.adopt_starter(null, SliceHarness.STARTER_NAME)
+		var id: String = s.get_starter().id
+		h.kill()
+		h.clock.set_now(case[1])
+		s = h.launch()
+		var hist: PlayerHistory = s.get_history()
+		check(not s.is_first_run() and not s.is_in_demo(), "%s: not a first run, no demo" % label)
+		check_eq(s.get_starter().id, id, "%s: the same starter" % label)
+		check_eq(s.get_starter().name, SliceHarness.STARTER_NAME, "%s: the name kept" % label)
+		check_eq(s.get_memorials().size(), 0, "%s: no memorial, so no second starter" % label)
+		check(s.get_journal().all(func(e: JournalEntry) -> bool: return e.starter_id == id),
+			"%s: every journal line is this starter's" % label)
+		check_eq(hist.onboarding_path, &"tour", "%s: the save still says tour" % label)
+		check_eq(hist.real_feeds, 0, "%s: no real feed yet" % label)
+		var at_peak: bool = s.get_snapshot().state == &"at_peak"
+		check_eq(at_peak, bool(case[2]), "%s: at_peak, so B7 resumes (else normal play)" % label)
+		if label != "just after":
+			continue
+		# B7's feed, then a kill and a relaunch: the tour is over and stays over.
+		check(h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")).ok, "B7 feed")
+		h.kill()
+		h.clock.advance(MIN)
+		s = h.launch()
+		check_eq(s.get_history().onboarding_path, &"", "after the B7 feed the path is cleared")
+		check_eq(s.get_history().real_feeds, 1, "one real feed")
+		var day_one: int = 0
+		for e: JournalEntry in h.journal_of(&"milestone"):
+			if String(e.data.get("milestone", "")) == "day_one":
+				day_one += 1
+		check_eq(day_one, 1, "one Day one page, kept through the kill")
+	# The skip path never resumes the tour: the save says skip, and T3's resume reads only the tour.
+	var k: SliceHarness = phone("ac13_10_skip", start)
+	k.launch()
+	check(k.apply(AdoptStarterAction.new(SliceHarness.STARTER_NAME, &"skip")).ok, "skip adopts")
+	k.kill()
+	k.clock.advance(2 * MIN)
+	var ks: GameSession = k.launch()
+	check(not ks.is_first_run(), "skip: named after the kill")
+	check_eq(ks.get_history().onboarding_path, &"skip", "skip: the save says skip, so no B7 coach")
+
+
 func _b1() -> StarterState:
 	# T1's B1 preset (p4_contracts): just mixed, young, at the counter.
 	return StarterPresets.make(&"demo_start", SliceHarness.T0)
