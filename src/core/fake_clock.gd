@@ -6,6 +6,8 @@ extends Clock
 var _now: int = 0
 var _offset: int = 0
 var _mono_ms: int = 0
+## How far now_unix() runs ahead of the wall clock after time_travel() (D-068). 0 in a normal run.
+var _ahead_s: int = 0
 
 
 func _init(start_unix: int = 1795651200, offset_s: int = 0) -> void:
@@ -34,8 +36,20 @@ func advance_monotonic_ms(ms: int) -> void:
 	_mono_ms += ms
 
 
+## Debug time travel, as a DebugClock does it (a time scale or a +1 d jump, D-068): the session clock moves
+## `seconds` ahead and real_now_unix() stays where it was. advance() and set_now() then move both together.
+func time_travel(seconds: int) -> void:
+	_now += seconds
+	_mono_ms += seconds * 1000
+	_ahead_s += seconds
+
+
 func now_unix() -> int:
 	return _now
+
+
+func real_now_unix() -> int:
+	return _now - _ahead_s
 
 
 func local_utc_offset_s() -> int:

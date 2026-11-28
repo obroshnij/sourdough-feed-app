@@ -36,6 +36,11 @@ func now_unix() -> int:
 	return int(_now_float())
 
 
+## The device clock, never scaled and never advanced (D-068).
+func real_now_unix() -> int:
+	return _sys.now_unix()
+
+
 func local_utc_offset_s() -> int:
 	return _sys.local_utc_offset_s()
 

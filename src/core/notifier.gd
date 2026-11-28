@@ -14,6 +14,9 @@ extends RefCounted
 ##   earlier: the warning-to-mold gap is at least 60 h (spec §10), so a few hours' wait is safe.
 ## - Session updates it when the app goes to the background, and cancels it at launch, on resume and on
 ##   opt-out. A feed, a move, a discard or a new start while one is pending re-plans it at once.
+## - Real time only (D-068, QA's OD-40): the fire time is on the device's wall clock (Clock.real_now_unix()).
+##   A debug time scale or jump runs the session clock ahead of it, so only the time left until the signs
+##   carries over, in real seconds, never divided by the scale. Quiet hours apply to that real time.
 
 const WARNING_ID: String = "warning_signs"
 const QUIET_START_MIN: int = 22 * 60
@@ -28,9 +31,12 @@ func _init(notifier_backend: NotifierBackend = null) -> void:
 	backend = notifier_backend if notifier_backend != null else NotifierBackend.new()
 
 
-## Pure: when the warning-signs notification should fire (Unix seconds), or 0 for none. `now_unix` is the
-## wall clock; the forecast starts from the state's own sim time, which Session keeps at grid(now).
-static func plan(state: StarterState, env: EnvironmentState, now_unix: int, utc_offset_s: int) -> int:
+## Pure: when the warning-signs notification should fire on the wall clock (Unix seconds), or 0 for none.
+## `now_unix` is the session clock; the forecast starts from the state's own sim time, which Session keeps at
+## grid(now). `real_now_unix` is the device's wall clock (Clock.real_now_unix()), 0 when it equals now_unix.
+## With a debug time scale or jump the two differ, and the fire time is the wall clock plus the time left.
+static func plan(state: StarterState, env: EnvironmentState, now_unix: int, utc_offset_s: int,
+		real_now_unix: int = 0) -> int:
 	if state == null or env == null or state.empty or state.moldy:
 		return 0
 	var after_s: int = Forecast.warning_signs_after_s(state, env)
@@ -39,6 +45,8 @@ static func plan(state: StarterState, env: EnvironmentState, now_unix: int, utc_
 	var fire: int = state.sim_time_unix + after_s
 	if fire <= now_unix:
 		return 0
+	if real_now_unix > 0:
+		fire = real_now_unix + (fire - now_unix)
 	return after_quiet_hours(fire, utc_offset_s)
 
 
@@ -55,10 +63,10 @@ static func after_quiet_hours(unix: int, utc_offset_s: int) -> int:
 
 
 ## Replaces the pending notification with a fresh plan (or none). `enabled` is the opt-in setting; `name`
-## fills {name} in the body. Returns the new fire time, 0 for none.
+## fills {name} in the body. `real_now_unix` as in plan(). Returns the new fire time, 0 for none.
 func update(state: StarterState, env: EnvironmentState, now_unix: int, utc_offset_s: int, enabled: bool,
-		starter_name: String) -> int:
-	var fire: int = plan(state, env, now_unix, utc_offset_s) if enabled else 0
+		starter_name: String, real_now_unix: int = 0) -> int:
+	var fire: int = plan(state, env, now_unix, utc_offset_s, real_now_unix) if enabled else 0
 	if fire == 0:
 		cancel()
 		return 0

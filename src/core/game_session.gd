@@ -1401,11 +1401,12 @@ func _merge_move(entry: JournalEntry) -> JournalEntry:
 
 
 ## Plans the warning-signs notification from the current state (D-057). Not for an unnamed gifted starter.
+## Always on the wall clock, never on a debug time scale (D-068): real_now_unix() ignores the scale and jumps.
 func _update_notification() -> void:
 	var enabled: bool = _settings != null and _settings.notifications and not is_first_run()
 	var t0: int = Time.get_ticks_usec()
 	var fire: int = _notifier.update(_starter, _env, _clock.now_unix(), _clock.local_utc_offset_s(), enabled,
-		_starter.name)
+		_starter.name, _clock.real_now_unix())
 	if enabled:
 		_log_timing("notification forecast (fires at %d)" % fire, -1, Time.get_ticks_usec() - t0)
 

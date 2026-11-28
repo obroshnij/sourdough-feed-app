@@ -2,12 +2,18 @@ class_name Inspection
 extends RefCounted
 ## Inspection readouts (spec §14). A thin lookup over the state; the observation never claims something the
 ## variables don't show. Copy is keyed by state (game-copy.md): INSPECT_<KIND>_<STATE>_OBS, where a
-## recovering starter uses its rise phase (spec §14: recovering readouts follow rise_phase).
+## recovering starter uses its rise phase (spec §14: recovering readouts follow rise_phase) with
+## INSPECT_RECOVERING_MEAN as the meaning line ("weaker than usual", game-copy §6). `development` keeps its own
+## WEAKENED line.
 
+## The view's focus preset per kind (Bus.camera_focus_requested). `development` has its own: ux §10's slow
+## orbit at 1.2x the home distance (T2), so the view can tell it from a plain "go home".
 const CAMERA_TARGETS: Dictionary = {
 	&"bubbles": &"bubbles", &"consistency": &"top", &"height": &"height", &"surface": &"surface",
-	&"development": &"home",
+	&"development": &"development",
 }
+## game-copy §6 and spec §14: the meaning line of every recovering readout but `development`.
+const RECOVERING_MEAN: String = "INSPECT_RECOVERING_MEAN"
 const RISING_RATE: float = 0.02
 ## spec v1.1 §14: at or above this rise a dormant starter is "still risen" and reads by its rise phase.
 const DORMANT_RISEN_MIN: float = 1.1
@@ -103,6 +109,11 @@ static func keys(kind: StringName, s: StarterState, d: DerivedState) -> PackedSt
 				obs_key = "INSPECT_SURFACE_AT_PEAK_%s_OBS" % String(main).to_upper()
 	if risen_dormant:
 		mean_key = "INSPECT_ANY_DORMANT_RISEN_MEAN"
+	elif d.state == &"recovering":
+		# Spec §14: the observation follows the rise phase, with a "weaker than usual" note, so a recovering
+		# starter at its peak never reads as "strong and ready". The surface's watch-stage warning still wins
+		# (read()).
+		mean_key = RECOVERING_MEAN
 	return [obs_key, mean_key]
 
 
