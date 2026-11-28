@@ -538,10 +538,13 @@ func apply(action: GameAction) -> ActionResult:
 		var ctx: EventContext = _context(before, derived_before, action)
 		ctx.prev_env = env_before
 		result.events = EventRules.process(ctx, rules)
-	# A fridge move that fires off_to_nap keeps its plain move line (QA's AC-06.1 and AC-06.5: one
-	# JOURNAL_LOG_MOVE_<PLACE> line per move), and the nap writes its own event line after it. game-copy §11's
-	# "told by the event's own journal entry" (one line, not two) waits on narrative and QA (Phase 4 open item).
-	var to_journal: Array[SimEvent] = result.events
+	# A fridge move that fires off_to_nap is told by the event's own journal entry, with no separate move line
+	# (game-copy §11, the director's ruling; QA's AC-06.1 and AC-06.5).
+	if main_entry != null and main_entry.kind == &"environment":
+		for e: SimEvent in result.events:
+			if e.id == &"off_to_nap":
+				main_entry = null
+				break
 	# 7. journal
 	var merged: JournalEntry = null
 	if main_entry != null and main_entry.kind == &"environment":
@@ -556,7 +559,7 @@ func apply(action: GameAction) -> ActionResult:
 		entries.append(_day_one_entry())
 	for entry: JournalEntry in entries:
 		_append_journal(entry)
-	var event_entries: Array[JournalEntry] = _record_events(to_journal)
+	var event_entries: Array[JournalEntry] = _record_events(result.events)
 	_collect_releases()
 	# 8. save
 	_save()
