@@ -31,6 +31,7 @@ const TUCK_BACK_S: float = 0.24
 const TUCK_REDUCED_S: float = 0.12
 ## ux §14.4: bar buttons the current tour beat doesn't use are dimmed to 40% and inert.
 const TOUR_DIM: float = 0.4
+const VARIANT_S: float = 0.28
 
 @onready var top_plate: PanelContainer = $TopPlate
 @onready var name_label: FitLabel = $TopPlate/Rows/NameRow/Name
@@ -49,6 +50,7 @@ var _insets: SafeInsets = SafeInsets.new()
 var _tuck: float = 0.0
 var _tuck_tween: Tween = null
 var _name_row: HBoxContainer = null
+var _variant_tween: Tween = null
 
 
 func _ready() -> void:
@@ -144,6 +146,15 @@ func set_snapshot(snap: StarterSnapshot) -> void:
 func set_variant(v: StringName) -> void:
 	if not VARIANTS.has(v):
 		return
+	if v != variant and is_node_ready() and not UiMotion.reduce:
+		# ux §4: a variant change eases in over 280 ms, cubic out (reduce motion: instant). The rows cross-fade;
+		# the plate takes its new height at once and layout_changed re-sends the jar region.
+		var rows: Control = top_plate.get_node(^"Rows") as Control
+		rows.modulate.a = 0.0
+		var tw: Tween = create_tween()
+		tw.tween_property(rows, "modulate:a", 1.0, VARIANT_S * UiMotion.time_scale) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_variant_tween = tw
 	variant = v
 	name_label.visible = v != &"unnamed"
 	status_row.visible = v != &"empty"
@@ -179,7 +190,8 @@ func is_tucked() -> bool:
 
 ## The tuck animation is running (AC-23.2).
 func is_animating() -> bool:
-	return _tuck_tween != null and _tuck_tween.is_running()
+	return (_tuck_tween != null and _tuck_tween.is_running()) \
+		or (_variant_tween != null and _variant_tween.is_running())
 
 
 func _set_tuck(v: float) -> void:

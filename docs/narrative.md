@@ -252,7 +252,7 @@ Notes: "Barm" is the old word for the yeasty foam on fermenting beer. "Mother" i
 | `EVENT_OFF_TO_NAP_ENERGETIC` | Into the fridge. It seems mildly offended. | 60 |
 | `EVENT_OFF_TO_NAP_SENSITIVE` | Into the fridge. It takes the cold a bit personally. | 60 |
 | `EVENT_OFF_TO_NAP_RESILIENT` | Into the fridge. It takes this in stride. | 60 |
-| `REACT_FRIDGE_OUT_PATIENT` | Out of the cold. It'll wake when it's ready. A feed helps. | 60 |
+| `REACT_FRIDGE_OUT_PATIENT` | Out of the cold. It takes its time. A feed or two wakes it. | 60 |
 | `REACT_FRIDGE_OUT_ENERGETIC` | Out of the cold. A feed or two and it'll be itself again. | 60 |
 | `REACT_FRIDGE_OUT_SENSITIVE` | Out of the cold. Be gentle. A feed or two will wake it. | 60 |
 | `REACT_FRIDGE_OUT_RESILIENT` | Out of the cold, unbothered. A feed or two will wake it. | 60 |
