@@ -1,6 +1,6 @@
 # Art direction
 
-Owner: art-director. Status: Phase 4. Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), and what may change on the iPhone 13 Pro (§21).
+Owner: art-director. Status: Phase 4. Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
 
 Source of truth for the jar: `art/blender/scripts/build_jar.py`. Change a parameter, re-run, and the .blend, GLB and previews all follow. Never hand-edit `jar_v0.blend` or the GLB.
 
@@ -1213,3 +1213,72 @@ The budgets in §13 and architecture §11 were written for this device class: a 
 | Battery and heat | The jar always breathes, so the app never stops drawing | The main cost of a calm app | 10 minutes idle on the home screen at 30 fps: battery drop and whether the phone warms. If it's high, the idle cap could go to 24 |
 | Color and EDR | SDR, AgX on Mobile | The XDR screen shows SDR content as on the Mac | Keep SDR. Re-capture the §7 pose at `at_peak`, day and night, on the phone, and re-measure the §3 rows and N1 to N7. That's the first look check on real hardware |
 | Memory | Scene textures under 4 MB | 6 GB: no pressure | Nothing |
+
+## 22. Acceptance numbers: idle motion and visible change (AC-02.1, AC-02.3)
+
+### 22.1 AC-02.1: alive but calm
+
+**What moves at idle.** Only the cap breathes (`cap_offset` in `starter_common.gdshaderinc`): `motion_k * activity * 0.6 mm * sin(0.9 t + 1.7)`, with the dome's 1 - r² profile. It is off under hooch (`* (1 - hooch_flat)`, so from `hooch_depth` 0.15 on). The side bubbles don't move. The top pops (`bubble_pops.gd`) are 0.6 to 2.2 mm rings that last 0.25 s, about 0.06 on screen at a time at `active`. Each adds under 0.01% to the metric, so they are left out of it.
+
+**Measured** with `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/measure_idle_motion.py` (2026-11-28). §7 pose without depth of field, as the scrubber's pose capture. Frame B is frame A with the cap moved by breath(2 s) - breath(0). Render size 360 x 640; the metric is a band over an area, so it hardly changes with resolution.
+
+| State (§6 activity) | Cap moves in 2 s | Mean abs difference, starter region | Region pixels changed by more than 2/255 |
+|---|---|---|---|
+| `freshly_fed` (0.15) | 0.12 mm | 0.028% | 0.15% |
+| `collapsing` (0.3) | 0.24 mm | 0.041% | 0.15% |
+| `at_peak` (0.5) | 0.40 mm | 0.081% | 1.8% |
+| `active` (0.8) | 0.64 mm | 0.092% | 2.1% |
+| `at_peak` at activity 1.0 (the most it can move) | 0.81 mm | 0.145% | 4.1% |
+
+The proposed 0.3% is above what the breathing can ever give, and 5% would let a visible jump through. The bounds below come from the table.
+
+**The test.**
+- Capture: the scrubber's §7 pose (720 x 1280, yaw 0), motion on, the bubble pops hidden. Two frames at `time_override` 0.0 and 2.0 s. Those two times sit at 86% of the largest 2 s change. Real time can land where both frames show the same height, so don't use it.
+- Starter region: the screen rectangle around the paste. Project a ring of points at radius 0.038 m at the starter floor (y 0.008) and at the cap top (`JarGeometry.surface_top_m()` + 1 mm), and take their bounding box. That's the paste seen through the glass.
+- Metric: the mean of |A - B| over the region's R, G and B, as a percent of full scale.
+
+| Fixture | Bound |
+|---|---|
+| **Alive**: `activity` 0.3 or more and `hooch_depth` under 0.15 | Mean 0.02% or more (half the lowest alive state above) |
+| **Calm**: every non-moldy fixture | Mean 0.40% or less. About 3x the most the breathing can give, so jitter, flicker or a snapping animation fails it |
+| **Still**: `hooch_depth` 0.15 or more, or `activity` under 0.05 (`dormant`, `unhealthy`, and `hungry` with hooch) | Mean 0.005% or less: no breathing, as §7 asks of `dormant` |
+| `freshly_fed` and other fixtures between 0.05 and 0.3 activity | Calm only |
+
+**How it feels** is MAN-D3, on the iPhone. If the jar reads static there, the next step is §16.4's per-bubble breathing on the side, which the shader doesn't do yet. It would raise the alive numbers and would need the bounds re-measured.
+
+### 22.2 AC-02.3: the smallest visible change per field
+
+The smallest change a player can see at the home pose, judged at the §7 pose capture (720 x 1280, 3.7 px per mm at the jar). Geometry needs about 1 to 1.5 mm of movement: 4 to 5 px at the capture, twice that on a 3x phone. Surface and color changes need a clear change in the region they cover. Two fixtures "differ visibly" when at least one field differs by at least its value here.
+
+| Field | Visible delta | Why |
+|---|---|---|
+| `rise` | 0.05 | 1.5 mm of surface height at the 30 mm fed level, against the band |
+| `level_m` | 0.0015 m | The same 1.5 mm |
+| `dome` | 0.15 | 1.5 mm at the cap center |
+| `lumps` | 0.3 | Bumps of about 0.2 mm or more on the cap |
+| `bubble_density` | 0.12 | About 2 to 3 points of pocket share (row R8) |
+| `bubble_size` | 0.15 | Pockets about 13% wider |
+| `peak_line` | 0.1, only when `streak_amount` is 0.15 or more | The residue ring moves 3 mm |
+| `streak_amount` | 0.15 | Residue coverage on the glass |
+| `hooch_depth` | 0.1 | A 1 mm liquid band, and the cap flattening under it |
+| `surface_dryness` | 0.25 | Crust color and a matte cap |
+| `sheen` | 0.25 | Highlight size on the cap |
+| `dullness` | 0.3 | Grayer paste and darker hooch |
+| `mold` | Any value above 0 | Only `moldy` has it (latched 0.75). Colonies and fuzz always show |
+| `tint` | 0.03 on any channel (sRGB 0..1) | About 8 of 255. Any two of the four flours differ by 0.12 to 0.29 on their largest channel |
+| `fleck` | 0.2 | Bran flakes appear |
+| `crack` (Phase 4) | Any value above 0 | The 0.35 floor is visible by design (§20.2) |
+| `big_bubble` | 0.5 | One big pocket |
+| `activity` | Not a still tell | It changes motion only, which AC-02.1 tests |
+
+Check against the §6 targets. Each required pair clears its delta several times over:
+
+| Pair | Fields over the delta |
+|---|---|
+| `freshly_fed` / `at_peak` | `rise` 1.3, `dome` 0.7, `bubble_density` 0.55, `bubble_size` 0.7 |
+| `at_peak` / `collapsing` | `dome` 1.2, `streak_amount` 0.8, `rise` 0.4 |
+| `freshly_fed` / `hungry` | `hooch_depth` 0.35, `streak_amount` 0.5, `rise` 0.25, `bubble_size` 0.75 |
+| `hungry` / `unhealthy` | `dullness` 1.0, `surface_dryness` 0.75, `sheen` 0.6, `rise` 0.3 |
+| `moldy` / every other state | `mold` 0.75 against 0 |
+
+QA's test runs on the mapped fixtures, not on these targets, so it also catches a mapper that drifts.
