@@ -395,7 +395,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 
 **Epitaph pick (deterministic):** if a trait was revealed, use `MEMORIAL_EPITAPH_<TRAIT>`. Otherwise `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`.
 
-**`{days}` in `MEMORIAL_CAUSE_UNFED`** counts days since the last feed spent at `temp_c` ≥ 11 °C. Fridge days don't count toward mold (scientist). The in-game minimum is 6, so the plural is always correct.
+**`{days}` in `MEMORIAL_CAUSE_UNFED`** counts days since the last feed spent at `temp_c` ≥ 11 °C. Fridge days don't count toward mold (scientist). The in-game minimum is at least 4 (6 once fed), so the plural is always correct. A spare left unfed after "Start again" molds after 5 warm days at `warm_spot` and after 4 in a 30 °C `proofing_box` (sim-final, `tests/unit/sim/test_memorial_days.gd`).
 
 **Stat values** are numbers or short words (`{height}` such as "2.3×", a trait name). They use the 12-character value slot.
 
