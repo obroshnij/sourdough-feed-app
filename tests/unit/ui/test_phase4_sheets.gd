@@ -7,6 +7,9 @@ extends SliceUiCase
 ## A first launch named on the skip path: every P0 and P1 option is open, the starter is at its peak.
 func _boot_unlocked(device: String = "iphone_17e_390x844") -> void:
 	await boot_new(device)
+	await wait(0.3)
+	# The tour itself is tested in test_onboarding.gd; here it ends at once.
+	ui.onboarding.finish()
 	ui.flow_sheet.close()
 	var r: ActionResult = session.apply(AdoptStarterAction.new("Bramble", &"skip"))
 	check(r.ok, "adopted on the skip path")
@@ -98,6 +101,29 @@ func test_feed_sheet_full_at_largest_text() -> void:
 	check_eq(sheet.height_kind, Sheet.Height.FULL, "the feed sheet opens full height at Largest (D-062)")
 	check((sheet.content.get_node(^"Water") as BoxContainer).vertical, "at 150% every label goes above its row")
 	ui.set_text_scale(1.0)
+
+
+## AC-23.2: a sheet's slide and the card's fade report busy to the idle frame cap, then stop.
+func test_ui_tweens_report_busy_to_the_frame_cap() -> void:
+	UiMotion.reduce = false
+	await _boot_unlocked()
+	await wait(0.6)
+	bus_heard.clear()
+	ui.open_sheet(&"environment")
+	await H.settle(tree, 2)
+	check(ui.is_animating(), "the sheet's open animation counts as busy")
+	check(heard(&"interaction_started").size() >= 1, "Bus.interaction_started while it runs")
+	await wait(0.6)
+	check(not ui.is_animating(), "settled")
+	check(heard(&"interaction_ended").size() >= 1, "Bus.interaction_ended once it stops")
+	session._on_interaction_ended()
+	ui.sheets.close_current()
+	await H.settle(tree, 2)
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "the cap stays at 60 while the close animation runs")
+	await wait(0.6)
+	ui.card.present(&"notice", "", "x", "", [], true)
+	await H.settle(tree, 2)
+	check(ui.card.is_animating() and ui.is_animating(), "a card's fade counts too")
 
 
 func test_five_places_and_the_warmth_dial() -> void:

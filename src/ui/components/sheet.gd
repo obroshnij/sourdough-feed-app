@@ -102,6 +102,12 @@ func is_open() -> bool:
 	return _open
 
 
+## An open, close, resize or drag-back animation is running (AC-23.2: the idle frame cap waits for it).
+func is_animating() -> bool:
+	return (_tween != null and _tween.is_running()) or (_resize_tween != null and _resize_tween.is_running()) \
+		or _drag_active
+
+
 func set_insets(insets: SafeInsets) -> void:
 	_insets = insets
 	if is_node_ready():

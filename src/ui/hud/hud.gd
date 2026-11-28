@@ -177,6 +177,11 @@ func is_tucked() -> bool:
 	return _tuck > 0.5
 
 
+## The tuck animation is running (AC-23.2).
+func is_animating() -> bool:
+	return _tuck_tween != null and _tuck_tween.is_running()
+
+
 func _set_tuck(v: float) -> void:
 	_tuck = v
 	top_plate.modulate.a = 1.0 - v
