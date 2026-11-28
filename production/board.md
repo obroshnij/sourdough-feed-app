@@ -104,6 +104,8 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | If the starter feels static on the iPhone (MAN-D3), slowly move the side bubbles (art §16.4), then re-measure AC-02.1 | art, T2 |
 | Compatibility-renderer look rows (PB2, PB5, WS5, FL2, FL5) for the Android phase (D-065) | T2, art |
 | The iOS "warning signs" notification plugin: download (asked first, with its size), wire, and check on the iPhone (D-057, MAN-D6) | T1 |
+| The consistency spoon's look (steel, 200 mm handle, 10° lean, the lid slid 120 mm aside) for art to review. The strand is the same for every state, because `VisualParams` has no consistency field (T1 could add one) | art, T2, T1 |
+| About 300 "Unicode parsing error" lines on stderr from `tests/save/` (QA's corrupt-save fixtures); harmless, but noise in the gate log | QA |
 
 ## Phase 4 follow-ups raised in Phase 3
 

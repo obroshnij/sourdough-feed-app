@@ -64,6 +64,17 @@ var _busy: bool = false
 var _busy_ping: float = 0.0
 var _smelling: bool = false
 var _sheets_open: int = 0
+## The Session this view follows (bind_session), or null for the dev scrubber and captures.
+var _session: GameSession = null
+## AC-23.3: hidden while an opaque full-screen sheet covers the jar (a zero-height jar region).
+var covered: bool = false
+## The consistency inspection's spoon (ux-design §10).
+var spoon: InspectSpoon
+## Seconds left of reduce motion's crossfade cut (OrbitCamera.cut), and its overlay.
+var cut_left: float = 0.0
+var _cut_s: float = 0.0
+var _cut_layer: CanvasLayer
+var _cut_rect: TextureRect
 
 
 func _ready() -> void:
@@ -78,7 +89,11 @@ func _ready() -> void:
 	apply_look(look)
 	set_reduce_effects(false)
 	rig.tapped.connect(_on_tapped)
+	rig.cut.connect(_on_cut)
 	_make_vfx()
+	spoon = InspectSpoon.new(jar)
+	spoon.floor_y = jar.floor_y
+	jar.add_child(spoon)
 	audio = JarAudio.new()
 	audio.name = "Audio"
 	add_child(audio)
@@ -101,15 +116,22 @@ func _ready() -> void:
 		if bus.has_signal(&"time_lapse_skip_requested"):
 			bus.connect(&"time_lapse_skip_requested", skip_time_lapse)
 	if follow_session:
-		var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
-		if session != null:
-			session.state_changed.connect(_on_state_changed)
-			session.session_ready.connect(_on_session_ready)
-			session.resumed.connect(_on_resumed)
-			if session.has_signal(&"demo_played"):
-				session.connect(&"demo_played", play_demo)
-			if session.is_booted():
-				_on_session_ready(null)
+		bind_session(get_node_or_null(^"/root/Session") as GameSession)
+
+
+## Follows a Session: the autoload in the game, a test harness's Session in tests. Every read of
+## the starter, settings and clock goes through it.
+func bind_session(session: GameSession) -> void:
+	if session == null or _session == session:
+		return
+	_session = session
+	session.state_changed.connect(_on_state_changed)
+	session.session_ready.connect(_on_session_ready)
+	session.resumed.connect(_on_resumed)
+	if session.has_signal(&"demo_played"):
+		session.connect(&"demo_played", play_demo)
+	if session.is_booted():
+		_on_session_ready(null)
 
 
 func _place_lights() -> void:
@@ -124,6 +146,8 @@ func apply_look(p_look: ViewLook) -> void:
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = load(SKY_SHADER) as Shader
 	world_env.environment = look.make_environment(_sky_mat)
+	if covered:
+		world_env.environment.background_mode = Environment.BG_CLEAR_COLOR
 	key_light.light_energy = look.key_energy
 	key_light.light_color = look.key_color
 	key_light.shadow_blur = look.shadow_blur
@@ -254,7 +278,7 @@ func _finish_move() -> void:
 		_has_pending_region = false
 		_on_jar_region_changed(_pending_region)
 	if _pending_focus != &"":
-		rig.focus(_pending_focus)
+		_focus(_pending_focus)
 		_pending_focus = &""
 	elif _pending_release:
 		rig.release_focus()
@@ -276,10 +300,11 @@ func _on_focus_requested(target: StringName) -> void:
 		_pending_focus = target
 		_pending_release = false
 	else:
-		rig.focus(target)
+		_focus(target)
 
 
 func _on_focus_released() -> void:
+	spoon.stop()
 	if _move_t >= 0.0:
 		_pending_focus = &""
 		_pending_release = true
@@ -287,11 +312,64 @@ func _on_focus_released() -> void:
 		rig.release_focus()
 
 
+## A camera preset, plus the consistency spoon at the jar mouth (&"top", ux-design §10). No spoon in
+## an empty jar or at mold: the readout there says to discard, and nothing goes into that jar.
+func _focus(target: StringName) -> void:
+	rig.focus(target)
+	if target != &"top":
+		spoon.stop()
+		return
+	if empty_jar or jar.visuals.mold > 0.0:
+		return
+	var v: VisualParams = jar.visuals
+	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+
+
+## Reduce motion's crossfade cut (ux-design §16): the last frame stays on top of the 3D (below the UI)
+## and fades out over fade_s while the camera is already at its new pose. No frame to grab headless.
+func _on_cut(fade_s: float) -> void:
+	_cut_s = maxf(fade_s, 0.001)
+	cut_left = _cut_s
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var img: Image = get_viewport().get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	if _cut_layer == null:
+		_cut_layer = CanvasLayer.new()
+		_cut_layer.name = "CutFade"
+		_cut_layer.layer = -1
+		_cut_rect = TextureRect.new()
+		_cut_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_cut_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_cut_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		_cut_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cut_layer.add_child(_cut_rect)
+		add_child(_cut_layer)
+	_cut_rect.texture = ImageTexture.create_from_image(img)
+	_cut_rect.modulate.a = 1.0
+	_cut_layer.visible = true
+
+
+func _step_cut(delta: float) -> void:
+	if cut_left <= 0.0:
+		return
+	cut_left = maxf(cut_left - delta, 0.0)
+	if _cut_rect != null:
+		_cut_rect.modulate.a = cut_left / _cut_s
+		if cut_left <= 0.0:
+			_cut_layer.visible = false
+			_cut_rect.texture = null
+
+
 func _process(delta: float) -> void:
 	_report_busy(delta)
 	if _move_t >= 0.0:
 		_step_move(delta)
-	audio.pops_muted = _sheets_open > 0 or feed.active() or _smelling or time_lapse != null
+	_update_pop_mute()
+	_step_cut(delta)
+	if spoon.active():
+		spoon.step(delta)
 	if time_lapse != null:
 		_play_time_lapse(delta)
 		return
@@ -303,6 +381,17 @@ func _process(delta: float) -> void:
 	if easer.is_settled() and not feed.active() and not was_active:
 		return
 	_show(easer.step(delta))
+
+
+## AC-22.8: pop sounds are ambient, so they stop while a sheet is open (or the jar is covered), during
+## the feed sequence, the smell moment and the time-lapse. Set at once by each of those changes, and
+## again every frame (the feed sequence ends on its own clock).
+func pops_should_mute() -> bool:
+	return _sheets_open > 0 or covered or feed.active() or _smelling or time_lapse != null
+
+
+func _update_pop_mute() -> void:
+	audio.pops_muted = pops_should_mute()
 
 
 func _show(p: VisualParams) -> void:
@@ -330,19 +419,20 @@ func _set_starter_for_camera(p: VisualParams) -> void:
 ## Reduce effects swaps the glass tier, reduce motion stops camera inertia. Read at session_ready
 ## (no signal fires at launch) and on every Bus.settings_changed.
 func _read_settings() -> void:
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
-	if session == null:
-		return
-	var settings: SettingsStore = session.get_settings()
-	if settings != null:
-		set_reduce_effects(settings.reduce_effects)
-		set_reduce_motion(settings.reduce_motion)
-		audio.apply_settings(settings.sound, settings.master_volume)
+	if _session != null and _session.get_settings() != null:
+		apply_settings(_session.get_settings())
+
+
+## The view's settings. Sound off mutes Master; haptics are Session's alone, so they never touch this.
+func apply_settings(settings: SettingsStore) -> void:
+	set_reduce_effects(settings.reduce_effects)
+	set_reduce_motion(settings.reduce_motion)
+	audio.apply_settings(settings.sound, settings.master_volume)
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
 	_read_settings()
-	var session: GameSession = get_node(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	var snap: StarterSnapshot = session.get_snapshot()
 	if snap != null:
 		set_place(snap.location, false)
@@ -366,6 +456,7 @@ func start_time_lapse(summary: CatchUpResult) -> bool:
 	if not TimeLapsePlayer.can_play(summary):
 		return false
 	time_lapse = TimeLapsePlayer.new(summary.keyframes, summary.time_lapse_duration_s(), reduce_motion)
+	_update_pop_mute()
 	rig.set_input_enabled(false)
 	_bus_emit(&"time_lapse_started")
 	_play_time_lapse(0.0)
@@ -381,7 +472,7 @@ func skip_time_lapse() -> void:
 
 func _play_time_lapse(delta: float) -> void:
 	time_lapse.advance(delta)
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	var offset: int = session.local_utc_offset_s() if session != null else 0
 	set_night(NightFade.at_unix(time_lapse.unix_now(), offset))
 	jar.apply_visuals(time_lapse.sample())
@@ -397,10 +488,10 @@ func _play_time_lapse(delta: float) -> void:
 
 func _poll_night(delta: float) -> void:
 	_night_poll -= delta
-	if _night_poll > 0.0 or not follow_session:
+	if _night_poll > 0.0 or _session == null:
 		return
 	_night_poll = 1.0
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	if session != null and session.is_booted():
 		var n: float = session.get_night_factor()
 		if absf(n - night) > 0.001:
@@ -409,7 +500,8 @@ func _poll_night(delta: float) -> void:
 
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
-			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0
+			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion)
 
 
 ## Bus.interaction_started while any view animation runs (re-sent every 0.5 s, so a gesture's end
@@ -439,6 +531,7 @@ func play_demo(result: CatchUpResult) -> void:
 	if result == null or result.keyframes.size() < 2:
 		return
 	time_lapse = TimeLapsePlayer.new(result.keyframes, result.time_lapse_duration_s(), reduce_motion)
+	_update_pop_mute()
 	_demo = true
 	_bus_emit(&"time_lapse_started")
 	_play_time_lapse(0.0)
@@ -466,16 +559,18 @@ func _on_feed_moment(step: StringName) -> void:
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
+	_update_pop_mute()
 	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
 func _on_smell_started() -> void:
 	_smelling = true
+	_update_pop_mute()
 	audio.on_smell(true)
 	_tween_lid(1.0)
 	rig.nudge(true)
-	var session: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	var session: GameSession = _session
 	if session == null or reduce_motion or session.get_starter() == null:
 		return
 	var smell: SmellReadout = SmellModel.read(session.get_starter(), session.get_environment())
@@ -484,6 +579,7 @@ func _on_smell_started() -> void:
 
 func _on_smell_finished() -> void:
 	_smelling = false
+	_update_pop_mute()
 	audio.on_smell(false)
 	wisps.stop()
 	rig.nudge(false)
@@ -559,6 +655,7 @@ func _on_lid_moved(k: float) -> void:
 
 func _on_sheet_opened(sheet_id: StringName) -> void:
 	_sheets_open += 1
+	_update_pop_mute()
 	audio.on_sheet(true)
 	rig.set_input_enabled(false)
 	rig.set_sheet_cover(SHEET_COVER.get(sheet_id, 0.5))
@@ -566,18 +663,37 @@ func _on_sheet_opened(sheet_id: StringName) -> void:
 
 func _on_sheet_closed(_sheet_id: StringName) -> void:
 	_sheets_open = maxi(_sheets_open - 1, 0)
+	_update_pop_mute()
 	audio.on_sheet(false)
 	rig.set_input_enabled(true)
 	rig.set_sheet_cover(0.0)
 
 
+## T3's seam for AC-23.3: a zero-height region means an opaque full-screen sheet covers the jar, so
+## the world hides (0 3D draw calls, PERF-09) until the next region with height. The hide and show
+## apply at once, even during a place move; the reframe itself waits for the move.
 func _on_jar_region_changed(region: Rect2) -> void:
+	set_covered(region.size.y < 1.0)
+	if covered:
+		return
 	if _move_t >= 0.0:
 		_pending_region = region
 		_has_pending_region = true
 		return
 	var screen_h_pt: float = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
 	rig.set_jar_region(region, screen_h_pt)
+
+
+## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
+## breathing, the room tone and the frame-cap report stay current for the moment it shows again.
+func set_covered(on: bool) -> void:
+	if on == covered:
+		return
+	covered = on
+	visible = not on
+	if world_env.environment != null:
+		world_env.environment.background_mode = Environment.BG_CLEAR_COLOR if on else Environment.BG_SKY
+	_update_pop_mute()
 
 
 ## A tap on the jar: starter or glass, by intersecting the tap ray with the two cylinders.
