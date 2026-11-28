@@ -937,7 +937,7 @@ Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 
 |---|---|---|---|---|
 | AC-23.1 | The app open | `interaction_ended`, then 3 s (`IDLE_AFTER_S`) with no input | `Engine.max_fps` is 30. On `interaction_started` it is 60 again at once (PERF-02). | auto, QA |
 | AC-23.2 | Any animation that isn't a camera move: a sheet opening, the feed sequence, the smell moment, the time-lapse, a card, the demo | While it runs | `Engine.max_fps` stays 60, and the 3 s idle timer restarts when it ends. **Fails today (QA, from the code):** only `OrbitCamera` emits `interaction_started` and `interaction_ended`, and `Session.start()` arms the idle timer at boot, so 3 s after launch every non-camera animation runs at 30 fps. | auto, T2 |
-| AC-23.3 | An opaque full-screen sheet (journal, settings) | Open, then closed | While open, low-processor mode is on or `World` is hidden, so 3D draw calls are 0 (PERF-09). Off again within 1 frame of closing. Never while the jar is visible, because the starter breathes (TBD-ARCH, T2). | auto, T2 |
+| AC-23.3 | An opaque full-screen sheet (journal, settings) | Open, then closed | `World` is hidden while it is open, so 3D draw calls are 0 (PERF-09), and shown again within 1 frame of closing. Low-processor mode stays off everywhere (D-065: the jar breathes continuously). | auto, T2 |
 | AC-23.4 | `project.godot` | PERF-10 | `keep_screen_on` = false, render scale 0.75, MSAA 2x, unless a decision row moves them. | auto, QA |
 | AC-23.5 | The iPhone 13 Pro | MAN-D7 | 10 minutes idle on the main screen: battery drop, Xcode's Energy Impact level and whether the phone gets warm are recorded, labeled "iPhone 13 Pro". | manual |
 
@@ -1006,16 +1006,16 @@ Updated as tests land. **planned** means the row waits for the named track's cod
 | AC-18 Empty jar | 7 | 6 | 1 | 2 + 2 |
 | AC-19 Events | 13 | 13 | 0 | 0 |
 | AC-20 Notification | 11 | 10 | 1 | 7 + 1 |
-| AC-21 Haptics | 6 | 5 | 1 | 2 + 1 |
+| AC-21 Haptics | 6 | 5 | 1 | 4 + 0 |
 | AC-22 Audio | 12 | 11 | 1 | 3 + 0 |
-| AC-23 Battery | 5 | 4 | 1 | 1 + 0 |
+| AC-23 Battery | 5 | 4 | 1 | 1 + 1 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 |
 | AC-26 Saves | 2 | 2 | 0 | 0 |
 | AC-27 Richer journal | 5 | 5 | 0 | 0 |
-| **Total** | **115** | **108** | **7** | **30 + 6** |
+| **Total** | **115** | **108** | **7** | **32 + 6** |
 
-**Covered now (QA, 2026-11-27, on `phase-4-polish` with T1's Phase 4 contracts, 87d6567).** Each passes under `tests/run.sh --strict`. "part" means the rest waits for the named track.
+**Covered now (QA, 2026-11-28, on `phase-4-polish` 3c11469 with T1's contracts, T2's view work and T4's events 73c650e).** Each passes under `tests/run.sh --strict`. "part" means the rest waits for the named track.
 
 | Row | Proved by | Status |
 |---|---|---|
@@ -1042,7 +1042,9 @@ Updated as tests land. **planned** means the row waits for the named track's cod
 | EC-25 | `int/ac18_empty_jar::test_ec_25_a_kill_around_discard_never_brings_the_mold_back` (cases a to d) | covered |
 | AC-20.1 to AC-20.5, AC-20.7, AC-20.8 | `int/ac20_notifier` (7 tests; the quiet-hours shift runs at UTC, the no-shift branch at UTC-10) | covered |
 | AC-20.6 | `int/ac20_notifier::test_ac_20_6_*` (fridge, already unhealthy, moldy, empty jar, no name yet) | part: the debug time-scale case is OD-40 |
-| AC-21.1 | `int/ac21_haptics::test_ac_21_1_only_the_hook_calls_vibrate_handheld` | part: `orbit_camera.gd` is a named exception until T2 moves it (D-063); the test fails once it's gone so the exception is removed |
+| AC-21.1 | `int/ac21_haptics::test_ac_21_1_only_the_hook_calls_vibrate_handheld` (no exceptions since T2's e41f4a5) | covered |
+| AC-21.5 | `int/ac21_haptics::test_ac_21_5_every_haptic_moment_also_makes_a_sound` (the poke's sound is `starter_poke` from `Bus.starter_tapped`) | covered |
+| AC-23.2 | T2's `World.is_busy()` reports every view animation (time-lapse, place move, feed, smell, camera, easing) through `Bus.interaction_started` every 0.5 s (630823d, D-065) | part: UI sheet and card tweens (T3) don't report yet, so they still drop to 30 fps after 3 s idle |
 | AC-21.2, AC-21.4 | `int/ac21_haptics::test_ac_21_2_*`, `::test_ac_21_4_*` | covered |
 | AC-22.1 to AC-22.3 | `lint audio` in `run.sh` (OD-38) | covered |
 | AC-23.1 | `int/ac23_idle_cap::test_ac_23_1_idle_cap_after_three_seconds_and_back_at_once` | covered |
@@ -1376,15 +1378,15 @@ Start from your named starter. Feed it, open F3, and use "+3 d" three times (onc
 
 ### iPhone play session (Phase 4, D-058)
 
-The user's iPhone 13 Pro (390 × 844 pt, iOS 27.2.1). Every number here is a real device number: label it "iPhone 13 Pro" with the build's commit, and it replaces a Mac estimate where one exists (D-058). For any fail, note what you saw and the time, and send it to the director.
+The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iOS 26.6, Metal 4.0, Forward Mobile, 0 script errors). Every number here is a real device number: label it "iPhone 13 Pro" with the build's commit, and it replaces a Mac estimate where one exists (D-058). For any fail, note what you saw and the time, and send it to the director.
 
-**Not reachable on the phone yet:** the dev overlay opens with F3, and a phone has no F3 key. QA asked T1 for a touch way to open it in debug builds. Until it lands, skip the items marked **F3**.
+**The dev overlay on the phone:** a phone has no F3 key, so in debug builds a **three-finger hold of 1 s** anywhere shows and hides it (T1, D-063). Items marked **F3** use it. Its frame line shows the frame time's p50 and p95 over 10 s, the FPS cap and the renderer.
 
 #### MAN-D0 Run steps
 
 1. One-time setup, which only you can do, is in the board's "Waiting on the user": sign in to Xcode, turn on Developer Mode, and trust the developer after the first install.
-2. Build and install with t1-toolchain's device script (its name and flags will be in `tools/build/README.md`). Keep the phone unlocked and nearby.
-3. To read the game's log: in Xcode, Window, then Devices and Simulators, select the phone, then Open Console. Or use the script's own log output.
+2. Build and install: `tools/build/export_ios_device.sh --run` (details in `tools/build/README.md`). Keep the phone unlocked and nearby. After the first install, trust the developer, then `--launch-only`. Free-team builds expire after 7 days: run `--run` again.
+3. To read the game's log: the script's `--run` summary prints the renderer line, error counts and launch timings, labeled "iPhone 13 Pro (device)". Debug builds also print one `[timing]` line per catch-up and per notification forecast, with steps and milliseconds. Or, in Xcode: Window, then Devices and Simulators, select the phone, then Open Console.
 4. For a true first launch, delete the app from the home screen (this deletes its save), then install again.
 
 #### MAN-D1 Install, first launch and the renderer line
@@ -1446,12 +1448,12 @@ Label each "iPhone 13 Pro" with the commit.
 | What | How | Target | Result |
 |---|---|---|---|
 | Launch to the first jar frame | Stopwatch from tapping the icon to the jar. 3 cold launches (swipe the app away in between), take the middle one | ≤ 2 s (PERF-05, AC-09.7) | |
-| Frame rate while turning the jar | Xcode's FPS gauge (Debug navigator), or the F3 frame line once T1 adds it. 60 s of turning | a steady 60 (PERF-01) | |
+| Frame rate while turning the jar | The **F3** frame line (p50 and p95 over 10 s), or Xcode's FPS gauge. 60 s of turning | a steady 60 (PERF-01) | |
 | CPU and GPU time per frame while turning | Xcode's GPU report | CPU ≤ 8 ms, GPU ≤ 10 ms (PERF-01) | |
 | Frame rate with no touch | After 3 s idle on the main screen | 30 (AC-23.1) | |
-| Frame rate during the feed with no touch | Same gauge | 60 (AC-23.2) | |
-| 14-day catch-up | The catch-up log line (asked of T1) after an **F3** jump | recorded (Mac estimate budget 250 ms) | |
-| The notification forecast on background | Its log line (asked of T1) | recorded (AC-20.9) | |
+| Frame rate during the feed with no touch | The **F3** frame line's cap | 60 while the view animates (AC-23.2: T2's busy report) | |
+| 14-day catch-up | The `[timing]` catch-up line in the log after an **F3** jump of +3 d, repeated to 14 d away | recorded (Mac estimate budget 250 ms) | |
+| The notification forecast on background | The `[timing]` forecast line in the log, with notifications on | recorded (AC-20.9) | |
 | Memory | Xcode's memory gauge, highest value in a session | recorded | |
 | Battery, 10 min idle on the main screen | Battery % before and after, Xcode's Energy Impact, warm or not | recorded (PERF-08, AC-23.5) | |
 | Heat after 15 min of play | Is the phone warm to the touch? | not hot | |
@@ -1666,3 +1668,4 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-40 | **A debug time-scale run schedules the warning notification from the scaled clock** (AC-20.6). `Session._update_notification()` checks the opt-in and the name, not `is_time_traveling()`, so after F3 at 600x the plan's fire time is far off the wall clock. On the iPhone that would put a real notification at a wrong time. MAN-D6 also needs a way to see one real notification without waiting 4 days. | T1 | Skip the plan while time traveling, and add a debug-only "notify in 1 minute" control to the F3 overlay for MAN-D6. QA adds the case to `int/ac20_notifier` with the fix. |
 | OD-41 | **PERF-03 headroom is down to about 3 ms.** With T1's Phase 4 contracts the fastest of 7 rose from 230.8 to 246.8 ms (load average about 5 both times, Mac estimate), and T4's 8 new rules are still to come. | tech-architect, T1, T4 | Measure with T4's rules before deciding. Options: a cheaper rule path in catch-up (D-061 already skips foreground-only rules), or move the budget for the synchronous path only, since the app runs long catch-ups on a worker thread (D-050). Not QA's to tune. |
 | OD-42 | ux §15's three haptic levels (light, medium, firm) and the feed beats' sequences aren't in T1's per-moment `Haptics.PATTERNS` (tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke). | ux-designer, T1, T3 | Agree which `Bus.feedback` moment each beat of the feed and smell sequences emits, so AC-21.3 can be tested. |
+| OD-43 | **The fresh-clone import crash (signal 11, twice on 2026-11-27).** Both macOS reports show the same null read (0x10) on a worker thread at the very start of the import, while the first threaded batch runs: `en.csv`, the two fonts and the two Ogg room tones (T2's new `.import` files joined that batch). Phase 3's double free hit the same batch. QA could not reproduce it: 0 crashes in 82 fresh imports on scratch copies (my branch, the director's own crashed clone, 6 or 10 at once, and under 8 busy CPU loops). | T1 (project.godot), director | Set `editor/import/use_multiple_threads=false` in project.godot. QA checked the setting exists in 4.7.2 and is honored (the batch then imports one file at a time). Cost: a full fresh import takes 2.6 to 2.8 s instead of 2.4 to 2.5 s (Mac estimate, two runs each). It affects only importing. Keep R-0's single retry as the backstop. |

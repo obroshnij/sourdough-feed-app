@@ -1,15 +1,14 @@
 extends SliceCase
 ## Phase 4, AC-21.1, AC-21.2 and AC-21.4: every haptic goes through T1's hook (D-059).
-## - AC-21.1 lint: Input.vibrate_handheld appears only in DeviceHapticsBackend. One known exception remains
-##   until T2 moves it to Bus.feedback(&"tick") (D-063, board): the pinch-limit tick in orbit_camera.gd. The
-##   test fails on any other caller, and fails once T2's change lands so the exception gets removed here.
+## - AC-21.1 lint: Input.vibrate_handheld appears only in DeviceHapticsBackend. T2 moved the pinch-limit tick
+##   to Bus.feedback(&"tick") (e41f4a5), so there are no exceptions left.
+## - AC-21.5: every haptic moment also makes a sound (ux §15, audio-direction §3).
 ## - AC-21.2: with haptics off, no Bus.feedback moment reaches the backend; with them on, each does.
 ## - AC-21.4: one pure table of short, soft pulses.
 
 const HOOK: String = "res://src/core/device_haptics_backend.gd"
-const KNOWN: Dictionary[String, String] = {
-	"res://src/view/orbit_camera.gd": "T2 moves the pinch-limit tick to Bus.feedback(&\"tick\") (D-063)",
-}
+## Files allowed to call vibrate_handheld besides the hook, with the reason. Empty since T2's e41f4a5.
+const KNOWN: Dictionary[String, String] = {}
 
 
 func test_ac_21_1_only_the_hook_calls_vibrate_handheld() -> void:
@@ -70,3 +69,18 @@ func test_ac_21_4_one_table_of_short_soft_pulses() -> void:
 		check_between(p.y, 0.05, 1.0, "%s amplitude in (0, 1]" % m)
 	for m: StringName in Haptics.SOUND_ONLY:
 		check(not Haptics.PATTERNS.has(m), "%s is sound only" % m)
+
+
+func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
+	if not require(&"p4_contracts"):
+		return
+	var silent: PackedStringArray = PackedStringArray()
+	for m: StringName in Haptics.PATTERNS:
+		var file: String = JarAudio.FEEDBACK.get(m, "")
+		if m == &"poke":
+			# The poke's sound comes from Bus.starter_tapped(&"starter"), not the feedback id
+			# (audio-direction §3: starter_poke.wav, plus a bubble_pop for each pop it draws).
+			file = "starter_poke"
+		if file.is_empty() or not FileAccess.file_exists(JarAudio.DIR + file + ".wav"):
+			silent.append("%s (%s)" % [m, file])
+	check(silent.is_empty(), "haptic moments with no sound file: %s" % ", ".join(silent))
