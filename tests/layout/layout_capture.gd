@@ -82,7 +82,9 @@ func _ready() -> void:
 	var world: WorldView = main.get_node(^"World") as WorldView
 	ui.set_insets_override(SafeInsets.make(safe.x, safe.y))
 	ui.set_reduce_motion(_arg("reduce-motion", "1") == "1")
-	await _settle(1.5)
+	# T3's launch cover (2490310) lifts at session_ready plus a 0.5 s reveal, or at its 3 s cap. Wait past
+	# the cap so no branch measures or shoots it.
+	await _settle(3.5)
 	var out: String = _arg("out", "build/qa/layout")
 	DirAccess.make_dir_recursive_absolute(out)
 	print("LAYOUT_ENV device=%s pt=%dx%d px_per_pt=%.0f window_px=%s screen_scale=%.2f renderer=%s godot=%s (Mac estimate)" % [
@@ -325,9 +327,10 @@ func _check_button_text(tag: String, b: Button) -> void:
 
 
 ## ux §8.1 and §13 (9307b38): a row of choice tiles or place cards that can't fit a word changes layout
-## as a whole. Tiles or cards in a row have equal width (within a point of rounding). Every row of a
-## ChoiceTile group holds the same number (never 2 + 1), and stacked tiles (one a row) are at least
-## STACKED_MIN pt tall. The place grid may end on a short row (ux §13: 2 across with 3 or 5 places).
+## as a whole. Every tile or card in a group has the same width (within a point of rounding), so a short
+## last row keeps the column width and is never stretched (ux §13). Every row of a ChoiceTile group holds
+## the same number (never 2 + 1), and stacked tiles (one a row) are at least STACKED_MIN pt tall. The
+## place grid may end on a short row (ux §13: 3 cards 2 across, 5 cards 3 across).
 func _check_tile_rows(tag: String, scope: Node) -> void:
 	var groups: Dictionary[Node, Array] = {}
 	for c: Control in _visible_controls(scope):
@@ -351,14 +354,15 @@ func _check_tile_rows(tag: String, scope: Node) -> void:
 			if not rows.has(y):
 				rows[y] = []
 			rows[y].append(t)
+		var w0: float = (tiles[0] as Control).size.x
+		for t: Control in tiles:
+			if absf(t.size.x - w0) > ROW_WIDTH_TOL:
+				_fail(tag, "tiles of %s differ in width (%.1f and %.1f pt): a short row is stretched or a row is uneven" % [
+					_name(parent), w0, t.size.x])
+				break
 		var counts: PackedInt32Array = PackedInt32Array()
 		for y: int in rows:
 			counts.append(rows[y].size())
-			var w0: float = (rows[y][0] as Control).size.x
-			for t: Control in rows[y]:
-				if absf(t.size.x - w0) > ROW_WIDTH_TOL:
-					_fail(tag, "tiles in a row of %s differ in width (%.1f and %.1f pt)" % [_name(parent), w0, t.size.x])
-					break
 			if not (rows[y][0] is ChoiceTile):
 				continue
 			if rows[y].size() == 1 and (rows[y][0] as Control).size.y < STACKED_MIN - EPS:
