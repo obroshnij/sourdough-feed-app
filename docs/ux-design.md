@@ -378,7 +378,18 @@ So on the 390 × 844 target, every case fits above the fold at 100%. On the SE, 
 | Large 125% | Fit sheet, same cap | Tiles grow (schedule 93, flour 64). The Water row stays inline ("Water" is 44 pt at 20 pt; the old "Hydration" would have pushed it above). Everything unlocked fits at 568. Hooch or a note makes it scroll, up to about 63 pt in the worst case |
 | Largest 150% | **Full sheet** (screen − safe top − 12). The jar is hidden while it's open: at this size, reading comes first | Caption on its own header line. Every label goes above its row. Tiles: schedule 108, flour 74, water 48. Everything unlocked fits (697 of 785). The worst case scrolls about 53. On the SE, everything unlocked scrolls about 28 |
 
-Tile labels never ellipsize and never shrink below the type scale. Schedule titles stay inside the tile at 150% on the SE ("Tomorrow" is 84 pt at 24 pt, the tile's inner width is 90).
+Tile labels never ellipsize and never shrink below the type scale.
+
+**When a word can't fit its tile (Phase 5, T3's measurement, df5a16a).** My earlier "Tomorrow is 84 pt at 24 pt" was the 0.435 em average. T3 measured 111 pt in Figtree SemiBold, because m, w and T are wide letters. On the SE at 150%, a schedule tile is 108 wide and 92 inside, so the word doesn't fit. The rule, for every ChoiceTile row:
+
+| Rule | Spec |
+|---|---|
+| Test | Measured, not estimated. A row breaks when any tile's longest single word, at the current text size (from the `TextServer`), is wider than that tile's inner width at its equal share of the row |
+| Schedule (3 tiles) | It **stacks**: one full-width tile per line, in the same order, so it reads as a scale from soonest to latest. There's never a 2 + 1 split. A stacked tile is one line: the title left-aligned (wrapping only if it must), the ratio right-aligned, both vertically centered, at least 48 tall, 6 apart. Selected looks the same as before (accent fill, ✓ in the corner), and size still never changes on select |
+| Flour (4 tiles) | First 2 across (2 rows of 2), then 1 across if a word still doesn't fit |
+| Water, Hooch (inline rows) | First the label moves above (as before). If a word still doesn't fit, the tiles stack like Schedule |
+| Where it happens today (T3) | Schedule stacks at 125% on the SE and Android 360, and at 150% on every phone except the 17 Pro Max |
+| Cost (estimate) | A stacked schedule is about 3 × 48 + 12 = 156 pt, against 108 at 150% (+48) and 93 at 125% (+63). At 150% on the 17e the full sheet still fits (about 745 of 785). On the SE it scrolls a little more, with the overflow cue, while Mix and the result block stay pinned. T3's and QA's measured heights replace these |
 
 ### 8.2 Behavior
 
@@ -648,7 +659,7 @@ The scope follows game-designer:
 | Rule | Value |
 |---|---|
 | Order | Cool to warm, so the grid reads like a thermometer and teaches "warmer is faster" without a number: `fridge`, `window_sill`, `counter`, `warm_spot`, `proofing_box`. Locked places are not shown (progression §3), so the slice's 3 read Fridge, Counter, Warm spot |
-| Grid | 3 across at 100% and 125%, 2 across at 150%. The last row is left-aligned. Every card in a row shares the tallest height |
+| Grid | 3 across at 100% and 125%, 2 across at 150%. **Also 2 across whenever 3 can't hold a card's longest word** (measured, as in §8.1). Today that's only the SE at 125% (T3, df5a16a). The last row is left-aligned. Every card in a row shares the tallest height **and the same width** (the row's width minus gaps, divided by the column count): the longest word picks the column count, never a card's own width. The panel never exceeds the screen minus the gutters |
 | Card | OptionCard (§17): label `LOC_*`, sub `LOC_*_SUB`, temperature `PLACE_TEMP_C`. Text only, no illustration in the MVP |
 | Selected | 3 pt accent border + ✓ badge. Never color alone |
 | Apply | A tap applies at once, with no confirmation. The jar moves to its spot behind the sheet and the light shifts (art §19). The first fridge move fires `off_to_nap` after the sheet closes |
@@ -935,7 +946,7 @@ Every component is a themed Control. Default Godot styles never ship. Sizes are 
 | CoachMark | ≤ 280 wide, padding 16, radius 16 | ink plate, surface text 16, a 12 pt pointer (none when it sits above a sheet). Spotlight ring on the target: 3 pt surface color with a 1 pt ink outer stroke, so it holds 3:1 on light and dark scenes. "Skip tour" TextButton inside, bottom-right, 44 tall, surface label (13.85:1 on ink) | entering, shown, shaking (a dimmed control was tapped), exiting |
 | SkipPill (time-lapse, feed, B6 demo) | 48 tall | surface plate at 88%, ink 16 | shown |
 | **Phase 4** | | | |
-| ChoiceTile (feed sheet) | Equal widths in a row, 6 apart. Min 44 tall, padding 8. All tiles in a row share the tallest height | Rest: surface_alt fill, 1.5 pt outline, ink title 16 semibold (centered, wraps at words, ≤ 2 lines, 3 at 150%), optional sub line 16 ink_muted. Selected: accent fill, on_accent title and sub (5.81:1), a 14 pt on_accent ✓ in the top-right corner, inset 5. **Size never changes on select** | rest, pressed (0.96×), selected, new (10 pt dot top-left until first selected), disabled |
+| ChoiceTile (feed sheet) | Equal widths in a row, 6 apart. Min 44 tall, padding 8. All tiles in a row share the tallest height | Rest: surface_alt fill, 1.5 pt outline, ink title 16 semibold (centered, wraps at words, ≤ 2 lines, 3 at 150%), optional sub line 16 ink_muted. Selected: accent fill, on_accent title and sub (5.81:1), a 14 pt on_accent ✓ in the top-right corner, inset 5. **Size never changes on select.** When a word can't fit, the row goes 2 across or stacks into one-line full-width tiles (§8.1) | rest, pressed (0.96×), selected, new (10 pt dot top-left until first selected), disabled |
 | InlinePickerRow | Label column (the widest inline label in the sheet), 12 pt gap, tiles | label 16 semibold ink, vertically centered. Falls back to label-above when the tiles don't fit, and always at 150% | n/a |
 | StarterCard (journal) | Full width, padding 16 | surface_alt, radius 20. Name (Fraunces 30), since line, trait row (44, ›), Rename (SecondaryButton) | normal, trait revealed, renamed (name crossfade + pulse) |
 | Plate (HUD) | Normal, unnamed and empty variants (§4) | as Plate above | shown, tucked (a sheet is open, §3) |
