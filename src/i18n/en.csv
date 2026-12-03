@@ -23,6 +23,13 @@ ACTION_JOURNAL,Journal
 ACTION_JOURNAL_A11Y,Open the journal
 ACTION_SMELL,Smell
 ACTION_SMELL_A11Y,Smell the starter
+ALERT_OFFER_BODY_AWAY,"Next time you’re away a while, the game can send one alert if {name} shows warning signs. Never at night."
+ALERT_OFFER_BODY_WARNING,Warning signs can start while you’re away. Want one alert if that happens to {name}? Never at night.
+ALERT_OFFER_NO,Not now
+ALERT_OFFER_OFF,"No alert, then. It’s in Settings if you change your mind."
+ALERT_OFFER_ON,Alert on. You can change it any time in Settings.
+ALERT_OFFER_TITLE,Want an alert?
+ALERT_OFFER_YES,Turn on alert
 AWAY_CAPPED,"After two weeks, it held still until now."
 AWAY_FELL,It fell back after its peak.
 AWAY_FRIDGE,It rested in the fridge. Barely a bubble.
@@ -571,7 +578,7 @@ SMELL_ACETONE_NOTE,nail polish remover
 SMELL_ACETONE_TITLE,Nail polish remover
 SMELL_ALCOHOL_1,"Boozy, like stale beer."
 SMELL_ALCOHOL_2,"A whiff of alcohol, like cheap wine."
-SMELL_ALCOHOL_3,"Beery and sharp, like the morning after a party."
+SMELL_ALCOHOL_3,Sharp and boozy. Hard to miss.
 SMELL_ALCOHOL_MEANING,Hungry. Alcohol builds up when food runs low. Normal. Feed it.
 SMELL_ALCOHOL_NOTE,beer
 SMELL_ALCOHOL_TITLE,Boozy

@@ -15,7 +15,7 @@ python3 -I tools/i18n/build_catalog.py . --check   # check, then exit 1 if en.cs
 python3 -I tools/i18n/check_store.py .             # the store listing draft; exit 0 means clean
 ```
 
-Last run, 2026-12-03 (Phase 5 copy: erase, privacy, credits, notification states, OD-46 stage lines): `wrote src/i18n/en.csv: 729 strings, 44954 bytes, sha256 75862ad3805828b4`, then `--check` printed `OK, up to date.` with the same hash. `check_store.py` printed `OK` (name 27/30, subtitle 29/30, promotional text 129/170, keywords 96/100, description 1669/4000). It was also run on a deliberately broken copy, and it caught all 7 planted problems (length, em dash, keyword repeat, exclamation mark, 3 banned words).
+Last run, 2026-12-03 (Phase 5 copy: erase, privacy, credits, notification states and the one-time alert offer, OD-46 stage lines, D-075): `wrote src/i18n/en.csv: 736 strings, 45423 bytes, sha256 6e7430eaa56b904c`, then `--check` printed `OK, up to date.` with the same hash. `check_store.py` printed `OK` (name 27/30, subtitle 29/30, promotional text 129/170, keywords 96/100, description 1664/4000). It was also run on a deliberately broken copy, and it caught all 7 planted problems (length, em dash, keyword repeat, exclamation mark, 3 banned words).
 
 `{version}` (worst case 16, "10.12.100 (1234)") joined the placeholder table in Phase 5 for `CREDITS_VERSION`.
 

@@ -6,7 +6,7 @@ Rules for this page:
 - Everything here must be true of the build that ships. A line marked *(if shipped)* is true only once that feature is in the build.
 - Same voice as the game ([`narrative.md`](narrative.md) §4): plain, warm, calm. No em dashes, no exclamation marks, no ALL CAPS. The game's banned words apply ("safe", "healthy" and the rest of narrative §4.4).
 - **The game is not baking, food-safety or medical advice**, and this page never says it teaches safe fermentation or promises an outcome.
-- Lines marked **(sci)** wait for `sourdough-scientist`'s check. `python3 -I tools/i18n/check_store.py .` checks the limits, the keywords and the word lists.
+- `sourdough-scientist` checked every science line on 2026-12-03 ("sci ok" in §2). Two fixes were applied (D-075). `python3 -I tools/i18n/check_store.py .` checks the limits, the keywords and the word lists.
 
 ## 1. Fields
 
@@ -28,7 +28,7 @@ Short, and only what the game does. It has a 4,000-character limit.
 ```text
 Sourdough is a calm game about keeping a sourdough starter in a glass jar.
 
-A starter is flour and water, alive with wild yeast and bacteria. Yours rises after every feed, peaks, then slowly falls back, all on the real clock. Look in whenever it suits you.
+A starter is flour and water, alive with wild yeast and bacteria. Yours rises after a feed, peaks, then slowly falls back, all on the real clock. Look in whenever it suits you.
 
 What you do
 • Turn the jar and look closer. The bubbles, the height and the surface all tell you something.
@@ -39,7 +39,7 @@ What you do
 
 Gentle by design
 • A day away makes it hungry, not ruined. A feed or two brings it back.
-• The only way to lose it is mold. In the game, that takes several days without food at room temperature, and it shows warning signs first.
+• In the game, the only way to lose it is mold. That takes several days without food outside the fridge, and it shows warning signs first.
 • No streaks, no timers to beat, no in-app purchases.
 
 As it grows
@@ -59,20 +59,20 @@ Checks against the game:
 
 | Line | True because | Flag |
 |---|---|---|
-| "rises after every feed, peaks, then slowly falls back, all on the real clock" | Vision pillars 1 and 3, the 1:1 clock | |
+| "rises after a feed, peaks, then slowly falls back, all on the real clock" | Vision pillars 1 and 3, the 1:1 clock. "A feed", not "every feed": fed in the fridge it barely rises (1.02x in 72 h, scientist's sim run, D-075) | sci ok |
 | "The bubbles, the height and the surface" | The P0 inspection kinds. `consistency` and `development` open later, so they aren't named | |
-| "Fresh and yeasty, pleasantly tangy, or sharp like nail polish remover" | The `fresh_yeasty`, `pleasantly_tangy` and `acetone` descriptors (game-copy §5) | |
+| "Fresh and yeasty, pleasantly tangy, or sharp like nail polish remover" | The `fresh_yeasty`, `pleasantly_tangy` and `acetone` descriptors (game-copy §5). Acetone is a hunger sign (SCI §8) | sci ok |
 | "how much to keep, the flour and the ratio, and see when it should peak next" | The feed sheet and its forecast (game-copy §4, §7) | |
-| "Warmth speeds it up. The fridge lets it wait for weeks." | Spec temperature response; `MEMORIAL_TIP` already says weeks | **(sci)** |
-| "A day away makes it hungry, not ruined. A feed or two brings it back." | Vision's time and leniency principles | **(sci)** |
-| "The only way to lose it is mold. In the game, that takes several days without food at room temperature, and it shows warning signs first." | Vision decision "Mold is the only loss", spec §10 (warning to mold is at least 60 h). "In the game" keeps it from reading as a real-world rule | **(sci)** |
+| "Warmth speeds it up. The fridge lets it wait for weeks." | The warmest place (30 °C) is still below the yeast optimum, so warmer is faster across the game. After 14 days in the fridge, a feed or two brings it back (spec V13, §15). King Arthur reports starters coming back after 8 weeks (SCI §3) | sci ok |
+| "A day away makes it hungry, not ruined. A feed or two brings it back." | Scientist's run: 24 h unfed after a 1:1:1 feed at the counter, warm spot or a 30 °C proofing box ends hungry, never in a mold stage. The first feed peaks at 2.03 to 2.13x | sci ok |
+| "In the game, the only way to lose it is mold. That takes several days without food outside the fridge, and it shows warning signs first." | Vision decision "Mold is the only loss". It opens with "In the game", because in real life pink, orange or red streaks also mean discard (CLAUDE.md rule 5). "Outside the fridge", not "room temperature": a 30 °C proofing box molds at 6.2 days, the counter at 8.9. Warning signs come at least 76 h before mold everywhere (spec §15, D-075) | sci ok |
 | "no in-app purchases" | Vision: no monetization in the MVP. Whether the app is free or paid is still open, so the page never says "free" | |
 | "New flours and places open up over time" | Progression §3. The skip path opens them at once, which "over time" still covers | |
 | "In time it shows a character of its own" | Traits at `steady`, wording only (narrative §7) | |
 | "Works fully offline. No accounts, no ads, no analytics, no tracking." | The code search in game-copy §3.5, and the privacy page | |
 | "One optional alert ..." | D-025, D-057. *(if shipped)*: true once T1's Phase 5 plugin wiring is in the build. Cut the line if it isn't | |
 | "Three text sizes and a reduce motion setting" | Settings (ux-design §14.3). No VoiceOver claim: there is no screen-reader work in the MVP (D-055) | |
-| "inspired by how real starters behave, simplified for play" | Vision pillar 4 says "inspired by real fermentation". No claim that it teaches safe fermentation | **(sci)** |
+| "inspired by how real starters behave, simplified for play" | Vision pillar 4 says "inspired by real fermentation". No claim that it teaches safe fermentation | sci ok |
 
 ## 3. Age rating questionnaire (draft answers)
 
@@ -88,7 +88,7 @@ The questions follow Apple's 2025 questionnaire as I understand it, **not checke
 | Advertising | No | Never ads (vision) |
 | Profanity or crude humor | None | Banned words list, narrative §4.4 |
 | Horror or fear themes | None | Mold is shown calmly and kindly (narrative §9), with no gore |
-| Alcohol, tobacco or drug use or references | **Infrequent (open decision)** | See below |
+| Alcohol, tobacco or drug use or references | **Infrequent** (D-075). To confirm with the user before any submission | See below |
 | Mature or suggestive themes | None | None |
 | Medical or treatment information | None | No health or medical claims (vision safety rules) |
 | Health or wellness topics | None | Sourdough is food. No health claims |
@@ -102,7 +102,7 @@ The questions follow Apple's 2025 questionnaire as I understand it, **not checke
 | Loot boxes | No | None |
 | Made for Kids | No | Written for adults (vision) |
 
-**Alcohol.** Hooch and the `alcohol` smell are real fermentation by-products, explained as hunger signs. Three shipped smell lines compare it to drinks: "Boozy, like stale beer.", "A whiff of alcohol, like cheap wine." and "Beery and sharp, like the morning after a party." (`SMELL_ALCOHOL_1` to `_3`). Nobody drinks in the game, but these are references, so the honest answer is "Infrequent". That may raise the rating above 4+. Check the result in App Store Connect. The other choice: rewrite those three lines without drink names or the party (keeping the alcohol smell, which is science), then answer "None". That is the director's call. I have not changed the lines.
+**Alcohol (D-075).** Hooch and the `alcohol` smell are real fermentation by-products, explained as hunger signs. Two shipped smell lines compare the smell to drinks: "Boozy, like stale beer." and "A whiff of alcohol, like cheap wine." (`SMELL_ALCOHOL_1` and `_2`). They stay, because beer and wine are real bakers' words for hooch. `SMELL_ALCOHOL_3` lost its "morning after a party" line and now reads "Sharp and boozy. Hard to miss." Nobody drinks in the game, but two references remain, so the honest answer is "Infrequent". That may put the rating above the lowest band. **The rating answers are the user's call, to confirm with them before any submission**, and the resulting rating must be checked in App Store Connect.
 
 ## 4. App privacy label
 
@@ -126,4 +126,4 @@ These are not Phase 5 work. They are listed so nothing is missed later.
 | A studio or seller name and the copyright line | Personal names stay out of this public repo unless the user asks | the user |
 | Screenshots and an app preview | Required at upload | `art-director`, `ux-designer` |
 | Category | Proposed: Games, with Simulation first and Casual second | director |
-| The alcohol answer | §3 | director |
+| The age-rating answers, the alcohol one above all | §3. Drafted as "Infrequent" (D-075). The user confirms them at submission | the user |
