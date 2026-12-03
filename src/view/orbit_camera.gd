@@ -72,6 +72,9 @@ const DEV_ORBIT_DEG: float = 40.0
 const DEV_ORBIT_S: float = 3.0
 const DEV_DIST_MUL: float = 1.2
 const DEV_STILL_YAW: float = -45.0
+## Mold close-up pitch, and the lowest it goes to see the top under a closed lid (D-079).
+const MOLD_PITCH: float = 38.0
+const MOLD_PITCH_MIN: float = 10.0
 ## Reduce motion cuts (ux-design §16).
 const CUT_S: float = 0.2
 const RESET_CUT_S: float = 0.15
@@ -108,6 +111,8 @@ var starter_top_y: float = 0.098
 var starter_level_m: float = 0.030
 ## Middle of the real paste: floor + 0.55 x level_m x rise (world y, meters).
 var starter_mid_y: float = 0.0245
+## The visible cover's box at rest, in rig space (World sets it before a focus). Empty means no lid.
+var lid_box: AABB = AABB()
 var focus_target: StringName = &""
 
 var camera: Camera3D
@@ -259,6 +264,38 @@ func release_focus() -> void:
 		cut.emit(CUT_S)
 
 
+## The poses a preset holds the camera at: the end pose, and for development both ends of its turn
+## (the still 3/4 view under reduce motion). World checks each one's view of the starter (D-079).
+func hold_poses(what: StringName) -> Array[Pose]:
+	if what == &"home":
+		return [home_pose()] as Array[Pose]
+	if what == &"development":
+		if reduce_motion:
+			return [development_still_pose()] as Array[Pose]
+		var start: Pose = focus_pose(what)
+		return [start, Pose.new(start.yaw + DEV_ORBIT_DEG, start.pitch, start.zoom, start.target)] as Array[Pose]
+	return [focus_pose(what)] as Array[Pose]
+
+
+## Where the camera sits for a pose once any reframe has settled (same math as apply_pose).
+func pose_position(p: Pose) -> Vector3:
+	return _orbit_position(p.yaw, p.pitch, home_dist / maxf(p.zoom, 0.001), p.target)
+
+
+## True when the line from a pose's camera to the starter top's center crosses `box` (rig space).
+func pose_hits(p: Pose, box: AABB) -> bool:
+	return box.has_volume() and box.intersects_segment(pose_position(p), Vector3(0.0, starter_top_y, 0.0)) != null
+
+
+static func _orbit_position(p_yaw: float, p_pitch: float, dist: float, p_target: Vector3) -> Vector3:
+	var y: float = deg_to_rad(p_yaw)
+	var p: float = deg_to_rad(p_pitch)
+	var dir := Vector3(cos(p) * sin(y), sin(p), cos(p) * cos(y))
+	var pos: Vector3 = p_target + dir * dist
+	pos.y = maxf(pos.y, COUNTER_CLEARANCE_M)
+	return pos
+
+
 ## The pose for a focus preset. Close-ups match art-direction.md §16.2.
 func focus_pose(what: StringName) -> Pose:
 	var floor_y: float = JarGeometry.FLOOR_Y_M
@@ -269,8 +306,13 @@ func focus_pose(what: StringName) -> Pose:
 			var y: float = maxf(starter_mid_y, starter_top_y - 0.020)
 			return Pose.new(BUBBLES_YAW, BUBBLES_PITCH, home_dist / BUBBLES_DIST_M, Vector3(0.0, y, 0.0))
 		&"mold":
-			# Colony close-up (D-023): the top and the glass just above it, from the front left.
-			return Pose.new(-20.0, 38.0, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
+			# Colony close-up (D-023): the top and the glass just above it, from the front left. The jar
+			# stays closed at mold (D-079), so when the lid would hide the top (a full jar), it looks
+			# lower, through the glass, 1 degree at a time.
+			var m := Pose.new(-20.0, MOLD_PITCH, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
+			while m.pitch > MOLD_PITCH_MIN and pose_hits(m, lid_box):
+				m.pitch -= 1.0
+			return m
 		&"surface":
 			var off_s := Vector3(0.0, 0.194, 0.0524)
 			return Pose.new(0.0, SURFACE_PITCH, home_dist / off_s.length(), Vector3(0.0, starter_top_y, -0.004))
@@ -584,11 +626,7 @@ func is_animating() -> bool:
 func apply_pose() -> void:
 	if camera == null:
 		return
-	var y: float = deg_to_rad(yaw)
-	var p: float = deg_to_rad(pitch)
-	var dir := Vector3(cos(p) * sin(y), sin(p), cos(p) * cos(y))
-	var pos: Vector3 = target + dir * distance()
-	pos.y = maxf(pos.y, COUNTER_CLEARANCE_M)
+	var pos: Vector3 = _orbit_position(yaw, pitch, distance(), target)
 	var up: Vector3 = Vector3.UP if absf(pitch) < 89.0 else Vector3.FORWARD
 	camera.look_at_from_position(pos, target, up)
 	camera.size = 2.0 * NEAR * tan(deg_to_rad(fov_deg) * 0.5) * frame_scale
