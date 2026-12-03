@@ -79,6 +79,27 @@ var _prompt_lines: Array[String] = []
 var _time_lapse_done: bool = false
 ## During the time-lapse a tap anywhere skips it (ux §12), so a full-screen catcher sits under the pill.
 var _tap_catcher: Control = null
+
+## ux §21.11 and §21.2: the full-screen cover. AUTO shows it on a cold launch with a renderer; a headless run
+## draws nothing, so there's nothing to hide there. The UI harness picks ON or OFF before adding UiRoot.
+enum CoverMode { AUTO, ON, OFF }
+static var launch_cover_mode: CoverMode = CoverMode.AUTO
+## The launch cover lifts by then even if the jar hasn't drawn, so nobody waits behind a blank screen.
+const COVER_CAP_S: float = 3.0
+const COVER_REVEAL_S: float = 0.5
+const COVER_REVEAL_REDUCED_S: float = 0.2
+const ERASE_COVER_S: float = 0.4
+const ERASE_COVER_REDUCED_S: float = 0.2
+const ERASE_HOLD_MIN_S: float = 0.3
+var cover: ScreenCover = null
+## The launch cover is up and hasn't started to lift.
+var launch_holding: bool = false
+## "Erase everything" was confirmed and the cover hasn't lifted yet.
+var erase_running: bool = false
+var _erased: bool = false
+## Frames drawn (RenderingServer.frame_post_draw; processed frames in a headless run).
+var _draws: int = 0
+var _layout_line: String = ""
 ## AC-23.2: UI animations report busy to the idle frame cap like T2's view does (Bus.interaction_started
 ## re-sent every 0.5 s while busy, interaction_ended once when it stops), so Session never drops to 30 fps
 ## in the middle of a sheet slide or a card fade.
@@ -165,6 +186,8 @@ func _ready() -> void:
 		bus.connect(&"starter_tapped", func(_where: StringName) -> void: _dismiss_card_on_action())
 	if bus != null and bus.has_signal(&"time_lapse_finished"):
 		bus.connect(&"time_lapse_finished", func() -> void: _time_lapse_done = true)
+	settings_sheet.erase_confirmed.connect(_on_erase_confirmed)
+	_setup_cover()
 	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
 	if s != null:
 		bind_session(s)
@@ -173,6 +196,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_report_busy(delta)
+	if DisplayServer.get_name() == "headless":
+		_draws += 1
 
 
 ## Any UI tween running now: a sheet, the card, the toast, the HUD tuck or a coach mark, or a UI moment.
@@ -246,6 +271,13 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	_refresh_night()
 	_refresh_ready()
 	_clock.start()
+	if launch_holding:
+		# ux §21.11: the jar drawn under the cover is the caught-up one (B1's on a first run); the launch path
+		# starts when the cover starts to lift.
+		if session.is_first_run():
+			onboarding.prepare()
+		await _jar_drawn(COVER_CAP_S)
+		_reveal_launch()
 	_start_return_flow(summary)
 
 
@@ -258,7 +290,7 @@ func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> voi
 ## (ux §12 queue rule).
 func is_idle() -> bool:
 	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running \
-		and not (onboarding != null and onboarding.active)
+		and not (onboarding != null and onboarding.active) and not (cover != null and cover.visible)
 
 
 ## D-050: while a long catch-up runs on its worker thread, the saved state shows and apply() would refuse.
@@ -446,6 +478,113 @@ func _on_event_withdrawn(uid: int) -> void:
 		card.dismiss(true)
 
 
+# ------------------------------------------------------------------ the cover: launch (§21.11) and erase (§21.2)
+func _setup_cover() -> void:
+	cover = ScreenCover.new()
+	add_child(cover)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(func() -> void: _draws += 1)
+	var on: bool = launch_cover_mode == CoverMode.ON \
+		or (launch_cover_mode == CoverMode.AUTO and DisplayServer.get_name() != "headless")
+	if not on:
+		return
+	launch_holding = true
+	cover.hold_now()
+	_bus_emit2(&"screen_cover", true, 0.0)
+	get_tree().create_timer(COVER_CAP_S * UiMotion.time_scale).timeout.connect(_reveal_launch)
+
+
+## Waits until 2 more frames have drawn (the jar has drawn after the latest change), at most `limit_s`.
+func _jar_drawn(limit_s: float) -> void:
+	var target: int = _draws + 2
+	var until: int = Time.get_ticks_msec() + int(limit_s * 1000.0 * UiMotion.time_scale)
+	while _draws < target and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+## The launch cover lifts: 500 ms CUBIC EASE_OUT, 200 ms with reduce motion. Touches pass through at once.
+func _reveal_launch() -> void:
+	if not launch_holding:
+		return
+	launch_holding = false
+	var secs: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+	_bus_emit2(&"screen_cover", false, secs)
+	cover.lift(secs)
+
+
+## "Erase everything" (ux §21.2): the cover fades in (400 ms SINE, 200 ms with reduce motion as it was before),
+## and only then the Session erases, because its signals restyle the UI at once. The cover holds at least
+## 300 ms and until B1's jar has drawn, then lifts onto B1 exactly as on a first launch. On an error it fades
+## back out onto step 2, which says so in words.
+func _on_erase_confirmed() -> void:
+	if erase_running:
+		return
+	erase_running = true
+	var secs: float = ERASE_COVER_REDUCED_S if UiMotion.reduce else ERASE_COVER_S
+	_bus_emit2(&"screen_cover", true, secs)
+	cover.fade_in(secs)
+	await cover.covered
+	var covered_ms: int = Time.get_ticks_msec()
+	_erased = false
+	SessionSeam.listen(session, &"data_erased", _on_data_erased)
+	var err: Error = SessionSeam.erase(session)
+	if err != OK:
+		var back: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+		_bus_emit2(&"screen_cover", false, back)
+		cover.lift(back)
+		settings_sheet.show_erase_failed()
+		erase_running = false
+		return
+	if not _erased:
+		_on_data_erased()
+	await _jar_drawn(COVER_CAP_S)
+	var hold_until: int = covered_ms + int(ERASE_HOLD_MIN_S * 1000.0 * UiMotion.time_scale)
+	while Time.get_ticks_msec() < hold_until:
+		await get_tree().process_frame
+	# The defaults now (reduce motion off), so the full 500 ms.
+	var reveal: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+	_bus_emit2(&"screen_cover", false, reveal)
+	cover.lift(reveal)
+	erase_running = false
+	onboarding.start()
+
+
+## Behind the erase cover: Settings closes, every card, toast and queued event goes, the restyle from the
+## default settings lands, the HUD and the bar hide and B1 is set up. M.'s note waits for the reveal.
+func _on_data_erased() -> void:
+	if not erase_running or _erased:
+		return
+	_erased = true
+	sheets.close_current()
+	card.dismiss(true)
+	toast.dismiss()
+	presenter.queue.clear()
+	presenter.shown_uid = 0
+	_nudge_uid = 0
+	_prompt_uid = 0
+	_prompt_lines = []
+	_time_lapse_done = false
+	var store: SettingsStore = session.get_settings() if session != null else null
+	if store != null:
+		settings = store
+	apply_settings()
+	if session != null:
+		apply_snapshot(session.get_snapshot())
+		onboarding.prepare()
+
+
+## AC-35.3 (debug builds with a renderer): the safe areas and the plate and bar edges in points, once per change.
+func _log_layout() -> void:
+	if not OS.is_debug_build() or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var line: String = "[layout] ui: screen %.0fx%.0f pt, safe top %.0f bottom %.0f, plate top %.0f bottom %.0f, bar top %.0f bottom %.0f" % [
+		size.x, size.y, _insets.top, _insets.bottom, _insets.hud_top(), hud.plate_bottom(), hud.bar_top(),
+		hud.bar_top() + Hud.BAR_HEIGHT]
+	if line != _layout_line:
+		_layout_line = line
+		print(line)
+
+
 # ------------------------------------------------------------------ test and driver seams
 func apply_snapshot(snapshot: StarterSnapshot) -> void:
 	if onboarding != null and onboarding.demo_running:
@@ -515,6 +654,7 @@ func _relayout() -> void:
 	hud.apply_insets(_insets)
 	sheets.set_insets(_insets)
 	_place_overlays()
+	_log_layout.call_deferred()
 
 
 func _place_overlays() -> void:

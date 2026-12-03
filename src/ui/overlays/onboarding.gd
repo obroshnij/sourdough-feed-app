@@ -56,6 +56,8 @@ var _demo_len: float = 0.0
 var _demo_state: StringName = &""
 var _resume_page: StringName = &""
 var _b2_ms: int = 0
+## prepare() ran and the note hasn't started its wait yet.
+var _prepared: bool = false
 
 
 func _ready() -> void:
@@ -129,14 +131,41 @@ func setup(root: UiRoot) -> void:
 
 # ------------------------------------------------------------------ entry points
 ## B1 on a first run: the tour starter, then M.'s note after 1.6 s (reduce motion: 0.6 s). No HUD, no bar.
+## Under a cover (the launch or erase cover, ux §21.11 and §21.2), UiRoot calls prepare() first, so the jar
+## drawn under the cover is B1's, and this starts the note's wait when the cover starts to lift.
 func start() -> void:
+	if not _prepared:
+		prepare()
+	await play_note()
+
+
+## B1's setup without the note: the tour starter, no HUD or bar. It clears any earlier tour state, because
+## Erase all data can run mid-tour (after B4).
+func prepare() -> void:
+	_token += 1
+	_prepared = true
 	active = true
 	beat = &"b1"
 	path = &"tour"
+	demo_running = false
+	_resume_page = &""
+	_feed_coaches = true
+	_peak = false
+	_inspect_seen = false
+	set_process(false)
+	_hide_coach()
+	badge.visible = false
 	session.begin_demo()
 	ui.flow_sheet.tour_mode = true
+	ui.feed_sheet.tour = false
+	ui.inspect_sheet.tour_only = &""
 	ui.hud.visible = false
 	ui.hud.set_tour_allowed(NONE)
+
+
+## M.'s note page, 1.6 s from now (reduce motion: 0.6 s), unless the tour moved on meanwhile.
+func play_note() -> void:
+	_prepared = false
 	var token: int = _token
 	await _wait(NOTE_DELAY_REDUCED_S if UiMotion.reduce else NOTE_DELAY_S)
 	if token != _token or beat != &"b1":
