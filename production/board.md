@@ -15,7 +15,7 @@ Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/ev
 | UX for the new screens: "Erase all data", privacy, credits and licenses, the notification permission states | `ux-designer` | done, merged (abef92e, e5d7014, 5cadbad: §21 and the §21.10 one-time alert offer; D-074) |
 | Copy for those screens, plus a store listing draft and the age-rating answers (prepared only) | `narrative-designer` | keys merged (a7baa22: 41 new keys, 729 strings, the D-073 catalog entries, `docs/store-listing.md`). Gate run and the alert-offer keys to follow |
 | OD-46: define the stage milestones in progression §4 | `game-designer` | done, merged (e32da8e, b3f6e32; D-073). T1 builds them, narrative adds the two catalog entries |
-| App icon (1024 master) and launch screen | `art-director` | starting |
+| App icon (1024 master) and launch screen | `art-director` | done, merged (5a63298; D-076). The icon waits on the user's review. T1 applies the preset values |
 | Phase 5 acceptance rows and the device checklist: offline and airplane mode, a kill mid-save, clock changes, 15 minutes of battery and thermals, the Mac layout checks for 4 sizes. Also the Unicode noise from `tests/save/` | `qa-engineer` | starting |
 | Screens: "Erase all data", privacy, credits and licenses, notification permission states, the HUD height tween, the one-time alert offer | `t3-ui` | in progress (T1-independent parts first) |
 | Device captures (AC-01.5 draw calls, AC-09.7 first jar frame, AC-12.6, AC-12.12), the idle frame cap on the phone, the spoon look review, side-bubble motion if MAN-D3 says the starter feels static | `t2-view` | after the user's play session |
