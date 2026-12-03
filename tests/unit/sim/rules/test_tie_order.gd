@@ -1,14 +1,15 @@
 extends RulesCase
-## AC-19.10: one fixed tie order over all 16 rules. D-048 set it for the 8 slice rules; D-061 and
-## rule_index.gd place the 8 Phase 4 rules. When two or more rules fire on one step or action, they are
-## admitted in this order: it sets their uids, the order Session raises and journals them, and which one gets
-## a daily cap's last place. The same input gives the same order (PROP-12). Owner: T4.
+## AC-19.10: one fixed tie order over all 18 rules. D-048 set it for the 8 slice rules; D-061 and
+## rule_index.gd place the 8 Phase 4 rules, and D-073 appends the 2 stage toasts (Phase 5). When two or more
+## rules fire on one step or action, they are admitted in this order: it sets their uids, the order Session
+## raises and journals them, and which one gets a daily cap's last place. The same input gives the same order
+## (PROP-12). Owner: T4, and T1 for the stage toasts.
 
 ## The full tie order, written down once (rule_index.gd explains each place).
 const ORDER: Array[StringName] = [&"mold_found", &"warning_signs", &"waking_up", &"first_rise",
 	&"getting_stretchy", &"trait_revealed", &"first_acetone", &"peak_now", &"peaked_while_away",
 	&"hungry_again", &"hooch_forming", &"back_to_strength", &"warm_and_quick", &"off_to_nap",
-	&"fed_before_peak", &"big_bubble"]
+	&"fed_before_peak", &"big_bubble", &"stage_mature", &"stage_seasoned"]
 ## D-048's tie order for the slice rules. Extending it never reorders these.
 const D048: Array[StringName] = [&"mold_found", &"warning_signs", &"first_rise", &"peak_now",
 	&"peaked_while_away", &"hungry_again", &"hooch_forming", &"back_to_strength"]
@@ -133,20 +134,21 @@ static func _fire_together(ids: Array[StringName]) -> Array[SimEvent]:
 	return EventRules.process(_noon_context(), rules)
 
 
-func test_one_order_over_all_16_rules() -> void:
-	check_eq(_ids(RuleIndex.all()), ORDER, "RuleIndex lists all 16 in the tie order")
+func test_one_order_over_all_18_rules() -> void:
+	check_eq(_ids(RuleIndex.all()), ORDER, "RuleIndex lists all 18 in the tie order")
 	check_eq(_ids(EventRules.registry()), ORDER, "the shared registry is the same list")
 	check(_in_order(D048, ORDER), "D-048's slice order is kept inside the full order")
 	check_eq(ORDER.find(&"waking_up") + 1, ORDER.find(&"first_rise"), "waking_up just before first_rise (D-061)")
 	check_eq(ORDER.slice(0, 2), [&"mold_found", &"warning_signs"] as Array[StringName], "attention first")
-	check_eq(ORDER.back(), &"big_bubble", "the ambient one last")
+	check_eq(ORDER.slice(15), [&"big_bubble", &"stage_mature", &"stage_seasoned"] as Array[StringName],
+		"the ambient one after the Phase 4 rules, then the D-073 stage toasts last")
 	check(_in_order(_ids(EventRules.step_registry(true)), ORDER), "foreground steps keep the order")
 	check(_in_order(_ids(EventRules.step_registry(false)), ORDER), "background steps keep the order")
 
 
 func test_rules_firing_together_are_admitted_in_the_tie_order() -> void:
-	# All 16 at once on one step. The order decides each cap's places: the first attention, the first four
-	# info events and the first two nudges.
+	# All 18 at once on one step. The order decides each cap's places: the first attention, the first four
+	# info events and the first two nudges. The stage toasts come last, so the info cap is already full.
 	var admitted: Array[SimEvent] = _fire_together(ORDER)
 	var want: Array[StringName] = [&"mold_found", &"waking_up", &"first_rise", &"getting_stretchy",
 		&"trait_revealed", &"hungry_again", &"fed_before_peak"]
@@ -168,7 +170,7 @@ func test_any_two_rules_keep_the_order() -> void:
 			var admitted: Array[SimEvent] = _fire_together(ids)
 			check_eq(_event_ids(admitted), _expected_admissions(ids), "%s with %s" % [ORDER[i], ORDER[j]])
 			pairs += 1
-	check_eq(pairs, 120, "every pair of the 16")
+	check_eq(pairs, 153, "every pair of the 18")
 	# The one pair that can't both be admitted: mold replaces a waiting warning, never the other way round.
 	check_eq(_event_ids(_fire_together([&"mold_found", &"warning_signs"] as Array[StringName])),
 		[&"mold_found"] as Array[StringName], "mold first, and the warning waits")

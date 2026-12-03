@@ -117,6 +117,38 @@ func load_latest(validator: Callable = Callable()) -> SaveLoadReport:
 	return report
 
 
+## "Erase all data" (D-062): deletes every file this store writes, then the folder if nothing else is in it.
+## save.json goes last of the three loadable files, so a kill part way leaves either the old game (save.json
+## still there) or a first run (no loadable file), never an older save.prev. The quarantine goes after.
+## Returns OK, or the first error (what's deleted stays deleted, and a retry deletes the rest).
+func erase_all() -> Error:
+	_main_trusted = false
+	var dir: DirAccess = DirAccess.open(base_dir)
+	if dir == null:
+		return OK if not DirAccess.dir_exists_absolute(base_dir) else DirAccess.get_open_error()
+	for n: String in [FILE_TMP, FILE_PREV, FILE_MAIN]:
+		if dir.file_exists(n):
+			var err: Error = dir.remove(n)
+			if err != OK:
+				return err
+	if dir.dir_exists(QUARANTINE_DIR):
+		var q: DirAccess = DirAccess.open(path_of(QUARANTINE_DIR))
+		if q == null:
+			return DirAccess.get_open_error()
+		q.include_hidden = true
+		for f: String in q.get_files():
+			var err: Error = q.remove(f)
+			if err != OK:
+				return err
+		var qerr: Error = dir.remove(QUARANTINE_DIR)
+		if qerr != OK:
+			return qerr
+	dir.include_hidden = true
+	if dir.get_files().is_empty() and dir.get_directories().is_empty():
+		return DirAccess.remove_absolute(base_dir)
+	return OK
+
+
 ## A dev fixture or a test file: a full save file or a bare payload (data-models §9.5). {} on failure.
 func load_from_path(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

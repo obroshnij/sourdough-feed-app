@@ -12,6 +12,9 @@ extends CanvasLayer
 ## memorial can be reached in one sitting (D-017). Session moves every save of a time-traveling run to a
 ## sandbox folder, so the real save never gets a scaled timestamp.
 ##
+## "Send test notification" (MAN-D6, D-068) sends the real warning-signs title and body about 10 s out on the
+## wall clock, asking iOS for permission first when needed. Lock the phone or leave the app to see it.
+##
 ## Its labels are plain developer text, not tr() keys: the overlay is never shown to players.
 
 const SCALES: Array[float] = [1.0, 60.0, 600.0, 3600.0]
@@ -26,6 +29,8 @@ const FRAME_WINDOW_S: float = 10.0
 var session: GameSession = null
 
 var _status: Label = null
+## The test notification's last answer, shown in the status text.
+var _test_note: String = ""
 var _since_refresh: float = 0.0
 var _fingers: Dictionary[int, bool] = {}
 ## Seconds the fingers have been held, -1 when fewer than HOLD_FINGERS are down. One toggle per hold.
@@ -56,6 +61,7 @@ func _ready() -> void:
 	for j: int in JUMPS_S:
 		var text: String = "+%d h" % roundi(j / 3600.0) if j < 86400 else "+%d d" % roundi(j / 86400.0)
 		jumps.add_child(_button(text, jump.bind(j)))
+	box.add_child(_button("Send test notification", send_test_notification))
 	refresh()
 
 
@@ -142,6 +148,20 @@ func set_scale_to(scale: float) -> bool:
 	return ok
 
 
+## Sends the warning-signs test notification (Session.debug_send_test_notification()). Returns its wall-clock
+## fire time, or 0 while iOS is asked for permission (it is then sent on a grant) or when it can't be sent.
+func send_test_notification() -> int:
+	var fire: int = session.debug_send_test_notification() if session != null else 0
+	if fire > 0:
+		_test_note = "test notification at %s local" % Time.get_time_string_from_unix_time(
+			fire + session.local_utc_offset_s())
+	else:
+		_test_note = "test notification: waiting for permission (%s)" % (
+			session.notification_permission() if session != null else &"no session")
+	refresh()
+	return fire
+
+
 ## Jumps `seconds` ahead as an absence, so the time-lapse and the return summary play.
 func jump(seconds: int) -> CatchUpResult:
 	var r: CatchUpResult = session.debug_advance(seconds) if session != null else CatchUpResult.new()
@@ -154,10 +174,11 @@ func refresh() -> void:
 		return
 	var snap: StarterSnapshot = session.get_snapshot()
 	var f: Vector2 = frame_stats()
-	_status.text = "Dev  time %sx%s\n%s  %s  (sim %s)\nframe p50 %.1f ms  p95 %.1f ms (10 s)  cap %d fps  %s" % [
+	_status.text = "Dev  time %sx%s\n%s  %s  (sim %s)\nframe p50 %.1f ms  p95 %.1f ms (10 s)  cap %d fps  %s\nnotifications: %s%s" % [
 		session.get_debug_time_scale(), "  SANDBOX SAVE" if session.is_time_traveling() else "",
 		snap.state, snap.location, Time.get_datetime_string_from_unix_time(session.get_starter().sim_time_unix),
 		f.x, f.y, Engine.max_fps, RenderingServer.get_current_rendering_method(),
+		session.notification_permission(), ("\n" + _test_note) if _test_note != "" else "",
 	]
 
 
