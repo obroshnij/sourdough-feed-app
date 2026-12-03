@@ -35,6 +35,16 @@ var detail_text: String = "":
 	set(v):
 		detail_text = v
 		_resize()
+## CARD only: the width the card's height is measured at, when its owner sets one (0: its own width). The
+## place sheet sets it from the sheet's geometry, the narrowest the card can be (with the scrollbar showing),
+## so the height never follows the scrollbar. When the height followed the card's own width, the scrollbar
+## showing made the cards wrap taller, the sheet grow and the scrollbar hide, and around again (the
+## test_jar_band crash). Wider than this, the text only wraps into fewer lines, so it still fits.
+var wrap_width: float = 0.0:
+	set(v):
+		if not is_equal_approx(v, wrap_width):
+			wrap_width = v
+			_resize()
 
 
 func _init(id: StringName = &"", kind: Style = Style.ROW) -> void:
@@ -155,7 +165,8 @@ func _resize() -> void:
 	if style == Style.ROW:
 		custom_minimum_size = Vector2(0, maxf(ROW_MIN_H, h))
 	else:
-		var inner: float = (size.x if size.x > 1.0 else CARD_MIN.x) - 2.0 * PAD
+		var w: float = wrap_width if wrap_width > 1.0 else size.x
+		var inner: float = (w if w > 1.0 else CARD_MIN.x) - 2.0 * PAD
 		var blocks: Array[float] = _card_blocks(inner)
 		var text_h: float = blocks[0] + LINE_GAP + blocks[1] + (LINE_GAP + blocks[2] if blocks[2] > 0.0 else 0.0)
 		var want := Vector2(longest_word_width() + 2.0 * PAD, ceilf(maxf(CARD_MIN.y, PAD * 2.0 + text_h + BADGE)))
