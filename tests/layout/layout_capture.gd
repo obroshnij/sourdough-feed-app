@@ -24,6 +24,10 @@ extends Node
 const MAIN_SCENE: String = "res://src/main/main.tscn"
 const SAVE_DIR: String = "user://qa_layout_saves"
 const EPS: float = 0.5
+## ux §8.1: a stacked tile (one a row) is at least 48 pt tall.
+const STACKED_MIN: int = 48
+## Equal widths in a tile row: a grid hands its leftover whole points to the first cells.
+const ROW_WIDTH_TOL: float = 1.0 + EPS
 const MIN_TARGET: float = 44.0
 const REGION_FLOOR: float = 0.55
 const RIM_SAMPLES: int = 32
@@ -72,7 +76,8 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await main.ready
 	var px_per_pt: float = _apply_window(pt)
-	framing_valid = is_equal_approx(px_per_pt, DisplayServer.screen_get_scale())
+	framing_valid = is_equal_approx(px_per_pt, DisplayServer.screen_get_scale()) \
+			and DisplayServer.get_name() != "headless"
 	var ui: UiRoot = main.get_node(^"UI/Root") as UiRoot
 	var world: WorldView = main.get_node(^"World") as WorldView
 	ui.set_insets_override(SafeInsets.make(safe.x, safe.y))
@@ -97,12 +102,19 @@ func _ready() -> void:
 			if view != "main":
 				await _open(ui, view, px_per_pt)
 			await _settle(float(_arg("settle", "0.8")))
-			_measure(device, pt, safe, ui.text_scale, view, ui, world)
-			await _shoot("%s/%s_t%d_%s.png" % [out, device, roundi(ui.text_scale * 100.0), view])
+			# Tag by the size the driver set, and fail if the UI no longer reports it (t2-view saw lines
+			# tagged t100 with a 150% layout on the Pro Max).
+			var want_text: float = t.to_float()
+			_measure(device, pt, safe, want_text, view, ui, world)
+			await _shoot("%s/%s_t%d_%s.png" % [out, device, roundi(want_text * 100.0), view])
 			if view != "main":
 				ui.sheets.close_current()
 				await _settle(0.5)
 	print("LAYOUT_RESULT device=%s views=%d failed=%d (Mac estimate)" % [device, views_done, failures])
+	# Free the game before quitting, so its tweens and sheets don't show up as resources leaked at exit.
+	main.queue_free()
+	for i: int in 3:
+		await get_tree().process_frame
 	get_tree().quit(0 if failures == 0 else 1)
 
 
@@ -153,6 +165,8 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 	_view_failures = 0
 	views_done += 1
 	var tag: String = "%s t%d %s" % [device, roundi(text * 100.0), view]
+	if _arg("set-text", "1") == "1" and absf(ui.text_scale - text) > 0.001:
+		_fail(tag, "UiRoot.text_scale reads %.2f after the driver set %.2f" % [ui.text_scale, text])
 	var h: float = float(pt.y)
 	var w: float = float(pt.x)
 	var region: Rect2 = ui.jar_region()
@@ -234,6 +248,7 @@ func _check_controls(tag: String, scope: Node, screen: Rect2, safe: Vector2) -> 
 		if tile != null and tile.title_text != "":
 			labels += 1
 			_check_tile(tag, tile)
+	_check_tile_rows(tag, scope)
 	for i: int in buttons.size():
 		for j: int in range(i + 1, buttons.size()):
 			if buttons[i].is_ancestor_of(buttons[j]) or buttons[j].is_ancestor_of(buttons[i]):
@@ -309,6 +324,53 @@ func _check_button_text(tag: String, b: Button) -> void:
 		_fail(tag, "button %s text '%s' is cut: %.1f pt in %.1f pt" % [_name(b), _short(b.text), tw, room])
 
 
+## ux §8.1 and §13 (9307b38): a row of choice tiles or place cards that can't fit a word changes layout
+## as a whole. Tiles or cards in a row have equal width (within a point of rounding). Every row of a
+## ChoiceTile group holds the same number (never 2 + 1), and stacked tiles (one a row) are at least
+## STACKED_MIN pt tall. The place grid may end on a short row (ux §13: 2 across with 3 or 5 places).
+func _check_tile_rows(tag: String, scope: Node) -> void:
+	var groups: Dictionary[Node, Array] = {}
+	for c: Control in _visible_controls(scope):
+		var card: ChoiceButton = c as ChoiceButton
+		if not (c is ChoiceTile or (card != null and card.style == ChoiceButton.Style.CARD)):
+			continue
+		var r: Rect2 = c.get_global_rect()
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			continue
+		var parent: Node = c.get_parent()
+		if not groups.has(parent):
+			groups[parent] = []
+		groups[parent].append(c)
+	for parent: Node in groups:
+		var tiles: Array = groups[parent]
+		if tiles.size() < 2:
+			continue
+		var rows: Dictionary[int, Array] = {}
+		for t: Control in tiles:
+			var y: int = roundi(t.get_global_rect().position.y)
+			if not rows.has(y):
+				rows[y] = []
+			rows[y].append(t)
+		var counts: PackedInt32Array = PackedInt32Array()
+		for y: int in rows:
+			counts.append(rows[y].size())
+			var w0: float = (rows[y][0] as Control).size.x
+			for t: Control in rows[y]:
+				if absf(t.size.x - w0) > ROW_WIDTH_TOL:
+					_fail(tag, "tiles in a row of %s differ in width (%.1f and %.1f pt)" % [_name(parent), w0, t.size.x])
+					break
+			if not (rows[y][0] is ChoiceTile):
+				continue
+			if rows[y].size() == 1 and (rows[y][0] as Control).size.y < STACKED_MIN - EPS:
+				_fail(tag, "stacked tile %s is %.1f pt tall, under %d" % [_name(rows[y][0] as Node),
+					(rows[y][0] as Control).size.y, STACKED_MIN])
+		for n: int in counts:
+			if (tiles[0] is ChoiceTile) and n != counts[0]:
+				_fail(tag, "%s rows hold %s tiles: every row must hold the same number" % [_name(parent),
+					str(Array(counts))])
+				break
+
+
 ## A ChoiceTile draws its own text: it must fit the tile's width (no word breaks) and its height.
 func _check_tile(tag: String, tile: ChoiceTile) -> void:
 	if not tile.text_fits():
@@ -352,6 +414,10 @@ func _jar_extent_pt(world: WorldView) -> Vector2:
 
 
 func _shoot(path: String) -> void:
+	# Headless (a smoke run of the control checks only): nothing is drawn, so frame_post_draw never comes.
+	if DisplayServer.get_name() == "headless":
+		print("SHOT skipped (headless) %s" % path)
+		return
 	await RenderingServer.frame_post_draw
 	var img: Image = get_viewport().get_texture().get_image()
 	var err: Error = img.save_png(path)
