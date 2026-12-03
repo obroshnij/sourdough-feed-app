@@ -13,7 +13,7 @@ Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/ev
 | Notification plugin: commit the reviewed `ios/plugins/` files and the `third_party/` source copy, enable it in the iOS presets, wire `Notifier` to it (opt-in permission, schedule, cancel, real time per D-068), and add a dev-overlay "send a test notification" control. Also: the "Erase all data" core API, the OD-47 journal move-line trim, and a fresh iPhone build before the current install expires (about 2026-12-05) | `t1-core` | starting |
 | Shader baker on for device builds | `t1-core` | waiting on the user's OK for the 0.84 GB Metal Toolchain |
 | UX for the new screens: "Erase all data", privacy, credits and licenses, the notification permission states | `ux-designer` | done, merged (abef92e, e5d7014, 5cadbad: §21 and the §21.10 one-time alert offer; D-074) |
-| Copy for those screens, plus a store listing draft and the age-rating answers (prepared only) | `narrative-designer` | keys merged (a7baa22: 41 new keys, 729 strings, the D-073 catalog entries, `docs/store-listing.md`). Gate run and the alert-offer keys to follow |
+| Copy for those screens, plus a store listing draft and the age-rating answers (prepared only) | `narrative-designer` | done, merged (a7baa22, 291aaaa: 736 strings, the D-073 catalog entries, the alert-offer keys, `docs/store-listing.md`; gate 598 passed, 0 failed, 0 skipped) |
 | OD-46: define the stage milestones in progression §4 | `game-designer` | done, merged (e32da8e, b3f6e32; D-073). T1 builds them, narrative adds the two catalog entries |
 | App icon (1024 master) and launch screen | `art-director` | done, merged (5a63298; D-076). The icon waits on the user's review. T1 applies the preset values |
 | Phase 5 acceptance rows and the device checklist: offline and airplane mode, a kill mid-save, clock changes, 15 minutes of battery and thermals, the Mac layout checks for 4 sizes. Also the Unicode noise from `tests/save/` | `qa-engineer` | starting |
@@ -159,6 +159,14 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 - iOS simulator note (2026-11-27): the boot check (`tools/build/export_ios_sim.sh --run`) now builds, launches and loads `main.tscn` with 0 script errors, then crashes about a frame later with SIGSEGV in Godot's `RasterizerCanvasGLES3::_render_items`. The simulator's OpenGL can't compile shaders or allocate buffers (D-044), and Phase 3's larger UI now hits an engine crash where Phase 2 only showed a blank screen. The translation loads (`en.en.translation`). The export's "Failed loading resource: res://src/i18n/en.csv" line is exporter noise. Real iPhones use Metal (Phase 5). `tools/build/README.md` (T1) still says "screen stays blank".
 - The Metal Toolchain: its exact size is 838,903,808 bytes (about 0.84 GB), more than the 0.7 GB first quoted. Download it? (D-072)
 - Play the Phase 4 build on the iPhone and run the MAN-D checks. The free install from 2026-11-28 expires about 2026-12-05, so T1 rebuilds it first.
+
+## For the user, before any store submission (not Phase 5)
+
+- The seller or studio name and the copyright line (`CREDITS_INTRO` stays neutral until then, D-074).
+- Hosting for the privacy policy URL and the support URL, which App Store Connect requires. Publishing them is the user's call.
+- The age-rating answers (alcohol drafted as "Infrequent", D-075), then check the rating App Store Connect gives.
+- The app name's availability ("Sourdough: Cozy Starter Pet") and the price.
+- The app icon (D-076).
 
 ## Later phases
 
