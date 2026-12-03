@@ -44,8 +44,10 @@ Voice rules: [`narrative.md`](narrative.md) §4. Every string is in a `Key | Tex
 | `big_bubble` | | info | positive | ambient | 48 h, max 1 a day | |
 | `trait_revealed` | | info (P1) | positive | milestone | one-time per trait | |
 | `mold_found` | ✓ (debug) | attention | negative | state_enter | once | Discard it / Not yet |
+| `stage_mature` | | info | positive | action_outcome (feed only, D-073) | one-time per starter | |
+| `stage_seasoned` | | info | positive | action_outcome (feed only, D-073) | one-time per starter | |
 
-**15 events, 6 in the vertical slice.** Positive 6, neutral 6, negative 2, plus the `peak_now` variant. Tier mix: 11 info, 2 nudge, 2 attention.
+**17 events, 6 in the vertical slice.** Positive 9, neutral 6, negative 2 (the old count said positive 6, one short even before D-073), plus the `peak_now` variant. Tier mix: 13 info, 2 nudge, 2 attention.
 
 **D-017:** `mold_found` and the memorial are also built in the vertical slice, reachable through the debug time scale, so the safety copy is tested on screen early.
 
@@ -308,6 +310,28 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 | `EVENT_MOLD_FOUND_AWAY` | Mold appeared on the surface. | 44 |
 | `EVENT_MOLD_FOUND_JOURNAL_TITLE` | Mold appeared | 26 |
 | `EVENT_MOLD_FOUND_JOURNAL_BODY` | Mold appeared on the surface. It can't be fixed. Don't use or taste it. Discard all of it, even the parts that look clean, then wash the jar well. | 200 |
+
+### 4.10 `stage_mature` (D-073)
+
+| Field | Value |
+|---|---|
+| Trigger | An accepted live `feed` of a real starter, checked after `Sim.feed` and the derive. Due when all 3 hold: `SimConstants.maturity_stage(maturity)` after the feed is exactly `mature` (0.50 to under 0.83, spec §9), the post-feed state shows no danger (not `unhealthy` or `moldy`), and this toast hasn't been admitted for this starter yet (progression §4.1). |
+| Tier, cooldown | `info`, one-time per starter. Feed-only: never `on_steps`, so never in catch-up, the demo or a return summary (D-061). It takes one of the day's 4 info toasts (OD-48). If the cap is full, it's due again on the next feed while the stage is still `mature`. |
+| Journal | None of its own (one line per moment, as in D-067). The record is the stage line `MILESTONE_STAGE_MATURE_TITLE` and `_BODY`, written on the crossing feed ([`game-copy.md`](game-copy.md) §14.1). |
+| Strings | The toast is `MILESTONE_STAGE_MATURE_TOAST` ([`game-copy.md`](game-copy.md) §14.1). The id reuses the milestone id, so there are no `EVENT_STAGE_*` keys. If tapping the toast opens a journal entry (§1), it's this stage line. |
+| Copy truth | The toast can arrive days after the crossing, on another flour or in another place, at any vigor. So it says only what stays true: the starter has come a long way since it arrived. It never says "doubles" (rye peaks at about 1.66x, spec V5). |
+
+### 4.11 `stage_seasoned` (D-073)
+
+| Field | Value |
+|---|---|
+| Trigger | As `stage_mature`, with the stage after the feed exactly `seasoned` (0.83 or more). |
+| Tier, cooldown | `info`, one-time per starter, feed-only, inside the daily cap. Due again on later feeds until admitted. There is no stage after `seasoned`, so it stays due until it shows. |
+| Journal | None of its own. The record is `MILESTONE_STAGE_SEASONED_TITLE` and `_BODY` (game-copy §14.1). |
+| Strings | The toast is `MILESTONE_STAGE_SEASONED_TOAST` (game-copy §14.1). |
+| Copy truth | `seasoned` is a game label with no sim effect (spec §9), so no line claims it behaves differently. The minimum time to reach it is 34.5 days (twice a day at 1:5:5). |
+
+`steady` gets no event. Its feed already raises `getting_stretchy` (unless the starter is mostly rye) and `trait_revealed`, so its stage line is journal-only and `MILESTONE_STAGE_STEADY_TOAST` is removed.
 
 ---
 
