@@ -105,7 +105,7 @@ The camera frames the jar to the jar region, not to the full screen. It shifts t
 | Event: `nudge` | Card above bar | Event queue | Its buttons, swipe down, any action | On |
 | Event: `attention` | Half sheet | Event queue | Its buttons; a Close X only when closing is safe | Off |
 | Confirmation | Replaces the current sheet's content | Erase data (2 steps, §21.2), discard a moldy starter | Its 2 buttons | Off |
-| Privacy, Credits and licenses, a license page, Godot's parts (Phase 5) | Replace the Settings content (§21.1) | Settings rows 9 and 10, then rows on Credits | ‹, a swipe down on the header, or Back (one level each) | Off |
+| Privacy, Credits and licenses, a license page, Godot's parts (Phase 5) | Replace the Settings content (§21.1) | Settings rows 7 and 8, then rows on Credits | ‹, a swipe down on the header, or Back (one level each) | Off |
 
 **Sheet sizing (Phase 4, replaces the old "top edge never above 40%" rule).**
 
@@ -287,7 +287,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Move to the proofing box at 28 °C | Place → Proofing box → + → + → Done | 5 | 5 |
 | Rename | Journal → Rename → (type) → "That's its name" | 3 + typing | 3 |
 | See the trait | Journal (the starter card shows it) | 1 | 1 |
-| Mute | ⚙ → Sound | 2 | 2 |
+| Mute or change the volume | The phone's silent switch or volume buttons, outside the game (D-081) | 0 | 0 |
 | New starter from the empty jar | "Start again" → "Pick for me" | 2 | 2 (D-047) |
 | Moldy to a new starter | "Discard it" → "Discard" → memorial "Continue" → "Start again" → "Pick for me" | 5 | 5 |
 | Onboarding, skip path | "I know starters" → "That's its name" → Mix | 3 | 3 |
@@ -725,20 +725,18 @@ Full sheet, one row each, in this order. Dividers (outline, 1 pt) separate the 3
 |---|---|---|---|---|---|
 | 1 | Text size | 3 chips | `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE`, `_LARGEST` | Standard | As built |
 | | divider | | | | |
-| 2 | Sound | Toggle | `SETTINGS_SOUND` (**new**) | On | Mutes or unmutes the master bus. When off, the Volume row is disabled (dimmed); the toggle above is its visible reason |
-| 3 | Volume | Slider, under its label, full row width | `SETTINGS_VOLUME` (**new**) | **100%** (sound-designer: the set is already mixed quiet, about −21 LUFS at its loudest, so the phone's own volume buttons are the main control) | 0 to 100% in 10% steps, linear to dB on the master bus. Each step while dragging plays `ui_tick` (`Bus.feedback(&"tick")`) and a light haptic if Vibration is on. On release it plays `glass_tink` (`Bus.feedback(&"preview")`, no haptic), so the player hears the level. No number shown |
-| 4 | Vibration | Toggle | `SETTINGS_HAPTICS` ("Vibration") | On | Turning it on plays one medium pulse and `ui_toggle_on` as a preview. Off means no `vibrate_handheld` call at all |
+| 2 | Vibration | Toggle | `SETTINGS_HAPTICS` ("Vibration") | On | Turning it on plays one medium pulse and `ui_toggle_on` as a preview. Off means no `vibrate_handheld` call at all |
 | | divider | | | | |
-| 5 | Reduce motion | Toggle | `SETTINGS_REDUCE_MOTION` | Off | As built |
-| 6 | Keep messages on screen | Toggle | `SETTINGS_KEEP_MESSAGES` | Off | As built |
-| 7 | Time-lapse on return | Toggle | `SETTINGS_TIME_LAPSE` (**new**) | On | The existing `show_time_lapse` field. Off still shows the summary card |
-| 8 | Warning alert | Toggle + one note line | `SETTINGS_WARNING_ALERT`, `_NOTE` | Off | T1's `notifications: bool = false` field. The row shows only once D-057's iOS plugin is wired. Turning it on is the only thing that asks for iOS notification permission: never at launch, never in onboarding. **Phase 5: moved to row 2, with its 5 permission states (§21.5)** |
+| 3 | Reduce motion | Toggle | `SETTINGS_REDUCE_MOTION` | Off | As built |
+| 4 | Keep messages on screen | Toggle | `SETTINGS_KEEP_MESSAGES` | Off | As built |
+| 5 | Time-lapse on return | Toggle | `SETTINGS_TIME_LAPSE` (**new**) | On | The existing `show_time_lapse` field. Off still shows the summary card |
+| 6 | Warning alert | Toggle + one note line | `SETTINGS_WARNING_ALERT`, `_NOTE` | Off | T1's `notifications: bool = false` field. The row shows only once D-057's iOS plugin is wired. Turning it on is the only thing that asks for iOS notification permission: never at launch, never in onboarding. **Phase 5: moved to row 2, with its 5 permission states (§21.5)** |
 | | Done | SecondaryButton, pinned | `UI_DONE_BTN` | | |
 
-- **Settings fields** are T1's, as T1 built them and data-models §9.1 records them: `sound: bool = true`, `master_volume: float = 1.0` (0 to 1) and `notifications: bool = false`.
+- **No Sound or Volume rows (D-081, the user's call).** The phone's silent switch and volume buttons control the game's sound. The Phase 4 rows 2 (Sound) and 3 (Volume) are removed, and the rows above are renumbered.
+- **Settings fields** are T1's, as data-models §9.1 records them, including `notifications: bool = false`. D-081 removes `sound` and `master_volume`. An old save that still has them loads quietly and ignores them.
 - **Sounds** for every new Phase 4 haptic moment are in `audio-direction.md` §3 (sound-designer).
-- **iOS audio session: Ambient.** The game obeys the ring/silent switch and mixes with the player's own music or podcast, as a calm game should. sound-designer found `audio/general/ios/session_category` (with Ambient) and `audio/general/ios/mix_with_others` in the 4.7.2 binary's strings (read, not run). T1 sets it in `project.godot`. The silent-switch behavior still needs the iPhone.
-- Slider: track 6, thumb 28, hit area 48 tall (§17). Disabled: track and fill in the disabled color.
+- **iOS audio session: Ambient.** Since D-081 this is the game's only sound control. The game obeys the ring/silent switch, follows the volume buttons, and mixes with the player's own music or podcast, as a calm game should. AC-22.12 checks `audio/general/ios/session_category` (Ambient) and `audio/general/ios/mix_with_others` (true). MAN-D5 checks the silent switch, the volume buttons and haptics on the iPhone.
 - Out of Phase 4: "Replay tutorial" (cut, §20).
 - **Phase 5 (§21.1):** the rows are reordered into 6 groups. The warning alert is now row 2, and Privacy, Credits and licenses, and Erase all data are added at the end. "Erase all data" is §21.2, the privacy page §21.3, and credits and licenses §21.4.
 - There are no accounts.
@@ -855,7 +853,7 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | medium | 20 ms, 0.6 | flour landing, smell inhale peak |
 | firm | 35 ms, 1.0 | band snap (feed complete), discard ceremony |
 
-**iOS levels are judged on the user's iPhone 13 Pro in Phase 4 (D-059).** iOS amplitude is untested. If the three levels don't feel distinct there, iOS keeps the medium and firm moments as one fixed pulse and skips the light cues, and an iOS haptics plugin is considered only if that feels poor (D-059). Every haptic moment also has a sound, so players with haptics off lose nothing. Phase 4 adds: a light tick per volume step, a medium pulse when Vibration is turned on, a medium pulse on naming, a light tick per status change in the B6 demo, and a firm snap when the empty jar fills.
+**iOS levels are judged on the user's iPhone 13 Pro in Phase 4 (D-059).** iOS amplitude is untested. If the three levels don't feel distinct there, iOS keeps the medium and firm moments as one fixed pulse and skips the light cues, and an iOS haptics plugin is considered only if that feels poor (D-059). Every haptic moment also has a sound, so players with haptics off lose nothing. Phase 4 adds: a medium pulse when Vibration is turned on, a medium pulse on naming, a light tick per status change in the B6 demo, and a firm snap when the empty jar fills.
 
 ---
 
@@ -941,7 +939,7 @@ Every component is a themed Control. Default Godot styles never ship. Sizes are 
 | Card | full width − 32, padding 20 | surface, radius 20, shadow y 8 / blur 24 / ink at 18% | entering, shown, exiting |
 | Toast | full width − 32, padding 16 | ink plate, surface text 16, icon 24, radius 16 | entering, shown, exiting |
 | Stepper | [−] value [+], each 48 | outline buttons, value 20 semibold | rest, pressed, at limit (button disabled + light tick), repeats at 8/s after 400 ms |
-| Slider (P1, if needed) | track 6, thumb 28 (hit 48) | track surface_alt + outline, fill accent | rest, dragging (value bubble), focused, disabled. Snaps with a light tick |
+| Slider (unused: D-081 removed Volume, its only use) | track 6, thumb 28 (hit 48) | track surface_alt + outline, fill accent | rest, dragging (value bubble), focused, disabled. Snaps with a light tick |
 | Toggle (settings) | row ≥ 52, switch 51 × 31 | on: accent with ✓ in the knob; off: outline track | on, off, pressed, focused, disabled |
 | TextField (name) | ≥ 52 | outline 1.5 pt, ink 17, focus ring | empty, focused, filled, error (icon + message) |
 | CoachMark | ≤ 280 wide, padding 16, radius 16 | ink plate, surface text 16, a 12 pt pointer (none when it sits above a sheet). Spotlight ring on the target: 3 pt surface color with a 1 pt ink outer stroke, so it holds 3:1 on light and dark scenes. "Skip tour" TextButton inside, bottom-right, 44 tall, surface label (13.85:1 on ink) | entering, shown, shaking (a dimmed control was tapped), exiting |
@@ -953,7 +951,7 @@ Every component is a themed Control. Default Godot styles never ship. Sizes are 
 | Plate (HUD) | Normal, unnamed and empty variants (§4) | as Plate above | shown, tucked (a sheet is open, §3) |
 | EmptyStateCard | as Card | Card with body + one PrimaryButton, no title, can't be dismissed | entering, shown |
 | **Phase 5** | | | |
-| LinkRow (Settings rows 9 to 11, Credits, Godot's parts) | Full width, ≥ 52 tall (≥ 64 with a sub line) | A composition of the journal trait row (§14.1) and OptionRow's text block: title 17 semibold ink, optional sub 16 ink_muted, `ui_chevron_right` 24 ink_muted (6.58:1). The whole row is one button | rest, pressed (surface_alt fill), focused. A row that opens nothing has no chevron and isn't a button (§21.1) |
+| LinkRow (Settings rows 7 to 9, Credits, Godot's parts) | Full width, ≥ 52 tall (≥ 64 with a sub line) | A composition of the journal trait row (§14.1) and OptionRow's text block: title 17 semibold ink, optional sub 16 ink_muted, `ui_chevron_right` 24 ink_muted (6.58:1). The whole row is one button | rest, pressed (surface_alt fill), focused. A row that opens nothing has no chevron and isn't a button (§21.1) |
 | Sub-page header (§21.1) | as the Sheet header, 56 | ‹ IconButton (48) + title, up to 2 lines at 150% | n/a |
 | Bullet line (erase list, §21.2) | text width − 20 | 6 pt ink dot, 14 pt gap, body 16 ink. Wrapped lines indent under the text | n/a |
 
@@ -1041,8 +1039,8 @@ narrative-designer added all of these (commit aef63eb). Listed here so the slot 
 | `FORECAST_HINT` | 34 | Status hint after a feed (§11.1). Its fixed part must stay ≤ 16 characters so "tomorrow afternoon" (18) fits |
 | `ONBOARD_SKIP_TOUR_BTN` | 18 | Every tour coach mark, and the B6 page (§14.4) |
 | `REASON_EMPTY_JAR` | 60 | Toast on a locked bar button in the empty jar (§14.5) |
-| `SETTINGS_SOUND`, `SETTINGS_VOLUME`, `SETTINGS_TIME_LAPSE` | 24 each | Settings rows 2, 3 and 7 (§14.3) |
-| `SETTINGS_WARNING_ALERT`, `_NOTE` | 24 / 60 | Settings row 8, **deferred** until D-057's plugin is wired |
+| `SETTINGS_TIME_LAPSE` | 24 | Settings row 5 (§14.3), row 6 in §21.1 |
+| `SETTINGS_WARNING_ALERT`, `_NOTE` | 24 / 60 | Settings row 6 (§14.3), row 2 in §21.1, **deferred** until D-057's plugin is wired |
 
 `FEED_STEP_HYDRATION` now reads "Water", which keeps the Water row inline at 125% (§8.1).
 
@@ -1082,7 +1080,7 @@ Reused, no new copy: `SMELL_MEANING_BTN` on inspect results (§10), `FEED_SKIP_A
 | Day one text: use `JOURNAL_DAY_ONE_BODY` ("fed it right at its peak") only when the path is `tour` and the first feed's timing class is `on_time`, else `_SKIP_BODY`. Otherwise an interrupted tour can make it false | T1, narrative |
 | The pre-adoption starter must look and smell freshly fed during B1 to B5 (§14.4). How: T1's tour preset | T1 |
 | Orbit and pinch on during the B6 demo | T2 |
-| iOS audio session Ambient (obeys the silent switch, mixes with other audio) | The setting exists in 4.7.2 (sound-designer, from the binary's strings, not run). T1 sets it. The behavior is checked on the iPhone |
+| iOS audio session Ambient (obeys the silent switch, mixes with other audio). Since D-081 it's the game's only sound control | Kept by D-081. AC-22.12 checks the settings, and MAN-D5 checks the silent switch, the volume buttons and haptics on the iPhone |
 | A folded note under the band for B1 | art-director: cheap, but not built this round, and it needs a slot in the jar GLB contract. It may carry pencil scribbles only, no readable words (rule 3). Director's call |
 | A credits and licenses page (Figtree's OFL text must ship) and "Erase all data" | Specified in Phase 5: §21.2 and §21.4 |
 | Inspect's "Smell it" button: dropped, as the scientist recommends (sim spec §14, "Inspect to smell") | Decided here |
@@ -1105,16 +1103,16 @@ The Settings sheet stays a full sheet with one Done. Dividers (outline, 1 pt) sp
 |---|---|---|---|---|
 | 1 | Text size | 3 chips | as §14.3 | |
 | | divider | | | |
-| 2 | Warning alert | Toggle + note, plus a button when iOS says no (§21.5) | `SETTINGS_WARNING_ALERT`, `_NOTE` | **Moved up from row 8.** It's the D-025 safety net for long absences. At row 8 it sat below the fold on the SE at 150% text, and it's visible on every phone here. Hidden when there's no plugin |
+| 2 | Warning alert | Toggle + note, plus a button when iOS says no (§21.5) | `SETTINGS_WARNING_ALERT`, `_NOTE` | **Moved up from the end of the Phase 4 list.** It's the D-025 safety net for long absences. At the end it sat below the fold on the SE at 150% text, and it's visible on every phone here. Hidden when there's no plugin |
 | | divider | | | |
-| 3 to 5 | Sound, Volume, Vibration | as §14.3 | | |
+| 3 | Vibration | as §14.3 | | The phone controls sound, so there's no Sound or Volume row (D-081) |
 | | divider | | | |
-| 6 to 8 | Reduce motion, Keep messages on screen, Time-lapse on return | as §14.3 | | |
+| 4 to 6 | Reduce motion, Keep messages on screen, Time-lapse on return | as §14.3 | | |
 | | divider | | | |
-| 9 | Privacy | LinkRow | `SETTINGS_PRIVACY` | §21.3 |
-| 10 | Credits and licenses | LinkRow | `SETTINGS_CREDITS` | §21.4 |
+| 7 | Privacy | LinkRow | `SETTINGS_PRIVACY` | §21.3 |
+| 8 | Credits and licenses | LinkRow | `SETTINGS_CREDITS` | §21.4 |
 | | divider | | | |
-| 11 | Erase all data | LinkRow | `SETTINGS_ERASE` | §21.2. Last, under its own divider. Hidden while `is_first_run()`: before the tour adopts a starter there's nothing to erase, and the tour would hide it anyway |
+| 9 | Erase all data | LinkRow | `SETTINGS_ERASE` | §21.2. Last, under its own divider. Hidden while `is_first_run()`: before the tour adopts a starter there's nothing to erase, and the tour would hide it anyway |
 | | Done | SecondaryButton, pinned | `UI_DONE_BTN` | Only on the Settings root |
 
 **Sub-pages.** Privacy, Credits, a license page, the list of Godot's parts and the two erase steps all **replace** the Settings content. There's never a sheet over a sheet (§1), as with Rename (§14.2).
@@ -1169,7 +1167,7 @@ The Settings sheet stays a full sheet with one Done. Dividers (outline, 1 pt) sp
 |---|---|
 | 0 | The tap on "Erase everything". A full-screen `STOP` layer takes every touch until B1's note page is up |
 | 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. It's the same cover as the launch cover (§21.11), in `launch_bg` #C2B79E (art-direction §2.2, §23.2), so it reads as a fresh launch. The room tone fades out with it |
-| 400 ms | T3 calls `Session.erase_all_data()` only now, because its signals restyle the UI at once (Standard text, sound on). Behind the cover: `Bus.settings_changed`, `state_changed` (the new gifted starter), then `data_erased`. On `data_erased`, T3 closes Settings, hides the HUD and the bar, and starts the first-launch path: `begin_demo()`, then M.'s note |
+| 400 ms | T3 calls `Session.erase_all_data()` only now, because its signals restyle the UI at once (Standard text, Vibration on). Behind the cover: `Bus.settings_changed`, `state_changed` (the new gifted starter), then `data_erased`. On `data_erased`, T3 closes Settings, hides the HUD and the bar, and starts the first-launch path: `begin_demo()`, then M.'s note |
 | Hold | At least 300 ms, and until the new B1 jar has drawn, exactly like the launch cover's hold (§21.11), so the reset never shows |
 | Reveal | The cover lifts with the launch cover's reveal (500 ms, `CUBIC` `EASE_OUT`) onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s. The room tone fades back in |
 | Reduce motion | The cover fades in over 200 ms, using the setting as it was **before** erasing. The reveal follows the launch cover's rule with the defaults, so it's the full 500 ms. B1 then plays with the defaults, and reduce motion is off. Step 1's list says the settings are lost. B1's note page has the ⚙, so text size and reduce motion are one tap away |
@@ -1301,7 +1299,7 @@ This covers the one opt-in "warning signs" notification (D-025, D-057, D-068). T
 | 2. Asking (the iOS system prompt) | `asking` | The thumb has slid to On (120 ms). The row is inert | Unchanged | Ignored. iOS's dialog sits over the game. The game adds no spinner and no overlay |
 | 3. On | `granted`, intent on | On, with ✓ in the knob | `_NOTE` | Off at once, with no dialog. The pending alert is cancelled (`toggle_off`) |
 | 3b. Off by choice | `granted`, intent off | Off | `_NOTE` | On at once, with no dialog |
-| 4. Denied by iOS | `denied`: at the prompt, earlier, or after an erase (iOS remembers) | Off, **disabled** (§17 Toggle, dimmed). The note below is the visible reason, as with Volume while Sound is off | `NOTIF_PERM_DENIED_NOTE` and a full-width SecondaryButton, `NOTIF_OPEN_SETTINGS_BTN` | Nothing. A re-ask would only get iOS's silent no |
+| 4. Denied by iOS | `denied`: at the prompt, earlier, or after an erase (iOS remembers) | Off, **disabled** (§17 Toggle, dimmed). The note below is the visible reason | `NOTIF_PERM_DENIED_NOTE` and a full-width SecondaryButton, `NOTIF_OPEN_SETTINGS_BTN` | Nothing. A re-ask would only get iOS's silent no |
 | 5. Turned off in iOS Settings after being granted | `denied`, intent on | Same as 4 | Same as 4 | Same as 4. The intent stays on, so the alert comes back by itself if the player re-allows it in iOS Settings |
 
 | Transition | What the player sees |
@@ -1363,7 +1361,7 @@ The maximums are hard character limits, computed with §18's method. Button labe
 
 | Key | Max | Slot |
 |---|---|---|
-| `SETTINGS_PRIVACY`, `SETTINGS_CREDITS`, `SETTINGS_ERASE` | 24 each | Settings rows 9 to 11 |
+| `SETTINGS_PRIVACY`, `SETTINGS_CREDITS`, `SETTINGS_ERASE` | 24 each | Settings rows 7 to 9 |
 | `UI_BACK_BTN` | 18 | The pinned footer on every read-only sub-page |
 | `ERASE_CONFIRM_TITLE` | 26 | Step 1 title |
 | `ERASE_CONFIRM_BODY` | 60 | Step 1 lead-in to the list |
