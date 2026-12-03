@@ -107,8 +107,20 @@ func test_settings_root_order_and_header() -> void:
 	await _boot_unlocked()
 	var sheet: SettingsSheet = await _open_settings()
 	check_eq(_names(sheet.root_page), ["TextSizeLabel", "TextSizes", "Divider1", "WarningAlert", "AlertDivider",
-		"Sound", "VolumeLabel", "Volume", "Haptics", "Divider3", "ReduceMotion", "KeepMessages", "ShowTimeLapse",
-		"Divider4", "Privacy", "Credits", "EraseDivider", "Erase"], "§21.1: 6 groups, the warning alert at row 2, erase last")
+		"Haptics", "Divider3", "ReduceMotion", "KeepMessages", "ShowTimeLapse", "Divider4", "Privacy", "Credits",
+		"EraseDivider", "Erase"], "§21.1: 6 groups, the warning alert at row 2, erase last")
+	# D-081: no Sound or Volume row. The phone's volume buttons and silent switch control the sound.
+	for gone: String in ["Sound", "VolumeLabel", "Volume"]:
+		check(sheet.find_child(gone, true, false) == null, "no %s node in the sheet (D-081)" % gone)
+	check(sheet.find_children("*", "HSlider", true, false).is_empty(), "no slider in the sheet")
+	var shown: Array[String] = []
+	for c: Node in sheet.root_page.find_children("*", "Control", true, false):
+		if c is Button:
+			shown.append((c as Button).text)
+		elif c is Label:
+			shown.append((c as Label).text)
+	check(not shown.has("Sound") and not shown.has("Volume"), "no root row reads Sound or Volume")
+	check(shown.has(tr(&"SETTINGS_HAPTICS")), "Vibration stays")
 	check(sheet.alert_row.visible and sheet.alert_row.divider.visible, "the alert row shows when the plugin answers")
 	check(sheet.erase_row.visible and sheet.erase_divider.visible, "Erase all data shows once a starter is adopted")
 	check_eq(sheet.page, SettingsSheet.PAGE_ROOT, "opens on the root")

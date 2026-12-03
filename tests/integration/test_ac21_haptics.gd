@@ -44,13 +44,13 @@ func test_ac_21_2_haptics_off_reaches_nothing_and_on_reaches_every_moment() -> v
 	var moments: Array[StringName] = []
 	moments.assign(Haptics.PATTERNS.keys())
 	h.settings.haptics = false
-	for m: StringName in moments + Haptics.SOUND_ONLY:
+	for m: StringName in moments:
 		bus.emit_signal(&"feedback", m)
 	check_eq(h.haptics_backend.pulses.size(), 0, "haptics off: no pulse reaches the backend")
 	h.settings.haptics = true
-	for m: StringName in moments + Haptics.SOUND_ONLY:
+	for m: StringName in moments:
 		bus.emit_signal(&"feedback", m)
-	check_eq(h.haptics_backend.pulses.size(), moments.size(), "haptics on: one pulse per moment, none for sound-only ones")
+	check_eq(h.haptics_backend.pulses.size(), moments.size(), "haptics on: one pulse per moment")
 	for i: int in mini(moments.size(), h.haptics_backend.pulses.size()):
 		var p: Dictionary = h.haptics_backend.pulses[i]
 		var want: Vector2 = Haptics.PATTERNS[moments[i]]
@@ -67,8 +67,6 @@ func test_ac_21_4_one_table_of_short_soft_pulses() -> void:
 		var p: Vector2 = Haptics.PATTERNS[m]
 		check_between(p.x, 1.0, 35.0, "%s lasts 1 to 35 ms (ux §15's firm is the longest)" % m)
 		check_between(p.y, 0.05, 1.0, "%s amplitude in (0, 1]" % m)
-	for m: StringName in Haptics.SOUND_ONLY:
-		check(not Haptics.PATTERNS.has(m), "%s is sound only" % m)
 
 
 func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:

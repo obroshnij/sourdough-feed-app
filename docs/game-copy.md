@@ -211,8 +211,6 @@ Used by the UI component inventory (ux-design §14 and §17). Settings rows so f
 | `SETTINGS_TEXT_LARGE` | Large | 12 |
 | `SETTINGS_TEXT_LARGEST` | Largest | 12 |
 | `SETTINGS_REDUCE_MOTION` | Reduce motion | 24 |
-| `SETTINGS_SOUND` | Sound | 24 |
-| `SETTINGS_VOLUME` | Volume | 24 |
 | `SETTINGS_TIME_LAPSE` | Time-lapse on return | 24 |
 | `SETTINGS_WARNING_ALERT` | Warning alert | 24 |
 | `SETTINGS_WARNING_ALERT_NOTE` | One alert if warning signs start while away. Never at night. | 60 |

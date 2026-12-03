@@ -432,11 +432,10 @@ func _read_settings() -> void:
 		apply_settings(_session.get_settings())
 
 
-## The view's settings. Sound off mutes Master; haptics are Session's alone, so they never touch this.
+## The view's settings. None is about sound: Master stays at 0 dB (D-081), and haptics are Session's alone.
 func apply_settings(settings: SettingsStore) -> void:
 	set_reduce_effects(settings.reduce_effects)
 	set_reduce_motion(settings.reduce_motion)
-	audio.apply_settings(settings.sound, settings.master_volume)
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
