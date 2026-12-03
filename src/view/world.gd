@@ -116,6 +116,16 @@ func _ready() -> void:
 			bus.connect(&"time_lapse_skip_requested", skip_time_lapse)
 	if follow_session:
 		bind_session(get_node_or_null(^"/root/Session") as GameSession)
+	# Debug builds only: the device capture lines (test-plan AC-35). Deferred, because the current scene is
+	# set after the main scene's children are ready.
+	if OS.is_debug_build():
+		_add_device_probe.call_deferred()
+
+
+## Adds DeviceProbe when the game itself runs (DeviceProbe.wanted), never in tests, captures or a release.
+func _add_device_probe() -> void:
+	if OS.is_debug_build() and DeviceProbe.wanted(get_tree()):
+		add_child(DeviceProbe.new(self))
 
 
 ## Follows a Session: the autoload in the game, a test harness's Session in tests. Every read of
@@ -499,7 +509,7 @@ func _poll_night(delta: float) -> void:
 
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
-			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
 			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion)
 
 
