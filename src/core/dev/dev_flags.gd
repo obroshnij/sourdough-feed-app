@@ -5,19 +5,29 @@ extends RefCounted
 ##   --time-scale=<x>    DebugClock time scale
 ##   --perf-log=<csv>    PerfLog output (Phase 2 later)
 ##   --capture=<png>     capture a frame and quit (T2)
-## In release builds every field stays empty.
+##   --qa-save-loop      QA's kill-mid-save run (SAVE-22, MAN-P5): saves in a loop to user://saves_qa_kill,
+##                       never the real save, until the app is killed (Session.start())
+## In release builds every field stays empty: parse_args() ignores every flag unless `debug` is true.
 
 var fixture: String = ""
 var time_scale: float = 1.0
 var perf_log: String = ""
 var capture: String = ""
+var qa_save_loop: bool = false
 
 
 static func parse() -> DevFlags:
-	var f := DevFlags.new()
 	if not OS.is_debug_build():
+		return DevFlags.new()
+	return parse_args(OS.get_cmdline_user_args(), true)
+
+
+## The parse itself, with the arguments and the build kind passed in (tests prove a release build ignores them).
+static func parse_args(args: PackedStringArray, debug: bool) -> DevFlags:
+	var f := DevFlags.new()
+	if not debug:
 		return f
-	for arg: String in OS.get_cmdline_user_args():
+	for arg: String in args:
 		if arg.begins_with("--fixture="):
 			f.fixture = arg.trim_prefix("--fixture=")
 		elif arg.begins_with("--time-scale="):
@@ -28,4 +38,6 @@ static func parse() -> DevFlags:
 			f.perf_log = arg.trim_prefix("--perf-log=")
 		elif arg.begins_with("--capture="):
 			f.capture = arg.trim_prefix("--capture=")
+		elif arg == "--qa-save-loop":
+			f.qa_save_loop = true
 	return f

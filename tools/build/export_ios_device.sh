@@ -220,6 +220,11 @@ if [[ "$MODE" != launch ]]; then
 	cp project.godot "$LOGS/project.godot.before-device-export"
 	"$GODOT" --headless --path . --import >"$LOGS/ios-device-import.log" 2>&1 \
 		|| { echo "ERROR: Godot import failed (log: build/logs/ios-device-import.log)"; exit 1; }
+	# The shader baker (preset "iOS") needs Xcode's Metal Toolchain and a rendering device, so a windowed export, not
+	# --headless. This script stays on "iOS (no shader baker)" (D-044, D-072) and only says when the toolchain is in.
+	if [[ "$PRESET" != "iOS" ]] && xcodebuild -showComponent metalToolchain 2>/dev/null | grep -q "Status: installed"; then
+		echo "Note: the Metal Toolchain is installed. The shader baker preset (\"iOS\") needs a windowed export, not run here."
+	fi
 	T0=$(date +%s)
 	set +e
 	"$GODOT" --headless --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" >"$LOGS/ios-device-export.log" 2>&1
@@ -356,6 +361,10 @@ for name, line in (("first engine line", first), ("main.tscn loaded", main)):
     print("launch -> %s: %s" % (name, "%d ms (Mac clock, includes the log transfer)" % round((mac(line) - launch) * 1000) if line else "not found"))
 if first and main and phone(first) and phone(main):
     print("engine start -> main.tscn loaded: %d ms (phone clock)" % round((phone(main) - phone(first)) * 1000))
+# Session.print_device_report() (debug builds): the notification plugin, the engine's license data and the save folder.
+for l in lines:
+    if "[device] " in l:
+        print(l.split("[device] ", 1)[1].strip())
 crash = find(r"App terminated due to signal \d+")
 if crash:
     print(crash.split(" ", 1)[1].strip())
