@@ -136,7 +136,7 @@ func test_place_sheet_stays_on_screen_on_every_device_and_size() -> void:
 					widths.append(sheet.cards[p].size.x)
 			check(widths.max() - widths.min() <= 1.01, "%s: every card is the same width (ux §13), %s" % [tag, widths])
 			if sc >= 1.5:
-				check_eq(sheet.get_node(^"Panel/Body/Scroll/Content/Places").get(&"columns"), 2, "%s: 2 across at 150%% (ux §13)" % tag)
+				check_eq(sheet.content.get_node(^"Places").get(&"columns"), 2, "%s: 2 across at 150%% (ux §13)" % tag)
 			sheet.close()
 			await _teardown()
 
