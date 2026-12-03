@@ -81,6 +81,10 @@ var _drag_last_y: float = 0.0
 var _drag_last_t: float = 0.0
 var _drag_speed: float = 0.0
 var _body: VBoxContainer = null
+## D-080: the scroll area's wrapper. Its right margin is minus the scrollbar's reserved width, so only the
+## scroll area reaches into the panel's right padding: the content ends where the header and footer do, and the
+## bar sits in the padding.
+var _scroll_reach: MarginContainer = null
 var _fade: TextureRect = null
 ## The height drawn now; it eases toward sheet_height() when the content resizes while open.
 var _shown_h: float = -1.0
@@ -105,6 +109,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		_refresh_text()
+	elif what == NOTIFICATION_THEME_CHANGED:
+		_apply_scroll_reach()
 
 
 func is_open() -> bool:
@@ -156,7 +162,7 @@ func fit_height() -> float:
 		var c: Control = child as Control
 		if c == null or not c.visible:
 			continue
-		total += content.get_combined_minimum_size().y if c == scroll else c.get_combined_minimum_size().y
+		total += content.get_combined_minimum_size().y if c == _scroll_reach else c.get_combined_minimum_size().y
 		shown += 1
 	total += sep * maxf(shown - 1, 0)
 	var box: StyleBox = panel.get_theme_stylebox(&"panel")
@@ -177,10 +183,15 @@ func inner_width() -> float:
 	return maxf(size.x - _insets.left - _insets.right - pad, 0.0)
 
 
-## The content's width: inner_width() less the scrollbar's width, kept free whether or not it scrolls.
+## The content's width, the same whether or not it scrolls (D-080): inner_width(). The scroll area keeps the
+## scrollbar's width free (SCROLL_MODE_RESERVE) and reaches that far into the panel's right padding.
 func content_width() -> float:
-	var bar: float = scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
-	return maxf(inner_width() - bar, 0.0)
+	return inner_width()
+
+
+## The scrollbar's reserved width.
+func scrollbar_width() -> float:
+	return scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
 
 
 ## True when the content is taller than the scroll area (the overflow cue shows).
@@ -317,7 +328,12 @@ func _build() -> void:
 	# width hung on its own height: a place card at 150% on the SE wrapped to 169 pt with the bar and 140 without,
 	# the fit sheet followed, and a 1 pt rounding miss mid-slide flipped the bar every step (QA-P5-2's crash).
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
-	body.add_child(scroll)
+	_scroll_reach = MarginContainer.new()
+	_scroll_reach.name = "ScrollReach"
+	_scroll_reach.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_scroll_reach)
+	_scroll_reach.add_child(scroll)
+	_apply_scroll_reach()
 	content = VBoxContainer.new()
 	content.name = "Content"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -353,6 +369,20 @@ func _build() -> void:
 	# never laid out, so on its first open the title wraps at no width and comes out tall; when it settles,
 	# only the body's minimum size changes (not the content's), and the band must follow it.
 	body.minimum_size_changed.connect(_on_content_resized)
+
+
+## D-080: the scroll area reaches into the panel's right padding by the scrollbar's reserved width, so the
+## content is inner_width() wide and lines up with the header and footer. The theme sets the bar's width.
+func _apply_scroll_reach() -> void:
+	if _scroll_reach == null:
+		return
+	var reach: int = -roundi(scrollbar_width())
+	for side: StringName in [&"margin_left", &"margin_top", &"margin_bottom"]:
+		if not _scroll_reach.has_theme_constant_override(side):
+			_scroll_reach.add_theme_constant_override(side, 0)
+	if not _scroll_reach.has_theme_constant_override(&"margin_right") \
+			or _scroll_reach.get_theme_constant(&"margin_right") != reach:
+		_scroll_reach.add_theme_constant_override(&"margin_right", reach)
 
 
 func _layout() -> void:

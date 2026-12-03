@@ -131,7 +131,7 @@ func test_ac05_4b_warning_safe_path_in_four_taps() -> void:
 	await _tap(ui.flow_sheet.done_button)
 	await wait(0.2)
 	check_eq(ui.inspect_sheet.current_kind, &"surface", "'Look first' runs the surface check")
-	await _tap(ui.inspect_sheet.get_node(^"Panel/Body/Scroll/Content/Result/FeedNow") as Button)
+	await _tap(ui.inspect_sheet.content.get_node(^"Result/FeedNow") as Button)
 	check(ui.feed_sheet.is_open(), "'Feed now' opens the feed sheet")
 	await _tap(ui.feed_sheet.done_button)
 	check_eq(_feeds(), feeds + 1, "fed")
