@@ -12,7 +12,7 @@ iOS only, free provisioning, nothing submitted to a store. Measured numbers come
 | Shader baker on for device builds | `t1-core` | waiting on the user's OK for the 0.84 GB Metal Toolchain |
 | UX for the new screens: "Erase all data", privacy, credits and licenses, the notification permission states | `ux-designer` | starting |
 | Copy for those screens, plus a store listing draft and the age-rating answers (prepared only) | `narrative-designer` | starting |
-| OD-46: define the stage milestones in progression §4 | `game-designer` | starting |
+| OD-46: define the stage milestones in progression §4 | `game-designer` | done, merged (e32da8e, b3f6e32; D-073). T1 builds them, narrative adds the two catalog entries |
 | App icon (1024 master) and launch screen | `art-director` | starting |
 | Phase 5 acceptance rows and the device checklist: offline and airplane mode, a kill mid-save, clock changes, 15 minutes of battery and thermals, the Mac layout checks for 4 sizes. Also the Unicode noise from `tests/save/` | `qa-engineer` | starting |
 | Screens: "Erase all data", privacy, credits and licenses, notification permission states, the HUD height tween | `t3-ui` | after UX and copy |
