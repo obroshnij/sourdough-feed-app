@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20.
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21.
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -104,7 +104,8 @@ The camera frames the jar to the jar region, not to the full screen. It shifts t
 | Event: `info` | Toast (top, under the HUD) | Event queue | Auto (§12), tap, swipe up | On |
 | Event: `nudge` | Card above bar | Event queue | Its buttons, swipe down, any action | On |
 | Event: `attention` | Half sheet | Event queue | Its buttons; a Close X only when closing is safe | Off |
-| Confirmation | Replaces the current sheet's content | Erase data, discard a moldy starter | Its 2 buttons | Off |
+| Confirmation | Replaces the current sheet's content | Erase data (2 steps, §21.2), discard a moldy starter | Its 2 buttons | Off |
+| Privacy, Credits and licenses, a license page, Godot's parts (Phase 5) | Replace the Settings content (§21.1) | Settings rows 9 and 10, then rows on Credits | ‹, a swipe down on the header, or Back (one level each) | Off |
 
 **Sheet sizing (Phase 4, replaces the old "top edge never above 40%" rule).**
 
@@ -174,7 +175,7 @@ Shown on a 375 × 667 iPhone SE at 100% text. On larger phones the same structur
 | Unnamed (onboarding, before B4) | Hidden. ⚙ moves to the right end of the pill row | Status pill, inert, no "new" dot | Hint | about 104 |
 | Empty jar (§14.5) | `EMPTY_JAR_TITLE` in the name style + ⚙ | Hidden | Hidden | about 72 |
 
-Height changes animate 280 ms `CUBIC` `EASE_OUT` (reduce motion: instant) and emit `jar_region_changed`. A smaller plate only grows the jar region, so the D-043 floors still hold.
+Height changes animate 280 ms `CUBIC` `EASE_OUT` (reduce motion: instant) and emit `jar_region_changed` once, with the final region. The full rules (row slots, fades, the tuck, interruptions, QA checks) are in §21.6. A smaller plate only grows the jar region, so the D-043 floors still hold.
 
 ---
 
@@ -291,6 +292,14 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Onboarding, skip path | "I know starters" → "That's its name" → Mix | 3 | 3 |
 | Onboarding, full tour | §14.4 | 11 | 15 |
 | Leave the tour from any coach mark | "Skip tour" | 1 | 1 |
+| **Phase 5** (§21) | | | |
+| Erase all data | ⚙ → Erase all data (a scroll at larger text) → Erase all data → Erase everything | 4 | 4. Both confirmations are deliberate |
+| Read the privacy page | ⚙ → Privacy | 2 | 2 |
+| Read a license | ⚙ → Credits and licenses → a row | 3 | 3 |
+| Read one of Godot's parts | ⚙ → Credits and licenses → Parts inside Godot → a part | 4 | 4 |
+| Turn on the warning alert | ⚙ → Warning alert → Allow (iOS's dialog) | 3 | 3 |
+| Turn it on from the one-time offer (§21.10) | "Turn on alert" → Allow | 2 | 2 |
+| Turn it back on after a denial | ⚙ → Open iOS Settings, then iOS's own steps | 2 + iOS | n/a, iOS's steps |
 
 Tap 3 is spare on the common path on purpose. It absorbs the time-lapse skip on returns.
 
@@ -568,6 +577,7 @@ Three layers, always in agreement because all three read the same sim state:
 - The queue releases 600 ms after the main screen goes idle, in priority order: attention, then nudge, then info.
 - Only one tier presents at a time, except that a toast may show while a card is up.
 - Items dropped by the caps still go to the journal. Drop order: ambient first, then merged duplicate info, then the oldest info.
+- Phase 5: the one-time warning-alert offer card (§21.10) joins this queue after `attention` and before `nudge`. It sits outside every cap.
 
 **Vertical slice events (game-designer):**
 
@@ -710,14 +720,15 @@ Full sheet, one row each, in this order. Dividers (outline, 1 pt) separate the 3
 | 5 | Reduce motion | Toggle | `SETTINGS_REDUCE_MOTION` | Off | As built |
 | 6 | Keep messages on screen | Toggle | `SETTINGS_KEEP_MESSAGES` | Off | As built |
 | 7 | Time-lapse on return | Toggle | `SETTINGS_TIME_LAPSE` (**new**) | On | The existing `show_time_lapse` field. Off still shows the summary card |
-| 8 | Warning alert | Toggle + one note line | `SETTINGS_WARNING_ALERT`, `_NOTE` | Off | T1's `notifications: bool = false` field. The row shows only once D-057's iOS plugin is wired. Turning it on is the only thing that asks for iOS notification permission: never at launch, never in onboarding |
+| 8 | Warning alert | Toggle + one note line | `SETTINGS_WARNING_ALERT`, `_NOTE` | Off | T1's `notifications: bool = false` field. The row shows only once D-057's iOS plugin is wired. Turning it on is the only thing that asks for iOS notification permission: never at launch, never in onboarding. **Phase 5: moved to row 2, with its 5 permission states (§21.5)** |
 | | Done | SecondaryButton, pinned | `UI_DONE_BTN` | | |
 
 - **Settings fields** are T1's, as T1 built them and data-models §9.1 records them: `sound: bool = true`, `master_volume: float = 1.0` (0 to 1) and `notifications: bool = false`.
 - **Sounds** for every new Phase 4 haptic moment are in `audio-direction.md` §3 (sound-designer).
 - **iOS audio session: Ambient.** The game obeys the ring/silent switch and mixes with the player's own music or podcast, as a calm game should. sound-designer found `audio/general/ios/session_category` (with Ambient) and `audio/general/ios/mix_with_others` in the 4.7.2 binary's strings (read, not run). T1 sets it in `project.godot`. The silent-switch behavior still needs the iPhone.
 - Slider: track 6, thumb 28, hit area 48 tall (§17). Disabled: track and fill in the disabled color.
-- Out of Phase 4: "Replay tutorial" (cut, §20), "Erase all data" and a credits and licenses page (Figtree's OFL text must ship, so that page is needed before a store release; §20).
+- Out of Phase 4: "Replay tutorial" (cut, §20).
+- **Phase 5 (§21.1):** the rows are reordered into 6 groups. The warning alert is now row 2, and Privacy, Credits and licenses, and Erase all data are added at the end. "Erase all data" is §21.2, the privacy page §21.3, and credits and licenses §21.4.
 - There are no accounts.
 
 ### 14.4 Onboarding, beats B1 to B8
@@ -814,6 +825,13 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | Onboarding B1 camera | 2,400 ms from yaw −25°, pitch +20° to home | `SINE`, `EASE_IN_OUT` | starts at home |
 | B6 demo skip | 400 ms crossfade to the peak frame | linear | same |
 | Empty jar fills (§14.5) | 600 ms crossfade, then the band snaps | linear, then `BACK` out | 300 ms crossfade |
+| **Phase 5** (§21) | | | |
+| HUD plate height (§21.6) | 280 ms. Leaving rows fade 0 to 100 ms, entering rows fade 120 to 280 ms | `CUBIC` `EASE_OUT` (fade out: `EASE_IN`) | height instant, 120 ms crossfade |
+| Sheet sub-page forward / back (§21.1) | 200 ms crossfade + 16 pt slide from the right / left | `CUBIC`, `EASE_OUT` | 150 ms crossfade |
+| Erase cover (§21.2) | in 400 ms, hold ≥ 300 ms until the jar has drawn, then the launch reveal | `SINE`, `EASE_IN_OUT` in | in 200 ms |
+| Launch cover reveal (§21.11) | hold until the first jar frame has drawn (at most 3 s), then a 500 ms fade | `CUBIC`, `EASE_OUT` | 200 ms crossfade |
+| Alert toggle thumb (§21.5) | 120 ms on; 200 ms back to Off after a denial | `QUAD` out; `CUBIC` in-out | instant |
+| Denied note and button reveal (§21.5) | 180 ms fade + 180 ms height | `CUBIC`, `EASE_OUT` | instant, note crossfades 120 ms |
 
 **Reduce motion** turns off decorative and camera motion: dollies, inertia, idle drift, slides, pulses, wisp motion, parallax and ambient motes. It keeps sim-driven content: the starter rising, bubbles and hooch. That content is information, and it moves slowly.
 
@@ -922,6 +940,10 @@ Every component is a themed Control. Default Godot styles never ship. Sizes are 
 | StarterCard (journal) | Full width, padding 16 | surface_alt, radius 20. Name (Fraunces 30), since line, trait row (44, ›), Rename (SecondaryButton) | normal, trait revealed, renamed (name crossfade + pulse) |
 | Plate (HUD) | Normal, unnamed and empty variants (§4) | as Plate above | shown, tucked (a sheet is open, §3) |
 | EmptyStateCard | as Card | Card with body + one PrimaryButton, no title, can't be dismissed | entering, shown |
+| **Phase 5** | | | |
+| LinkRow (Settings rows 9 to 11, Credits, Godot's parts) | Full width, ≥ 52 tall (≥ 64 with a sub line) | A composition of the journal trait row (§14.1) and OptionRow's text block: title 17 semibold ink, optional sub 16 ink_muted, `ui_chevron_right` 24 ink_muted (6.58:1). The whole row is one button | rest, pressed (surface_alt fill), focused. A row that opens nothing has no chevron and isn't a button (§21.1) |
+| Sub-page header (§21.1) | as the Sheet header, 56 | ‹ IconButton (48) + title, up to 2 lines at 150% | n/a |
+| Bullet line (erase list, §21.2) | text width − 20 | 6 pt ink dot, 14 pt gap, body 16 ink. Wrapped lines indent under the text | n/a |
 
 **Type scale (QA).** Sizes in pt at each text size.
 
@@ -1014,6 +1036,8 @@ narrative-designer added all of these (commit aef63eb). Listed here so the slot 
 
 Reused, no new copy: `SMELL_MEANING_BTN` on inspect results (§10), `FEED_SKIP_ANIM_BTN` for the B6 demo's Skip pill, `NAME_BTN_PICK` from the empty jar, `RESTART_BTN_LATER` and `EMPTY_JAR_*` (D-047).
 
+**Phase 5 keys** (erase, privacy, credits, alert states) are listed in §21.8. License texts and copyright lines are shown verbatim from the files and Engine calls, not from the catalog (§21.4).
+
 ---
 
 ## 19. Notes for godot-developer and tech-architect
@@ -1048,8 +1072,425 @@ Reused, no new copy: `SMELL_MEANING_BTN` on inspect results (§10), `FEED_SKIP_A
 | Orbit and pinch on during the B6 demo | T2 |
 | iOS audio session Ambient (obeys the silent switch, mixes with other audio) | The setting exists in 4.7.2 (sound-designer, from the binary's strings, not run). T1 sets it. The behavior is checked on the iPhone |
 | A folded note under the band for B1 | art-director: cheap, but not built this round, and it needs a slot in the jar GLB contract. It may carry pencil scribbles only, no readable words (rule 3). Director's call |
-| A credits and licenses page (Figtree's OFL text must ship) and "Erase all data" | Before a store release (Phase 5) |
+| A credits and licenses page (Figtree's OFL text must ship) and "Erase all data" | Specified in Phase 5: §21.2 and §21.4 |
 | Inspect's "Smell it" button: dropped, as the scientist recommends (sim spec §14, "Inspect to smell") | Decided here |
+| **Phase 5** | See §21.9 |
+
+---
+
+## 21. Phase 5: the store-readiness screens
+
+Added 2026-12-03 for D-072: iOS only, free provisioning, nothing submitted. There's no screen-reader work (D-055). Every control here is composed from existing themed components (§17). The one new composition, LinkRow, reuses the journal trait row's pattern.
+
+- The core API was agreed with `t1-core` on 2026-12-03 (§21.2, §21.5).
+- The keys and limits were agreed with `narrative` (§21.8). They own the words, and every English draft below is only a placeholder that shows length.
+
+### 21.1 Settings, Phase 5 order
+
+The Settings sheet stays a full sheet with one Done. Dividers (outline, 1 pt) split it into 6 groups, still with no section titles.
+
+| # | Row | Control | Key | Notes |
+|---|---|---|---|---|
+| 1 | Text size | 3 chips | as §14.3 | |
+| | divider | | | |
+| 2 | Warning alert | Toggle + note, plus a button when iOS says no (§21.5) | `SETTINGS_WARNING_ALERT`, `_NOTE` | **Moved up from row 8.** It's the D-025 safety net for long absences. At row 8 it sat below the fold on the SE at 150% text, and it's visible on every phone here. Hidden when there's no plugin |
+| | divider | | | |
+| 3 to 5 | Sound, Volume, Vibration | as §14.3 | | |
+| | divider | | | |
+| 6 to 8 | Reduce motion, Keep messages on screen, Time-lapse on return | as §14.3 | | |
+| | divider | | | |
+| 9 | Privacy | LinkRow | `SETTINGS_PRIVACY` | §21.3 |
+| 10 | Credits and licenses | LinkRow | `SETTINGS_CREDITS` | §21.4 |
+| | divider | | | |
+| 11 | Erase all data | LinkRow | `SETTINGS_ERASE` | §21.2. Last, under its own divider. Hidden while `is_first_run()`: before the tour adopts a starter there's nothing to erase, and the tour would hide it anyway |
+| | Done | SecondaryButton, pinned | `UI_DONE_BTN` | Only on the Settings root |
+
+**Sub-pages.** Privacy, Credits, a license page, the list of Godot's parts and the two erase steps all **replace** the Settings content. There's never a sheet over a sheet (§1), as with Rename (§14.2).
+
+| Rule | Spec |
+|---|---|
+| Header | ‹ IconButton (48, `UI_BACK_A11Y`) plus the page title in the title style, up to 2 lines at 150%. A swipe down on the header goes back one level, as on Rename |
+| Footer | Read-only pages pin a SecondaryButton, `UI_BACK_BTN` ("Back"), in the E zone, so leaving never needs a scroll back to the top. The erase pages pin their two buttons |
+| Back | Goes one level up and restores that page's scroll position. Done exists only on the Settings root, so leaving from a sub-page takes Back, then Done |
+| Depth | At most 3 below Settings: Credits, then Parts inside Godot, then one part |
+| Motion | Forward: the content crossfades in 200 ms with a 16 pt slide from the right, `CUBIC` `EASE_OUT`. Back: the same slide from the left. Reduce motion: a 150 ms crossfade |
+
+**LinkRow** (a composition, §17): the whole row is one button, full width, with a title (17 semibold, ink), an optional sub line (16, ink_muted, wraps, never ellipsized) and `ui_chevron_right` (24, ink_muted, 6.58:1) at the right. It's at least 52 tall, or at least 64 with a sub line. States: rest, pressed (surface_alt fill, 80 / 120 ms), focused (2 pt ink ring). A row that opens nothing (the Sounds credit) has no chevron and isn't a button.
+
+### 21.2 Erase all data
+
+**Step 1: what is lost.** This replaces the Settings content.
+
+```
+ 375 × 667, 100% text
+┌─────────────────────────────────────┐
+│ (‹)  Erase all data?                │  header 56: ERASE_CONFIRM_TITLE
+│                                     │
+│ This removes everything Sourdough   │  ERASE_CONFIRM_BODY, body 16, ink
+│ keeps on this phone:                │
+│  •  Your starter, and any past ones │  ERASE_ITEM_STARTER   bullets: 6 pt ink dots,
+│  •  The journal and every memorial  │  ERASE_ITEM_JOURNAL   text 16 ink, 8 apart,
+│  •  Your settings, like text size   │  ERASE_ITEM_SETTINGS  wrapped lines indent
+│                                     │
+│ It can't be undone. The game keeps  │  ERASE_CONFIRM_WARN, body 16 semibold, ink
+│ no other copy.                      │
+├─────────────────────────────────────┤
+│ [          Erase all data         ] │  SecondaryButton: ERASE_CONFIRM_YES (destructive)
+│ [█████████ Keep everything ███████] │  PrimaryButton at the bottom: ERASE_CONFIRM_NO
+└─────────────────────────────────────┘
+```
+
+**Step 2: the final check.** This replaces step 1. It has the same layout with `ERASE_FINAL_TITLE` and `ERASE_FINAL_BODY` ("The game will start again from the very beginning"), and the buttons `ERASE_FINAL_YES` ("Erase everything", secondary) and `ERASE_FINAL_NO` ("Keep everything", primary at the bottom).
+
+| Rule | Spec |
+|---|---|
+| Safe choice | "Keep everything" is the PrimaryButton at the bottom of both steps, and the destructive choice is the SecondaryButton above it. This matches the moldy discard confirmation (`MOLD_CONFIRM_NO` primary) and `warning_signs`, where the safe path is primary |
+| Double-tap guard | Both destructive buttons sit in the same place. Each one ignores taps until 500 ms after its page's transition ends, and looks normal the whole time. That catches a fast double tap carried over from step 1 to step 2. A reader takes longer than 500 ms, so nobody waits |
+| Leaving | ‹, a swipe down on the header or "Keep everything" on **either** step returns to the Settings root, with nothing changed |
+| No {name} | The jar may be empty, so no erase string names the starter (agreed with narrative) |
+| Error | If `erase_all_data()` returns an error, the cover fades back out onto step 2. `ERASE_FAILED` shows above the buttons in ink 16 semibold, as words, not color. "Erase everything" retries, and a retry finishes the job (T1) |
+| Taps | ⚙ → Erase all data (after a scroll at larger text) → Erase all data → Erase everything = 4 (§7). The 2 confirmations are deliberate |
+
+**What the player sees afterward: the first-launch start.** No done screen and no toast. M.'s note is the confirmation.
+
+| Time | What happens |
+|---|---|
+| 0 | The tap on "Erase everything". A full-screen `STOP` layer takes every touch until B1's note page is up |
+| 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. It's the same cover as the launch cover (§21.11), in `launch_bg` #C2B79E (art-direction §2.2, §23.2), so it reads as a fresh launch. The room tone fades out with it |
+| 400 ms | T3 calls `Session.erase_all_data()` only now, because its signals restyle the UI at once (Standard text, sound on). Behind the cover: `Bus.settings_changed`, `state_changed` (the new gifted starter), then `data_erased`. On `data_erased`, T3 closes Settings, hides the HUD and the bar, and starts the first-launch path: `begin_demo()`, then M.'s note |
+| Hold | At least 300 ms, and until the new B1 jar has drawn, exactly like the launch cover's hold (§21.11), so the reset never shows |
+| Reveal | The cover lifts with the launch cover's reveal (500 ms, `CUBIC` `EASE_OUT`) onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s. The room tone fades back in |
+| Reduce motion | The cover fades in over 200 ms, using the setting as it was **before** erasing. The reveal follows the launch cover's rule with the defaults, so it's the full 500 ms. B1 then plays with the defaults, and reduce motion is off. Step 1's list says the settings are lost. B1's note page has the ⚙, so text size and reduce motion are one tap away |
+| Sound and haptics | None for the erase itself. It isn't a celebration |
+
+**The core call** (agreed with `t1-core`): `Session.erase_all_data() -> Error`, synchronous, plus `signal data_erased()` on Session.
+- It cancels every pending notification, including the plugin's own cache.
+- It deletes the save files first (`save.json`, `save.tmp`, `save.prev`, `quarantine/`, the debug sandbox), then `settings.cfg`.
+- Memory then matches a fresh first launch: a new gifted starter, `is_first_run()` true, default settings, and no events, journal, memorials or unlocks. One new save is written, as on a fresh install's first launch.
+- The signals arrive in this order: `Bus.settings_changed`, `state_changed`, `data_erased`. `session_ready` doesn't fire again.
+- On error it returns the error and emits nothing. What's deleted stays deleted, and a retry finishes the job. Because the save goes first, a kill mid-erase relaunches as either the old game or a first run.
+
+**Kept on purpose:** iOS's own notification decision. The app can't reset it, so it's handled in §21.5. Any phone backup taken earlier is also kept, because that's the phone's, not the game's. That's why step 1 says "the game keeps no other copy", never "there's no copy anywhere".
+
+### 21.3 Privacy page
+
+Reached by ⚙ → Privacy (2 taps). It's read-only, with no links (the game is offline) and no icons.
+
+```
+┌─────────────────────────────────────┐
+│ (‹)  Privacy                        │  header: PRIVACY_TITLE
+│                                     │
+│ Sourdough collects no data          │  PRIVACY_BODY_1, the lead, in the title style
+│ about you.                          │  (20 / 25 / 30 semibold, ink)
+│                                     │  16 gap
+│ It works fully offline and never    │  PRIVACY_BODY_2 to _6, body 16 / 20 / 24, ink
+│ uses the internet. …                │  (not ink_muted: this page is for reading)
+│                                     │  16 between paragraphs, ragged right
+├─────────────────────────────────────┤
+│ [               Back              ] │  UI_BACK_BTN
+└─────────────────────────────────────┘
+```
+
+**What it must say.** All of this is true today, and narrative words it.
+
+| Fact | Basis |
+|---|---|
+| F1 It works fully offline and never uses the internet | CLAUDE.md rule 6. The plugin makes no network calls (D-072) |
+| F2 No accounts, sign-in, ads, analytics or tracking | Rule 6, D-005 |
+| F3 The starter, journal and settings are saved only on this phone. Nothing is sent to the studio or anyone else | Rule 6 |
+| F4 The warning alert is scheduled on the phone, from the game's own forecast. Nothing is sent | `Notifier` (local notification, D-057) |
+| F5 The phone's own backups (like iCloud Backup) can include the game's save, as they do for any app | **[to verify]** that Godot's iOS `user://` sits in the app's backed-up container. T1 can print `OS.get_user_data_dir()` on the iPhone. If it's excluded from backups, drop F5 |
+| F6 To remove it all, use Erase all data in Settings, or delete the app | §21.2 |
+
+This page and the store's privacy answers (narrative's Phase 5 draft) must say the same thing.
+
+**At the largest text size.** Estimates use §18's method: 0.47 em per character plus 10% slack, with 16 pt side padding.
+
+| Phone | 100% text | 150% text |
+|---|---|---|
+| SE 375 × 667 (content area 507 pt) | Lead 2 lines, each paragraph 3 lines. About 450 pt, so **no scroll** | Lead 3 lines, each paragraph up to 5 lines (about 27 characters a line). About 1,000 pt, so about 2 screens |
+| 17 Pro Max 440 × 956 (720 pt) | No scroll | About 840 pt, a short scroll |
+
+- The lead comes first, so the whole gist ("collects no data") is on screen without scrolling at every size.
+- Header and Back are pinned. The §3 overflow cue (24 pt fade and a visible scrollbar) shows whenever it scrolls.
+- No ellipsis and no sideways scroll. The body is never smaller than 16 pt.
+
+### 21.4 Credits and licenses
+
+Reached by ⚙ → Credits and licenses (2 taps).
+
+```
+┌─────────────────────────────────────┐
+│ (‹)  Credits and licenses           │  header: CREDITS_TITLE
+│ Sourdough, version 0.2.0            │  CREDITS_VERSION, 20 semibold, ink
+│ (studio line)                       │  CREDITS_INTRO, body 16, ink
+│ ─────────────────────────────────── │
+│ Godot Engine                      › │  LinkRow ≥ 64: CREDITS_GODOT_NAME
+│ The game engine. MIT license        │                CREDITS_GODOT_LINE
+│ Parts inside Godot                › │  CREDITS_GODOT_PARTS_*
+│ Figtree                           › │  CREDITS_FIGTREE_*
+│ Fraunces                          › │  CREDITS_FRAUNCES_*
+│ Notification Scheduler            › │  CREDITS_NOTIF_PLUGIN_*
+│ Sounds                              │  CREDITS_SOUNDS_*, no chevron, not a button
+│ Made for this game, with code       │
+├─────────────────────────────────────┤
+│ [               Back              ] │
+└─────────────────────────────────────┘
+```
+
+| Row | Opens | Text shown, verbatim |
+|---|---|---|
+| Godot Engine | A license page | Godot's copyright lines (the "Godot Engine" entry of `Engine.get_copyright_info()`), then `Engine.get_license_text()` |
+| Parts inside Godot | A list page, one LinkRow per remaining `get_copyright_info()` entry, by name only, in the engine's order. Each opens a part page | The part's copyright lines and its license line (for example "Expat"), then each named license's full text from `Engine.get_license_info()`, once each. A license with no text there shows only its line. Every part compiled into the template is listed, used or not, because they all ship in the binary |
+| Figtree | A license page | `assets/fonts/figtree/OFL.txt` (its copyright line plus the SIL OFL 1.1) |
+| Fraunces | A license page | `assets/fonts/fraunces/OFL.txt` |
+| Notification Scheduler (godot-notification-scheduler v6.0, MIT) | A license page | The plugin's `LICENSE`. T1 sends its exact `res://` path |
+| Sounds | Nothing | The line says they were made for this game with code, with no recordings (`art/audio/LICENSES.md`). If a CC0 recording is ever added (D-056), it gets its own row here |
+
+- **Version** comes from `application/config/version` in `project.godot` (0.2.0 today). `GameSession.APP_VERSION` repeats it, so keep one source. Digits are fine off the main screen (§4).
+- **Shipping the files:** `export_presets.cfg` has an empty `include_filter`, so the `.txt` licenses weren't in the PCK. T1 owns the presets and is adding both OFL files and the plugin's `LICENSE`. T1 is also checking that the three `Engine` calls return text on the iOS template. QA's check: every license page in an exported build is non-empty.
+- **Verbatim text, not keys:** license texts and copyright lines come from the files and the Engine calls, never from the catalog. Legal text can't be reworded. That's an exception to CLAUDE.md rule 3, which narrative is raising with the director.
+
+**License pages: how long text stays readable.**
+
+| Rule | Spec |
+|---|---|
+| Type | Body style (16 / 20 / 24 pt), ink on surface (13.85:1), line height 1.35, Figtree. No fine print and no monospace. Legal text gets the same 16 pt floor as everything else |
+| Reflow | The files are hard-wrapped at about 70 characters, which breaks badly at phone widths. A single line break inside a paragraph becomes a space, and a blank line is a paragraph break (12 pt). A line that starts a list item (`1.`, `-`, `*`, `(a)`) starts a new paragraph. An all-caps line of 40 characters or fewer (the OFL's "PREAMBLE", "DEFINITIONS") becomes a 16 semibold heading. The words, case and punctuation never change. Leading indents are dropped |
+| Long words | `AUTOWRAP_WORD_SMART`, so a URL longer than the line breaks inside the word instead of running off screen. URLs are plain text, not links (offline) |
+| Scrolling | One vertical scroll with momentum. Header and Back stay pinned, so leaving never needs a scroll back up. The §3 overflow cue and the 3 pt scrollbar show the position. There's no fast-scroll widget: nobody reads a license end to end on a phone |
+| Length (estimates, §18 method) | OFL, about 4.4 KB: about 4 screens at 100% on the 17e, about 11 at 150% on the SE. Godot's MIT text: about 1 screen. The longest part license (Apache 2.0, about 11 KB, if the template lists it): about 26 screens at 150% on the SE |
+| Speed | Opening a page never stalls the 200 ms push, even with the longest text at 150%. Lay the text out away from the transition, either as one Label per paragraph added over a few frames or as a `RichTextLabel` with `threaded` on (T3's choice). The first screen shows by the end of the push. QA checks it on the iPhone 13 Pro (device) at 150%: no frame over 33 ms while a license page opens |
+
+### 21.5 Warning alert: the permission states
+
+This covers the one opt-in "warning signs" notification (D-025, D-057, D-068). The API was agreed with `t1-core`:
+- `Session.notification_permission()` returns one of `unavailable`, `not_asked`, `asking`, `granted`, `denied`.
+- `set_notifications_enabled(on)` asks iOS itself when permission isn't granted yet. Its bool is true only when permission is granted right away. Otherwise iOS's answer arrives through `notification_permission_changed(state)`, and a grant turns the intent on and saves.
+- `open_notification_settings() -> bool` turns the intent on, then opens Sourdough's page in iOS Settings (the plugin's `open_app_info_settings()`).
+- SettingsStore keeps `notifications` as the player's **intent**, and adds `notifications_asked`.
+- The alert is scheduled only when the intent is on **and** permission is granted.
+- T1 re-reads the permission on every resume, silently, only once it has asked. The state can't change without leaving the app.
+
+**When the game asks: only when the player turns the toggle on.** It never asks at launch, in onboarding, after a feed, or from an event card or the `warning_signs` sheet. The row's note is on screen before the tap, so the tap itself is the informed ask, with no pre-prompt card. iOS's dialog text can't be changed, and notifications need no `Info.plist` usage string. The one exception is the one-time offer card (D-074, §21.10). It asks through this same flow.
+
+```
+ Off, never asked / On / Off by choice      Denied, or turned off in iOS Settings
+│ Warning alert                 (◯━━) │    │ Warning alert           (◯━━) dimmed │
+│ One alert if it shows warning signs │    │ Alerts are off for Sourdough in    │  NOTIF_PERM_DENIED_NOTE
+│ while you're away.                  │    │ your phone's Settings.             │
+                                           │ [       Open iOS Settings        ] │  NOTIF_OPEN_SETTINGS_BTN
+```
+
+| State | `notification_permission()` and intent | Toggle shows | Under it | A tap on the toggle |
+|---|---|---|---|---|
+| No plugin | `unavailable` (desktop, Android, or plugin init failed) | The whole row is hidden, with its divider | | |
+| 1. Off, never asked | `not_asked` | Off | `SETTINGS_WARNING_ALERT_NOTE` | `set_notifications_enabled(true)`, going to state 2. It plays `toggle_on` (sound + light haptic), because the player's tap landed |
+| 2. Asking (the iOS system prompt) | `asking` | The thumb has slid to On (120 ms). The row is inert | Unchanged | Ignored. iOS's dialog sits over the game. The game adds no spinner and no overlay |
+| 3. On | `granted`, intent on | On, with ✓ in the knob | `_NOTE` | Off at once, with no dialog. The pending alert is cancelled (`toggle_off`) |
+| 3b. Off by choice | `granted`, intent off | Off | `_NOTE` | On at once, with no dialog |
+| 4. Denied by iOS | `denied`: at the prompt, earlier, or after an erase (iOS remembers) | Off, **disabled** (§17 Toggle, dimmed). The note below is the visible reason, as with Volume while Sound is off | `NOTIF_PERM_DENIED_NOTE` and a full-width SecondaryButton, `NOTIF_OPEN_SETTINGS_BTN` | Nothing. A re-ask would only get iOS's silent no |
+| 5. Turned off in iOS Settings after being granted | `denied`, intent on | Same as 4 | Same as 4 | Same as 4. The intent stays on, so the alert comes back by itself if the player re-allows it in iOS Settings |
+
+| Transition | What the player sees |
+|---|---|
+| 2 → 3 (Allow) | The toggle stays On. Nothing else: the tap already played its feedback |
+| 2 → 4 (Don't Allow) | The thumb slides back to Off (200 ms, `CUBIC` `EASE_IN_OUT`). The note crossfades to the denied note, and the button reveals below it (180 ms fade + 180 ms height, like "What it means"). No error sound, toast or color: the words carry it |
+| 4 or 5 → "Open iOS Settings" | iOS Settings opens on Sourdough's page. iOS's steps (Notifications, then Allow Notifications, then its ‹ Sourdough link) are outside our control |
+| Back from iOS Settings, now allowed | On resume the row goes to state 3: the thumb slides On (120 ms), the note crossfades back, and the button collapses (180 ms). No sound or haptic, because the player acted in iOS |
+| Back, still not allowed | Nothing changes |
+| 3 → 5 (turned off in iOS while away) | Found on resume. Shown only in Settings. No toast, card or badge anywhere else: the game never nags about it |
+| After "Erase all data" | Intent off and asked false, but iOS keeps its decision. The next tap goes straight to 3 (granted) or 4 (denied), with no dialog, after a moment in `asking` |
+| Reduce motion | The thumb, note and button change instantly, with the note crossfading in 120 ms |
+
+- A moldy starter or an empty jar doesn't change the row. The setting is kept, and the Notifier simply plans nothing (`Notifier.plan()`).
+- Tapping the delivered notification (`NOTIF_WARNING_TITLE` and `_BODY`) just opens the game. The usual resume, return flow and `warning_signs` sheet follow. There's no deep link.
+- **Asked of T1:** if `asking` lasts more than 10 s after the app is active again (the plugin never answered), fall back to `not_asked`, so the row shows state 1 instead of hanging inert.
+
+### 21.6 HUD plate height tween
+
+This closes the board's Phase 5 follow-up. Today the rows cross-fade but the plate snaps to its new height, because it's a `PanelContainer` sized by its content (T3, Phase 4). This replaces §4's one-line rule.
+
+**When the plate changes height:**
+
+| Cause | Plate at that moment |
+|---|---|
+| Variant change (§4): unnamed → normal at B4, normal → empty at "Not today", empty → normal after "Start again" | **Tucked.** Each happens behind a page (§3 HUD tuck) |
+| The hint gains or loses a line at Large or Largest (a status change, or the forecast hint coming or going, §11.1) | **Shown.** At 100% the hint never wraps (§11.1), so this happens only at larger text |
+| Text size | Tucked (Settings is open) |
+| First layout at launch | No tween |
+
+| Rule | Spec |
+|---|---|
+| What moves | The plate's height. Its top edge stays at safe top + 8. The bottom edge, the rounded corners and the shadow move. Rows that stay (the pill, when the name row arrives) slide with the layout. Text never draws outside the plate: each row clips to its own slot |
+| Timing | 280 ms, `CUBIC` `EASE_OUT`, growing or shrinking |
+| An entering row | Its slot opens over the 280 ms. Its content fades in from 120 to 280 ms (`CUBIC` `EASE_OUT`) |
+| A leaving row | Its content fades out over the first 100 ms (`CUBIC` `EASE_IN`). Its slot closes over the 280 ms |
+| Text changing in a staying row | The status change's 250 ms crossfade (§15) runs with the height. The new text is laid out at its final width from the first frame, so it never re-wraps mid-tween |
+| The gear changing rows (unnamed ↔ normal) | It leaves with its old row and enters with its new one, and it's not tappable for those 280 ms. The pill stays tappable unless its own row is entering or leaving |
+| While tucked | No tween. Shrinking changes and text-size changes apply at once, so the plate comes back already in its new shape. **Growing variant changes are the good-news beats** (a name, a new starter): the plate comes back in its old shape (240 ms, §3), then grows. At B4, `NAME_DONE_TOAST` waits until the grow ends. After "Start again", the grow runs while the jar fills (600 ms, §14.5) |
+| Jar region | `jar_region_changed` fires **once**, as the tween starts, with the final region, so T2's 300 ms reframe runs alongside it. Never per frame, or the camera would chase the plate. `plate_bottom()` returns the target during a tween. The target is what the camera frames, so no frame breaks the D-043 floors |
+| Things under the plate | A toast or a coach mark in the toast slot follows the plate's live bottom edge every frame, so nothing overlaps it |
+| Interruptions | A new target mid-tween starts a fresh 280 ms tween from the live height, with no snap. A sheet opening mid-tween jumps to the end state, then tucks |
+| Reduce motion | The height takes its end value in one frame. Content swaps with a 120 ms crossfade, which is a fade, not motion |
+| One way to build it (T3's call) | Put each row in a clipping slot and tween the slot's `custom_minimum_size.y`. The `PanelContainer` follows its content each frame. Reset each slot's minimum to 0 at the end, so later text-size changes still lay out naturally. Hold the plate's `resized` → `layout_changed` link during the tween |
+| QA | Height H0 at 0 ms, between at 140 ms, H1 at 280 ms (±1 frame), and never past either end. One `jar_region_changed` per change. No row content outside the plate's rect on any sampled frame. Reduce motion: H1 on the first frame. B4: the plate returns unnamed, then grows, then the toast enters |
+
+### 21.7 Budgets, motion and components added
+
+The new rows are in §7 (taps), §15 (motion) and §17 (LinkRow). In summary:
+- Erase takes 4 taps.
+- Privacy takes 2.
+- A license takes 3.
+- One of Godot's parts takes 4.
+- Turning the alert on takes 3, including iOS's Allow.
+
+### 21.8 Copy keys (agreed with narrative, 2026-12-03)
+
+The maximums are hard character limits, computed with §18's method. Button labels are 18 everywhere, on stacked full-width buttons.
+
+| Key | Max | Slot |
+|---|---|---|
+| `SETTINGS_PRIVACY`, `SETTINGS_CREDITS`, `SETTINGS_ERASE` | 24 each | Settings rows 9 to 11 |
+| `UI_BACK_BTN` | 18 | The pinned footer on every read-only sub-page |
+| `ERASE_CONFIRM_TITLE` | 26 | Step 1 title |
+| `ERASE_CONFIRM_BODY` | 60 | Step 1 lead-in to the list |
+| `ERASE_ITEM_STARTER`, `_JOURNAL`, `_SETTINGS` | 44 each | Step 1 list: the starter and any past ones, the journal with its memorials, the settings. 2 lines at 150% |
+| `ERASE_CONFIRM_WARN` | 90 | Step 1: can't be undone. May say "the game keeps no other copy", never "no copy anywhere" (§21.2) |
+| `ERASE_CONFIRM_YES` / `_NO` | 18 / 18 | Step 1 destructive (secondary) / safe (primary) |
+| `ERASE_FINAL_TITLE` / `_BODY` | 26 / 120 | Step 2: the game starts again from the very beginning |
+| `ERASE_FINAL_YES` / `_NO` | 18 / 18 | Step 2 destructive (secondary) / safe (primary) |
+| `ERASE_FAILED` | 60 | Step 2 error line, with a retry |
+| `PRIVACY_TITLE` | 26 | Header |
+| `PRIVACY_BODY_1` | 60 | The lead, in the title style |
+| `PRIVACY_BODY_2` to `PRIVACY_BODY_6` | 120 each | Paragraphs covering F1 to F6 (§21.3) |
+| `CREDITS_TITLE` | 26 | Header |
+| `CREDITS_VERSION` | 26 | "Sourdough, version {version}" |
+| `CREDITS_INTRO` | 120 | The studio line. **The user's call**: no personal names unless they ask (public repo, CLAUDE.md rule 10) |
+| `CREDITS_GODOT_NAME` / `_LINE`, `CREDITS_GODOT_PARTS_*`, `CREDITS_FIGTREE_*`, `CREDITS_FRAUNCES_*`, `CREDITS_NOTIF_PLUGIN_*`, `CREDITS_SOUNDS_*` | 26 / 60 | LinkRow title / sub. Put the license name in the line (for example "Typeface for all text. SIL Open Font License") |
+| `NOTIF_PERM_DENIED_NOTE` | 60 | State 4 and 5 note |
+| `NOTIF_OPEN_SETTINGS_BTN` | 18 | "Open iOS Settings" (17). "Turn on in iOS Settings" (23) is too long at 150% |
+
+These are cut, as agreed with narrative:
+- `CREDITS_LICENSE_BTN`: rows carry a ›.
+- `NOTIF_PERM_ASK_*` and `NOTIF_PERM_NOT_NOW_BTN`: there's no pre-prompt.
+- `NOTIF_QUIET_NOTE`: rows stay short. "Never at night" may go in `_NOTE` if it fits in 60.
+
+Reused, no new copy: `SETTINGS_WARNING_ALERT`, `_NOTE`, `UI_BACK_A11Y` (the ‹ button's accessibility name), `UI_DONE_BTN`.
+
+The one-time offer's 7 keys (`ALERT_OFFER_*`, D-074) are listed in §21.10. narrative committed the keys above in a7baa22.
+
+### 21.9 Open decisions from this pass
+
+| Item | Owner | My recommendation |
+|---|---|---|
+| A one-time contextual offer of the warning alert | **Decided, D-074: yes.** Specified in §21.10 | |
+| An App Store submission needs a privacy policy URL | **Decided, D-074:** it waits for a store submission, which is the user's call. The §21.3 text is the draft | |
+| `CREDITS_INTRO`: the studio name and credit lines | **Decided, D-074:** neutral, with no personal names unless the user supplies one | |
+| License texts shown verbatim, outside the catalog (a rule 3 exception) | **Decided, D-074:** accepted. Headings, row labels and buttons still use `tr()` keys | |
+| F5 (phone backups) depends on where Godot's iOS `user://` lives | T1, check on the iPhone | Keep F5 if `OS.get_user_data_dir()` is in the backed-up container |
+| The `asking` timeout (10 s, then back to `not_asked`) | T1 | As in §21.5 |
+| Erase hidden while `is_first_run()` | Decided here | |
+| Alert row moved to row 2 | Decided here (§21.1) | |
+
+### 21.10 The one-time warning-alert offer (D-074)
+
+The alert is the safety net for the only loss (D-025), but it defaults off and lives in Settings. So the game offers it **once per player**, at the moment its value is obvious.
+
+**When it shows**
+
+| Rule | Spec |
+|---|---|
+| Triggers (whichever comes first) | **Warning:** the player acknowledges their first `warning_signs` sheet (either button). **Away:** a launch or resume whose return covers 24 h or more away, the same span the return summary uses. If a warning trigger arrives while an away offer is armed but not yet shown, in any session, the warning version replaces it, because it's the more specific one |
+| When the card rises | At the next idle main screen after the trigger, through the event presenter (§12). After a warning trigger: once the surface check or the feed has finished and the screen is idle. After an away trigger: once the return flow ends (the time-lapse, then the summary card dismissed, or the attention sheet resolved) |
+| Never during the tour | The tour already holds the presenter (§14.4). A trigger that fires before the tour ends stays armed and shows at the first idle after it ends. Nothing arms while the starter has no name |
+| Never at a bad moment | Not while the starter is `moldy`, the jar is empty, or the discard and restart flow is open. The offer stays armed until a living starter is back on an idle main screen. It never shows right after a loss |
+| Only when there's a choice to make | Only when `notification_permission()` is `not_asked` and the intent is off. If the player has already turned the alert on or off in Settings, or iOS has decided, it never shows |
+| Once per player | It's marked done **when the card appears**, before any answer. "Not now", a swipe down, any action button, or a kill while it's up all count, and it's never shown again. Only "Erase all data" resets it, as with a fresh install |
+
+**Component and placement**
+
+| Rule | Spec |
+|---|---|
+| Component | The existing nudge **Card** (§17), above the action bar in the card slot. Title, body, then 2 stacked buttons. A TextButton "Not now" sits above a PrimaryButton "Turn on alert" at the bottom (E zone). The recommended action is primary, as in §12. There are no new components and no icons |
+| Event presenter | A UI-only item in the presenter's queue, ranked **after `attention` and before `nudge`**. It isn't a SimEvent: it writes no journal line and needs no `AckEventAction`. It follows principle 4 (§1): one card at a time. If a nudge card or the feed result card is up, it waits its turn. An info toast may still show while it's up, as with any card |
+| Caps | **Outside every cap.** It's a card, not a toast, so the 4-a-day info toast cap never sees it and it never uses up a toast. It doesn't use or wait on the 2-a-day nudge cap or quiet hours either. It shows once ever, and only right after something the player just saw, often late at night, when the alert matters most |
+| 3D input | As any card: the jar stays live outside the card's rect |
+
+```
+ 375 × 667, 100% text
+│ ╭─────────────────────────────────╮ │
+│ │ Want a heads-up?                │ │  ALERT_OFFER_TITLE, 20 semibold, ink
+│ │ If Bramble starts showing       │ │  ALERT_OFFER_BODY_WARNING or _AWAY, 16, ink
+│ │ warning signs while you're away,│ │  (picked by the trigger)
+│ │ the game can send one alert.    │ │
+│ │             Not now             │ │  TextButton: ALERT_OFFER_NO
+│ │ [██████ Turn on alert ███████]  │ │  PrimaryButton: ALERT_OFFER_YES
+│ ╰─────────────────────────────────╯ │
+│ ╭ Feed  Smell  Inspect  Place  … ╮ │  action bar
+```
+
+**Turning it on uses §21.5's flow.** "Turn on alert" calls `set_notifications_enabled(true)`, the same call as the Settings toggle.
+
+| Step | What the player sees |
+|---|---|
+| Tap "Turn on alert" | The normal button feedback. Both buttons go inert (state `asking`), and iOS's own dialog shows over the game |
+| Allow | The card's body crossfades (250 ms) to `ALERT_OFFER_ON`, and the buttons collapse (180 ms). The card then leaves on the toast timing (2.5 s + 70 ms per character, at most 7 s), or on a tap. With "Keep messages on screen" on, it leaves only on a tap. The Settings row now shows state 3 |
+| Don't Allow | The same, with `ALERT_OFFER_OFF`, a calm line that says Settings has it later. There's no "Open iOS Settings" button here: the player just said no, so the game doesn't push. The Settings row now shows state 4 |
+| No answer (T1's 10 s fallback) | The card leaves quietly. It still counts as shown |
+| "Not now" | The card leaves (200 ms). Nothing else happens, ever |
+| Reduce motion | Card in and out as fades (§15), the crossfade and the collapse instant |
+
+**Taps:** "Turn on alert", then Allow = 2 (§7).
+
+**Keys** (sent to narrative, §18 method):
+
+| Key | Max | Slot |
+|---|---|---|
+| `ALERT_OFFER_TITLE` | 26 | Card title |
+| `ALERT_OFFER_BODY_WARNING` | 120, with a 16-character `{name}` | The warning trigger: offers the alert in case this happens while away. May mention "never at night" |
+| `ALERT_OFFER_BODY_AWAY` | 120, with a 16-character `{name}` | The away trigger: offers the alert for the next long absence. May mention "never at night" |
+| `ALERT_OFFER_YES` | 18 | PrimaryButton, "Turn on alert" (13) |
+| `ALERT_OFFER_NO` | 18 | TextButton, "Not now" (7) |
+| `ALERT_OFFER_ON` | 60 | After Allow: it's on, and Settings can change it |
+| `ALERT_OFFER_OFF` | 60 | After Don't Allow: no alert, and Settings has it if they change their mind |
+
+Rules for the wording:
+- Calm, never fear.
+- No claim that the alert prevents mold.
+- No promise of an exact time.
+- The `{name}` is always a living starter, because of the rules above.
+
+**Trigger (sent to `t1-core`):**
+- One persisted field in SettingsStore, `alert_offer`: `none` → `armed_warning` or `armed_away` → `done`. Erase resets it to `none`. T1 names it.
+- Arming:
+  - On the first `AckEventAction` for `warning_signs`: `armed_warning`.
+  - On a launch or resume whose away span is 24 h or more: `armed_away`, unless the field already holds `armed_warning`.
+  - A warning ack also replaces `armed_away` with `armed_warning`.
+  - Never while `is_first_run()`. `alert_offer_pending()` also returns `&""` then, so `{name}` is always set.
+- As built by T1:
+  - The field is `SettingsStore.alert_offer`, with the values `&"none"`, `&"armed_warning"`, `&"armed_away"` and `&"done"`.
+  - On the 10 s `asking` fallback (§21.5), T1 also clears `notifications_asked`, so the row reads state 1.
+  - If iOS answers after the fallback, `asked` flips back to true, but the intent stays off.
+- `Session.alert_offer_pending() -> StringName`:
+  - Returns `&"warning"`, `&"away"` or `&""`.
+  - It's `&""` when the field is done or none, when `notification_permission()` isn't `not_asked`, when the intent is on, or when the starter is moldy or the jar is empty.
+- `Session.mark_alert_offered()`: sets `done` and saves settings. T3 calls it when the card appears.
+
+### 21.11 The launch cover (proposed by art-director, adopted here)
+
+Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to the first frame. The first two are `launch_bg` #C2B79E, a warm oat that is the mean of the day's first frame at 390 × 844 (art-direction §2.2, §23.2). A day start then changes only content. A night start still steps down hard to the darker night frame (mean about #6B5E4F), and the first draw can hitch while shaders compile. One full-screen cover in `launch_bg` covers that seam. The erase cover (§21.2) is the same cover.
+
+| Rule | Spec |
+|---|---|
+| When | Every cold launch, first launch included. Not on resume from the background: iOS shows the app's last frame there |
+| Hold | The cover is up from the first frame. It lifts once `session_ready` has fired **and** the jar has drawn after it, which is 2 `RenderingServer.frame_post_draw` after `session_ready`. So the player never sees a pre-catch-up jar or the first-draw hitch. **At most 3 s:** if the jar hasn't drawn by then, it lifts anyway, so nobody is ever held behind a blank screen |
+| Reveal | 500 ms fade, `CUBIC` `EASE_OUT`. Reduce motion (the stored setting, which loads before the first frame): a 200 ms crossfade |
+| Touch | The cover is `STOP` while it holds and `IGNORE` from the moment it starts lifting, so the jar is live during the reveal |
+| What comes next | Everything on the launch path starts when the reveal **starts**, not when the cover first appeared: B1's 1.6 s note page and its 2.4 s camera ease (§14.4), or the return flow's time-lapse (§12). The hold never eats their timing |
+| Sound | The room tone fades in with the reveal |
+| Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
+| QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
 
 ## Sources
 

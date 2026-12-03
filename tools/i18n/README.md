@@ -6,14 +6,18 @@ Owner: narrative-designer (D-028). Run everything from the repo root.
 |---|---|
 | `check_copy.py` | Checks every `Key \| Text \| Max` row in `docs/narrative.md`, `docs/events-catalog.md` and `docs/game-copy.md`: worst-case length, unique keys, banned words, the safety lint and the variant rule. It also checks the code tracks' `src/i18n/pending_*.csv` rows: the same word and safety lint, no length check, and no key that is already in the catalog or in another pending file (game-copy §16). |
 | `build_catalog.py` | Runs `check_copy.py`, then generates `src/i18n/en.csv` from the same rows (ADR-014). Any checker error stops the build and leaves `en.csv` as it was. |
+| `check_store.py` | Checks `docs/store-listing.md`, the App Store draft (Phase 5, prepared only, D-072): Apple's limits (name and subtitle 30, promotional text 170, keywords 100, description 4,000), the keyword format, em dashes, exclamation marks, the game's banned words (read from `check_copy.py`) and a few store-only claims ("healthy", "teaches", "free" and so on). The listing never goes into `en.csv`. |
 
 ```bash
 python3 -I tools/i18n/check_copy.py .              # exit 0 means clean
 python3 -I tools/i18n/build_catalog.py .           # check, then write src/i18n/en.csv
 python3 -I tools/i18n/build_catalog.py . --check   # check, then exit 1 if en.csv is stale (for CI)
+python3 -I tools/i18n/check_store.py .             # the store listing draft; exit 0 means clean
 ```
 
-Last run, 2026-11-26 (after the T1 and T3 copy passes): `wrote src/i18n/en.csv: 640 strings, 40043 bytes, sha256 0a75e14b38b66c84`. A second run printed `unchanged.` with the same hash.
+Last run, 2026-12-03 (Phase 5 copy: erase, privacy, credits, notification states and the one-time alert offer, OD-46 stage lines, D-075): `wrote src/i18n/en.csv: 736 strings, 45423 bytes, sha256 6e7430eaa56b904c`, then `--check` printed `OK, up to date.` with the same hash. `check_store.py` printed `OK` (name 27/30, subtitle 29/30, promotional text 129/170, keywords 96/100, description 1664/4000). It was also run on a deliberately broken copy, and it caught all 7 planted problems (length, em dash, keyword repeat, exclamation mark, 3 banned words).
+
+`{version}` (worst case 16, "10.12.100 (1234)") joined the placeholder table in Phase 5 for `CREDITS_VERSION`.
 
 **`en.csv` format.** Header `keys,en`. One row per key, sorted by key. UTF-8 without a BOM, LF line endings. Fields are quoted per RFC 4180 when they hold a comma, a quote or a line break. Straight quotes become curly (U+2018, U+2019, U+201C, U+201D). `{placeholders}` are left as they are for `tr(key).format({...})`. `**(sci)**` review marks are stripped. The same docs always give the same bytes, and the file is only rewritten when its bytes change.
 

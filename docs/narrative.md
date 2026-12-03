@@ -401,7 +401,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 
 ### 9.4 Restart frame
 
-- **First loss:** M.'s spare in the fridge (`RESTART_BODY_FIRST`). It closes M.'s thread kindly. Agreed with `game-designer` (mechanics §8.2) and the scientist (fixture `SPARE_FROM_FRIDGE`: the mature fixture at 4 °C, `food` 0.02, `starved_h` 20, `vigor` 0.70, `hooch` 0.25): it starts cold `dormant` on the counter and warms up. The first feed gives `recovering`, and the rise is normal by the second. That reuses `REACT_FRIDGE_OUT_NEUTRAL`, `waking_up` and `back_to_strength`, so the restart is an active beat, not a wait.
+- **First loss:** M.'s spare in the fridge (`RESTART_BODY_FIRST`). It closes M.'s thread kindly. Agreed with `game-designer` (mechanics §8.2) and the scientist. As built, it is the `first_restart` preset (`src/sim/starter_presets.gd`): fed, 1 h out, then 14 days in the fridge, at maturity 0.2 like every preset, so it is `young` and earns all three stage lines (D-073). It starts cold `dormant` on the counter and warms up. The first feed gives `recovering`, and the rise is normal by the second. That reuses `REACT_FRIDGE_OUT_NEUTRAL`, `waking_up` and `back_to_strength`, so the restart is an active beat, not a wait.
 - **Later losses:** "a spoonful from a friend" (`RESTART_BODY_LATER`), starting at `at_peak`, so a second loss never brings another wait.
 
 ## 10. Decisions (narrative)

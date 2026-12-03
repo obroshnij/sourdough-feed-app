@@ -23,6 +23,13 @@ ACTION_JOURNAL,Journal
 ACTION_JOURNAL_A11Y,Open the journal
 ACTION_SMELL,Smell
 ACTION_SMELL_A11Y,Smell the starter
+ALERT_OFFER_BODY_AWAY,"Next time you’re away a while, the game can send one alert if {name} shows warning signs. Never at night."
+ALERT_OFFER_BODY_WARNING,Warning signs can start while you’re away. Want one alert if that happens to {name}? Never at night.
+ALERT_OFFER_NO,Not now
+ALERT_OFFER_OFF,"No alert, then. It’s in Settings if you change your mind."
+ALERT_OFFER_ON,Alert on. You can change it any time in Settings.
+ALERT_OFFER_TITLE,Want an alert?
+ALERT_OFFER_YES,Turn on alert
 AWAY_CAPPED,"After two weeks, it held still until now."
 AWAY_FELL,It fell back after its peak.
 AWAY_FRIDGE,It rested in the fridge. Barely a bubble.
@@ -37,8 +44,36 @@ CONTAINER_CERAMIC_CROCK,Ceramic crock
 CONTAINER_CLASSIC_JAR,Classic jar
 CONTAINER_FERMENTATION_VESSEL,Fermenter
 CONTAINER_WIDE_MOUTH_JAR,Wide-mouth jar
+CREDITS_FIGTREE_LINE,Typeface for most text. SIL Open Font License 1.1.
+CREDITS_FIGTREE_NAME,Figtree
+CREDITS_FRAUNCES_LINE,Typeface for names and titles. SIL Open Font License 1.1.
+CREDITS_FRAUNCES_NAME,Fraunces
+CREDITS_GODOT_LINE,The game engine. MIT License.
+CREDITS_GODOT_NAME,Godot Engine
+CREDITS_GODOT_PARTS_LINE,"Code the engine includes, each under its own license."
+CREDITS_GODOT_PARTS_NAME,Libraries inside Godot
+CREDITS_INTRO,"Sourdough is built with free, open tools and typefaces. Thank you to the people who make them."
+CREDITS_NOTIF_PLUGIN_LINE,Schedules the warning alert on iPhone. MIT License.
+CREDITS_NOTIF_PLUGIN_NAME,Notification Scheduler
+CREDITS_SOUNDS_LINE,Made for this game from scratch. No recordings.
+CREDITS_SOUNDS_NAME,Sounds
+CREDITS_TITLE,Credits and licenses
+CREDITS_VERSION,Version {version}
 EMPTY_JAR_BODY,Clean and waiting. Start again whenever you’re ready.
 EMPTY_JAR_TITLE,An empty jar
+ERASE_CONFIRM_BODY,This deletes everything the game has saved on this phone:
+ERASE_CONFIRM_NO,Cancel
+ERASE_CONFIRM_TITLE,Erase all data?
+ERASE_CONFIRM_WARN,This can’t be undone. The game keeps no other copy.
+ERASE_CONFIRM_YES,Continue
+ERASE_FAILED,Couldn’t finish erasing. Please try again.
+ERASE_FINAL_BODY,"It all goes for good. The game starts again from the very beginning: the first note, the tour and a new starter."
+ERASE_FINAL_NO,Keep everything
+ERASE_FINAL_TITLE,Erase and start over?
+ERASE_FINAL_YES,Erase everything
+ERASE_ITEM_JOURNAL,"The whole journal, memorials included"
+ERASE_ITEM_SETTINGS,Your settings and everything you’ve unlocked
+ERASE_ITEM_STARTER,"Your starter, and any past ones"
 EVENT_BACK_TO_STRENGTH_AWAY,It rose like its old self again.
 EVENT_BACK_TO_STRENGTH_JOURNAL_BODY,"After a rough patch, a full rise again. Starters are forgiving like that. A couple of good feeds and it’s itself again."
 EVENT_BACK_TO_STRENGTH_JOURNAL_TITLE,Back to strength
@@ -225,11 +260,11 @@ INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS,"Airy and bubbly, a little pasty, like a t
 INSPECT_CONSISTENCY_UNHEALTHY_MEAN,"A warning sign. Check the surface, then feed it."
 INSPECT_CONSISTENCY_UNHEALTHY_OBS,Soft and flat under a dry skin.
 INSPECT_DEVELOPMENT_MATURE_MEAN,"A mature starter, strong enough to raise bread."
-INSPECT_DEVELOPMENT_MATURE_OBS,"Strong and reliable. It doubles, and bounces back well."
+INSPECT_DEVELOPMENT_MATURE_OBS,Mature and well established. Being young no longer holds its rise back.
 INSPECT_DEVELOPMENT_SEASONED_MEAN,A seasoned starter. The kind people hand down.
-INSPECT_DEVELOPMENT_SEASONED_OBS,"Dependable, with a long history. It has seen a few things."
+INSPECT_DEVELOPMENT_SEASONED_OBS,"Seasoned, with a long history. It has seen a few things."
 INSPECT_DEVELOPMENT_STEADY_MEAN,Maturing nicely. Keep doing what you’re doing.
-INSPECT_DEVELOPMENT_STEADY_OBS,Steadier now. It rises higher and sooner than it did when young.
+INSPECT_DEVELOPMENT_STEADY_OBS,"Steady, past the young stage. The cheesy smell young starters can have is gone."
 INSPECT_DEVELOPMENT_UNHEALTHY_MEAN,"Check the surface, then feed it. It can still recover."
 INSPECT_DEVELOPMENT_UNHEALTHY_OBS,"Run down, with warning signs."
 INSPECT_DEVELOPMENT_WEAKENED_MEAN,Regular feeds at room temperature rebuild it.
@@ -372,15 +407,14 @@ MILESTONE_ONE_WEEK_TOAST,One week together.
 MILESTONE_RESCUED_BODY,"Warning signs, then a feed, and it pulled through. Worth remembering: musty and flat means look closely, then feed."
 MILESTONE_RESCUED_TITLE,Rescued
 MILESTONE_RESCUED_TOAST,Out of the woods. The warning signs are gone.
-MILESTONE_STAGE_MATURE_BODY,A mature starter: it doubles reliably and bounces back well. Strong enough to raise a loaf. M. would be pleased.
+MILESTONE_STAGE_MATURE_BODY,"Mature, and well established. Being young no longer holds its rise back. From here, the feed, the flour, the warmth and its strength decide it. Bake with it at or near its peak."
 MILESTONE_STAGE_MATURE_TITLE,Ready to bake
-MILESTONE_STAGE_MATURE_TOAST,Ready to bake. It doubles reliably now.
-MILESTONE_STAGE_SEASONED_BODY,"Reliable, with a long history now. This is the kind of starter people hand down."
+MILESTONE_STAGE_MATURE_TOAST,Mature now. It has come a long way since it arrived.
+MILESTONE_STAGE_SEASONED_BODY,Weeks and weeks of rising and falling. Nothing about it changed today. It has simply earned the word. This is the kind of starter people hand down.
 MILESTONE_STAGE_SEASONED_TITLE,Seasoned
 MILESTONE_STAGE_SEASONED_TOAST,Seasoned. It has seen a few things.
-MILESTONE_STAGE_STEADY_BODY,It rises higher and sooner now than the young thing M. left behind. A steady starter.
+MILESTONE_STAGE_STEADY_BODY,"No longer young. The cheesy smell young starters can have is gone, and its character has started to show."
 MILESTONE_STAGE_STEADY_TITLE,Steady
-MILESTONE_STAGE_STEADY_TOAST,Stronger now. It has come into its own.
 MOLD_BTN_DISCARD,Discard it
 MOLD_BTN_LATER,Not yet
 MOLD_CONFIRM_BODY,"This can’t be undone. Its journal stays, with a page of its own."
@@ -437,8 +471,10 @@ NAME_SUGGEST_24,Patience
 NAME_TITLE,Give it a name
 NOTIF_HUNGRY_BODY,{name} has eaten everything. Feed it whenever suits you.
 NOTIF_HUNGRY_TITLE,Ready for a feed
+NOTIF_OPEN_SETTINGS_BTN,Open iOS Settings
 NOTIF_PEAK_SOON_BODY,{name} should peak soon. A good time to feed it.
 NOTIF_PEAK_SOON_TITLE,Nearly at its peak
+NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
@@ -470,6 +506,13 @@ PLACE_DIAL_LABEL,Warmth
 PLACE_TEMP_C,{temp} °C
 PLACE_TEMP_LABEL,Temperature
 PLACE_TITLE,Where it lives
+PRIVACY_BODY_1,Sourdough collects nothing about you.
+PRIVACY_BODY_2,"It works fully offline and never uses the internet. No accounts, no sign-in, no ads, no analytics, no tracking."
+PRIVACY_BODY_3,"Your starter, its journal and your settings are saved only on this phone. Nothing is sent to us or anyone else."
+PRIVACY_BODY_4,The warning alert is off unless you turn it on. Your phone schedules it from the game’s own forecast. Nothing is sent.
+PRIVACY_BODY_5,"Your phone’s own backups, like iCloud Backup, can include the game’s save, as they can for any app."
+PRIVACY_BODY_6,"To remove it from this phone, use Erase all data in Settings, or delete the app."
+PRIVACY_TITLE,Privacy
 REACT_FEED_AT_PEAK,Fed right at its peak. Nicely timed.
 REACT_FEED_ENERGETIC,Fed. It seems delighted with the new flour.
 REACT_FEED_LATE,Fed. That should perk it up.
@@ -511,8 +554,11 @@ RESTART_BTN_LATER,Not today
 RESTART_BTN_YES,Start again
 RESTART_TITLE,Start again?
 SETTINGS_A11Y,Settings
+SETTINGS_CREDITS,Credits and licenses
+SETTINGS_ERASE,Erase all data
 SETTINGS_HAPTICS,Vibration
 SETTINGS_KEEP_MESSAGES,Keep messages on screen
+SETTINGS_PRIVACY,Privacy
 SETTINGS_REDUCE_MOTION,Reduce motion
 SETTINGS_SOUND,Sound
 SETTINGS_TEXT_LARGE,Large
@@ -523,7 +569,7 @@ SETTINGS_TIME_LAPSE,Time-lapse on return
 SETTINGS_TITLE,Settings
 SETTINGS_VOLUME,Volume
 SETTINGS_WARNING_ALERT,Warning alert
-SETTINGS_WARNING_ALERT_NOTE,One alert if it shows warning signs while you’re away.
+SETTINGS_WARNING_ALERT_NOTE,One alert if warning signs start while away. Never at night.
 SMELL_ACETONE_1,"Sharp and solvent, like nail polish remover."
 SMELL_ACETONE_2,"Sharp and chemical. Nail polish remover, clearly."
 SMELL_ACETONE_3,"Like nail polish remover. Odd, from flour and water."
@@ -532,7 +578,7 @@ SMELL_ACETONE_NOTE,nail polish remover
 SMELL_ACETONE_TITLE,Nail polish remover
 SMELL_ALCOHOL_1,"Boozy, like stale beer."
 SMELL_ALCOHOL_2,"A whiff of alcohol, like cheap wine."
-SMELL_ALCOHOL_3,"Beery and sharp, like the morning after a party."
+SMELL_ALCOHOL_3,Sharp and boozy. Hard to miss.
 SMELL_ALCOHOL_MEANING,Hungry. Alcohol builds up when food runs low. Normal. Feed it.
 SMELL_ALCOHOL_NOTE,beer
 SMELL_ALCOHOL_TITLE,Boozy
@@ -658,6 +704,7 @@ TRAIT_SENSITIVE_JOURNAL_TITLE,The sensitive type
 TRAIT_SENSITIVE_NAME,Sensitive
 TRAIT_SENSITIVE_REVEAL_TOAST,It’s clear now: {name} is the sensitive type.
 UI_BACK_A11Y,Back
+UI_BACK_BTN,Back
 UI_CLOSE_A11Y,Close
 UI_DECREASE_A11Y,Decrease
 UI_DONE_BTN,Done

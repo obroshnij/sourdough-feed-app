@@ -95,7 +95,7 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 
 1. **The simulation is pure.** `src/sim/` never touches Nodes, scenes or engine singletons (`Time`, `OS`, global `randi()`). Time arrives as arguments, randomness from a seeded `RandomNumberGenerator` passed in. Same inputs, same outputs.
 2. **The jar never shows what the sim didn't produce.** Visuals come from `VisualMapper.from_state()`. Smell and inspection text come from the state, never from an unrelated random pick.
-3. **Every player-facing string goes through `tr()`** with a key in `src/i18n/`. No literal text in scenes or scripts.
+3. **Every player-facing string goes through `tr()`** with a key in `src/i18n/`. No literal text in scenes or scripts. The one exception: license texts are shown word for word from the shipped license files (D-074).
 4. **Static typing everywhere.** Untyped declarations are errors.
 5. **Never present potentially unsafe starter as safe.** Fuzzy growth of any color, or pink, orange or red streaks, means discard. See `docs/sourdough-science.md`.
 6. **Offline only.** No network calls, accounts or analytics.
