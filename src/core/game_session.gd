@@ -336,7 +336,7 @@ static func masked_path(path: String) -> String:
 	return home.sub(uuid.sub(path, "<id>", true), "~")
 
 
-## Debug builds only: QA's kill-mid-save run (SAVE-22, MAN-P5; tools/qa/ios_kill_mid_save.sh). Prints what the
+## Debug builds only: QA's kill-mid-save run (AC-31.6, MAN-P5.4; tools/qa/ios_kill_mid_save.sh). Prints what the
 ## launch loaded from the QA folder, then saves through the real save path every frame, within
 ## QA_SAVE_BUDGET_US, until the app is killed. Per-frame, not one blocking loop, so iOS's launch watchdog
 ## never ends it first. start() calls it for --qa-save-loop. Returns false (and does nothing) in release
@@ -629,10 +629,11 @@ func apply(action: GameAction) -> ActionResult:
 			e.humidity_pct = row[1]
 			e.changed_unix = _starter.sim_time_unix
 			_env = e
+			# OD-47 (D-071): only the place and its temperature, plus the place a merged run started from
+			# (OD-22). Older saves keep their lines with the whole environment record: nothing reads it.
 			main_entry = _make_entry(&"environment", StringName("JOURNAL_LOG_MOVE_%s" % Keys.up(e.location)),
-				move.to_dict())
-			# The first move of a merged run keeps the place it started from (OD-22).
-			main_entry.data["from_location"] = String(env_before.location)
+				{"location": String(e.location), "temperature_c": e.temperature_c,
+					"from_location": String(env_before.location)})
 		&"smell":
 			var smell: SmellReadout = SmellModel.read(_starter, _env)
 			result.readout = smell
@@ -708,6 +709,8 @@ func apply(action: GameAction) -> ActionResult:
 	if main_entry != null:
 		entries.append(main_entry)
 		result.journal_entry = main_entry
+	if action.kind == &"feed" and same_starter:
+		entries.append_array(_stage_entries())
 	if action.kind == &"feed" and not _history.onboarding_path.is_empty():
 		entries.append(_day_one_entry())
 	for entry: JournalEntry in entries:
@@ -1477,6 +1480,9 @@ func _emit_state() -> void:
 func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 	var out: Array[JournalEntry] = []
 	for e: SimEvent in events:
+		if SimEvent.STAGE_TOAST_IDS.has(e.id):
+			# D-073: the stage line written on the same feed is the record.
+			continue
 		var key: StringName = e.key_for("JOURNAL_TITLE")
 		var data: Dictionary = {"event_id": String(e.id), "event_uid": e.uid}
 		if e.id == &"trait_revealed":
@@ -1502,6 +1508,34 @@ func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 		out.append(entry)
 	out.append_array(_journal_unlocks())
 	return out
+
+
+## D-073, progression §4.1: the stage lines due after an accepted feed of this starter, in stage order. A line for
+## each stage the starter has reached (steady, mature, seasoned) that its journal doesn't hold yet, unless the
+## post-feed state shows danger (CLAUDE.md rule 5). Normally one line on the crossing feed: a feed crosses at
+## most one threshold. An older save already past a threshold gets its missing lines on its next clean feed.
+func _stage_entries() -> Array[JournalEntry]:
+	var out: Array[JournalEntry] = []
+	if _starter.empty or RuleFacts.shows_danger(_derived):
+		return out
+	var reached: int = SimConstants.MATURITY_STAGES.find(SimConstants.maturity_stage(_starter.maturity))
+	for i: int in range(1, reached + 1):
+		var stage: String = String(SimConstants.MATURITY_STAGES[i])
+		if _has_stage_line(stage):
+			continue
+		var up: String = stage.to_upper()
+		out.append(_make_entry(&"milestone", StringName("MILESTONE_STAGE_%s_TITLE" % up),
+			{"milestone": "stage", "stage": stage, "body_key": "MILESTONE_STAGE_%s_BODY" % up}))
+	return out
+
+
+## This starter's journal already has the `stage` line (milestone lines are never trimmed).
+func _has_stage_line(stage: String) -> bool:
+	for e: JournalEntry in _journal:
+		if e.kind == &"milestone" and e.starter_id == _starter.id and str(e.data.get("milestone", "")) == "stage" \
+				and str(e.data.get("stage", "")) == stage:
+			return true
+	return false
 
 
 ## One milestone line per new unlock (progression §3: "a one-time narrator intro and a journal line"):
@@ -1729,6 +1763,8 @@ func _merge_move(entry: JournalEntry) -> JournalEntry:
 	last.data = DictReader.saved_form(data)
 	last.args = DictReader.saved_form(entry.args)
 	last.invalidate_size()
+	# The line grew, so the caps apply again (AC-25.5).
+	JournalEntry.trim_capped(_journal)
 	return last
 
 

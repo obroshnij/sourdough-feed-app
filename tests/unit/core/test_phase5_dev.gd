@@ -1,5 +1,5 @@
 extends CoreCase
-## Phase 5 build and debug seams: --qa-save-loop is inert outside debug builds (QA's SAVE-22 hook), its
+## Phase 5 build and debug seams: --qa-save-loop is inert outside debug builds (QA's AC-31.6 hook), its
 ## output lines, the license files the credits page reads (ux-design §21.4) and the debug device report.
 ## Owner: T1.
 

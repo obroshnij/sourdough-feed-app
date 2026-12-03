@@ -5,7 +5,7 @@ extends RefCounted
 ##   --time-scale=<x>    DebugClock time scale
 ##   --perf-log=<csv>    PerfLog output (Phase 2 later)
 ##   --capture=<png>     capture a frame and quit (T2)
-##   --qa-save-loop      QA's kill-mid-save run (SAVE-22, MAN-P5): saves in a loop to user://saves_qa_kill,
+##   --qa-save-loop      QA's kill-mid-save run (AC-31.6, MAN-P5.4): saves in a loop to user://saves_qa_kill,
 ##                       never the real save, until the app is killed (Session.start())
 ## In release builds every field stays empty: parse_args() ignores every flag unless `debug` is true.
 
