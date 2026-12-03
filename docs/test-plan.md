@@ -1,6 +1,6 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5).
+Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
 
 **Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
@@ -444,7 +444,7 @@ Input is injected with `InputEventScreenTouch` and `InputEventScreenDrag`. Numbe
 | AC-08.1 | Each of the 11 state fixtures | The main screen | The pill shows that state's icon shape (UX §11) and its `STATUS_<ID>_WORD`, `STATUS_<ID>_HINT` and `STATUS_<ID>_TAP` keys, all non-empty. `dormant` uses `STATUS_DORMANT_COLD_*` when `ferm(temp_c)` < 0.30, else `STATUS_DORMANT_STARVED_*`. All 11 icons differ. The word renders in ink, and the tone is on the icon and border only. | auto |
 | AC-08.2 | App open | The state changes | The pill updates when `state_changed` fires: a 250 ms crossfade plus a pulse, crossfade only with reduce motion. | auto |
 | AC-08.3 | The main screen, its toasts and cards | All visible text | No `[0-9]` outside the player-typed name (UX §4). | auto |
-| AC-08.4 | Inspect `height`, `bubbles`, `surface` | Each chip | The camera reaches the kind's framing in 500 ms. The card appears within 3 s. The readout keys follow spec §14 at its thresholds. Two taps (UX §7). `consistency` and `development` are absent in the slice. | auto |
+| AC-08.4 | Inspect `height`, `bubbles`, `surface` | Each chip | Views that don't open the jar (`height`, `bubbles`): the camera reaches the kind's framing in 500 ms. Views into the jar (D-079: `surface` always, and `top` on a full jar): the lid has lifted clear before the camera passes the rim, and the camera arrives within 0.8 s (D-079 accepted this). By the constants that is 0.75 s: the lid leads by 0.25 s (`LidOpener.MOVE_S` 0.5 × `WorldView.LID_LEAD_K` 0.5), then the camera's 0.5 s glide. T2 measured about 0.73 s. When the view closes, the lid goes back and settles. At mold the jar stays closed (D-079). With reduce motion, the lid and the camera cut together. The card appears within 3 s. The readout keys follow spec §14 at its thresholds. Two taps (UX §7). `consistency` and `development` are absent in the slice. | auto |
 | AC-08.5 | `moldy` | Every action | Inspect and Journal work. Feed, Smell and Place are locked: each shows a 12 pt lock badge (never color alone) and, when tapped, a visible reason: Feed gives the `MOLD_FEED_BLOCKED` toast, Smell the "Best not" card (`SMELL_MOLDY_*`), Place the `REASON_MOLDY_LOCKED` toast. `mold_found` can be closed with "Not yet", and then a non-dismissable discard card stays above the bar. Discarding takes exactly 2 taps: "Discard it", then "Discard" in the confirmation (UX §7). The `surface` inspect and the status explainer say discard. The scientist signs off on every `unhealthy` and `moldy` string. LINT-06 passes. (UX numbers per ux-designer, 2026-11-26. D-043: T3 builds the locks in Phase 3.) | auto + review |
 | AC-08.6 | Grayscale captures of all 11 states, in random order | Reviewed | Every state is named from the icon and word alone. | review |
 | AC-08.7 | A state shown for the first time | The main screen | The pill shows the "new" dot until tapped, and once only. | auto |
@@ -664,7 +664,7 @@ T1, T2, T3 and T4 rows are mapped from their owners' lists and assertion message
 | 08.1 | `t3/components::status_pill_icon_word_and_kind`, `t3/hud_layout::targets_text_and_names_for_every_status`, `t3/session_fixtures::every_fixture_drives_the_pill_and_hint` | covered |
 | 08.2 | `t3/backfill::ac08_2_pill_crossfade_and_pulse` | covered |
 | 08.3 | `int/ac08_no_digits::ac_08_3_no_digits_on_the_main_screen_toasts_or_cards` (12 fixtures, a feed and a first rise, the real UiRoot), `t3/flows::forecast_becomes_the_hint_after_a_feed` | covered |
-| 08.4 | `property/inspection_rules` (spec §14 thresholds at value - ε and value; fuzz only when moldy; the camera at the framing in 500 ms), `t3/feed_place_smell::inspect_chip_moves_the_camera_and_reads_the_sim` (P0 chips only, the card in 2 taps), `t2/orbit_camera::bubbles_preset_stays_above_the_rim_at_every_rise` | covered |
+| 08.4 | `property/inspection_rules` (spec §14 thresholds at value - ε and value; fuzz only when moldy; the camera's own glide to a framing in 500 ms, driven on the rig without the lid), `t3/feed_place_smell::inspect_chip_moves_the_camera_and_reads_the_sim` (P0 chips only, the card in 2 taps), `t2/orbit_camera::bubbles_preset_stays_above_the_rim_at_every_rise`. D-079 views into the jar: `t2/lid_sight::test_surface_lifts_the_lid_clear_before_the_camera_rises_and_back_after_it_leaves` (per frame: the lid has finished lifting before the camera leaves, arrival at `LidOpener.MOVE_S × WorldView.LID_LEAD_K + OrbitCamera.FOCUS_S` within 2 frames, the lid back at rest after, one `lid_lift` and one `lid_set`), `::test_every_preset_sees_the_starter_top_with_the_lid_where_the_code_puts_it` (which views open the jar), `::test_reduce_motion_cuts_the_lid_and_the_camera_together`, `::test_at_mold_the_jar_stays_closed_and_every_view_still_sees_the_top`. Device: MAN-P5.5 step 3 | covered |
 | 08.5 | `t3/feed_place_smell::moldy_locks_feed_smell_and_place`, `t3/flows::mold_flow_to_memorial_and_restart`, `t1/phase3_session::moldy_locks_and_the_discard_flow`, `int/ac04::ec_07_moldy_stays_moldy_whatever_the_player_tries`, `lint copy`. MAN-S2, scientist sign-off. | covered |
 | 08.6 | MAN-12, MAN-S4 | manual only |
 | 08.7 | `t3/flows::new_state_dot_when_the_api_exists`, `t1/phase3_session::seen_states_for_the_new_dot` | covered |
@@ -1782,11 +1782,12 @@ The Mac window found 4 problems (§3B.11). This step checks whether the phone sh
 2. The Mac: `tools/qa/ios_kill_mid_save.sh --rounds=20`. It needs a debug build with T1's `--qa-save-loop` hook (39b58f2 on), and stops with "HOOK MISSING" (exit 4) without one. It saves to its own folder, never to your real save.
 3. Send back: nothing. QA keeps the last lines, including `RESULT:`, and the logs in `build/qa/kill/`.
 
-#### MAN-P5.5 Feel, haptics and sound (MAN-D3, MAN-D4, MAN-D5, AC-31.7)
+#### MAN-P5.5 Feel, haptics and sound (MAN-D3, MAN-D4, MAN-D5, AC-31.7, AC-08.4)
 
 1. You: run every MAN-D3, MAN-D4 and MAN-D5 item. MAN-D5 now includes D-081's phone controls: the silent switch mutes the game, the volume buttons change its level, and haptics still play with the switch on silent.
 2. You: feed, then swipe the app away in the app switcher at once. Reopen. **Look for:** the feed is there once, in the jar and the journal.
-3. Send back: a yes or no per item, your one-line D-059 haptics verdict, and, if haptics stopped on silent, the iOS Haptics setting from MAN-D5.
+3. You (D-079, your report): on a healthy starter, tap Inspect, then Surface. **Look for:** the lid lifts and slides aside first, then the camera rises, and you see the starter's top, not the lid. Close the inspection. **Look for:** the camera comes back down and the lid goes back on and settles, with its sound.
+4. Send back: a yes or no per item, your one-line D-059 haptics verdict, and, if haptics stopped on silent, the iOS Haptics setting from MAN-D5. For step 3, a screenshot of the Surface view (side button and volume up).
 
 #### MAN-P5.6 The warning alert (AC-28, MAN-D6)
 
