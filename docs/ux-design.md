@@ -298,6 +298,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Read a license | ⚙ → Credits and licenses → a row | 3 | 3 |
 | Read one of Godot's parts | ⚙ → Credits and licenses → Parts inside Godot → a part | 4 | 4 |
 | Turn on the warning alert | ⚙ → Warning alert → Allow (iOS's dialog) | 3 | 3 |
+| Turn it on from the one-time offer (§21.10) | "Turn on alert" → Allow | 2 | 2 |
 | Turn it back on after a denial | ⚙ → Open iOS Settings, then iOS's own steps | 2 + iOS | n/a, iOS's steps |
 
 Tap 3 is spare on the common path on purpose. It absorbs the time-lapse skip on returns.
@@ -576,6 +577,7 @@ Three layers, always in agreement because all three read the same sim state:
 - The queue releases 600 ms after the main screen goes idle, in priority order: attention, then nudge, then info.
 - Only one tier presents at a time, except that a toast may show while a card is up.
 - Items dropped by the caps still go to the journal. Drop order: ambient first, then merged duplicate info, then the oldest info.
+- Phase 5: the one-time warning-alert offer card (§21.10) joins this queue after `attention` and before `nudge`. It sits outside every cap.
 
 **Vertical slice events (game-designer):**
 
@@ -1269,7 +1271,7 @@ This covers the one opt-in "warning signs" notification (D-025, D-057, D-068). T
 - The alert is scheduled only when the intent is on **and** permission is granted.
 - T1 re-reads the permission on every resume, silently, only once it has asked. The state can't change without leaving the app.
 
-**When the game asks: only when the player turns the toggle on.** It never asks at launch, in onboarding, after a feed, or from an event card or the `warning_signs` sheet. The row's note is on screen before the tap, so the tap itself is the informed ask, with no pre-prompt card. iOS's dialog text can't be changed, and notifications need no `Info.plist` usage string. A one-time contextual offer is an open decision (§21.9).
+**When the game asks: only when the player turns the toggle on.** It never asks at launch, in onboarding, after a feed, or from an event card or the `warning_signs` sheet. The row's note is on screen before the tap, so the tap itself is the informed ask, with no pre-prompt card. iOS's dialog text can't be changed, and notifications need no `Info.plist` usage string. The one exception is the one-time offer card (D-074, §21.10). It asks through this same flow.
 
 ```
  Off, never asked / On / Off by choice      Denied, or turned off in iOS Settings
@@ -1375,18 +1377,99 @@ These are cut, as agreed with narrative:
 
 Reused, no new copy: `SETTINGS_WARNING_ALERT`, `_NOTE`, `UI_BACK_A11Y` (the ‹ button's accessibility name), `UI_DONE_BTN`.
 
+The one-time offer's 7 keys (`ALERT_OFFER_*`, D-074) are listed in §21.10. narrative committed the keys above in a7baa22.
+
 ### 21.9 Open decisions from this pass
 
 | Item | Owner | My recommendation |
 |---|---|---|
-| A one-time contextual offer of the warning alert. A nudge card ("Want an alert if this happens while you're away?", with "Turn on alert" and "Not now") shown once, after the player resolves their first `warning_signs`, or on the first return after 24 h or more away. "Turn on alert" goes straight to iOS's dialog, and it's never shown again either way | director, game-designer | **Yes.** The alert is D-025's safety net, but it sits in Settings, default off, and most players never open Settings. This is the moment its value is obvious. It's within the nudge caps. Keys come after the decision |
-| An App Store submission needs a privacy policy URL. Phase 5 doesn't submit, but the §21.3 text could be hosted as-is later | director | Reuse the §21.3 words, so the page and the URL never disagree |
-| `CREDITS_INTRO`: the studio name and credit lines | the user | Nothing personal unless the user asks (public repo) |
-| License texts shown verbatim, outside the catalog (a rule 3 exception) | director (narrative raises it) | Accept: legal text must not be reworded |
+| A one-time contextual offer of the warning alert | **Decided, D-074: yes.** Specified in §21.10 | |
+| An App Store submission needs a privacy policy URL | **Decided, D-074:** it waits for a store submission, which is the user's call. The §21.3 text is the draft | |
+| `CREDITS_INTRO`: the studio name and credit lines | **Decided, D-074:** neutral, with no personal names unless the user supplies one | |
+| License texts shown verbatim, outside the catalog (a rule 3 exception) | **Decided, D-074:** accepted. Headings, row labels and buttons still use `tr()` keys | |
 | F5 (phone backups) depends on where Godot's iOS `user://` lives | T1, check on the iPhone | Keep F5 if `OS.get_user_data_dir()` is in the backed-up container |
 | The `asking` timeout (10 s, then back to `not_asked`) | T1 | As in §21.5 |
 | Erase hidden while `is_first_run()` | Decided here | |
 | Alert row moved to row 2 | Decided here (§21.1) | |
+
+### 21.10 The one-time warning-alert offer (D-074)
+
+The alert is the safety net for the only loss (D-025), but it defaults off and lives in Settings. So the game offers it **once per player**, at the moment its value is obvious.
+
+**When it shows**
+
+| Rule | Spec |
+|---|---|
+| Triggers (whichever comes first) | **Warning:** the player acknowledges their first `warning_signs` sheet (either button). **Away:** a launch or resume whose return covers 24 h or more away, the same span the return summary uses. When both happen in one session, the warning trigger wins, because it's the more specific one |
+| When the card rises | At the next idle main screen after the trigger, through the event presenter (§12). After a warning trigger: once the surface check or the feed has finished and the screen is idle. After an away trigger: once the return flow ends (the time-lapse, then the summary card dismissed, or the attention sheet resolved) |
+| Never during the tour | The tour already holds the presenter (§14.4). A trigger that fires before the tour ends stays armed and shows at the first idle after it ends. Nothing arms while the starter has no name |
+| Never at a bad moment | Not while the starter is `moldy`, the jar is empty, or the discard and restart flow is open. The offer stays armed until a living starter is back on an idle main screen. It never shows right after a loss |
+| Only when there's a choice to make | Only when `notification_permission()` is `not_asked` and the intent is off. If the player has already turned the alert on or off in Settings, or iOS has decided, it never shows |
+| Once per player | It's marked done **when the card appears**, before any answer. "Not now", a swipe down, any action button, or a kill while it's up all count, and it's never shown again. Only "Erase all data" resets it, as with a fresh install |
+
+**Component and placement**
+
+| Rule | Spec |
+|---|---|
+| Component | The existing nudge **Card** (§17), above the action bar in the card slot. Title, body, then 2 stacked buttons. A TextButton "Not now" sits above a PrimaryButton "Turn on alert" at the bottom (E zone). The recommended action is primary, as in §12. There are no new components and no icons |
+| Event presenter | A UI-only item in the presenter's queue, ranked **after `attention` and before `nudge`**. It isn't a SimEvent: it writes no journal line and needs no `AckEventAction`. It follows principle 4 (§1): one card at a time. If a nudge card or the feed result card is up, it waits its turn. An info toast may still show while it's up, as with any card |
+| Caps | **Outside every cap.** It's a card, not a toast, so the 4-a-day info toast cap never sees it and it never uses up a toast. It doesn't use or wait on the 2-a-day nudge cap or quiet hours either. It shows once ever, and only right after something the player just saw, often late at night, when the alert matters most |
+| 3D input | As any card: the jar stays live outside the card's rect |
+
+```
+ 375 × 667, 100% text
+│ ╭─────────────────────────────────╮ │
+│ │ Want a heads-up?                │ │  ALERT_OFFER_TITLE, 20 semibold, ink
+│ │ If Bramble starts showing       │ │  ALERT_OFFER_BODY_WARNING or _AWAY, 16, ink
+│ │ warning signs while you're away,│ │  (picked by the trigger)
+│ │ the game can send one alert.    │ │
+│ │             Not now             │ │  TextButton: ALERT_OFFER_NO
+│ │ [██████ Turn on alert ███████]  │ │  PrimaryButton: ALERT_OFFER_YES
+│ ╰─────────────────────────────────╯ │
+│ ╭ Feed  Smell  Inspect  Place  … ╮ │  action bar
+```
+
+**Turning it on uses §21.5's flow.** "Turn on alert" calls `set_notifications_enabled(true)`, the same call as the Settings toggle.
+
+| Step | What the player sees |
+|---|---|
+| Tap "Turn on alert" | The normal button feedback. Both buttons go inert (state `asking`), and iOS's own dialog shows over the game |
+| Allow | The card's body crossfades (250 ms) to `ALERT_OFFER_ON`, and the buttons collapse (180 ms). The card then leaves on the toast timing (2.5 s + 70 ms per character, at most 7 s), or on a tap. With "Keep messages on screen" on, it leaves only on a tap. The Settings row now shows state 3 |
+| Don't Allow | The same, with `ALERT_OFFER_OFF`, a calm line that says Settings has it later. There's no "Open iOS Settings" button here: the player just said no, so the game doesn't push. The Settings row now shows state 4 |
+| No answer (T1's 10 s fallback) | The card leaves quietly. It still counts as shown |
+| "Not now" | The card leaves (200 ms). Nothing else happens, ever |
+| Reduce motion | Card in and out as fades (§15), the crossfade and the collapse instant |
+
+**Taps:** "Turn on alert", then Allow = 2 (§7).
+
+**Keys** (sent to narrative, §18 method):
+
+| Key | Max | Slot |
+|---|---|---|
+| `ALERT_OFFER_TITLE` | 26 | Card title |
+| `ALERT_OFFER_BODY_WARNING` | 120, with a 16-character `{name}` | The warning trigger: offers the alert in case this happens while away. May mention "never at night" |
+| `ALERT_OFFER_BODY_AWAY` | 120, with a 16-character `{name}` | The away trigger: offers the alert for the next long absence. May mention "never at night" |
+| `ALERT_OFFER_YES` | 18 | PrimaryButton, "Turn on alert" (13) |
+| `ALERT_OFFER_NO` | 18 | TextButton, "Not now" (7) |
+| `ALERT_OFFER_ON` | 60 | After Allow: it's on, and Settings can change it |
+| `ALERT_OFFER_OFF` | 60 | After Don't Allow: no alert, and Settings has it if they change their mind |
+
+Rules for the wording:
+- Calm, never fear.
+- No claim that the alert prevents mold.
+- No promise of an exact time.
+- The `{name}` is always a living starter, because of the rules above.
+
+**Trigger (sent to `t1-core`):**
+- One persisted field in SettingsStore, `alert_offer`: `none` → `armed_warning` or `armed_away` → `done`. Erase resets it to `none`. T1 names it.
+- Arming:
+  - On the first `AckEventAction` for `warning_signs`: `armed_warning`.
+  - On a launch or resume whose away span is 24 h or more: `armed_away`, unless the field already holds `armed_warning`.
+  - Never while `is_first_run()`.
+- `Session.alert_offer_pending() -> StringName`:
+  - Returns `&"warning"`, `&"away"` or `&""`.
+  - It's `&""` when the field is done or none, when `notification_permission()` isn't `not_asked`, when the intent is on, or when the starter is moldy or the jar is empty.
+- `Session.mark_alert_offered()`: sets `done` and saves settings. T3 calls it when the card appears.
 
 ## Sources
 
