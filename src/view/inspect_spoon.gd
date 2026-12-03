@@ -3,6 +3,8 @@ extends Node3D
 ## The consistency inspection's spoon (ux-design §10, AC-17.5): while the camera moves to the jar mouth
 ## the lid lifts and slides aside, then a spoon dips into the starter, lifts a strand and lets it fall,
 ## and leaves. The lid goes back on. Child of the Jar (jar space, floor at floor_y).
+## - The spoon only says where it wants the lid (lid_now). World moves it, together with any other
+##   mover (D-079), so the two never fight over it.
 ## - The strand and the spoonful take the starter's tint. The motion is the same for every state:
 ##   the readout's words say how this starter behaves, the spoon only shows where to look.
 ## - Never at mold or in an empty jar (World checks before start()).
@@ -43,7 +45,6 @@ var bowl: MeshInstance3D
 var handle: MeshInstance3D
 var spoonful: MeshInstance3D
 var strand: MeshInstance3D
-var _jar: JarView
 var _cream: StandardMaterial3D
 
 
@@ -52,8 +53,7 @@ static func duration() -> float:
 	return WAIT_S + DIP_S + LIFT_S + DROP_S + HOLD_S + OUT_S
 
 
-func _init(jar: JarView) -> void:
-	_jar = jar
+func _init() -> void:
 	name = "InspectSpoon"
 	visible = false
 	var steel := StandardMaterial3D.new()
@@ -127,13 +127,12 @@ func start(surface_y: float, tint: Color, p_reduce_motion: bool) -> void:
 	_pose(0.0)
 
 
-## Ends at once (the focus was released): spoon gone, lid back on.
+## Ends at once (the focus was released): spoon gone. Its lid is World's to put back (lid_k first).
 func stop() -> void:
 	if t < 0.0:
 		return
 	t = -1.0
 	visible = false
-	_lid(0.0, 0.0)
 
 
 func step(dt: float) -> void:
@@ -176,19 +175,31 @@ func shape_at(x: float) -> Vector2:
 
 
 ## Lid lift and lid aside (0..1 each) at time x: off during the camera move, back on as the spoon leaves.
+## The first half lifts it, the second slides it aside, and the reverse going back (LidOpener.pose_for).
 func lid_at(x: float) -> Vector2:
+	return LidOpener.pose_for(lid_k_at(x))
+
+
+## Where the lid is on its trip (0 on, 1 lifted and aside) at time x.
+func lid_k_at(x: float) -> float:
 	if reduce_motion:
-		return Vector2(1.0, 1.0)
+		return 1.0
 	var back: float = WAIT_S + DIP_S + LIFT_S + DROP_S + HOLD_S
-	var k: float
 	if x < WAIT_S:
-		k = clampf(x / WAIT_S, 0.0, 1.0)
-	elif x < back:
-		k = 1.0
-	else:
-		k = 1.0 - clampf((x - back) / OUT_S, 0.0, 1.0)
-	# The first half lifts it, the second slides it aside (and the reverse going back).
-	return Vector2(clampf(k * 2.0, 0.0, 1.0), _smooth(clampf(k * 2.0 - 1.0, 0.0, 1.0)))
+		return clampf(x / WAIT_S, 0.0, 1.0)
+	if x < back:
+		return 1.0
+	return 1.0 - clampf((x - back) / OUT_S, 0.0, 1.0)
+
+
+## The lid the spoon wants right now: none once it has gone.
+func lid_now() -> Vector2:
+	return lid_at(t) if t >= 0.0 else Vector2.ZERO
+
+
+## Its trip position right now, 0 once it has gone.
+func lid_k() -> float:
+	return lid_k_at(t) if t >= 0.0 else 0.0
 
 
 func _pose(x: float) -> void:
@@ -201,15 +212,6 @@ func _pose(x: float) -> void:
 		var r: float = STRAND_BASE_R_M * lerpf(1.0, 0.6, clampf(reach / LIFT_M, 0.0, 1.0))
 		strand.scale = Vector3(r, reach, r)
 		strand.position = Vector3(BOWL_XZ.x, top_y + reach * 0.5, BOWL_XZ.y)
-	var lid: Vector2 = lid_at(x)
-	_lid(lid.x, lid.y)
-
-
-func _lid(lift: float, aside: float) -> void:
-	if _jar == null:
-		return
-	_jar.set_lid_lift(lift)
-	_jar.set_lid_aside(aside)
 
 
 ## The strand's length above the surface right now (m).

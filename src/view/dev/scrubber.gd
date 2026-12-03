@@ -140,12 +140,16 @@ func _run_captures() -> void:
 					# the band above the open sheet as UiRoot sends it. Default: the iPhone SE inspect sheet.
 					var r: PackedStringArray = _arg("region", "28,242,667").split(",")
 					world.rig.fov_deg = OrbitCamera.FOV_DEG
+					# Through World, so a view into the jar takes the lid off first (D-079). Reduce motion
+					# on the camera and the lid only: both cut, and the jar's own motion is unchanged.
 					world.rig.reduce_motion = true
+					world.reduce_motion = true
 					world.rig.set_jar_region(Rect2(0.0, float(r[0]), 375.0, float(r[1])), float(r[2]))
-					world.rig.focus(StringName(_arg("focus", "bubbles")))
+					world._focus(StringName(_arg("focus", "bubbles")))
 					await _capture("%s/%s_tier%s_%s_focus_%s.png" % [dir, prefix, t.to_upper(), s, _arg("focus", "bubbles")], false)
-					world.rig.release_focus()
+					world._on_focus_released()
 					world.rig.reduce_motion = false
+					world.reduce_motion = false
 					continue
 				if v == "orbit":
 					for o: String in _arg("orbits", "-70:15:1,0:15:1,70:15:1,0:-5:1,-70:35:1,70:-5:2.2").split(","):
@@ -325,7 +329,7 @@ func _build_ui() -> void:
 	for focus: StringName in [&"home", &"bubbles", &"surface", &"height", &"top"]:
 		var fb := Button.new()
 		fb.text = String(focus)
-		fb.pressed.connect(world.rig.focus.bind(focus))
+		fb.pressed.connect(world._focus.bind(focus))
 		tier_row.add_child(fb)
 	for u: StringName in RANGES:
 		var row := HBoxContainer.new()
