@@ -283,7 +283,7 @@ Narrative owns the final ids and copy in `events-catalog.md`. VS means the event
 
 Six VS events: `first_rise`, `peaked_while_away`, `hungry_again`, `hooch_forming`, `back_to_strength`, `warning_signs`. Tier mix: 11 info, 2 nudge, 2 attention.
 
-Two milestone toasts, `stage_mature` and `stage_seasoned` (progression §4.1, OD-46), are admitted like `info` events. They count toward the info cap and are feed-only, so they never fire in catch-up. They are milestones, not catalog events. Their copy is `MILESTONE_STAGE_*_TOAST`, and they write no event line. `stage_steady` never toasts.
+Two milestone toasts, `stage_mature` and `stage_seasoned` (progression §4.1, OD-46), are admitted like `info` events. They count toward the info cap and are feed-only, so they never fire in catch-up. They have events-catalog entries and sit at the end of the tie order (D-073). They write no event line, because the stage line is the record. `stage_steady` never toasts.
 
 ### 7.5 Ledger fields the rules need
 

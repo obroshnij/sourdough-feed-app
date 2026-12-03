@@ -69,24 +69,24 @@ Milestones are one-time. Each writes a journal entry. If a milestone fires at th
 - **Starter:** resets with a new starter.
 - **Player:** kept forever.
 
-The last column says what the code writes today (Phase 5, `16b68a7`). "Not written" rows are an open decision for the director. Their `MILESTONE_*` keys exist in the catalog, but nothing uses them.
+The last column says what the code writes today (Phase 5, `16b68a7`). Rows marked post-MVP are not built in the MVP (D-073), because D-068 adds nothing further to the MVP journal. Their `MILESTONE_*` keys stay in the catalog, unused for now.
 
 | id | Scope | Tier | Trigger | Written today |
 |---|---|---|---|---|
 | `named` | Starter | P0 | Name confirmed (B4) | Inside the Day one page (tour and skip starters only, D-070) |
 | `first_feed` | Starter | P0 | First real-time feed (B7) | The Day one page (same) |
 | `first_rise` | Starter | P0 | Paired with the `first_rise` event | The event's line |
-| `first_peak` | Starter | P0 | First real-time `at_peak`, seen or not | Not written. The `whole_wheat` unlock line marks it for the first starter only. |
-| `first_double` | Starter | P0 | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. | Not written |
+| `first_peak` | Starter | Post-MVP | First real-time `at_peak`, seen or not | Post-MVP (D-068). The `whole_wheat` unlock line marks it for the first starter only. |
+| `first_double` | Starter | Post-MVP | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. | Post-MVP (D-068) |
 | `first_hooch` | Starter | P0 | `hooch_forming` first fires | The event's line |
 | `first_nap` | Starter | P0 | First move to `fridge` | The `off_to_nap` line (D-067) |
 | `first_wake` | Starter | P0 | Paired with the `waking_up` event | The event's line |
 | `comeback` | Starter | P0 | `back_to_strength` after a feed whose **pre-feed** `starved_h` was ≥ 24 | The event's line |
-| `rescued` | Starter | P0 | Out of `unhealthy` after a rescue feed | Not written. The feed line reads as a rescue feed (`JOURNAL_LOG_FEED_RESCUE`). |
-| `nose_for_it` | Player | P0 | 4 distinct smell descriptors smelled | Not written |
+| `rescued` | Starter | Post-MVP | Out of `unhealthy` after a rescue feed | Post-MVP (D-068). The feed line reads as a rescue feed (`JOURNAL_LOG_FEED_RESCUE`). |
+| `nose_for_it` | Player | Post-MVP | 4 distinct smell descriptors smelled | Post-MVP (D-068) |
 | `stage_steady`, `stage_mature`, `stage_seasoned` | Starter | P0 | §4.1 (OD-46) | §4.1, to be built in Phase 5 (`t1-core`) |
-| `one_week`, `one_month` | Starter | P0 | Calendar days since `adopted_at`: days owned, not days played | Not written |
-| `flour_<id>` | Player | P1 | First feed with each flour | Not written. The unlock lines mark rye and spelt arriving. |
+| `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played | Post-MVP (D-068) |
+| `flour_<id>` | Player | Post-MVP | First feed with each flour | Post-MVP (D-068). The unlock lines mark rye and spelt arriving. |
 | `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event | The trait page |
 | `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). | The memorial page |
 
@@ -132,7 +132,11 @@ Gentle markers, not achievements. One journal line per stage per starter, and a 
 - What is true at `steady`: the young `cheesy` note is gone (spec §13).
 - `seasoned` is a game label with no sim effect (spec §9).
 
-**Implementation note** (for `t1-core`): the toast fits the `getting_stretchy` pattern, a feed-only `info` rule placed after `trait_revealed`. Its event id would reuse the milestone id (`stage_mature`, `stage_seasoned`). The UI maps its toast to `MILESTONE_STAGE_<S>_TOAST`, as it already does for the trait reveal, and Session writes no event line for it. Any shape is fine if the rules above hold.
+**Implementation (D-073):**
+- Each toast is a feed-only `info` event rule (`on_steps` false, `background` false, D-061), with the ids `stage_mature` and `stage_seasoned`.
+- `t1-core` appends them to the tie order in `rule_index.gd`.
+- They get real entries in `events-catalog.md`. Their toast copy uses the key named there.
+- Session writes no event line for them.
 
 **Test cases** (sent to `qa`):
 
