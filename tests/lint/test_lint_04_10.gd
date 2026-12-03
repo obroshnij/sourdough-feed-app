@@ -64,6 +64,13 @@ func test_lint_10_time_controls_are_debug_only() -> void:
 	check(flags.contains("if not OS.is_debug_build():"), "DevFlags.parse() returns nothing in release builds")
 	var main: String = FileAccess.get_file_as_string("res://src/main/main.gd")
 	check(main.contains("if OS.is_debug_build():\n\t\tadd_child(DevOverlay.new())"), "Main adds the F3 overlay only in debug builds")
+	# Phase 5 (AC-31.6, AC-35.5): T1's --qa-save-loop hook saves in a tight loop, so it must refuse to run in a
+	# release build even if something calls it directly. Checked once the hook exists (T1's 39b58f2).
+	var session: String = FileAccess.get_file_as_string("res://src/core/game_session.gd")
+	var at: int = session.find("func start_qa_save_loop(")
+	if at >= 0:
+		var body: String = session.substr(at, 400).get_slice("\n", 1)
+		check(body.contains("if not OS.is_debug_build()"), "start_qa_save_loop() returns at once in release builds")
 
 
 static func _catalog_keys() -> Dictionary[String, bool]:
