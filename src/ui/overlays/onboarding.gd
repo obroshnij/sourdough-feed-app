@@ -111,6 +111,9 @@ func setup(root: UiRoot) -> void:
 			spotlight.point_at(null))
 	ui.sheets.sheet_opened.connect(_on_sheet_opened)
 	ui.sheets.sheet_closed.connect(_on_sheet_closed)
+	ui.hud.layout_changed.connect(func() -> void:
+		if _slot == &"toast" and coach.is_shown():
+			_place())
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null:
 		# B2 advances when the player has handled the jar: the view's interaction_ended (not the UI's own busy
@@ -345,6 +348,11 @@ func _naming(adopt_path: StringName, open_unlocks: bool) -> void:
 
 
 ## After adoption: B7. The tour path keeps its coaches; a skip opens the feed sheet with none.
+## True when on_adopted() will open the feed sheet at once (B7 with no coaches: the skip paths).
+func adopt_opens_feed() -> bool:
+	return active and not (path == &"tour" and _peak)
+
+
 func on_adopted() -> void:
 	if not active:
 		return
@@ -516,7 +524,8 @@ func _place() -> void:
 			var bottom: float = s.open_top() if s != null else ui.hud.bar_top()
 			y = bottom - COACH_GAP - h
 		&"toast":
-			y = ui.hud.plate_bottom() + COACH_GAP
+			# ux §21.6: under the plate, it follows the plate's live edge while the plate's height eases.
+			y = ui.hud.plate_live_bottom() + COACH_GAP
 		_:
 			y = ui.hud.bar_top() - COACH_GAP - CoachMark.POINTER - h
 			if _point != null and ui.hud.action_bar.is_ancestor_of(_point):

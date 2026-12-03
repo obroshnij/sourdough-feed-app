@@ -61,6 +61,8 @@ var onboarding: Onboarding = null
 const EMPTY_CARD_DELAY_S: float = 0.6
 ## Safety net if the view never reports the time-lapse's end (T2 owns playback).
 const TIME_LAPSE_WAIT_MAX_S: float = 12.0
+## ux §21.6: the plate's return (240 ms) and grow (280 ms), with room to spare.
+const PLATE_GROW_WAIT_MAX_S: float = 1.5
 const READY_POLL_S: float = 0.1
 
 var _insets: SafeInsets = SafeInsets.new()
@@ -357,8 +359,16 @@ func show_empty_card() -> void:
 func _on_flow_finished(outcome: StringName) -> void:
 	match outcome:
 		&"adopted":
-			toast.show_text(session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name}))
-			onboarding.on_adopted()
+			var line: String = session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name})
+			if onboarding.adopt_opens_feed():
+				# The skip path opens the feed sheet at once, as before (the plate stays tucked behind it).
+				toast.show_text(line)
+				onboarding.on_adopted()
+			else:
+				onboarding.on_adopted()
+				# ux §21.6: the plate comes back unnamed, then grows; NAME_DONE_TOAST waits until the grow ends.
+				await _wait_for_plate_grow()
+				toast.show_text(line)
 		&"empty":
 			await get_tree().create_timer(EMPTY_CARD_DELAY_S * UiMotion.time_scale).timeout
 			if session.is_jar_empty() and not sheets.has_open_sheet():
@@ -368,6 +378,15 @@ func _on_flow_finished(outcome: StringName) -> void:
 			toast.show_key(&"MOLD_DONE_TOAST")
 		&"deferred":
 			_show_discard_card_if_moldy()
+
+
+## Waits while the HUD plate's growing variant change is pending or running (ux §21.6), at most
+## PLATE_GROW_WAIT_MAX_S, so a toast never hangs if a sheet keeps the plate tucked.
+func _wait_for_plate_grow() -> void:
+	var end_ms: int = Time.get_ticks_msec() + int(PLATE_GROW_WAIT_MAX_S * 1000.0 * UiMotion.time_scale)
+	await get_tree().process_frame
+	while hud.is_growing() and Time.get_ticks_msec() < end_ms:
+		await get_tree().process_frame
 
 
 # ------------------------------------------------------------------ events (ux §12)
@@ -501,13 +520,16 @@ func _relayout() -> void:
 func _place_overlays() -> void:
 	if not is_node_ready():
 		return
+	# ux §21.6: during a plate height tween the jar region and the card slot use the plate's end height (one
+	# jar_region_changed per change), while the toast slot follows the plate's live edge every frame.
 	var top: float = hud.plate_bottom()
+	var live: float = hud.plate_live_bottom()
 	var bottom: float = hud.bar_top()
 	toast_slot.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	toast_slot.offset_left = _insets.gutter_left()
 	toast_slot.offset_right = -_insets.gutter_right()
-	toast_slot.offset_top = top + TOAST_GAP
-	toast_slot.offset_bottom = top + TOAST_GAP
+	toast_slot.offset_top = live + TOAST_GAP
+	toast_slot.offset_bottom = live + TOAST_GAP
 	card_slot.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	card_slot.offset_left = _insets.gutter_left()
 	card_slot.offset_right = -_insets.gutter_right()
