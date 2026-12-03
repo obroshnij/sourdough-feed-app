@@ -156,6 +156,24 @@ func fit_height() -> float:
 	return ceilf(total)
 
 
+## The panel's inner width from the sheet's own geometry: the screen less the safe sides and the panel's
+## padding. Unlike a child's size it's right before the first layout and while the sheet is hidden, so
+## width-driven layouts (tile rows, the place grid, the feed caption) never decide from a stale width.
+func inner_width() -> float:
+	var pad: float = 40.0
+	if panel != null:
+		var box: StyleBox = panel.get_theme_stylebox(&"panel")
+		if box != null:
+			pad = box.get_minimum_size().x
+	return maxf(size.x - _insets.left - _insets.right - pad, 0.0)
+
+
+## The scroll area's width: inner_width() less the scrollbar.
+func content_width() -> float:
+	var bar: float = scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
+	return maxf(inner_width() - bar, 0.0)
+
+
 ## True when the content is taller than the scroll area (the overflow cue shows).
 func is_scrolling() -> bool:
 	return scroll != null and content.get_combined_minimum_size().y > scroll.size.y + 0.5

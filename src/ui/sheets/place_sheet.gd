@@ -127,14 +127,31 @@ func temp_text(place: StringName) -> String:
 
 func _notification(what: int) -> void:
 	super._notification(what)
-	if what == NOTIFICATION_THEME_CHANGED and _grid != null:
-		# Two across at the largest text, so the labels never clip (ux-design §13).
-		_grid.columns = 2 if get_theme_font_size(&"font_size", &"BodyLabel") >= 24 else 3
+	if (what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_RESIZED) and _grid != null:
+		_relayout_grid.call_deferred()
+
+
+## ux §13: 3 across at 100% and 125%, 2 across at the largest text. Also 2 across when a shown card's longest
+## word can't fit a third of the row, so a card never runs off a narrow phone (QA AC-24.2).
+func _relayout_grid() -> void:
+	if _grid == null or not is_inside_tree():
+		return
+	var cols: int = 2 if get_theme_font_size(&"font_size", &"BodyLabel") >= 24 else 3
+	if cols == 3:
+		var width: float = content_width()
+		var gap: float = float(_grid.get_theme_constant(&"h_separation"))
+		var card_w: float = (width - 2.0 * gap) / 3.0
+		for p: StringName in cards:
+			if cards[p].visible and cards[p].longest_word_width() + 2.0 * ChoiceButton.PAD > card_w + 0.5:
+				cols = 2
+	if _grid.columns != cols:
+		_grid.columns = cols
 
 
 func _on_open() -> void:
 	for p: StringName in cards:
 		cards[p].visible = session == null or session.is_unlocked(p)
+	_relayout_grid()
 	var env: EnvironmentState = session.get_environment() if session != null else EnvironmentState.new()
 	if has_dial(env.location):
 		dial_value = roundi(env.temperature_c)

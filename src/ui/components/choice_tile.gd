@@ -33,7 +33,7 @@ var show_new_dot: bool = false:
 var row_height: float = 0.0:
 	set(v):
 		row_height = v
-		update_minimum_size()
+		_refit()
 
 
 func _init(id: StringName = &"") -> void:
@@ -58,7 +58,8 @@ func _ready() -> void:
 	pressed.connect(func() -> void:
 		show_new_dot = false
 		UiFeedback.send(self, &"tick"))
-	resized.connect(update_minimum_size)
+	resized.connect(_refit)
+	_refit()
 
 
 func _notification(what: int) -> void:
@@ -128,14 +129,20 @@ func text_fits() -> bool:
 	return lines <= max_lines()
 
 
-func _get_minimum_size() -> Vector2:
+## The tile's height follows its wrapped text at its current width. Button's own minimum size ignores a
+## script's _get_minimum_size(), so the height goes through custom_minimum_size (QA AC-24.2: tiles stuck at 44).
+func _refit() -> void:
+	if not is_node_ready():
+		return
 	var w: float = size.x if size.x > 1.0 else 96.0
-	return Vector2(0.0, maxf(maxf(MIN_HEIGHT, content_height(w)), row_height))
+	var h: float = ceilf(maxf(maxf(MIN_HEIGHT, content_height(w)), row_height))
+	if absf(custom_minimum_size.y - h) > 0.5:
+		custom_minimum_size = Vector2(0.0, h)
 
 
 func _changed() -> void:
 	if is_node_ready():
-		update_minimum_size()
+		_refit()
 		queue_redraw()
 
 

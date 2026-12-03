@@ -12,6 +12,7 @@ const DEVICES: Dictionary[String, Array] = {
 	"android_411x914": [Vector2(411, 914), 24.0, 0.0, "Android"],
 	"iphone_se_375x667": [Vector2(375, 667), 20.0, 0.0, "iOS"],
 	"iphone_17e_390x844": [Vector2(390, 844), 47.0, 34.0, "iOS"],
+	"iphone_17_pro_402x874": [Vector2(402, 874), 62.0, 34.0, "iOS"],
 	"iphone_17_pro_max_440x956": [Vector2(440, 956), 62.0, 34.0, "iOS"],
 }
 

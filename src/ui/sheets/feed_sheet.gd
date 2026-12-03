@@ -76,7 +76,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_hooch_box.name = "Hooch"
 	box.add_child(_hooch_box)
 	_hooch_label = _label(&"FEED_STEP_HOOCH", &"SectionLabel")
-	var hrow: HBoxContainer = _tile_row("HoochTiles")
+	var hrow: BoxContainer = _tile_row("HoochTiles")
 	for h: StringName in HOOCH:
 		var t: ChoiceTile = _tile(hrow, h, _hooch_group, "Hooch_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -90,7 +90,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_schedule_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_schedule_box)
 	_schedule_box.add_child(_label(&"FEED_SCHEDULE_QUESTION", &"SectionLabel"))
-	var srow: HBoxContainer = _tile_row("ScheduleTiles")
+	var srow: BoxContainer = _tile_row("ScheduleTiles")
 	_schedule_box.add_child(srow)
 	for a: StringName in ANSWERS:
 		var t: ChoiceTile = _tile(srow, a, _answer_group, "Answer_")
@@ -104,7 +104,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_flour_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_flour_box)
 	_flour_box.add_child(_label(&"FEED_STEP_FLOUR", &"SectionLabel"))
-	var frow: HBoxContainer = _tile_row("FlourTiles")
+	var frow: BoxContainer = _tile_row("FlourTiles")
 	_flour_box.add_child(frow)
 	for f: StringName in SimConstants.FLOUR_IDS:
 		var t: ChoiceTile = _tile(frow, f, _flour_group, "Flour_")
@@ -117,7 +117,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_water_box.name = "Water"
 	box.add_child(_water_box)
 	_water_label = _label(&"FEED_STEP_HYDRATION", &"SectionLabel")
-	var wrow: HBoxContainer = _tile_row("WaterTiles")
+	var wrow: BoxContainer = _tile_row("WaterTiles")
 	for w: StringName in FeedPlanner.HYDRATION_IDS:
 		var t: ChoiceTile = _tile(wrow, w, _water_group, "Water_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -400,7 +400,7 @@ func _largest_text() -> bool:
 func _relayout_inline() -> void:
 	if _hooch_box == null or not is_inside_tree():
 		return
-	var width: float = content.size.x if content.size.x > 1.0 else panel.size.x - 40.0
+	var width: float = content_width()
 	var col: float = 0.0
 	for l: Label in [_hooch_label, _water_label]:
 		col = maxf(col, l.get_combined_minimum_size().x)
@@ -415,15 +415,54 @@ func _relayout_inline() -> void:
 		var above: bool = largest or need > width
 		row_box.vertical = above
 		label.custom_minimum_size = Vector2(0.0 if above else col, 0.0)
+		_stack_if_cramped(tiles, width - (0.0 if above else col + LABEL_GAP))
+	_stack_if_cramped(rows, width)
+	_stack_if_cramped(flour_chips, width)
 	_place_caption(largest)
 
 
+## ux §8.1: tile labels never ellipsize or shrink. When a row's equal tiles are too narrow for a tile's
+## longest word (QA AC-24.2: "Tomorrow" is 111 pt at 150%, the SE's tile is 108), the row stacks its tiles,
+## one full-width tile per line.
+func _stack_if_cramped(tiles: Dictionary, width: float) -> void:
+	var shown: Array[ChoiceTile] = []
+	for t: ChoiceTile in tiles.values():
+		if t.visible:
+			shown.append(t)
+	if shown.is_empty():
+		return
+	var row: BoxContainer = shown[0].get_parent() as BoxContainer
+	var tile_w: float = (width - TILE_GAP * (shown.size() - 1)) / float(shown.size())
+	var cramped: bool = false
+	for t: ChoiceTile in shown:
+		if t.longest_word_width() + 2.0 * ChoiceTile.PAD > tile_w + 0.5:
+			cramped = true
+	if row.vertical != cramped:
+		row.vertical = cramped
+
+
+## The title's one-line width. An autowrapping Label reports almost no minimum width, so the row can't use it.
+func _title_width() -> float:
+	var font: Font = title_label.get_theme_font(&"font")
+	var fsize: int = title_label.get_theme_font_size(&"font_size")
+	return ceilf(font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x)
+
+
+## The caption sits beside the title when both fit on one line, else on its own header line. The title keeps
+## its one-line width beside the caption (QA AC-24.2: it wrapped one letter per line at 1 pt wide), and fills
+## the row when the caption is below it.
 func _place_caption(largest: bool) -> void:
 	var title_row: Node = title_label.get_parent()
 	var header: Node = title_row.get_parent()
-	var need: float = title_label.get_combined_minimum_size().x + LABEL_GAP \
-		+ _same_row.get_combined_minimum_size().x + LABEL_GAP + close_button.get_combined_minimum_size().x
-	var own_line: bool = largest or need > (title_row as Control).size.x
+	var title_w: float = _title_width()
+	var need: float = title_w + LABEL_GAP + _same_row.get_combined_minimum_size().x + LABEL_GAP \
+		+ close_button.get_combined_minimum_size().x
+	var own_line: bool = largest or need > inner_width()
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if own_line else Control.SIZE_SHRINK_BEGIN
+	title_label.custom_minimum_size = Vector2(0.0 if own_line else title_w, 0.0)
+	var spacer: Control = title_row.get_node_or_null(^"TitleSpacer") as Control
+	if spacer != null:
+		spacer.visible = not own_line
 	var want_parent: Node = header if own_line else title_row
 	if _same_row.get_parent() != want_parent:
 		_same_row.reparent(want_parent, false)
@@ -431,15 +470,15 @@ func _place_caption(largest: bool) -> void:
 			title_row.move_child(_same_row, title_label.get_index() + 1)
 
 
-func _tile_row(row_name: String) -> HBoxContainer:
-	var r := HBoxContainer.new()
+func _tile_row(row_name: String) -> BoxContainer:
+	var r := BoxContainer.new()
 	r.name = row_name
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_theme_constant_override(&"separation", TILE_GAP)
 	return r
 
 
-func _tile(row: HBoxContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
+func _tile(row: BoxContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
 	var t := ChoiceTile.new(id)
 	t.name = prefix + String(id)
 	t.button_group = group
@@ -448,7 +487,7 @@ func _tile(row: HBoxContainer, id: StringName, group: ButtonGroup, prefix: Strin
 
 
 ## An inline row: the label column (vertically centered), then the tiles. `_relayout_inline` may stack them.
-func _inline(row_box: BoxContainer, label: Label, tiles: HBoxContainer) -> void:
+func _inline(row_box: BoxContainer, label: Label, tiles: BoxContainer) -> void:
 	row_box.add_theme_constant_override(&"separation", int(LABEL_GAP))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
