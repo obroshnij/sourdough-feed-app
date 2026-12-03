@@ -335,6 +335,10 @@ func _build() -> void:
 	_footer_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_footer_pad)
 	_body = body
+	# QA-P5-6: the header, footer and Done button count toward a fit sheet's height too. A hidden sheet is
+	# never laid out, so on its first open the title wraps at no width and comes out tall; when it settles,
+	# only the body's minimum size changes (not the content's), and the band must follow it.
+	body.minimum_size_changed.connect(_on_content_resized)
 
 
 func _layout() -> void:
