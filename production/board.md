@@ -18,7 +18,7 @@ Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/ev
 | App icon (1024 master) and launch screen | `art-director` | done, merged (5a63298; D-076). The icon waits on the user's review. T1 applies the preset values |
 | Phase 5 acceptance rows and the device checklist: offline and airplane mode, a kill mid-save, clock changes, 15 minutes of battery and thermals, the Mac layout checks for 4 sizes. Also the Unicode noise from `tests/save/` | `qa-engineer` | starting |
 | Screens: "Erase all data", privacy, credits and licenses, notification permission states, the HUD height tween, the one-time alert offer | `t3-ui` | in progress (T1-independent parts first) |
-| Device captures (AC-01.5 draw calls, AC-09.7 first jar frame, AC-12.6, AC-12.12), the idle frame cap on the phone, the spoon look review, side-bubble motion if MAN-D3 says the starter feels static | `t2-view` | after the user's play session |
+| QA's Mac layout check (AC-37): the jar leaves its band above the feed, inspect and place sheets (ux §3, D-062). Device captures (AC-01.5 draw calls, AC-09.7 first jar frame, AC-12.6, AC-12.12), the idle frame cap on the phone, the spoon look review, side-bubble motion if MAN-D3 says the starter feels static | `t2-view` | starts after QA's report: the jar band and the capture hooks first, the rest after the user's play session |
 | Exit: Phase 5 rows green under `--strict` on a fresh clone, every MAN-D check done on the iPhone, store items ready | director | |
 
 ## Phase 4 exit (branch `phase-4-polish`, 396a352): merged into `main` (PR #3)
