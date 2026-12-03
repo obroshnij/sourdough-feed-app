@@ -411,9 +411,9 @@ The top view is pitched 76 degrees, not 60: see the open item in §15.
 
 | Paste top | Pitch | How it reads (Mac estimate, scrubber `--focus=mold`, iPhone SE inspect band) |
 |---|---|---|
-| Up to 0.128 m | 38 | The look to keep. The whole top with its colonies, the colonies on the glass above it, and the rubber band. No lid in frame |
-| 0.136 m (rise 3.0 at the 0.042 m level, flat top) | 30 | Colonies read. The lid's underside fills about the top third of the band |
-| 0.146 m (the highest paste, dome 1.0) | 19 | Colonies read: white halos, blue-green cores. The lid's underside and rim fill about 45% of the band, and the top is foreshortened to about a third |
+| Below about 0.128 m (captured at 0.050 m, the fullest moldy jar) | 38 | The look to keep. The whole top with its colonies, the colonies on the glass above it, and the rubber band. No lid in the band |
+| 0.136 m (rise 3.0 at the 0.042 m level, flat top) | 30 | Colonies read. The lid's underside fills the top 38% of the band |
+| 0.146 m (the highest paste, dome 1.0) | 19 | Colonies read: white halos, blue-green cores. The lid's underside and rim fill the top 49% of the band, and the top is foreshortened to about a third |
 
 A moldy starter never gets near the drop. Mold risk only builds after 24 weighted starved hours (spec §10, `MOLD_ONSET_H`), and by the time it latches the rise has leaked back to 1.0. The reference sim (`tools/sim-reference/sim.py`) confirms it: in 48 worst-case runs (18 to 40 °C, 20% and 80% humidity, big feeds, mold risk carried in at 0 and 0.99), every one latched at rise 1.00, and the highest paste top was 0.050 m (0.053 m with lumps and breathing). So players always see 38 degrees, and the drop is a safety net.
 
