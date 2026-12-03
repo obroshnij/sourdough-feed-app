@@ -11,13 +11,12 @@ const KEY_DIR: Vector3 = Vector3(-0.557, 0.766, 0.321)
 const NIGHT_SHADOW_DIR: Vector3 = Vector3(-0.23, 0.77, -0.59)
 const RIM_DIR: Vector3 = Vector3(0.7, 0.3, -0.65)
 const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
-## How much of the screen each sheet covers from the bottom (ux-design.md §3).
-const SHEET_COVER: Dictionary[StringName, float] = {
-	&"feed": 0.60, &"inspect": 0.42, &"environment": 0.45, &"smell": 0.0,
-}
 
 ## Off for the dev scrubber, which drives the jar directly.
 @export var follow_session: bool = true
+## The screen height in pt that jar regions are measured against. 0 reads it from the display. Tests
+## mount the UI at a device size inside the 64 x 64 headless window, so they set it.
+var screen_h_pt: float = 0.0
 
 @onready var jar: JarView = $Jar
 @onready var rig: OrbitCamera = $CameraRig
@@ -117,6 +116,16 @@ func _ready() -> void:
 			bus.connect(&"time_lapse_skip_requested", skip_time_lapse)
 	if follow_session:
 		bind_session(get_node_or_null(^"/root/Session") as GameSession)
+	# Debug builds only: the device capture lines (test-plan AC-35). Deferred, because the current scene is
+	# set after the main scene's children are ready.
+	if OS.is_debug_build():
+		_add_device_probe.call_deferred()
+
+
+## Adds DeviceProbe when the game itself runs (DeviceProbe.wanted), never in tests, captures or a release.
+func _add_device_probe() -> void:
+	if OS.is_debug_build() and DeviceProbe.wanted(get_tree()):
+		add_child(DeviceProbe.new(self))
 
 
 ## Follows a Session: the autoload in the game, a test harness's Session in tests. Every read of
@@ -500,7 +509,7 @@ func _poll_night(delta: float) -> void:
 
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
-			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
 			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion)
 
 
@@ -653,12 +662,13 @@ func _on_lid_moved(k: float) -> void:
 	_last_lid = k
 
 
-func _on_sheet_opened(sheet_id: StringName) -> void:
+## A sheet mutes pops and stops the orbit. Framing comes only from the band region UiRoot sends with it
+## (QA-P5-2), never from the sheet's id.
+func _on_sheet_opened(_sheet_id: StringName) -> void:
 	_sheets_open += 1
 	_update_pop_mute()
 	audio.on_sheet(true)
 	rig.set_input_enabled(false)
-	rig.set_sheet_cover(SHEET_COVER.get(sheet_id, 0.5))
 
 
 func _on_sheet_closed(_sheet_id: StringName) -> void:
@@ -666,7 +676,6 @@ func _on_sheet_closed(_sheet_id: StringName) -> void:
 	_update_pop_mute()
 	audio.on_sheet(false)
 	rig.set_input_enabled(true)
-	rig.set_sheet_cover(0.0)
 
 
 ## T3's seam for AC-23.3: a zero-height region means an opaque full-screen sheet covers the jar, so
@@ -680,8 +689,10 @@ func _on_jar_region_changed(region: Rect2) -> void:
 		_pending_region = region
 		_has_pending_region = true
 		return
-	var screen_h_pt: float = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
-	rig.set_jar_region(region, screen_h_pt)
+	var h_pt: float = screen_h_pt
+	if h_pt <= 0.0:
+		h_pt = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
+	rig.set_jar_region(region, h_pt)
 
 
 ## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
