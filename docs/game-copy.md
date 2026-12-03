@@ -424,8 +424,10 @@ The ribbon marks a smell the player hasn't met before. `SMELL_TRY_INSPECT` and i
 | `SMELL_ALCOHOL_NOTE` | beer | 19 |
 | `SMELL_ALCOHOL_1` | Boozy, like stale beer. | 60 |
 | `SMELL_ALCOHOL_2` | A whiff of alcohol, like cheap wine. | 60 |
-| `SMELL_ALCOHOL_3` | Beery and sharp, like the morning after a party. | 60 |
+| `SMELL_ALCOHOL_3` | Sharp and boozy. Hard to miss. | 60 |
 | `SMELL_ALCOHOL_MEANING` | Hungry. Alcohol builds up when food runs low. Normal. Feed it. | 90 |
+
+D-075 (Phase 5): `_3` lost its "morning after a party" allusion, a drinking-culture reference this game doesn't need. Beer and wine in `_1` and `_2` stay, as real bakers' words for hooch. "Boozy" and "alcohol" are accurate (scientist: hooch is mostly water and alcohol, SCI §1, §6, §8). Never compare it to rubbing alcohol, which is a different alcohol.
 
 `acetone`: very hungry.
 
@@ -904,7 +906,7 @@ Ids from [`progression.md`](progression.md) §4. **In the MVP only the three sta
 
 **Stage lines (OD-46, D-073, progression §4.1).** Each `_TITLE` and `_BODY` pair is one journal line, written on the live feed that first reaches the stage, never in catch-up, and never next to warning signs or mold. `steady` is journal-only, so it has no toast key. `mature` and `seasoned` each raise one info toast, the `stage_mature` and `stage_seasoned` events ([`events-catalog.md`](events-catalog.md) §4.10 and §4.11). Each line was checked to be true at a freshly fed starter of any origin (M.'s, M.'s spare, a friend's) and any flour, and each toast also on a later feed at any vigor, in any place:
 - `steady`: the `cheesy` smell term is 0 from maturity 0.33 on, and maturity never falls (spec §9, §13). No "for good", because the real-world source only says the cheesy note fades early on (scientist).
-- `mature`: no "doubles", since rye peaks at about 1.66x (spec V5). `mat_f` reaches 1.0 at maturity 0.50 (spec §7), so being young no longer holds the rise back. Vigor still scales the rise, hence "its strength". "At or near its peak" because bakers use a ripe window, not one moment (King Arthur, "Ripe sourdough starter", 2016, via the scientist).
+- `mature`: no "doubles", since rye peaks at about 1.66x (spec V5). `mat_f` reaches 1.0 at maturity 0.50 (spec §7), so being young no longer holds the rise back. Vigor still scales the rise, hence "its strength". "At or near its peak" because bakers use a ripe window, not one moment ([`sourdough-science.md`](sourdough-science.md) §3, Perfect Loaf, D-075).
 - `seasoned`: a game label with no sim effect (spec §9). The fastest routine needs about 34.5 days.
 - None mention M.: M. appears only in B1 and the first restart (narrative §5), and later starters come from a friend.
 
@@ -991,6 +993,22 @@ Only `NOTIF_WARNING_*` is ever scheduled (D-025, D-057). `NOTIF_PEAK_SOON_*` and
 
 The note says "Notifications" because that's the word on the iOS Settings screen the player lands on. The game's own row keeps "Warning alert". "Erase all data" never resets this permission, because only iOS Settings can.
 
+**The one-time offer (D-074, ux-design §21.10).** A nudge card, shown once per player: after the player acknowledges their first `warning_signs` sheet (`_BODY_WARNING`), or on the first return after 24 h or more away (`_BODY_AWAY`), whichever comes first. Never in the tour, never while `moldy` or empty, so `{name}` is always a living starter. "Turn on alert" uses the same opt-in flow as the Settings row. After iOS's dialog, the body crossfades to `_ON` or `_OFF`.
+
+| Key | Text | Max |
+|---|---|---|
+| `ALERT_OFFER_TITLE` | Want an alert? | 26 |
+| `ALERT_OFFER_BODY_WARNING` | Warning signs can start while you're away. Want one alert if that happens to {name}? Never at night. | 120 |
+| `ALERT_OFFER_BODY_AWAY` | Next time you're away a while, the game can send one alert if {name} shows warning signs. Never at night. | 120 |
+| `ALERT_OFFER_YES` | Turn on alert | 18 |
+| `ALERT_OFFER_NO` | Not now | 18 |
+| `ALERT_OFFER_ON` | Alert on. You can change it any time in Settings. | 60 |
+| `ALERT_OFFER_OFF` | No alert, then. It's in Settings if you change your mind. | 60 |
+
+- Calm, never fear. No line says the alert prevents mold or names a time. "Never at night" is `Notifier`'s quiet hours (22:00 to 08:00 local).
+- `_BODY_AWAY` looks ahead to the next absence and never mentions the one that just ended. No guilt, no counting (narrative §4.1).
+- "Settings" in `_ON` and `_OFF` is the game's own Settings, where the row is. `_OFF` sends no one to iOS Settings: the player just said no (ux §21.10). If they turn the row on later, the row's denied note (above) takes them there.
+
 ## 16. Copy check
 
 [`tools/i18n/check_copy.py`](../tools/i18n/check_copy.py) checks every `Key | Text | Max` row in the three narrative docs. It is the build gate for the generated `en.csv` (ADR-014, D-028). Run it from the repo root: `python3 -I tools/i18n/check_copy.py .`. Exit 0 means clean.
@@ -1011,4 +1029,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **Last run, 2026-11-26:** `python3 -I tools/i18n/check_copy.py .` over 614 strings (narrative 123, events 69, game copy 422). First run found 3 over-length strings, all fixed. Second run: 0 problems. After the scientist's wave B review (21 fixes, 3 strings removed, 6 added, net 612 strings), the run still finds 0 problems. It also confirmed the smell rule shows all 3 variants within 300 feeds and never repeats a line on consecutive cycles. Phase 2, 2026-11-26: after adding `AWAY_CAPPED`, the checker reports 613 strings (narrative 123, events 68, game copy 422) and 0 problems, and `build_catalog.py` writes all 613 to `en.csv`. The T1 copy pass added the 13 `REASON_*` lines (§3.1), `JOURNAL_LOG_MOVE_FRIDGE` and `JOURNAL_LOG_RENAME`: 628 strings. The T3 copy pass added 12 UI keys (§2, §3.2, §6): 640 strings. The checker now also lints `pending_*.csv`. Phase 4 ended at 689 strings.
 
-**Phase 5, 2026-12-03:** the erase confirmations (§3.4), the privacy page (§3.5), credits and licenses (§3.6), three settings rows and `UI_BACK_BTN` (§3.2), and the notification permission note and button (§15) add 41 keys. The OD-46 pass rewrites the stage lines (§14.1) and three development lines (§6.5) and removes `MILESTONE_STAGE_STEADY_TOAST`. `{version}` joins §1.3. `python3 -I tools/i18n/check_copy.py .` reports 729 strings (narrative 126, events 70, game copy 533) and `OK`. `build_catalog.py` wrote all 729 to `en.csv` (sha256 `75862ad3805828b4`), and `--check` then printed `OK, up to date.`
+**Phase 5, 2026-12-03:** the erase confirmations (§3.4), the privacy page (§3.5), credits and licenses (§3.6), three settings rows and `UI_BACK_BTN` (§3.2), and the notification permission note and button (§15) add 41 keys. The OD-46 pass rewrites the stage lines (§14.1) and three development lines (§6.5) and removes `MILESTONE_STAGE_STEADY_TOAST`. `{version}` joins §1.3. The one-time alert offer (§15, D-074, ux §21.10) adds 7 more keys, and D-075 rewrites `SMELL_ALCOHOL_3`. `python3 -I tools/i18n/check_copy.py .` reports 736 strings (narrative 126, events 70, game copy 540) and `OK`. `build_catalog.py` wrote all 736 to `en.csv` (sha256 `6e7430eaa56b904c`), and `--check` then printed `OK, up to date.`
