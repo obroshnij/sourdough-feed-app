@@ -213,10 +213,10 @@ func _notification(what: int) -> void:
 				_refresh_night()
 				_refresh_ready.call_deferred()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			# Android back: closes the open sheet first; with none open, save and quit (AC-12.11).
+			# Android back: a sub-page goes back one level, else it closes the open sheet; with none open, save and quit (AC-12.11).
 			if sheets.has_open_sheet():
 				var current: Sheet = sheets.sheet(sheets.current_id())
-				if current != null and current.dismissable:
+				if current != null and current.dismissable and not current.back_one_level():
 					sheets.close_current()
 			elif session != null and session.is_booted():
 				session.save_and_quit()

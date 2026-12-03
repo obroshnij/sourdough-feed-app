@@ -461,8 +461,18 @@ func _on_header_input(event: InputEvent) -> void:
 		_layout()
 
 
+## A swipe down on the header past the threshold, or Android back. Sheets with sub-pages (Settings,
+## ux §21.1) go back one level instead of closing: return true to keep the sheet open.
+func back_one_level() -> bool:
+	return false
+
+
 func _finish_drag() -> void:
 	if _drag_offset > sheet_height() * UiMotion.SWIPE_FRACTION or _drag_speed > UiMotion.SWIPE_SPEED:
+		if back_one_level():
+			var spring: Tween = create_tween()
+			spring.tween_method(_set_drag, _drag_offset, 0.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			return
 		_slide = _drag_offset / maxf(sheet_height(), 1.0)
 		_drag_offset = 0.0
 		close()

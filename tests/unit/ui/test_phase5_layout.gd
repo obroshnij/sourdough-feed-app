@@ -139,3 +139,39 @@ func test_place_sheet_stays_on_screen_on_every_device_and_size() -> void:
 				check_eq(sheet.get_node(^"Panel/Body/Scroll/Content/Places").get(&"columns"), 2, "%s: 2 across at 150%% (ux §13)" % tag)
 			sheet.close()
 			await _teardown()
+
+
+## ux §21.1, §21.4: Settings and Credits on every device and text size: the panel and every row stay on screen,
+## LinkRows are as tall as their wrapped text and never break inside a word.
+func test_settings_and_credits_stay_on_screen_on_every_device_and_size() -> void:
+	for device: String in H.DEVICES:
+		for sc: float in TypeScale.SCALES:
+			var tag: String = "%s %d%%" % [device, roundi(sc * 100.0)]
+			await _boot_unlocked(device, sc)
+			var sheet: SettingsSheet = await _open(&"settings") as SettingsSheet
+			_check_on_screen(sheet, tag)
+			_check_rows(sheet, sheet.root_page, tag + " root")
+			sheet.credits_row.pressed.emit()
+			await wait(0.2)
+			await H.settle(tree, 3)
+			_check_rows(sheet, sheet.page_node(), tag + " credits")
+			check(sheet.title_label.get_line_count() <= 2, "%s: the Credits title takes at most 2 lines" % tag)
+			sheet.close()
+			await _teardown()
+
+
+func _check_rows(sheet: SettingsSheet, page: Control, tag: String) -> void:
+	var panel: Rect2 = sheet.panel.get_global_rect()
+	for c: Control in H.visible_controls(page):
+		var r: Rect2 = c.get_global_rect()
+		check(r.position.x >= panel.position.x - 0.5 and r.end.x <= panel.end.x + 0.5,
+			"%s: %s sits inside the panel" % [tag, c.name])
+		var row: LinkRow = c as LinkRow
+		if row == null:
+			continue
+		check(row.size.y >= (LinkRow.MIN_H_SUB if row.sub_label.visible else LinkRow.MIN_H) - 0.5,
+			"%s: %s is tall enough" % [tag, row.name])
+		check(row.size.y + 0.5 >= row.get_combined_minimum_size().y, "%s: %s holds its wrapped text" % [tag, row.name])
+		for l: Label in [row.title_label, row.sub_label]:
+			if l.visible and l.text != "":
+				check(l.size.x >= _longest_word(l) - 0.5, "%s: %s never breaks inside a word" % [tag, l.text])
