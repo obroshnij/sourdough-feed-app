@@ -1,7 +1,8 @@
 extends TestCase
 ## T2's last Phase 4 rows (test-plan §3A, D-069 final round):
-## - AC-22.7 voice limits, AC-22.8 pop sounds only for drawn pops, AC-22.4 sound off mutes Master while
-##   haptics still fire, AC-22.9 the event chime waits for Bus.event_presented.
+## - AC-22.7 voice limits, AC-22.8 pop sounds only for drawn pops, D-081 Master stays unmuted at 0 dB (AC-22.4
+##   and AC-22.5 removed) while haptics follow their own setting, AC-22.9 the event chime waits for
+##   Bus.event_presented.
 ## - AC-17.5 the consistency spoon and the development orbit, AC-23.3 World hidden under an opaque sheet.
 ## A headless run skips real playback (OD-44), so the sound checks read JarAudio's own voice books
 ## (its clock, each voice's file, start, end and fade), which govern playback on the phone too.
@@ -247,17 +248,25 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 		check_eq(_count("bubble_pop"), 1, "%s: a drawn pop sounds again" % label)
 
 
-# ------------------------------------------------------------------ AC-22.4
+# ------------------------------------------------------------------ D-081 (AC-22.4 and AC-22.5 removed)
 
-func test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire() -> void:
-	harness = SliceHarness.new("t2_ac22_4")
+## D-081: the phone controls the sound, so nothing in the game mutes or turns down Master. A settings.cfg from
+## before D-081 that still says sound off boots with Master unmuted at 0 dB, and Master stays there through a
+## feed, a smell, pokes, the time-lapse, the room tone and a settings save. Haptics follow their own setting,
+## and haptics off keeps every sound.
+func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
+	harness = SliceHarness.new("t2_d081")
 	check_eq(harness.seed_save(SliceHarness.mature()), OK, "seed save")
+	var old := ConfigFile.new()
+	old.set_value(SettingsStore.SECTION, "sound", false)
+	old.set_value(SettingsStore.SECTION, "haptics", true)
+	check_eq(old.save(harness.path("settings.cfg")), OK, "an older settings.cfg that says sound off")
 	var s: GameSession = harness.launch()
-	harness.settings.sound = false
-	harness.settings.haptics = true
+	check(harness.settings.haptics, "its haptics value loads")
 	world.bind_session(s)
 	var master: int = AudioServer.get_bus_index(&"Master")
-	check(AudioServer.is_bus_mute(master), "sound off mutes Master at session_ready")
+	check(not AudioServer.is_bus_mute(master), "Master is unmuted after boot, whatever the old file said")
+	check_close(AudioServer.get_bus_volume_db(master), 0.0, 0.0, 1e-6, "Master is at 0 dB after boot")
 	for b: StringName in [&"Room", &"Sfx", &"Ui"]:
 		check_eq(AudioServer.get_bus_send(AudioServer.get_bus_index(b)), &"Master", "%s routes into Master" % b)
 	started.clear()
@@ -277,14 +286,15 @@ func test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire() -> void:
 	_frames(1.0)
 	world.audio.room_fade(true, 2.0)
 	_frames(2.0)
-	check(AudioServer.is_bus_mute(master), "Master stays muted through a feed, a smell, pokes, the time-lapse and the room tone")
-	check(started.size() >= 8, "the sounds still run under the muted Master (%d)" % started.size())
-	check_eq(harness.haptics_backend.pulses.size() - pulses, 5, "haptics still fire with sound off: mix, 3 pokes, tap")
+	check(not AudioServer.is_bus_mute(master) and is_zero_approx(AudioServer.get_bus_volume_db(master)),
+		"Master stays unmuted at 0 dB through a feed, a smell, pokes, the time-lapse and the room tone")
+	check(started.size() >= 8, "the sounds run (%d)" % started.size())
+	check_eq(harness.haptics_backend.pulses.size() - pulses, 5, "haptics fire: mix, 3 pokes, tap")
 	# Haptics off keeps every sound.
-	harness.settings.sound = true
 	harness.settings.haptics = false
 	check_eq(s.save_settings(), OK, "settings saved")
-	check(not AudioServer.is_bus_mute(master), "sound on unmutes Master (Bus.settings_changed)")
+	check(not AudioServer.is_bus_mute(master) and is_zero_approx(AudioServer.get_bus_volume_db(master)),
+		"a settings save (Bus.settings_changed) leaves Master alone")
 	pulses = harness.haptics_backend.pulses.size()
 	started.clear()
 	bus.emit_signal(&"feedback", &"tap")
@@ -293,7 +303,10 @@ func test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire() -> void:
 	check_eq(harness.haptics_backend.pulses.size(), pulses, "and no pulse")
 	var saved := SettingsStore.new(harness.path("settings.cfg"))
 	saved.load_settings()
-	check(saved.sound and not saved.haptics, "both settings persist in settings.cfg")
+	check(not saved.haptics, "the haptics setting persists in settings.cfg")
+	var cfg := ConfigFile.new()
+	check_eq(cfg.load(harness.path("settings.cfg")), OK, "settings.cfg reads")
+	check(not cfg.has_section_key(SettingsStore.SECTION, "sound"), "the save dropped the old sound key")
 
 
 # ------------------------------------------------------------------ AC-22.9

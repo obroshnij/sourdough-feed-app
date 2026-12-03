@@ -31,9 +31,9 @@ signal feed_moment(step: StringName)
 ## Phase 4 (D-056, D-059). ui to view and core: a feedback moment, such as &"tap" (buttons, the status pill,
 ## a long-press popup), &"tick" (chips, steppers, the zoom limit), &"toggle_on", &"toggle_off", &"mix" (the
 ## Mix tap), &"discard" (the mold discard ceremony), &"name" (the naming confirm), &"status" (each status
-## change in the B6 demo), &"poke" (a poke's pulse, no sound) or &"preview" (the volume slider's release, sound
-## only). T2 plays its sound (whatever the haptics setting says); Session plays its pulse through Haptics
-## (Haptics.PATTERNS, only when SettingsStore.haptics is on). Nothing else vibrates.
+## change in the B6 demo) or &"poke" (a poke's pulse, no sound). T2 plays its sound (whatever the haptics
+## setting says); Session plays its pulse through Haptics (Haptics.PATTERNS, only when SettingsStore.haptics
+## is on). Nothing else vibrates.
 @warning_ignore("unused_signal")
 signal feedback(moment: StringName)
 

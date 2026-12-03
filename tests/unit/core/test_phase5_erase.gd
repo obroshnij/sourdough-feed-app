@@ -37,7 +37,7 @@ func test_erase_all_data_returns_to_a_first_launch() -> void:
 	check(s.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")).ok, "feed the new one")
 	check(s.set_notifications_enabled(true), "alert on")
 	var settings: SettingsStore = s.get_settings()
-	settings.sound = false
+	settings.haptics = false
 	settings.text_scale = 1.5
 	settings.alert_offer = SettingsStore.ALERT_OFFER_ARMED_AWAY
 	s.save_settings()
@@ -68,7 +68,7 @@ func test_erase_all_data_returns_to_a_first_launch() -> void:
 	check(not DirAccess.dir_exists_absolute(sandbox), "the time-travel sandbox is gone")
 	check(not FileAccess.file_exists(cfg), "settings.cfg is gone")
 	var defaults := SettingsStore.new()
-	check(settings.sound == defaults.sound and settings.text_scale == defaults.text_scale, "settings at defaults")
+	check(settings.haptics == defaults.haptics and settings.text_scale == defaults.text_scale, "settings at defaults")
 	check(not settings.notifications and not settings.notifications_asked, "the alert is off and never asked")
 	check_eq(settings.alert_offer, SettingsStore.ALERT_OFFER_NONE, "the offer can come again")
 	check(s.is_first_run() and not s.is_jar_empty(), "a new gifted starter with no name")
@@ -150,14 +150,14 @@ func test_settings_erase_deletes_the_file_and_resets_fields() -> void:
 	var path: String = fresh_dir("p5_settings_erase") + "/settings.cfg"
 	var st := SettingsStore.new(path)
 	check_eq(st.erase(), OK, "no file: OK")
-	st.sound = false
+	st.haptics = false
 	st.notifications = true
 	st.notifications_asked = true
-	st.master_volume = 0.3
+	st.keep_messages = true
 	st.alert_offer = SettingsStore.ALERT_OFFER_DONE
 	check_eq(st.save_settings(), OK, "saved")
 	check_eq(st.erase(), OK, "erased")
 	check(not FileAccess.file_exists(path), "the file is gone")
-	check(st.sound and not st.notifications and not st.notifications_asked, "fields at defaults")
-	check_eq(st.master_volume, 1.0, "volume at default")
+	check(st.haptics and not st.notifications and not st.notifications_asked, "fields at defaults")
+	check(not st.keep_messages, "keep messages at default")
 	check_eq(st.alert_offer, SettingsStore.ALERT_OFFER_NONE, "offer at none")

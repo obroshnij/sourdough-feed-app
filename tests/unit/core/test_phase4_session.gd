@@ -1,7 +1,7 @@
 extends CoreCase
 ## Phase 4 contracts on GameSession (D-059): the empty jar with the discard at "Discard", the onboarding demo
-## seam, the journal merge of quick moves (OD-22), the Notifier and Haptics hooks, the sound settings,
-## unlocks and the trait reveal. Owner: T1.
+## seam, the journal merge of quick moves (OD-22), the Notifier and Haptics hooks, the settings file (no sound
+## settings since D-081), unlocks and the trait reveal. Owner: T1.
 
 const H: int = 3600
 
@@ -299,24 +299,49 @@ func test_feedback_plays_haptics_only_when_on() -> void:
 	s.free()
 
 
-func test_sound_settings_round_trip() -> void:
+func test_settings_round_trip() -> void:
 	if not require(&"p4_contracts"):
 		return
-	var path: String = fresh_dir("sound") + "/settings.cfg"
+	var path: String = fresh_dir("settings") + "/settings.cfg"
 	var a := SettingsStore.new(path)
-	check(a.sound and a.master_volume == 1.0 and not a.notifications, "defaults: sound on, full volume, no notes")
-	a.sound = false
-	a.master_volume = 0.4
+	check(a.haptics and not a.notifications, "defaults: haptics on, no notes")
+	a.haptics = false
 	a.notifications = true
 	check_eq(a.save_settings(), OK, "saved")
 	var b := SettingsStore.new(path)
 	b.load_settings()
-	check(not b.sound and is_equal_approx(b.master_volume, 0.4) and b.notifications, "loaded back")
-	b.master_volume = 3.0
-	b.save_settings()
-	var c := SettingsStore.new(path)
-	c.load_settings()
-	check_eq(c.master_volume, 1.0, "volume is clamped to 0..1")
+	check(not b.haptics and b.notifications, "loaded back")
+
+
+## D-081: the sound and volume settings are gone; the phone controls both. A settings.cfg written before D-081
+## still has their keys. It loads quietly: no error (any logged error fails this test, R-3), no quarantine, every
+## other value loads, a Session boots on it, and the next save drops the old keys.
+func test_d_081_old_sound_and_volume_keys_load_quietly() -> void:
+	if not require(&"p4_contracts"):
+		return
+	var dir: String = fresh_dir("d081")
+	var path: String = dir + "/settings.cfg"
+	write_text(path, "[prefs]\n\ntext_scale=1.25\nhaptics=false\nkeep_messages=true\nsound=false\n"
+		+ "master_volume=0.0\nnotifications=true\n")
+	var st := SettingsStore.new(path)
+	check(not ("sound" in st) and not ("master_volume" in st), "SettingsStore has no sound or volume field")
+	st.load_settings()
+	check_eq(st.text_scale, 1.25, "text size loads")
+	check(not st.haptics and st.keep_messages and st.notifications, "the other values load")
+	check_eq(DirAccess.get_files_at(dir), PackedStringArray(["settings.cfg"]), "the file stays, nothing set aside")
+	var s := GameSession.new()
+	s.setup(FakeClock.new(T0), SaveStore.new(dir), st)
+	s.boot()
+	check(not s.get_settings().haptics, "a Session boots on it with its values")
+	check(not DirAccess.dir_exists_absolute(dir + "/" + SaveStore.QUARANTINE_DIR), "no quarantine")
+	check(FileAccess.file_exists(path), "settings.cfg is still there")
+	check_eq(st.save_settings(), OK, "saved again")
+	var cfg := ConfigFile.new()
+	check_eq(cfg.load(path), OK, "the new file reads")
+	check(not cfg.has_section_key(SettingsStore.SECTION, "sound")
+		and not cfg.has_section_key(SettingsStore.SECTION, "master_volume"), "the save drops the old keys")
+	check(cfg.has_section_key(SettingsStore.SECTION, "haptics"), "and keeps the current ones")
+	s.free()
 
 
 func test_ec_26_a_nameless_starter_never_gets_a_return_flow() -> void:

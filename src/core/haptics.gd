@@ -20,8 +20,6 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	&"status": Vector2(8.0, 0.2),
 	&"poke": Vector2(8.0, 0.2),
 }
-## Bus.feedback ids with a sound but deliberately no pulse (sound-designer): the volume slider's release.
-const SOUND_ONLY: Array[StringName] = [&"preview"]
 
 var backend: HapticsBackend = null
 var settings: SettingsStore = null
