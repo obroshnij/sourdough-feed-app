@@ -1477,6 +1477,21 @@ Rules for the wording:
   - It's `&""` when the field is done or none, when `notification_permission()` isn't `not_asked`, when the intent is on, or when the starter is moldy or the jar is empty.
 - `Session.mark_alert_offered()`: sets `done` and saves settings. T3 calls it when the card appears.
 
+### 21.11 The launch cover (proposed by art-director, adopted here)
+
+Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to the first frame. The first two are `launch_bg` #C2B79E, a warm oat that is the mean of the day's first frame at 390 × 844 (art-direction §2.2, §23.2). A day start then changes only content. A night start still steps down hard to the darker night frame (mean about #6B5E4F), and the first draw can hitch while shaders compile. One full-screen cover in `launch_bg` covers that seam. The erase cover (§21.2) is the same cover.
+
+| Rule | Spec |
+|---|---|
+| When | Every cold launch, first launch included. Not on resume from the background: iOS shows the app's last frame there |
+| Hold | The cover is up from the first frame. It lifts once `session_ready` has fired **and** the jar has drawn after it, which is 2 `RenderingServer.frame_post_draw` after `session_ready`. So the player never sees a pre-catch-up jar or the first-draw hitch. **At most 3 s:** if the jar hasn't drawn by then, it lifts anyway, so nobody is ever held behind a blank screen |
+| Reveal | 500 ms fade, `CUBIC` `EASE_OUT`. Reduce motion (the stored setting, which loads before the first frame): a 200 ms crossfade |
+| Touch | The cover is `STOP` while it holds and `IGNORE` from the moment it starts lifting, so the jar is live during the reveal |
+| What comes next | Everything on the launch path starts when the reveal **starts**, not when the cover first appeared: B1's 1.6 s note page and its 2.4 s camera ease (§14.4), or the return flow's time-lapse (§12). The hold never eats their timing |
+| Sound | The room tone fades in with the reveal |
+| Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
+| QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
+
 ## Sources
 
 - Hoober, S. "How Do Users Really Hold Mobile Devices?" UXmatters, 2013. https://uxmatters.com/mt/archives/2013/02/how-do-users-really-hold-mobile-devices.php
