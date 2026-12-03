@@ -1328,7 +1328,7 @@ The sheet's Lanczos resize matches Godot's own exported `Icon-180`, `Icon-60` an
 **`launch_bg` = `#C2B79E`**, a warm oat. No jar, no logo, no text.
 
 - **Why a color and not a render.** The first frame depends on the place (5) and the time of day (day, night). One image could match at most one of those 10 first frames and would jump on the rest.
-- **Why this color.** It is the mean of the day first frame at 390 x 844 pt (`captures/ui/iphone_17e_390x844_at_peak_day.png`), so the default start changes content, not brightness. The night first frame averages darker (about `#6B5E4F`), so a night start still steps down. A short fade fixes that (§23.3, open item).
+- **Why this color.** It is the mean of the day first frame at 390 x 844 pt (`captures/ui/iphone_17e_390x844_at_peak_day.png`), so the default start changes content, not brightness. The night first frame averages darker (about `#6B5E4F`), so a night start still steps down. The start fade softens that (§23.3).
 - **Also used by** ux's "Erase all data" cover (ux-design §21.2).
 - **Godot quirk, checked.** With no custom storyboard image, the iOS export puts `application/boot_splash/image` in the storyboard, or Godot's own logo when that is empty. Today's iPhone build (`build/ios/`, 2026-12-03) shows the Godot logo on gray 0.14 for exactly this reason. So a color-only launch still needs a flat fill image: `assets/icons/app/launch_fill.png`, 64 x 64 of `#C2B79E`. Godot's own boot splash runs after the storyboard, so it gets the same color with its image off.
 
@@ -1366,7 +1366,8 @@ The clear color covers any frame drawn before the world's environment is set. `i
 
 **Still to check on the iPhone (T1):** on a cold launch the icon zooms to flat oat, with no logo and no gray; no visible step between the storyboard and Godot's boot splash; then the first frame.
 
+**The start fade (adopted by ux, ux-design §21.11).** A full-screen `launch_bg` cover holds from the first frame until the session is ready and the jar has drawn (at most 3 s). It then fades over 500 ms, cubic ease-out, or cross-fades in 200 ms with reduce motion. The "Erase all data" cover (§21.2) is the same cover. It softens the night start and hides a first-draw shader hitch (§21).
+
 **Open:**
-- **A start fade** (ux, T3): hold a full-screen `launch_bg` cover over the first jar frame and fade it out over about 0.5 s, ease-out, once the jar has drawn. It is the "Erase all data" cover reused. It softens the night start and hides a first-draw shader hitch (§21). With reduce motion, a 0.2 s cross-fade.
 - **iOS 18 dark and tinted icons.** Godot 4.7.2 has `icons/icon_1024x1024_dark` and `icons/icon_1024x1024_tinted`. Left empty, iOS uses the master in dark mode and derives a tinted one itself **[unverified on the phone]**. iOS 26 also adds its own edge treatment to icons like this one. Art can render a night variant (the §18.6 look) from the same script if the director wants it.
 - **Android:** the master can feed `launcher_icons/main_192x192`. Adaptive icons need separate foreground and background layers. Deferred with Android (D-054).
