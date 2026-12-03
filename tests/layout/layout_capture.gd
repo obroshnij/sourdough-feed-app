@@ -205,11 +205,19 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 		scope = s
 		var kind: String = str(Sheet.Height.keys()[s.height_kind])
 		var top: float = s.get_global_rect().position.y + s.open_top()
+		# The panel the player sees. After the settle it must sit at open_top(), and the band the view frames
+		# the jar in must end exactly there (t2-view saw a 160 pt band ending 206 pt above a sheet's top).
+		var shown: float = s.panel.get_global_rect().position.y if s.panel != null else top
+		if absf(shown - top) > EPS:
+			_fail(tag, "the %s panel shows its top at %.1f pt, open_top() says %.1f" % [view, shown, top])
 		if s.height_kind == Sheet.Height.FULL:
 			detail = "sheet=%s top=%.1f band=covered" % [kind, top]
 		else:
 			if region.size.y < Sheet.JAR_BAND - EPS:
 				_fail(tag, "jar band %.1f pt is under %.0f (D-062)" % [region.size.y, Sheet.JAR_BAND])
+			if absf(region.end.y - shown) > EPS:
+				_fail(tag, "the jar band ends at %.1f pt but the sheet's top is at %.1f: the view frames a stale band" % [
+					region.end.y, shown])
 			_check_jar_inside(tag, region, jar)
 			detail = "sheet=%s top=%.1f band=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f]" % [kind, top, region.position.y,
 				region.end.y, region.size.y, jar.x, jar.y]
