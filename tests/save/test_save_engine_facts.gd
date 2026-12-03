@@ -99,27 +99,34 @@ func test_sha256_of_text_equals_sha256_of_its_utf8_bytes() -> void:
 
 ## SAVE-20: the loader's read and parse steps must be silent on bad input, or every corrupt-file
 ## test fails under the Logger. Any logged error fails this test.
-## The NUL case is built at run time. A "\u0000" escape in the source made every fresh --import print
-## "Unicode parsing error ... Unexpected NUL character" while the editor scanned this script (Phase 4,
-## found by bisecting the import). The run itself still prints that line once, as a message, not an error.
+## The NUL case moved to utf8_probe_child.gd (Phase 5): even built at run time it printed one
+## "Unicode parsing error ... Unexpected NUL character" line into the gate log.
 func test_missing_file_and_bad_json_load_silently() -> void:
 	var missing: PackedByteArray = FileAccess.get_file_as_bytes(_dir.path_join("nope.json"))
 	check_eq(missing.size(), 0, "get_file_as_bytes on a missing file")
-	for text: String in ["", "{", "not json", "{\"rise\":NaN}", "[1,2", String.chr(0) + String.chr(1)]:
+	for text: String in ["", "{", "not json", "{\"rise\":NaN}", "[1,2"]:
 		check_ne(JSON.new().parse(text), OK, "JSON.new().parse(%s) should fail" % show(text))
 
 
-## SAVE-05, SAVE-20: binary garbage decoded as UTF-8 must not log an *error*. T1's loader
-## decodes the header line before any checksum check, so this has to hold for any bytes.
-## Measured in 4.7.2: it is not fully silent. Each bad sequence prints a "Unicode parsing
-## error" line to stderr through Logger._log_message (about 200 lines for 512 random bytes),
-## never through _log_error, so the runner's Logger and SAVE-20 are unaffected.
+## SAVE-05, SAVE-20: binary garbage decoded as UTF-8 must not log an *error*. The codec decodes a
+## header line that starts with "{" before any checksum check, so this has to hold for any bytes.
+## Measured in 4.7.2: it is not silent. Each bad sequence prints a "Unicode parsing error" line
+## through Logger._log_message, never through _log_error. That was 306 of the gate's 307 such lines
+## (Phase 4). Engine.print_error_messages = false would hide them, but it also hides real errors
+## from the runner's Logger (QA probe, 2026-12-03), so the decodes run in a child process instead
+## (utf8_probe_child.gd): its output is captured here, and the gate log stays clean.
+## The child also runs the real SaveCodec on a "{" header line full of garbage, and the NUL case.
 func test_invalid_utf8_decodes_without_logging_an_error() -> void:
-	var corpus: Dictionary = QaSaveFormat.corrupt_corpus(QaSaveFormat.sample_payload("u"))
-	for name: String in ["binary_garbage", "garbage_after_valid_header"]:
-		var bytes: PackedByteArray = corpus[name]
-		var text: String = bytes.get_string_from_utf8()
-		check(text.length() >= 0, name + " decoded")
+	var r: Dictionary = QaChild.run("res://tests/save/utf8_probe_child.gd", [])
+	check_eq(r["exit"], 0, "child exit")
+	var m: RegExMatch = RegEx.create_from_string("UTF8_PROBE errors=(\\d+) unicode=(\\d+) cases=(\\d+)").search(r["text"])
+	if not check(m != null, "the child printed its summary line:\n" + str(r["text"]).right(400)):
+		return
+	check_eq(m.get_string(1).to_int(), 0, "errors logged while decoding invalid UTF-8")
+	# The probe is live: the engine still reports the bad bytes, so a silent decode here would mean the
+	# child didn't decode anything, not that the noise is gone.
+	check(m.get_string(2).to_int() >= 100, "Unicode lines in the child: %s" % m.get_string(2))
+	check_eq(m.get_string(3).to_int(), 5, "cases run: 2 raw decodes, 2 codec decodes, the NUL parse")
 
 
 ## ADR-005: rotation renames over an existing file with an instance DirAccess (POSIX rename).
