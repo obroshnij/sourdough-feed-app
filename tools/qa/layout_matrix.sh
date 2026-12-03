@@ -1,16 +1,21 @@
 #!/bin/bash
 # QA, Phase 5 (test-plan §9.3, AC-37): layout checks for the four iPhone sizes in a Mac window, at each
 # device's point size and safe areas. The iOS simulator can't render (D-044), so these are Mac estimates,
-# never device results. One windowed Godot run per device (tests/layout/layout_capture.tscn) checks the
-# main screen and the feed, environment, inspect, settings and journal sheets at each text size, prints a
-# LAYOUT line per view and a CHECK FAIL line per broken rule, and saves a PNG per view plus a contact sheet.
+# never device results. Each windowed Godot run (tests/layout/layout_capture.tscn) checks the main screen and
+# the feed, environment, inspect, settings and journal sheets, prints a LAYOUT line per view and a CHECK FAIL
+# line per broken rule, and saves a PNG per view plus a contact sheet.
 #
-# Usage, from the repo root (the Mac must be awake with a display; a window opens for each device):
+# Each device and text size gets its own fresh boot, so every row is the first open of each sheet from the
+# same fixture. In one boot, later rows depended on earlier ones (an inspect sheet opened before is shorter,
+# and a stale place band only showed when 125% came first), so row results changed with the run order.
+#
+# Usage, from the repo root (the Mac must be awake and unlocked; a window opens for each run, and a run on a
+# locked Mac stalls):
 #   tools/qa/layout_matrix.sh [--devices=iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max]
 #                             [--texts=1.0,1.5] [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
 #                             [--scale=auto|1|2]
-# Output: build/qa/layout/<stamp>-mac-estimate/ (gitignored): <device>.log, <device>_t<100|150>_<view>.png,
-# contact_<device>_t<100|150>.png when ffmpeg is installed, and summary.txt.
+# Output: build/qa/layout/<stamp>-mac-estimate/ (gitignored): <device>_t<pct>.log, <device>_t<pct>_<view>.png,
+# contact_<device>_t<pct>.png when ffmpeg is installed, and summary.txt.
 # Exit 0 when every view passes, 1 when a check fails, 2 when a run crashes or the import fails.
 set -u
 
@@ -29,7 +34,7 @@ for a in "$@"; do
 		--texts=*) TEXTS="${a#--texts=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--scale=*) SCALE="${a#--scale=}" ;;
-		-h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -45,44 +50,56 @@ if ! "$GODOT" --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
 	exit 2
 fi
 
-crashed=0
-failed_views=0
-total_views=0
-IFS=',' read -r -a DEV_LIST <<< "$DEVICES"
-for d in "${DEV_LIST[@]}"; do
-	log="$OUT/$d.log"
+# One fresh windowed boot for one device at one text size. Adds to the totals.
+run_one() {
+	local d="$1" t="$2" pct="$3"
+	local log="$OUT/${d}_t${pct}.log"
 	"$GODOT" --path "$ROOT" res://tests/layout/layout_capture.tscn -- --device="$d" --out="$OUT" \
-		--texts="$TEXTS" --fixture="$FIXTURE" --scale="$SCALE" > "$log" 2>&1
-	rc=$?
+		--texts="$t" --fixture="$FIXTURE" --scale="$SCALE" > "$log" 2>&1
+	local rc=$?
 	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL)' "$log" | tee -a "$SUMMARY"
+	local result errors views bad
 	result=$(grep -E '^LAYOUT_RESULT' "$log" | tail -1)
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error|^ERROR:' "$log" | tr -d ' ')
 	if [[ -z "$result" ]]; then
-		echo "CRASH $d: no LAYOUT_RESULT line (exit $rc), see $log" | tee -a "$SUMMARY"
+		echo "CRASH $d t$pct: no LAYOUT_RESULT line (exit $rc), see $log" | tee -a "$SUMMARY"
 		crashed=$((crashed + 1))
-		continue
+		return
 	fi
-	echo "$result exit=$rc engine_errors=$errors" | tee -a "$SUMMARY"
+	echo "$result t$pct exit=$rc engine_errors=$errors" | tee -a "$SUMMARY"
 	views=$(sed -n 's/.* views=\([0-9]*\).*/\1/p' <<< "$result")
 	bad=$(grep -cE "^LAYOUT $d t[0-9]+ [a-z]+ FAIL" "$log" | tr -d ' ')
 	total_views=$((total_views + views))
 	failed_views=$((failed_views + bad))
-	if [[ -x "$FFMPEG" ]]; then
-		IFS=',' read -r -a TEXT_LIST <<< "$TEXTS"
-		for t in "${TEXT_LIST[@]}"; do
-			pct=$(awk -v t="$t" 'BEGIN { printf "%d", t * 100 + 0.5 }')
-			inputs=()
-			for v in $VIEWS; do
-				f="$OUT/${d}_t${pct}_${v}.png"
-				[[ -f "$f" ]] && inputs+=(-i "$f")
-			done
-			n=$(( ${#inputs[@]} / 2 ))
-			if [[ $n -ge 2 ]]; then
-				"$FFMPEG" -loglevel error -y "${inputs[@]}" -filter_complex "hstack=inputs=$n" \
-					"$OUT/contact_${d}_t${pct}.png" || echo "WARN contact sheet failed for $d t$pct"
-			fi
-		done
+}
+
+# A contact sheet of one device's views at one text size, when ffmpeg is installed.
+contact_sheet() {
+	local d="$1" pct="$2"
+	[[ -x "$FFMPEG" ]] || return
+	local inputs=() v f n
+	for v in $VIEWS; do
+		f="$OUT/${d}_t${pct}_${v}.png"
+		[[ -f "$f" ]] && inputs+=(-i "$f")
+	done
+	n=$(( ${#inputs[@]} / 2 ))
+	if [[ $n -ge 2 ]]; then
+		"$FFMPEG" -loglevel error -y "${inputs[@]}" -filter_complex "hstack=inputs=$n" \
+			"$OUT/contact_${d}_t${pct}.png" || echo "WARN contact sheet failed for $d t$pct"
 	fi
+}
+
+crashed=0
+failed_views=0
+total_views=0
+IFS=',' read -r -a DEV_LIST <<< "$DEVICES"
+IFS=',' read -r -a TEXT_LIST <<< "$TEXTS"
+for d in "${DEV_LIST[@]}"; do
+	for t in "${TEXT_LIST[@]}"; do
+		pct=$(awk -v t="$t" 'BEGIN { printf "%d", t * 100 + 0.5 }')
+		run_one "$d" "$t" "$pct"
+		contact_sheet "$d" "$pct"
+	done
 done
 
 echo "RESULT: $([[ $crashed -eq 0 && $failed_views -eq 0 ]] && echo PASS || echo FAIL) ($total_views views, $failed_views failed, $crashed crashed) Mac estimate. Output: $OUT" | tee -a "$SUMMARY"

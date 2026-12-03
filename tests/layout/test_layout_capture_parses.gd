@@ -12,7 +12,8 @@ const EXPECTED: Dictionary[String, Array] = {
 	"iphone_17_pro": [Vector2i(402, 874), 62.0, 34.0],
 	"iphone_17_pro_max": [Vector2i(440, 956), 62.0, 34.0],
 }
-## The driver's ids against the headless harness's ids for the 3 sizes both have.
+## The driver's ids against the headless harness's ids. The harness must have these 3. T3 adds
+## iphone_17_pro_402x874 (df5a16a); until that merges, the size match below checks it when it exists.
 const SHARED: Dictionary[String, String] = {
 	"iphone_se_3": "iphone_se_375x667", "iphone_17e": "iphone_17e_390x844",
 	"iphone_17_pro_max": "iphone_17_pro_max_440x956",
@@ -46,6 +47,20 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 		check_eq(Vector2i(h_size), want[0], "%s: harness size matches the driver" % h_id)
 		check_eq(float(h_row[1]), float(want[1]), "%s: harness safe top matches" % h_id)
 		check_eq(float(h_row[2]), float(want[2]), "%s: harness safe bottom matches" % h_id)
+	# Any harness device with one of the driver's point sizes must use the same safe areas, so the
+	# headless tests and the Mac window measure the same phone.
+	var matched: int = 0
+	for h_id: String in h_devices:
+		var h_row: Array = h_devices[h_id]
+		var h_size: Vector2i = Vector2i(h_row[0] as Vector2)
+		for id: String in EXPECTED:
+			var want: Array = EXPECTED[id]
+			if h_size != want[0]:
+				continue
+			matched += 1
+			check_eq(float(h_row[1]), float(want[1]), "%s (size of %s): safe top matches" % [h_id, id])
+			check_eq(float(h_row[2]), float(want[2]), "%s (size of %s): safe bottom matches" % [h_id, id])
+	check(matched >= SHARED.size(), "the harness has at least %d of the driver's sizes" % SHARED.size())
 	var views: Array = consts.get("VIEWS", [])
 	for v: String in ["main", "feed", "environment", "inspect", "settings", "journal"]:
 		check(views.has(v), "driver checks the %s view" % v)

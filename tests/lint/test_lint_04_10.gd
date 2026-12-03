@@ -53,7 +53,9 @@ func test_lint_10_time_controls_are_debug_only() -> void:
 			continue
 		var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
 		for i: int in lines.size():
-			if lines[i].contains("DebugClock.new(") or lines[i].contains("DevOverlay.new("):
+			# Phase 5: T2's DeviceProbe prints the AC-35 capture lines (b0d5bbe), debug builds only.
+			if lines[i].contains("DebugClock.new(") or lines[i].contains("DevOverlay.new(") \
+					or lines[i].contains("DeviceProbe.new("):
 				var guarded: bool = false
 				for j: int in range(maxi(0, i - 3), i):
 					guarded = guarded or lines[j].contains("OS.is_debug_build()")

@@ -7,6 +7,7 @@ extends SliceCase
 const OFFSET_08: int = 8 * 3600  # T0 is 08:00 local
 const OFFSET_10: int = 10 * 3600  # T0 is 10:00 local
 const OFFSET_07: int = 7 * 3600  # T0 is 07:00 local
+const OFFSET_M02: int = -2 * 3600  # T0 is 22:00 local (the day before)
 ## Timed cooldowns (game-mechanics §7.3), checked over the random months.
 const COOLDOWNS: Dictionary[StringName, int] = {
 	&"hungry_again": 12 * 3600, &"hooch_forming": 24 * 3600, &"back_to_strength": 24 * 3600,
@@ -193,25 +194,35 @@ func test_ac_10_10_warning_gap_at_the_warm_spot() -> void:
 
 ## AC-10.12: a peak passed while the app was closed gives peaked_while_away once, with the peak's time;
 ## a peak watched with the app open gives peak_now once, at the first at_peak step, and never both.
+## The feed is at 22:00 local so the peak lands on the next local day. A fresh seeded save is a 30-day-old
+## starter with an empty ledger, so its first feed raises the one-time info toasts (getting_stretchy, the
+## trait reveal, and from D-073 stage_mature) plus first_rise. On the feed's own day that fills the info
+## cap of 4 and the peak events would be capped, which is AC-10.2's rule, not this one's.
 func test_ac_10_12_peak_closed_versus_open() -> void:
 	if not ready_for_rules():
 		return
-	var shut: SliceHarness = _mature("peak_closed", OFFSET_08)
+	var offset: int = OFFSET_M02
+	var shut: SliceHarness = _mature("peak_closed", offset)
 	shut.apply(feed_111())
 	shut.reopen_at(T0 + 12 * HOUR)
 	var r: CatchUpResult = shut.session.get_last_catch_up()
+	var peak_at: int = int(r.notable.get("peak_unix", T0))
+	check(_local_day(peak_at, offset) > _local_day(T0, offset),
+		"closed: the peak is on a later local day than the feed (else the info cap decides)")
 	var away: Array[SimEvent] = _of(r.events, &"peaked_while_away")
 	check(_of(r.events, &"peak_now").is_empty(), "closed: no peak_now")
 	if check_eq(away.size(), 1, "closed: peaked_while_away once"):
 		check_eq(int(DictReader.float_of(away[0].payload.get("time_unix", -1))), int(r.notable.get("peak_unix", -2)),
 			"its time is the peak's (the highest rise)")
-	var open: SliceHarness = _mature("peak_open", OFFSET_08)
+	var open: SliceHarness = _mature("peak_open", offset)
 	open.apply(feed_111())
 	var first_at_peak: int = -1
 	for minute: int in 12 * 60:
 		open.play(MIN)
 		if first_at_peak < 0 and open.session.get_snapshot().rise_phase == &"at_peak":
 			first_at_peak = open.clock.now_unix()
+	check(first_at_peak < 0 or _local_day(first_at_peak, offset) > _local_day(T0, offset),
+		"open: the peak is on a later local day than the feed")
 	var now_events: Array[SimEvent] = _raised(open, &"peak_now")
 	if check_eq(now_events.size(), 1, "open: peak_now once in the cycle"):
 		check_eq(now_events[0].created_unix, first_at_peak, "at the first at_peak step")
@@ -441,6 +452,11 @@ func test_ac_19_9_p1_places_and_flours_over_random_months() -> void:
 
 
 # ------------------------------------------------------------------ helpers
+
+## The local calendar day of `unix` at a fixed UTC offset.
+static func _local_day(unix: int, utc_offset_s: int) -> int:
+	return floori(float(unix + utc_offset_s) / DAY)
+
 
 func _mature(label: String, offset: int) -> SliceHarness:
 	var h: SliceHarness = phone(label, T0, offset)
