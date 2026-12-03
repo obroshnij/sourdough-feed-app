@@ -1,8 +1,25 @@
 # Production board
 
-Owner: director (the only writer). Teammates report by message. Last updated 2026-11-27.
+Owner: director (the only writer). Teammates report by message. Last updated 2026-12-03.
 
-## Phase 4 exit (branch `phase-4-polish`, 396a352): code done, waiting for the user's iPhone play session
+## Phase 5: iOS validation (branch `phase-5-validation`, D-072)
+
+iOS only, free provisioning, nothing submitted to a store. Measured numbers come from the iPhone 13 Pro and are labeled "iPhone 13 Pro (device)".
+
+| Step | Owner | Status |
+|---|---|---|
+| Notification plugin: commit the reviewed `ios/plugins/` files and the `third_party/` source copy, enable it in the iOS presets, wire `Notifier` to it (opt-in permission, schedule, cancel, real time per D-068), and add a dev-overlay "send a test notification" control. Also: the "Erase all data" core API, the OD-47 journal move-line trim, and a fresh iPhone build before the current install expires (about 2026-12-05) | `t1-core` | starting |
+| Shader baker on for device builds | `t1-core` | waiting on the user's OK for the 0.84 GB Metal Toolchain |
+| UX for the new screens: "Erase all data", privacy, credits and licenses, the notification permission states | `ux-designer` | starting |
+| Copy for those screens, plus a store listing draft and the age-rating answers (prepared only) | `narrative-designer` | starting |
+| OD-46: define the stage milestones in progression §4 | `game-designer` | starting |
+| App icon (1024 master) and launch screen | `art-director` | starting |
+| Phase 5 acceptance rows and the device checklist: offline and airplane mode, a kill mid-save, clock changes, 15 minutes of battery and thermals, the Mac layout checks for 4 sizes. Also the Unicode noise from `tests/save/` | `qa-engineer` | starting |
+| Screens: "Erase all data", privacy, credits and licenses, notification permission states, the HUD height tween | `t3-ui` | after UX and copy |
+| Device captures (AC-01.5 draw calls, AC-09.7 first jar frame, AC-12.6, AC-12.12), the idle frame cap on the phone, the spoon look review, side-bubble motion if MAN-D3 says the starter feels static | `t2-view` | after the user's play session |
+| Exit: Phase 5 rows green under `--strict` on a fresh clone, every MAN-D check done on the iPhone, store items ready | director | |
+
+## Phase 4 exit (branch `phase-4-polish`, 396a352): merged into `main` (PR #3)
 
 | Exit criterion (D-059) | Result |
 |---|---|
@@ -138,12 +155,13 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 - iPhone setup for device builds (D-058), which only the user can do: sign in to Xcode with an Apple ID (Xcode > Settings > Accounts), turn on Developer Mode on the iPhone (Settings > Privacy & Security), keep it unlocked and nearby, and after the first install trust the developer (Settings > General > VPN & Device Management).
 - The kitchen wall shape: keep the curved sweep, or a straight backsplash with side walls (D-049).
 - iOS simulator note (2026-11-27): the boot check (`tools/build/export_ios_sim.sh --run`) now builds, launches and loads `main.tscn` with 0 script errors, then crashes about a frame later with SIGSEGV in Godot's `RasterizerCanvasGLES3::_render_items`. The simulator's OpenGL can't compile shaders or allocate buffers (D-044), and Phase 3's larger UI now hits an engine crash where Phase 2 only showed a blank screen. The translation loads (`en.en.translation`). The export's "Failed loading resource: res://src/i18n/en.csv" line is exporter noise. Real iPhones use Metal (Phase 5). `tools/build/README.md` (T1) still says "screen stays blank".
-- Before Phase 5: the bundle id and Apple Team ID, and whether to download the Metal Toolchain (about 0.7 GB, unverified) for iOS shader baking.
+- The Metal Toolchain: its exact size is 838,903,808 bytes (about 0.84 GB), more than the 0.7 GB first quoted. Download it? (D-072)
+- Play the Phase 4 build on the iPhone and run the MAN-D checks. The free install from 2026-11-28 expires about 2026-12-05, so T1 rebuilds it first.
 
 ## Later phases
 
 | Phase | Status |
 |---|---|
 | 3. Vertical slice | Merged into `main` (PR #2) |
-| 4. Polish and the rest of the MVP | Code done, waiting for the user's iPhone play session |
-| 5. Mobile validation | |
+| 4. Polish and the rest of the MVP | Merged into `main` (PR #3) |
+| 5. Mobile validation | In progress on `phase-5-validation` (D-072) |
