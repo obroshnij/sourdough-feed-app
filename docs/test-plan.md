@@ -2,7 +2,7 @@
 
 Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-03 (the Phase 5 rows, §3B).
 
-**Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13).
+**Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
 **Phase 4 additions:** the re-scope for iOS first and no screen readers (§3.14), the Phase 4 acceptance criteria AC-13 to AC-27 with their traceability (§3A), new edge cases EC-26 to EC-32 (§5), the iPhone play checklist MAN-D0 to MAN-D7 (§6), and Phase 4 open items (§13).
 
@@ -884,7 +884,7 @@ Rules: game-mechanics §7.4 and events-catalog §4. T4 writes each rule's unit t
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
 | AC-19.9 | All 16 rules (D-048's 8 plus these 8), every place and flour | 30-day random schedules, 1,000 seeds | AC-10.2 and AC-10.3 still hold: per local date ≤ 2 nudges, ≤ 1 attention created, ≤ 4 live info toasts, never more than 1 attention waiting, every cooldown. | auto, QA |
-| AC-19.10 | Two or more rules fire on one step | Release | One fixed tie order over all 16 (D-048's order plus T4's for the new 8, TBD-T4). The same input gives the same order (PROP-12). | auto, T4 |
+| AC-19.10 | Two or more rules fire on one step | Release | One fixed tie order over all 16 (D-048's order plus T4's for the new 8, TBD-T4). From Phase 5, 18 if D-073's two stage toasts land in `RuleIndex`. They go last (AC-32.6). The same input gives the same order (PROP-12). | auto, T4 |
 | AC-19.11 | `unhealthy` or `moldy` | Any step | No good-news event fires (D-048, extended): `waking_up`, `warm_and_quick`, `big_bubble`, `getting_stretchy` and `trait_revealed` join the list. | auto, T4 + QA |
 | AC-19.12 | All 16 rules | PROP-12, PROP-13 | Events use no RNG. Removing any one rule leaves every starter field byte-identical. | auto, QA |
 | AC-19.13 | The full registry | PERF-03 | The 14-day catch-up median ≤ 250 ms (Mac estimate, D-051). The same catch-up on the iPhone 13 Pro is recorded (MAN-D7). | auto (timed) + manual |
@@ -1197,24 +1197,24 @@ Owner: `qa-engineer`. Drafted 2026-12-03 on `phase-5-validation` (16b68a7).
 
 ### AC-32 Stage milestones (OD-46, progression §4.1) and the journal trim (OD-47)
 
-The cases are the designer's SM-1 to SM-13. Line = a `milestone` entry with `data.milestone` `"stage"`, `data.stage` the stage, `text_key` `MILESTONE_STAGE_<S>_TITLE`, `data.body_key` `MILESTONE_STAGE_<S>_BODY`, `at_unix` the feed's time.
+The cases are the designer's SM-1 to SM-13, updated for D-073 (progression §4.1 at the designer's b3f6e32): the `stage_mature` and `stage_seasoned` toasts get events-catalog entries from narrative, so their toast key is whatever that entry names. Line = a `milestone` entry with `data.milestone` `"stage"`, `data.stage` the stage, `text_key` `MILESTONE_STAGE_<S>_TITLE`, `data.body_key` `MILESTONE_STAGE_<S>_BODY`, `at_unix` the feed's time.
 
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
 | AC-32.1 (SM-1) | Maturity just under 0.33 after a real peak (`peak_rise` ≥ 1.5, vigor ≥ 0.6, not mostly rye) | A 1:2:2 feed crosses 0.33 | One `stage_steady` line, right after the feed line and before `getting_stretchy` and the unlock lines. Raised toasts: `getting_stretchy` and `trait_revealed`, no stage toast. The day's info count goes up by 2, not 3. | auto, QA + T1 |
 | AC-32.2 (SM-2, SM-3) | SM-1, then 3 more feeds; or a feed that stays under 0.33, or one after a peak under 1.5× | Feed | No second `stage_steady` line, and no line from a feed that doesn't cross. | auto, QA |
-| AC-32.3 (SM-4) | Maturity just under 0.50 | A feed crosses it | One `stage_mature` line and one raised `info` event whose toast reads `MILESTONE_STAGE_MATURE_TOAST`. The info count goes up by 1. No `EVENT_*` journal line for it. | auto, QA + T1 |
+| AC-32.3 (SM-4) | Maturity just under 0.50 | A feed crosses it | One `stage_mature` line and one raised `info` event whose toast reads the key named in narrative's catalog entry for `stage_mature` (D-073; not necessarily `MILESTONE_STAGE_MATURE_TOAST`). The info count goes up by 1. No `EVENT_*` journal line for it. | auto, QA + T1 |
 | AC-32.4 (SM-5) | SM-4 with 4 info toasts already admitted that local day | The crossing feed, then the next feed after local midnight | The line is written at the crossing, with no toast. The next day's feed raises the toast once, with no second line. | auto, QA |
 | AC-32.5 (SM-6) | A mostly-rye starter (rye share ≥ 0.5) | Crosses 0.33, then 0.50 | The `stage_steady` line and the trait toast, no `getting_stretchy` (D-069). At 0.50, as AC-32.3. | auto, QA |
-| AC-32.6 (SM-7) | Starters at 0.329, 0.499 and 0.829 | A 14-day catch-up, and `debug_advance` | No stage line and no stage event. No stage rule in `EventRules.step_registry()`, so PERF-03 is unchanged. | auto, QA |
+| AC-32.6 (SM-7) | Starters at 0.329, 0.499 and 0.829 | A 14-day catch-up, and `debug_advance` | No stage line and no stage event. No stage rule in either `step_registry()` list, so PERF-03 is unchanged. If the two toasts are built as rules (D-073), they sit at the end of `RuleIndex` with `on_steps` false and `background` false, and T4's `test_tie_order.gd` gains the two ids last. If the director has T1 build the toast outside `RuleIndex`, only the behavior in this row holds. | auto, QA (+ T4 for the tie order) |
 | AC-32.7 (SM-8) | A forced post-feed `unhealthy` (rule level) | The crossing feed | No line and no toast. Both come on the next clean feed (CLAUDE.md rule 5: never "ready to bake" next to warning signs). | auto, T1 |
 | AC-32.8 (SM-9) | Discard at mold, Start again | Take the new starter to `steady` and `mature` | The new chapter gets its own lines and its own `stage_mature` toast. The old chapter's lines are kept. No unlock lines the second time. | auto, QA |
 | AC-32.9 (SM-10, SM-11) | Saves at maturity 0.40, 0.55 and 0.85 with no stage lines | Load, then one feed | 0.40: one `steady` line dated at that feed, no toast. 0.55: `steady` then `mature`, only the `mature` toast. 0.85: 3 lines in stage order, only the `seasoned` toast, and the `mature` toast never fires later. | auto, QA (fixtures) |
-| AC-32.10 (SM-11) | Maturity just under 0.83 | A feed crosses it | A `stage_seasoned` line and toast. | auto, QA |
+| AC-32.10 (SM-11) | Maturity just under 0.83 | A feed crosses it | A `stage_seasoned` line and one raised `info` event with the key from narrative's catalog entry for `stage_seasoned` (D-073). One info slot, a retry on the next feed when the day is full (as AC-32.4), no `EVENT_*` journal line. | auto, QA |
 | AC-32.11 (SM-12) | The same save and action list, twice | Run | The same lines, keys, order, times and raised events. | auto, QA |
 | AC-32.12 (SM-13) | The journal filled past `BYTE_CAP` after the 3 stage lines | Trim | All 3 stage lines survive (`milestone` entries are never dropped, SAVE-13). | auto, QA |
 | AC-32.13 | Any stage line or toast | Return summary, demo, empty jar | Never in a return summary, never in the onboarding demo (EC-26), never on the empty jar. | auto, QA |
-| AC-32.14 | `MILESTONE_STAGE_*` keys | Copy lint | Every `_TITLE`, `_BODY` and the 2 used `_TOAST` keys exist. `MILESTONE_STAGE_STEADY_TOAST` stays unused. No `mature` line says "doubles" (a rye starter peaks at about 1.65×, spec §4). | auto, QA (lint copy) + review, narrative |
+| AC-32.14 | `MILESTONE_STAGE_*` keys | Copy lint | Every `_TITLE` and `_BODY` key exists, and so do the 2 toast keys the events catalog names (D-073). `MILESTONE_STAGE_STEADY_TOAST` stays unused. No `mature` line says "doubles" (a rye starter peaks at about 1.65×, spec §4). | auto, QA (lint copy) + review, narrative |
 | AC-32.15 (OD-47) | A move after T1's trim | The journal | The move line keeps only the place and the temperature (field names TBD-T1), not the whole environment record. Its text is unchanged. | auto, T1 + QA |
 | AC-32.16 (OD-47) | The frozen `v1_slice.json` and a Phase 4 save with full move records | Load, render, save, load | Old move lines render the same text. The save passes SAVE-01 and SAVE-11. Trim on load or keep as is: TBD-T1. | auto, QA |
 | AC-32.17 (OD-47) | AC-25.5's worst case (2 days of bursts just past the merge window) | Save | Smaller than Phase 4's 108,052 bytes (84% of 128 KB). The new size is recorded, Mac estimate. | auto, QA |
