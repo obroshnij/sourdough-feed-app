@@ -56,9 +56,9 @@ const KEYS: Dictionary = {
 		"JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"mold_found": ["AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
 }
-## D-073: the stage toasts reuse their milestone's copy (SimEvent.key_for), and the stage lines need the title and
-## body. Steady has no toast event, but its milestone line uses the same keys.
-const STAGE_KEYS: Array[String] = ["TOAST", "TITLE", "BODY"]
+## D-073: every stage line needs its title and body. The stage toasts reuse their milestone's copy
+## (SimEvent.key_for), checked below for the toast rules only: steady has no toast, and its key is gone (D-073).
+const STAGE_KEYS: Array[String] = ["TITLE", "BODY"]
 const MOLD_SHEET_KEYS: Array[String] = ["MOLD_SHEET_TITLE", "MOLD_SHEET_BODY", "MOLD_CONFIRM_TITLE",
 	"MOLD_CONFIRM_BODY", "MOLD_CONFIRM_YES", "MOLD_CONFIRM_NO"]
 
@@ -106,6 +106,7 @@ func test_every_copy_key_exists() -> void:
 			var e := SimEvent.new()
 			e.id = r.id
 			check(keys.has(String(e.key_for("TOAST"))), "%s's toast key %s is in en.csv" % [r.id, e.key_for("TOAST")])
+	check(not keys.has("MILESTONE_STAGE_STEADY_TOAST"), "steady has no toast (D-073)")
 	# trait_revealed: the reveal toast and journal page per trait (narrative §7.3).
 	for t: StringName in Traits.IDS:
 		for part: String in ["REVEAL_TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"]:

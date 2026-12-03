@@ -365,6 +365,14 @@ if first and main and phone(first) and phone(main):
 for l in lines:
     if "[device] " in l:
         print(l.split("[device] ", 1)[1].strip())
+# T2's view probe (debug builds, src/view/dev/device_probe.gd, AC-35): the first line of each kind, every sheet line.
+for tag in ("[timing] first jar frame:", "[render] main ", "[layout] view:"):
+    l = next((l for l in lines if tag in l), None)
+    if l:
+        print(l[l.index(tag):].strip())
+for l in lines:
+    if "[sheet] " in l:
+        print(l[l.index("[sheet] "):].strip())
 crash = find(r"App terminated due to signal \d+")
 if crash:
     print(crash.split(" ", 1)[1].strip())

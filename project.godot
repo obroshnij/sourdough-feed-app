@@ -15,6 +15,8 @@ config/version="0.2.0"
 run/main_scene="res://src/main/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
+boot_splash/bg_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+boot_splash/show_image=false
 
 [audio]
 
@@ -63,6 +65,7 @@ pointing/emulate_touch_from_mouse=true
 [rendering]
 
 renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 scaling_3d/scale=0.75

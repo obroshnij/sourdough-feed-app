@@ -123,3 +123,50 @@ func test_the_privacy_manifest_options() -> void:
 			if key.begins_with("privacy/collected_data/") and key.ends_with("/collected"):
 				check(not bool(cfg.get_value(opts, key, false)), "%s: %s stays off" % [name, key])
 	check_eq(seen, 2, "both iOS presets")
+
+
+## D-076 (art §23): both iOS presets use art's icon master and the flat launch_bg launch screen, and the boot
+## splash and clear color are the same oat, so Godot's logo never shows at launch. The files live in a .gdignore
+## folder: the iOS export reads them raw (checked by export, Phase 5: Icon-1024.png is the master byte for byte).
+func test_the_icon_and_launch_screen() -> void:
+	const OAT: Color = Color(0.7607843, 0.7176471, 0.61960787, 1)
+	const ICON: String = "res://assets/icons/app/app_icon_1024.png"
+	const FILL: String = "res://assets/icons/app/launch_fill.png"
+	check(FileAccess.file_exists(ICON) and FileAccess.file_exists(FILL), "art's files are there")
+	check(Color.html("#C2B79E").is_equal_approx(OAT), "the oat is launch_bg #C2B79E")
+	var cfg := ConfigFile.new()
+	check_eq(cfg.load("res://export_presets.cfg"), OK, "presets load")
+	var seen: int = 0
+	for section: String in cfg.get_sections():
+		if str(cfg.get_value(section, "platform", "")) != "iOS":
+			continue
+		seen += 1
+		var opts: String = section + ".options"
+		var name: String = str(cfg.get_value(section, "name"))
+		check_eq(str(cfg.get_value(opts, "icons/icon_1024x1024", "")), ICON, "%s: the icon master" % name)
+		check_eq(str(cfg.get_value(opts, "storyboard/custom_image@2x", "")), FILL, "%s: launch @2x" % name)
+		check_eq(str(cfg.get_value(opts, "storyboard/custom_image@3x", "")), FILL, "%s: launch @3x" % name)
+		check(bool(cfg.get_value(opts, "storyboard/use_custom_bg_color", false)), "%s: a custom launch color" % name)
+		var bg: Variant = cfg.get_value(opts, "storyboard/custom_bg_color", Color.BLACK)
+		check(bg is Color and (bg as Color).is_equal_approx(OAT), "%s: the launch color is the oat" % name)
+	check_eq(seen, 2, "both iOS presets")
+	check(not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), "no boot logo")
+	var splash: Variant = ProjectSettings.get_setting("application/boot_splash/bg_color", Color.BLACK)
+	check(splash is Color and (splash as Color).is_equal_approx(OAT), "the boot splash is the oat")
+	var clear: Variant = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color", Color.BLACK)
+	check(clear is Color and (clear as Color).is_equal_approx(OAT), "and so is the clear color")
+
+
+## T3's launch and erase cover tells T2 when it lifts (ux-design §21.2 and §21.11).
+func test_the_bus_has_the_screen_cover_signal() -> void:
+	var bus: Script = load("res://src/core/bus.gd")
+	var found: Dictionary = {}
+	for s: Dictionary in bus.get_script_signal_list():
+		if s["name"] == "screen_cover":
+			found = s
+	if check(not found.is_empty(), "Bus.screen_cover exists"):
+		var args: Array = found["args"]
+		check_eq(args.size(), 2, "two arguments")
+		if args.size() == 2:
+			check_eq([args[0]["name"], args[0]["type"], args[1]["name"], args[1]["type"]],
+				["covered", TYPE_BOOL, "secs", TYPE_FLOAT], "covered: bool, secs: float")

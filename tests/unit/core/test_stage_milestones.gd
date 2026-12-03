@@ -6,8 +6,13 @@ extends CoreCase
 ## The starters come from a fixture of the skip-path starter, fed 1:2:2 for a day and a half, with only its
 ## maturity changed: the fixture boot rebases it to now, and 12 h later it has risen, so the real feed moves
 ## maturity (spec §6). The first day's info toasts have used that day's cap by then, as in play.
+## A new game seeds its sim RNG and its starter id from random bytes, so the fixtures pin both: every run draws
+## the same feeds and the same trait, and the info cap fills the same way.
 
 const H: int = 3600
+const SIM_SEED: int = 20261203
+const FIRST_ID: String = "0000000000000a01"
+const SECOND_ID: String = "0000000000000a02"
 const V1_FIXTURE: String = "res://tests/fixtures/saves/v1_slice.json"
 const MOVE_KEYS: Array[String] = ["from_location", "location", "temperature_c"]
 
@@ -16,12 +21,15 @@ func before_each() -> void:
 	I18nLoader.load_all()
 
 
-## A booted session on the skip-path starter, fed 1:2:2 four times 12 h apart, just after the last feed,
-## with `maturity` set.
+## A booted session on the skip-path starter (id FIRST_ID, sim seed SIM_SEED), fed 1:2:2 four times 12 h
+## apart, just after the last feed, with `maturity` set.
 func _session_at(case_name: String, maturity: float, clock: FakeClock) -> GameSession:
-	var seed: GameSession = session(fresh_dir(case_name + "_seed"), clock)
-	seed.boot()
-	seed.apply(AdoptStarterAction.new("Bramble", &"skip"))
+	var adopt: GameSession = session(fresh_dir(case_name + "_adopt"), clock)
+	adopt.boot()
+	adopt.apply(AdoptStarterAction.new("Bramble", &"skip"))
+	var adopted: Dictionary = _pinned(adopt.build_payload(), adopt.get_starter().id, FIRST_ID, true)
+	adopt.free()
+	var seed: GameSession = _boot_payload(case_name + "_seed", adopted, -1.0, clock)
 	seed.apply(FeedAction.from_ratio(2.0, 2.0, &"white_bread"))
 	for i: int in 3:
 		clock.advance(12 * H)
@@ -31,11 +39,24 @@ func _session_at(case_name: String, maturity: float, clock: FakeClock) -> GameSe
 	return _boot_payload(case_name, payload, maturity, clock)
 
 
-## A session booted from `payload` with its starter's maturity set and, when `moldy`, the starter moldy.
+## `payload` with the starter id `from` replaced by `to` everywhere (the starter, its journal lines), and, when
+## `reseed`, the sim RNG set to SIM_SEED.
+static func _pinned(payload: Dictionary, from: String, to: String, reseed: bool) -> Dictionary:
+	var out: Dictionary = JSON.parse_string(JSON.stringify(payload).replace(from, to))
+	if reseed:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = SIM_SEED
+		out["rng"] = {"sim_seed": str(SIM_SEED), "sim_state": str(rng.state)}
+	return out
+
+
+## A session booted from `payload` with its starter's maturity set (unless negative) and, when `moldy`, the
+## starter moldy.
 func _boot_payload(case_name: String, payload: Dictionary, maturity: float, clock: FakeClock,
 		moldy: bool = false) -> GameSession:
 	var starter: Dictionary = payload["starter"]
-	starter["maturity"] = maturity
+	if maturity >= 0.0:
+		starter["maturity"] = maturity
 	if moldy:
 		starter["moldy"] = true
 		starter["mold_risk"] = 1.0
@@ -194,14 +215,17 @@ func test_a_new_starter_after_a_memorial_earns_them_again() -> void:
 	check(m.apply(DiscardStarterAction.to_empty_jar()).ok, "discard (a memorial)")
 	clock.advance(H)
 	check(m.apply(StartAgainAction.new("Juniper")).ok, "start again")
-	var second_id: String = m.get_starter().id
-	check_ne(second_id, first_id, "a new starter")
+	check_ne(m.get_starter().id, first_id, "a new starter")
+	var restarted: Dictionary = _pinned(m.build_payload(), m.get_starter().id, SECOND_ID, false)
+	m.free()
+	var second_id: String = SECOND_ID
 	# Three 12 h feeds, so its own first-days toasts are spent before the test's feed (like _session_at).
+	var g: GameSession = _boot_payload("memorial_grow", restarted, -1.0, clock)
 	for i: int in 3:
 		clock.advance(12 * H)
-		m.apply(FeedAction.from_ratio(2.0, 2.0, &"white_bread"))
-	var payload2: Dictionary = m.build_payload()
-	m.free()
+		g.apply(FeedAction.from_ratio(2.0, 2.0, &"white_bread"))
+	var payload2: Dictionary = g.build_payload()
+	g.free()
 	# The new starter, grown up (only its maturity changed), with the first one's lines still in the journal.
 	var t: GameSession = _boot_payload("memorial_2", payload2, 0.6, clock)
 	check_eq(_stage_count(t, "mature", first_id), 1, "the first starter's line is kept")
