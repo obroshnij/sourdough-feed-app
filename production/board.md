@@ -21,7 +21,7 @@ Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/ev
 | QA's Mac layout check (AC-37): the jar leaves its band above the feed, inspect and place sheets (ux §3, D-062). Device captures (AC-01.5 draw calls, AC-09.7 first jar frame, AC-12.6, AC-12.12), the idle frame cap on the phone, the spoon look review, side-bubble motion if MAN-D3 says the starter feels static | `t2-view` | jar band (QA-P5-2) and the device probe done, merged (076953d, b0d5bbe, 6bf4766). The spoon look and side-bubble motion wait for the user's play session. No yaw ease, low-processor mode stays off (D-078) |
 | Inspect "surface" lifts the lid aside first and puts it back on close, plus a line-of-sight test over every focus preset (D-079, the user's iPhone report) | `t2-view` | in progress. ux folds D-079 into ux-design §10 at its next pass |
 | Kitchen wall to ±82 degrees and y -1.10, rebake, `verify_glb.py`, art §18.1 and §18.2 (D-078) | `art-director` | to do |
-| OD-49: `check_export_licenses.py` as a `tests/run.sh` lint (D-078) | `qa-engineer` | to do |
+| OD-49: `check_export_licenses.py` as a `tests/run.sh` lint (D-078) | `qa-engineer` | done, merged (48f401b). `PASS lint licenses: RESULT: PASS (3 license files, 2 presets, 0 missing)`; a mutant preset fails it |
 | Exit: Phase 5 rows green under `--strict` on a fresh clone, every MAN-D check done on the iPhone, store items ready | director | all five tracks merged at 6b380a7; strict gate on the merged tree running; device run waits for the phone (unlocked, on the cable) |
 
 ## Phase 4 exit (branch `phase-4-polish`, 396a352): merged into `main` (PR #3)
