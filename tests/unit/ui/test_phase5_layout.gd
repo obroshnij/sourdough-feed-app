@@ -81,18 +81,36 @@ func test_feed_sheet_title_and_tiles_on_every_device_and_size() -> void:
 
 
 func test_schedule_tiles_stack_only_when_a_word_wont_fit() -> void:
-	# "Tomorrow" is 111 pt at 150%: three tiles across the SE leave 92 pt inside each, so the row stacks.
+	# "Tomorrow" is 111 pt at 150%: three tiles across the SE leave 92 pt inside each, so the row stacks into
+	# one-line full-width tiles, at least 48 tall and 6 apart, never a 2 + 1 split (ux §8.1).
 	await _boot_unlocked("iphone_se_375x667", 1.5)
 	var sheet: FeedSheet = await _open(&"feed") as FeedSheet
-	var row: BoxContainer = sheet.rows[&"tomorrow"].get_parent() as BoxContainer
-	check(row.vertical, "the SE at 150% stacks the schedule tiles, one full-width tile per line")
-	check_close(sheet.rows[&"tomorrow"].size.x, sheet.content.size.x, 0.0, 1.0, "a stacked tile is full width")
+	var grid: GridContainer = sheet.rows[&"tomorrow"].get_parent() as GridContainer
+	check_eq(grid.columns, 1, "the SE at 150% stacks the schedule tiles, one per line")
+	var prev: Rect2 = Rect2()
+	for a: StringName in FeedSheet.ANSWERS:
+		var t: ChoiceTile = sheet.rows[a]
+		check(t.one_line, "%s is a one-line tile" % a)
+		check(t.size.y >= ChoiceTile.ONE_LINE_MIN - 0.5, "%s is at least 48 tall" % a)
+		check_close(t.size.x, grid.size.x, 0.0, 1.0, "%s is full width" % a)
+		if prev.size.y > 0.0:
+			check_close(t.position.y - prev.end.y, 6.0, 0.0, 0.51, "%s sits 6 below the one above" % a)
+		prev = Rect2(t.position, t.size)
+	var before: Vector2 = sheet.rows[&"later"].size
+	sheet.rows[&"later"].button_pressed = true
+	await H.settle(tree, 3)
+	check_eq(sheet.rows[&"later"].size, before, "a stacked tile's size never changes when selected")
+	# Flour's 4 tiles go 2 across before they stack.
+	var flour: GridContainer = sheet.flour_chips[&"rye"].get_parent() as GridContainer
+	check(flour.columns == 4 or flour.columns == 2 or flour.columns == 1, "flour is 4, 2 or 1 across")
 	sheet.close()
 	await _teardown()
 	await _boot_unlocked("iphone_17e_390x844", 1.0)
 	sheet = await _open(&"feed") as FeedSheet
-	row = sheet.rows[&"tomorrow"].get_parent() as BoxContainer
-	check(not row.vertical, "at 100% on the 17e the three tiles stay in one row (ux §8.1)")
+	grid = sheet.rows[&"tomorrow"].get_parent() as GridContainer
+	check_eq(grid.columns, 3, "at 100% on the 17e the three tiles stay in one row (ux §8.1)")
+	check(not sheet.rows[&"tomorrow"].one_line, "and keep the centered two-line layout")
+	check_eq((sheet.flour_chips[&"rye"].get_parent() as GridContainer).columns, 4, "and the 4 flours stay across")
 	sheet.close()
 
 
@@ -112,6 +130,11 @@ func test_place_sheet_stays_on_screen_on_every_device_and_size() -> void:
 				check(r.position.x >= panel.position.x - 0.5 and r.end.x <= panel.end.x + 0.5,
 					"%s: the %s card sits inside the panel" % [tag, p])
 				check(c.text_fits(), "%s: the %s card's words fit and its title stays within its lines" % [tag, p])
+			var widths: Array[float] = []
+			for p: StringName in sheet.cards:
+				if sheet.cards[p].is_visible_in_tree():
+					widths.append(sheet.cards[p].size.x)
+			check(widths.max() - widths.min() <= 1.01, "%s: every card is the same width (ux §13), %s" % [tag, widths])
 			if sc >= 1.5:
 				check_eq(sheet.get_node(^"Panel/Body/Scroll/Content/Places").get(&"columns"), 2, "%s: 2 across at 150%% (ux §13)" % tag)
 			sheet.close()

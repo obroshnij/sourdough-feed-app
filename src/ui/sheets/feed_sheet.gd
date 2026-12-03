@@ -76,7 +76,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_hooch_box.name = "Hooch"
 	box.add_child(_hooch_box)
 	_hooch_label = _label(&"FEED_STEP_HOOCH", &"SectionLabel")
-	var hrow: BoxContainer = _tile_row("HoochTiles")
+	var hrow: GridContainer = _tile_row("HoochTiles")
 	for h: StringName in HOOCH:
 		var t: ChoiceTile = _tile(hrow, h, _hooch_group, "Hooch_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -90,7 +90,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_schedule_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_schedule_box)
 	_schedule_box.add_child(_label(&"FEED_SCHEDULE_QUESTION", &"SectionLabel"))
-	var srow: BoxContainer = _tile_row("ScheduleTiles")
+	var srow: GridContainer = _tile_row("ScheduleTiles")
 	_schedule_box.add_child(srow)
 	for a: StringName in ANSWERS:
 		var t: ChoiceTile = _tile(srow, a, _answer_group, "Answer_")
@@ -104,7 +104,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_flour_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_flour_box)
 	_flour_box.add_child(_label(&"FEED_STEP_FLOUR", &"SectionLabel"))
-	var frow: BoxContainer = _tile_row("FlourTiles")
+	var frow: GridContainer = _tile_row("FlourTiles")
 	_flour_box.add_child(frow)
 	for f: StringName in SimConstants.FLOUR_IDS:
 		var t: ChoiceTile = _tile(frow, f, _flour_group, "Flour_")
@@ -117,7 +117,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_water_box.name = "Water"
 	box.add_child(_water_box)
 	_water_label = _label(&"FEED_STEP_HYDRATION", &"SectionLabel")
-	var wrow: BoxContainer = _tile_row("WaterTiles")
+	var wrow: GridContainer = _tile_row("WaterTiles")
 	for w: StringName in FeedPlanner.HYDRATION_IDS:
 		var t: ChoiceTile = _tile(wrow, w, _water_group, "Water_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -415,30 +415,43 @@ func _relayout_inline() -> void:
 		var above: bool = largest or need > width
 		row_box.vertical = above
 		label.custom_minimum_size = Vector2(0.0 if above else col, 0.0)
-		_stack_if_cramped(tiles, width - (0.0 if above else col + LABEL_GAP))
-	_stack_if_cramped(rows, width)
-	_stack_if_cramped(flour_chips, width)
+		_fit_columns(tiles, width - (0.0 if above else col + LABEL_GAP))
+	_fit_columns(rows, width)
+	_fit_columns(flour_chips, width)
 	_place_caption(largest)
 
 
-## ux §8.1: tile labels never ellipsize or shrink. When a row's equal tiles are too narrow for a tile's
-## longest word (QA AC-24.2: "Tomorrow" is 111 pt at 150%, the SE's tile is 108), the row stacks its tiles,
-## one full-width tile per line.
-func _stack_if_cramped(tiles: Dictionary, width: float) -> void:
+## ux §8.1 (Phase 5): tile labels never ellipsize or shrink. A row breaks when a tile's longest word, measured,
+## is wider than its equal share of the row. Flour's 4 tiles go 2 across first; any row then stacks, one
+## full-width one-line tile per line (QA AC-24.2: "Tomorrow" is 111 pt at 150%, the SE's tile is 108).
+## Schedule never splits 2 + 1, so it still reads soonest to latest.
+func _fit_columns(tiles: Dictionary, width: float) -> void:
 	var shown: Array[ChoiceTile] = []
 	for t: ChoiceTile in tiles.values():
 		if t.visible:
 			shown.append(t)
 	if shown.is_empty():
 		return
-	var row: BoxContainer = shown[0].get_parent() as BoxContainer
-	var tile_w: float = (width - TILE_GAP * (shown.size() - 1)) / float(shown.size())
-	var cramped: bool = false
+	var grid: GridContainer = shown[0].get_parent() as GridContainer
+	var n: int = shown.size()
+	var choices: Array[int] = [n]
+	if n == 4:
+		choices.append(2)
+	choices.append(1)
+	var cols: int = 1
+	for c: int in choices:
+		var tile_w: float = (width - TILE_GAP * (c - 1)) / float(c)
+		var fits: bool = true
+		for t: ChoiceTile in shown:
+			if t.longest_word_width() + 2.0 * ChoiceTile.PAD > tile_w + 0.5:
+				fits = false
+		if fits:
+			cols = c
+			break
+	if grid.columns != cols:
+		grid.columns = cols
 	for t: ChoiceTile in shown:
-		if t.longest_word_width() + 2.0 * ChoiceTile.PAD > tile_w + 0.5:
-			cramped = true
-	if row.vertical != cramped:
-		row.vertical = cramped
+		t.one_line = cols == 1 and n > 1
 
 
 ## The title's one-line width. An autowrapping Label reports almost no minimum width, so the row can't use it.
@@ -470,15 +483,17 @@ func _place_caption(largest: bool) -> void:
 			title_row.move_child(_same_row, title_label.get_index() + 1)
 
 
-func _tile_row(row_name: String) -> BoxContainer:
-	var r := BoxContainer.new()
+func _tile_row(row_name: String) -> GridContainer:
+	var r := GridContainer.new()
+	r.columns = 4
 	r.name = row_name
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_theme_constant_override(&"separation", TILE_GAP)
+	r.add_theme_constant_override(&"h_separation", TILE_GAP)
+	r.add_theme_constant_override(&"v_separation", TILE_GAP)
 	return r
 
 
-func _tile(row: BoxContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
+func _tile(row: GridContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
 	var t := ChoiceTile.new(id)
 	t.name = prefix + String(id)
 	t.button_group = group
@@ -487,7 +502,7 @@ func _tile(row: BoxContainer, id: StringName, group: ButtonGroup, prefix: String
 
 
 ## An inline row: the label column (vertically centered), then the tiles. `_relayout_inline` may stack them.
-func _inline(row_box: BoxContainer, label: Label, tiles: BoxContainer) -> void:
+func _inline(row_box: BoxContainer, label: Label, tiles: GridContainer) -> void:
 	row_box.add_theme_constant_override(&"separation", int(LABEL_GAP))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
