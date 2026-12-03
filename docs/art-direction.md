@@ -1,6 +1,6 @@
 # Art direction
 
-Owner: art-director. Status: Phase 4. Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
+Owner: art-director. Status: Phase 5. New in Phase 5: the app icon and the launch screen (§23). Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
 
 Source of truth for the jar: `art/blender/scripts/build_jar.py`. Change a parameter, re-run, and the .blend, GLB and previews all follow. Never hand-edit `jar_v0.blend` or the GLB.
 
@@ -54,6 +54,7 @@ Source of truth for the jar: `art/blender/scripts/build_jar.py`. Change a parame
 | accent / on_accent | `#4F6B47` / `#FFFCF5` (deep sibling of the scene sage) |
 | outline / disabled | `#8A7461` / `#8F7D6E` |
 | Status tones | good `#4F7A45`, rest `#4E6A80`, watch `#8A6414`, care `#6E4F12`, stop `#8E2B22` |
+| launch_bg | `#C2B79E`. The iOS launch screen, Godot's boot splash and the "Erase all data" cover (§23.2) |
 
 Type: Figtree for all UI (measured 0.427 to 0.440 em). Fraunces only for the starter's name and journal titles, if it measures under 0.47 em. Both SIL OFL 1.1, and the license text ships with the app.
 
@@ -1282,3 +1283,90 @@ Check against the §6 targets. Each required pair clears its delta several times
 | `moldy` / every other state | `mold` 0.75 against 0 |
 
 QA's test runs on the mapped fixtures, not on these targets, so it also catches a mapper that drifts.
+
+## 23. App icon and launch screen (Phase 5, D-072)
+
+Source of truth: `art/blender/scripts/render_app_icon.py`. Never hand-edit the PNGs. Full run about 45 s; `-- --sheet-only` rebuilds the fill and both sheets in 2 s:
+`/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/render_app_icon.py`
+
+`assets/icons/app/` has a `.gdignore`. The iOS export reads these files from disk by path (as it read `tools/build/placeholder_app_icon.png`), so they never ship in the PCK as textures.
+
+### 23.1 The icon
+
+| Item | Value |
+|---|---|
+| File | `assets/icons/app/app_icon_1024.png`. 1024 x 1024, 8-bit RGB, no alpha, square corners: iOS masks them. Godot's iOS export makes every smaller slot from it with Lanczos (`application/icon_interpolation=4`) |
+| Subject | The game's jar, not a drawing of it: the runtime-mask starter (§16) at `at_peak` (§6, white_bread `#F5EBD6`), the oak loose lid, the sage band at the fed level, on the counter, in front of the sage wall. The starter well above the band says "alive and risen" with no face and no words |
+| Camera | 135 mm, 4 degrees down, 0.93 m from the jar's middle, f/2.8. Jar and lid fill about 80% of the height, centered, inside the corner mask. The long lens blurs the wall more than a short one would at the same framing and jar sharpness |
+| Light | The §3 preview rig with three icon-only changes. The key on the jar is `#FFE4CA`, a little warmer than `#FFEAD6`. The wall gets 45% of the key, in daylight `#E8F0EC` (a photographer's flag, done with light linking), so it stays sage and doesn't go khaki. The rim is 1.7x, for the glass edge on the shadow side |
+| Wall | Grout pulled 75% toward the tile color. Blur alone leaves a plaid at 40 px unless the jar goes soft too |
+| Why it reads small | At 40 px only big shapes survive: the oak lid, two glass edges, the cream block and the band. The wall is darker behind the jar's lit left side and lighter behind its shadow side, so both edges hold |
+
+Measured on the master (31 px patch means as §3, sRGB 8-bit):
+
+| Sample | Value | Rule |
+|---|---|---|
+| Paste, lit side | `#D2C6B3`, H 37, S 15%, V 82% | §3: S 8 to 16%, hue 30 to 40 |
+| Paste, shadow side | `#9B8D6F`, V 61% | §3: V 50 to 62% |
+| Wall | `#787A57` (top left) to `#8E9273` (right), hue 63 to 68 | §3: hue 45 to 70, sage not khaki |
+| Reserved hues | 0 pixels at hue under 25 or over 330 with S over 50% | §2.3 |
+| Clipped | 0.08% of pixels, glass highlights only | |
+
+**Readability (the check sheet, `art/previews/app_icon_check.png`):**
+
+| Size | iPhone slot | What reads |
+|---|---|---|
+| 180 px | Home screen @3x | Everything: lid grain, the dome, pockets, band |
+| 120 px | Spotlight @3x, home screen @2x | Lid, glass edges, pockets as a texture, band |
+| 80 and 60 px | Spotlight @2x, notification @3x | Lid, jar outline, cream block, band |
+| 40 px | Notification @2x | A glass jar with a wooden lid and cream inside. The pockets are gone. The weakest size, and still a jar |
+
+The sheet's Lanczos resize matches Godot's own exported `Icon-180`, `Icon-60` and `Icon-40` within 0.01% RMSE (checked in a scratch export, §23.3). The sheet's corner mask is a rounded rectangle (radius 22.37%), a stand-in for Apple's continuous corner.
+
+### 23.2 The launch screen: one flat color
+
+**`launch_bg` = `#C2B79E`**, a warm oat. No jar, no logo, no text.
+
+- **Why a color and not a render.** The first frame depends on the place (5) and the time of day (day, night). One image could match at most one of those 10 first frames and would jump on the rest.
+- **Why this color.** It is the mean of the day first frame at 390 x 844 pt (`captures/ui/iphone_17e_390x844_at_peak_day.png`), so the default start changes content, not brightness. The night first frame averages darker (about `#6B5E4F`), so a night start still steps down. A short fade fixes that (§23.3, open item).
+- **Also used by** ux's "Erase all data" cover (ux-design §21.2).
+- **Godot quirk, checked.** With no custom storyboard image, the iOS export puts `application/boot_splash/image` in the storyboard, or Godot's own logo when that is empty. Today's iPhone build (`build/ios/`, 2026-12-03) shows the Godot logo on gray 0.14 for exactly this reason. So a color-only launch still needs a flat fill image: `assets/icons/app/launch_fill.png`, 64 x 64 of `#C2B79E`. Godot's own boot splash runs after the storyboard, so it gets the same color with its image off.
+
+### 23.3 Values for `t1-core` (owner of `export_presets.cfg` and `project.godot`)
+
+`export_presets.cfg`, both iOS presets (`[preset.0.options]` and `[preset.1.options]`):
+
+```ini
+icons/icon_1024x1024="res://assets/icons/app/app_icon_1024.png"
+storyboard/image_scale_mode=4
+storyboard/custom_image@2x="res://assets/icons/app/launch_fill.png"
+storyboard/custom_image@3x="res://assets/icons/app/launch_fill.png"
+storyboard/use_custom_bg_color=true
+storyboard/custom_bg_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+```
+
+`project.godot`:
+
+```ini
+[application]
+boot_splash/bg_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+boot_splash/show_image=false
+
+[rendering]
+environment/defaults/default_clear_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+```
+
+The clear color covers any frame drawn before the world's environment is set. `image_scale_mode=4` is "Scale" (UIKit `scaleToFill`); any mode works for a flat image.
+
+**Checked in a scratch copy of the project** with exactly these values (`--export-debug "iOS (no shader baker)"`, headless, exit 0):
+- `Launch Screen.storyboard`: background `0.7608, 0.7176, 0.6196`, sRGB, and the image view is `scaleToFill`.
+- `splash@2x.png` and `splash@3x.png`: 64 x 64, one color, `#C2B79E`.
+- `Icon-1024.png` is pixel-identical to the master. `Icon-40` to `Icon-180` are RGB with no alpha.
+- Neither file is in `Sourdough.pck`.
+
+**Still to check on the iPhone (T1):** on a cold launch the icon zooms to flat oat, with no logo and no gray; no visible step between the storyboard and Godot's boot splash; then the first frame.
+
+**Open:**
+- **A start fade** (ux, T3): hold a full-screen `launch_bg` cover over the first jar frame and fade it out over about 0.5 s, ease-out, once the jar has drawn. It is the "Erase all data" cover reused. It softens the night start and hides a first-draw shader hitch (§21). With reduce motion, a 0.2 s cross-fade.
+- **iOS 18 dark and tinted icons.** Godot 4.7.2 has `icons/icon_1024x1024_dark` and `icons/icon_1024x1024_tinted`. Left empty, iOS uses the master in dark mode and derives a tinted one itself **[unverified on the phone]**. iOS 26 also adds its own edge treatment to icons like this one. Art can render a night variant (the §18.6 look) from the same script if the director wants it.
+- **Android:** the master can feed `launcher_icons/main_192x192`. Adaptive icons need separate foreground and background layers. Deferred with Android (D-054).
