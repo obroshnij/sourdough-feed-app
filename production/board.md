@@ -24,7 +24,7 @@ Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/ev
 | D-081: remove the in-app Sound and Volume settings (code, tests, the two copy keys and the catalog). For this change only, `no-sound-settings` may edit the listed T1, T2 and T3 files and the two `game-copy.md` rows. ux updates §14.3, QA updates AC-22.4 and AC-22.5 | `no-sound-settings`, then `ux-designer` and `qa-engineer` | in progress |
 | Kitchen wall to ±82 degrees and y -1.10, rebake, `verify_glb.py`, art §18.1 and §18.2 (D-078) | `art-director` | to do |
 | OD-49: `check_export_licenses.py` as a `tests/run.sh` lint (D-078) | `qa-engineer` | done, merged (48f401b). `PASS lint licenses: RESULT: PASS (3 license files, 2 presets, 0 missing)`; a mutant preset fails it |
-| Exit: Phase 5 rows green under `--strict` on a fresh clone, every MAN-D check done on the iPhone, store items ready | director | all five tracks merged at 6b380a7; strict gate on the merged tree running; device run waits for the phone (unlocked, on the cable) |
+| Exit: Phase 5 rows green under `--strict` on a fresh clone, every MAN-D check done on the iPhone, store items ready | director | On 2717d67 (all tracks, the D-080 fix, the license lint): `RESULT: 683 passed, 0 failed, 0 skipped`, `RUN: PASS (... lints 7 passed ...)`, no import retry; layout matrix `RESULT: PASS (72 views, 0 failed, 0 crashed)` (Mac estimate). Pushed at 9e3868e. Still to come: D-079, D-081, the wall, the right edge, then a fresh-clone gate and the iPhone run (phone unlocked, on the cable) |
 
 ## Phase 4 exit (branch `phase-4-polish`, 396a352): merged into `main` (PR #3)
 
