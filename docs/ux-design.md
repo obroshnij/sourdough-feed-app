@@ -828,7 +828,8 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | **Phase 5** (§21) | | | |
 | HUD plate height (§21.6) | 280 ms. Leaving rows fade 0 to 100 ms, entering rows fade 120 to 280 ms | `CUBIC` `EASE_OUT` (fade out: `EASE_IN`) | height instant, 120 ms crossfade |
 | Sheet sub-page forward / back (§21.1) | 200 ms crossfade + 16 pt slide from the right / left | `CUBIC`, `EASE_OUT` | 150 ms crossfade |
-| Erase cover (§21.2) | in 400 ms, hold 300 ms, out 600 ms | `SINE`, `EASE_IN_OUT` | in 200 ms, out 300 ms |
+| Erase cover (§21.2) | in 400 ms, hold ≥ 300 ms until the jar has drawn, then the launch reveal | `SINE`, `EASE_IN_OUT` in | in 200 ms |
+| Launch cover reveal (§21.11) | hold until the first jar frame has drawn (at most 3 s), then a 500 ms fade | `CUBIC`, `EASE_OUT` | 200 ms crossfade |
 | Alert toggle thumb (§21.5) | 120 ms on; 200 ms back to Off after a denial | `QUAD` out; `CUBIC` in-out | instant |
 | Denied note and button reveal (§21.5) | 180 ms fade + 180 ms height | `CUBIC`, `EASE_OUT` | instant, note crossfades 120 ms |
 
@@ -1155,11 +1156,11 @@ The Settings sheet stays a full sheet with one Done. Dividers (outline, 1 pt) sp
 | Time | What happens |
 |---|---|
 | 0 | The tap on "Erase everything". A full-screen `STOP` layer takes every touch until B1's note page is up |
-| 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. Its color is the launch screen's background (art-director, Phase 5), so it reads as a fresh launch. Until that lands, use `surface`. The room tone fades out with it |
+| 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. It's the same cover as the launch cover (§21.11), in `launch_bg` #C2B79E (art-direction §2.2, §23.2), so it reads as a fresh launch. The room tone fades out with it |
 | 400 ms | T3 calls `Session.erase_all_data()` only now, because its signals restyle the UI at once (Standard text, sound on). Behind the cover: `Bus.settings_changed`, `state_changed` (the new gifted starter), then `data_erased`. On `data_erased`, T3 closes Settings, hides the HUD and the bar, and starts the first-launch path: `begin_demo()`, then M.'s note |
-| + 300 ms | Hold, so the reset never shows |
-| then 600 ms | The cover fades out onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s. The room tone fades back in |
-| Reduce motion | The cover fades in over 200 ms and out over 300 ms, using the setting as it was **before** erasing. B1 then plays with the defaults, and reduce motion is off. Step 1's list says the settings are lost. B1's note page has the ⚙, so text size and reduce motion are one tap away |
+| Hold | At least 300 ms, and until the new B1 jar has drawn, exactly like the launch cover's hold (§21.11), so the reset never shows |
+| Reveal | The cover lifts with the launch cover's reveal (500 ms, `CUBIC` `EASE_OUT`) onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s. The room tone fades back in |
+| Reduce motion | The cover fades in over 200 ms, using the setting as it was **before** erasing. The reveal follows the launch cover's rule with the defaults, so it's the full 500 ms. B1 then plays with the defaults, and reduce motion is off. Step 1's list says the settings are lost. B1's note page has the ⚙, so text size and reduce motion are one tap away |
 | Sound and haptics | None for the erase itself. It isn't a celebration |
 
 **The core call** (agreed with `t1-core`): `Session.erase_all_data() -> Error`, synchronous, plus `signal data_erased()` on Session.
@@ -1475,6 +1476,21 @@ Rules for the wording:
   - Returns `&"warning"`, `&"away"` or `&""`.
   - It's `&""` when the field is done or none, when `notification_permission()` isn't `not_asked`, when the intent is on, or when the starter is moldy or the jar is empty.
 - `Session.mark_alert_offered()`: sets `done` and saves settings. T3 calls it when the card appears.
+
+### 21.11 The launch cover (proposed by art-director, adopted here)
+
+Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to the first frame. The first two are `launch_bg` #C2B79E, a warm oat that is the mean of the day's first frame at 390 × 844 (art-direction §2.2, §23.2). A day start then changes only content. A night start still steps down hard to the darker night frame (mean about #6B5E4F), and the first draw can hitch while shaders compile. One full-screen cover in `launch_bg` covers that seam. The erase cover (§21.2) is the same cover.
+
+| Rule | Spec |
+|---|---|
+| When | Every cold launch, first launch included. Not on resume from the background: iOS shows the app's last frame there |
+| Hold | The cover is up from the first frame. It lifts once `session_ready` has fired **and** the jar has drawn after it, which is 2 `RenderingServer.frame_post_draw` after `session_ready`. So the player never sees a pre-catch-up jar or the first-draw hitch. **At most 3 s:** if the jar hasn't drawn by then, it lifts anyway, so nobody is ever held behind a blank screen |
+| Reveal | 500 ms fade, `CUBIC` `EASE_OUT`. Reduce motion (the stored setting, which loads before the first frame): a 200 ms crossfade |
+| Touch | The cover is `STOP` while it holds and `IGNORE` from the moment it starts lifting, so the jar is live during the reveal |
+| What comes next | Everything on the launch path starts when the reveal **starts**, not when the cover first appeared: B1's 1.6 s note page and its 2.4 s camera ease (§14.4), or the return flow's time-lapse (§12). The hold never eats their timing |
+| Sound | The room tone fades in with the reveal |
+| Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
+| QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
 
 ## Sources
 
