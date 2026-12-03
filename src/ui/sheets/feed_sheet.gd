@@ -53,6 +53,11 @@ var _water_group := ButtonGroup.new()
 var _syncing: bool = false
 ## Mix applies once per opening, however fast it is tapped (AC-05.9).
 var _mixing: bool = false
+## AC-35.4: the opening preview, computed on the Feed button's touch-down (prewarm()), so the open frame only
+## reuses it. Its peak forecast simulates hours ahead, the costliest part of opening this sheet. Any state
+## change drops it.
+var _warm: FeedPreview = null
+var _warm_key: String = ""
 
 
 func _init() -> void:
@@ -213,10 +218,39 @@ func _on_open() -> void:
 		flour = unlocked[0]
 		hydration = &"standard"
 		preview = session.plan_feed(answer, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
+	elif _warm != null and _warm_key == _preview_key(_last, answer):
+		preview = _warm
 	else:
 		preview = session.preview_feed(_last.copy(), answer)
+	_warm = null
 	_refresh_new_dots()
 	_refresh()
+
+
+## Computes the opening preview ahead of the tap's release (the Feed button's touch-down), the same one
+## _on_open() would compute, from the same Session state.
+func prewarm() -> void:
+	if session == null or tour or is_open():
+		return
+	if not session.state_changed.is_connected(_drop_warm):
+		session.state_changed.connect(_drop_warm)
+	var last: FeedAction = session.last_feed_action()
+	var a: StringName = answer_for(last)
+	var key: String = _preview_key(last, a)
+	if _warm != null and _warm_key == key:
+		return
+	_warm_key = key
+	_warm = session.preview_feed(last.copy(), a)
+
+
+func _drop_warm(_snapshot: StarterSnapshot, _visuals: VisualParams) -> void:
+	_warm = null
+
+
+## The inputs of the opening preview: the last feed, the answer, and the wall-clock minute (the forecast's
+## window words read the time of day). Sim state changes drop the cache through state_changed.
+func _preview_key(last: FeedAction, a: StringName) -> String:
+	return "%s|%s|%d" % [JSON.stringify(last.to_dict()), a, floori(session.now_unix() / 60.0)]
 
 
 ## The flours the player may pick now, in canonical order (progression §3).

@@ -91,6 +91,9 @@ const COVER_REVEAL_REDUCED_S: float = 0.2
 const ERASE_COVER_S: float = 0.4
 const ERASE_COVER_REDUCED_S: float = 0.2
 const ERASE_HOLD_MIN_S: float = 0.3
+## ux §21.10: the offer card's body crossfade and button collapse after iOS answers.
+const OFFER_BODY_S: float = 0.25
+const OFFER_COLLAPSE_S: float = 0.18
 var cover: ScreenCover = null
 ## The launch cover is up and hasn't started to lift.
 var launch_holding: bool = false
@@ -131,6 +134,8 @@ func _ready() -> void:
 		if done:
 			_save_settings())
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
+	# AC-35.4: the feed preview's forecast is computed on touch-down, not in the sheet's opening frame.
+	hud.bar_button(&"feed").button_down.connect(feed_sheet.prewarm)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
 	inspect_sheet.feed_requested.connect(func() -> void: open_sheet(&"feed"))
@@ -151,6 +156,8 @@ func _ready() -> void:
 	presenter.present_card.connect(_present_event_card)
 	presenter.present_sheet.connect(_present_event_sheet)
 	presenter.withdraw_shown.connect(_on_event_withdrawn)
+	presenter.offer_pending = func() -> StringName: return SessionSeam.offer_pending(session) if session != null else &""
+	presenter.present_offer.connect(_present_offer)
 	add_child(presenter)
 	_ready_poll = Timer.new()
 	_ready_poll.wait_time = READY_POLL_S
@@ -453,6 +460,53 @@ func _present_event_card(e: SimEvent) -> void:
 	card.present(&"nudge", tr(e.key_for("TITLE")), session.format_text(e.key_for("BODY"), e.payload), "",
 		[later, act], true)
 	_bus_emit2(&"event_presented", e.id, e.tier)
+
+
+## The one-time warning-alert offer (ux §21.10): the nudge card with a TextButton "Not now" above a
+## PrimaryButton "Turn on alert". It is marked done when it appears. "Turn on alert" asks through the same
+## call as the Settings toggle; iOS's answer crossfades the body (250 ms), collapses the buttons (180 ms) and
+## the card leaves on the toast timing. No answer (T1's 10 s fallback): it leaves quietly.
+func _present_offer(kind: StringName) -> void:
+	SessionSeam.mark_offered(session)
+	var body_key: StringName = &"ALERT_OFFER_BODY_WARNING" if kind == &"warning" else &"ALERT_OFFER_BODY_AWAY"
+	var no := SdButton.new(&"ALERT_OFFER_NO", SdButton.Variant.TEXT)
+	no.name = "OfferNo"
+	var yes := SdButton.new(&"ALERT_OFFER_YES", SdButton.Variant.PRIMARY)
+	yes.name = "OfferYes"
+	no.pressed.connect(func() -> void: card.dismiss(true))
+	yes.pressed.connect(_on_offer_yes.bind(yes, no))
+	card.stacked = true
+	card.present(&"offer", tr(&"ALERT_OFFER_TITLE"), session.format_text(body_key, {"name": session.get_starter().name}),
+		"", [no, yes], true)
+
+
+func _on_offer_yes(yes: SdButton, no: SdButton) -> void:
+	for b: SdButton in [yes, no]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_NONE
+	card.dismissable = false
+	SessionSeam.listen(session, &"notification_permission_changed", _on_offer_answer)
+	SessionSeam.set_alert(session, true)
+	var now: StringName = SessionSeam.permission(session)
+	if now == SessionSeam.GRANTED or now == SessionSeam.DENIED:
+		_on_offer_answer(now)
+
+
+func _on_offer_answer(state: StringName) -> void:
+	if not card.is_shown() or card.kind != &"offer" or not card.buttons_slot.present:
+		return
+	if state == SessionSeam.ASKING:
+		return
+	if state == SessionSeam.GRANTED or state == SessionSeam.DENIED:
+		var line: String = tr(&"ALERT_OFFER_ON" if state == SessionSeam.GRANTED else &"ALERT_OFFER_OFF")
+		card.crossfade_body(line, OFFER_BODY_S)
+		card.collapse_buttons(OFFER_COLLAPSE_S)
+		card.dismissable = true
+		card.hold_for(UiMotion.toast_duration(line))
+	else:
+		# The 10 s fallback (T1 clears the ask): the card leaves quietly. It still counts as shown.
+		card.dismissable = true
+		card.dismiss(true)
 
 
 func _ack_nudge(choice: StringName) -> void:
