@@ -1,6 +1,6 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-03 (the Phase 5 rows, §3B).
+Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5).
 
 **Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
@@ -914,7 +914,7 @@ Tested with a stand-in backend that records every call (TBD-T1). The real iOS pl
 | AC-21.1 | `src/**` | Lint | `Input.vibrate_handheld` appears only in T1's haptics hook (TBD-T1). **Today** `src/view/orbit_camera.gd` calls it directly for the pinch-limit tick (Android only, ignoring the haptics setting). | auto (lint), QA |
 | AC-21.2 | Haptics off | A full feed with hooch, a smell, 10 pokes, a pinch to both limits, a long press, a discard | 0 calls reach the backend (A11Y-06). With haptics on, the same script reaches it at least once, so the spy is live. | auto, QA |
 | AC-21.3 | Haptics on, a fake clock | Each moment | Every UI and view moment reaches the hook as `Bus.feedback(moment)` with the moment the ux pattern names (ux §6, §8, §9, §15). T1's table (`Haptics.PATTERNS`: tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke) is per moment, with first values to judge on the iPhone (D-059). The feed beats (water 3 × 150 ms, stir every 180 ms) and the smell swells are sequences T2 and T3 emit; their timing is checked within 1 frame. | auto, T2 + T3 |
-| AC-21.4 | The pulse table | Read by the test | One pure table, `Haptics.PATTERNS`: every pulse 1 to 35 ms (ux §15's firm is the longest) with amplitude in (0, 1]; sound-only moments (`preview`) have none. The iPhone may change the values (D-059). | auto, QA |
+| AC-21.4 | The pulse table | Read by the test | One pure table, `Haptics.PATTERNS`: every pulse 1 to 35 ms (ux §15's firm is the longest) with amplitude in (0, 1]; sound-only moments have none (D-081 removed `preview`, the only one, with the volume slider). The iPhone may change the values (D-059). | auto, QA |
 | AC-21.5 | Every haptic moment | The audio trigger list | Also has a sound (ux §15: haptics are never the only cue). | auto, QA |
 | AC-21.6 | The iPhone 13 Pro | MAN-D4 | Every item is ticked. | manual |
 
@@ -927,15 +927,15 @@ Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 
 | AC-22.1 | `assets/audio/**` | `verify_audio.py` | Every file in the sound list exists. WAV for one-shots, Ogg Vorbis for the loops, 44.1 or 48 kHz. The set is ≤ 2 MB. Every file has a line in `art/audio/LICENSES.md` (synthesized with its script, or CC0 with its source). | auto (lint), QA |
 | AC-22.2 | Each file | `verify_audio.py` | Peak ≤ −3 dBFS. Loudness within 1 LU of its target in the sound list. No clicking edge, and the loops wrap without a step. | auto (lint), QA |
 | AC-22.3 | Each synthesized file | Its script rerun into a temp folder | Byte-identical to the committed file. | auto (lint), QA |
-| AC-22.4 | Sound off (`SettingsStore.sound` false) | A feed, a smell, pokes, the time-lapse, the room tone | Master is muted (`AudioServer.is_bus_mute`), so nothing is heard, and haptics still fire (AC-21.3). Haptics off keeps every sound. Both settings persist in `settings.cfg`. | auto, T2 |
-| AC-22.5 | `master_volume` 0 to 1 (default 1.0) | Each value | Master `volume_db` = `linear_to_db(v)`, so it is monotonic, and 0 mutes. On the slider's release, `glass_tink` previews the new level once. | auto, T2 |
+| AC-22.4 | **Removed by D-081** (2026-12-03, the user's call): there is no in-app Sound setting. The phone's silent switch mutes the game instead (AC-22.12). What stays from this row: an old `settings.cfg` that still has `sound` or `master_volume` loads with no error and no quarantine, and the keys are ignored. | | | auto (the `no-sound-settings` branch's tests) |
+| AC-22.5 | **Removed by D-081**: there is no in-app Volume setting or slider preview. The phone's volume buttons set the level (AC-22.12), and the Master bus stays at 0 dB, so the mix plays as mixed (D-056). | | | none |
 | AC-22.6 | Every sound | The sound list's triggers | Each plays only from its Bus signal or Session event. Every haptic moment in ux §15 also has a sound (AC-21.5). Every sound moment also has a visual cue. | auto, T2 + QA |
 | AC-22.7 | 100 pokes in 1 s, then a feed with pops | Count voices | Never more than 2 Room, 6 Sfx and 2 Ui players at once, and never more than 2 bubble pops. A full pool stops its oldest voice with a 40 ms fade. | auto, T2 |
 | AC-22.8 | Bubble pops | Any state | A pop sound plays only for a pop the view draws: none under hooch, none at mold, none when still. None while a sheet is open, during the feed sequence, the smell moment or the time-lapse. | auto, T2 |
 | AC-22.9 | A catch-up, or an open sheet | An event | No event chime until it is presented (`Bus.event_presented`): never during a catch-up and never behind an open sheet (AC-10.8). | auto, T2 |
 | AC-22.10 | The night factor from 0 to 1 | Day into night | The room tone crossfades from `room_day` to `room_night` with the night factor (art's one curve, D-043), with no step. | auto, T2 |
-| AC-22.11 | The loudest overlap: the feed sequence, 2 pops and the room tone | The master bus | Peak ≤ 0 dBFS (no audible clipping). | manual (MAN-D5's listening check on the iPhone, D-069) |
-| AC-22.12 | `project.godot`; the iPhone | Lint; the silent switch and other apps' music | `audio/general/ios/session_category` is Ambient and `mix_with_others` is true (requested of T1). On the phone, the silent switch mutes the game and the player's own music keeps playing. Sound stops in the background and comes back on return. | auto (setting) + manual (MAN-D5) |
+| AC-22.11 | The loudest overlap: the feed sequence, 2 pops and the room tone, with the phone's volume at maximum (D-081: there is no in-app volume) | The master bus | Peak ≤ 0 dBFS (no audible clipping). | manual (MAN-D5's listening check on the iPhone, D-069) |
+| AC-22.12 | `project.godot`; the iPhone | Lint; the silent switch, the volume buttons and other apps' music | `audio/general/ios/session_category` is Ambient and `mix_with_others` is true (requested of T1). On the phone, the silent switch mutes the game, and haptics still play while it is on silent (Vibration on). The volume buttons change the game's level, each step down is quieter, and the lowest is silent. The player's own music keeps playing. Sound stops in the background and comes back on return. Since D-081 these are the game's only sound controls. | auto (setting) + manual (MAN-D5) |
 
 ### AC-23 Battery
 
@@ -1014,7 +1014,7 @@ Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's fin
 | AC-19 Events | 13 | 13 | 0 | 0 | 0 | 0 |
 | AC-20 Notification | 11 | 10 | 0 | 1 | 0 | 0 |
 | AC-21 Haptics | 6 | 5 | 0 | 1 | 0 | 0 |
-| AC-22 Audio | 12 | 11 | 0 | 1 | 0 | 0 |
+| AC-22 Audio (see the D-081 note below) | 12 | 11 | 0 | 1 | 0 | 0 |
 | AC-23 Battery | 5 | 4 | 0 | 1 | 0 | 0 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 | 0 | 0 |
@@ -1023,6 +1023,8 @@ Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's fin
 | **Total** | **116** | **110** | **0** | **5** | **1** | **0** |
 
 At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open.
+
+The table is the Phase 4 exit record. **D-081 (2026-12-03, Phase 5) removed AC-22.4 and AC-22.5** with the in-app Sound and Volume settings, so AC-22 now has 10 live rows (9 covered, 1 manual), and the Phase 4 set has 114 live rows (108 covered).
 
 **Status per row.** Short names: `int/` = `tests/integration/`, `t1/` `t2/` `t3/` `t4/` = each track's unit tests, `t3/onb` = `test_onboarding.gd`, `t3/p4` = `test_phase4_sheets.gd`, `t3/rows` = `test_phase4_rows.gd`.
 
@@ -1082,15 +1084,15 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
 | 21.6 | manual | MAN-D4 |
 | 22.1 to 22.3 | covered | `lint audio` |
-| 22.4 | covered | `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip` |
-| 22.5 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db`, `t3/p4` (saved on release, previews) |
+| 22.4 | removed (D-081) | Was `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip`. The `no-sound-settings` branch removes or rewrites them, and covers an old `settings.cfg` with the dropped keys |
+| 22.5 | removed (D-081) | Was the volume half of `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db` and `t3/p4` (saved on release, previews). The crossfade half still proves 22.10 |
 | 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
 | 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44) |
 | 22.8 | covered | `t2/p4_final_rows::test_ac_22_8_a_pop_sounds_only_for_a_pop_the_view_draws`, `::test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_lapse` |
 | 22.9 | covered | `t2/p4_final_rows::test_ac_22_9_no_chime_until_the_event_is_presented` (a 3-day resume with 2 events), `t3/p4` (`event_presented` when a card shows) |
 | 22.10 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_*` |
 | 22.11 | manual | MAN-D5's loudest-overlap listening item on the iPhone (D-069) |
-| 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5 |
+| 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5: the silent switch, the volume buttons, haptics on silent, other apps' music (D-081) |
 | 23.1 | covered | `int/ac23_idle_cap` |
 | 23.2 | covered | T2's `World.is_busy()` report (`t2/places`), `t3/p4::test_ui_tweens_report_busy_to_the_frame_cap` |
 | 23.3 | covered | Low-processor mode off (`lint/p4_settings`). UI half: a full sheet sends a zero-height jar region (`t3/rows::test_23_3_full_sheet_covers_the_jar`). View half: `t2/p4_final_rows::test_ac_23_3_world_hidden_under_an_opaque_sheet_and_back_within_a_frame`; T2's Mac windowed run counted 0 draw calls covered and 7 shown (Mac estimate) |
@@ -1235,7 +1237,7 @@ iOS: Settings, General, Date & Time, turn "Set Automatically" off, then set the 
 
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
-| AC-34.1 | The iPhone unplugged, battery ≥ 80%, brightness 50% with auto-brightness off, Low Power Mode off, other apps closed, sound on at medium | 15 min: 5 idle on the main screen, 5 of play (turn, feed, smell, inspect, a move, open each sheet), 5 idle | Recorded, labeled "iPhone 13 Pro (device)": battery % before and after, Sourdough's line in Settings, Battery, the thermal state over time, CPU %, and the F3 frame line at 0, 5, 10 and 15 min (§7, battery and thermal method). | manual MAN-P5.10 |
+| AC-34.1 | The iPhone unplugged, battery ≥ 80%, brightness 50% with auto-brightness off, Low Power Mode off, other apps closed, the silent switch off and the phone's volume at medium | 15 min: 5 idle on the main screen, 5 of play (turn, feed, smell, inspect, a move, open each sheet), 5 idle | Recorded, labeled "iPhone 13 Pro (device)": battery % before and after, Sourdough's line in Settings, Battery, the thermal state over time, CPU %, and the F3 frame line at 0, 5, 10 and 15 min (§7, battery and thermal method). | manual MAN-P5.10 |
 | AC-34.2 | Same | Thermal state | Never `serious` or `critical`. | manual MAN-P5.10 |
 | AC-34.3 | Same | The frame line | The idle cap reads 30 (AC-23.1). The p95 frame time at minute 15 is within 10% of minute 0's, so no thermal throttling. | manual MAN-P5.10 |
 | AC-34.4 | Same | Touch the back of the phone at the end | Warm is fine. Hot is a fail. | manual MAN-P5.10 |
@@ -1692,12 +1694,14 @@ The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iO
 
 #### MAN-D5 Sound
 
-- [ ] Sound on, ringer on, medium volume: the room tone is quiet, and pops, lid, pour and stir match what you see. Nothing is loud, harsh or crackly.
-- [ ] AC-22.11 (D-069): volume at maximum, feed a starter that is bubbling (the loudest overlap: the feed sequence, pops and the room tone together). No crackle, buzz or distortion at the loudest moment.
-- [ ] Sound off in Settings: silence through a feed and a smell.
-- [ ] Each lower volume step is quieter, and the lowest is silent.
-- [ ] Flip the ring/silent switch to silent. Write down whether the game goes quiet.
-- [ ] Play music in another app, then open the game. Write down whether the music keeps playing.
+Since D-081 the game has no Sound or Volume setting. The phone's own volume buttons and silent switch are the only sound controls (AC-22.12).
+
+- [ ] Silent switch off (ringer on), the phone's volume at medium: the room tone is quiet, and pops, lid, pour and stir match what you see. Nothing is loud, harsh or crackly.
+- [ ] AC-22.11 (D-069): the phone's volume at maximum (press volume up until the bar on screen is full), then feed a starter that is bubbling (the loudest overlap: the feed sequence, pops and the room tone together). No crackle, buzz or distortion at the loudest moment.
+- [ ] The volume buttons: while the room tone plays, press volume down one step at a time. Each step is quieter, and the lowest is silent. Volume up brings it back.
+- [ ] The silent switch: flip it to silent. The game goes quiet through a feed and a smell. Flip it back: the sound returns.
+- [ ] Haptics on silent: with the switch on silent and Vibration on in the game's Settings, feed and poke the jar. The pulses still play. If they don't, write down the Haptics setting in iOS Settings, Sounds & Haptics, because iOS has its own control for haptics in silent mode.
+- [ ] Play music in another app, then open the game. The music keeps playing under the game's sounds.
 - [ ] Swipe home while a sound plays: it stops. Back in the game, the room tone returns.
 
 #### MAN-D6 Day and night, a real absence, the notification
@@ -1780,9 +1784,9 @@ The Mac window found 4 problems (§3B.11). This step checks whether the phone sh
 
 #### MAN-P5.5 Feel, haptics and sound (MAN-D3, MAN-D4, MAN-D5, AC-31.7)
 
-1. You: run every MAN-D3, MAN-D4 and MAN-D5 item.
+1. You: run every MAN-D3, MAN-D4 and MAN-D5 item. MAN-D5 now includes D-081's phone controls: the silent switch mutes the game, the volume buttons change its level, and haptics still play with the switch on silent.
 2. You: feed, then swipe the app away in the app switcher at once. Reopen. **Look for:** the feed is there once, in the jar and the journal.
-3. Send back: a yes or no per item, your one-line D-059 haptics verdict, and the answers to the two "write down" items in MAN-D5 (the silent switch, music from another app).
+3. Send back: a yes or no per item, your one-line D-059 haptics verdict, and, if haptics stopped on silent, the iOS Haptics setting from MAN-D5.
 
 #### MAN-P5.6 The warning alert (AC-28, MAN-D6)
 
@@ -1831,7 +1835,7 @@ Every step starts in Settings, General, Date & Time, with **Set Automatically** 
 
 **Run A counts: unplugged.**
 
-1. You: brightness at 50% with Auto-Brightness off (Settings, Accessibility, Display & Text Size), Low Power Mode off, other apps closed, sound on at medium, battery at 80% or more. Unplug. Write down the battery %.
+1. You: brightness at 50% with Auto-Brightness off (Settings, Accessibility, Display & Text Size), Low Power Mode off, other apps closed, the silent switch off and the phone's volume at medium, battery at 80% or more. Unplug. Write down the battery %.
 2. The Mac, only if the phone is paired over Wi-Fi (no cable): start the 15-minute xctrace recording from the table above, then tell you to open the game.
 3. You: open the game and the dev overlay. Write down the frame line (p50, p95, cap) at minute 0.
 4. You: minutes 0 to 5, don't touch the phone. Write down the frame line at minute 5.
