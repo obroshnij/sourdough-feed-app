@@ -13,6 +13,9 @@ const ACCENT := Color("#4F6B47")
 const ON_ACCENT := Color("#FFFCF5")
 const OUTLINE := Color("#8A7461")
 const DISABLED := Color("#8F7D6E")
+## launch_bg (art-direction §2.2, §23.2): the launch screen, the boot splash and the launch and erase cover
+## (ux-design §21.2, §21.11). A warm oat, the mean of the day's first frame.
+const LAUNCH_BG := Color("#C2B79E")
 ## The `unhealthy` pill fill (ux-design §11 and §16.1).
 const CARE_FILL := Color("#F4E4BE")
 

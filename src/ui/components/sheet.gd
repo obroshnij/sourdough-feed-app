@@ -156,6 +156,24 @@ func fit_height() -> float:
 	return ceilf(total)
 
 
+## The panel's inner width from the sheet's own geometry: the screen less the safe sides and the panel's
+## padding. Unlike a child's size it's right before the first layout and while the sheet is hidden, so
+## width-driven layouts (tile rows, the place grid, the feed caption) never decide from a stale width.
+func inner_width() -> float:
+	var pad: float = 40.0
+	if panel != null:
+		var box: StyleBox = panel.get_theme_stylebox(&"panel")
+		if box != null:
+			pad = box.get_minimum_size().x
+	return maxf(size.x - _insets.left - _insets.right - pad, 0.0)
+
+
+## The scroll area's width: inner_width() less the scrollbar.
+func content_width() -> float:
+	var bar: float = scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
+	return maxf(inner_width() - bar, 0.0)
+
+
 ## True when the content is taller than the scroll area (the overflow cue shows).
 func is_scrolling() -> bool:
 	return scroll != null and content.get_combined_minimum_size().y > scroll.size.y + 0.5
@@ -317,6 +335,10 @@ func _build() -> void:
 	_footer_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_footer_pad)
 	_body = body
+	# QA-P5-6: the header, footer and Done button count toward a fit sheet's height too. A hidden sheet is
+	# never laid out, so on its first open the title wraps at no width and comes out tall; when it settles,
+	# only the body's minimum size changes (not the content's), and the band must follow it.
+	body.minimum_size_changed.connect(_on_content_resized)
 
 
 func _layout() -> void:
@@ -443,8 +465,18 @@ func _on_header_input(event: InputEvent) -> void:
 		_layout()
 
 
+## A swipe down on the header past the threshold, or Android back. Sheets with sub-pages (Settings,
+## ux §21.1) go back one level instead of closing: return true to keep the sheet open.
+func back_one_level() -> bool:
+	return false
+
+
 func _finish_drag() -> void:
 	if _drag_offset > sheet_height() * UiMotion.SWIPE_FRACTION or _drag_speed > UiMotion.SWIPE_SPEED:
+		if back_one_level():
+			var spring: Tween = create_tween()
+			spring.tween_method(_set_drag, _drag_offset, 0.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			return
 		_slide = _drag_offset / maxf(sheet_height(), 1.0)
 		_drag_offset = 0.0
 		close()

@@ -53,6 +53,11 @@ var _water_group := ButtonGroup.new()
 var _syncing: bool = false
 ## Mix applies once per opening, however fast it is tapped (AC-05.9).
 var _mixing: bool = false
+## AC-35.4: the opening preview, computed on the Feed button's touch-down (prewarm()), so the open frame only
+## reuses it. Its peak forecast simulates hours ahead, the costliest part of opening this sheet. Any state
+## change drops it.
+var _warm: FeedPreview = null
+var _warm_key: String = ""
 
 
 func _init() -> void:
@@ -76,7 +81,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_hooch_box.name = "Hooch"
 	box.add_child(_hooch_box)
 	_hooch_label = _label(&"FEED_STEP_HOOCH", &"SectionLabel")
-	var hrow: HBoxContainer = _tile_row("HoochTiles")
+	var hrow: GridContainer = _tile_row("HoochTiles")
 	for h: StringName in HOOCH:
 		var t: ChoiceTile = _tile(hrow, h, _hooch_group, "Hooch_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -90,7 +95,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_schedule_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_schedule_box)
 	_schedule_box.add_child(_label(&"FEED_SCHEDULE_QUESTION", &"SectionLabel"))
-	var srow: HBoxContainer = _tile_row("ScheduleTiles")
+	var srow: GridContainer = _tile_row("ScheduleTiles")
 	_schedule_box.add_child(srow)
 	for a: StringName in ANSWERS:
 		var t: ChoiceTile = _tile(srow, a, _answer_group, "Answer_")
@@ -104,7 +109,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_flour_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_flour_box)
 	_flour_box.add_child(_label(&"FEED_STEP_FLOUR", &"SectionLabel"))
-	var frow: HBoxContainer = _tile_row("FlourTiles")
+	var frow: GridContainer = _tile_row("FlourTiles")
 	_flour_box.add_child(frow)
 	for f: StringName in SimConstants.FLOUR_IDS:
 		var t: ChoiceTile = _tile(frow, f, _flour_group, "Flour_")
@@ -117,7 +122,7 @@ func _build_content(box: VBoxContainer) -> void:
 	_water_box.name = "Water"
 	box.add_child(_water_box)
 	_water_label = _label(&"FEED_STEP_HYDRATION", &"SectionLabel")
-	var wrow: HBoxContainer = _tile_row("WaterTiles")
+	var wrow: GridContainer = _tile_row("WaterTiles")
 	for w: StringName in FeedPlanner.HYDRATION_IDS:
 		var t: ChoiceTile = _tile(wrow, w, _water_group, "Water_")
 		t.toggled.connect(func(on: bool) -> void:
@@ -213,10 +218,39 @@ func _on_open() -> void:
 		flour = unlocked[0]
 		hydration = &"standard"
 		preview = session.plan_feed(answer, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
+	elif _warm != null and _warm_key == _preview_key(_last, answer):
+		preview = _warm
 	else:
 		preview = session.preview_feed(_last.copy(), answer)
+	_warm = null
 	_refresh_new_dots()
 	_refresh()
+
+
+## Computes the opening preview ahead of the tap's release (the Feed button's touch-down), the same one
+## _on_open() would compute, from the same Session state.
+func prewarm() -> void:
+	if session == null or tour or is_open():
+		return
+	if not session.state_changed.is_connected(_drop_warm):
+		session.state_changed.connect(_drop_warm)
+	var last: FeedAction = session.last_feed_action()
+	var a: StringName = answer_for(last)
+	var key: String = _preview_key(last, a)
+	if _warm != null and _warm_key == key:
+		return
+	_warm_key = key
+	_warm = session.preview_feed(last.copy(), a)
+
+
+func _drop_warm(_snapshot: StarterSnapshot, _visuals: VisualParams) -> void:
+	_warm = null
+
+
+## The inputs of the opening preview: the last feed, the answer, and the wall-clock minute (the forecast's
+## window words read the time of day). Sim state changes drop the cache through state_changed.
+func _preview_key(last: FeedAction, a: StringName) -> String:
+	return "%s|%s|%d" % [JSON.stringify(last.to_dict()), a, floori(session.now_unix() / 60.0)]
 
 
 ## The flours the player may pick now, in canonical order (progression §3).
@@ -400,7 +434,7 @@ func _largest_text() -> bool:
 func _relayout_inline() -> void:
 	if _hooch_box == null or not is_inside_tree():
 		return
-	var width: float = content.size.x if content.size.x > 1.0 else panel.size.x - 40.0
+	var width: float = content_width()
 	var col: float = 0.0
 	for l: Label in [_hooch_label, _water_label]:
 		col = maxf(col, l.get_combined_minimum_size().x)
@@ -415,15 +449,67 @@ func _relayout_inline() -> void:
 		var above: bool = largest or need > width
 		row_box.vertical = above
 		label.custom_minimum_size = Vector2(0.0 if above else col, 0.0)
+		_fit_columns(tiles, width - (0.0 if above else col + LABEL_GAP))
+	_fit_columns(rows, width)
+	_fit_columns(flour_chips, width)
 	_place_caption(largest)
 
 
+## ux §8.1 (Phase 5): tile labels never ellipsize or shrink. A row breaks when a tile's longest word, measured,
+## is wider than its equal share of the row. Flour's 4 tiles go 2 across first; any row then stacks, one
+## full-width one-line tile per line (QA AC-24.2: "Tomorrow" is 111 pt at 150%, the SE's tile is 108).
+## Schedule never splits 2 + 1, so it still reads soonest to latest.
+func _fit_columns(tiles: Dictionary, width: float) -> void:
+	var shown: Array[ChoiceTile] = []
+	for t: ChoiceTile in tiles.values():
+		if t.visible:
+			shown.append(t)
+	if shown.is_empty():
+		return
+	var grid: GridContainer = shown[0].get_parent() as GridContainer
+	var n: int = shown.size()
+	var choices: Array[int] = [n]
+	if n == 4:
+		choices.append(2)
+	choices.append(1)
+	var cols: int = 1
+	for c: int in choices:
+		var tile_w: float = (width - TILE_GAP * (c - 1)) / float(c)
+		var fits: bool = true
+		for t: ChoiceTile in shown:
+			if t.longest_word_width() + 2.0 * ChoiceTile.PAD > tile_w + 0.5:
+				fits = false
+		if fits:
+			cols = c
+			break
+	if grid.columns != cols:
+		grid.columns = cols
+	for t: ChoiceTile in shown:
+		t.one_line = cols == 1 and n > 1
+
+
+## The title's one-line width. An autowrapping Label reports almost no minimum width, so the row can't use it.
+func _title_width() -> float:
+	var font: Font = title_label.get_theme_font(&"font")
+	var fsize: int = title_label.get_theme_font_size(&"font_size")
+	return ceilf(font.get_string_size(title_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x)
+
+
+## The caption sits beside the title when both fit on one line, else on its own header line. The title keeps
+## its one-line width beside the caption (QA AC-24.2: it wrapped one letter per line at 1 pt wide), and fills
+## the row when the caption is below it.
 func _place_caption(largest: bool) -> void:
 	var title_row: Node = title_label.get_parent()
 	var header: Node = title_row.get_parent()
-	var need: float = title_label.get_combined_minimum_size().x + LABEL_GAP \
-		+ _same_row.get_combined_minimum_size().x + LABEL_GAP + close_button.get_combined_minimum_size().x
-	var own_line: bool = largest or need > (title_row as Control).size.x
+	var title_w: float = _title_width()
+	var need: float = title_w + LABEL_GAP + _same_row.get_combined_minimum_size().x + LABEL_GAP \
+		+ close_button.get_combined_minimum_size().x
+	var own_line: bool = largest or need > inner_width()
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if own_line else Control.SIZE_SHRINK_BEGIN
+	title_label.custom_minimum_size = Vector2(0.0 if own_line else title_w, 0.0)
+	var spacer: Control = title_row.get_node_or_null(^"TitleSpacer") as Control
+	if spacer != null:
+		spacer.visible = not own_line
 	var want_parent: Node = header if own_line else title_row
 	if _same_row.get_parent() != want_parent:
 		_same_row.reparent(want_parent, false)
@@ -431,15 +517,17 @@ func _place_caption(largest: bool) -> void:
 			title_row.move_child(_same_row, title_label.get_index() + 1)
 
 
-func _tile_row(row_name: String) -> HBoxContainer:
-	var r := HBoxContainer.new()
+func _tile_row(row_name: String) -> GridContainer:
+	var r := GridContainer.new()
+	r.columns = 4
 	r.name = row_name
 	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.add_theme_constant_override(&"separation", TILE_GAP)
+	r.add_theme_constant_override(&"h_separation", TILE_GAP)
+	r.add_theme_constant_override(&"v_separation", TILE_GAP)
 	return r
 
 
-func _tile(row: HBoxContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
+func _tile(row: GridContainer, id: StringName, group: ButtonGroup, prefix: String) -> ChoiceTile:
 	var t := ChoiceTile.new(id)
 	t.name = prefix + String(id)
 	t.button_group = group
@@ -448,7 +536,7 @@ func _tile(row: HBoxContainer, id: StringName, group: ButtonGroup, prefix: Strin
 
 
 ## An inline row: the label column (vertically centered), then the tiles. `_relayout_inline` may stack them.
-func _inline(row_box: BoxContainer, label: Label, tiles: HBoxContainer) -> void:
+func _inline(row_box: BoxContainer, label: Label, tiles: GridContainer) -> void:
 	row_box.add_theme_constant_override(&"separation", int(LABEL_GAP))
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF

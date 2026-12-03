@@ -226,7 +226,7 @@ func test_volume_thumb_and_variant_ease() -> void:
 	var snap: StarterSnapshot = session.get_snapshot()
 	snap.empty_jar = true
 	ui.apply_snapshot(snap)
-	check(ui.hud.is_animating(), "a variant change eases in (ux §4)")
-	check((ui.hud.top_plate.get_node(^"Rows") as Control).modulate.a < 1.0, "the rows fade in")
+	check(ui.hud.is_animating(), "a variant change eases (ux §4, §21.6)")
+	check(ui.hud.is_resizing(), "the plate's height eases with it (ux §21.6; test_phase5_hud.gd samples it)")
 	await wait(0.4)
 	check(not ui.hud.is_animating(), "and settles")

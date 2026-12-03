@@ -61,6 +61,8 @@ var onboarding: Onboarding = null
 const EMPTY_CARD_DELAY_S: float = 0.6
 ## Safety net if the view never reports the time-lapse's end (T2 owns playback).
 const TIME_LAPSE_WAIT_MAX_S: float = 12.0
+## ux §21.6: the plate's return (240 ms) and grow (280 ms), with room to spare.
+const PLATE_GROW_WAIT_MAX_S: float = 1.5
 const READY_POLL_S: float = 0.1
 
 var _insets: SafeInsets = SafeInsets.new()
@@ -77,6 +79,30 @@ var _prompt_lines: Array[String] = []
 var _time_lapse_done: bool = false
 ## During the time-lapse a tap anywhere skips it (ux §12), so a full-screen catcher sits under the pill.
 var _tap_catcher: Control = null
+
+## ux §21.11 and §21.2: the full-screen cover. AUTO shows it on a cold launch with a renderer; a headless run
+## draws nothing, so there's nothing to hide there. The UI harness picks ON or OFF before adding UiRoot.
+enum CoverMode { AUTO, ON, OFF }
+static var launch_cover_mode: CoverMode = CoverMode.AUTO
+## The launch cover lifts by then even if the jar hasn't drawn, so nobody waits behind a blank screen.
+const COVER_CAP_S: float = 3.0
+const COVER_REVEAL_S: float = 0.5
+const COVER_REVEAL_REDUCED_S: float = 0.2
+const ERASE_COVER_S: float = 0.4
+const ERASE_COVER_REDUCED_S: float = 0.2
+const ERASE_HOLD_MIN_S: float = 0.3
+## ux §21.10: the offer card's body crossfade and button collapse after iOS answers.
+const OFFER_BODY_S: float = 0.25
+const OFFER_COLLAPSE_S: float = 0.18
+var cover: ScreenCover = null
+## The launch cover is up and hasn't started to lift.
+var launch_holding: bool = false
+## "Erase everything" was confirmed and the cover hasn't lifted yet.
+var erase_running: bool = false
+var _erased: bool = false
+## Frames drawn (RenderingServer.frame_post_draw; processed frames in a headless run).
+var _draws: int = 0
+var _layout_line: String = ""
 ## AC-23.2: UI animations report busy to the idle frame cap like T2's view does (Bus.interaction_started
 ## re-sent every 0.5 s while busy, interaction_ended once when it stops), so Session never drops to 30 fps
 ## in the middle of a sheet slide or a card fade.
@@ -108,6 +134,8 @@ func _ready() -> void:
 		if done:
 			_save_settings())
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
+	# AC-35.4: the feed preview's forecast is computed on touch-down, not in the sheet's opening frame.
+	hud.bar_button(&"feed").button_down.connect(feed_sheet.prewarm)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
 	inspect_sheet.feed_requested.connect(func() -> void: open_sheet(&"feed"))
@@ -128,6 +156,8 @@ func _ready() -> void:
 	presenter.present_card.connect(_present_event_card)
 	presenter.present_sheet.connect(_present_event_sheet)
 	presenter.withdraw_shown.connect(_on_event_withdrawn)
+	presenter.offer_pending = func() -> StringName: return SessionSeam.offer_pending(session) if session != null else &""
+	presenter.present_offer.connect(_present_offer)
 	add_child(presenter)
 	_ready_poll = Timer.new()
 	_ready_poll.wait_time = READY_POLL_S
@@ -163,6 +193,8 @@ func _ready() -> void:
 		bus.connect(&"starter_tapped", func(_where: StringName) -> void: _dismiss_card_on_action())
 	if bus != null and bus.has_signal(&"time_lapse_finished"):
 		bus.connect(&"time_lapse_finished", func() -> void: _time_lapse_done = true)
+	settings_sheet.erase_confirmed.connect(_on_erase_confirmed)
+	_setup_cover()
 	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
 	if s != null:
 		bind_session(s)
@@ -171,6 +203,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_report_busy(delta)
+	if DisplayServer.get_name() == "headless":
+		_draws += 1
 
 
 ## Any UI tween running now: a sheet, the card, the toast, the HUD tuck or a coach mark, or a UI moment.
@@ -211,10 +245,10 @@ func _notification(what: int) -> void:
 				_refresh_night()
 				_refresh_ready.call_deferred()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			# Android back: closes the open sheet first; with none open, save and quit (AC-12.11).
+			# Android back: a sub-page goes back one level, else it closes the open sheet; with none open, save and quit (AC-12.11).
 			if sheets.has_open_sheet():
 				var current: Sheet = sheets.sheet(sheets.current_id())
-				if current != null and current.dismissable:
+				if current != null and current.dismissable and not current.back_one_level():
 					sheets.close_current()
 			elif session != null and session.is_booted():
 				session.save_and_quit()
@@ -244,6 +278,13 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	_refresh_night()
 	_refresh_ready()
 	_clock.start()
+	if launch_holding:
+		# ux §21.11: the jar drawn under the cover is the caught-up one (B1's on a first run); the launch path
+		# starts when the cover starts to lift.
+		if session.is_first_run():
+			onboarding.prepare()
+		await _jar_drawn(COVER_CAP_S)
+		_reveal_launch()
 	_start_return_flow(summary)
 
 
@@ -256,7 +297,7 @@ func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> voi
 ## (ux §12 queue rule).
 func is_idle() -> bool:
 	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running \
-		and not (onboarding != null and onboarding.active)
+		and not (onboarding != null and onboarding.active) and not (cover != null and cover.visible)
 
 
 ## D-050: while a long catch-up runs on its worker thread, the saved state shows and apply() would refuse.
@@ -357,8 +398,16 @@ func show_empty_card() -> void:
 func _on_flow_finished(outcome: StringName) -> void:
 	match outcome:
 		&"adopted":
-			toast.show_text(session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name}))
-			onboarding.on_adopted()
+			var line: String = session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name})
+			if onboarding.adopt_opens_feed():
+				# The skip path opens the feed sheet at once, as before (the plate stays tucked behind it).
+				toast.show_text(line)
+				onboarding.on_adopted()
+			else:
+				onboarding.on_adopted()
+				# ux §21.6: the plate comes back unnamed, then grows; NAME_DONE_TOAST waits until the grow ends.
+				await _wait_for_plate_grow()
+				toast.show_text(line)
 		&"empty":
 			await get_tree().create_timer(EMPTY_CARD_DELAY_S * UiMotion.time_scale).timeout
 			if session.is_jar_empty() and not sheets.has_open_sheet():
@@ -368,6 +417,15 @@ func _on_flow_finished(outcome: StringName) -> void:
 			toast.show_key(&"MOLD_DONE_TOAST")
 		&"deferred":
 			_show_discard_card_if_moldy()
+
+
+## Waits while the HUD plate's growing variant change is pending or running (ux §21.6), at most
+## PLATE_GROW_WAIT_MAX_S, so a toast never hangs if a sheet keeps the plate tucked.
+func _wait_for_plate_grow() -> void:
+	var end_ms: int = Time.get_ticks_msec() + int(PLATE_GROW_WAIT_MAX_S * 1000.0 * UiMotion.time_scale)
+	await get_tree().process_frame
+	while hud.is_growing() and Time.get_ticks_msec() < end_ms:
+		await get_tree().process_frame
 
 
 # ------------------------------------------------------------------ events (ux §12)
@@ -404,6 +462,53 @@ func _present_event_card(e: SimEvent) -> void:
 	_bus_emit2(&"event_presented", e.id, e.tier)
 
 
+## The one-time warning-alert offer (ux §21.10): the nudge card with a TextButton "Not now" above a
+## PrimaryButton "Turn on alert". It is marked done when it appears. "Turn on alert" asks through the same
+## call as the Settings toggle; iOS's answer crossfades the body (250 ms), collapses the buttons (180 ms) and
+## the card leaves on the toast timing. No answer (T1's 10 s fallback): it leaves quietly.
+func _present_offer(kind: StringName) -> void:
+	SessionSeam.mark_offered(session)
+	var body_key: StringName = &"ALERT_OFFER_BODY_WARNING" if kind == &"warning" else &"ALERT_OFFER_BODY_AWAY"
+	var no := SdButton.new(&"ALERT_OFFER_NO", SdButton.Variant.TEXT)
+	no.name = "OfferNo"
+	var yes := SdButton.new(&"ALERT_OFFER_YES", SdButton.Variant.PRIMARY)
+	yes.name = "OfferYes"
+	no.pressed.connect(func() -> void: card.dismiss(true))
+	yes.pressed.connect(_on_offer_yes.bind(yes, no))
+	card.stacked = true
+	card.present(&"offer", tr(&"ALERT_OFFER_TITLE"), session.format_text(body_key, {"name": session.get_starter().name}),
+		"", [no, yes], true)
+
+
+func _on_offer_yes(yes: SdButton, no: SdButton) -> void:
+	for b: SdButton in [yes, no]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_NONE
+	card.dismissable = false
+	SessionSeam.listen(session, &"notification_permission_changed", _on_offer_answer)
+	SessionSeam.set_alert(session, true)
+	var now: StringName = SessionSeam.permission(session)
+	if now == SessionSeam.GRANTED or now == SessionSeam.DENIED:
+		_on_offer_answer(now)
+
+
+func _on_offer_answer(state: StringName) -> void:
+	if not card.is_shown() or card.kind != &"offer" or not card.buttons_slot.present:
+		return
+	if state == SessionSeam.ASKING:
+		return
+	if state == SessionSeam.GRANTED or state == SessionSeam.DENIED:
+		var line: String = tr(&"ALERT_OFFER_ON" if state == SessionSeam.GRANTED else &"ALERT_OFFER_OFF")
+		card.crossfade_body(line, OFFER_BODY_S)
+		card.collapse_buttons(OFFER_COLLAPSE_S)
+		card.dismissable = true
+		card.hold_for(UiMotion.toast_duration(line))
+	else:
+		# The 10 s fallback (T1 clears the ask): the card leaves quietly. It still counts as shown.
+		card.dismissable = true
+		card.dismiss(true)
+
+
 func _ack_nudge(choice: StringName) -> void:
 	if _nudge_uid > 0 and session != null:
 		session.apply(AckEventAction.new(_nudge_uid, choice))
@@ -425,6 +530,113 @@ func _on_event_withdrawn(uid: int) -> void:
 	if card.is_shown() and card.kind == &"nudge" and _nudge_uid == uid:
 		_nudge_uid = 0
 		card.dismiss(true)
+
+
+# ------------------------------------------------------------------ the cover: launch (§21.11) and erase (§21.2)
+func _setup_cover() -> void:
+	cover = ScreenCover.new()
+	add_child(cover)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(func() -> void: _draws += 1)
+	var on: bool = launch_cover_mode == CoverMode.ON \
+		or (launch_cover_mode == CoverMode.AUTO and DisplayServer.get_name() != "headless")
+	if not on:
+		return
+	launch_holding = true
+	cover.hold_now()
+	_bus_emit2(&"screen_cover", true, 0.0)
+	get_tree().create_timer(COVER_CAP_S * UiMotion.time_scale).timeout.connect(_reveal_launch)
+
+
+## Waits until 2 more frames have drawn (the jar has drawn after the latest change), at most `limit_s`.
+func _jar_drawn(limit_s: float) -> void:
+	var target: int = _draws + 2
+	var until: int = Time.get_ticks_msec() + int(limit_s * 1000.0 * UiMotion.time_scale)
+	while _draws < target and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+## The launch cover lifts: 500 ms CUBIC EASE_OUT, 200 ms with reduce motion. Touches pass through at once.
+func _reveal_launch() -> void:
+	if not launch_holding:
+		return
+	launch_holding = false
+	var secs: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+	_bus_emit2(&"screen_cover", false, secs)
+	cover.lift(secs)
+
+
+## "Erase everything" (ux §21.2): the cover fades in (400 ms SINE, 200 ms with reduce motion as it was before),
+## and only then the Session erases, because its signals restyle the UI at once. The cover holds at least
+## 300 ms and until B1's jar has drawn, then lifts onto B1 exactly as on a first launch. On an error it fades
+## back out onto step 2, which says so in words.
+func _on_erase_confirmed() -> void:
+	if erase_running:
+		return
+	erase_running = true
+	var secs: float = ERASE_COVER_REDUCED_S if UiMotion.reduce else ERASE_COVER_S
+	_bus_emit2(&"screen_cover", true, secs)
+	cover.fade_in(secs)
+	await cover.covered
+	var covered_ms: int = Time.get_ticks_msec()
+	_erased = false
+	SessionSeam.listen(session, &"data_erased", _on_data_erased)
+	var err: Error = SessionSeam.erase(session)
+	if err != OK:
+		var back: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+		_bus_emit2(&"screen_cover", false, back)
+		cover.lift(back)
+		settings_sheet.show_erase_failed()
+		erase_running = false
+		return
+	if not _erased:
+		_on_data_erased()
+	await _jar_drawn(COVER_CAP_S)
+	var hold_until: int = covered_ms + int(ERASE_HOLD_MIN_S * 1000.0 * UiMotion.time_scale)
+	while Time.get_ticks_msec() < hold_until:
+		await get_tree().process_frame
+	# The defaults now (reduce motion off), so the full 500 ms.
+	var reveal: float = COVER_REVEAL_REDUCED_S if UiMotion.reduce else COVER_REVEAL_S
+	_bus_emit2(&"screen_cover", false, reveal)
+	cover.lift(reveal)
+	erase_running = false
+	onboarding.start()
+
+
+## Behind the erase cover: Settings closes, every card, toast and queued event goes, the restyle from the
+## default settings lands, the HUD and the bar hide and B1 is set up. M.'s note waits for the reveal.
+func _on_data_erased() -> void:
+	if not erase_running or _erased:
+		return
+	_erased = true
+	sheets.close_current()
+	card.dismiss(true)
+	toast.dismiss()
+	presenter.queue.clear()
+	presenter.shown_uid = 0
+	_nudge_uid = 0
+	_prompt_uid = 0
+	_prompt_lines = []
+	_time_lapse_done = false
+	var store: SettingsStore = session.get_settings() if session != null else null
+	if store != null:
+		settings = store
+	apply_settings()
+	if session != null:
+		apply_snapshot(session.get_snapshot())
+		onboarding.prepare()
+
+
+## AC-35.3 (debug builds with a renderer): the safe areas and the plate and bar edges in points, once per change.
+func _log_layout() -> void:
+	if not OS.is_debug_build() or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	var line: String = "[layout] ui: screen %.0fx%.0f pt, safe top %.0f bottom %.0f, plate top %.0f bottom %.0f, bar top %.0f bottom %.0f" % [
+		size.x, size.y, _insets.top, _insets.bottom, _insets.hud_top(), hud.plate_bottom(), hud.bar_top(),
+		hud.bar_top() + Hud.BAR_HEIGHT]
+	if line != _layout_line:
+		_layout_line = line
+		print(line)
 
 
 # ------------------------------------------------------------------ test and driver seams
@@ -496,18 +708,22 @@ func _relayout() -> void:
 	hud.apply_insets(_insets)
 	sheets.set_insets(_insets)
 	_place_overlays()
+	_log_layout.call_deferred()
 
 
 func _place_overlays() -> void:
 	if not is_node_ready():
 		return
+	# ux §21.6: during a plate height tween the jar region and the card slot use the plate's end height (one
+	# jar_region_changed per change), while the toast slot follows the plate's live edge every frame.
 	var top: float = hud.plate_bottom()
+	var live: float = hud.plate_live_bottom()
 	var bottom: float = hud.bar_top()
 	toast_slot.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	toast_slot.offset_left = _insets.gutter_left()
 	toast_slot.offset_right = -_insets.gutter_right()
-	toast_slot.offset_top = top + TOAST_GAP
-	toast_slot.offset_bottom = top + TOAST_GAP
+	toast_slot.offset_top = live + TOAST_GAP
+	toast_slot.offset_bottom = live + TOAST_GAP
 	card_slot.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	card_slot.offset_left = _insets.gutter_left()
 	card_slot.offset_right = -_insets.gutter_right()

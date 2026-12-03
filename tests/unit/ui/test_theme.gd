@@ -89,6 +89,9 @@ func test_contrast_day_and_night() -> void:
 func test_no_control_uses_the_default_theme() -> void:
 	I18nLoader.load_all()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	# Run alone (--filter=test_theme), this is the first test that waits: before one frame the root window
+	# isn't in the tree yet (SceneTree._initialize), so nothing added to it would be ready.
+	await tree.process_frame
 	var ui: UiRoot = H.mount(tree.root, "iphone_17e_390x844")
 	ui.apply_snapshot(H.snapshot(&"at_peak"))
 	ui.sheets.open(&"settings")

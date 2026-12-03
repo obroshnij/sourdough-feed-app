@@ -6,16 +6,20 @@ extends Node
 ## - The queue releases 600 ms after the main screen goes idle: attention, then nudge, then info.
 ## - One tier at a time, except a toast may show while a card is up. Toasts keep a 1.2 s gap.
 ## - event_withdrawn hides a queued or shown card (for example hungry_again after a feed).
+## - The one-time warning-alert offer (ux §21.10) is a UI-only card ranked after attention and before nudge.
 ## Toasts need no acknowledgement. Cards and sheets are acknowledged through Session.apply(AckEventAction).
 
 signal present_sheet(event: SimEvent)
 signal present_card(event: SimEvent)
 signal present_toast(event: SimEvent)
 signal withdraw_shown(uid: int)
+## The one-time warning-alert offer (ux §21.10): a UI-only item, not a SimEvent. `kind` is &"warning" or &"away".
+signal present_offer(kind: StringName)
 
 const IDLE_DELAY_S: float = 0.6
 const TOAST_GAP_S: float = 1.2
 const TOAST_QUEUE_MAX: int = 3
+const OFFER_POLL_S: float = 0.5
 const PRIORITY: Dictionary[StringName, int] = {
 	SimEvent.PRESENT_SHEET: 0, SimEvent.PRESENT_CARD: 1, SimEvent.PRESENT_TOAST: 2,
 }
@@ -26,12 +30,16 @@ var is_busy: Callable = func() -> bool: return false
 var card_up: Callable = func() -> bool: return false
 var sheet_up: Callable = func() -> bool: return false
 var toast_up: Callable = func() -> bool: return false
+## Session.alert_offer_pending(): &"warning", &"away" or &"" (ux §21.10). Asked at most every OFFER_POLL_S.
+var offer_pending: Callable = func() -> StringName: return &""
 
 var queue: Array[SimEvent] = []
 var shown_uid: int = 0
 
 var _idle_since_ms: int = -1
 var _last_toast_ms: int = -1000000
+var _offer_idle_since_ms: int = -1
+var _offer_checked_ms: int = -1000000
 
 
 func bind(session: GameSession) -> void:
@@ -64,7 +72,9 @@ func withdraw(uid: int) -> void:
 
 func _process(_delta: float) -> void:
 	if queue.is_empty():
+		_offer_when_idle()
 		return
+	_offer_idle_since_ms = -1
 	var now: int = Time.get_ticks_msec()
 	if is_busy.call():
 		_idle_since_ms = -1
@@ -86,14 +96,43 @@ func _process(_delta: float) -> void:
 			shown_uid = next.uid
 			present_sheet.emit(next)
 		SimEvent.PRESENT_CARD:
-			if card_up.call() or sheet_up.call():
+			if card_up.call() or sheet_up.call() or _try_offer():
 				return
 			queue.pop_front()
 			shown_uid = next.uid
 			present_card.emit(next)
 		_:
+			if _try_offer():
+				return
 			if toast_up.call() or now - _last_toast_ms < int(TOAST_GAP_S * 1000.0 * UiMotion.time_scale):
 				return
 			queue.pop_front()
 			_last_toast_ms = now
 			present_toast.emit(next)
+
+
+## Nothing queued: the offer still waits for 600 ms of idle main screen.
+func _offer_when_idle() -> void:
+	if is_busy.call():
+		_offer_idle_since_ms = -1
+		return
+	var now: int = Time.get_ticks_msec()
+	if _offer_idle_since_ms < 0:
+		_offer_idle_since_ms = now
+	if now - _offer_idle_since_ms >= int(IDLE_DELAY_S * 1000.0 * UiMotion.time_scale):
+		_try_offer()
+
+
+## The offer ranks after attention and before nudge (ux §21.10): one card at a time, outside every cap.
+func _try_offer() -> bool:
+	if card_up.call() or sheet_up.call():
+		return false
+	var now: int = Time.get_ticks_msec()
+	if now - _offer_checked_ms < int(OFFER_POLL_S * 1000.0 * UiMotion.time_scale):
+		return false
+	_offer_checked_ms = now
+	var kind: StringName = offer_pending.call()
+	if kind == &"":
+		return false
+	present_offer.emit(kind)
+	return true

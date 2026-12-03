@@ -14,9 +14,16 @@ var title_label: Label = null
 var body_label: Label = null
 var extra_label: Label = null
 var ribbon_label: Label = null
-var buttons: HBoxContainer = null
+## A row, or a column when `stacked` (a plain BoxContainer, so its orientation can change).
+var buttons: BoxContainer = null
 var kind: StringName = &""
 var dismissable: bool = true
+## Stacks the buttons of the next present() one above the other, full width (the alert offer, ux §21.10).
+## present() clears it, so every other card keeps its row.
+var stacked: bool = false
+## Holds the button row, so it can collapse (ux §21.10: the offer's buttons collapse after iOS answers).
+var buttons_slot: ClipSlot = null
+var _body_tween: Tween = null
 
 var _shown: bool = false
 var _tween: Tween = null
@@ -48,11 +55,15 @@ func _ready() -> void:
 	extra_label = _label(&"HintLabel", "Extra")
 	extra_label.visible = false
 	box.add_child(extra_label)
-	buttons = HBoxContainer.new()
+	buttons = BoxContainer.new()
+	buttons.add_theme_constant_override(&"separation", 8)
 	buttons.name = "Buttons"
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.visible = false
-	box.add_child(buttons)
+	buttons_slot = ClipSlot.new(buttons, 0.0)
+	buttons_slot.name = "ButtonsSlot"
+	buttons_slot.present = false
+	box.add_child(buttons_slot)
 	_hide_timer = Timer.new()
 	_hide_timer.one_shot = true
 	_hide_timer.timeout.connect(dismiss)
@@ -65,7 +76,8 @@ func is_shown() -> bool:
 
 ## The in or out animation is running (AC-23.2).
 func is_animating() -> bool:
-	return _tween != null and _tween.is_running()
+	return (_tween != null and _tween.is_running()) or (_body_tween != null and _body_tween.is_running()) \
+		or buttons_slot.is_animating()
 
 
 ## Shows a card. `extra` is the optional ink_muted line (a smell meaning). `hold_s` > 0 auto-hides it after
@@ -85,9 +97,18 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	for child: Node in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
+	buttons.vertical = stacked
+	buttons.alignment = BoxContainer.ALIGNMENT_BEGIN if stacked else BoxContainer.ALIGNMENT_END
+	stacked = false
 	for b: Button in card_buttons:
 		buttons.add_child(b)
 	buttons.visible = not card_buttons.is_empty()
+	buttons_slot.animate = false
+	buttons_slot.present = buttons.visible
+	buttons_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _body_tween != null and _body_tween.is_valid():
+		_body_tween.kill()
+	body_label.modulate.a = 1.0
 	_hide_timer.stop()
 	if hold_s > 0.0 and not Toast.keep_messages:
 		_hide_timer.start(hold_s)
@@ -96,6 +117,35 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	_shown = true
 	visible = true
 	_animate(true)
+
+
+## Swaps the body text with a crossfade over `secs` (reduce motion: at once).
+func crossfade_body(text: String, secs: float) -> void:
+	if _body_tween != null and _body_tween.is_valid():
+		_body_tween.kill()
+	if UiMotion.reduce or secs <= 0.0 or not is_visible_in_tree():
+		body_label.text = text
+		body_label.modulate.a = 1.0
+		return
+	var half: float = secs * 0.5 * UiMotion.time_scale
+	_body_tween = create_tween()
+	_body_tween.tween_property(body_label, "modulate:a", 0.0, half)
+	_body_tween.tween_callback(func() -> void: body_label.text = text)
+	_body_tween.tween_property(body_label, "modulate:a", 1.0, half)
+
+
+## The button row closes over `secs` (reduce motion: at once).
+func collapse_buttons(secs: float) -> void:
+	buttons_slot.tween_s = secs
+	buttons_slot.animate = not UiMotion.reduce
+	buttons_slot.present = false
+
+
+## Leaves after `secs` unless "Keep messages on screen" is on (then only on a tap).
+func hold_for(secs: float) -> void:
+	_hide_timer.stop()
+	if not Toast.keep_messages:
+		_hide_timer.start(secs)
 
 
 ## The explainer form: a title key and a body key, translated here.
