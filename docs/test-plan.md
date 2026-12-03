@@ -1084,8 +1084,8 @@ The table is the Phase 4 exit record. **D-081 (2026-12-03, Phase 5) removed AC-2
 | 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
 | 21.6 | manual | MAN-D4 |
 | 22.1 to 22.3 | covered | `lint audio` |
-| 22.4 | removed (D-081) | Was `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip`. The `no-sound-settings` branch removes or rewrites them, and covers an old `settings.cfg` with the dropped keys |
-| 22.5 | removed (D-081) | Was the volume half of `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db` and `t3/p4` (saved on release, previews). The crossfade half still proves 22.10 |
+| 22.4 | removed (D-081) | What D-081 keeps, on the no-sound-settings branch (c5d3718): the old-save rule, `t1/phase4_session::test_d_081_old_sound_and_volume_keys_load_quietly` (the keys are ignored with no error and no quarantine, a Session boots on the file, and the next save drops them). `t2/p4_final_rows::test_d_081_master_stays_at_0_db_and_haptics_are_separate`: Master stays unmuted at 0 dB from an old sound-off file, through a feed, a smell, pokes, the time-lapse, the room tone and a settings save. No Sound or Volume row: `t3/p4::test_settings_time_lapse_and_no_sound_rows`, `t3/phase5_settings::test_settings_root_order_and_header`. These replace `test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire` and `test_settings_sound_volume_time_lapse`. `test_sound_settings_round_trip` is now `t1/phase4_session::test_settings_round_trip` |
+| 22.5 | removed (D-081) | `t2/jar_audio::test_d_081_jar_audio_leaves_master_at_0_db` (no settings or volume API; Master, Room, Sfx and Ui stay at 0 dB), on c5d3718. The volume half of the old crossfade test is gone; the rest is now `test_room_crossfade_is_equal_power_at_every_night_factor` (22.10). The slider's 28 pt thumb check went with the slider (`t3/rows::test_hud_variant_ease`, renamed from `test_volume_thumb_and_variant_ease`) |
 | 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
 | 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44) |
 | 22.8 | covered | `t2/p4_final_rows::test_ac_22_8_a_pop_sounds_only_for_a_pop_the_view_draws`, `::test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_lapse` |
@@ -1263,7 +1263,7 @@ iOS: Settings, General, Date & Time, turn "Set Automatically" off, then set the 
 | AC-36.4 | Reduce motion on | A change | H1 on the first frame. The content crossfades in 120 ms. | auto, T3 |
 | AC-36.5 | B4 naming (unnamed to normal) | Name confirmed | The plate comes back unnamed, then grows, then the toast enters. | auto, T3 |
 | AC-36.6 | A tween running | A new target, or a sheet opening | A new target starts a fresh 280 ms tween from the live height, with no snap. A sheet opening jumps to the end state, then tucks. | auto, T3 |
-| AC-36.7 | Settings | The rows | The ux §21.1 order: Warning alert row 2, Privacy 9, Credits and licenses 10, Erase all data 11, last, under its own divider. Tap budgets from the main screen: erase 4, privacy 2, a license 3, a Godot part 4, alert on 3. | auto, T3 |
+| AC-36.7 | Settings | The rows | The ux §21.1 order: Warning alert row 2, Privacy 7, Credits and licenses 8, Erase all data 9, last, under its own divider (D-081 removed the Sound and Volume rows, so these moved up from 9, 10 and 11). Tap budgets from the main screen: erase 4, privacy 2, a license 3, a Godot part 4, alert on 3. | auto, T3 |
 
 ### AC-37 Layout on the 4 iPhone sizes, in a Mac window (D-072)
 
