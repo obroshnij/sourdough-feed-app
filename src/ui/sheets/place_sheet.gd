@@ -137,15 +137,20 @@ func _relayout_grid() -> void:
 	if _grid == null or not is_inside_tree():
 		return
 	var cols: int = 2 if get_theme_font_size(&"font_size", &"BodyLabel") >= 24 else 3
+	var width: float = content_width()
+	var gap: float = float(_grid.get_theme_constant(&"h_separation"))
 	if cols == 3:
-		var width: float = content_width()
-		var gap: float = float(_grid.get_theme_constant(&"h_separation"))
 		var card_w: float = (width - 2.0 * gap) / 3.0
 		for p: StringName in cards:
 			if cards[p].visible and cards[p].longest_word_width() + 2.0 * ChoiceButton.PAD > card_w + 0.5:
 				cols = 2
 	if _grid.columns != cols:
 		_grid.columns = cols
+	# The cards' heights are measured at this width, which already leaves room for the scrollbar, so
+	# the scrollbar showing or hiding never changes them (it used to loop forever at 150% on the SE).
+	var wrap: float = floorf((width - float(cols - 1) * gap) / float(cols))
+	for p: StringName in cards:
+		cards[p].wrap_width = wrap
 
 
 func _on_open() -> void:

@@ -115,7 +115,8 @@ The camera frames the jar to the jar region, not to the full screen. It shifts t
 | Jar band | A non-full sheet's top edge stays at least **160 pt** below `safe top + 8`. Max non-full height = screen h − safe top − 168: SE 479 (72%), 17e 629 (75%), 17 Pro 644 (74%), Pro Max 726 (76%), Android 360 × 640 448 (70%) |
 | Fit sheet | Height = header + content + footer, capped by the jar band. Past the cap, the content scrolls and the header and footer stay pinned. Feed and Place are fit sheets |
 | Share sheets | Peek 42%, half 60%. These sit under the cap on every phone |
-| Overflow cue | When content scrolls: a 24 pt fade to surface at the bottom of the scroll area, and the scrollbar stays visible (3 pt, outline color). No tile is ever ellipsized |
+| Overflow cue | When content scrolls: a 24 pt fade to surface at the bottom of the scroll area, and the scrollbar stays visible (3 pt, outline color). No tile is ever ellipsized. The bar's width is always reserved, scrolling or not, so content never changes width when the bar appears (0527fb2) |
+| Right edge | Header, content and footer all end 20 pt from the sheet's edge, and the reserved bar strip sits inside the right padding. Only the scroll area reaches into that padding. The theme's padding doesn't change. Until T3's follow-up lands, still sheets show 26 pt on the right (D-080) |
 | Camera | T2 reframes to the band between `safe top + 8` and the sheet's top edge (`jar_region_changed`, architecture §3.3). T3 re-emits it on every sheet open, close and resize, including when a fit sheet's content grows (the hooch row appearing, the place dial opening). For feed and place, frame the **whole jar** in that band, so the ghost band line and the move to a new place are visible |
 
 The inspect `bubbles` framing was tuned for the old band between the HUD plate and a 42% sheet (art §18.7). The band is now taller, and the frustum shift centers the target in it. T2 and art-director re-check it once (§20).
