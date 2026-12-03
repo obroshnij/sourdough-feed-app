@@ -6,6 +6,8 @@ Owner: director (the only writer). Teammates report by message. Last updated 202
 
 iOS only, free provisioning, nothing submitted to a store. Measured numbers come from the iPhone 13 Pro and are labeled "iPhone 13 Pro (device)".
 
+Ownership for this phase: t4-events isn't running, so `t1-core` owns `src/sim/events/rules/**` and `tests/unit/sim/rules/` (2026-12-03, for D-073).
+
 | Step | Owner | Status |
 |---|---|---|
 | Notification plugin: commit the reviewed `ios/plugins/` files and the `third_party/` source copy, enable it in the iOS presets, wire `Notifier` to it (opt-in permission, schedule, cancel, real time per D-068), and add a dev-overlay "send a test notification" control. Also: the "Erase all data" core API, the OD-47 journal move-line trim, and a fresh iPhone build before the current install expires (about 2026-12-05) | `t1-core` | starting |
