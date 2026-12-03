@@ -1400,7 +1400,7 @@ The alert is the safety net for the only loss (D-025), but it defaults off and l
 
 | Rule | Spec |
 |---|---|
-| Triggers (whichever comes first) | **Warning:** the player acknowledges their first `warning_signs` sheet (either button). **Away:** a launch or resume whose return covers 24 h or more away, the same span the return summary uses. When both happen in one session, the warning trigger wins, because it's the more specific one |
+| Triggers (whichever comes first) | **Warning:** the player acknowledges their first `warning_signs` sheet (either button). **Away:** a launch or resume whose return covers 24 h or more away, the same span the return summary uses. If a warning trigger arrives while an away offer is armed but not yet shown, in any session, the warning version replaces it, because it's the more specific one |
 | When the card rises | At the next idle main screen after the trigger, through the event presenter (§12). After a warning trigger: once the surface check or the feed has finished and the screen is idle. After an away trigger: once the return flow ends (the time-lapse, then the summary card dismissed, or the attention sheet resolved) |
 | Never during the tour | The tour already holds the presenter (§14.4). A trigger that fires before the tour ends stays armed and shows at the first idle after it ends. Nothing arms while the starter has no name |
 | Never at a bad moment | Not while the starter is `moldy`, the jar is empty, or the discard and restart flow is open. The offer stays armed until a living starter is back on an idle main screen. It never shows right after a loss |
@@ -1465,7 +1465,12 @@ Rules for the wording:
 - Arming:
   - On the first `AckEventAction` for `warning_signs`: `armed_warning`.
   - On a launch or resume whose away span is 24 h or more: `armed_away`, unless the field already holds `armed_warning`.
-  - Never while `is_first_run()`.
+  - A warning ack also replaces `armed_away` with `armed_warning`.
+  - Never while `is_first_run()`. `alert_offer_pending()` also returns `&""` then, so `{name}` is always set.
+- As built by T1:
+  - The field is `SettingsStore.alert_offer`, with the values `&"none"`, `&"armed_warning"`, `&"armed_away"` and `&"done"`.
+  - On the 10 s `asking` fallback (§21.5), T1 also clears `notifications_asked`, so the row reads state 1.
+  - If iOS answers after the fallback, `asked` flips back to true, but the intent stays off.
 - `Session.alert_offer_pending() -> StringName`:
   - Returns `&"warning"`, `&"away"` or `&""`.
   - It's `&""` when the field is done or none, when `notification_permission()` isn't `not_asked`, when the intent is on, or when the starter is moldy or the jar is empty.
