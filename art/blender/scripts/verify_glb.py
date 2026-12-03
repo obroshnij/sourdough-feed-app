@@ -60,10 +60,17 @@ def read_floats(g, binary, index):
     return [struct.unpack_from("<%df" % n, binary, off + i * stride) for i in range(a["count"])]
 
 
-# Kitchen wall (§18): one node, one surface, UV0 = the kitchen_wall.png atlas.
+# Kitchen wall (§18, D-078): one node, one surface, UV0 = the kitchen_wall.png atlas (1024 x 640).
+# Atlas rows (glTF v = row / 640, row 0 at the top): the arc 0..452, the cabinet front 456..552
+# (y -0.45 at row 516, two row densities), the left side return 556..592, the right one 596..632.
+# The side returns lie on their side: rows run across the return from its seam with the arc, u runs
+# down it from the wall top to the foot.
 WALL_TRI_BUDGET = 500
-WALL_ATLAS_V = {"wall_top": 0.0, "wall_bottom": 448 / 512, "cabinet_top": 452 / 512, "cabinet_bottom": 1.0}
-WALL_EXTRAS = ("wall_center_z_m", "wall_radius_m", "wall_end_deg", "wall_top_m", "cabinet_z_m", "texture")
+WALL_ATLAS_H = 640
+WALL_ATLAS = {"arc": (0, 452), "cabinet": (456, 552), "side_l": (556, 592), "side_r": (596, 632)}
+CAB_SPLIT = (516, -0.45)        # cabinet row where its row density changes, and that row's y
+WALL_EXTRAS = ("wall_center_z_m", "wall_radius_m", "wall_end_deg", "arc_end_deg", "wall_top_m", "wall_foot_m",
+               "arc_foot_m", "cabinet_z_m", "texture", "atlas_px")
 
 
 def verify_wall(path, g, binary):
@@ -81,6 +88,8 @@ def verify_wall(path, g, binary):
     for k in WALL_EXTRAS:
         if k not in ex:
             errors.append("Kitchen_Wall extras has no " + k)
+    if list(ex.get("atlas_px", [])) != [1024, WALL_ATLAS_H]:
+        errors.append("atlas_px is %s, expected [1024, %d]" % (ex.get("atlas_px"), WALL_ATLAS_H))
     prims = g["meshes"][n["mesh"]]["primitives"]
     if len(prims) != 1:
         errors.append("Kitchen_Wall has %d surfaces, expected 1 (one draw call)" % len(prims))
@@ -102,55 +111,78 @@ def verify_wall(path, g, binary):
     uv = read_floats(g, binary, a["TEXCOORD_0"])
     cz, r = float(ex.get("wall_center_z_m", 0.65)), float(ex.get("wall_radius_m", 1.10))
     cab_z = float(ex.get("cabinet_z_m", 0.22))
+    end = math.radians(float(ex.get("arc_end_deg", 67.0)))
+    wrap = math.radians(float(ex.get("wall_end_deg", 82.0)))
+    top, foot = float(ex.get("wall_top_m", 0.80)), float(ex.get("wall_foot_m", -1.10))
+    arc_foot = float(ex.get("arc_foot_m", -0.02))
+    half_w = (r * r - (cz - cab_z) ** 2) ** 0.5
     if min(c for t in uv for c in t) < -1e-6 or max(c for t in uv for c in t) > 1 + 1e-6:
         errors.append("UV0 outside 0..1")
-    bad_n = 0
-    wall_v, cab_v = [], []
-    for (x, y, z), (nx, _ny, nz), (u, v) in zip(pos, nrm, uv):
-        if abs(z - cab_z) < 1e-4 and y < -0.025:            # cabinet front: faces the camera (+z)
-            bad_n += nz <= 0.5
-            cab_v.append((y, v))
-        else:                                               # wall: faces the circle center
-            bad_n += (nx * -x + nz * (cz - z)) <= 0.0
-            if abs((x * x + (z - cz) ** 2) ** 0.5 - r) > 1e-3:
-                errors.append("wall vertex off the circle at (%.3f, %.3f, %.3f)" % (x, y, z))
-                break
-            wall_v.append((y, v, x, u, z))
+    parts = {k: [] for k in WALL_ATLAS}
+    for q, nn, t in zip(pos, nrm, uv):
+        row = t[1] * WALL_ATLAS_H
+        k = [k for k, (r0, r1) in WALL_ATLAS.items() if r0 - 1e-3 <= row <= r1 + 1e-3]
+        if len(k) != 1:
+            errors.append("vertex with atlas row %.2f outside every island" % row)
+            break
+        parts[k[0]].append((q, nn, t))
+    bad_n, worst_uv, off = 0, 0.0, 0
+    rng = {}
+    for k, vs in parts.items():
+        for (x, y, z), (nx, _ny, nz), (u, v) in vs:
+            row = v * WALL_ATLAS_H
+            if k == "cabinet":                             # faces the camera (+z), on its plane
+                bad_n += nz <= 0.999
+                off += abs(z - cab_z) > 1e-4 or abs(x) > half_w + 1e-4
+                want_u = (x + half_w) / (2 * half_w)
+                ctop = max(q[0][1] for q in vs)
+                r0, r1 = WALL_ATLAS["cabinet"]
+                if y >= CAB_SPLIT[1]:
+                    want_row = r0 + (ctop - y) / (ctop - CAB_SPLIT[1]) * (CAB_SPLIT[0] - r0)
+                else:
+                    want_row = CAB_SPLIT[0] + (CAB_SPLIT[1] - y) / (CAB_SPLIT[1] - foot) * (r1 - CAB_SPLIT[0])
+            else:                                          # on the circle, faces its center
+                bad_n += (nx * -x + nz * (cz - z)) <= 0.0
+                off += abs((x * x + (z - cz) ** 2) ** 0.5 - r) > 1e-3
+                psi = math.atan2(x, cz - z)
+                if k == "arc":
+                    off += abs(psi) > end + 1e-4
+                    want_u = (psi + end) / (2 * end)
+                    want_row = (top - y) / (top - arc_foot) * (WALL_ATLAS["arc"][1] - WALL_ATLAS["arc"][0])
+                else:
+                    side = -1 if k == "side_l" else 1
+                    off += side * psi < end - 1e-4 or side * psi > wrap + 1e-4
+                    want_u = (top - y) / (top - foot)
+                    r0, r1 = WALL_ATLAS[k]
+                    want_row = r0 + (abs(psi) - end) / (wrap - end) * (r1 - r0)
+            worst_uv = max(worst_uv, abs(u - want_u), abs(row - want_row) / WALL_ATLAS_H)
+            lo, hi = rng.get(k, ((9.0,) * 3, (-9.0,) * 3))
+            rng[k] = (tuple(min(a_, b_) for a_, b_ in zip(lo, (x, y, z))), tuple(max(a_, b_) for a_, b_ in zip(hi, (x, y, z))))
     if bad_n:
         errors.append("%d vertex normals face away from the camera side" % bad_n)
-    top = min(wall_v, key=lambda t: -t[0])
-    bot = min(wall_v, key=lambda t: t[0])
-    ctop = max(cab_v, key=lambda t: t[0])
-    cbot = min(cab_v, key=lambda t: t[0])
-    left = min(wall_v, key=lambda t: t[2])
-    right = max(wall_v, key=lambda t: t[2])
-    checks = [("wall top v", top[1], WALL_ATLAS_V["wall_top"]), ("wall bottom v", bot[1], WALL_ATLAS_V["wall_bottom"]),
-              ("cabinet top v", ctop[1], WALL_ATLAS_V["cabinet_top"]), ("cabinet bottom v", cbot[1], WALL_ATLAS_V["cabinet_bottom"]),
-              ("left end u", left[3], 0.0), ("right end u", right[3], 1.0)]
-    for label, got, want in checks:
-        if abs(got - want) > 1e-4:
-            errors.append("%s is %.4f, expected %.4f" % (label, got, want))
-    # Every vertex: u follows the angle around the arc (x across the cabinet), v follows the height.
-    end = math.radians(float(ex.get("wall_end_deg", 67.0)))
-    y_top, y_bot = top[0], bot[0]
-    worst_uv = 0.0
-    for y, v, x, u, z in wall_v:
-        want_u = (math.atan2(x, cz - z) + end) / (2 * end)
-        want_v = (y_top - y) / (y_top - y_bot) * WALL_ATLAS_V["wall_bottom"]
-        worst_uv = max(worst_uv, abs(u - want_u), abs(v - want_v))
-    half_w = (r * r - (cz - cab_z) ** 2) ** 0.5
-    for (x, y, z), (u, v) in zip(pos, uv):
-        if abs(z - cab_z) < 1e-4 and y < -0.025:
-            want_u = (x + half_w) / (2 * half_w)
-            want_v = WALL_ATLAS_V["cabinet_top"] + (ctop[0] - y) / (ctop[0] - cbot[0]) * (1.0 - WALL_ATLAS_V["cabinet_top"])
-            worst_uv = max(worst_uv, abs(u - want_u), abs(v - want_v))
+    if off:
+        errors.append("%d vertices off their surface (circle, angle range or cabinet plane)" % off)
     if worst_uv > 1e-4:
         errors.append("UV0 does not follow the atlas layout (worst error %.5f)" % worst_uv)
-    checks.append(("worst per-vertex UV error", worst_uv, 0.0))
+    for k in WALL_ATLAS:
+        if not parts[k]:
+            errors.append("no %s vertices" % k)
+    if errors and not all(parts.values()):
+        print("FAIL")
+        for e in errors:
+            print("  -", e)
+        sys.exit(1)
+    ys = [y for k in ("side_l", "side_r") for (_, y, _), _, _ in parts[k]]
+    if abs(max(ys) - top) > 1e-4 or abs(min(ys) - foot) > 1e-4:
+        errors.append("side returns run y %.3f..%.3f, expected %.3f..%.3f" % (min(ys), max(ys), foot, top))
     print("file:", path, os.path.getsize(path), "bytes")
-    print("Kitchen_Wall: %d verts, %d tris, material %s, wall y %.3f..%.3f, x %.3f..%.3f, cabinet y %.3f..%.3f at z %.2f"
-          % (len(pos), tris, mat, bot[0], top[0], left[2], right[2], cbot[0], ctop[0], cab_z))
-    print("UV0: " + ", ".join("%s %.4f" % (lbl, got) for lbl, got, _ in checks))
+    print("Kitchen_Wall: %d verts, %d tris, material %s" % (len(pos), tris, mat))
+    for k, label in (("arc", "arc"), ("side_l", "left side return"), ("side_r", "right side return"),
+                     ("cabinet", "cabinet front")):
+        lo, hi = rng[k]
+        print("  %-18s %3d verts, x %.3f..%.3f, y %.3f..%.3f, z %.3f..%.3f, atlas rows %d..%d"
+              % (label, len(parts[k]), lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], *WALL_ATLAS[k]))
+    print("UV0: worst per-vertex error %.6f (u, and rows / %d)" % (worst_uv, WALL_ATLAS_H))
     print("extras: " + ", ".join("%s=%s" % (k, ex[k]) for k in WALL_EXTRAS if k in ex))
     jar = os.path.abspath(DEFAULT)
     if os.path.exists(jar):

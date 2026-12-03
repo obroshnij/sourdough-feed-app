@@ -131,7 +131,7 @@ Every GLB material is a placeholder. Godot assigns shader materials by node and 
 | `M_Cloth_Linen`, `M_Twine` | Oatmeal linen with sage tea-towel stripes, fine weave | Stripes from UV, weave from two wave textures, sheen 0.6 | 512 px tileable linen albedo + normal, stripes from UV in shader, rim (sheen) 0.4, `cull_disabled` | Same |
 | `M_Rubber_Band` | Deep sage rubber, soft matte | Principled, roughness 0.55 | StandardMaterial3D | Same |
 | `M_Counter_Wood` | Pale oak butcher block, fine grain | Brick-strip planks multiplied by wave grain | `counter_oak_detail.png` (512 px, gray, tiles) on world XZ, mixing T2's oak colors (§17) | Same |
-| `M_Kitchen_Wall` (`kitchen_wall.glb`) | Sage zellige, out of focus, curved around the orbit, plus the base-cabinet front | Brick texture tiles, glossy glaze bump, real DOF (render-only `Kitchen_Wall_preview`). Baked in Cycles for Godot, see §18 | `kitchen_wall.png` (1024 x 512) plus `kitchen_wall_night.png` (512 x 256): unshaded, with the time-of-day tint and the night path (§18.3) | Same |
+| `M_Kitchen_Wall` (`kitchen_wall.glb`) | Sage zellige, out of focus, curved around the orbit, plus the base-cabinet front | Brick texture tiles, glossy glaze bump, real DOF (render-only `Kitchen_Wall_preview`). Baked in Cycles for Godot, see §18 | `kitchen_wall.png` (1024 x 640) plus `kitchen_wall_night.png` (512 x 320): unshaded, with the time-of-day tint and the night path (§18.3) | Same |
 | `M_Mold_Fuzz_preview` | Render-only hair, not in the GLB | GN curves | See §6, `moldy` | |
 
 ## 5. Starter shader contract
@@ -315,7 +315,7 @@ Agreed with tech-architect and godot-developer. **The node names are an interfac
 | `StarterFloor` | (0, 0.008, 0) | Empty | | Fallback for extras |
 | `StarterRim` | (0.0385, 0.133, 0) | Empty | | Inner radius, liner top |
 
-All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 13,472, tight lid 12,416, cloth 14,456. With `Kitchen_Wall` (144 tris), the heaviest visible set is 14,600. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2. Last run (2026-11-27, after removing `Backdrop_placeholder`): PASS for both.
+All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 13,472, tight lid 12,416, cloth 14,456. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 14,728. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2. Last run (2026-12-03, after the D-078 wall): PASS for both, jar numbers unchanged.
 
 ## 13. Asset conventions and budgets
 
@@ -326,8 +326,8 @@ All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `arch
 - **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. All variants in the GLB are 30k or less. Lathed parts share 48 segments.
 - **Textures:** 1024 px max, ASTC or ETC2, 8 MB VRAM for the whole scene. Prefer procedural shader detail over big maps.
 - **Draw calls:** the jar is under 10 draw surfaces (`architecture.md` §11): glass 4 (2 surfaces x 2 passes), starter, liner, band, cover 1 or 2. The counter and the kitchen wall (one surface) are 2 more.
-- **Kitchen set textures:** `kitchen_wall.png` about 0.5 MB (ASTC 4x4), `kitchen_wall_night.png` 0.13 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.1 MB in all.
-- **Place textures (§19):** `place_window_sill.png` about 0.5 MB, its night map 0.13 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 0.9 MB more. With the masks (1.75 MB) the scene stays under 4 MB of the 8 MB budget.
+- **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
+- **Place textures (§19):** `place_window_sill.png` about 0.63 MB, its night map 0.16 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 1.0 MB more. With the masks (1.75 MB) the scene stays near 4 MB, half the 8 MB budget.
 - **Places in the budgets:** `window_sill` adds no mesh and no draw call (it swaps the wall's textures). `proofing_box` adds one mesh, one surface, one draw call. The heaviest visible set (jar, cloth cover, wall, box) is checked by `verify_glb.py` against 16k.
 
 ## 14. Placeholders
@@ -342,9 +342,9 @@ All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `arch
 
 - **Icon import check (T3):** import one filled file with holes (`status_moldy_filled.svg`) through Godot's SVG importer at 2x and 3x, and confirm the evenodd holes survive. rsvg-convert renders them correctly; ThorVG was not run here.
 - **`surface` inspection pitch (ux-designer, T2):** at the 60 degree preset (D-036, ux-design §10), the line of sight to the cap center crosses the shoulder glass whenever the cap is lower than 111 mm above the jar base, which is every state (`at_peak` center is about 85 mm). At 76 degrees it passes through the open mouth at every level. **Agreed with ux-designer: 76 degrees** (ux-design §10). At 76 degrees the cap must sit at least 33.6 mm above the jar base. The lowest cap of any state is about 36 mm (`unhealthy` and `moldy`: 8 mm floor + 0.95 x 30 mm, dome -0.5 mm). `freshly_fed` is 39 mm. 72 degrees would fail below 65 mm. The reference board uses 76 degrees (§16.2).
-- **Backdrop beyond ±15 degrees of yaw:** answered by `Kitchen_Wall` (§18). Within the orbit limits no ray misses the set. D-023 and D-036 hold yaw at ±70 degrees "until the set works all the way round": it now works over ±70 degrees, not 360 degrees. A wider orbit would need a new set.
+- **Backdrop beyond ±15 degrees of yaw:** answered by `Kitchen_Wall` (§18). Since D-078 no ray misses the set within the orbit limits or in its rubber bands, at the default framing and in every jar band. D-023 and D-036 hold yaw at ±70 degrees "until the set works all the way round": it now works over ±70 degrees, not 360 degrees. A wider orbit would need a new set.
 - **`morning` preset (§3):** recommend cutting it for the slice. The shared night factor (D-043) is one axis, day to night, and a third look doubles the tuning and the capture matrix. Owner: game-designer and ux-designer, with the director.
-- **The camera dips under the counter in the pitch band:** past -5 degrees, at a long home distance, the camera goes below the counter top (y < 0), and the sky shows under the slab. Of the 18.1 M rays in the §18.1 check, 7,912 missed the set this way, all in the band. Suggest T2 keep the camera at least 20 mm above the counter top. That is camera code, not art.
+- **The camera dips under the counter in the pitch band:** resolved. D-049 holds the camera 20 mm above the counter top, and both §18.1 sweeps model that clearance.
 - **Wall shape (for the user's review):** the wall is a gentle curve, like a photo studio sweep (§18.1). From yaw ±50 degrees and beyond, the foot of the wall reads as a curve, not a straight backsplash. If the user wants a straight backsplash with side walls instead, art can rebuild it with the same pipeline.
 - **Mask import (T2):** confirm on first import that a gray + alpha PNG samples as (L, L, L, A) in 4.7.2 on both renderers (§16.3).
 - Pink or orange mold tint: not in v0. sourdough-scientist agrees this is the conservative choice for safety: text already teaches "fuzz, pink or orange means discard". A visual variant can come later as an optional P1 item. Either way, the hard rule stays: never pink, orange or red outside `moldy`.
@@ -406,6 +406,16 @@ States: `freshly_fed`, `active`, `at_peak`, `collapsing`, `hungry` and `unhealth
 | top | (0, y + 0.194, 0.0484), with y = 0.008 + level + 0.6 x max(dome x 0.010, 0) | (0, y, -0.004) | same |
 
 The top view is pitched 76 degrees, not 60: see the open item in §15.
+
+**Mold close-up (D-023, D-079).** `OrbitCamera` frames the colonies from yaw -20 degrees, pitch 38 degrees, 0.17 m from (0, top + 0.006, 0), where top is the paste top. The jar stays closed at mold (D-079), so when the line from the camera to the top's center crosses the lid, the pitch drops 1 degree at a time, down to 10.
+
+| Paste top | Pitch | How it reads (Mac estimate, scrubber `--focus=mold`, iPhone SE inspect band) |
+|---|---|---|
+| Below about 0.128 m (captured at 0.050 m, the fullest moldy jar) | 38 | The look to keep. The whole top with its colonies, the colonies on the glass above it, and the rubber band. No lid in the band |
+| 0.136 m (rise 3.0 at the 0.042 m level, flat top) | 30 | Colonies read. The lid's underside fills the top 38% of the band |
+| 0.146 m (the highest paste, dome 1.0) | 19 | Colonies read: white halos, blue-green cores. The lid's underside and rim fill the top 49% of the band, and the top is foreshortened to about a third |
+
+A moldy starter never gets near the drop. Mold risk only builds after 24 weighted starved hours (spec §10, `MOLD_ONSET_H`), and by the time it latches the rise has leaked back to 1.0. The reference sim (`tools/sim-reference/sim.py`) confirms it: in 48 worst-case runs (18 to 40 °C, 20% and 80% humidity, big feeds, mold risk carried in at 0 and 0.99), every one latched at rise 1.00, and the highest paste top was 0.050 m (0.053 m with lumps and breathing). So players always see 38 degrees, and the drop is a safety net.
 
 ### 16.3 Runtime masks and UV mapping
 
@@ -691,47 +701,73 @@ Total texture memory for the set is about 0.95 MB, inside the §13 budget. Time 
 
 **Phase 3:** the wall moves to `Kitchen_Wall` and `kitchen_wall.png` (§18). Same encoding, same blur at the back, same shader body plus a night path. `kitchen_backdrop.png` and `bake_backdrop()` were removed after T2's switch (§18.5). The counter and lid maps don't change.
 
-## 18. Kitchen wall (Phase 3, for T2)
+## 18. Kitchen wall (Phase 3, for T2; wrapped to ±82 degrees in Phase 5, D-078)
 
-Generator: `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/bake_kitchen_wall.py`. It takes about 60 s on an M4 and is seeded. Add `-- --coverage-only` to run only the camera check (about 10 s, exit 1 on any miss). Verify the GLB: `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_wall.glb`.
+Generator: `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/bake_kitchen_wall.py`. It takes about 75 s on an M4 and is seeded. Add `-- --coverage-only` to run only the camera checks (about 25 s, exit 1 on any miss), and `--fine` for the finer jar band sweep (about 95 s). Verify the GLB: `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_wall.glb`. The `window_sill` atlas (§19.2) shares the layout: after any wall change, rebake it with `build_places.py -- --window-only` (about 75 s, keeps the box and `places.glb`).
 
-Preview: `art/previews/kitchen_wall_check.png`, six in-game frames with an unshaded wall and no depth of field. Top row: yaw -70, 0 and +70 degrees at pitch 15. Bottom row: yaw 0 at pitch -5, yaw -70 at pitch 35, and yaw +70 at pitch -5 zoomed to 2.2x. The jar is `at_peak`, at a 0.68 m home distance.
+Previews:
+- `art/previews/kitchen_wall_check.png`: six in-game frames with an unshaded wall and no depth of field. Top row: yaw -70, 0 and +70 degrees at pitch 15. Bottom row: yaw 0 at pitch -5, yaw -70 at pitch 35, and yaw +70 at pitch -5 zoomed to 2.2x. The jar is `at_peak`, at a 0.68 m home distance.
+- `art/previews/kitchen_wall_bands_check.png` (D-078): six whole-screen frames in the shortest jar band, 160 pt on an iPhone 17 Pro Max, framed as `OrbitCamera` frames it (1.50 m, frustum 1.66x wider, shifted 0.343 of the screen). Top row: yaw -70 and +70 at pitch 35, yaw -70 at pitch -5. Bottom row: yaw +70 at pitch -5, then the rubber-band corners (-78, 40) and (+78, -10) with the pinch held past 1x. Rays that leave the set render magenta, and the sheet is drawn as a light panel. Back faces are culled, as in Godot.
 
 ### 18.1 Shape, and why
 
 | Part | Geometry (Godot meters, jar axis at x = z = 0, counter top at y = 0) |
 |---|---|
-| Wall | An arc of a circle. Center (0, ·, 0.65), radius 1.10, ±67.0 degrees, so its ends sit at x ±1.012, z 0.22. Height y -0.02 to 0.80. Its back is at z = -0.45, where the card was |
-| Cabinet front | A plane at z 0.22, from y -0.03 down to -0.45, x ±1.012. It closes the space under the counter's front edge, which pitch -5 shows. Greige painted doors, 0.60 m wide and centered on the jar, with a drawer line 0.15 m down. Baked in the overhang's shade |
-| Counter (`jar_v0.glb`) | Widened from 0.90 to 2.20 m (x ±1.10) so it runs under the wall's ends. Same node, top, front edge, bevel and 32 tris |
+| Arc | An arc of a circle. Center (0, ·, 0.65), radius 1.10, ±67.0 degrees, so its ends sit at x ±1.012, z 0.22. Height y -0.02 to 0.807. Its back is at z = -0.45, where the card was |
+| Side returns (D-078) | The same circle carried on from ±67.0 to ±82.0 degrees: x ±1.012 to ±1.089, z 0.22 to 0.497, so they come 0.26 m forward of the counter's front edge. They run from the wall top down to y -1.10. Tiles above the counter line (y -0.02), the cabinet's paint below it |
+| Cabinet front | A plane at z 0.22, from y -0.03 down to -1.10 (Phase 3: -0.45), x ±1.012. It closes the space under the counter's front edge, which pitch -5 shows. Greige painted doors, 0.60 m wide and centered on the jar, with a drawer line 0.15 m down. Baked in the overhang's shade |
+| Under the doors | On the cabinet front and the side returns alike: the doors end at y -0.80, a recessed toe kick (the paint at 35%) runs to -0.90, where a real counter meets the floor, and the floor's tone `#7A6450` fills the rest down to -1.10. Only the far framings and the rubber bands see this |
+| Counter (`jar_v0.glb`) | Widened from 0.90 to 2.20 m (x ±1.10) so it runs under the wall's ends. Same node, top, front edge, bevel and 32 tris. Unchanged by D-078 |
 
 - **Why a curve.** A flat wall that works at yaw 70 would have to be about 3 m wide at grazing angles, and so would the counter. The curve keeps the wall 0.45 to 1.05 m behind the jar, so the texel density and the blur stay even. It reads like a soft photo-studio sweep, which fits the §1 product-photo mood.
-- **Yaw 0 is unchanged.** Over the part of the wall that yaw 0 sees, the bake is on average 1.5 levels brighter than the signed-off card (mean absolute difference 3.3/255). A Cycles check at the §7 pose reads the tile row (360, 150) at `#A09D7D` (H 54, S 22%, V 63%), against the card's `#A49F80` (H 52, S 22%, V 64%).
-- **Light around the orbit.** The bake uses the same §3 look-dev lights as the card. The window side (left, seen from yaw +70) is a deeper sage, about V 30%. The far side (seen from yaw -70) is lit, about V 65%. That is the natural falloff from a window on the left. It stays sage (hue 52 to 58) and never goes gray.
-- **Coverage, checked by the script** (a numpy ray cast against the counter top and front, the cabinet front and the wall):
-  - What it tests: 18.1 M rays. Yaw ±78 (the limit plus the band), pitch -10 to +40, distance 0.25 to 0.92 m (2.2x zoom up to a zoomed-out 360 x 640 phone), and three aspect ratios (390 x 844, 9:16, 3:4). Also no sheet or a sheet covering 20 to 60%, and the four focus presets.
-  - It skips rays under the HUD plate (top 17%), the action bar (bottom 12.5%) or a sheet.
-  - **Within the limits: 0 misses.** The camera stays at least 0.09 m inside the circle. The widest wall angle seen is 59.4 degrees (the end is at 67.0), and the highest point seen is 0.68 m (the top is 0.80).
-  - In the rubber bands only, 7,932 rays (0.04%) miss. 7,912 of them come from the camera dipping under the counter top (§15).
+- **Why D-078 wraps it further.** With a sheet open, the jar band can be as short as 160 pt (D-062). `OrbitCamera` then frames the jar from 1.5 m with a frustum up to 1.66x wider, so at yaw ±70 the camera sees past the arc's ends and under the counter. On the Phase 3 wall that missed 846 rays within the limits (fine sweep, below). The side returns close the sides and the lower cabinet closes the space under the counter. The top rose 7 mm, to 0.807 m, for one pose: a held pinch at the far corner of the rubber bands sees the wall up to 0.8006 m.
+- **Yaw 0 is unchanged.** Rows 4 to 451 and 456 to 515 of the new atlas hold the Phase 3 atlas's rows 0 to 447 and 452 to 511 on the same texel grid over the surface. Rebaked and compared texel by texel against the Phase 3 files:
+
+  | Island | Mean difference | Largest | Note |
+  |---|---|---|---|
+  | Arc, day | 0.23/255 | 9/255 (0.05% of channels over 2) | Noise, plus the arc's ends now blur into the returns instead of an edge |
+  | Cabinet, day | 0.92/255, darker | 9/255 | The upper side returns shade it slightly. The low returns are left out of its bake, which would have darkened its ends by 4.7 levels |
+  | Arc, night map | 0.19/255 | 2/255 | |
+  | Cabinet, night map | 0 | 0 | |
+  | `window_sill` arc and apron (§19.2) | 0.23 and 0.52/255 | Night map 1/255 | |
+
+  The home-distance check sheet matches the Phase 3 sheet within 2 levels wherever it shows only the wall; the larger differences are Cycles noise in the glass. The Cycles check at the §7 pose reads the tile row (360, 150) at `#A09C7D` (H 54, S 22%, V 63%), against the card's `#A49F80` (H 52, S 22%, V 64%). Phase 3 read `#A09D7D`. The §18.3 night values hold.
+- **Light around the orbit.** The bake uses the same §3 look-dev lights as the card. The window side (left, seen from yaw +70) is a deeper sage, about V 30%. The far side (seen from yaw -70) is lit, about V 65%. That is the natural falloff from a window on the left. It stays sage (hue 52 to 58) and never goes gray. The side returns' tiles get about half the arc's light (mean linear radiance 0.08 against 0.17). Their low parts, like the cabinet, take only the room light, at the cabinet's level.
+- **Coverage, checked by the script.** A numpy ray cast takes the nearest front face each ray meets: the counter top, front edge and ends, the cabinet front, the arc and the side returns. Back faces are culled, as in Godot, so the wall counts where a ray leaves the circle. The camera is held 20 mm above the counter top, as `OrbitCamera` holds it (D-049). There are two sweeps:
+  - **Jar band sweep (D-078).** It reads the rig's constants from `src/view/orbit_camera.gd`, so it follows the real camera. On four screens (iPhone SE, 17e, 17 Pro and 17 Pro Max) it frames the jar as `set_jar_region()` does: the default framing (the region between the HUD plate and the action bar, at 100% and 150% text, with every ray on screen counted) and every jar band a sheet leaves, from 160 pt to the tallest in 24 pt steps (rays from the screen top down to the sheet). Each framing runs every pose the rig can hold: yaw ±78 (the limit plus the band), pitch -10 to +40, six zooms (the held pinch past 1x and past 2.2x included), and every focus preset (`bubbles`, mold, `surface` and height at three starter heights, top, the development orbit and still, home). The mold close-up is swept from 38 degrees down to 10, 1 degree at a time, which covers D-079's lower look past the lid (§16.2). The script reads `MOLD_PITCH` and `MOLD_PITCH_MIN` when the camera has them.
+  - **General sweep** (the Phase 3 check, kept for comparison): yaw ±78, pitch -10 to +40, distance 0.25 to 0.92 m, three aspect ratios, no sheet or a sheet over 20 to 60% of the screen, and the focus presets. It skips rays under the HUD plate (top 17%), the action bar (bottom 12.5%) or a sheet.
+
+  | Sweep | Rays | Phase 3 wall: misses within the limits / in the rubber bands | D-078 wall |
+  |---|---|---|---|
+  | Jar bands | 239.7 M | 564 / 67,648 | **0 / 0** |
+  | Jar bands, `--fine` (yaw 1.5, pitch 1.25 degrees) | 1.20 G | 846 / 275,702 | **0 / 0** |
+  | Default framing | 31.4 M | 0 / 2 | **0 / 0** |
+  | Default framing, `--fine` | 157.0 M | 0 / 4 | **0 / 0** |
+  | General sweep | 18.1 M | 0 / 28 | 0 / 4 |
+
+  - What the camera sees now: the widest wall angle is 70.8 degrees within the limits and 81.8 in the rubber bands (the returns end at 82.0). The highest point is 0.801 m (the top is 0.807), the lowest -1.056 m (the foot is -1.10). The camera is outside the circle in 33,373 of the 614,697 band poses, always near a side return, which culling makes see-through.
+  - The general sweep's 4 remaining rays leave under the side returns' foot. They come from a 0.92 m camera with a sheet over 20% of the screen, which the rig never builds: with that sheet it frames the jar from 0.55 to 0.58 m, and at most 0.63 m with the pinch held. Phase 3's figure of 7,932 used the older cast without the D-049 clearance.
+  - The bands check image agrees: 0 magenta pixels above the sheet in all six frames, and 115,292 under it, which shows the count can see them.
 
 ### 18.2 Contract (names are the interface)
 
 | Item | Value |
 |---|---|
-| File | `assets/3d/kitchen_wall.glb`, 7.0 KB. Instance it with the same transform as `jar_v0.glb` (identity): both share the origin |
-| Node | `Kitchen_Wall`. Origin (0, 0, 0), the jar axis on the counter top. Identity transform, 148 verts, 144 tris |
+| File | `assets/3d/kitchen_wall.glb`, 10.4 KB. Instance it with the same transform as `jar_v0.glb` (identity): both share the origin |
+| Node | `Kitchen_Wall`. Origin (0, 0, 0), the jar axis on the counter top. Identity transform, 237 verts, 272 tris (Phase 3: 144) |
 | Surface | One surface, so one draw call. Material slot `M_Kitchen_Wall` is a placeholder: put the backdrop shader on it as `material_override`, with `cast_shadow` off, as on the card |
-| Normals | Toward the camera side: the wall faces the circle center, the cabinet faces +z. Default back-face culling works, because the camera never leaves the circle |
-| UV0 | The atlas. u runs left to right as seen from the front, and v runs down (row 0 is the top, as on the card). Wall: u = angle, -67 to +67 degrees. v = 0 at y 0.80, down to 0.875 at y -0.02. Cabinet: u = x, -1.012 to +1.012. v = 0.8828 at y -0.03, down to 1.0 at y -0.45. Rows 448 to 451 are edge padding |
-| Extras | `wall_center_z_m`, `wall_radius_m`, `wall_end_deg`, `wall_top_m`, `cabinet_z_m`, `texture` |
-| Attaches to the counter | The wall's foot runs 20 mm into the counter slab and the cabinet top 5 mm, so no gap shows at any pose. The counter reaches 88 mm past the wall's ends on each side |
+| Normals | Toward the camera side: the arc and the side returns face the circle center, the cabinet faces +z. Keep the default back-face culling: in the far jar band framings (D-078) the camera can leave the circle beside a side return, and culling makes that near return see-through, as the §18.1 check assumes |
+| UV0 | The atlas, 1024 x 640, v = row / 640 (row 0 is the top, as on the card). u runs left to right as seen from the front. **Arc:** u = angle, -67 to +67 degrees; rows 0 (y 0.807) to 452 (y -0.02), so v 0 to 0.70625; row 4 is y 0.80. **Cabinet:** u = x, -1.012 to +1.012; rows 456 (y -0.03) to 516 (y -0.45) to 552 (y -1.10), so v 0.7125, 0.80625 and 0.8625, one island with two row densities. **Side returns,** on their side: the rows run across the return from its seam with the arc (left 556 to 592, right 596 to 632), and u runs down it from the wall top (0) to the foot (1). Rows 452 to 455, 552 to 555, 592 to 595 and 632 to 639 are edge padding. Every island starts on a multiple of 4 rows, so no VRAM block mixes two islands |
+| Extras | `wall_center_z_m` 0.65, `wall_radius_m` 1.1, `wall_end_deg` 82.0 (the side returns' ends), `arc_end_deg` 66.989, `wall_top_m` 0.80732, `wall_foot_m` -1.1, `arc_foot_m` -0.02, `cabinet_z_m` 0.22, `texture`, `atlas_px` [1024, 640]. No game code reads them |
+| Attaches to the counter | The wall's foot runs 20 mm into the counter slab and the cabinet top 5 mm, so no gap shows at any pose. The counter reaches 88 mm past the arc's ends on each side. The side returns meet the arc and the cabinet front on shared edges, at the same vertex positions, so no crack shows at the corners |
 
 | Texture | Size | What it is | Import (T2) |
 |---|---|---|---|
-| `assets/textures/kitchen_wall.png` | 1024 x 512 RGB, 268 KB | The day wall and cabinet front: scene-linear radiance with the sRGB curve, no tonemap, pre-blurred. Same encoding as the card (§17) | VRAM Compressed, mipmaps off, as the card had. About 0.5 MB with ASTC 4x4, 0.25 MB with ETC2 |
-| `assets/textures/kitchen_wall_night.png` | 512 x 256 gray, 30 KB | Data, not color. The night lamp's light alone, in the same atlas layout, normalized to 1 at the brightest wall texel and stored as its square root | VRAM Compressed or Lossless, mipmaps off. 0.13 MB or less |
+| `assets/textures/kitchen_wall.png` | 1024 x 640 RGB, 281 KB | The day wall, side returns and cabinet front: scene-linear radiance with the sRGB curve, no tonemap, pre-blurred. Same encoding as the card (§17) | VRAM Compressed, mipmaps off, as the card had. About 0.63 MB with ASTC 4x4, 0.31 MB with ETC2 |
+| `assets/textures/kitchen_wall_night.png` | 512 x 320 gray, 30 KB | Data, not color. The night lamp's light alone, in the same atlas layout, normalized to 1 at the brightest arc texel and stored as its square root | VRAM Compressed or Lossless, mipmaps off. 0.16 MB or less |
 
-- **Why 1024 x 512 is enough for a wall 2.6 times wider.** The texels are 2.5 mm along the arc and 1.8 mm up the wall. The bake is blurred with sigma 8 mm at the back, growing to 17.9 mm at the ends, so nothing finer than about 20 mm survives. 2.5 mm texels hold that about 3x over.
+- **Why 1024 x 640 is enough.** The texels are 2.5 mm along the arc and 1.8 mm up the wall. On the side returns they are 8 mm across and 1.9 mm down, and on the cabinet below y -0.45 (plain paint) 18 mm per row. The bake is blurred with sigma 8 mm at the back, growing to 17.9 mm at the arc's ends and 20.6 mm at the returns' ends, so nothing finer than about 20 mm survives. 2.5 mm texels hold that about 3x over, 8 mm texels about 2.5x over the returns' 20 mm blur.
+- **The side returns are blurred whole.** Each return is assembled at full height before the blur (the lit tiles over its low, room-lit part, plus 70 mm of the arc past its seam), so the tile line on it stays soft and the seam with the arc matches.
 - **Zoom.** At 2.2x zoom one texel covers about 14 screen pixels on a 3x phone. The content is smooth, so bilinear filtering is fine. If block artifacts show at 2.2x on ETC2, import as Lossless (2 MB) rather than adding pixels.
 - **Blur.** The blur grows with the distance behind the jar: sigma = 8 mm x (0.58 + d - 0.556) / 0.474, where d is the jar-to-wall distance. This is the preview lens's object-space circle of confusion, so the far sides read softer, as a real lens would show them.
 
@@ -795,6 +831,10 @@ All of these pass §2.3.
    - At yaw +70 the wall behind the jar is a deeper sage, and at yaw -70 it is lighter.
    - The wall's foot meets the counter with no gap or bright line at any yaw.
    - At pitch -5 the cabinet front shows as a soft, dark band under the counter edge.
+4. **Jar band sky check (D-078).**
+   - On an iPhone 17 Pro Max layout, open a sheet that leaves the 160 pt band, with the `kitchen_sky` colors magenta.
+   - Capture the six `kitchen_wall_bands_check.png` poses: yaw ±70 at pitch 35 and -5, then hold the drag at (-78, 40) and (+78, -10) with the pinch held past 1x.
+   - Count the magenta pixels from the screen top down to the sheet's top edge. Pass: 0 in every frame. Compare the frames with the sheet. The near side return must not show: the camera is outside it, and back-face culling hides it.
 
 ### 18.5 What to delete
 
@@ -911,7 +951,7 @@ Agreed with tech-architect, 2026-11-27.
 
 **Why the wall, not new geometry.** The curved wall already holds over the whole orbit, so the bay is a second atlas on the same mesh: same UVs, same shader, same night path, 0 new draw calls. A window set close behind the jar would need its own side walls and its own coverage check. And at the home pose the frame is only about 0.3 m wide at the wall, so most of a near set would never show.
 
-**Atlas.** Same layout as `kitchen_wall.png` (§18.2): rows 0 to 447 are the wall, 452 to 511 the area under the counter edge. In the wall's unrolled coordinates (s = meters along the arc from the back center, y = height above the counter top):
+**Atlas.** Same layout as `kitchen_wall.png` (§18.2): rows 0 to 451 are the wall, 456 to 551 the area under the counter edge, 556 to 631 the side returns (D-078). Baked by the wall's own pipeline, `build_places.py -- --window-only`. In the wall's unrolled coordinates (s = meters along the arc from the back center, y = height above the counter top):
 
 | Part | Where |
 |---|---|
@@ -920,10 +960,10 @@ Agreed with tech-architect, 2026-11-27.
 | Cafe curtain | y 0.052 (hem) to the rod at 0.168 to 0.176 (sage `#8E9F86`). Stripes at y 0.066 to 0.075 and 0.080 to 0.084 |
 | Garden and sky | Above the rod: soft foliage `#9AA887` to about y 0.40, pale sky `#DCE5EB` above |
 | Transom | y 0.420 to 0.448 |
-| Bay ends | Painted plaster `#E4DED2` past s = ±1.075 (seen only near yaw ±70) |
-| Under the counter edge | Painted boards `#E3DDD1`, 90 mm wide, in the counter's shade |
+| Bay ends | Painted plaster `#E4DED2` past s = ±1.075 (seen only near yaw ±70), and on the side returns' upper part to s = ±1.574 |
+| Under the counter edge | Painted boards `#E3DDD1`, 90 mm wide, in the counter's shade, also on the side returns' low part. Under y -0.80 the kitchen's toe kick band and floor tone (§18.1), here reading as a baseboard |
 
-The day atlas is radiance, as `kitchen_wall.png`: the curtain and sky are light sources, the frames are lit paint. 1.3% of its texels are at 1.0 (the brightest curtain folds). On screen that stays under the clip line (row WS6).
+The day atlas is radiance, as `kitchen_wall.png`: the curtain and sky are light sources, the frames are lit paint. 1.1% of its texels are at 1.0 (the brightest curtain folds; 1.3% of the Phase 3 atlas, which had no side returns). On screen that stays under the clip line (row WS6).
 
 **Shader.** `backdrop.gdshader` unchanged in its body. While the window is shown:
 - `wall_tex` = `place_window_sill.png`, `night_tex` = `place_window_sill_night.png`.

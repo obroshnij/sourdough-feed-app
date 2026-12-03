@@ -7,6 +7,8 @@ Options (after a bare "--"):
     --preview-samples N  Cycles samples for the preview sheet (default 40)
     --no-preview         skip the preview sheet and the pose measurements
     --preview-only       skip the bakes and the GLB; re-render the sheet from the files on disk
+    --window-only        bake only the window_sill atlas (after a kitchen wall change); keep the box,
+                         its texture and places.glb as they are
     --check-only         only the ray checks (about 30 s, exit 1 on any blocked ray or wall miss)
 
 The jar never moves (tech-architect, 2026-11-27): every place keeps the jar root at the origin and
@@ -15,16 +17,18 @@ same in every place, and the kitchen wall's coverage (§18.1) still holds.
 
   window_sill   The Kitchen_Wall mesh with a second baked atlas in the same UV layout: a curved bay
                 of tall windows, linen cafe curtains on the lower panes, a painted apron under the
-                counter edge. The counter is recolored as a painted sill (shader values in §19).
+                counter edge and on the side returns' low parts (D-078). Baked by the kitchen wall's
+                own pipeline (bkw.bake_wall_set), so the two atlases always share one layout. The
+                counter is recolored as a painted sill (shader values in §19).
   proofing_box  A new mesh, Place_Proofing_Box: an open warm box standing on the counter around the
                 jar, front door folded down, lid propped open behind. One surface, one baked texture.
 
 Writes:
     assets/3d/places.glb                         node Place_Proofing_Box (one mesh, one surface,
                                                  placeholder material M_Proofing_Box)
-    assets/textures/place_window_sill.png        1024 x 512 RGB, the kitchen_wall.png atlas layout:
+    assets/textures/place_window_sill.png        1024 x 640 RGB, the kitchen_wall.png atlas layout:
                                                  day radiance, sRGB curve, no tonemap, pre-blurred
-    assets/textures/place_window_sill_night.png  512 x 256 gray: the night lamp's light alone, as
+    assets/textures/place_window_sill_night.png  512 x 320 gray: the night lamp's light alone, as
                                                  kitchen_wall_night.png (same shader night path)
     assets/textures/place_proofing_box.png       512 x 512 RGB: the box's day radiance, same encoding
     art/previews/places_check.png                small sheet: each place at yaw -70, home, +70, night
@@ -360,7 +364,8 @@ def mat_window_wall(night):
 
 
 def mat_apron():
-    """Painted boards under the sill's front edge (the atlas's cabinet rows)."""
+    """Painted boards under the sill's front edge (the atlas's cabinet rows and the side returns' low
+    parts), down to a baseboard and the floor's tone (bkw.floor_bands, as the kitchen cabinet)."""
     m, t = bj.new_mat("M_Apron_bake")
     s, y = unrolled(t)
     w = t.n("ShaderNodeMath", operation="WRAP")
@@ -370,7 +375,7 @@ def mat_apron():
     groove = t.maprange(t.math("ABSOLUTE", t.math("SUBTRACT", w.outputs[0], 0.045)), 0.0025, 0.0012)
     paint = bj.hexcol(WIN["apron"])
     col = t.mix_col(t.math("MULTIPLY", groove, 0.7), paint, tuple(c * 0.35 for c in paint[:3]) + (1.0,))
-    t.out(t.principled(Base_Color=col, Roughness=0.5).outputs[0])
+    t.out(t.principled(Base_Color=bkw.floor_bands(t, y, col, paint), Roughness=0.5).outputs[0])
     return m
 
 
@@ -565,62 +570,22 @@ def new_scene(name):
     return sc, coll
 
 
+def window_scene(night):
+    """The window bay's bake scene for bkw.bake_wall_set: the wall set with the bay, the apron and the
+    painted sill. Day: the window_sill light preset. Night: the kitchen's under-cabinet lamp alone."""
+    sc, coll = new_scene("BakeWindow")
+    parts = bkw.build_bake_parts(coll, mat_window_wall(night), mat_apron(), mat_apron())
+    bj.build_counter(coll, (mat_sill(),))
+    if night:
+        bkw.add_night_lamp(coll)
+    else:
+        preset_lights(coll, "window_sill")
+    bj.setup_render(64, 100)
+    return parts
+
+
 def bake_window(samples):
-    ww = int(round(bkw.ARC_LEN * bkw.BAKE_PX_PER_M))
-    wh = int(round((bkw.WALL_TOP - bkw.WALL_BOT) * bkw.BAKE_PX_PER_M))
-    cw = int(round(2 * bkw.HALF_W * bkw.BAKE_PX_PER_M))
-    ch = int(round((bkw.CAB_TOP - bkw.CAB_BOT) * bkw.BAKE_PX_PER_M))
-    out = {}
-    for night in (False, True):
-        t0 = time.time()
-        sc, coll = new_scene("BakeWindow")
-        wall = bkw.build_wall_mesh("Bake_Wall", coll, (mat_window_wall(night),), "bake_wall")
-        cab = bkw.build_wall_mesh("Bake_Cabinet", coll, (mat_apron(),), "bake_cab")
-        bj.build_counter(coll, (mat_sill(),))
-        if night:
-            sc.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
-            lt = bpy.data.lights.new("NightLamp", "AREA")
-            lt.shape = "RECTANGLE"
-            lt.size, lt.size_y = bkw.NIGHT_LAMP_SIZE
-            lt.energy = 2.0
-            lt.color = bj.hexcol(bkw.NIGHT_COLOR)[:3]
-            lamp = bpy.data.objects.new("NightLamp", lt)
-            lamp.location = g2b(*bkw.NIGHT_LAMP)
-            coll.objects.link(lamp)
-            cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
-            coll.objects.link(cam)
-            sc.camera = cam
-        else:
-            preset_lights(coll, "window_sill")
-        bj.setup_render(64, 100)
-        wl = bkw.bake(wall, ww, wh, samples)
-        for ob in sc.objects:
-            if ob.type == "LIGHT":
-                ob.hide_render = True
-        cl = bkw.bake(cab, cw, ch, samples)
-        wl, s0, s1 = bkw.blur_wall(wl, ww)
-        cl = bks.gaussian_blur(cl, bkw.CAB_SIGMA_M * bkw.BAKE_PX_PER_M)
-        out[night] = (bkw.resample(wl, bkw.WALL_ROWS, bkw.ATLAS_W), bkw.resample(cl, bkw.CAB_ROWS, bkw.ATLAS_W))
-        print("BAKED window %s wall %dx%d, apron %dx%d, %d samples, blur %.1f..%.1f mm (%.1f s)"
-              % ("night" if night else "day", ww, wh, cw, ch, samples, s0 * 1000, s1 * 1000, time.time() - t0))
-    rgb = np.zeros((bkw.ATLAS_H, bkw.ATLAS_W, 3))
-    lum = np.zeros((bkw.ATLAS_H, bkw.ATLAS_W))
-    W, C0 = bkw.WALL_ROWS, bkw.CAB_ROW0
-    luma = lambda a: a @ np.array([0.2126, 0.7152, 0.0722])
-    w, c = out[False]
-    rgb[:W], rgb[C0:] = w, c
-    rgb[W:W + 2], rgb[W + 2:C0] = rgb[W - 1], rgb[C0]
-    w, c = out[True]
-    ref = float(luma(w).max())
-    lum[:W], lum[C0:] = luma(w) / ref, luma(c) / ref
-    lum[W:W + 2], lum[W + 2:C0] = lum[W - 1], lum[C0]
-    clipped = float(np.mean(rgb.max(axis=2) > 1.0))
-    bks.write_rgb(WIN_PNG, bks.srgb_encode(rgb))
-    night = np.sqrt(np.clip(lum, 0, 1)).reshape(bkw.ATLAS_H // 2, 2, bkw.ATLAS_W // 2, 2).mean(axis=(1, 3))
-    bks.write_gray(WIN_NIGHT_PNG, night)
-    print("WROTE %s %d bytes: day linear max %.3f, clipped %.3f%%; %s %d bytes"
-          % (os.path.relpath(WIN_PNG, REPO), os.path.getsize(WIN_PNG), rgb.max(), 100 * clipped,
-             os.path.relpath(WIN_NIGHT_PNG, REPO), os.path.getsize(WIN_NIGHT_PNG)))
+    bkw.write_atlas(bkw.bake_wall_set(window_scene, samples, "window"), WIN_PNG, WIN_NIGHT_PNG, "window_sill")
 
 
 def jar_objects(coll, state="at_peak"):
@@ -872,8 +837,9 @@ def main():
         sys.exit(1 if (bad or wall_miss) else 0)
     if "--preview-only" not in argv:
         bake_window(samples)
-        box = bake_box(samples)
-        export_glb(box)
+        if "--window-only" not in argv:
+            box = bake_box(samples)
+            export_glb(box)
     if "--no-preview" not in argv:
         previews(psamples)
     print("DONE in %.1fs" % (time.time() - t0))
