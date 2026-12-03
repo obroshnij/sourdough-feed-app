@@ -31,6 +31,12 @@ const RESIZE_S: float = 0.22
 ## ux §3: the overflow cue is a 24 pt fade to the surface color at the bottom of the scroll area.
 const FADE_H: float = 24.0
 const GRABBER := Vector2(36, 5)
+## An open sheet follows its content's height at most this many times in one frame. More means a layout
+## feedback loop (the content's height moves the sheet, and the sheet's move changes the content again).
+## Every step of such a loop is a deferred layout call, so it never leaves the frame: the game hangs and the
+## engine's message queue overflows (the QA-P5-2 crash). Past the limit the sheet stops following its content
+## for the rest of the frame and reports one error, so a test fails at once instead of flooding the log.
+const MAX_REMEASURES_PER_FRAME: int = 16
 
 @export var sheet_id: StringName = &""
 @export var title_key: StringName = &""
@@ -80,6 +86,9 @@ var _fade: TextureRect = null
 var _shown_h: float = -1.0
 var _resize_tween: Tween = null
 var _last_h: float = -1.0
+## The frame of the last height change from _on_content_resized, and how many it made in that frame.
+var _remeasure_frame: int = -1
+var _remeasures: int = 0
 
 
 func _ready() -> void:
@@ -168,7 +177,7 @@ func inner_width() -> float:
 	return maxf(size.x - _insets.left - _insets.right - pad, 0.0)
 
 
-## The scroll area's width: inner_width() less the scrollbar.
+## The content's width: inner_width() less the scrollbar's width, kept free whether or not it scrolls.
 func content_width() -> float:
 	var bar: float = scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
 	return maxf(inner_width() - bar, 0.0)
@@ -303,6 +312,11 @@ func _build() -> void:
 	scroll.name = "Scroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# The scrollbar shows only while the content scrolls, but its width is always kept free, so the content is
+	# always content_width() wide. With AUTO the content got the bar's 6 pt back whenever it fit, so its
+	# width hung on its own height: a place card at 150% on the SE wrapped to 169 pt with the bar and 140 without,
+	# the fit sheet followed, and a 1 pt rounding miss mid-slide flipped the bar every step (QA-P5-2's crash).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	body.add_child(scroll)
 	content = VBoxContainer.new()
 	content.name = "Content"
@@ -366,6 +380,16 @@ func _on_content_resized() -> void:
 	var target: float = sheet_height()
 	if absf(target - _last_h) < 0.5:
 		_refresh_fade()
+		return
+	var frame: int = Engine.get_process_frames()
+	if frame != _remeasure_frame:
+		_remeasure_frame = frame
+		_remeasures = 0
+	_remeasures += 1
+	if _remeasures > MAX_REMEASURES_PER_FRAME:
+		if _remeasures == MAX_REMEASURES_PER_FRAME + 1:
+			push_error("Sheet %s: its height changed %d times in one frame (now %.0f to %.0f pt), a layout feedback loop; it stops following its content for this frame" % [
+				sheet_id, MAX_REMEASURES_PER_FRAME, _last_h, target])
 		return
 	var from: float = _last_h if _shown_h < 0.0 else _shown_h
 	_last_h = target

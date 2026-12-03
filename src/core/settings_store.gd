@@ -29,10 +29,6 @@ var haptics: bool = true
 ## "Keep messages on screen" (ux-design §12, §16): toasts and cards stay until dismissed instead of
 ## auto-hiding. Off by default.
 var keep_messages: bool = false
-## Phase 4 (D-056, ux-design §14 "Sound"). false mutes every sound. Haptics are separate (`haptics`).
-var sound: bool = true
-## Phase 4. 0..1, the master volume T2's audio player applies on top of the mix.
-var master_volume: float = 1.0
 ## Phase 4 (D-025, D-057). The one opt-in "warning signs" notification: the player's intent. Off until the
 ## player turns it on. It only schedules while the OS permission is granted too (Session, Phase 5).
 var notifications: bool = false
@@ -58,6 +54,8 @@ func load_settings() -> void:
 
 
 ## Every field from `cfg`; a missing or bad key gives its default (an empty ConfigFile gives all defaults).
+## Keys this version doesn't know are ignored, with no error: an older file's sound and volume keys (removed
+## by D-081, the phone's own controls do both) load quietly and drop out on the next save.
 func _read(cfg: ConfigFile) -> void:
 	var ts: Variant = cfg.get_value(SECTION, "text_scale", 1.0)
 	text_scale = 1.0
@@ -68,7 +66,6 @@ func _read(cfg: ConfigFile) -> void:
 	show_time_lapse = _bool(cfg, "show_time_lapse", true)
 	haptics = _bool(cfg, "haptics", true)
 	keep_messages = _bool(cfg, "keep_messages", false)
-	sound = _bool(cfg, "sound", true)
 	notifications = _bool(cfg, "notifications", false)
 	notifications_asked = _bool(cfg, "notifications_asked", false)
 	var offer: Variant = cfg.get_value(SECTION, "alert_offer", String(ALERT_OFFER_NONE))
@@ -76,11 +73,6 @@ func _read(cfg: ConfigFile) -> void:
 	if (typeof(offer) == TYPE_STRING or typeof(offer) == TYPE_STRING_NAME) \
 			and ALERT_OFFER_STATES.has(StringName(str(offer))):
 		alert_offer = StringName(str(offer))
-	var vol: Variant = cfg.get_value(SECTION, "master_volume", 1.0)
-	master_volume = 1.0
-	if typeof(vol) == TYPE_FLOAT or typeof(vol) == TYPE_INT:
-		var x: float = vol
-		master_volume = clampf(x, 0.0, 1.0) if not is_nan(x) else 1.0
 
 
 func save_settings() -> Error:
@@ -91,8 +83,6 @@ func save_settings() -> Error:
 	cfg.set_value(SECTION, "show_time_lapse", show_time_lapse)
 	cfg.set_value(SECTION, "haptics", haptics)
 	cfg.set_value(SECTION, "keep_messages", keep_messages)
-	cfg.set_value(SECTION, "sound", sound)
-	cfg.set_value(SECTION, "master_volume", clampf(master_volume, 0.0, 1.0))
 	cfg.set_value(SECTION, "notifications", notifications)
 	cfg.set_value(SECTION, "notifications_asked", notifications_asked)
 	cfg.set_value(SECTION, "alert_offer", String(alert_offer))

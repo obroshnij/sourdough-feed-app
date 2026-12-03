@@ -129,10 +129,6 @@ func _ready() -> void:
 	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
-	settings_sheet.volume_changed.connect(func(v: float, done: bool) -> void:
-		settings.master_volume = v
-		if done:
-			_save_settings())
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
 	# AC-35.4: the feed preview's forecast is computed on touch-down, not in the sheet's opening frame.
 	hud.bar_button(&"feed").button_down.connect(feed_sheet.prewarm)
@@ -1017,8 +1013,6 @@ func _on_setting_toggled(setting: StringName, on: bool) -> void:
 		&"keep_messages":
 			settings.keep_messages = on
 			Toast.keep_messages = on
-		&"sound":
-			settings.sound = on
 		&"show_time_lapse":
 			settings.show_time_lapse = on
 	_save_settings()

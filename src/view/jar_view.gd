@@ -64,6 +64,7 @@ func bind(model: Node3D) -> PackedStringArray:
 		var node: MeshInstance3D = model.find_child(String(JarGeometry.COVER_NODES[cover]), true, false) as MeshInstance3D
 		if node != null:
 			covers[cover] = node
+			_cover_rest_box[cover] = _jar_space(node) * node.get_aabb()
 	var floor_node: Node3D = model.find_child(String(JarGeometry.NODE_FLOOR), true, false) as Node3D
 	if floor_node != null:
 		floor_y = floor_node.position.y
@@ -240,18 +241,21 @@ func apply_visuals(p: VisualParams, band_level_m: float = -1.0) -> void:
 		counter_mat.set_shader_parameter(&"lid_on", 1.0 if p.cover == &"loose_lid" or p.cover == &"tight_lid" else 0.0)
 
 
+const LID_LIFT_M: float = 0.008
+
+
 ## Lid lift for feeds and the smell moment: 0 on, 1 lifted 8 mm and turned 10 degrees (§8).
 func set_lid_lift(k: float) -> void:
 	for cover: StringName in [&"loose_lid", &"tight_lid"]:
 		if covers.has(cover):
-			covers[cover].position.y = lid_rest_y + 0.008 * k
+			covers[cover].position.y = lid_rest_y + LID_LIFT_M * k
 			covers[cover].rotation.y = deg_to_rad(10.0) * k
 	lid_moved.emit(k)
 
 
-## The consistency spoon needs the mouth open: 0 on the jar, 1 slid LID_ASIDE_M to the side, out of the
-## 50 degree close-up (InspectSpoon lifts it with set_lid_lift first). Moves every cover; only the
-## visible one shows.
+## The spoon and the views into the jar need the mouth open: 0 on the jar, 1 slid LID_ASIDE_M to the
+## side, out of the close-up (World lifts it with set_lid_lift first, D-079). Moves every cover; only
+## the visible one shows.
 const LID_ASIDE_M: float = 0.12
 var _cover_rest_x: Dictionary[StringName, float] = {}
 
@@ -269,6 +273,26 @@ func lid_aside() -> float:
 		if _cover_rest_x.has(cover):
 			return (covers[cover].position.x - _cover_rest_x[cover]) / LID_ASIDE_M
 	return 0.0
+
+
+## Each cover's box at rest in jar space, read at bind time, before anything moves a lid (D-079).
+var _cover_rest_box: Dictionary[StringName, AABB] = {}
+
+
+## The visible cover's box at rest, in jar space. Empty when no cover node matches.
+func lid_rest_box() -> AABB:
+	return _cover_rest_box.get(visuals.cover, AABB()) as AABB
+
+
+## A model node's transform in jar space, from the transforms between them (no scene tree needed).
+func _jar_space(n: Node3D) -> Transform3D:
+	var t: Transform3D = Transform3D.IDENTITY
+	var at: Node = n
+	while at != null and at != self:
+		if at is Node3D:
+			t = (at as Node3D).transform * t
+		at = at.get_parent()
+	return t
 
 
 ## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops.

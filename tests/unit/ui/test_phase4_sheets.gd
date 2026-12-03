@@ -170,28 +170,20 @@ func test_faint_smell_inspect_button_opens_the_surface() -> void:
 	check(ui.inspect_sheet.is_open() and ui.inspect_sheet.current_kind == &"surface", "straight to the surface result")
 
 
-## ux §14.3: the Phase 4 rows save through the Session; Volume dims while Sound is off.
-func test_settings_sound_volume_time_lapse() -> void:
+## ux §14.3: the Phase 4 rows save through the Session. D-081: no Sound or Volume row, the phone controls both.
+func test_settings_time_lapse_and_no_sound_rows() -> void:
 	await _boot_unlocked()
 	var sheet: SettingsSheet = await _open(&"settings") as SettingsSheet
 	var store: SettingsStore = session.get_settings()
-	check(sheet.sound_row.button_pressed and sheet.time_lapse_row.button_pressed, "Sound and Time-lapse default on")
-	check_close(sheet.volume_slider.value, 1.0, 0.0, 0.001, "Volume defaults to 100%")
-	sheet.sound_row.button_pressed = false
-	sheet.sound_row.pressed.emit()
-	await H.settle(tree, 2)
-	check(not store.sound, "Sound off is saved")
-	check(not sheet.volume_slider.editable, "Volume is disabled while Sound is off")
-	check(heard(&"feedback").has(&"toggle_off"), "the toggle sends toggle_off")
+	check(sheet.time_lapse_row.button_pressed, "Time-lapse defaults on")
+	check(not ("sound_row" in sheet) and not ("volume_slider" in sheet), "the sheet has no Sound or Volume row (D-081)")
+	check(sheet.find_children("*", "HSlider", true, false).is_empty(), "and no slider")
 	sheet.time_lapse_row.button_pressed = false
+	sheet.time_lapse_row.pressed.emit()
 	await H.settle(tree, 2)
 	check(not store.show_time_lapse, "Time-lapse on return off is saved")
-	sheet.volume_slider.value = 0.5
-	sheet.volume_slider.drag_ended.emit(true)
-	await H.settle(tree, 2)
-	check_close(store.master_volume, 0.5, 0.0, 0.001, "the volume is saved on release")
-	check(heard(&"feedback").has(&"preview"), "the release previews the level")
-	check(heard(&"feedback").has(&"tick"), "each step ticks")
+	check(heard(&"feedback").has(&"toggle_off"), "the toggle sends toggle_off")
+	check(not heard(&"feedback").has(&"preview"), "nothing sends the old volume preview")
 
 
 ## ux §14.1 and §14.2: the starter card, Rename replacing the journal's content, OD-22's merged rows.

@@ -3,7 +3,8 @@ extends Node
 ## Sound playback (audio-direction.md §3, §5, §6). Buses Room, Sfx and Ui under Master, all at 0 dB:
 ## the mix is baked into the files. Pools: Room 2 (day and night loops, crossfaded by the night
 ## factor), Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers, no 3D.
-## Sound off mutes Master, master_volume sets its level. Haptics are Session's, never here.
+## Nothing here touches Master: it stays unmuted at 0 dB, so the mix plays as mixed. The phone's volume buttons
+## set the level and iOS's Ambient session follows the silent switch (D-081). Haptics are Session's, never here.
 ## The pools keep their own books on an internal clock (each voice's start, end and fade), never on
 ## AudioStreamPlayer.playing, so the voice limits hold the same way in a headless run, where play() is
 ## skipped (OD-44), and tests can step the clock with tick().
@@ -25,7 +26,7 @@ const SILENT_DB: float = -60.0
 ## Bus.feedback moment to file (audio-direction.md §3). &"poke" has no sound.
 const FEEDBACK: Dictionary[StringName, String] = {
 	&"tap": "ui_tap", &"mix": "ui_tap", &"tick": "ui_tick", &"toggle_on": "ui_toggle_on",
-	&"toggle_off": "ui_toggle_off", &"preview": "glass_tink", &"name": "event_chime_soft",
+	&"toggle_off": "ui_toggle_off", &"name": "event_chime_soft",
 	&"status": "status_tick", &"discard": "mold_discard",
 }
 ## Bus.feed_moment step to file. settle is the band snap.
@@ -91,11 +92,6 @@ static func bus_for(file: String) -> StringName:
 static func room_gains(n: float) -> Vector2:
 	var k: float = clampf(n, 0.0, 1.0)
 	return Vector2(cos(k * PI * 0.5), sin(k * PI * 0.5))
-
-
-## Master volume in dB for a 0..1 setting. 0 mutes.
-static func master_db(v: float) -> float:
-	return -80.0 if v <= 0.0001 else linear_to_db(clampf(v, 0.0, 1.0))
 
 
 ## Event tier to chime. mold_found has its own dark swell.
@@ -314,12 +310,6 @@ func room_fade(on: bool, seconds: float) -> void:
 	if on and not _room_day.playing and _can_sound():
 		_room_day.play()
 		_room_night.play()
-
-
-func apply_settings(sound: bool, volume: float) -> void:
-	var m: int = AudioServer.get_bus_index(&"Master")
-	AudioServer.set_bus_mute(m, not sound or volume <= 0.0001)
-	AudioServer.set_bus_volume_db(m, master_db(volume))
 
 
 func _notification(what: int) -> void:

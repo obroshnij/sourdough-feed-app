@@ -2,29 +2,25 @@ class_name SettingsSheet
 extends Sheet
 ## Settings (ux-design §14.3, Phase 5 order §21.1): a full sheet with one Done, 6 groups split by dividers
 ## with no titles:
-## 1 Text size | 2 Warning alert (§21.5; hidden with its divider when there's no plugin) | 3 to 5 Sound,
-## Volume, Vibration | 6 to 8 Reduce motion, Keep messages on screen, Time-lapse on return | 9 Privacy,
-## 10 Credits and licenses (LinkRows) | 11 Erase all data (LinkRow, last, hidden while is_first_run()).
+## 1 Text size | 2 Warning alert (§21.5; hidden with its divider when there's no plugin) | 3 Vibration |
+## 4 to 6 Reduce motion, Keep messages on screen, Time-lapse on return | 7 Privacy, 8 Credits and licenses
+## (LinkRows) | 9 Erase all data (LinkRow, last, hidden while is_first_run()).
+## There is no Sound or Volume row (D-081): the phone's volume buttons and silent switch control the sound.
 ## Sub-pages replace the content, never a sheet over a sheet: Privacy (§21.3), Credits, a license page,
 ## Godot's parts and one part (§21.4), and the two erase steps (§21.2). A sub-page's header is ‹ plus its title;
 ## a swipe down on the header goes back one level. Read-only pages pin Back; the erase pages pin their two
 ## buttons. Back restores the page's scroll. Done exists only on the root.
-## Volume is 0 to 100% in 10% steps: each step ticks, the release previews the level (Bus.feedback
-## &"preview"); it is dimmed while Sound is off. Text size and reduce motion are in-app settings because
-## Godot 4.7.2 can't read the phone's values. "Change text size" is 2 taps: the gear, then a size chip.
+## Text size and reduce motion are in-app settings because Godot 4.7.2 can't read the phone's values.
+## "Change text size" is 2 taps: the gear, then a size chip.
 
 signal text_scale_chosen(text_scale: float)
 signal reduce_motion_toggled(on: bool)
-## &"haptics", &"keep_messages", &"sound" or &"show_time_lapse".
+## &"haptics", &"keep_messages" or &"show_time_lapse".
 signal toggle_changed(setting: StringName, on: bool)
-## The volume slider moved (0..1); `done` on release.
-signal volume_changed(value: float, done: bool)
 ## Step 2's "Erase everything" (§21.2). UiRoot covers the screen, then calls Session.erase_all_data().
 signal erase_confirmed()
 
 const SIZE_KEYS: Array[StringName] = [&"SETTINGS_TEXT_STANDARD", &"SETTINGS_TEXT_LARGE", &"SETTINGS_TEXT_LARGEST"]
-## ux §17: the slider thumb is 28 pt.
-const THUMB: int = 28
 
 const PAGE_ROOT: StringName = &"root"
 const PAGE_PRIVACY: StringName = &"privacy"
@@ -60,10 +56,7 @@ var size_chips: Array[Chip] = []
 var reduce_motion_row: ToggleRow = null
 var haptics_row: ToggleRow = null
 var keep_messages_row: ToggleRow = null
-var sound_row: ToggleRow = null
 var time_lapse_row: ToggleRow = null
-var volume_label: Label = null
-var volume_slider: HSlider = null
 var alert_row: AlertRow = null
 var privacy_row: LinkRow = null
 var credits_row: LinkRow = null
@@ -142,34 +135,10 @@ func _build_root(box: VBoxContainer) -> void:
 	alert_row.toggled_by_player.connect(_on_alert_toggled)
 	alert_row.open_settings_pressed.connect(func() -> void: SessionSeam.open_settings(session))
 	alert_row.show_state(SessionSeam.UNAVAILABLE, false, false)
-	# 3 to 5. Sound, Volume, Vibration.
-	sound_row = _toggle(box, &"SETTINGS_SOUND", &"sound")
-	volume_label = Label.new()
-	volume_label.name = "VolumeLabel"
-	volume_label.theme_type_variation = &"SectionLabel"
-	volume_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	box.add_child(volume_label)
-	volume_slider = HSlider.new()
-	volume_slider.name = "Volume"
-	volume_slider.min_value = 0.0
-	volume_slider.max_value = 1.0
-	volume_slider.step = 0.1
-	volume_slider.value = 1.0
-	volume_slider.custom_minimum_size = Vector2(0, 48)
-	volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_slider()
-	volume_slider.value_changed.connect(func(v: float) -> void:
-		if not _syncing:
-			UiFeedback.send(self, &"tick")
-			volume_changed.emit(v, false))
-	volume_slider.drag_ended.connect(func(changed: bool) -> void:
-		if changed and not _syncing:
-			volume_changed.emit(volume_slider.value, true)
-			UiFeedback.send(self, &"preview"))
-	box.add_child(volume_slider)
+	# 3. Vibration.
 	haptics_row = _toggle(box, &"SETTINGS_HAPTICS", &"haptics")
 	box.add_child(_divider("Divider3"))
-	# 6 to 8. Reduce motion, Keep messages on screen, Time-lapse on return.
+	# 4 to 6. Reduce motion, Keep messages on screen, Time-lapse on return.
 	reduce_motion_row = ToggleRow.new(&"SETTINGS_REDUCE_MOTION")
 	reduce_motion_row.name = "ReduceMotion"
 	reduce_motion_row.toggled.connect(func(on: bool) -> void:
@@ -178,9 +147,8 @@ func _build_root(box: VBoxContainer) -> void:
 	box.add_child(reduce_motion_row)
 	keep_messages_row = _toggle(box, &"SETTINGS_KEEP_MESSAGES", &"keep_messages")
 	time_lapse_row = _toggle(box, &"SETTINGS_TIME_LAPSE", &"show_time_lapse")
-	sound_row.toggled.connect(func(on: bool) -> void: _set_volume_enabled(on))
 	box.add_child(_divider("Divider4"))
-	# 9 and 10. Privacy, Credits and licenses.
+	# 7 and 8. Privacy, Credits and licenses.
 	privacy_row = LinkRow.new(&"SETTINGS_PRIVACY")
 	privacy_row.name = "Privacy"
 	privacy_row.pressed.connect(open_privacy)
@@ -189,7 +157,7 @@ func _build_root(box: VBoxContainer) -> void:
 	credits_row.name = "Credits"
 	credits_row.pressed.connect(open_credits)
 	box.add_child(credits_row)
-	# 11. Erase all data, last, under its own divider.
+	# 9. Erase all data, last, under its own divider.
 	erase_divider = _divider("EraseDivider")
 	box.add_child(erase_divider)
 	erase_row = LinkRow.new(&"SETTINGS_ERASE")
@@ -238,51 +206,6 @@ func _build_erase_footer() -> void:
 	erase_box.add_child(erase_no)
 
 
-## ux §14.3: track 6, fill accent, disabled in the disabled color while Sound is off.
-func _style_slider() -> void:
-	var track := StyleBoxFlat.new()
-	track.bg_color = UiPalette.SURFACE_ALT
-	track.border_color = UiPalette.OUTLINE
-	track.set_border_width_all(1)
-	track.set_corner_radius_all(3)
-	track.content_margin_top = 3
-	track.content_margin_bottom = 3
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = UiPalette.ACCENT
-	fill.set_corner_radius_all(3)
-	fill.content_margin_top = 3
-	fill.content_margin_bottom = 3
-	volume_slider.add_theme_stylebox_override(&"slider", track)
-	volume_slider.add_theme_stylebox_override(&"grabber_area", fill)
-	volume_slider.add_theme_stylebox_override(&"grabber_area_highlight", fill)
-	# ux §14.3 and §17: a 28 pt thumb (the row's 48 pt height is the hit area), accent, a disabled twin.
-	volume_slider.add_theme_icon_override(&"grabber", thumb_texture(UiPalette.ACCENT))
-	volume_slider.add_theme_icon_override(&"grabber_highlight", thumb_texture(UiPalette.pressed(UiPalette.ACCENT)))
-	volume_slider.add_theme_icon_override(&"grabber_disabled", thumb_texture(UiPalette.DISABLED))
-
-
-## A THUMB x THUMB filled circle with a soft edge.
-static func thumb_texture(c: Color) -> Texture2D:
-	var grad := Gradient.new()
-	grad.set_color(0, c)
-	grad.set_color(1, Color(c, 0.0))
-	grad.add_point(0.92, c)
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = THUMB
-	tex.height = THUMB
-	return tex
-
-
-func _set_volume_enabled(on: bool) -> void:
-	volume_slider.editable = on
-	volume_slider.modulate.a = 1.0 if on else 0.5
-	volume_label.modulate.a = 1.0 if on else 0.5
-
-
 func _toggle(box: VBoxContainer, key: StringName, setting: StringName) -> ToggleRow:
 	var row := ToggleRow.new(key)
 	row.name = String(setting).capitalize().replace(" ", "")
@@ -293,16 +216,13 @@ func _toggle(box: VBoxContainer, key: StringName, setting: StringName) -> Toggle
 	return row
 
 
-## Shows the stored haptics and keep-messages values without emitting.
+## Shows the stored haptics, keep-messages and time-lapse values without emitting.
 func sync_toggles(store: SettingsStore) -> void:
 	_syncing = true
 	haptics_row.set_pressed_no_signal(store.haptics)
 	keep_messages_row.set_pressed_no_signal(store.keep_messages)
-	sound_row.set_pressed_no_signal(store.sound)
 	time_lapse_row.set_pressed_no_signal(store.show_time_lapse)
-	volume_slider.value = store.master_volume
-	_set_volume_enabled(store.sound)
-	for row: ToggleRow in [haptics_row, keep_messages_row, sound_row, time_lapse_row]:
+	for row: ToggleRow in [haptics_row, keep_messages_row, time_lapse_row]:
 		row.queue_redraw()
 	_syncing = false
 
@@ -328,9 +248,6 @@ func _refresh_text() -> void:
 	super._refresh_text()
 	if size_label != null:
 		size_label.text = tr(&"SETTINGS_TEXT_SIZE")
-	if volume_label != null:
-		volume_label.text = tr(&"SETTINGS_VOLUME")
-		volume_slider.accessibility_name = tr(&"SETTINGS_VOLUME")
 	if not _stack.is_empty() and page != PAGE_ROOT and title_label != null:
 		title_label.text = _title_of(_stack.back())
 
