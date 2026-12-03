@@ -10,8 +10,9 @@ extends Node3D
 ## - Free orbit: yaw +-70 deg from the front (8 deg band), pitch -5 to +35 deg (5 deg band). Focus presets
 ##   (inspection) may go past these.
 ## - Frame shift: an off-axis frustum centers the jar in the region the UI leaves free, and the home
-##   distance fits the whole jar in it. That region is the only framing input: with a sheet open, UiRoot
-##   sends the band between safe top + 8 and the sheet's top edge (ux-design §3, D-062).
+##   distance fits the whole jar in it (past FIT_DIST_MAX, a wider frustum does). That region is the
+##   only framing input: with a sheet open, UiRoot sends the band between safe top + 8 and the sheet's
+##   top edge (ux-design §3, D-062).
 ## Pose angles are in degrees.
 
 signal tapped(screen_pos: Vector2)
@@ -53,6 +54,11 @@ const SURFACE_PITCH: float = 76.0
 const JAR_CENTER: Vector3 = Vector3(0.0, 0.1018, 0.0)
 const JAR_EXTENT_M: float = 0.22
 const FRAME_MARGIN: float = 0.06
+## The home distance stays in this range. A band too short for the jar at FIT_DIST_MAX (a 160 pt band,
+## ux-design §3, needs about 2.5 m on a 956 pt screen) widens the frustum instead, so the camera never
+## goes farther back than it already could.
+const FIT_DIST_MIN: float = 0.35
+const FIT_DIST_MAX: float = 1.5
 ## D-049: the camera never goes lower than this above the counter top.
 const COUNTER_CLEARANCE_M: float = 0.02
 ## Bubbles inspection (art-direction.md §18.7, revised): fixed angle and distance for every state.
@@ -90,6 +96,9 @@ var home_target: Vector3 = HOME_TARGET
 ## The home distance the frame uses right now. It eases to home_dist together with the frame shift,
 ## so a sheet opening is one smooth reframe rather than a jump in size followed by a slide.
 var frame_dist: float = HOME_DISTANCE
+## Frustum size multiplier, 1.0 unless the region is too short for the jar at FIT_DIST_MAX. It eases
+## with the shift and the distance.
+var frame_scale: float = 1.0
 var yaw_velocity: float = 0.0
 var pitch_velocity: float = 0.0
 var input_enabled: bool = true
@@ -123,6 +132,8 @@ var _region_shift: float = 0.0
 var _has_region: bool = false
 var _shift_from: float = 0.0
 var _dist_from: float = HOME_DISTANCE
+var _region_scale: float = 1.0
+var _scale_from: float = 1.0
 var _shift_t: float = 1.0
 var _zoom_at_limit: bool = false
 
@@ -290,16 +301,19 @@ func set_jar_region(region: Rect2, screen_h_pt: float) -> void:
 		return
 	var center: float = (region.position.y + region.size.y * 0.5) / screen_h_pt
 	_region_shift = 0.5 - center
-	# Fit the jar's projected height into the region, with FRAME_MARGIN of it top and bottom.
-	var frac: float = clampf(region.size.y / screen_h_pt, 0.2, 1.0)
+	# Fit the jar's projected height into the region, with FRAME_MARGIN of it top and bottom. Past
+	# FIT_DIST_MAX the frustum widens by the rest, which frames the jar the same way.
+	var frac: float = clampf(region.size.y / screen_h_pt, 0.05, 1.0)
 	var fit: float = JAR_EXTENT_M / (2.0 * tan(deg_to_rad(fov_deg) * 0.5) * frac * (1.0 - 2.0 * FRAME_MARGIN))
-	home_dist = clampf(fit, 0.35, 1.5)
+	home_dist = clampf(fit, FIT_DIST_MIN, FIT_DIST_MAX)
+	_region_scale = maxf(fit / FIT_DIST_MAX, 1.0)
 	home_target = JAR_CENTER
 	if focus_target == &"" and not gestures.active():
 		target = home_target
 	# The first region frames the jar at once (under the launch cover). Later ones ease.
 	_shift_from = frame_shift
 	_dist_from = frame_dist
+	_scale_from = frame_scale
 	_shift_t = 0.0
 	if reduce_motion or not _has_region:
 		_finish_reframe()
@@ -316,6 +330,7 @@ func _finish_reframe() -> void:
 	_shift_t = 1.0
 	frame_shift = _region_shift
 	frame_dist = home_dist
+	frame_scale = _region_scale
 
 
 func stop_inertia() -> void:
@@ -465,6 +480,7 @@ func _process(delta: float) -> void:
 			var k: float = 1.0 - pow(1.0 - _shift_t, 3.0)
 			frame_shift = lerpf(_shift_from, _region_shift, k)
 			frame_dist = lerpf(_dist_from, home_dist, k)
+			frame_scale = lerpf(_scale_from, _region_scale, k)
 	apply_pose()
 
 
@@ -575,7 +591,7 @@ func apply_pose() -> void:
 	pos.y = maxf(pos.y, COUNTER_CLEARANCE_M)
 	var up: Vector3 = Vector3.UP if absf(pitch) < 89.0 else Vector3.FORWARD
 	camera.look_at_from_position(pos, target, up)
-	camera.size = 2.0 * NEAR * tan(deg_to_rad(fov_deg) * 0.5)
+	camera.size = 2.0 * NEAR * tan(deg_to_rad(fov_deg) * 0.5) * frame_scale
 	camera.frustum_offset = Vector2(0.0, -frame_shift * camera.size)
 
 

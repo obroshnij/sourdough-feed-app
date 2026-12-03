@@ -9,7 +9,9 @@ extends SliceUiCase
 const OC := preload("res://tests/unit/view/test_orbit_camera.gd")
 const DT: float = 1.0 / 60.0
 const SHEETS: Array[StringName] = [&"feed", &"environment", &"inspect"]
-const TEXTS: Array[float] = [1.0, 1.5]
+## The matrix's three text sizes. The 160 pt minimum band itself is covered in test_orbit_camera.gd,
+## because the bands here depend on how the sheets lay out headless.
+const TEXTS: Array[float] = [1.0, 1.25, 1.5]
 
 var world: WorldView = null
 

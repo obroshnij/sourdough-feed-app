@@ -200,6 +200,47 @@ func test_qa_p5_2_the_band_alone_frames_the_whole_jar() -> void:
 			check_close(rig.frame_shift, 0.5 - main.get_center().y / h, 0.0, 1e-6, "%s: back to the main region on close" % tag)
 
 
+## QA-P5-2 at 125% text: the place sheet grows until the band is ux-design §3's 160 pt minimum, which the
+## matrix caught with the jar at [38.9..238.4] in the 17e's [55..215] band. The home distance stopped at
+## FIT_DIST_MAX. Now the frustum widens past it, so the whole jar fits any band down to 160 pt with the
+## same margins, the camera goes no farther back, and the main region gets the plain frustum back.
+func test_qa_p5_2_a_160_pt_band_still_holds_the_whole_jar() -> void:
+	# [screen h, main region, bands]: 160 pt under each safe top + 8, and the matrix's 125% place bands.
+	var cases: Dictionary[String, Array] = {
+		"se": [667.0, Rect2(0, 176, 375, 411), [Rect2(0, 28, 375, 160)]],
+		"17e": [844.0, Rect2(0, 203, 390, 527), [Rect2(0, 55, 390, 160)]],
+		"17pro": [874.0, Rect2(0, 218, 402, 542), [Rect2(0, 70, 402, 160)]],
+		"pro_max": [956.0, Rect2(0, 218, 440, 624), [Rect2(0, 70, 440, 160), Rect2(0, 70, 440, 224)]],
+	}
+	var lid: Array[Vector3] = []
+	for i: int in 24:
+		var a: float = TAU * float(i) / 24.0
+		lid.append(Vector3(sin(a) * JarGeometry.OUTER_RADIUS_M, 2.0 * OrbitCamera.JAR_CENTER.y, cos(a) * JarGeometry.OUTER_RADIUS_M))
+	for label: String in cases:
+		var h: float = cases[label][0]
+		var main: Rect2 = cases[label][1]
+		for band: Rect2 in cases[label][2]:
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			check_close(rig.frame_scale, 1.0, 0.0, 1e-9, "%s: the main region needs no wider frustum" % label)
+			rig.set_jar_region(band, h)
+			_step(0.5)
+			var tag: String = "%s band [%.0f..%.0f]" % [label, band.position.y, band.end.y]
+			check(rig.distance() <= OrbitCamera.FIT_DIST_MAX + 1e-6,
+				"%s: the camera stays within %.2f m (%.3f)" % [tag, OrbitCamera.FIT_DIST_MAX, rig.distance()])
+			check(rig.frame_scale > 1.0, "%s: the frustum widens instead (x%.3f)" % [tag, rig.frame_scale])
+			var jar: Vector2 = jar_extent_pt(rig.camera, h, lid)
+			check(jar.x >= band.position.y and jar.y <= band.end.y,
+				"%s: the jar [%.1f..%.1f] stays inside it" % [tag, jar.x, jar.y])
+			check(jar.y - jar.x > 0.8 * band.size.y,
+				"%s: and still fills it (%.1f of %.0f pt)" % [tag, jar.y - jar.x, band.size.y])
+			check(absf((jar.x + jar.y) * 0.5 - band.get_center().y) < 0.06 * band.size.y,
+				"%s: near its middle (jar mid %.1f, band mid %.1f)" % [tag, (jar.x + jar.y) * 0.5, band.get_center().y])
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			check_close(rig.frame_scale, 1.0, 0.0, 1e-9, "%s: the plain frustum is back on close" % tag)
+
+
 ## A new region is one reframe: the shift and the home distance ease together over REFRAME_S with a
 ## cubic ease-out (the sheet's own curve), never past either end. The first region frames at once.
 func test_a_new_region_eases_shift_and_distance_together() -> void:
