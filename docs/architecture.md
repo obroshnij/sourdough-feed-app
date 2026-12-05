@@ -1,6 +1,6 @@
 # Architecture
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-05 on `phase-5-validation`: the feed sequence's beats in §3.3 (D-083). Checked for D-082: this doc describes no room tone, `Room` bus, night audio crossfade or duck. Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-05 on `phase-5-validation`: the feed sequence's beats, `feed_skipped` and the settle haptic in §3.3 (D-083). Checked for D-082: this doc describes no room tone, `Room` bus, night audio crossfade or duck. Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
 Related: [`data-models.md`](data-models.md) (every type named here), [`technical-decisions.md`](technical-decisions.md) (why, with evidence).
 
 Claims about Godot 4.7.2 are marked **[ran]** (verified with a headless run in a scratch project, details in `technical-decisions.md`), **[src]** (read in the 4.7.2-stable source), or **[unverified]**.
@@ -134,6 +134,7 @@ root
 | `camera_focus_released()` | ui to view | Back to the player's orbit |
 | `smell_moment_started()` / `smell_moment_finished()` | ui to view | Camera nudge, wisps |
 | `feed_moment(step: StringName)` | ui to view | The feed's beats, in this order: `hooch` (only when the hooch step plays), `discard`, `scoop`, `pour`, `stir`, then `settle` (the band snap). Exactly one `settle` per feed (D-083, below) |
+| `feed_skipped()` | ui to view | The player tapped Skip during the feed sequence (D-083). Sent once, right before that feed's `settle`, never after it. `JarAudio` uses it to give that `settle` the Skip fade (below) |
 | `jar_region_changed(region: Rect2)` | ui to view | The free space for the jar, in UI units (pt, since stretch is off, §13). With no sheet open it runs from the top HUD plate to the action bar. Emitted on every layout change (text size, safe areas, rotation) and whenever a sheet opens or closes. The camera frames the jar to it (`ux-design.md` §2, §3, §19.5). Phase 4: while a sheet is open the HUD plate tucks away, so the region runs from `safe top + 8` to the sheet's top edge. For feed and place T2 frames the whole jar in it (§9.1) |
 | `starter_tapped(where: StringName)` | view to ui | `starter`, `glass`. A tap on the jar |
 | `interaction_started()` / `interaction_ended()` | both | Drives the frame cap (§11) |
@@ -143,17 +144,17 @@ root
 - T3 skips the summary when `Session.is_first_run()`. Otherwise, when `play_time_lapse` is true, it hides the HUD, shows the skip pill and waits for `time_lapse_finished`, then shows the summary card and the prompt. When false, it shows the card at once.
 - `play_time_lapse` is set by `Session` (`data-models.md` §8), so both sides always agree.
 
-**The feed sequence (D-083).** T3 sends the beats, T2's `FeedMoment` and `JarAudio` answer them (`art-direction.md` §8, `audio-direction.md` §5):
+**The feed sequence (D-083).** T3 sends the beats, T2's `FeedMoment` and `JarAudio` answer them (`art-direction.md` §8, `audio-direction.md` §5). Built in d4b1f67 on `no-room-tone`, not merged yet:
 
-| Case | What the UI sends on `Bus.feed_moment` |
-|---|---|
-| Normal feed | `hooch` (only when `FeedPreview.hooch_step` is true), `discard`, `scoop`, `pour`, `stir`, `settle` |
-| Skip, at any beat | The beats already sent, then one `settle` right away. Nothing after it. Skip has no signal of its own: `settle` is it |
-| Reduce motion | `settle` alone |
+| Case | What the UI sends | What the jar does at `settle` |
+|---|---|---|
+| Normal feed | `feed_moment`: `hooch` (only when `FeedPreview.hooch_step` is true), `discard`, `scoop`, `pour`, `stir`, `settle` | The band snaps and the lid lowers. `feed_stir` fades over 120 ms while `band_snap` starts at once |
+| Skip, before `settle` | The beats already sent, then `feed_skipped()`, then one `feed_moment(&"settle")` right away. Nothing after it. A Skip after `settle` sends nothing | The same moves. Every feed sound still playing fades over 80 ms, and `band_snap` starts when the fade ends |
+| Reduce motion | `feed_moment(&"settle")` alone, at the end of the 600 ms crossfade (`ux-design.md` §8) | Only the `band_snap` sound. Nothing moves: no band overshoot, no level wobble, no lid move |
 
-- **Exactly one `settle` per feed**, in all three cases. `settle` ends the moment: the band snaps and the lid lowers. `FeedMoment.TIMEOUT_S` (8 s) is only a safety net, never the normal end.
-- **The haptic.** With each `settle`, the UI also sends `Bus.feedback(&"settle")`. It carries the firm pulse at the band snap (a `settle` entry in `Haptics.PATTERNS`, played by `Session` only when the haptics setting is on). It has no sound of its own: the band snap's sound comes from `feed_moment(&"settle")`, so it never plays twice.
-- **T2's side of Skip:** on a skipped feed's `settle`, every feed sound still playing fades out over 80 ms, and `band_snap` starts when the fade ends (`audio-direction.md` §5). D-083 names only `feed_stir`, but Skip on the discard plop (the loudest case) needs `feed_discard` faded too.
+- **Exactly one `settle` per feed**, in all three cases. It ends the moment. `FeedMoment.TIMEOUT_S` (8 s) is only a safety net, never the normal end.
+- **The haptic.** With each `settle`, the UI also sends `Bus.feedback(&"settle")`. It carries the firm pulse (`Haptics.PATTERNS[&"settle"]`, 35 ms at amplitude 0.5, played by `Session` only when the haptics setting is on). It has no sound of its own and no `JarAudio.FEEDBACK` entry: the band snap's sound comes from `feed_moment(&"settle")`, so it never plays twice. On Skip the pulse lands at the tap, 80 ms before `band_snap`.
+- **How `JarAudio` tells a Skip `settle` apart:** the `settle` in the same tick as `feed_skipped()` is the Skip's. The UI sends both in one call, so they always share the tick.
 - Tests are named `test_d_083_*`.
 
 ## 4. Action pipeline
