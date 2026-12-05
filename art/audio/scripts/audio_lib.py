@@ -142,15 +142,12 @@ def _response(sections: list[tuple[float, ...]], n_fft: int) -> np.ndarray:
     return h
 
 
-def filt(x: np.ndarray, *sections: tuple[float, ...], tail_s: float = 0.3, circular: bool = False) -> np.ndarray:
+def filt(x: np.ndarray, *sections: tuple[float, ...], tail_s: float = 0.3) -> np.ndarray:
     """Causal biquad cascade, applied through the FFT with the exact frequency response.
-    One-shots get tail_s of zero padding so the ringing never wraps; loops use circular=True,
-    which keeps a loop seamless. A (n, ch) array is filtered per channel."""
+    tail_s of zero padding keeps the ringing from wrapping. A (n, ch) array is filtered per channel."""
     if x.ndim == 2:
-        return np.stack([filt(x[:, c], *sections, tail_s=tail_s, circular=circular)
-                         for c in range(x.shape[1])], axis=1)
-    pad = 0 if circular else n_of(tail_s)
-    n = len(x) + pad
+        return np.stack([filt(x[:, c], *sections, tail_s=tail_s) for c in range(x.shape[1])], axis=1)
+    n = len(x) + n_of(tail_s)
     y = np.fft.irfft(np.fft.rfft(x, n) * _response(list(sections), n), n)
     return y[:len(x)]
 
@@ -308,8 +305,8 @@ def _k_sections(sr: int) -> list[tuple[float, ...]]:
     return [shelf, hp]
 
 
-def k_weight(x: np.ndarray, sr: int = SR, circular: bool = False) -> np.ndarray:
-    n = len(x) + (0 if circular else int(0.3 * sr))
+def k_weight(x: np.ndarray, sr: int = SR) -> np.ndarray:
+    n = len(x) + int(0.3 * sr)
     y = np.fft.irfft(np.fft.rfft(x, n) * _response(_k_sections(sr), n), n)
     return y[:len(x)]
 
@@ -330,14 +327,14 @@ def _block_ms(chans: list[np.ndarray], sr: int, hop_s: float) -> np.ndarray:
     return total
 
 
-def integrated_lufs(x: np.ndarray, sr: int = SR, loop: bool = False) -> float:
+def integrated_lufs(x: np.ndarray, sr: int = SR) -> float:
     """Gated integrated loudness of a mono (n,) or multichannel (n, ch) signal. Files shorter than 400 ms
-    are padded with silence to one block. A loop is measured over one pass plus its own start, so the
-    wrap counts as it will play. Mono is measured as one channel (not as dual mono, which reads 3 dB up)."""
+    are padded with silence to one block. Mono is measured as one channel (not as dual mono, which reads
+    3 dB up)."""
     w = int(0.4 * sr)
     chans = []
     for c in _channels(x):
-        y = k_weight(np.concatenate((c, c[:w])) if loop else c, sr)
+        y = k_weight(c, sr)
         if len(y) < w:
             y = np.concatenate((y, np.zeros(w - len(y))))
         chans.append(y)
@@ -358,11 +355,11 @@ def momentary_max_lufs(x: np.ndarray, sr: int = SR) -> float:
     return -0.691 + 10.0 * math.log10(max(float(z.max()), 1e-20))
 
 
-def true_peak_db(x: np.ndarray, oversample: int = 4, circular: bool = False) -> float:
+def true_peak_db(x: np.ndarray, oversample: int = 4) -> float:
     """4x oversampled peak (FFT interpolation), the loudest channel."""
     peak = 0.0
     for c in _channels(x):
-        y = c if circular else np.concatenate((np.zeros(64), c, np.zeros(64)))
+        y = np.concatenate((np.zeros(64), c, np.zeros(64)))
         n = len(y)
         up = np.fft.irfft(np.fft.rfft(y), n * oversample) * oversample
         peak = max(peak, float(np.abs(up).max()))
@@ -375,15 +372,14 @@ def sample_peak_db(x: np.ndarray) -> float:
 
 # ------------------------------------------------------------------ finishing and writing
 def finish(x: np.ndarray, target_lufs: float, *, measure: str = "momentary", fade_in: float = 0.002,
-           fade_out: float = 0.02, loop: bool = False) -> np.ndarray:
-    """DC and rumble out, fades (one-shots only; loops must stay seamless), then gain to the target
-    loudness, capped so the true peak stays under PEAK_CEILING_DB."""
-    y = filt(x, rbj("highpass", 30.0, 0.7), circular=loop)
-    if not loop:
-        y = fades(y, fade_in, fade_out)
-    level = momentary_max_lufs(y) if measure == "momentary" else integrated_lufs(y, loop=loop)
+           fade_out: float = 0.02) -> np.ndarray:
+    """DC and rumble out, fades, then gain to the target loudness, capped so the true peak stays under
+    PEAK_CEILING_DB."""
+    y = filt(x, rbj("highpass", 30.0, 0.7))
+    y = fades(y, fade_in, fade_out)
+    level = momentary_max_lufs(y) if measure == "momentary" else integrated_lufs(y)
     y = y * 10.0 ** ((target_lufs - level) / 20.0)
-    tp = true_peak_db(y, circular=loop)
+    tp = true_peak_db(y)
     limit = PEAK_CEILING_DB - _TP_MARGIN_DB
     if tp > limit:
         y = y * 10.0 ** ((limit - tp) / 20.0)
