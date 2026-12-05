@@ -1,22 +1,22 @@
 # Build scripts
 
-Owner: T1 (export configuration). See `docs/decisions.md` D-044, D-054 and D-058.
+Owner: T1 (export configuration). See `docs/decisions.md` D-044, D-054, D-058 and D-084.
 
 | Script | What it does | Status |
 |---|---|---|
-| `export_ios_device.sh` | Exports the iOS Xcode project (Mobile renderer, Metal on the phone) and builds it for a real iPhone with `xcodebuild`. A preset with the shader baker on exports windowed, one with it off exports headless (see "Shader baker" below). `--run` installs it on the paired iPhone, launches it and saves the console log. `--launch-only` relaunches the installed app and captures the log. `--verify` builds unsigned (`CODE_SIGNING_ALLOWED=NO`) to prove the export and compile without an Apple ID. `--help` lists every setting. | **Works on the user's iPhone 13 Pro** (D-058): signed build, install, launch and log summary. Without an Xcode sign-in the script stops with "SIGNING NOT SET UP" and exit code 3. **Shader baker (2026-12-05):** the windowed `iOS` export works with Metal Toolchain 27B47: about 20 to 25 s (headless no-baker: about 5 s), PCK 9,889 KiB (no-baker: 4,856 KiB), app 113,380 KiB (no-baker: 108,348 KiB), signed build and install OK. Its first device launch is still to come (the phone was locked), so the default stays "iOS (no shader baker)". |
+| `export_ios_device.sh` | Exports the iOS Xcode project (Mobile renderer, Metal on the phone) and builds it for a real iPhone with `xcodebuild`. The default preset `iOS` has the shader baker on and exports windowed; the fallback `PRESET="iOS (no shader baker)"` exports headless (see "Shader baker" below). `--run` installs it on the paired iPhone, launches it and saves the console log. `--launch-only` relaunches the installed app and captures the log. `--verify` builds unsigned (`CODE_SIGNING_ALLOWED=NO`) to prove the export and compile without an Apple ID. `--help` lists every setting. | **Works on the user's iPhone 13 Pro** (D-058): signed build, install, launch and log summary. Without an Xcode sign-in the script stops with "SIGNING NOT SET UP" and exit code 3. **Shader baker on by default since 2026-12-05 (D-084)**: measured on the phone, numbers below. |
 | `export_ios_sim.sh` | Exports the iOS Xcode project and builds it for the iPhone simulator. `--run` installs, launches and captures a screenshot. | **Boot and logic checks only.** No renderer draws on the iOS simulator here (D-044). Since Phase 3 the app loads `main.tscn` with 0 script errors, then crashes about a frame later with SIGSEGV in Godot's `RasterizerCanvasGLES3::_render_items`, because the simulator's OpenGL can't compile shaders or allocate buffers. Before Phase 3 it only showed a blank screen. See the iOS note on `production/board.md`. |
 | `retarget_ios_sim_lib.py`, `ios_sim_metal_stubs.m` | **Unofficial workaround.** The stock 4.7.2 iOS template ships an x86_64-only simulator library, while this Mac's only simulator runtime is arm64-only. These rebuild the arm64 *device* library for the simulator platform and stub two Metal constants missing from the simulator SDK. | **Simulator boot checks only. Never use for device or release builds.** Drop them when an official template ships an arm64 simulator library. |
 | `export_android_debug.sh` | Exports a debug APK from the prebuilt Android template (no Gradle). `--run` installs it on a running emulator, launches it and captures a screenshot and logcat. | **Deferred to the Android phase (D-054).** Not run since Phase 2, when it worked on the Pixel_9 AVD (Android 16, arm64) with the Vulkan Mobile renderer. The emulator GPU is software (llvmpipe), so its timings are not phone numbers. |
 
 ## iPhone builds (`export_ios_device.sh`)
 
-**Local settings.** Copy `local.env.example` to `local.env` in this folder. `local.env` is gitignored. Every setting is optional:
+**Local settings.** Copy `local.env.example` to `local.env` in this folder. `local.env` is gitignored. Every setting is optional. The environment wins over the file, even an empty value: `IOS_DEVICE= tools/build/export_ios_device.sh ...` ignores the file's `IOS_DEVICE` for that run and detects the phone.
 
 | Setting | Unset means |
 |---|---|
 | `IOS_TEAM_ID` | Read from this Mac's Apple Development certificate (the certificate's team field), then from the Apple ID signed in to Xcode. |
-| `IOS_DEVICE` | The first paired physical iPhone in `xcrun devicectl list devices`. A UDID, serial number or name also works. |
+| `IOS_DEVICE` | The paired physical iPhone in `xcrun devicectl list devices`. With more than one paired, the script won't guess: it lists them (model, iOS version and masked name) and stops with exit code 2 before any build or install. This Mac has two paired iPhone 13 Pros, so keep `IOS_DEVICE` in `local.env`. A UDID, serial number or name works. |
 | `IOS_BUNDLE_ID` | `io.github.obroshnij.sourdough.dev`. The committed presets keep the `com.example.sourdough` placeholder until the release id is picked. |
 
 The team ID and bundle id are passed to `xcodebuild` as `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER`. They never touch a tracked file, so `git status` stays clean after a run. The exported Info.plist reads the bundle id from `$(PRODUCT_BUNDLE_IDENTIFIER)`.
@@ -40,10 +40,24 @@ The team ID and bundle id are passed to `xcodebuild` as `DEVELOPMENT_TEAM` and `
 
 | Preset | Baker | Export | Needs |
 |---|---|---|---|
-| `iOS` | on | windowed: a Godot window opens on the Mac for the export, because the baker needs a rendering device | Xcode's Metal Toolchain (D-072). Check: `xcodebuild -showComponent MetalToolchain` says `Status: installed` |
-| `iOS (no shader baker)` | off | headless, no GPU needed | nothing extra |
+| `iOS` (default, D-084) | on | windowed: a Godot window opens on the Mac for the export, because the baker needs a rendering device | Xcode's Metal Toolchain (D-072). Check: `xcodebuild -showComponent MetalToolchain` says `Status: installed` |
+| `iOS (no shader baker)` (fallback) | off | headless, no GPU needed | nothing extra |
 
-The import is always headless. A windowed export rewrites `project.godot`; the script snapshots it first and puts it back ("Note: the export rewrote project.godot; restored it."). A baker preset without the Metal Toolchain stops before the import with exit code 2 and says how to fix it. An unknown `PRESET` also stops with exit code 2. The baker export prints 3 `ERROR` lines about `res://src/i18n/en.csv`, from Godot's `_export_customize` step (the headless no-baker export prints none). The PCK still stores `en.csv.import` and `en.en.translation`, the same files as the headless export.
+The import is always headless. A windowed export rewrites `project.godot`; the script snapshots it first and puts it back ("Note: the export rewrote project.godot; restored it."). A baker preset without the Metal Toolchain stops before the import with exit code 2 and says how to fix it. An unknown `PRESET` also stops with exit code 2. A headless export of a baker preset bakes nothing and says nothing: its pack is byte for byte the no-baker pack (checked 2026-12-05 with `--export-pack`). That is why the script exports baker presets windowed.
+
+Measured 2026-12-05 (D-084). Phone lines are "iPhone 13 Pro (device)", iOS 26.6, launch 1 and 2 after install; build lines are this Mac:
+
+| | `iOS` (baker) | `iOS (no shader baker)` |
+|---|---|---|
+| Engine start to `main.tscn` loaded, iPhone 13 Pro (device) | 473 / 451 ms | 485 / 534 ms |
+| First jar frame, iPhone 13 Pro (device) | 766.0 / 719.7 ms | 736.1 / 851.6 ms |
+| Idle `[render]`, iPhone 13 Pro (device) | 30.3 / 30.4 fps, max frame 34.4 / 34.1 ms | 30.5 fps, max frame 34.5 ms |
+| Errors on the phone | only the known `mouse_get_position()` engine error | the same |
+| Godot export (Mac) | 20 to 25 s, windowed, 222 bake steps | about 5 s, headless |
+| PCK | 9,889 KiB | 4,856 KiB |
+| `Sourdough.app` (`du -sk`) | 113,380 KiB | 108,348 KiB |
+
+**The 3 `en.csv` lines in a baker export.** It prints `Resource file not found:  (expected type: Translation)`, `Failed loading resource: res://src/i18n/en.csv.` and `Condition "res.is_null()" is true. Returning: p_path` (from `_export_customize`). They appear only when the baker really runs: neither a headless `iOS` export nor a windowed no-baker export prints them. The baker's export step loads each imported resource to look for shaders. `en.csv` uses the `csv_translation` importer, which writes one file per locale (`files=[...]` in `en.csv.import`) and no single `path=`, so loading `res://src/i18n/en.csv` resolves to an empty path and fails. Godot then keeps the file as it is. The pack still has `en.en.translation` byte for byte (37,956 bytes), the game loads that file directly (`src/core/i18n_loader.gd`), and it loads on the phone. They are harmless; nothing in `tools/build/` can stop them.
 
 ## Notes
 
