@@ -137,6 +137,12 @@ func test_ac_22_7_pools_never_exceed_6_sfx_2_ui_under_100_pokes_then_a_feed() ->
 			max_pops = maxi(max_pops, a.live_pops())
 	check(max_sfx <= JarAudio.SFX_POOL, "the feed on top of the pokes stays within 6, max %d" % max_sfx)
 	check(max_pops <= JarAudio.MAX_POPS, "never more than 2 pops, max %d" % max_pops)
+	check_eq(AudioServer.get_bus_index("Room"), -1, "no Room bus (D-082)")
+	var players: int = 0
+	for c: Node in a.get_children():
+		if c is AudioStreamPlayer:
+			players += 1
+	check_eq(players, JarAudio.SFX_POOL + JarAudio.UI_POOL, "every player is in the Sfx or Ui pool")
 	check_eq(a.player_count(&"Sfx"), JarAudio.SFX_POOL, "no Sfx player was added")
 	check_eq(a.player_count(&"Ui"), JarAudio.UI_POOL, "no Ui player was added")
 
