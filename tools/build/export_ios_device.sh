@@ -18,9 +18,13 @@
 # Privacy: the team ID, UDID, serial number and device name never go into tracked files. Output shows at most their first
 # 3 characters plus "…" (less for short values). Raw logs in build/logs/ are not masked: build/ is gitignored, never
 # commit or share them.
-# The export runs headless: with the shader baker off it needs no GPU, and headless leaves project.godot untouched.
-# The script still snapshots project.godot and puts it back if anything rewrote it.
-# Exit codes: 0 done, 1 failed, 2 bad usage or settings, 3 signing not set up (sign in to Xcode).
+# Shader baker: the script reads the preset's shader_baker/enabled in export_presets.cfg. With the baker on (preset
+#   "iOS") the export runs windowed, without --headless, because the baker needs a rendering device; a Godot window
+#   opens on the Mac for a few seconds. The baker also needs Xcode's Metal Toolchain (D-072); without it the script
+#   stops before the import with exit 2. With the baker off the export runs headless. The import is always headless.
+#   A windowed export rewrites project.godot, so the script snapshots it first and puts it back.
+# Exit codes: 0 done, 1 failed, 2 bad usage or settings (also: unknown preset, baker on without the Metal Toolchain),
+#   3 signing not set up (sign in to Xcode).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -90,6 +94,35 @@ fi
 IOS_BUNDLE_ID="${IOS_BUNDLE_ID:-io.github.obroshnij.sourdough.dev}"
 [[ "$IOS_BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "ERROR: IOS_BUNDLE_ID '$IOS_BUNDLE_ID' is not a reverse-DNS id."; exit 2; }
 echo "Bundle id: $IOS_BUNDLE_ID"
+
+# ---------- 1b. the export preset and its shader baker (not needed for --launch-only) ----------
+# Prints "on" or "off" for the named preset's shader_baker/enabled, or "missing" when no preset has that name.
+preset_baker() {
+	awk -v want="name=\"$1\"" '
+		/^\[/ { sec = $0; next }
+		!found && sec ~ /^\[preset\.[0-9]+\]$/ && $0 == want { found = 1; opts = sec; sub(/\]$/, ".options]", opts); next }
+		found && sec == opts && /^shader_baker\/enabled=/ { sub(/^[^=]*=/, ""); val = $0 }
+		END { print (found ? (val == "true" ? "on" : "off") : "missing") }' "$ROOT/export_presets.cfg"
+}
+BAKER=""
+if [[ "$MODE" != launch ]]; then
+	BAKER="$(preset_baker "$PRESET")"
+	case "$BAKER" in
+		missing) echo "ERROR: export_presets.cfg has no preset named '$PRESET'."; exit 2 ;;
+		on)
+			if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then
+				echo "ERROR: preset '$PRESET' has the shader baker on, which needs Xcode's Metal Toolchain, and it is missing"
+				echo "  ('xcrun -sdk iphoneos metal --version' failed; check: xcodebuild -showComponent MetalToolchain). Either:"
+				echo "  - export without the baker: PRESET=\"iOS (no shader baker)\" tools/build/export_ios_device.sh ..."
+				echo "  - or install it (about 0.84 GB; ask the user first, D-072): xcodebuild -downloadComponent MetalToolchain"
+				exit 2
+			fi
+			MT_BUILD="$(xcodebuild -showComponent MetalToolchain 2>/dev/null | sed -n 's/^Build Version: //p' || true)"
+			echo "Preset: $PRESET (shader baker on: windowed export; Metal Toolchain ${MT_BUILD:-installed})"
+			;;
+		*) echo "Preset: $PRESET (shader baker off: headless export)" ;;
+	esac
+fi
 
 # ---------- 2. the iPhone (needed to install and launch, and as the signed build's destination) ----------
 DEVICECTL="$(xcrun -f devicectl)"
@@ -220,21 +253,19 @@ if [[ "$MODE" != launch ]]; then
 	cp project.godot "$LOGS/project.godot.before-device-export"
 	"$GODOT" --headless --path . --import >"$LOGS/ios-device-import.log" 2>&1 \
 		|| { echo "ERROR: Godot import failed (log: build/logs/ios-device-import.log)"; exit 1; }
-	# The shader baker (preset "iOS") needs Xcode's Metal Toolchain and a rendering device, so a windowed export, not
-	# --headless. This script stays on "iOS (no shader baker)" (D-044, D-072) and only says when the toolchain is in.
-	if [[ "$PRESET" != "iOS" ]] && xcodebuild -showComponent metalToolchain 2>/dev/null | grep -q "Status: installed"; then
-		echo "Note: the Metal Toolchain is installed. The shader baker preset (\"iOS\") needs a windowed export, not run here."
-	fi
+	# The shader baker needs a rendering device, so a baker preset exports windowed (section 1b checked the toolchain).
+	if [[ "$BAKER" == on ]]; then EXPORT_FLAGS=(); EXPORT_KIND="windowed, shader baker on"; else EXPORT_FLAGS=(--headless); EXPORT_KIND="headless"; fi
 	T0=$(date +%s)
 	set +e
-	"$GODOT" --headless --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" >"$LOGS/ios-device-export.log" 2>&1
+	"$GODOT" ${EXPORT_FLAGS[@]+"${EXPORT_FLAGS[@]}"} --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" \
+		>"$LOGS/ios-device-export.log" 2>&1
 	RC=$?
 	set -e
 	if ! cmp -s project.godot "$LOGS/project.godot.before-device-export"; then
 		cp "$LOGS/project.godot.before-device-export" project.godot
 		echo "Note: the export rewrote project.godot; restored it."
 	fi
-	echo "Godot export ($PRESET, headless): exit $RC in $(( $(date +%s) - T0 )) s (log: build/logs/ios-device-export.log)"
+	echo "Godot export ($PRESET, $EXPORT_KIND): exit $RC in $(( $(date +%s) - T0 )) s (log: build/logs/ios-device-export.log)"
 	sed 's/\x1b\[[0-9;]*m//g' "$LOGS/ios-device-export.log" | grep -E "^(ERROR|WARNING)" | sort | uniq -c || true
 	[[ $RC -eq 0 && -d "$OUT/Sourdough.xcodeproj" ]] || { echo "ERROR: export failed"; exit 1; }
 	echo "PCK: $(( $(stat -f %z "$OUT/Sourdough.pck") / 1024 )) KiB"
