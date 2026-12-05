@@ -1,6 +1,7 @@
 extends SliceUiCase
 ## Phase 4 exit rows for T3 (test-plan §3A.15, D-069): 13.10, 13.13, 14.7, 23.3 (UI half), 24.2, 24.7, plus
-## the tour-page gear, the trait row, the 28 pt volume thumb and the HUD variant ease.
+## the tour-page gear, the trait row and the HUD variant ease. The 28 pt volume thumb went with the Volume row
+## (D-081).
 
 
 func _boot_unlocked(device: String = "iphone_17e_390x844") -> void:
@@ -213,20 +214,17 @@ func test_trait_row_scrolls_and_flashes() -> void:
 	check(sheet.scroll.get_global_rect().intersects(target.get_global_rect()), "and is scrolled into view")
 
 
-func test_volume_thumb_and_variant_ease() -> void:
+func test_hud_variant_ease() -> void:
 	await _boot_unlocked()
 	ui.open_sheet(&"settings")
 	await wait(0.4)
-	var thumb: Texture2D = ui.settings_sheet.volume_slider.get_theme_icon(&"grabber")
-	check_eq(thumb.get_width(), 28, "a 28 pt thumb (ux §17)")
-	check(ui.settings_sheet.volume_slider.size.y >= 48.0 - 0.5, "inside a 48 pt hit area")
 	ui.sheets.close_current()
 	await wait(0.4)
 	UiMotion.reduce = false
 	var snap: StarterSnapshot = session.get_snapshot()
 	snap.empty_jar = true
 	ui.apply_snapshot(snap)
-	check(ui.hud.is_animating(), "a variant change eases in (ux §4)")
-	check((ui.hud.top_plate.get_node(^"Rows") as Control).modulate.a < 1.0, "the rows fade in")
+	check(ui.hud.is_animating(), "a variant change eases (ux §4, §21.6)")
+	check(ui.hud.is_resizing(), "the plate's height eases with it (ux §21.6; test_phase5_hud.gd samples it)")
 	await wait(0.4)
 	check(not ui.hud.is_animating(), "and settles")

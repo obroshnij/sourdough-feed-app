@@ -42,6 +42,20 @@ extends Node
 ## - Feedback: T3 emits Bus.feedback(moment); Session plays the pulse through Haptics when haptics are on.
 ## - Notifications: set_notifications_enabled(on) asks for permission, then saves the setting. Session plans
 ##   the one warning-signs notification when the app goes to the background and cancels it on return.
+##
+## Phase 5 call sequences:
+## - Notifications (D-072, ux-design §21): notification_permission() is &"unavailable" (no iOS plugin: hide the
+##   row), &"not_asked", &"asking" (the iOS prompt is up), &"granted" or &"denied". set_notifications_enabled(true)
+##   (also request_notifications()) asks iOS: the first time with its prompt, after that silently. It returns
+##   true when granted at once; otherwise the answer comes with notification_permission_changed(state), and a
+##   grant then turns the setting on (Bus.settings_changed). A denial leaves the setting as it was. The setting
+##   is the player's intent; a notification is planned only while it is on AND permission is granted.
+##   open_notification_settings() turns the intent on and opens iOS Settings; every resume re-reads the answer
+##   with no prompt. Nothing asks at launch.
+## - Erase all data (D-062): erase_all_data() deletes the saves and settings, cancels every notification and
+##   leaves the game at its first launch in the same run (is_first_run(), default settings, a new save). It
+##   emits Bus.settings_changed, state_changed, then data_erased; restart the UI at B1 (begin_demo(), M.'s note).
+##   session_ready does not fire again. On an error it returns it and emits nothing; a retry finishes the job.
 ## - Journal: a move within MOVE_MERGE_S of the previous move, with nothing journaled between, updates that
 ##   line instead of adding one (OD-22). journal_appended then carries a uid already seen: replace that row.
 
@@ -64,14 +78,37 @@ signal save_failed(reason_key: StringName)
 ## Phase 4. play_demo() ran the onboarding demo to at_peak: T2 plays result.keyframes like the away time-lapse,
 ## over result.time_lapse_duration_s() (Demo.DURATION_S). state_changed with the at-peak demo state comes first.
 signal demo_played(result: CatchUpResult)
+## Phase 5: the notification permission changed, or iOS answered a request. `state` as notification_permission().
+signal notification_permission_changed(state: StringName)
+## Phase 5: erase_all_data() finished. The game is at its first launch: restart the UI at B1.
+signal data_erased()
 
 const APP_VERSION: String = "0.2.0"
 const SAVE_DIR: String = "user://saves"
 const FIXTURE_SAVE_DIR: String = "user://fixture_saves"
+## QA's kill-mid-save run (--qa-save-loop, debug builds only): its own folder, never the real save.
+const QA_KILL_SAVE_DIR: String = "user://saves_qa_kill"
+## The QA save loop's work per frame, and how often it prints a count.
+const QA_SAVE_BUDGET_US: int = 12000
+const QA_SAVE_PRINT_EVERY: int = 50
 ## Debug time travel saves go to `<save dir>` plus this suffix, never to the real save (see
 ## set_debug_time_scale()).
 const TIME_TRAVEL_SUFFIX: String = "_time_travel"
 const AUTOSAVE_INTERVAL_S: int = 600
+## notification_permission() answers (Phase 5).
+const NOTIFY_UNAVAILABLE: StringName = &"unavailable"
+const NOTIFY_NOT_ASKED: StringName = &"not_asked"
+const NOTIFY_ASKING: StringName = &"asking"
+const NOTIFY_GRANTED: StringName = &"granted"
+const NOTIFY_DENIED: StringName = &"denied"
+## ux-design §21.5: `asking` that lasts this long while the app is active (iOS never answered) falls back to
+## not_asked, so the settings row never hangs inert (expire_permission_request()).
+const PERMISSION_ANSWER_TIMEOUT_S: float = 10.0
+## alert_offer_pending() answers (D-074, ux-design §21.10).
+const ALERT_OFFER_WARNING: StringName = &"warning"
+const ALERT_OFFER_AWAY: StringName = &"away"
+## The away trigger: a launch or resume that covers at least this much time away (the return summary's span).
+const ALERT_OFFER_AWAY_MIN_S: int = 86400
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
 const NOT_READY_KEY: StringName = &"REASON_NOT_READY"
 ## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction.
@@ -176,7 +213,21 @@ var _flags: DevFlags = DevFlags.new()
 ## call start(), so their output stays quiet.
 var _log_timings: bool = false
 var _notifier: Notifier = Notifier.new()
+## A request from the player waits for iOS: a grant turns the setting on.
+var _asking_for_intent: bool = false
+## Runs PERMISSION_ANSWER_TIMEOUT_S while a request is out and the app is active (made when first needed, in the
+## tree only; tests call expire_permission_request() themselves).
+var _ask_timer: Timer = null
+## Debug: the dev overlay's test notification waits for a permission answer; its delay in seconds, 0 for none.
+var _test_after_grant_s: int = 0
 var _haptics: Haptics = Haptics.new()
+## The latest launch's load report (QA's kill-mid-save line) and the save count it loaded.
+var _last_load: SaveLoadReport = null
+var _loaded_save_count: int = 0
+var _loaded_ok: bool = false
+## Debug: QA's kill-mid-save loop is running (--qa-save-loop).
+var _qa_save_loop: bool = false
+var _qa_saves: int = 0
 ## The onboarding demo's sandbox (begin_demo() to adoption or end_demo()). Never saved.
 var _demo: StarterState = null
 var _demo_env: EnvironmentState = null
@@ -193,10 +244,14 @@ func _ready() -> void:
 ## Polls the worker-thread catch-up while one runs. With no job it switches itself off, so the order of
 ## _ready() and boot_async() doesn't matter.
 func _process(_delta: float) -> void:
-	if _job == null:
+	if _job != null:
+		if WorkerThreadPool.is_task_completed(_job_id):
+			_finish_job()
+	elif _qa_save_loop:
+		if _booted:
+			_qa_save_burst()
+	else:
 		set_process(false)
-	elif WorkerThreadPool.is_task_completed(_job_id):
-		_finish_job()
 
 
 # ------------------------------------------------------------------ lifecycle
@@ -210,6 +265,9 @@ func setup(clock: Clock, store: SaveStore, settings: SettingsStore = null,
 	if _store.clock == null:
 		_store.clock = clock
 	_notifier = Notifier.new(notifier_backend)
+	_notifier.backend.permission_changed.connect(_on_notification_permission)
+	_asking_for_intent = false
+	_test_after_grant_s = 0
 	_haptics = Haptics.new(haptics_backend, _settings)
 
 
@@ -225,11 +283,14 @@ func start() -> void:
 		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
-		if _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
+		if OS.is_debug_build() and _flags.qa_save_loop:
+			dir = QA_KILL_SAVE_DIR
+		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
-		# The notification backend stays the stand-in until the iOS plugin is checked on the iPhone (D-057).
-		setup(clock, SaveStore.new(dir), SettingsStore.new(), NotifierBackend.new(), DeviceHapticsBackend.new())
+		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
+		setup(clock, SaveStore.new(dir), SettingsStore.new(), NotifierBackends.for_platform(clock),
+			DeviceHapticsBackend.new())
 		_settings.load_settings()
 	if _flags.fixture != "":
 		boot_from_fixture(_flags.fixture)
@@ -239,6 +300,75 @@ func start() -> void:
 		boot()
 	_start_timer()
 	_on_interaction_ended()
+	if OS.is_debug_build():
+		print_device_report()
+	if OS.is_debug_build() and _flags.qa_save_loop:
+		start_qa_save_loop()
+
+
+## Debug builds of the real app (start()): the lines the iPhone checklist reads from the console log (Phase 5,
+## tools/build/export_ios_device.sh prints them). Each starts with "[device] ". Per-install ids and the home
+## folder in the save path are masked. Returns the lines (tests read them; only start() prints).
+func print_device_report(print_lines: bool = true) -> PackedStringArray:
+	var b: NotifierBackend = _notifier.backend
+	var init: String = "none"
+	if b is DeviceNotifierBackend:
+		var d: DeviceNotifierBackend = b
+		init = error_string(d.init_error)
+	var lines: PackedStringArray = [
+		"[device] notifications: singleton %s, backend %s, initialize %s, permission %s" % [
+			Engine.has_singleton(DeviceNotifierBackend.SINGLETON_NAME),
+			"plugin" if b is DeviceNotifierBackend else "stand-in", init, notification_permission()],
+		"[device] licenses: license text %d chars, copyright entries %d, license entries %d" % [
+			Engine.get_license_text().length(), Engine.get_copyright_info().size(), Engine.get_license_info().size()],
+		"[device] user dir: %s" % masked_path(OS.get_user_data_dir()),
+	]
+	if OS.is_debug_build() and print_lines:
+		for l: String in lines:
+			print(l)
+	return lines
+
+
+## `path` with every UUID shown as <id> and a macOS home folder as ~ (no per-install or personal ids in logs).
+static func masked_path(path: String) -> String:
+	var uuid := RegEx.create_from_string("[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+	var home := RegEx.create_from_string("^/Users/[^/]+")
+	return home.sub(uuid.sub(path, "<id>", true), "~")
+
+
+## Debug builds only: QA's kill-mid-save run (AC-31.6, MAN-P5.4; tools/qa/ios_kill_mid_save.sh). Prints what the
+## launch loaded from the QA folder, then saves through the real save path every frame, within
+## QA_SAVE_BUDGET_US, until the app is killed. Per-frame, not one blocking loop, so iOS's launch watchdog
+## never ends it first. start() calls it for --qa-save-loop. Returns false (and does nothing) in release
+## builds or before a load.
+func start_qa_save_loop() -> bool:
+	if not OS.is_debug_build() or _last_load == null or _qa_save_loop:
+		return false
+	print(qa_loaded_line())
+	_qa_save_loop = true
+	_qa_saves = 0
+	set_process(true)
+	return true
+
+
+## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
+func qa_loaded_line() -> String:
+	var r: SaveLoadReport = _last_load if _last_load != null else SaveLoadReport.new()
+	return "QA_KILL_SAVE loaded ok=%s source=%s count=%d quarantined=%d" % [
+		"true" if _loaded_ok else "false", r.source if _loaded_ok and r.source != "" else "none",
+		_loaded_save_count, r.quarantined.size()]
+
+
+func _qa_save_burst() -> void:
+	if _qa_saves == 0:
+		print("QA_KILL_SAVE saving")
+	var t0: int = Time.get_ticks_usec()
+	while Time.get_ticks_usec() - t0 < QA_SAVE_BUDGET_US:
+		if _save() != OK:
+			return
+		_qa_saves += 1
+		if _qa_saves % QA_SAVE_PRINT_EVERY == 0:
+			print("QA_KILL_SAVE saved %d" % _meta.save_count)
 
 
 ## Launch (architecture.md §6.1): load (or start new), clock rules, catch-up, save, session_ready.
@@ -322,6 +452,8 @@ func tick() -> void:
 ## Backgrounding (APPLICATION_PAUSED, FOCUS_OUT, close): advance to now and save. Idempotent.
 ## A worker-thread catch-up still running is finished first, so the save holds it.
 func on_background() -> void:
+	# iOS's permission prompt makes the app inactive: the no-answer clock only runs while the app is active.
+	_stop_ask_timeout()
 	wait_for_catch_up()
 	if not _booted:
 		return
@@ -348,9 +480,14 @@ func on_resume() -> CatchUpResult:
 func _finish_resume(summary: CatchUpResult) -> void:
 	# The player is back, so the warning-signs notification has nothing left to say (D-057).
 	_notifier.cancel()
+	# The player may have changed it in iOS Settings. Only once asked: iOS then answers with no prompt.
+	if _settings != null and _settings.notifications_asked:
+		_notifier.backend.recheck_permission()
+	_start_ask_timeout()
 	_journal_transitions(summary)
 	var entries: Array[JournalEntry] = _record_events(summary.events)
 	_prepare_return(summary, false)
+	_arm_alert_offer_for_return(summary)
 	_collect_releases()
 	_save()
 	_emit_state()
@@ -404,6 +541,19 @@ func shutdown() -> void:
 	_drop_demo()
 	_notifier = Notifier.new()
 	_haptics = Haptics.new()
+	_asking_for_intent = false
+	_test_after_grant_s = 0
+	_last_load = null
+	_loaded_save_count = 0
+	_loaded_ok = false
+	_qa_save_loop = false
+	_qa_saves = 0
+	_stop_ask_timeout()
+	if _ask_timer != null:
+		if _ask_timer.is_inside_tree():
+			remove_child(_ask_timer)
+		_ask_timer.free()
+		_ask_timer = null
 	_refresh()
 
 
@@ -479,10 +629,11 @@ func apply(action: GameAction) -> ActionResult:
 			e.humidity_pct = row[1]
 			e.changed_unix = _starter.sim_time_unix
 			_env = e
+			# OD-47 (D-071): only the place and its temperature, plus the place a merged run started from
+			# (OD-22). Older saves keep their lines with the whole environment record: nothing reads it.
 			main_entry = _make_entry(&"environment", StringName("JOURNAL_LOG_MOVE_%s" % Keys.up(e.location)),
-				move.to_dict())
-			# The first move of a merged run keeps the place it started from (OD-22).
-			main_entry.data["from_location"] = String(env_before.location)
+				{"location": String(e.location), "temperature_c": e.temperature_c,
+					"from_location": String(env_before.location)})
 		&"smell":
 			var smell: SmellReadout = SmellModel.read(_starter, _env)
 			result.readout = smell
@@ -503,6 +654,9 @@ func apply(action: GameAction) -> ActionResult:
 			main_entry.args = {"name": _starter.name}
 		&"ack_event":
 			var ack: AckEventAction = action
+			var acked: SimEvent = _ledger.find_pending(ack.event_uid)
+			if acked != null and acked.id == &"warning_signs":
+				_arm_alert_offer(SettingsStore.ALERT_OFFER_ARMED_WARNING)
 			_ledger.remove_pending(ack.event_uid)
 		&"discard_starter":
 			var discard: DiscardStarterAction = action
@@ -555,6 +709,8 @@ func apply(action: GameAction) -> ActionResult:
 	if main_entry != null:
 		entries.append(main_entry)
 		result.journal_entry = main_entry
+	if action.kind == &"feed" and same_starter:
+		entries.append_array(_stage_entries())
 	if action.kind == &"feed" and not _history.onboarding_path.is_empty():
 		entries.append(_day_one_entry())
 	for entry: JournalEntry in entries:
@@ -714,15 +870,131 @@ func get_haptics() -> Haptics:
 	return _haptics
 
 
-## The settings sheet's notification switch (D-057). Turning it on asks the OS for permission first; a refusal
-## leaves it off. Saves the settings (Bus.settings_changed) and returns the setting's new value.
+## The settings sheet's notification switch (D-057). Off: saves it off and cancels. On: request_notifications().
+## Returns true when it is on and allowed now. Saves the settings (Bus.settings_changed).
 func set_notifications_enabled(on: bool) -> bool:
 	if _settings == null:
 		return false
-	var allowed: bool = on and _notifier.backend.request_permission()
-	_settings.notifications = allowed
+	if not on:
+		_asking_for_intent = false
+		_settings.notifications = false
+		save_settings()
+		return false
+	return request_notifications()
+
+
+## Turns the warning alert on, asking iOS for permission (D-025: only here, never at launch). The first ask shows
+## iOS's prompt; later ones are answered at once with no prompt. A grant sets the setting on and saves it; a
+## denial leaves the setting as it was. Returns true when granted right now, else the answer arrives with
+## notification_permission_changed.
+func request_notifications() -> bool:
+	if _settings == null:
+		return false
+	if not _settings.notifications_asked:
+		_settings.notifications_asked = true
+		_settings.save_settings()
+	_asking_for_intent = true
+	var granted: bool = _notifier.backend.request_permission()
+	# Answered at once with no change of state (so no signal): finish here.
+	if _asking_for_intent and granted:
+		_asking_for_intent = false
+		_settings.notifications = true
+		save_settings()
+	elif _asking_for_intent and _notifier.backend.permission_state() == NotifierBackend.PERMISSION_DENIED:
+		_asking_for_intent = false
+		save_settings()
+	_start_ask_timeout()
+	return granted and _settings.notifications
+
+
+## NOTIFY_UNAVAILABLE (no iOS plugin: desktop, headless, Android, or its init failed), NOTIFY_NOT_ASKED,
+## NOTIFY_ASKING, NOTIFY_GRANTED or NOTIFY_DENIED.
+func notification_permission() -> StringName:
+	var b: NotifierBackend = _notifier.backend
+	if not b.supported:
+		return NOTIFY_UNAVAILABLE
+	match b.permission_state():
+		NotifierBackend.PERMISSION_GRANTED:
+			return NOTIFY_GRANTED
+		NotifierBackend.PERMISSION_DENIED:
+			return NOTIFY_DENIED
+		NotifierBackend.PERMISSION_ASKING:
+			return NOTIFY_ASKING
+	var asked: bool = _settings != null and _settings.notifications_asked
+	return NOTIFY_DENIED if asked else NOTIFY_NOT_ASKED
+
+
+## The denied state's way out: turns the intent on (saved) and opens this app's page in iOS Settings. The next
+## resume re-reads the permission. Returns false when nothing could be opened (desktop).
+func open_notification_settings() -> bool:
+	if _settings != null and not _settings.notifications:
+		_settings.notifications = true
+		save_settings()
+	return _notifier.backend.open_settings()
+
+
+## Debug builds only (the dev overlay, MAN-D6, D-068): sends the real warning-signs title and body about
+## `delay_s` seconds out on the wall clock, under its own id, so the planned warning stays. Asks for permission
+## first when it isn't granted (debug only), and then sends it on the grant. Returns the fire time, or 0 when it
+## waits for an answer or can't send.
+func debug_send_test_notification(delay_s: int = Notifier.TEST_DELAY_S) -> int:
+	if not OS.is_debug_build() or _clock == null:
+		return 0
+	var b: NotifierBackend = _notifier.backend
+	if b.permission_state() != NotifierBackend.PERMISSION_GRANTED:
+		if _settings != null and not _settings.notifications_asked:
+			_settings.notifications_asked = true
+			_settings.save_settings()
+		_test_after_grant_s = delay_s
+		if not b.request_permission():
+			_start_ask_timeout()
+			return 0
+		_test_after_grant_s = 0
+	return _send_test_notification(delay_s)
+
+
+## ux-design §21.5's fallback: iOS never answered a request within PERMISSION_ANSWER_TIMEOUT_S of the app being
+## active. Clears notifications_asked (saved) so the row reads not_asked again and a tap asks again, then the
+## backend forgets the request (notification_permission_changed(&"not_asked")). A late answer still counts,
+## but doesn't turn the setting on: the player's request timed out. Returns true when it fell back. The timer
+## calls it; tests call it directly.
+func expire_permission_request() -> bool:
+	_stop_ask_timeout()
+	if _notifier.backend.permission_state() != NotifierBackend.PERMISSION_ASKING:
+		return false
+	_asking_for_intent = false
+	_test_after_grant_s = 0
+	if _settings != null and _settings.notifications_asked:
+		_settings.notifications_asked = false
+		save_settings()
+	_notifier.backend.forget_request()
+	return true
+
+
+## The one-time warning-alert offer (D-074, ux-design §21.10): ALERT_OFFER_WARNING or ALERT_OFFER_AWAY when a
+## trigger has armed it and the card may show now, else &"". It's &"" once done, when the player or iOS has
+## already decided (notification_permission() isn't not_asked, or the setting is on), and while the starter is
+## moldy, the jar is empty or the starter has no name. The tour hold and the one-card rule are the UI's.
+func alert_offer_pending() -> StringName:
+	if not _booted or _settings == null or _starter.empty or is_first_run():
+		return &""
+	if _derived.state == &"moldy" or _settings.notifications or notification_permission() != NOTIFY_NOT_ASKED:
+		return &""
+	match _settings.alert_offer:
+		SettingsStore.ALERT_OFFER_ARMED_WARNING:
+			return ALERT_OFFER_WARNING
+		SettingsStore.ALERT_OFFER_ARMED_AWAY:
+			return ALERT_OFFER_AWAY
+	return &""
+
+
+## The offer card has appeared: it's done for good, whatever the answer (a kill counts too). Saves the settings
+## (Bus.settings_changed). Only "Erase all data" brings it back.
+func mark_alert_offered() -> void:
+	if _settings == null or _settings.alert_offer == SettingsStore.ALERT_OFFER_DONE:
+		return
+	_settings.alert_offer = SettingsStore.ALERT_OFFER_DONE
 	save_settings()
-	return allowed
 
 
 func get_starter() -> StarterState:
@@ -791,10 +1063,14 @@ func save_settings() -> Error:
 	var err: Error = _settings.save_settings()
 	if not _settings.notifications:
 		_notifier.cancel()
+	_emit_settings_changed()
+	return err
+
+
+func _emit_settings_changed() -> void:
 	var bus: Node = get_node_or_null("/root/Bus") if is_inside_tree() else null
 	if bus != null:
 		bus.emit_signal(&"settings_changed")
-	return err
 
 
 func get_last_catch_up() -> CatchUpResult:
@@ -930,6 +1206,58 @@ func is_time_traveling() -> bool:
 	return _time_travel
 
 
+# ------------------------------------------------------------------ erase all data (D-062, Phase 5)
+## "Erase all data": cancels every notification (the planned one, the dev test, and anything an earlier run
+## left), deletes the save files (save.json, save.tmp, save.prev, the quarantine) in the save folder and its
+## time-travel sandbox, then settings.cfg. The game is then at its first launch in this same run: a new
+## gifted starter (is_first_run()), default settings, no journal, memorials, unlocks or events, and one new
+## save, as a fresh install's first launch writes. settings.cfg is not written again until a setting changes.
+## The iOS notification permission is the OS's and stays. Emits Bus.settings_changed, state_changed, then
+## data_erased. Returns OK, or the first error: what's deleted stays deleted, nothing is emitted, and a retry
+## deletes the rest. A kill part way relaunches as the old game or a first run (SaveStore.erase_all()).
+func erase_all_data() -> Error:
+	wait_for_catch_up()
+	if _store == null or _settings == null or _clock == null:
+		return ERR_UNCONFIGURED
+	_notifier.cancel()
+	_notifier.cancel_all()
+	_stop_ask_timeout()
+	_asking_for_intent = false
+	_test_after_grant_s = 0
+	var err: Error = _store.erase_all()
+	if err != OK:
+		return err
+	var real_dir: String = _store.base_dir.trim_suffix(TIME_TRAVEL_SUFFIX)
+	for d: String in [real_dir, real_dir + TIME_TRAVEL_SUFFIX]:
+		if d != _store.base_dir:
+			err = SaveStore.new(d).erase_all()
+			if err != OK:
+				return err
+	err = _settings.erase()
+	if err != OK:
+		return err
+	_drop_demo()
+	for e: SimEvent in _ledger.pending:
+		if _released.has(e.uid):
+			_to_withdraw.append(e.uid)
+	_released.clear()
+	_to_raise.clear()
+	_recovered_this_launch = false
+	var now: int = _clock.now_unix()
+	_begin_new_game(now, &"new_game")
+	_booted = true
+	_foreground = true
+	var summary: CatchUpResult = CatchUpResult.empty(_starter.sim_time_unix)
+	_last_summary = summary
+	_prepare_return(summary, true)
+	_save()
+	_emit_settings_changed()
+	_emit_state()
+	_emit_releases()
+	data_erased.emit()
+	return OK
+
+
 ## Writes the payload as pretty JSON, for fixtures and bug reports (debug).
 func dump_state(path: String) -> Error:
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
@@ -967,6 +1295,8 @@ func _finish_boot(summary: CatchUpResult, first_launch: bool) -> void:
 	_journal_transitions(summary)
 	var entries: Array[JournalEntry] = _record_events(summary.events)
 	_prepare_return(summary, first_launch)
+	if not first_launch:
+		_arm_alert_offer_for_return(summary)
 	_collect_releases()
 	_save()
 	_emit_state()
@@ -1004,9 +1334,14 @@ func _prepare_return(summary: CatchUpResult, first_launch: bool) -> void:
 func _load_or_new() -> bool:
 	var now: int = _clock.now_unix()
 	var report: SaveLoadReport = _store.load_latest(_is_payload_valid)
+	_last_load = report
+	_loaded_save_count = 0
+	_loaded_ok = false
 	var parts: Parts = _decode_payload(report.payload, false) if report.ok else null
 	if parts != null:
 		_apply_parts(parts)
+		_loaded_save_count = _meta.save_count
+		_loaded_ok = true
 		return false
 	_begin_new_game(now, &"new_game")
 	if not report.first_run:
@@ -1145,6 +1480,9 @@ func _emit_state() -> void:
 func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 	var out: Array[JournalEntry] = []
 	for e: SimEvent in events:
+		if SimEvent.STAGE_TOAST_IDS.has(e.id):
+			# D-073: the stage line written on the same feed is the record.
+			continue
 		var key: StringName = e.key_for("JOURNAL_TITLE")
 		var data: Dictionary = {"event_id": String(e.id), "event_uid": e.uid}
 		if e.id == &"trait_revealed":
@@ -1170,6 +1508,34 @@ func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 		out.append(entry)
 	out.append_array(_journal_unlocks())
 	return out
+
+
+## D-073, progression §4.1: the stage lines due after an accepted feed of this starter, in stage order. A line for
+## each stage the starter has reached (steady, mature, seasoned) that its journal doesn't hold yet, unless the
+## post-feed state shows danger (CLAUDE.md rule 5). Normally one line on the crossing feed: a feed crosses at
+## most one threshold. An older save already past a threshold gets its missing lines on its next clean feed.
+func _stage_entries() -> Array[JournalEntry]:
+	var out: Array[JournalEntry] = []
+	if _starter.empty or RuleFacts.shows_danger(_derived):
+		return out
+	var reached: int = SimConstants.MATURITY_STAGES.find(SimConstants.maturity_stage(_starter.maturity))
+	for i: int in range(1, reached + 1):
+		var stage: String = String(SimConstants.MATURITY_STAGES[i])
+		if _has_stage_line(stage):
+			continue
+		var up: String = stage.to_upper()
+		out.append(_make_entry(&"milestone", StringName("MILESTONE_STAGE_%s_TITLE" % up),
+			{"milestone": "stage", "stage": stage, "body_key": "MILESTONE_STAGE_%s_BODY" % up}))
+	return out
+
+
+## This starter's journal already has the `stage` line (milestone lines are never trimmed).
+func _has_stage_line(stage: String) -> bool:
+	for e: JournalEntry in _journal:
+		if e.kind == &"milestone" and e.starter_id == _starter.id and str(e.data.get("milestone", "")) == "stage" \
+				and str(e.data.get("stage", "")) == stage:
+			return true
+	return false
 
 
 ## One milestone line per new unlock (progression §3: "a one-time narrator intro and a journal line"):
@@ -1397,18 +1763,87 @@ func _merge_move(entry: JournalEntry) -> JournalEntry:
 	last.data = DictReader.saved_form(data)
 	last.args = DictReader.saved_form(entry.args)
 	last.invalidate_size()
+	# The line grew, so the caps apply again (AC-25.5).
+	JournalEntry.trim_capped(_journal)
 	return last
 
 
 ## Plans the warning-signs notification from the current state (D-057). Not for an unnamed gifted starter.
 ## Always on the wall clock, never on a debug time scale (D-068): real_now_unix() ignores the scale and jumps.
 func _update_notification() -> void:
-	var enabled: bool = _settings != null and _settings.notifications and not is_first_run()
+	var enabled: bool = _settings != null and _settings.notifications and not is_first_run() \
+		and _notifier.backend.permission_state() == NotifierBackend.PERMISSION_GRANTED
 	var t0: int = Time.get_ticks_usec()
 	var fire: int = _notifier.update(_starter, _env, _clock.now_unix(), _clock.local_utc_offset_s(), enabled,
 		_starter.name, _clock.real_now_unix())
 	if enabled:
 		_log_timing("notification forecast (fires at %d)" % fire, -1, Time.get_ticks_usec() - t0)
+
+
+## The backend's permission changed or iOS answered. A pending request from the player turns the setting on
+## when granted; a denial leaves it. Then tells the UI.
+func _on_notification_permission(raw: StringName) -> void:
+	var answered: bool = raw == NotifierBackend.PERMISSION_GRANTED or raw == NotifierBackend.PERMISSION_DENIED
+	if answered:
+		_stop_ask_timeout()
+		# A late answer after the fallback: iOS has decided after all.
+		if _settings != null and not _settings.notifications_asked:
+			_settings.notifications_asked = true
+			_settings.save_settings()
+	if answered and _asking_for_intent:
+		_asking_for_intent = false
+		if raw == NotifierBackend.PERMISSION_GRANTED and _settings != null and not _settings.notifications:
+			_settings.notifications = true
+			save_settings()
+	if answered and _test_after_grant_s > 0:
+		var delay_s: int = _test_after_grant_s
+		_test_after_grant_s = 0
+		if raw == NotifierBackend.PERMISSION_GRANTED:
+			_send_test_notification(delay_s)
+	notification_permission_changed.emit(notification_permission())
+
+
+## Starts (or restarts) the no-answer clock while a request is out. Only in the tree (the real app).
+func _start_ask_timeout() -> void:
+	if _notifier.backend.permission_state() != NotifierBackend.PERMISSION_ASKING or not is_inside_tree():
+		return
+	if _ask_timer == null:
+		_ask_timer = Timer.new()
+		_ask_timer.one_shot = true
+		_ask_timer.timeout.connect(func() -> void: expire_permission_request())
+		add_child(_ask_timer)
+	_ask_timer.start(PERMISSION_ANSWER_TIMEOUT_S)
+
+
+func _stop_ask_timeout() -> void:
+	if _ask_timer != null and _ask_timer.is_inside_tree():
+		_ask_timer.stop()
+
+
+## Arms the offer (D-074): `state` is ALERT_OFFER_ARMED_WARNING or _ARMED_AWAY. Never once done, never for a
+## nameless starter, and an away trigger never replaces a warning one. Saves settings.cfg quietly (no
+## Bus.settings_changed: nothing on screen changes).
+func _arm_alert_offer(state: StringName) -> void:
+	if _settings == null or is_first_run():
+		return
+	var now_state: StringName = _settings.alert_offer
+	if now_state == SettingsStore.ALERT_OFFER_DONE or now_state == state:
+		return
+	if state == SettingsStore.ALERT_OFFER_ARMED_AWAY and now_state == SettingsStore.ALERT_OFFER_ARMED_WARNING:
+		return
+	_settings.alert_offer = state
+	_settings.save_settings()
+
+
+## The away trigger: a launch or resume covering ALERT_OFFER_AWAY_MIN_S or more (the return summary's span).
+func _arm_alert_offer_for_return(summary: CatchUpResult) -> void:
+	if summary.simulated_s >= ALERT_OFFER_AWAY_MIN_S:
+		_arm_alert_offer(SettingsStore.ALERT_OFFER_ARMED_AWAY)
+
+
+func _send_test_notification(delay_s: int) -> int:
+	var starter_name: String = _starter.name if not _starter.name.strip_edges().is_empty() else "Test"
+	return _notifier.schedule_test(starter_name, _clock.real_now_unix(), delay_s)
 
 
 ## One debug line for device timings (Mac numbers are estimates, D-004). Silent in tests and release builds.

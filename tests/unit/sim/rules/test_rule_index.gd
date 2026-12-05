@@ -1,6 +1,7 @@
 extends RulesCase
 ## RuleIndex (the list T1's EventRules.registry() returns): the catalog's ids, tiers, cooldowns and copy
-## keys, the tie order, and that rules are pure and deterministic (architecture.md §7). Owner: T4.
+## keys, the tie order, and that rules are pure and deterministic (architecture.md §7). Owner: T4, and T1 for
+## the D-073 stage toasts (Phase 5).
 
 ## id -> [tier, cooldown_s, one_time, on_steps, background] (events-catalog §2 to §4, game-mechanics §7.4,
 ## D-061). Per-starter and per-cycle limits are in the rules themselves. Only first_acetone ("one-time per
@@ -22,12 +23,15 @@ const CATALOG: Dictionary = {
 	&"off_to_nap": [&"info", 24 * 3600, false, false, true],
 	&"fed_before_peak": [&"nudge", 72 * 3600, false, false, true],
 	&"big_bubble": [&"info", 48 * 3600, false, true, false],
+	&"stage_mature": [&"info", 0, false, false, false],
+	&"stage_seasoned": [&"info", 0, false, false, false],
 }
-## The tie order: D-048 for the slice rules, D-061 and rule_index.gd for where the Phase 4 rules go.
+## The tie order: D-048 for the slice rules, D-061 and rule_index.gd for where the Phase 4 rules go, D-073 for
+## the stage toasts at the very end.
 const ORDER: Array[StringName] = [&"mold_found", &"warning_signs", &"waking_up", &"first_rise",
 	&"getting_stretchy", &"trait_revealed", &"first_acetone", &"peak_now", &"peaked_while_away",
 	&"hungry_again", &"hooch_forming", &"back_to_strength", &"warm_and_quick", &"off_to_nap",
-	&"fed_before_peak", &"big_bubble"]
+	&"fed_before_peak", &"big_bubble", &"stage_mature", &"stage_seasoned"]
 
 ## The copy each event needs (events-catalog §1, §3 and §4, narrative §9 for the mold sheet). Events that
 ## only follow a player action (first_acetone, fed_before_peak, getting_stretchy, off_to_nap) or only fire
@@ -52,6 +56,9 @@ const KEYS: Dictionary = {
 		"JOURNAL_TITLE", "JOURNAL_BODY"],
 	&"mold_found": ["AWAY", "JOURNAL_TITLE", "JOURNAL_BODY"],
 }
+## D-073: every stage line needs its title and body. The stage toasts reuse their milestone's copy
+## (SimEvent.key_for), checked below for the toast rules only: steady has no toast, and its key is gone (D-073).
+const STAGE_KEYS: Array[String] = ["TITLE", "BODY"]
 const MOLD_SHEET_KEYS: Array[String] = ["MOLD_SHEET_TITLE", "MOLD_SHEET_BODY", "MOLD_CONFIRM_TITLE",
 	"MOLD_CONFIRM_BODY", "MOLD_CONFIRM_YES", "MOLD_CONFIRM_NO"]
 
@@ -90,6 +97,16 @@ func test_every_copy_key_exists() -> void:
 			check(keys.has(key), "%s is in en.csv" % key)
 	for key: String in MOLD_SHEET_KEYS:
 		check(keys.has(key), "%s is in en.csv" % key)
+	for stage: StringName in [&"steady", &"mature", &"seasoned"]:
+		for part: String in STAGE_KEYS:
+			var key: String = "MILESTONE_STAGE_%s_%s" % [String(stage).to_upper(), part]
+			check(keys.has(key), "%s is in en.csv" % key)
+	for r: EventRule in RuleIndex.all():
+		if SimEvent.STAGE_TOAST_IDS.has(r.id):
+			var e := SimEvent.new()
+			e.id = r.id
+			check(keys.has(String(e.key_for("TOAST"))), "%s's toast key %s is in en.csv" % [r.id, e.key_for("TOAST")])
+	check(not keys.has("MILESTONE_STAGE_STEADY_TOAST"), "steady has no toast (D-073)")
 	# trait_revealed: the reveal toast and journal page per trait (narrative §7.3).
 	for t: StringName in Traits.IDS:
 		for part: String in ["REVEAL_TOAST", "JOURNAL_TITLE", "JOURNAL_BODY"]:

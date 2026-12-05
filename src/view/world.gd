@@ -11,13 +11,16 @@ const KEY_DIR: Vector3 = Vector3(-0.557, 0.766, 0.321)
 const NIGHT_SHADOW_DIR: Vector3 = Vector3(-0.23, 0.77, -0.59)
 const RIM_DIR: Vector3 = Vector3(0.7, 0.3, -0.65)
 const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
-## How much of the screen each sheet covers from the bottom (ux-design.md §3).
-const SHEET_COVER: Dictionary[StringName, float] = {
-	&"feed": 0.60, &"inspect": 0.42, &"environment": 0.45, &"smell": 0.0,
-}
+## D-079: a view into the jar waits until the lid is this far along its trip (LidOpener.k) before the
+## camera leaves, so the lid is clear before the camera passes the rim. Checked frame by frame in
+## tests/unit/view/test_lid_sight.gd.
+const LID_LEAD_K: float = 0.5
 
 ## Off for the dev scrubber, which drives the jar directly.
 @export var follow_session: bool = true
+## The screen height in pt that jar regions are measured against. 0 reads it from the display. Tests
+## mount the UI at a device size inside the 64 x 64 headless window, so they set it.
+var screen_h_pt: float = 0.0
 
 @onready var jar: JarView = $Jar
 @onready var rig: OrbitCamera = $CameraRig
@@ -70,6 +73,17 @@ var _session: GameSession = null
 var covered: bool = false
 ## The consistency inspection's spoon (ux-design §10).
 var spoon: InspectSpoon
+## D-079: the lid comes off for any view whose line to the starter's top crosses it, and goes back on
+## once the camera no longer looks through where it was. The opener, the spoon, the smell moment and
+## the feed each say how far they want it, and _apply_lid shows the highest: one owner, one trip.
+var lid_opener := LidOpener.new()
+## The held view needs the lid off.
+var _lid_hold: bool = false
+## A focus waiting for the lid to clear the rim before the camera leaves.
+var _lid_wait: StringName = &""
+var _smell_lift: float = 0.0
+var _feed_lift: float = 0.0
+var _lid_shown: Vector2 = Vector2.ZERO
 ## Seconds left of reduce motion's crossfade cut (OrbitCamera.cut), and its overlay.
 var cut_left: float = 0.0
 var _cut_s: float = 0.0
@@ -91,7 +105,7 @@ func _ready() -> void:
 	rig.tapped.connect(_on_tapped)
 	rig.cut.connect(_on_cut)
 	_make_vfx()
-	spoon = InspectSpoon.new(jar)
+	spoon = InspectSpoon.new()
 	spoon.floor_y = jar.floor_y
 	jar.add_child(spoon)
 	audio = JarAudio.new()
@@ -108,6 +122,7 @@ func _ready() -> void:
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
+		bus.connect(&"feed_skipped", audio.on_feed_skip)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
 		bus.connect(&"starter_tapped", _on_starter_tapped)
@@ -117,6 +132,16 @@ func _ready() -> void:
 			bus.connect(&"time_lapse_skip_requested", skip_time_lapse)
 	if follow_session:
 		bind_session(get_node_or_null(^"/root/Session") as GameSession)
+	# Debug builds only: the device capture lines (test-plan AC-35). Deferred, because the current scene is
+	# set after the main scene's children are ready.
+	if OS.is_debug_build():
+		_add_device_probe.call_deferred()
+
+
+## Adds DeviceProbe when the game itself runs (DeviceProbe.wanted), never in tests, captures or a release.
+func _add_device_probe() -> void:
+	if OS.is_debug_build() and DeviceProbe.wanted(get_tree()):
+		add_child(DeviceProbe.new(self))
 
 
 ## Follows a Session: the autoload in the game, a test harness's Session in tests. Every read of
@@ -186,8 +211,6 @@ func set_night(n: float) -> void:
 	if _move_t >= 0.0 and _wall_a != _wall_b:
 		wall_mix = PlacePresets.set_progress(_move_t, reduce_motion)
 	jar.set_place_look(pl, wall_mix, night)
-	if audio != null:
-		audio.night = night
 	# Under the warm lamp the tonemapper lifts the cream's saturation in the darker range (N1, §18.6).
 	for m: ShaderMaterial in jar.starter_materials():
 		if m != null:
@@ -281,7 +304,7 @@ func _finish_move() -> void:
 		_focus(_pending_focus)
 		_pending_focus = &""
 	elif _pending_release:
-		rig.release_focus()
+		_release()
 	_pending_release = false
 
 
@@ -304,25 +327,130 @@ func _on_focus_requested(target: StringName) -> void:
 
 
 func _on_focus_released() -> void:
-	spoon.stop()
+	_stop_spoon()
 	if _move_t >= 0.0:
 		_pending_focus = &""
 		_pending_release = true
 	else:
-		rig.release_focus()
+		_release()
 
 
 ## A camera preset, plus the consistency spoon at the jar mouth (&"top", ux-design §10). No spoon in
 ## an empty jar or at mold: the readout there says to discard, and nothing goes into that jar.
+## D-079: a view that can't see the starter past the lid first lifts it and slides it aside (the
+## spoon's motion); the camera leaves once the lid is LID_LEAD_K along. Reduce motion cuts both.
 func _focus(target: StringName) -> void:
-	rig.focus(target)
-	if target != &"top":
-		spoon.stop()
+	_stop_spoon()
+	# Rig space is jar space here: a focus waits for a place move to end, so the jar is at the origin.
+	rig.lid_box = jar.lid_rest_box()
+	_lid_hold = _needs_lid(_camera_preset(target))
+	_lid_wait = &""
+	if _lid_hold:
+		lid_opener.open()
+		if reduce_motion:
+			lid_opener.snap()
+		if lid_opener.k < LID_LEAD_K:
+			_lid_wait = target
+			_apply_lid()
+			return
+	_go(target)
+
+
+## The camera move itself, and the spoon for the jar mouth.
+func _go(target: StringName) -> void:
+	rig.focus(_camera_preset(target))
+	if target == &"top" and not empty_jar and jar.visuals.mold <= 0.0:
+		var v: VisualParams = jar.visuals
+		spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+	_apply_lid()
+
+
+## Back to the free orbit. The camera goes first; the lid follows once the camera no longer looks
+## through where the lid was (_step_lid), or at once with reduce motion.
+func _release() -> void:
+	_stop_spoon()
+	_lid_hold = false
+	_lid_wait = &""
+	rig.release_focus()
+	if reduce_motion:
+		lid_opener.close()
+		lid_opener.snap()
+	_apply_lid()
+
+
+## The spoon leaves. The opener takes its lid from where it is, so the lid goes back on smoothly.
+func _stop_spoon() -> void:
+	if spoon.active():
+		lid_opener.take_over(spoon.lid_k())
+	spoon.stop()
+
+
+## True when one of a preset's camera poses can't see the starter top's center past the visible
+## cover at rest.
+func _crosses_lid(preset: StringName) -> bool:
+	var box: AABB = jar.lid_rest_box()
+	for p: OrbitCamera.Pose in rig.hold_poses(preset):
+		if rig.pose_hits(p, box):
+			return true
+	return false
+
+
+## The lid comes off for such a preset. Never at mold, where the jar stays closed, nor in an empty jar.
+func _needs_lid(preset: StringName) -> bool:
+	return not empty_jar and jar.visuals.mold <= 0.0 and _crosses_lid(preset)
+
+
+## At mold the jar stays closed: a view that would need the lid off becomes the mold close-up, which
+## sees the top through the glass.
+func _camera_preset(target: StringName) -> StringName:
+	if not empty_jar and jar.visuals.mold > 0.0 and target != &"mold" and _crosses_lid(target):
+		return &"mold"
+	return target
+
+
+## Everywhere the visible cover can be on its trip: at rest, lifted and aside, grown a little for its
+## 10 degree turn.
+func lid_zone() -> AABB:
+	var rest: AABB = jar.lid_rest_box()
+	if not rest.has_volume():
+		return rest
+	var away: AABB = rest
+	away.position += Vector3(JarView.LID_ASIDE_M, JarView.LID_LIFT_M, 0.0)
+	return rest.merge(away).grow(0.004)
+
+
+## True when the camera's line to the starter top's center crosses `box` right now.
+func sight_crosses(box: AABB) -> bool:
+	return box.has_volume() and box.intersects_segment(rig.camera.position, Vector3(0.0, rig.starter_top_y, 0.0)) != null
+
+
+## Each frame: the lid closes once no held view needs it and the camera has left the lid's zone (or
+## stopped), then moves, then a waiting camera leaves once the lid is clear.
+func _step_lid(delta: float) -> void:
+	if not _lid_hold and lid_opener.opening and (not rig.is_animating() or not sight_crosses(lid_zone())):
+		lid_opener.close()
+	if reduce_motion:
+		lid_opener.snap()
+	else:
+		lid_opener.step(delta)
+	if _lid_wait != &"" and lid_opener.k >= LID_LEAD_K:
+		var t: StringName = _lid_wait
+		_lid_wait = &""
+		_go(t)
+	_apply_lid()
+
+
+## Shows the highest lift and aside any mover wants. Writes only on a change, so lid_moved (and its
+## sounds) fire once per trip.
+func _apply_lid() -> void:
+	var o: Vector2 = lid_opener.lid()
+	var s: Vector2 = spoon.lid_now()
+	var now := Vector2(maxf(maxf(o.x, s.x), maxf(_smell_lift, _feed_lift)), maxf(o.y, s.y))
+	if now == _lid_shown:
 		return
-	if empty_jar or jar.visuals.mold > 0.0:
-		return
-	var v: VisualParams = jar.visuals
-	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+	_lid_shown = now
+	jar.set_lid_lift(now.x)
+	jar.set_lid_aside(now.y)
 
 
 ## Reduce motion's crossfade cut (ux-design §16): the last frame stays on top of the 3D (below the UI)
@@ -370,6 +498,7 @@ func _process(delta: float) -> void:
 	_step_cut(delta)
 	if spoon.active():
 		spoon.step(delta)
+	_step_lid(delta)
 	if time_lapse != null:
 		_play_time_lapse(delta)
 		return
@@ -403,11 +532,13 @@ func _show(p: VisualParams) -> void:
 		shown.lumps = clampf(p.lumps + feed.lumps_add, 0.0, 1.0)
 		if _band_from >= 0.0:
 			band_level = lerpf(_band_from, p.level_m, feed.band_t)
-		jar.set_lid_lift(feed.lid)
+		_feed_lift = feed.lid
 	else:
 		_band_from = -1.0
+		_feed_lift = 0.0
 	jar.apply_visuals(shown, band_level)
 	_set_starter_for_camera(shown)
+	_apply_lid()
 
 
 func _set_starter_for_camera(p: VisualParams) -> void:
@@ -423,11 +554,10 @@ func _read_settings() -> void:
 		apply_settings(_session.get_settings())
 
 
-## The view's settings. Sound off mutes Master; haptics are Session's alone, so they never touch this.
+## The view's settings. None is about sound: Master stays at 0 dB (D-081), and haptics are Session's alone.
 func apply_settings(settings: SettingsStore) -> void:
 	set_reduce_effects(settings.reduce_effects)
 	set_reduce_motion(settings.reduce_motion)
-	audio.apply_settings(settings.sound, settings.master_volume)
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
@@ -441,12 +571,10 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	if v != null:
 		set_visuals(v)
 	set_night(session.get_night_factor())
-	audio.room_fade(true, 2.0)
 	start_time_lapse(summary)
 
 
 func _on_resumed(summary: CatchUpResult) -> void:
-	audio.room_fade(true, 1.5)
 	start_time_lapse(summary)
 
 
@@ -500,8 +628,8 @@ func _poll_night(delta: float) -> void:
 
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() \
-			or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
-			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion)
+			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion) or _lid_wait != &"" or lid_opener.moving()
 
 
 ## Bus.interaction_started while any view animation runs (re-sent every 0.5 s, so a gesture's end
@@ -556,11 +684,15 @@ func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void
 
 
 func _on_feed_moment(step: StringName) -> void:
+	audio.on_feed(step)
+	# ux §8: reduce motion is a 600 ms crossfade to the fed state. Its one beat, the settle, only adds the
+	# band_snap sound: no band overshoot, no level wobble and no lid move (D-083).
+	if reduce_motion:
+		return
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
 	_update_pop_mute()
-	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
@@ -586,12 +718,17 @@ func _on_smell_finished() -> void:
 	_tween_lid(0.0)
 
 
+## The smell moment's own lift, shown through _apply_lid with every other mover's (D-079).
 func _tween_lid(to: float) -> void:
 	if _lid_tween != null:
 		_lid_tween.kill()
-	var from: float = (jar.covers[&"loose_lid"].position.y - jar.lid_rest_y) / 0.008 if jar.covers.has(&"loose_lid") else 0.0
 	_lid_tween = create_tween()
-	_lid_tween.tween_method(jar.set_lid_lift, from, to, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_lid_tween.tween_method(_set_smell_lift, _smell_lift, to, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _set_smell_lift(k: float) -> void:
+	_smell_lift = k
+	_apply_lid()
 
 
 func _make_vfx() -> void:
@@ -653,12 +790,13 @@ func _on_lid_moved(k: float) -> void:
 	_last_lid = k
 
 
-func _on_sheet_opened(sheet_id: StringName) -> void:
+## A sheet mutes pops and stops the orbit. Framing comes only from the band region UiRoot sends with it
+## (QA-P5-2), never from the sheet's id.
+func _on_sheet_opened(_sheet_id: StringName) -> void:
 	_sheets_open += 1
 	_update_pop_mute()
 	audio.on_sheet(true)
 	rig.set_input_enabled(false)
-	rig.set_sheet_cover(SHEET_COVER.get(sheet_id, 0.5))
 
 
 func _on_sheet_closed(_sheet_id: StringName) -> void:
@@ -666,7 +804,6 @@ func _on_sheet_closed(_sheet_id: StringName) -> void:
 	_update_pop_mute()
 	audio.on_sheet(false)
 	rig.set_input_enabled(true)
-	rig.set_sheet_cover(0.0)
 
 
 ## T3's seam for AC-23.3: a zero-height region means an opaque full-screen sheet covers the jar, so
@@ -680,12 +817,14 @@ func _on_jar_region_changed(region: Rect2) -> void:
 		_pending_region = region
 		_has_pending_region = true
 		return
-	var screen_h_pt: float = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
-	rig.set_jar_region(region, screen_h_pt)
+	var h_pt: float = screen_h_pt
+	if h_pt <= 0.0:
+		h_pt = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
+	rig.set_jar_region(region, h_pt)
 
 
 ## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
-## breathing, the room tone and the frame-cap report stay current for the moment it shows again.
+## breathing and the frame-cap report stay current for the moment it shows again.
 func set_covered(on: bool) -> void:
 	if on == covered:
 		return

@@ -1,9 +1,11 @@
 class_name JarAudio
 extends Node
-## Sound playback (audio-direction.md §3, §5, §6). Buses Room, Sfx and Ui under Master, all at 0 dB:
-## the mix is baked into the files. Pools: Room 2 (day and night loops, crossfaded by the night
-## factor), Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers, no 3D.
-## Sound off mutes Master, master_volume sets its level. Haptics are Session's, never here.
+## Sound playback (audio-direction.md §3, §5, §6). Buses Sfx and Ui under Master, both at 0 dB: the mix
+## is baked into the files. Pools: Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers,
+## no 3D. Every sound answers something (a feed step, the lid, a smell, a chime, a UI tick, a drawn pop).
+## There is no background loop and no Room bus: when nothing happens, nothing plays (D-082).
+## Nothing here touches Master: it stays unmuted at 0 dB, so the mix plays as mixed. The phone's volume buttons
+## set the level and iOS's Ambient session follows the silent switch (D-081). Haptics are Session's, never here.
 ## The pools keep their own books on an internal clock (each voice's start, end and fade), never on
 ## AudioStreamPlayer.playing, so the voice limits hold the same way in a headless run, where play() is
 ## skipped (OD-44), and tests can step the clock with tick().
@@ -12,20 +14,23 @@ extends Node
 signal voice_started(file: String)
 
 const DIR: String = "res://assets/audio/"
-const ROOM_PLAYERS: int = 2
 const SFX_POOL: int = 6
 const UI_POOL: int = 2
 const MAX_POPS: int = 2
 ## A full pool stops its oldest voice with this fade, then starts the new sound on that player (§5).
 const STEAL_FADE_S: float = 0.04
-const DUCK_DB: float = -3.0
+## A normal settle: feed_stir fades out over this while band_snap starts (audio-direction §5).
+const SETTLE_FADE_S: float = 0.12
+## A Skip (D-083): every feed sound still playing fades out over this, and band_snap starts as the fade
+## ends, 80 ms after the tap. Measured -2.0 dBFS at the worst moment, against +2.3 with the snap at the tap.
+const SKIP_FADE_S: float = 0.08
 const PITCH_CYCLE: Array[float] = [1.0, 1.03, 0.97]
 const SILENT_DB: float = -60.0
 
 ## Bus.feedback moment to file (audio-direction.md §3). &"poke" has no sound.
 const FEEDBACK: Dictionary[StringName, String] = {
 	&"tap": "ui_tap", &"mix": "ui_tap", &"tick": "ui_tick", &"toggle_on": "ui_toggle_on",
-	&"toggle_off": "ui_toggle_off", &"preview": "glass_tink", &"name": "event_chime_soft",
+	&"toggle_off": "ui_toggle_off", &"name": "event_chime_soft",
 	&"status": "status_tick", &"discard": "mold_discard",
 }
 ## Bus.feed_moment step to file. settle is the band snap.
@@ -36,7 +41,6 @@ const FEED: Dictionary[StringName, String] = {
 const UI_FILES: Array[String] = ["ui_tap", "ui_tick", "ui_toggle_on", "ui_toggle_off", "sheet_open", "sheet_close"]
 
 var reduce_motion: bool = false
-var night: float = 0.0
 ## Pops are off while a sheet is open, during a feed, the smell moment and the time-lapse (§5).
 var pops_muted: bool = false
 var _streams: Dictionary[String, AudioStream] = {}
@@ -44,15 +48,11 @@ var _sfx: Array[Voice] = []
 var _ui: Array[Voice] = []
 ## Seconds since this node started, advanced by tick(). Voice books are kept on it.
 var _clock: float = 0.0
-var _room_day: AudioStreamPlayer
-var _room_night: AudioStreamPlayer
-var _room_level: float = 0.0
-var _room_target: float = 0.0
-var _room_rate: float = 0.5
-var _duck: float = 0.0
-var _duck_target: float = 0.0
 var _pitch_i: Dictionary[String, int] = {}
-var _sheets_open: int = 0
+## The clock of the last feed_skipped. The settle in the same tick is that Skip's settle. -1 when none.
+var _skip_at: float = -1.0
+## When a Skip's band_snap starts (tick() starts it). -1 when none waits.
+var _snap_at: float = -1.0
 
 
 ## One pooled player and its books, in JarAudio's clock seconds.
@@ -82,20 +82,7 @@ class Voice:
 
 ## File name to the bus it plays on.
 static func bus_for(file: String) -> StringName:
-	if file.begins_with("room_"):
-		return &"Room"
 	return &"Ui" if file in UI_FILES else &"Sfx"
-
-
-## Equal-power day and night gains for a night factor (§5).
-static func room_gains(n: float) -> Vector2:
-	var k: float = clampf(n, 0.0, 1.0)
-	return Vector2(cos(k * PI * 0.5), sin(k * PI * 0.5))
-
-
-## Master volume in dB for a 0..1 setting. 0 mutes.
-static func master_db(v: float) -> float:
-	return -80.0 if v <= 0.0001 else linear_to_db(clampf(v, 0.0, 1.0))
 
 
 ## Event tier to chime. mold_found has its own dark swell.
@@ -106,7 +93,7 @@ static func event_file(event_id: StringName, tier: StringName) -> String:
 
 
 func _ready() -> void:
-	for b: StringName in [&"Room", &"Sfx", &"Ui"]:
+	for b: StringName in [&"Sfx", &"Ui"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			var i: int = AudioServer.bus_count - 1
@@ -116,10 +103,6 @@ func _ready() -> void:
 		_sfx.append(Voice.new(_player(&"Sfx")))
 	for i: int in UI_POOL:
 		_ui.append(Voice.new(_player(&"Ui")))
-	_room_day = _player(&"Room")
-	_room_night = _player(&"Room")
-	_room_day.stream = _load("room_day.ogg")
-	_room_night.stream = _load("room_night.ogg")
 
 
 func _player(bus: StringName) -> AudioStreamPlayer:
@@ -216,7 +199,7 @@ func fade_out(file: String, seconds: float) -> void:
 			_fade(v, seconds)
 
 
-## Players under a bus, live or not: always ROOM_PLAYERS, SFX_POOL and UI_POOL.
+## Players under a bus, live or not: always SFX_POOL and UI_POOL, and 0 on any other bus.
 func player_count(bus: StringName) -> int:
 	var n: int = 0
 	for c: Node in get_children():
@@ -272,54 +255,62 @@ func tick(delta: float) -> void:
 			v.file = ""
 		if v.file == "" and v.next != "":
 			_start(v, v.next)
+	# After the voices, so the Skip fade has freed its players when the snap starts.
+	if _snap_at >= 0.0 and _clock >= _snap_at:
+		_snap_at = -1.0
+		play(FEED[&"settle"])
 
 
 func on_feedback(moment: StringName) -> void:
 	play(FEEDBACK.get(moment, ""))
 
 
+## Bus.feed_moment. Under reduce motion only the settle sounds. A normal settle fades feed_stir over
+## SETTLE_FADE_S and starts band_snap at once. The settle right after on_feed_skip() starts band_snap when
+## the Skip fade ends, SKIP_FADE_S later (audio-direction §5, D-083).
 func on_feed(step: StringName) -> void:
 	if reduce_motion and step != &"settle":
 		return
-	if step == &"settle":
-		fade_out("feed_stir", 0.12)
-	play(FEED.get(step, ""))
+	if step != &"settle":
+		play(FEED.get(step, ""))
+		return
+	if _skip_at >= 0.0 and _skip_at == _clock:
+		_skip_at = -1.0
+		_snap_at = _clock + SKIP_FADE_S
+		return
+	fade_out("feed_stir", SETTLE_FADE_S)
+	play(FEED[&"settle"])
+
+
+## Bus.feed_skipped (D-083), sent right before the Skip's settle: every feed sound still playing fades out
+## over SKIP_FADE_S, and one waiting to start after a pool steal never starts.
+func on_feed_skip() -> void:
+	_skip_at = _clock
+	for v: Voice in _sfx:
+		if _is_feed_step(v.next):
+			v.next = ""
+		if _is_feed_step(v.file):
+			_fade(v, SKIP_FADE_S)
+
+
+## A feed step's own sound (hooch, discard, scoop, pour, stir), not the band snap.
+static func _is_feed_step(file: String) -> bool:
+	return file != "" and file != FEED[&"settle"] and file in FEED.values()
 
 
 func on_event(event_id: StringName, tier: StringName) -> void:
 	play(event_file(event_id, tier))
-	if event_id == &"mold_found":
-		_duck_target = DUCK_DB
 
 
 func on_sheet(opened: bool) -> void:
-	_sheets_open = maxi(_sheets_open + (1 if opened else -1), 0)
 	play("sheet_open" if opened else "sheet_close")
-	if not opened and _sheets_open == 0:
-		_duck_target = 0.0
 
 
 func on_smell(started: bool) -> void:
-	_duck_target = DUCK_DB if started else 0.0
 	if started:
 		play("smell_swell")
 	else:
 		fade_out("smell_swell", 0.15)
-
-
-## Room tone: fade in over `seconds` (2 s at session_ready, 1.5 s on resume), or out.
-func room_fade(on: bool, seconds: float) -> void:
-	_room_target = 1.0 if on else 0.0
-	_room_rate = 1.0 / maxf(seconds, 0.01)
-	if on and not _room_day.playing and _can_sound():
-		_room_day.play()
-		_room_night.play()
-
-
-func apply_settings(sound: bool, volume: float) -> void:
-	var m: int = AudioServer.get_bus_index(&"Master")
-	AudioServer.set_bus_mute(m, not sound or volume <= 0.0001)
-	AudioServer.set_bus_volume_db(m, master_db(volume))
 
 
 func _notification(what: int) -> void:
@@ -329,18 +320,9 @@ func _notification(what: int) -> void:
 			v.file = ""
 			v.next = ""
 			v.fade_end = -1.0
-		room_fade(false, 0.15)
+		_skip_at = -1.0
+		_snap_at = -1.0
 
 
 func _process(delta: float) -> void:
 	tick(delta)
-	_room_level = move_toward(_room_level, _room_target, _room_rate * delta)
-	_duck = move_toward(_duck, _duck_target, absf(DUCK_DB) / 0.3 * delta)
-	if _room_day == null:
-		return
-	var g: Vector2 = room_gains(night)
-	_room_day.volume_db = linear_to_db(maxf(g.x * _room_level, 0.0001)) + _duck
-	_room_night.volume_db = linear_to_db(maxf(g.y * _room_level, 0.0001)) + _duck
-	if _room_level <= 0.0 and _room_target <= 0.0 and _room_day.playing:
-		_room_day.stop()
-		_room_night.stop()

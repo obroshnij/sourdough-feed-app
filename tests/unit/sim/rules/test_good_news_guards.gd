@@ -2,11 +2,13 @@ extends RulesCase
 ## AC-19.11 (D-048, extended to the Phase 4 rules): no good-news event fires while the starter is `unhealthy`
 ## or `moldy` (CLAUDE.md rule 5). Each info rule is caught at a real step or action where it fires. Then the
 ## same context is evaluated again with only the danger added, and the rule must return nothing.
-## Owner: T4.
+## Owner: T4, and T1 for the D-073 stage toasts (Phase 5).
 
 ## The Phase 4 good-news rules that AC-19.11 adds to D-048's list.
 const PHASE4: Array[StringName] = [&"waking_up", &"warm_and_quick", &"big_bubble", &"getting_stretchy",
 	&"trait_revealed"]
+## D-073's stage toasts (Phase 5): "Ready to bake" must never sit next to warning signs.
+const PHASE5: Array[StringName] = [&"stage_mature", &"stage_seasoned"]
 ## D-048's good news, plus the two neutral Phase 4 info rules (already guarded, checked again here).
 const SLICE_AND_NEUTRAL: Array[StringName] = [&"first_rise", &"peak_now", &"peaked_while_away",
 	&"hooch_forming", &"back_to_strength", &"first_acetone", &"off_to_nap"]
@@ -137,6 +139,20 @@ func _catch_all() -> Dictionary[StringName, Catch]:
 	warm.away_to(warm.state.sim_time_unix + 6 * H)
 	warm.feed()
 	warm.away_to(warm.state.sim_time_unix + 20 * H)
+	# 5. D-073: a settled steady starter (its first-days toasts spent on earlier days) with maturity set just
+	# under 0.50, fed across it: stage_mature. Then just under 0.83: stage_seasoned. Maturity only changes in
+	# Sim.feed, so the real feed does the crossing.
+	var stages: World = new_game(T0 + 7 * H)
+	worlds.append(_watch(stages))
+	stages.feed(2.0)
+	stages.state.maturity = 0.40
+	for i: int in 3:
+		stages.away_to(stages.state.sim_time_unix + 12 * H)
+		stages.feed(2.0)
+	for threshold: float in [SimConstants.MATURITY_STAGE_MIN[2], SimConstants.MATURITY_STAGE_MIN[3]]:
+		stages.away_to(stages.state.sim_time_unix + 12 * H)
+		stages.state.maturity = threshold - 0.001
+		stages.feed(2.0)
 	for by_id: Dictionary in worlds:
 		for id: StringName in by_id:
 			var c: Catch = by_id[id]
@@ -191,10 +207,18 @@ func test_the_slice_good_news_and_the_neutral_info_rules_too() -> void:
 			_check_guarded(found[id])
 
 
+func test_the_phase_5_stage_toasts_too() -> void:
+	var found: Dictionary[StringName, Catch] = _catch_all()
+	for id: StringName in PHASE5:
+		if check(found.has(id), "%s was caught at a real firing" % id):
+			_check_guarded(found[id])
+
+
 func test_every_info_rule_is_listed_here() -> void:
-	# A new info rule must join one of the two lists above, so its guard is tested.
+	# A new info rule must join one of the lists above, so its guard is tested.
 	var listed: Array[StringName] = PHASE4.duplicate()
 	listed.append_array(SLICE_AND_NEUTRAL)
+	listed.append_array(PHASE5)
 	for r: EventRule in RuleIndex.all():
 		if r.tier == &"info":
 			check(listed.has(r.id), "%s is an info rule with a guard test" % r.id)

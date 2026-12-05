@@ -16,12 +16,11 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	&"toggle_off": Vector2(8.0, 0.2),
 	&"mix": Vector2(18.0, 0.35),
 	&"discard": Vector2(35.0, 0.5),
+	&"settle": Vector2(35.0, 0.5),
 	&"name": Vector2(20.0, 0.4),
 	&"status": Vector2(8.0, 0.2),
 	&"poke": Vector2(8.0, 0.2),
 }
-## Bus.feedback ids with a sound but deliberately no pulse (sound-designer): the volume slider's release.
-const SOUND_ONLY: Array[StringName] = [&"preview"]
 
 var backend: HapticsBackend = null
 var settings: SettingsStore = null

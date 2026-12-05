@@ -12,6 +12,7 @@ const DEVICES: Dictionary[String, Array] = {
 	"android_411x914": [Vector2(411, 914), 24.0, 0.0, "Android"],
 	"iphone_se_375x667": [Vector2(375, 667), 20.0, 0.0, "iOS"],
 	"iphone_17e_390x844": [Vector2(390, 844), 47.0, 34.0, "iOS"],
+	"iphone_17_pro_402x874": [Vector2(402, 874), 62.0, 34.0, "iOS"],
 	"iphone_17_pro_max_440x956": [Vector2(440, 956), 62.0, 34.0, "iOS"],
 }
 
@@ -30,8 +31,10 @@ static func device_insets(device: String) -> SafeInsets:
 	return SafeInsets.make(t, b).with_floors(os_name)
 
 
-## Returns the UiRoot, already inside `holder` (a Control of the device size, added to `parent`).
-static func mount(parent: Node, device: String, text_scale: float = 1.0, night: float = 0.0) -> UiRoot:
+## Returns the UiRoot, already inside `holder` (a Control of the device size, added to `parent`). The launch
+## cover (ux §21.11) is off unless `cover` asks for it, so windowed captures never show it.
+static func mount(parent: Node, device: String, text_scale: float = 1.0, night: float = 0.0,
+		cover: bool = false) -> UiRoot:
 	var holder := Control.new()
 	holder.name = "FixedRoot_" + device
 	holder.size = device_size(device)
@@ -43,7 +46,10 @@ static func mount(parent: Node, device: String, text_scale: float = 1.0, night: 
 	layer.remove_child(ui)
 	_clear_owner(ui)
 	layer.free()
+	var mode: UiRoot.CoverMode = UiRoot.launch_cover_mode
+	UiRoot.launch_cover_mode = UiRoot.CoverMode.ON if cover else UiRoot.CoverMode.OFF
 	holder.add_child(ui)
+	UiRoot.launch_cover_mode = mode
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.set_insets_override(device_insets(device))
 	ui.set_text_scale(text_scale)

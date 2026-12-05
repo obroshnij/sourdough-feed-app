@@ -9,6 +9,9 @@ extends RefCounted
 ## info: a toast live, or a line in the return summary. No buttons. Session releases it once and drops it
 ## from the pending list, so the UI never acknowledges a toast.
 const PRESENT_TOAST: StringName = &"toast"
+## D-073: the stage toasts (RuleStageToast). Their copy is MILESTONE_<ID>_<PART>, and they have no journal line of
+## their own: the stage line written on the same feed is the record.
+const STAGE_TOAST_IDS: Array[StringName] = [&"stage_mature", &"stage_seasoned"]
 ## nudge: a card above the action bar with one action and a dismiss. Pending until acknowledged.
 const PRESENT_CARD: StringName = &"card"
 ## attention: a half sheet that must be acknowledged. Pending until acknowledged; never more than 1.
@@ -46,7 +49,11 @@ func presentation() -> StringName:
 
 ## The events-catalog key for one part of this event, for example key_for("TOAST") is EVENT_FIRST_RISE_TOAST.
 ## Parts: TOAST, TITLE, BODY, BTN, DISMISS, AWAY, JOURNAL_TITLE, JOURNAL_BODY (and event-specific ones).
+## The stage toasts reuse their milestone's keys (events-catalog §4.10 and §4.11): key_for("TOAST") is
+## MILESTONE_STAGE_MATURE_TOAST.
 func key_for(part: String) -> StringName:
+	if STAGE_TOAST_IDS.has(id):
+		return StringName("MILESTONE_%s_%s" % [String(id).to_upper(), part])
 	return StringName("EVENT_%s_%s" % [String(id).to_upper(), part])
 
 

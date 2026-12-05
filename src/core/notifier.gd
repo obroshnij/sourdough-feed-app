@@ -17,8 +17,13 @@ extends RefCounted
 ## - Real time only (D-068, QA's OD-40): the fire time is on the device's wall clock (Clock.real_now_unix()).
 ##   A debug time scale or jump runs the session clock ahead of it, so only the time left until the signs
 ##   carries over, in real seconds, never divided by the scale. Quiet hours apply to that real time.
+## - The dev overlay's test (MAN-D6, D-068) sends the same title and body under TEST_ID, a few seconds out, so
+##   the planned warning is never replaced by it. Debug builds only (Session.debug_send_test_notification()).
 
 const WARNING_ID: String = "warning_signs"
+const TEST_ID: String = "warning_signs_test"
+## How far out the dev overlay's test notification fires.
+const TEST_DELAY_S: int = 10
 const QUIET_START_MIN: int = 22 * 60
 const QUIET_END_MIN: int = 8 * 60
 
@@ -88,3 +93,19 @@ func cancel() -> void:
 
 func is_pending() -> bool:
 	return scheduled_unix != 0
+
+
+## The dev overlay's test (MAN-D6): the warning's real title and body, `delay_s` after `real_now_unix` on the
+## wall clock, under TEST_ID. No quiet hours. Returns the fire time.
+func schedule_test(starter_name: String, real_now_unix: int, delay_s: int = TEST_DELAY_S) -> int:
+	var fire: int = real_now_unix + maxi(1, delay_s)
+	var args: Dictionary = {"name": starter_name}
+	backend.schedule(TEST_ID, fire, Keys.format(&"NOTIF_WARNING_TITLE", args),
+		Keys.format(&"NOTIF_WARNING_BODY", args))
+	return fire
+
+
+## Every notification this game ever scheduled, gone ("Erase all data", D-062).
+func cancel_all() -> void:
+	backend.cancel_all()
+	scheduled_unix = 0

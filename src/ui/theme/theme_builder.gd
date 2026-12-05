@@ -21,11 +21,11 @@ const OUTLINE_W: int = 2
 ## Theme type variations, by component.
 const LABEL_TYPES: Array[StringName] = [
 	&"TitleLabel", &"NameLabel", &"HintLabel", &"BodyLabel", &"SectionLabel", &"ToastLabel",
-	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel",
+	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel", &"LinkTitleLabel",
 ]
 const BUTTON_TYPES: Array[StringName] = [
 	&"PrimaryButton", &"SecondaryButton", &"TextButton", &"IconButton", &"ChipButton",
-	&"ActionBarButton", &"ActionBarButtonLocked", &"StatusPill", &"ToggleRow", &"StepButton",
+	&"ActionBarButton", &"ActionBarButtonLocked", &"StatusPill", &"ToggleRow", &"StepButton", &"LinkRow",
 ]
 const PANEL_TYPES: Array[StringName] = [
 	&"HudPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
@@ -47,7 +47,7 @@ static func build(palette: UiPalette, text_scale: float) -> Theme:
 	t.default_base_scale = 1.0
 
 	_palette_colors(t, palette)
-	_labels(t, palette, regular, semibold, display, title, body, popup)
+	_labels(t, palette, regular, semibold, display, title, button, body, popup)
 	_buttons(t, palette, regular, semibold, title, button, body, bar)
 	_panels(t, palette)
 	_misc(t, palette, regular, button, body)
@@ -69,7 +69,7 @@ static func _palette_colors(t: Theme, p: UiPalette) -> void:
 
 
 static func _labels(t: Theme, p: UiPalette, regular: Font, semibold: Font, display: Font, title: int,
-		body: int, popup: int) -> void:
+		button: int, body: int, popup: int) -> void:
 	var body_gap: int = _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT)
 	_label(t, &"Label", &"", regular, body, UiPalette.INK, body_gap)
 	_label(t, &"TitleLabel", &"Label", semibold, title, UiPalette.INK, _line_gap(semibold, title, TypeScale.TITLE_LINE_HEIGHT))
@@ -81,6 +81,8 @@ static func _labels(t: Theme, p: UiPalette, regular: Font, semibold: Font, displ
 	_label(t, &"ReasonLabel", &"Label", regular, body, UiPalette.INK_MUTED, body_gap)
 	_label(t, &"BarPopupLabel", &"Label", semibold, popup, p.surface(), 0)
 	_label(t, &"ValueLabel", &"Label", semibold, title, UiPalette.INK, 0)
+	# LinkRow's title (ux §21.1): 17 / 21 / 26 semibold, ink.
+	_label(t, &"LinkTitleLabel", &"Label", semibold, button, UiPalette.INK, _line_gap(semibold, button, TypeScale.BODY_LINE_HEIGHT))
 
 
 static func _label(t: Theme, type: StringName, base: StringName, font: Font, size: int, color: Color,
@@ -186,6 +188,13 @@ static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, titl
 	t.set_stylebox(&"hover_pressed", &"ToggleRow", row)
 	_button_text(t, &"ToggleRow", regular, body, ink, ink, UiPalette.DISABLED)
 	t.set_constant(&"line_spacing", &"ToggleRow", _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT))
+
+	# LinkRow (ux §21.1): no fill at rest. The component fades its own surface_alt press fill (80 / 120 ms) and
+	# lays out its title, sub line and chevron inside these margins.
+	t.set_type_variation(&"LinkRow", &"Button")
+	var link: StyleBox = _empty(4, 8)
+	_button_box(t, &"LinkRow", link, link, link, 12)
+	_button_text(t, &"LinkRow", semibold, button, ink, ink, ink)
 	var _unused: int = title
 
 

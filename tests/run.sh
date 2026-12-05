@@ -2,13 +2,14 @@
 # The one command that says whether a branch is green. Owner: qa-engineer.
 # Contract: docs/test-plan.md §1 (R-0 to R-9) and architecture.md §12.
 #
-#   tests/run.sh                    lints, then --import, then every tests/**/test_*.gd
+#   tests/run.sh                    lints, then --import, then every tests/**/test_*.gd, then the export lint
 #   tests/run.sh -- --filter=save   arguments after -- go to tests/run_tests.gd (R-7)
 #   tests/run.sh --strict           a skipped test or lint counts as a failure (phase exit gate)
 #   tests/run.sh --selftest         prove the runner catches every known false pass (R-9)
 #
-# Environment: GODOT (engine binary), RUN_TIMEOUT_S (outer timeout per Godot call, default 600; the suite
-# took about 210 s on the Mac at the Phase 3 exit, so 300 s left too little room on a loaded machine).
+# Environment: GODOT (engine binary), RUN_TIMEOUT_S (outer timeout per Godot call, default 1200). History:
+# 300 until the Phase 3 exit (suite about 210 s on the Mac), then 600. On 2026-12-05 the suite took 619 s and
+# 632 s on the Mac (703 tests), so 600 killed healthy runs mid-suite; 1200 keeps about 2x headroom (R-6).
 # Exit 0 only when every step passed. The last line is always "RUN: PASS ..." or "RUN: FAIL ...".
 # Written for the bash 3.2 that ships with macOS.
 
@@ -16,7 +17,9 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
-RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-600}"
+# The license lint (tools/qa/check_export_licenses.py) runs the same engine through this variable.
+export GODOT
+RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-1200}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
@@ -240,17 +243,14 @@ lint_golden_fresh() {
 }
 
 # AC-22.1 to AC-22.3 (OD-38): sound-designer's offline check of assets/audio (files, peaks, loudness,
-# edges, loops, the 2 MB budget). It needs ffmpeg for the Ogg loops and numpy. A missing tool FAILS this
-# lint, never skips it (director, 2026-11-27). The first python3 on PATH that can import numpy in -I mode
+# edges, the 2 MB budget). It needs numpy. Since D-082 the set is WAV only, so ffmpeg is no longer required
+# here (OD-55): verify_audio.py still exits non-zero by itself if an Ogg comes back and ffmpeg is missing.
+# A missing tool FAILS this lint, never skips it (director, 2026-11-27). The first python3 on PATH that can import numpy in -I mode
 # runs it: on this Mac /usr/bin/python3 (3.9) has no numpy and /opt/homebrew/bin/python3 does.
 lint_audio() {
   local script="art/audio/scripts/verify_audio.py" log="$WORK/lint_audio.txt" py="" cand code
   if [ ! -f "$ROOT/$script" ]; then
     echo "FAIL lint audio: $script is missing"; LINT_F=$((LINT_F + 1)); return
-  fi
-  if ! command -v ffmpeg >/dev/null 2>&1; then
-    echo "FAIL lint audio: ffmpeg not found on PATH (it decodes the Ogg loops; on macOS: brew install ffmpeg)"
-    LINT_F=$((LINT_F + 1)); return
   fi
   for cand in $(which -a python3 2>/dev/null); do
     if "$cand" -I -c 'import numpy' >/dev/null 2>&1; then py="$cand"; break; fi
@@ -384,6 +384,12 @@ lint_audio
 echo "== godot tests"
 run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
 SUITE_RC=$?
+
+# AC-29.3, OD-49 (approved in D-078): every font OFL text and third-party LICENSE ships, byte for byte, in
+# both iOS presets' exported pack (SIL OFL 1.1, condition 2). It exports with Godot, so it runs after the
+# suite's --import. About 5 s on the Mac.
+echo "== export lint"
+run_lint licenses tools/qa/check_export_licenses.py
 
 STATUS=PASS
 GODOT_SUMMARY="godot $SUITE_P passed, $SUITE_F failed, $SUITE_S skipped"

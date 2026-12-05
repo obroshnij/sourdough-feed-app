@@ -31,6 +31,12 @@ const RESIZE_S: float = 0.22
 ## ux §3: the overflow cue is a 24 pt fade to the surface color at the bottom of the scroll area.
 const FADE_H: float = 24.0
 const GRABBER := Vector2(36, 5)
+## An open sheet follows its content's height at most this many times in one frame. More means a layout
+## feedback loop (the content's height moves the sheet, and the sheet's move changes the content again).
+## Every step of such a loop is a deferred layout call, so it never leaves the frame: the game hangs and the
+## engine's message queue overflows (the QA-P5-2 crash). Past the limit the sheet stops following its content
+## for the rest of the frame and reports one error, so a test fails at once instead of flooding the log.
+const MAX_REMEASURES_PER_FRAME: int = 16
 
 @export var sheet_id: StringName = &""
 @export var title_key: StringName = &""
@@ -75,11 +81,18 @@ var _drag_last_y: float = 0.0
 var _drag_last_t: float = 0.0
 var _drag_speed: float = 0.0
 var _body: VBoxContainer = null
+## D-080: the scroll area's wrapper. Its right margin is minus the scrollbar's reserved width, so only the
+## scroll area reaches into the panel's right padding: the content ends where the header and footer do, and the
+## bar sits in the padding.
+var _scroll_reach: MarginContainer = null
 var _fade: TextureRect = null
 ## The height drawn now; it eases toward sheet_height() when the content resizes while open.
 var _shown_h: float = -1.0
 var _resize_tween: Tween = null
 var _last_h: float = -1.0
+## The frame of the last height change from _on_content_resized, and how many it made in that frame.
+var _remeasure_frame: int = -1
+var _remeasures: int = 0
 
 
 func _ready() -> void:
@@ -96,6 +109,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		_refresh_text()
+	elif what == NOTIFICATION_THEME_CHANGED:
+		_apply_scroll_reach()
 
 
 func is_open() -> bool:
@@ -147,13 +162,36 @@ func fit_height() -> float:
 		var c: Control = child as Control
 		if c == null or not c.visible:
 			continue
-		total += content.get_combined_minimum_size().y if c == scroll else c.get_combined_minimum_size().y
+		total += content.get_combined_minimum_size().y if c == _scroll_reach else c.get_combined_minimum_size().y
 		shown += 1
 	total += sep * maxf(shown - 1, 0)
 	var box: StyleBox = panel.get_theme_stylebox(&"panel")
 	if box != null:
 		total += box.get_minimum_size().y
 	return ceilf(total)
+
+
+## The panel's inner width from the sheet's own geometry: the screen less the safe sides and the panel's
+## padding. Unlike a child's size it's right before the first layout and while the sheet is hidden, so
+## width-driven layouts (tile rows, the place grid, the feed caption) never decide from a stale width.
+func inner_width() -> float:
+	var pad: float = 40.0
+	if panel != null:
+		var box: StyleBox = panel.get_theme_stylebox(&"panel")
+		if box != null:
+			pad = box.get_minimum_size().x
+	return maxf(size.x - _insets.left - _insets.right - pad, 0.0)
+
+
+## The content's width, the same whether or not it scrolls (D-080): inner_width(). The scroll area keeps the
+## scrollbar's width free (SCROLL_MODE_RESERVE) and reaches that far into the panel's right padding.
+func content_width() -> float:
+	return inner_width()
+
+
+## The scrollbar's reserved width.
+func scrollbar_width() -> float:
+	return scroll.get_v_scroll_bar().get_combined_minimum_size().x if scroll != null else 0.0
 
 
 ## True when the content is taller than the scroll area (the overflow cue shows).
@@ -285,7 +323,17 @@ func _build() -> void:
 	scroll.name = "Scroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	# The scrollbar shows only while the content scrolls, but its width is always kept free, so the content is
+	# always content_width() wide. With AUTO the content got the bar's 6 pt back whenever it fit, so its
+	# width hung on its own height: a place card at 150% on the SE wrapped to 169 pt with the bar and 140 without,
+	# the fit sheet followed, and a 1 pt rounding miss mid-slide flipped the bar every step (QA-P5-2's crash).
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	_scroll_reach = MarginContainer.new()
+	_scroll_reach.name = "ScrollReach"
+	_scroll_reach.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_scroll_reach)
+	_scroll_reach.add_child(scroll)
+	_apply_scroll_reach()
 	content = VBoxContainer.new()
 	content.name = "Content"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -317,6 +365,24 @@ func _build() -> void:
 	_footer_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_footer_pad)
 	_body = body
+	# QA-P5-6: the header, footer and Done button count toward a fit sheet's height too. A hidden sheet is
+	# never laid out, so on its first open the title wraps at no width and comes out tall; when it settles,
+	# only the body's minimum size changes (not the content's), and the band must follow it.
+	body.minimum_size_changed.connect(_on_content_resized)
+
+
+## D-080: the scroll area reaches into the panel's right padding by the scrollbar's reserved width, so the
+## content is inner_width() wide and lines up with the header and footer. The theme sets the bar's width.
+func _apply_scroll_reach() -> void:
+	if _scroll_reach == null:
+		return
+	var reach: int = -roundi(scrollbar_width())
+	for side: StringName in [&"margin_left", &"margin_top", &"margin_bottom"]:
+		if not _scroll_reach.has_theme_constant_override(side):
+			_scroll_reach.add_theme_constant_override(side, 0)
+	if not _scroll_reach.has_theme_constant_override(&"margin_right") \
+			or _scroll_reach.get_theme_constant(&"margin_right") != reach:
+		_scroll_reach.add_theme_constant_override(&"margin_right", reach)
 
 
 func _layout() -> void:
@@ -344,6 +410,16 @@ func _on_content_resized() -> void:
 	var target: float = sheet_height()
 	if absf(target - _last_h) < 0.5:
 		_refresh_fade()
+		return
+	var frame: int = Engine.get_process_frames()
+	if frame != _remeasure_frame:
+		_remeasure_frame = frame
+		_remeasures = 0
+	_remeasures += 1
+	if _remeasures > MAX_REMEASURES_PER_FRAME:
+		if _remeasures == MAX_REMEASURES_PER_FRAME + 1:
+			push_error("Sheet %s: its height changed %d times in one frame (now %.0f to %.0f pt), a layout feedback loop; it stops following its content for this frame" % [
+				sheet_id, MAX_REMEASURES_PER_FRAME, _last_h, target])
 		return
 	var from: float = _last_h if _shown_h < 0.0 else _shown_h
 	_last_h = target
@@ -443,8 +519,18 @@ func _on_header_input(event: InputEvent) -> void:
 		_layout()
 
 
+## A swipe down on the header past the threshold, or Android back. Sheets with sub-pages (Settings,
+## ux §21.1) go back one level instead of closing: return true to keep the sheet open.
+func back_one_level() -> bool:
+	return false
+
+
 func _finish_drag() -> void:
 	if _drag_offset > sheet_height() * UiMotion.SWIPE_FRACTION or _drag_speed > UiMotion.SWIPE_SPEED:
+		if back_one_level():
+			var spring: Tween = create_tween()
+			spring.tween_method(_set_drag, _drag_offset, 0.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			return
 		_slide = _drag_offset / maxf(sheet_height(), 1.0)
 		_drag_offset = 0.0
 		close()

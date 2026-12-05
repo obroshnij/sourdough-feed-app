@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26.
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03.
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -21,7 +21,7 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 |---|---|---|---|---|---|
 | `young` | below 0.33 | Day 0. The gifted starter begins at 0.2. | Day 0 | A little slower and lower for now, sometimes a `cheesy` smell (the sim doesn't vary young rises) | The P0 set |
 | `steady` | 0.33 | Day 6 | Day 8 | Reliable rise and fall | Trait reveal. P1: `rye`, hydration presets, `window_sill`, `consistency` and `development` chips |
-| `mature` | 0.50 | Day 16 | Day 21 | Reliably doubles ("ready to bake") | P1: `spelt`, `proofing_box` |
+| `mature` | 0.50 | Day 16 | Day 21 | Full strength for its flour and place: maturity no longer holds the rise back (`mat_f` 1.0, spec §7). "Ready to bake". White flour at room temperature doubles (2.18× at 1:1:1, 22 °C, spec §15). A mostly-rye starter peaks at about 1.65× (spec §4) | P1: `spelt`, `proofing_box` |
 | `seasoned` | 0.83 | Day 51.5 | Day 69 | Robust (game label) | P2: containers |
 
 **Rules:**
@@ -33,7 +33,7 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 | Once-daily player | A once-daily player on the matched ratio (1:5:5) reaches each stage in 1.31× to 1.34× the twice-daily time. That meets the 1.5× design target (BT-14b). |
 | Mismatched routine | Once daily at 1:1:1 is hungry half of each day. It reaches `steady` on day 18 and `mature` on day 46. Keep this as a gentle lesson. The feed sheet hint (mechanics §2.2) points the player to 1:5:5, so the slowness is always explained and never silent. |
 | Decay | Maturity **never decreases** (v1). Neglect costs time, not progress. |
-| Display | A stage change is a milestone. It shows in the `development` inspection (P1) and the journal, never as a bar. |
+| Display | A stage change is a milestone (§4.1). It shows in the `development` inspection (P1) and the journal, never as a bar. |
 
 ## 3. Unlocks
 
@@ -69,24 +69,92 @@ Milestones are one-time. Each writes a journal entry. If a milestone fires at th
 - **Starter:** resets with a new starter.
 - **Player:** kept forever.
 
-| id | Scope | Tier | Trigger |
-|---|---|---|---|
-| `named` | Starter | P0 | Name confirmed (B4) |
-| `first_feed` | Starter | P0 | First real-time feed (B7) |
-| `first_rise` | Starter | P0 | Paired with the `first_rise` event |
-| `first_peak` | Starter | P0 | First real-time `at_peak`, seen or not |
-| `first_double` | Starter | P0 | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. |
-| `first_hooch` | Starter | P0 | `hooch_forming` first fires |
-| `first_nap` | Starter | P0 | First move to `fridge` |
-| `first_wake` | Starter | P0 | Paired with the `waking_up` event |
-| `comeback` | Starter | P0 | `back_to_strength` after a feed whose **pre-feed** `starved_h` was ≥ 24 |
-| `rescued` | Starter | P0 | Out of `unhealthy` after a rescue feed |
-| `nose_for_it` | Player | P0 | 4 distinct smell descriptors smelled |
-| `stage_steady`, `stage_mature`, `stage_seasoned` | Starter | P0 | The stage is reached. `stage_mature` reads "ready to bake". |
-| `one_week`, `one_month` | Starter | P0 | Calendar days since `adopted_at`: days owned, not days played |
-| `flour_<id>` | Player | P1 | First feed with each flour |
-| `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event |
-| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). |
+The last column says what the code writes today (Phase 5, `16b68a7`). Rows marked post-MVP are not built in the MVP (D-073), because D-068 adds nothing further to the MVP journal. Their `MILESTONE_*` keys stay in the catalog, unused for now.
+
+| id | Scope | Tier | Trigger | Written today |
+|---|---|---|---|---|
+| `named` | Starter | P0 | Name confirmed (B4) | Inside the Day one page (tour and skip starters only, D-070) |
+| `first_feed` | Starter | P0 | First real-time feed (B7) | The Day one page (same) |
+| `first_rise` | Starter | P0 | Paired with the `first_rise` event | The event's line |
+| `first_peak` | Starter | Post-MVP | First real-time `at_peak`, seen or not | Post-MVP (D-068). The `whole_wheat` unlock line marks it for the first starter only. |
+| `first_double` | Starter | Post-MVP | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. | Post-MVP (D-068) |
+| `first_hooch` | Starter | P0 | `hooch_forming` first fires | The event's line |
+| `first_nap` | Starter | P0 | First move to `fridge` | The `off_to_nap` line (D-067) |
+| `first_wake` | Starter | P0 | Paired with the `waking_up` event | The event's line |
+| `comeback` | Starter | P0 | `back_to_strength` after a feed whose **pre-feed** `starved_h` was ≥ 24 | The event's line |
+| `rescued` | Starter | Post-MVP | Out of `unhealthy` after a rescue feed | Post-MVP (D-068). The feed line reads as a rescue feed (`JOURNAL_LOG_FEED_RESCUE`). |
+| `nose_for_it` | Player | Post-MVP | 4 distinct smell descriptors smelled | Post-MVP (D-068) |
+| `stage_steady`, `stage_mature`, `stage_seasoned` | Starter | P0 | §4.1 (OD-46) | §4.1, to be built in Phase 5 (`t1-core`) |
+| `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played | Post-MVP (D-068) |
+| `flour_<id>` | Player | Post-MVP | First feed with each flour | Post-MVP (D-068). The unlock lines mark rye and spelt arriving. |
+| `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event | The trait page |
+| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). | The memorial page |
+
+### 4.1 Stage milestones (OD-46)
+
+Gentle markers, not achievements. One journal line per stage per starter, and a toast only at `mature` and `seasoned`. No new randomness, and no new save field: each rule is computed from the starter state, the journal and the event ledger.
+
+**Facts the rules stand on:**
+- Maturity changes only inside `Sim.feed` (spec §6).
+- It never falls (spec §9).
+- Every preset starts at 0.2, `young` (`StarterPresets.PRESET_MATURITY`).
+- So a stage is only ever reached at a live feed. One feed gains at most 0.0256 (0.01024 × the 2.5 cap), less than any gap between thresholds, so a feed crosses at most one of them.
+
+| Rule | Value |
+|---|---|
+| Stage | `SimConstants.maturity_stage(maturity)`: `steady` 0.33, `mature` 0.50, `seasoned` 0.83 (spec §9) |
+| When checked | After every accepted `feed` action on a real starter, after `Sim.feed` and the derive, so the post-feed state is what counts. Never on a grid step, in catch-up, in the onboarding demo (sandboxed, EC-26) or on the empty jar. |
+| **Line due** for stage S | All 3 hold: (1) the stage after the feed is S or higher; (2) this starter's journal has no `milestone` entry with `data.milestone == "stage"` and `data.stage == S`; (3) the post-feed state is not `unhealthy` or `moldy` (`RuleFacts.shows_danger`; CLAUDE.md rule 5: never "ready to bake" next to warning signs). |
+| The line | `kind` `milestone`, `text_key` `MILESTONE_STAGE_<S>_TITLE`, `data` = `{milestone: "stage", stage: "<s>", body_key: "MILESTONE_STAGE_<S>_BODY"}`, `at_unix` = the feed's time, no `args`. Appended right after the feed line, so before that feed's event lines and unlock lines. When more than one line is due on one feed (older saves only), they go in stage order. |
+| Once per starter | Rule (2). Milestone entries are never trimmed (`JournalEntry.append_capped`), and every entry carries `starter_id`, so the check holds over the starter's whole life. |
+| **Toast**: `steady` | **None.** That feed is already told by `getting_stretchy` (unless the starter is mostly rye, D-069) and `trait_revealed`, and mechanics §7.3 says the event shows. `MILESTONE_STAGE_STEADY_TOAST` stays unused. The OD-48 count for the steady day is unchanged. |
+| **Toast**: `mature`, `seasoned` | One `info` toast, `MILESTONE_STAGE_<S>_TOAST`. **Due** on a feed when all 3 hold: the stage after the feed is exactly S, the post-feed state shows no danger, and this toast hasn't been admitted for this starter (`RuleFacts.fired_for_starter`, keyed on `born_unix`). It goes through `EventScheduler.admit` like any info event, so it takes one of the day's 4 info toasts. |
+| Cap full (OD-48) | The line is written anyway, and the toast waits. It's due again on the next feed, the same as `getting_stretchy`. Both copies stay true later, because maturity never falls. It stops being due once the starter reaches the next stage, which takes weeks. |
+| The toast's journal | None of its own. The stage line is the record, the same one-line rule as D-067. |
+| Catch-up (D-061) | Neither can fire in catch-up, because catch-up never feeds. Neither appears in a return summary. Both are action-only (`on_steps` false), so `step_registry()` leaves them out and PERF-03 is unchanged. |
+| Memorial, then a new starter | Stages are per starter. The new starter starts at 0.2, so it earns all 3 lines and both toasts again, once each. The old chapter keeps its lines. Unlocks are per player, so the new starter's stage feeds write no unlock lines. |
+| Older saves | A starter already past a threshold when this ships gets its missing lines on its next clean feed, dated at that feed. If it is already `mature`, it gets the `steady` and `mature` lines and only the `mature` toast. The `steady` stage never toasts, and the toast rule needs the stage to be exactly S. |
+| Skip path ("I've kept a starter before") | It opens unlocks, not stages. A skip-path starter reaches each stage like any other. |
+
+**What the player gets on each crossing feed** (journal order; toasts in brackets):
+
+| Feed | Journal | Live toasts |
+|---|---|---|
+| Reaches `steady` (day 6 at twice daily 1:2:2, §2) | Feed line, then `stage_steady`, then `getting_stretchy` (not for a mostly-rye starter), then the trait page, then the unlock lines (first starter only): `window_sill` unless a fridge wake opened it, then `rye`, hydration and the inspect line | Up to 2: [`getting_stretchy`] and [`trait_revealed`]. Unlock lines are journal-only. |
+| Reaches `mature` (day 16) | Feed line, then `stage_mature`, then the `spelt` and `proofing_box` unlock lines (first starter only) | 1: [`stage_mature`] |
+| Reaches `seasoned` (day 51.5) | Feed line, then `stage_seasoned` | 1: [`stage_seasoned`] |
+
+**Copy truth** (narrative's check, agreed 2026-12-03):
+- Every line must be true at a freshly fed starter of any origin (M.'s starter, M.'s spare, a friend's spoonful) and any flour.
+- A late toast must still be true days after the crossing, on another flour or in another place.
+- The `mature` lines can't say "doubles": a mostly-rye starter peaks at about 1.65× (spec §4, `NEAR` words).
+- What is true at `mature`: maturity stops holding the rise back (`mat_f` reaches 1.0 at 0.50, spec §7).
+- What is true at `steady`: the young `cheesy` note is gone (spec §13).
+- `seasoned` is a game label with no sim effect (spec §9).
+
+**Implementation (D-073):**
+- Each toast is a feed-only `info` event rule (`on_steps` false, `background` false, D-061), with the ids `stage_mature` and `stage_seasoned`.
+- `t1-core` appends them to the tie order in `rule_index.gd`.
+- They get real entries in `events-catalog.md`. Their toast copy uses the key named there.
+- Session writes no event line for them.
+
+**Test cases** (sent to `qa`):
+
+| # | Setup | Expected |
+|---|---|---|
+| SM-1 | Starter just under 0.33 after a real peak (`peak_rise` ≥ 1.5, vigor ≥ 0.6, not mostly rye). Feed 1:2:2 so maturity crosses 0.33. | One `stage_steady` line, right after the feed line and before the `getting_stretchy` line and the unlock lines. Raised toasts: `getting_stretchy` and `trait_revealed`. No stage toast, and the info count for the day goes up by 2, not 3. |
+| SM-2 | SM-1, then 3 more feeds | No second `stage_steady` line |
+| SM-3 | A feed that leaves maturity under 0.33, or a feed after a peak under 1.5× (no gain) | No stage line |
+| SM-4 | Starter just under 0.50, feed crosses it | One `stage_mature` line. One raised info event whose toast reads `MILESTONE_STAGE_MATURE_TOAST`. The info count goes up by 1. No `EVENT_*` journal line for it. |
+| SM-5 | SM-4 with 4 info toasts already admitted that local day | The line is written, and no toast. On the next feed after the local day rolls over, the toast is raised once, with no second line. |
+| SM-6 | Mostly-rye starter (rye share ≥ 0.5) crossing 0.33, then 0.50 | The `stage_steady` line and the trait toast are there, and `getting_stretchy` isn't. At 0.50, the `stage_mature` line and toast fire as in SM-4. |
+| SM-7 | 14-day catch-up and `debug_advance` from a starter at 0.329, 0.499 and 0.829 | No stage line and no stage event. No stage rule in `EventRules.step_registry()`. |
+| SM-8 | Rule-level, with a forced post-feed derived state of `unhealthy` (the real sim leaves `unhealthy` at the feed, spec §15) | No line and no toast. Both come on the next clean feed. |
+| SM-9 | Discard at mold, Start again, then take the new starter to `steady` and `mature` | The new chapter starts with no stage lines. It gets its own lines and its own `stage_mature` toast. The old chapter's lines are kept. No unlock lines this time. |
+| SM-10 | Load a save at maturity 0.40 with no stage lines, then feed. Repeat at 0.55. | 0.40: one `steady` line, dated at that feed, and no toast. 0.55: `steady` then `mature` lines on one feed, and only the `mature` toast. |
+| SM-11 | Starter just under 0.83, feed crosses it. Also a save at 0.85 with no stage lines. | Crossing: a `stage_seasoned` line and toast. The 0.85 save: 3 lines in order, only the `seasoned` toast, and the `mature` toast never fires later. |
+| SM-12 | The same save and the same action list, run twice | The same lines, keys, order and times, and the same raised events |
+| SM-13 | Journal filled past `BYTE_CAP` after the 3 stage lines | All 3 stage lines survive the trim |
 
 ## 5. Personality traits (P1)
 
@@ -132,7 +200,7 @@ The trait ids follow narrative's list. New ids need the director (game-design OD
 | Tier | Content |
 |---|---|
 | **P0 (minimal log)** | A chronological list of feeds (time, ratio, flour, grams), peaks (time, `peak_rise` in words), smells (once per descriptor per cycle), milestones, return summaries and dropped events, plus the memorial page. One chapter per starter. Read-only. |
-| **P1 (rich)** | A rise sketch per cycle from recorded samples, a jar snapshot at each stage milestone, a name page and a trait page. |
+| **P1 (rich)** | A rise sketch per cycle from recorded samples, a jar snapshot at each stage milestone, a name page and a trait page. The MVP keeps only the trait page, unlock lines, Day one, the stage lines (§4.1) and memorials (D-068). |
 | **P2** | Player notes, achievements on the back page, bread bakes. |
 
 ## 8. What we deliberately don't do

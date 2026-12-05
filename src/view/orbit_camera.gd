@@ -9,7 +9,10 @@ extends Node3D
 ## - Home: yaw -12 deg (toward the key side), pitch 15 deg, the art preview distance and target.
 ## - Free orbit: yaw +-70 deg from the front (8 deg band), pitch -5 to +35 deg (5 deg band). Focus presets
 ##   (inspection) may go past these.
-## - Frame shift: an off-axis frustum centers the jar in the region the UI leaves free.
+## - Frame shift: an off-axis frustum centers the jar in the region the UI leaves free, and the home
+##   distance fits the whole jar in it (past FIT_DIST_MAX, a wider frustum does). That region is the
+##   only framing input: with a sheet open, UiRoot sends the band between safe top + 8 and the sheet's
+##   top edge (ux-design §3, D-062).
 ## Pose angles are in degrees.
 
 signal tapped(screen_pos: Vector2)
@@ -51,6 +54,11 @@ const SURFACE_PITCH: float = 76.0
 const JAR_CENTER: Vector3 = Vector3(0.0, 0.1018, 0.0)
 const JAR_EXTENT_M: float = 0.22
 const FRAME_MARGIN: float = 0.06
+## The home distance stays in this range. A band too short for the jar at FIT_DIST_MAX (a 160 pt band,
+## ux-design §3, needs about 2.5 m on a 956 pt screen) widens the frustum instead, so the camera never
+## goes farther back than it already could.
+const FIT_DIST_MIN: float = 0.35
+const FIT_DIST_MAX: float = 1.5
 ## D-049: the camera never goes lower than this above the counter top.
 const COUNTER_CLEARANCE_M: float = 0.02
 ## Bubbles inspection (art-direction.md §18.7, revised): fixed angle and distance for every state.
@@ -64,9 +72,15 @@ const DEV_ORBIT_DEG: float = 40.0
 const DEV_ORBIT_S: float = 3.0
 const DEV_DIST_MUL: float = 1.2
 const DEV_STILL_YAW: float = -45.0
+## Mold close-up pitch, and the lowest it goes to see the top under a closed lid (D-079).
+const MOLD_PITCH: float = 38.0
+const MOLD_PITCH_MIN: float = 10.0
 ## Reduce motion cuts (ux-design §16).
 const CUT_S: float = 0.2
 const RESET_CUT_S: float = 0.15
+## A new region reframes over this long with a cubic ease-out: the same curve and length as a sheet
+## sliding open (UiMotion.SHEET_OPEN), so the jar moves with the sheet.
+const REFRAME_S: float = 0.3
 
 ## Pose (degrees and meters).
 var yaw: float = HOME_YAW
@@ -82,6 +96,12 @@ var fov_deg: float = FOV_DEG
 ## so the whole jar fits the free region with even margins.
 var home_dist: float = HOME_DISTANCE
 var home_target: Vector3 = HOME_TARGET
+## The home distance the frame uses right now. It eases to home_dist together with the frame shift,
+## so a sheet opening is one smooth reframe rather than a jump in size followed by a slide.
+var frame_dist: float = HOME_DISTANCE
+## Frustum size multiplier, 1.0 unless the region is too short for the jar at FIT_DIST_MAX. It eases
+## with the shift and the distance.
+var frame_scale: float = 1.0
 var yaw_velocity: float = 0.0
 var pitch_velocity: float = 0.0
 var input_enabled: bool = true
@@ -91,8 +111,8 @@ var starter_top_y: float = 0.098
 var starter_level_m: float = 0.030
 ## Middle of the real paste: floor + 0.55 x level_m x rise (world y, meters).
 var starter_mid_y: float = 0.0245
-## HUD plate bottom as a fraction of the screen height (from the jar region), for sheet framing.
-var _region_top: float = 0.24
+## The visible cover's box at rest, in rig space (World sets it before a focus). Empty means no lid.
+var lid_box: AABB = AABB()
 var focus_target: StringName = &""
 
 var camera: Camera3D
@@ -114,8 +134,11 @@ var _frame_dyaw: float = 0.0
 var _frame_dpitch: float = 0.0
 var _last_move_ms: int = 0
 var _region_shift: float = 0.0
-var _sheet_shift: float = 0.0
+var _has_region: bool = false
 var _shift_from: float = 0.0
+var _dist_from: float = HOME_DISTANCE
+var _region_scale: float = 1.0
+var _scale_from: float = 1.0
 var _shift_t: float = 1.0
 var _zoom_at_limit: bool = false
 
@@ -169,13 +192,14 @@ func home_distance() -> float:
 
 
 func distance() -> float:
-	return home_dist / zoom
+	return frame_dist / zoom
 
 
-## Snaps to a pose. Used by captures, tests and the scrubber.
+## Snaps to a pose, finishing any reframe first. Used by captures, tests and the scrubber.
 func set_pose(p_yaw: float, p_pitch: float, p_distance: float, p_target: Vector3) -> void:
 	_anim_t = -1.0
 	_then = null
+	_finish_reframe()
 	yaw = p_yaw
 	pitch = p_pitch
 	zoom = home_dist / maxf(p_distance, 0.001)
@@ -240,6 +264,38 @@ func release_focus() -> void:
 		cut.emit(CUT_S)
 
 
+## The poses a preset holds the camera at: the end pose, and for development both ends of its turn
+## (the still 3/4 view under reduce motion). World checks each one's view of the starter (D-079).
+func hold_poses(what: StringName) -> Array[Pose]:
+	if what == &"home":
+		return [home_pose()] as Array[Pose]
+	if what == &"development":
+		if reduce_motion:
+			return [development_still_pose()] as Array[Pose]
+		var start: Pose = focus_pose(what)
+		return [start, Pose.new(start.yaw + DEV_ORBIT_DEG, start.pitch, start.zoom, start.target)] as Array[Pose]
+	return [focus_pose(what)] as Array[Pose]
+
+
+## Where the camera sits for a pose once any reframe has settled (same math as apply_pose).
+func pose_position(p: Pose) -> Vector3:
+	return _orbit_position(p.yaw, p.pitch, home_dist / maxf(p.zoom, 0.001), p.target)
+
+
+## True when the line from a pose's camera to the starter top's center crosses `box` (rig space).
+func pose_hits(p: Pose, box: AABB) -> bool:
+	return box.has_volume() and box.intersects_segment(pose_position(p), Vector3(0.0, starter_top_y, 0.0)) != null
+
+
+static func _orbit_position(p_yaw: float, p_pitch: float, dist: float, p_target: Vector3) -> Vector3:
+	var y: float = deg_to_rad(p_yaw)
+	var p: float = deg_to_rad(p_pitch)
+	var dir := Vector3(cos(p) * sin(y), sin(p), cos(p) * cos(y))
+	var pos: Vector3 = p_target + dir * dist
+	pos.y = maxf(pos.y, COUNTER_CLEARANCE_M)
+	return pos
+
+
 ## The pose for a focus preset. Close-ups match art-direction.md §16.2.
 func focus_pose(what: StringName) -> Pose:
 	var floor_y: float = JarGeometry.FLOOR_Y_M
@@ -250,8 +306,13 @@ func focus_pose(what: StringName) -> Pose:
 			var y: float = maxf(starter_mid_y, starter_top_y - 0.020)
 			return Pose.new(BUBBLES_YAW, BUBBLES_PITCH, home_dist / BUBBLES_DIST_M, Vector3(0.0, y, 0.0))
 		&"mold":
-			# Colony close-up (D-023): the top and the glass just above it, from the front left.
-			return Pose.new(-20.0, 38.0, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
+			# Colony close-up (D-023): the top and the glass just above it, from the front left. The jar
+			# stays closed at mold (D-079), so when the lid would hide the top (a full jar), it looks
+			# lower, through the glass, 1 degree at a time.
+			var m := Pose.new(-20.0, MOLD_PITCH, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
+			while m.pitch > MOLD_PITCH_MIN and pose_hits(m, lid_box):
+				m.pitch -= 1.0
+			return m
 		&"surface":
 			var off_s := Vector3(0.0, 0.194, 0.0524)
 			return Pose.new(0.0, SURFACE_PITCH, home_dist / off_s.length(), Vector3(0.0, starter_top_y, -0.004))
@@ -272,40 +333,46 @@ func development_still_pose() -> Pose:
 	return Pose.new(DEV_STILL_YAW, HOME_PITCH, 1.0 / DEV_DIST_MUL, home_target)
 
 
-## The free region (Bus.jar_region_changed) in pt, and the screen height in pt.
+## The free region (Bus.jar_region_changed) in pt, and the screen height in pt: the main screen's
+## region between the HUD plate and the action bar, or with a sheet open the band above it. The target
+## is centered in it and the whole jar fits it. QA-P5-2: an older per-sheet cover shift was added on top
+## of the band's own shift, which pushed the jar's top off the screen; the region alone frames it now,
+## so the order of sheet_opened and jar_region_changed doesn't matter.
 func set_jar_region(region: Rect2, screen_h_pt: float) -> void:
 	if screen_h_pt <= 1.0 or region.size.y <= 1.0:
 		return
 	var center: float = (region.position.y + region.size.y * 0.5) / screen_h_pt
 	_region_shift = 0.5 - center
-	_region_top = clampf(region.position.y / screen_h_pt, 0.0, 0.6)
-	# Fit the jar's projected height into the region, with FRAME_MARGIN of it top and bottom.
-	var frac: float = clampf(region.size.y / screen_h_pt, 0.2, 1.0)
+	# Fit the jar's projected height into the region, with FRAME_MARGIN of it top and bottom. Past
+	# FIT_DIST_MAX the frustum widens by the rest, which frames the jar the same way.
+	var frac: float = clampf(region.size.y / screen_h_pt, 0.05, 1.0)
 	var fit: float = JAR_EXTENT_M / (2.0 * tan(deg_to_rad(fov_deg) * 0.5) * frac * (1.0 - 2.0 * FRAME_MARGIN))
-	home_dist = clampf(fit, 0.35, 1.5)
+	home_dist = clampf(fit, FIT_DIST_MIN, FIT_DIST_MAX)
+	_region_scale = maxf(fit / FIT_DIST_MAX, 1.0)
 	home_target = JAR_CENTER
 	if focus_target == &"" and not gestures.active():
 		target = home_target
-		apply_pose()
-	_start_shift()
-
-
-## A sheet covers the bottom `cover_fraction` of the screen: center the target in the band between
-## the HUD plate and the sheet's top edge.
-func set_sheet_cover(cover_fraction: float) -> void:
-	if cover_fraction <= 0.0:
-		_sheet_shift = 0.0
-	else:
-		var center: float = (_region_top + (1.0 - cover_fraction)) * 0.5
-		_sheet_shift = (0.5 - center) - _region_shift
-	_start_shift()
-
-
-func _start_shift() -> void:
+	# The first region frames the jar at once (under the launch cover). Later ones ease.
 	_shift_from = frame_shift
-	_shift_t = 1.0 if reduce_motion else 0.0
-	if reduce_motion:
-		frame_shift = _region_shift + _sheet_shift
+	_dist_from = frame_dist
+	_scale_from = frame_scale
+	_shift_t = 0.0
+	if reduce_motion or not _has_region:
+		_finish_reframe()
+	_has_region = true
+	apply_pose()
+
+
+## True while the frame is still easing to the last region.
+func is_reframing() -> bool:
+	return _shift_t < 1.0
+
+
+func _finish_reframe() -> void:
+	_shift_t = 1.0
+	frame_shift = _region_shift
+	frame_dist = home_dist
+	frame_scale = _region_scale
 
 
 func stop_inertia() -> void:
@@ -448,9 +515,14 @@ func _process(delta: float) -> void:
 	_animate(delta)
 	_idle(delta)
 	if _shift_t < 1.0:
-		_shift_t = minf(_shift_t + delta / 0.3, 1.0)
-		var k: float = 1.0 - pow(1.0 - _shift_t, 3.0)
-		frame_shift = lerpf(_shift_from, _region_shift + _sheet_shift, k)
+		_shift_t = minf(_shift_t + delta / REFRAME_S, 1.0)
+		if _shift_t > 1.0 - 1e-6:
+			_finish_reframe()
+		else:
+			var k: float = 1.0 - pow(1.0 - _shift_t, 3.0)
+			frame_shift = lerpf(_shift_from, _region_shift, k)
+			frame_dist = lerpf(_dist_from, home_dist, k)
+			frame_scale = lerpf(_scale_from, _region_scale, k)
 	apply_pose()
 
 
@@ -554,14 +626,10 @@ func is_animating() -> bool:
 func apply_pose() -> void:
 	if camera == null:
 		return
-	var y: float = deg_to_rad(yaw)
-	var p: float = deg_to_rad(pitch)
-	var dir := Vector3(cos(p) * sin(y), sin(p), cos(p) * cos(y))
-	var pos: Vector3 = target + dir * distance()
-	pos.y = maxf(pos.y, COUNTER_CLEARANCE_M)
+	var pos: Vector3 = _orbit_position(yaw, pitch, distance(), target)
 	var up: Vector3 = Vector3.UP if absf(pitch) < 89.0 else Vector3.FORWARD
 	camera.look_at_from_position(pos, target, up)
-	camera.size = 2.0 * NEAR * tan(deg_to_rad(fov_deg) * 0.5)
+	camera.size = 2.0 * NEAR * tan(deg_to_rad(fov_deg) * 0.5) * frame_scale
 	camera.frustum_offset = Vector2(0.0, -frame_shift * camera.size)
 
 

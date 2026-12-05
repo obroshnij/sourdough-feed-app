@@ -62,6 +62,13 @@ func invalidate_size() -> void:
 static func append_capped(list: Array[JournalEntry], entry: JournalEntry, cap: int = CAP,
 		byte_cap: int = BYTE_CAP) -> void:
 	list.append(entry)
+	trim_capped(list, cap, byte_cap)
+
+
+## Trims `list` to the caps, in append_capped's order. Also for an entry that grew in place (Session's merge of
+## quick moves adds `merged_moves`, OD-22): without it the merged line could leave the journal a few bytes over
+## BYTE_CAP (AC-25.5, Phase 5).
+static func trim_capped(list: Array[JournalEntry], cap: int = CAP, byte_cap: int = BYTE_CAP) -> void:
 	var total: int = 0
 	for e: JournalEntry in list:
 		total += e.saved_bytes()

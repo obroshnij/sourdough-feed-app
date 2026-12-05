@@ -1,6 +1,8 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 4 (polish and the rest of the MVP). Last updated 2026-11-28 (the Phase 4 final round, §3A.15).
+Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-05 (D-082, no background room tone: AC-22.10 removed; AC-22.1, 22.2, 22.7, 22.11 and 22.12 reworded; the new AC-22.13 "idle is silent"; their traceability, MAN-D5, MAN-P5.5 and OD-55; then the sound-designer's overlap numbers in AC-22.11, finding QA-P5-7 (the feed's hooch and settle beats never reach the jar), AC-22.6 and 05.7 to part, MAN-D4, OD-56; then the `no-room-tone` test names with QA's runs and 2 mutants on d4b1f67, QA-P5-7 fixed by D-083 there, a MAN-D4 Skip item, and OD-55 done with R-6; then the OD-56 lint's numbers in AC-22.11, run by QA on d25238b, and QA-P5-8, a rare Skip clip; then the merged tree's strict gate: AC-22.6, 22.13 and 05.7 covered and QA-P5-7 closed, R-6's timeout raised to 1200 s after three gates hit 600 s, LINT-13 (Bus names) and OD-57). Before that, 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
+
+**Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
 **Phase 4 additions:** the re-scope for iOS first and no screen readers (§3.14), the Phase 4 acceptance criteria AC-13 to AC-27 with their traceability (§3A), new edge cases EC-26 to EC-32 (§5), the iPhone play checklist MAN-D0 to MAN-D7 (§6), and Phase 4 open items (§13).
 
@@ -33,13 +35,14 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 2. Strategy by layer
 3. Acceptance criteria for the 12 vertical-slice items (and the Phase 4 re-scope, §3.14)
 3A. Phase 4 acceptance criteria (AC-13 to AC-27)
+3B. Phase 5 acceptance criteria (AC-28 to AC-37)
 4. Sim and time tests tied to the specs
 5. Edge-case catalog
 6. What can't be automated, with manual checklists
 7. Performance
 8. Accessibility checks
-9. Device and screen matrix (the iPhone 13 Pro now, the rest in Phase 5)
-10. Definition of done (Phases 2 to 4)
+9. Device and screen matrix (the iPhone 13 Pro, and 4 iPhone sizes in a Mac window)
+10. Definition of done (Phases 2 to 5)
 11. Bug severity scale
 12. Seams the tests use
 13. Open items
@@ -78,7 +81,7 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 | R-3 | A `Logger` subclass registered with `OS.add_logger()`. Any `_log_error` during a test (a null call, `push_error`, an `assert`) fails that test. |
 | R-4 | Tests extend `TestCase` (`tests/lib/case_base.gd`) and assert through its `check*` methods. A test with 0 checks fails. Tests never rely on `assert()`, which release builds strip. `skip(reason)` marks a test skipped. A failure recorded before the skip still fails it. `expect_error(fragment)` declares one logged error, which then fails the test only if it never appears. |
 | R-5 | One `PASS`, `SKIP <file>::<test> <reason>` or `FAIL <file>::<test> <message>` line per test (a FAIL may add indented detail lines). The last line is exactly `RESULT: <n> passed, <m> failed, <k> skipped`. Then `quit(1 if m > 0 else 0)`. |
-| R-6 | `run.sh` applies the outer timeout `perl -e 'alarm 600; exec @ARGV'` (`RUN_TIMEOUT_S`; 300 until the Phase 3 exit, when the suite reached about 210 s on the Mac). It passes only if the exit code is 0, the last stdout line matches `^RESULT: [0-9]+ passed, 0 failed, [0-9]+ skipped$`, and n > 0. Skips are printed and counted, never passes. `run.sh --strict` (the phase exit gate) also fails on any skip. Before the runner it runs five Python lints: `check_copy.py`, `build_catalog.py --check`, `sim.py vectors`, `verify_glb.py` on `assets/3d/jar_v0.glb` (AC-01.1, D-031, added in Phase 3), golden-fresh (the committed traces equal a fresh `sim.py trace`), and audio (`art/audio/scripts/verify_audio.py`, AC-22.1 to AC-22.3, added in Phase 4, OD-38). The audio lint **fails** when `ffmpeg` or numpy is missing, never skips: it runs with the first `python3` on PATH that can import numpy in `-I` mode (on this Mac `/opt/homebrew/bin/python3`; `/usr/bin/python3` 3.9 has none). QA checked all three outcomes on 2026-11-27: no ffmpeg on PATH gives `FAIL lint audio: ffmpeg not found`, ffmpeg without a numpy python gives `FAIL lint audio: no python3 on PATH can import numpy`, the normal PATH gives `PASS lint audio: RESULT: PASS`. |
+| R-6 | `run.sh` applies the outer timeout `perl -e 'alarm 1200; exec @ARGV'` (`RUN_TIMEOUT_S`). It was 300 until the Phase 3 exit, when the suite reached about 210 s on the Mac, then 600. **On 2026-12-05 it went to 1200**: the suite had grown from 598 tests in 322 s (2026-12-03 morning) to 703 tests in 619 s and 632 s, all on the Mac, so three healthy gates that day were killed mid-suite with "TIMEOUT: the runner was killed after 600 s (a hang, or a runtime error in _init)". Each stopped at a different test, and the same tests pass in the full runs, so it was the budget, not a hang. QA's strict gate with the new default, on 14d58c6 the same day: "Ran 703 tests in 610.6 s", "RUN: PASS (godot 703 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)", Mac. Time-stamping that run's output puts most of the growth in T3's device and text-scale matrices: `test_phase5_band.gd` 63 s (1 test), `test_sheets.gd` 60 s, `test_phase5_layout.gd` 51 s, `test_backfill.gd` 47 s, `test_phase5_sheet_edges.gd` 39 s (1 test), `test_phase5_place_loop.gd` 38 s (OD-57). It passes only if the exit code is 0, the last stdout line matches `^RESULT: [0-9]+ passed, 0 failed, [0-9]+ skipped$`, and n > 0. Skips are printed and counted, never passes. `run.sh --strict` (the phase exit gate) also fails on any skip. Before the runner it runs six Python lints: `check_copy.py`, `build_catalog.py --check`, `sim.py vectors`, `verify_glb.py` on `assets/3d/jar_v0.glb` (AC-01.1, D-031, added in Phase 3), golden-fresh (the committed traces equal a fresh `sim.py trace`), and audio (`art/audio/scripts/verify_audio.py`, AC-22.1 to AC-22.3, added in Phase 4, OD-38). After the runner it runs a seventh, the license lint (`tools/qa/check_export_licenses.py`, AC-29.3, OD-49, approved in D-078, added in Phase 5). It exports both iOS presets with `--export-pack`, so it needs the suite's `--import` first, and it uses the same `GODOT` (exported by `run.sh`). It takes about 4 s. A mutant preset without the OFL files fails it with "RESULT: FAIL (3 license files, 2 presets, 2 missing)". The audio lint **fails** when numpy is missing, never skips: it runs with the first `python3` on PATH that can import numpy in `-I` mode (on this Mac `/opt/homebrew/bin/python3`; `/usr/bin/python3` 3.9 has none). QA checked the outcomes on 2026-11-27: ffmpeg without a numpy python gives `FAIL lint audio: no python3 on PATH can import numpy`, the normal PATH gives `PASS lint audio: RESULT: PASS`. **Since OD-55 (D-082) `run.sh` no longer checks for `ffmpeg` itself.** The set is WAV only once `no-room-tone` merges, and `verify_audio.py` still fails by itself if an Ogg is present without `ffmpeg`. QA ran the lint function alone on 2026-12-05 with `ffmpeg` hidden from PATH: on 7dd2b35 (the 2 Oggs still there) `FAIL lint audio: ... verify_audio.py exited 1` with "ffmpeg not found: needed to decode the Ogg loops"; with the normal PATH `PASS lint audio: RESULT: PASS`. On `no-room-tone` d4b1f67, `verify_audio.py` with `ffmpeg` hidden gives "set size 1537.0 KB of 2048 KB", "RESULT: PASS", exit 0. |
 | R-6b | **Perf retry (OD-39, director 2026-11-27), on the same terms as R-0.** When the only failures are tests in `tests/perf/`, `run.sh` prints `WARN ... retrying only tests/perf/ once in a fresh process (OD-39)` and reruns `run_tests.gd -- --filter=res://tests/perf/`. Both runs print. A pass replaces the perf results, prints `PASS tests/perf/ on the retry (...): perf retried after load`, and the `RUN:` line ends with `perf retried after load`, which any phase-exit report must quote. A second failure fails the run (`FAIL tests/perf/ failed again on the retry`). Any other failure is never retried. Self-test cases `r6_perf_retry_passes` and `r6_perf_retry_fails` (37 of 37 on 2026-11-27). |
 | R-6c | **Leak guard (D-063, OD-34).** Godot reports leaks only at exit, after `RESULT`, on stderr, so `run.sh` now writes the runner's stderr to a file (printed after the run). Any "leaked at exit" or "still in use at exit" line fails `--strict` (`FAIL leaked at exit under --strict (D-063): ...`) and is a WARN otherwise. Self-test cases `r6_leak_fails_strict` and `r6_leak_warns_without_strict`. |
 | R-7 | User args after `--`: `--filter=<substring of file::test>` and `--seeds=<n>` (default 100). `--update-golden` is refused when `CI=1`. Any other argument fails the run. Every test file is loaded before filtering, so a filter never hides a broken file. |
@@ -92,7 +95,7 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 
 | Layer | What it proves | How | Runs | When |
 |---|---|---|---|---|
-| L1 Lint and static | `CLAUDE.md` hard rules | LINT-01 to LINT-11 | headless | every commit |
+| L1 Lint and static | `CLAUDE.md` hard rules, the Bus contract | LINT-01 to LINT-11, LINT-13 | headless | every commit |
 | L2 Pure sim unit | Equations, derivation, readouts, `VisualMapper`, `Forecast` | runner | headless | every commit |
 | L3 Golden scenarios | Scientist vectors, designer BT targets | runner, 100 seeds (1,000 nightly) | headless | every commit |
 | L4 Property | Invariants over random schedules | seeded generators | headless | fast set every commit, long set nightly |
@@ -244,7 +247,10 @@ Layout is per data-models §9.
 | SAVE-16 | Killed during catch-up, before the post-catch-up save | The relaunch catches up again from the same file, to the same result. |
 | SAVE-17 | `save.json` corrupt, `save.prev` good. Load (from prev), save, then corrupt the new `save.json`. | The next load still finds a good file. The untrusted `save.json` is quarantined, never rotated into `save.prev` (data-models §9.3, fixed after this finding). |
 | SAVE-18 | A corrupt save, or a corrupt `settings.cfg` | Each failure leaves the other file untouched. |
-| SAVE-19 | Android emulator | `DirAccess.open(base).rename()` overwrites atomically. Phase 5, because it's unverified on Android (architect). |
+| SAVE-19 | Android emulator | `DirAccess.open(base).rename()` overwrites atomically. Android phase (D-054), because it's unverified on Android (architect). |
+| SAVE-21 | **A real kill mid-save (Phase 5).** A second Godot process (`tests/save/save_loop_child.gd`) saves about 100 KB in a tight loop through the real `SaveStore`; the test SIGKILLs it after 1 to 5 finished saves plus 0 to 6 ms, then loads the folder as the app does. `max(6, seeds/16)` rounds, so 6 per gate and 62 at `--seeds=1000`. | Every round loads with 0 quarantined. The loaded count is the last finished save or the one being written, never older, and the next round starts from it. Each kill is classed by where it landed. **Measured (Mac estimate, 2026-12-03):** 6 rounds pass in 2.8 s; 62 rounds pass in 18.3 s (52 between saves, 4 mid tmp write, 3 with the tmp written before the rotate, 3 after the rotate before the rename). A mutant that writes straight to `save.json` fails at round 6 ("save.json (106496 bytes, bad)"). The device version is AC-31.6 (MAN-P5.4). |
+
+**SAVE-20 without the noise (Phase 5).** Godot 4.7.2 prints every invalid UTF-8 decode as a "Unicode parsing error" through `Logger._log_message`, not `_log_error`, so the R-3 count can't see it, and `Engine.print_error_messages = false` would also hide real errors from the loggers (probed, rejected). The decodes that printed about 300 lines now run in a child process (`tests/save/utf8_probe_child.gd` through `tests/lib/qa_child.gd`), which captures its own output. The test asserts the child's summary: exit 0, 0 logged errors, at least 100 Unicode lines seen, 5 cases run, including the real `SaveCodec.decode` on a header line that starts with `{` and then turns to garbage. Gate stderr: 0 Unicode lines (was 307).
 
 ### 2.5 Clock tests (L6)
 
@@ -264,7 +270,7 @@ Rules are from architecture §5.3, with `gap = sim_time_unix − now` and `CLOCK
 | CLK-10 | The feed sheet is open, then the app is backgrounded for 8 h | On resume, catch-up runs first. The sheet's preview updates or the sheet closes (TBD-UX). The feed applies on Mix at `grid(now)`. Exactly 1 feed. |
 | CLK-11 | 20 background and foreground cycles in 2 s | Simulated time equals wall time. No duplicates. `on_background()` is idempotent. |
 | CLK-12 | The device clock reads 1970 after a battery drain | gap > 6 h, so it re-anchors with the state unchanged. Correcting the clock later credits that gap, capped at 14 d (see CLK-17). |
-| CLK-13 | Debug time scale | `DebugClock` is constructed only when `OS.is_debug_build()` (LINT-10). A release-export check waits for the export templates (OD-9). |
+| CLK-13 | Debug time scale | `DebugClock` is constructed only when `OS.is_debug_build()` (LINT-10). The release-export run is AC-35.5 (Phase 5, OD-51). |
 | CLK-14 | App open 3 h with the clock running | Byte-identical to closed for 3 h (PROP-01). |
 | CLK-15 | Dec 31 to Jan 1, and Feb 29 | The quiet window crosses midnight. Daily caps reset at local midnight. |
 | CLK-16 | gap = 21,600 s, then 21,601 s | 21,600: hold the anchor. 21,601: re-anchor. |
@@ -317,9 +323,10 @@ Rules: synthetic data only (the starter is "Bramble", id `0123456789abcdef`). In
 | LINT-07 | Nothing tracked matches `*.keystore`, `*.jks`, `*.p12`, `*.mobileprovision`, `*.pem`, `export_credentials.cfg` or `.env*`. `.godot/` and `*.translation` are untracked. | Hard rule 10 |
 | LINT-08 | No U+2014 (em dash) in `src/i18n/*.csv` | Style |
 | LINT-09 | The code's state, action, flour, location, container, cover and inspection-kind constants equal the `vision.md` lists | Canonical ids |
-| LINT-10 | `DebugClock` and dev flags (`--fixture`, `--time-scale`, `--perf-log`, `--capture`) are reachable only behind `OS.is_debug_build()` | Vision time rules |
+| LINT-10 | `DebugClock`, the F3 overlay, T2's `DeviceProbe` (Phase 5, b0d5bbe) and dev flags (`--fixture`, `--time-scale`, `--perf-log`, `--capture`, and from Phase 5 `--qa-save-loop`) are reachable only behind `OS.is_debug_build()`. Every flag goes through `DevFlags.parse()`, which returns nothing in a release build. Phase 5 adds a check that `start_qa_save_loop()` returns at once in a release build (it runs once the hook exists; a mutant without the guard fails it). | Vision time rules |
 | LINT-11 | No key is duplicated across `en.csv` and the three `pending_*.csv` files. On 2026-11-27 (after T1's contracts) all three pending files are header-only, and `en.csv` has 657 strings. | Track separation (ADR-014) |
 | LINT-12 | At the Phase 3 exit and before any release, all `pending_*.csv` files are empty, so no placeholder copy ships | Hard rule 3 |
+| LINT-13 | Every Bus signal named in `src/**` (`bus.connect`, `bus.emit_signal` and `bus.has_signal` with a `&"name"`, and the `_bus_emit` and `_bus_emit2` helpers) is declared in `src/core/bus.gd`, and every emit passes the declared number of arguments. The code reaches the Bus by name, mostly behind `has_signal`, so a typo or a one-sided rename fails silently (QA-P5-7 was a break at this seam). `tests/lint/test_lint_bus_names.gd`, added 2026-12-05, with a self-check that feeds it 5 mutants (a misspelled name, a wrong arg count on each emit form, an undeclared name behind `has_signal`) and a non-Bus `connect` that must stay quiet. QA's runs on 14d58c6: "67 Bus uses by name in 172 files, 19 signals declared", "RESULT: 2 passed, 0 failed, 0 skipped" (2.2 s). Two real mutants, `world.gd` connecting `&"feed_skip"` and `ui_root.gd` emitting `feed_skipped` with an argument, fail it with "res://src/ui/ui_root.gd:1010 _bus_emit(&"feed_skipped"): passes 1 args, the Bus declares 0" and "res://src/view/world.gd:125 bus.connect(&"feed_skip"): no signal "feed_skip" on the Bus", then "RESULT: 0 passed, 1 failed, 0 skipped" | The Bus contract (architecture §3) |
 
 ---
 
@@ -438,7 +445,7 @@ Input is injected with `InputEventScreenTouch` and `InputEventScreenDrag`. Numbe
 | AC-08.1 | Each of the 11 state fixtures | The main screen | The pill shows that state's icon shape (UX §11) and its `STATUS_<ID>_WORD`, `STATUS_<ID>_HINT` and `STATUS_<ID>_TAP` keys, all non-empty. `dormant` uses `STATUS_DORMANT_COLD_*` when `ferm(temp_c)` < 0.30, else `STATUS_DORMANT_STARVED_*`. All 11 icons differ. The word renders in ink, and the tone is on the icon and border only. | auto |
 | AC-08.2 | App open | The state changes | The pill updates when `state_changed` fires: a 250 ms crossfade plus a pulse, crossfade only with reduce motion. | auto |
 | AC-08.3 | The main screen, its toasts and cards | All visible text | No `[0-9]` outside the player-typed name (UX §4). | auto |
-| AC-08.4 | Inspect `height`, `bubbles`, `surface` | Each chip | The camera reaches the kind's framing in 500 ms. The card appears within 3 s. The readout keys follow spec §14 at its thresholds. Two taps (UX §7). `consistency` and `development` are absent in the slice. | auto |
+| AC-08.4 | Inspect `height`, `bubbles`, `surface` | Each chip | Views that don't open the jar (`height`, `bubbles`): the camera reaches the kind's framing in 500 ms. Views into the jar (D-079: `surface` always, and `top` on a full jar): the lid has lifted clear before the camera passes the rim, and the camera arrives within 0.8 s (D-079 accepted this). By the constants that is 0.75 s: the lid leads by 0.25 s (`LidOpener.MOVE_S` 0.5 × `WorldView.LID_LEAD_K` 0.5), then the camera's 0.5 s glide. T2 measured about 0.73 s. When the view closes, the lid goes back and settles. At mold the jar stays closed (D-079). With reduce motion, the lid and the camera cut together. The card appears within 3 s. The readout keys follow spec §14 at its thresholds. Two taps (UX §7). `consistency` and `development` are absent in the slice. | auto |
 | AC-08.5 | `moldy` | Every action | Inspect and Journal work. Feed, Smell and Place are locked: each shows a 12 pt lock badge (never color alone) and, when tapped, a visible reason: Feed gives the `MOLD_FEED_BLOCKED` toast, Smell the "Best not" card (`SMELL_MOLDY_*`), Place the `REASON_MOLDY_LOCKED` toast. `mold_found` can be closed with "Not yet", and then a non-dismissable discard card stays above the bar. Discarding takes exactly 2 taps: "Discard it", then "Discard" in the confirmation (UX §7). The `surface` inspect and the status explainer say discard. The scientist signs off on every `unhealthy` and `moldy` string. LINT-06 passes. (UX numbers per ux-designer, 2026-11-26. D-043: T3 builds the locks in Phase 3.) | auto + review |
 | AC-08.6 | Grayscale captures of all 11 states, in random order | Reviewed | Every state is named from the icon and word alone. | review |
 | AC-08.7 | A state shown for the first time | The main screen | The pill shows the "new" dot until tapped, and once only. | auto |
@@ -482,7 +489,7 @@ Slice events (game-mechanics §7.4):
 | AC-10.9 | BT-1, BT-2, BT-3, BT-9 | Run | 0 attention events. | auto |
 | AC-10.10 | BT-7 and SIM-WARN-03 | Run | At `counter`: `warning_signs` (unhealthy onset) comes ≥ 72 h before `mold_found`. v1 is about 106 h, within V9's ranges (unhealthy 104 to 111 h, moldy 207 to 219 h). At any location or temperature from 4 to 40 °C: ≥ 59 h. Spec §10 guarantees ≥ 60 h (bound 60.6 h), and 59 h is the scientist's test floor. Well above L-6's 48 h. | auto |
 | AC-10.11 | `back_to_strength` | A rise after a very_late feed | It fires only if `peak_rise` ≥ 85% of the pre-neglect value. | auto |
-| AC-10.12 | `peaked_while_away` | A peak phase with `ctx.app_foreground` false, then one in the foreground | The first gives `peaked_while_away`, the second `peak_now`. Once per rise cycle. | auto |
+| AC-10.12 | `peaked_while_away` | A peak phase with `ctx.app_foreground` false, then one in the foreground | The first gives `peaked_while_away`, the second `peak_now`. Once per rise cycle. Phase 5: the test feeds at 22:00 local and checks that the peak lands on the next local day. A fresh seeded save's first feed raises the one-time info toasts, and from D-073 they fill the feed day's 4 info slots (t1-core's probe), which would cap the peak events. A mutant that feeds at 08:00 fails the day check. t1-core ran the new test on its D-073 branch (a9ba04e): "RESULT: 1 passed, 0 failed, 0 skipped" (their run). | auto |
 
 ### AC-11 Save and load
 
@@ -621,7 +628,7 @@ T1, T2, T3 and T4 rows are mapped from their owners' lists and assertion message
 | 05.4b | `t3/backfill::ac05_4b_warning_safe_path_in_four_taps`, `t3/flows::warning_signs_look_first` | covered |
 | 05.5 | `t3/backfill::ac05_5_no_hooch_step_below_the_threshold`, `t3/feed_place_smell::hooch_step_and_choice`, `int/ac05::hooch_pour_off_vs_stir_in`, `t4/hooch_forming` | covered |
 | 05.6 | `t3/backfill::ac05_6_early_feed_shows_the_note_and_still_mixes`, `int/ac05::timing_class_matches_the_state_at_mix` | covered |
-| 05.7 | `t3/feed_place_smell::feed_sequence_beats_skip_and_result`, `t2/live_visuals::feed_discard_then_settle_band_overshoots_six_percent`. MAN-S1, MAN-05. | covered |
+| 05.7 | `t3/feed_place_smell::feed_sequence_beats_skip_and_result`, `t2/live_visuals::feed_discard_then_settle_band_overshoots_six_percent`. MAN-S1, MAN-05. QA-P5-7 (2026-12-05): T3's test asserts the UI sends only `discard`, `scoop`, `pour` and `stir`; T2's test sends `settle` itself. In the app nothing sends `settle`, so the band snaps at the view's 8 s timeout, with no sound. D-083 (`no-room-tone` d4b1f67): the T3 test now expects the `settle`, and `t2/p4_final_rows::test_d_083_the_settle_lowers_the_lid_long_before_the_timeout` puts the lid down at 4.20 s and ends the visuals at 6.12 s, against 8.52 and 10.43 s without the settle (the developer's numbers). QA ran both on d4b1f67: PASS, and both pass in QA's strict gate on 14d58c6 (`phase-5-validation` 20cd4ba, `no-room-tone` merged at 6eb236b, plus QA's `RUN_TIMEOUT_S` change), 2026-12-05: "RESULT: 703 passed, 0 failed, 0 skipped", "RUN: PASS (godot 703 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)". | covered (QA-P5-7 closed at 6eb236b) |
 | 05.8 | `int/ac05::kill_at_mix_never_duplicates_or_half_applies`, `int/ac11::killed_at_each_fault_point_mid_game` | covered |
 | 05.9 | `t3/feed_place_smell::mix_spam_feeds_once` | covered |
 | 05.10 | MAN-05 | manual only |
@@ -658,7 +665,7 @@ T1, T2, T3 and T4 rows are mapped from their owners' lists and assertion message
 | 08.1 | `t3/components::status_pill_icon_word_and_kind`, `t3/hud_layout::targets_text_and_names_for_every_status`, `t3/session_fixtures::every_fixture_drives_the_pill_and_hint` | covered |
 | 08.2 | `t3/backfill::ac08_2_pill_crossfade_and_pulse` | covered |
 | 08.3 | `int/ac08_no_digits::ac_08_3_no_digits_on_the_main_screen_toasts_or_cards` (12 fixtures, a feed and a first rise, the real UiRoot), `t3/flows::forecast_becomes_the_hint_after_a_feed` | covered |
-| 08.4 | `property/inspection_rules` (spec §14 thresholds at value - ε and value; fuzz only when moldy; the camera at the framing in 500 ms), `t3/feed_place_smell::inspect_chip_moves_the_camera_and_reads_the_sim` (P0 chips only, the card in 2 taps), `t2/orbit_camera::bubbles_preset_stays_above_the_rim_at_every_rise` | covered |
+| 08.4 | `property/inspection_rules` (spec §14 thresholds at value - ε and value; fuzz only when moldy; the camera's own glide to a framing in 500 ms, driven on the rig without the lid), `t3/feed_place_smell::inspect_chip_moves_the_camera_and_reads_the_sim` (P0 chips only, the card in 2 taps), `t2/orbit_camera::bubbles_preset_stays_above_the_rim_at_every_rise`. D-079 views into the jar: `t2/lid_sight::test_surface_lifts_the_lid_clear_before_the_camera_rises_and_back_after_it_leaves` (per frame: the lid has finished lifting before the camera leaves, arrival at `LidOpener.MOVE_S × WorldView.LID_LEAD_K + OrbitCamera.FOCUS_S` within 2 frames, the lid back at rest after, one `lid_lift` and one `lid_set`), `::test_every_preset_sees_the_starter_top_with_the_lid_where_the_code_puts_it` (which views open the jar), `::test_reduce_motion_cuts_the_lid_and_the_camera_together`, `::test_at_mold_the_jar_stays_closed_and_every_view_still_sees_the_top`. Device: MAN-P5.5 step 3 | covered |
 | 08.5 | `t3/feed_place_smell::moldy_locks_feed_smell_and_place`, `t3/flows::mold_flow_to_memorial_and_restart`, `t1/phase3_session::moldy_locks_and_the_discard_flow`, `int/ac04::ec_07_moldy_stays_moldy_whatever_the_player_tries`, `lint copy`. MAN-S2, scientist sign-off. | covered |
 | 08.6 | MAN-12, MAN-S4 | manual only |
 | 08.7 | `t3/flows::new_state_dot_when_the_api_exists`, `t1/phase3_session::seen_states_for_the_new_dot` | covered |
@@ -878,7 +885,7 @@ Rules: game-mechanics §7.4 and events-catalog §4. T4 writes each rule's unit t
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
 | AC-19.9 | All 16 rules (D-048's 8 plus these 8), every place and flour | 30-day random schedules, 1,000 seeds | AC-10.2 and AC-10.3 still hold: per local date ≤ 2 nudges, ≤ 1 attention created, ≤ 4 live info toasts, never more than 1 attention waiting, every cooldown. | auto, QA |
-| AC-19.10 | Two or more rules fire on one step | Release | One fixed tie order over all 16 (D-048's order plus T4's for the new 8, TBD-T4). The same input gives the same order (PROP-12). | auto, T4 |
+| AC-19.10 | Two or more rules fire on one step | Release | One fixed tie order over all 16 (D-048's order plus T4's for the new 8, TBD-T4). From Phase 5, 18 if D-073's two stage toasts land in `RuleIndex`. They go last (AC-32.6). The same input gives the same order (PROP-12). | auto, T4 |
 | AC-19.11 | `unhealthy` or `moldy` | Any step | No good-news event fires (D-048, extended): `waking_up`, `warm_and_quick`, `big_bubble`, `getting_stretchy` and `trait_revealed` join the list. | auto, T4 + QA |
 | AC-19.12 | All 16 rules | PROP-12, PROP-13 | Events use no RNG. Removing any one rule leaves every starter field byte-identical. | auto, QA |
 | AC-19.13 | The full registry | PERF-03 | The 14-day catch-up median ≤ 250 ms (Mac estimate, D-051). The same catch-up on the iPhone 13 Pro is recorded (MAN-D7). | auto (timed) + manual |
@@ -908,28 +915,31 @@ Tested with a stand-in backend that records every call (TBD-T1). The real iOS pl
 | AC-21.1 | `src/**` | Lint | `Input.vibrate_handheld` appears only in T1's haptics hook (TBD-T1). **Today** `src/view/orbit_camera.gd` calls it directly for the pinch-limit tick (Android only, ignoring the haptics setting). | auto (lint), QA |
 | AC-21.2 | Haptics off | A full feed with hooch, a smell, 10 pokes, a pinch to both limits, a long press, a discard | 0 calls reach the backend (A11Y-06). With haptics on, the same script reaches it at least once, so the spy is live. | auto, QA |
 | AC-21.3 | Haptics on, a fake clock | Each moment | Every UI and view moment reaches the hook as `Bus.feedback(moment)` with the moment the ux pattern names (ux §6, §8, §9, §15). T1's table (`Haptics.PATTERNS`: tap, tick, toggle_on, toggle_off, mix, discard, name, status, poke) is per moment, with first values to judge on the iPhone (D-059). The feed beats (water 3 × 150 ms, stir every 180 ms) and the smell swells are sequences T2 and T3 emit; their timing is checked within 1 frame. | auto, T2 + T3 |
-| AC-21.4 | The pulse table | Read by the test | One pure table, `Haptics.PATTERNS`: every pulse 1 to 35 ms (ux §15's firm is the longest) with amplitude in (0, 1]; sound-only moments (`preview`) have none. The iPhone may change the values (D-059). | auto, QA |
+| AC-21.4 | The pulse table | Read by the test | One pure table, `Haptics.PATTERNS`: every pulse 1 to 35 ms (ux §15's firm is the longest) with amplitude in (0, 1]; sound-only moments have none (D-081 removed `preview`, the only one, with the volume slider). The iPhone may change the values (D-059). | auto, QA |
 | AC-21.5 | Every haptic moment | The audio trigger list | Also has a sound (ux §15: haptics are never the only cue). | auto, QA |
 | AC-21.6 | The iPhone 13 Pro | MAN-D4 | Every item is ticked. | manual |
 
 ### AC-22 Audio
 
-Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 1,930 KB, all synthesized). `python3 -I art/audio/scripts/verify_audio.py` checks AC-22.1 to AC-22.3 offline in about 3 s ("RESULT: PASS", exit 1 on any miss). It needs `ffmpeg` on PATH for the 2 Ogg loops (present on this Mac at `/opt/homebrew/bin/ffmpeg`). Whether it joins `run.sh`'s lints is OD-38.
+Numbers from `audio-direction.md` (sound-designer, Phase 4 first set: 31 files, 1,930 KB, all synthesized). `python3 -I art/audio/scripts/verify_audio.py` checks AC-22.1 to AC-22.3 offline in about 3 s ("RESULT: PASS", exit 1 on any miss). It joined `run.sh`'s lints (OD-38).
+
+**D-082 (2026-12-05, the user's call from the iPhone): no background room tone.** When nothing happens, the game is silent. The 2 Ogg loops (`room_day`, `room_night`), the `Room` bus and its 2 players, `JarAudio.room_fade()`, `room_gains()`, the night crossfade and the 3 dB duck are removed on the `no-room-tone` branch. Every sound that answers something stays. That leaves 29 WAV one-shots, 1,537 KB (QA's count of the files on a87a209 without the 2 Oggs, Mac). The sound-designer's numbers replace this one when `audio-direction.md` catches up. With no Ogg left, `verify_audio.py` decodes nothing with `ffmpeg`, and since OD-55 `run.sh` no longer requires it on PATH (R-6).
 
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
-| AC-22.1 | `assets/audio/**` | `verify_audio.py` | Every file in the sound list exists. WAV for one-shots, Ogg Vorbis for the loops, 44.1 or 48 kHz. The set is ≤ 2 MB. Every file has a line in `art/audio/LICENSES.md` (synthesized with its script, or CC0 with its source). | auto (lint), QA |
-| AC-22.2 | Each file | `verify_audio.py` | Peak ≤ −3 dBFS. Loudness within 1 LU of its target in the sound list. No clicking edge, and the loops wrap without a step. | auto (lint), QA |
+| AC-22.1 | `assets/audio/**` | `verify_audio.py` | Every file in the sound list exists, and no file outside it. WAV for one-shots, 44.1 or 48 kHz. Since D-082 the set has no loops and no Ogg, so `room_day` and `room_night` must be gone from the folder and from the list. The set is ≤ 2 MB. Every file has a line in `art/audio/LICENSES.md` (synthesized with its script, or CC0 with its source). | auto (lint), QA |
+| AC-22.2 | Each file | `verify_audio.py` | Peak ≤ −3 dBFS. Loudness within 1 LU of its target in the sound list. No clicking edge. (The loop wrap check went with the loops, D-082.) | auto (lint), QA |
 | AC-22.3 | Each synthesized file | Its script rerun into a temp folder | Byte-identical to the committed file. | auto (lint), QA |
-| AC-22.4 | Sound off (`SettingsStore.sound` false) | A feed, a smell, pokes, the time-lapse, the room tone | Master is muted (`AudioServer.is_bus_mute`), so nothing is heard, and haptics still fire (AC-21.3). Haptics off keeps every sound. Both settings persist in `settings.cfg`. | auto, T2 |
-| AC-22.5 | `master_volume` 0 to 1 (default 1.0) | Each value | Master `volume_db` = `linear_to_db(v)`, so it is monotonic, and 0 mutes. On the slider's release, `glass_tink` previews the new level once. | auto, T2 |
+| AC-22.4 | **Removed by D-081** (2026-12-03, the user's call): there is no in-app Sound setting. The phone's silent switch mutes the game instead (AC-22.12). What stays from this row: an old `settings.cfg` that still has `sound` or `master_volume` loads with no error and no quarantine, and the keys are ignored. | | | auto (the `no-sound-settings` branch's tests) |
+| AC-22.5 | **Removed by D-081**: there is no in-app Volume setting or slider preview. The phone's volume buttons set the level (AC-22.12), and the Master bus stays at 0 dB, so the mix plays as mixed (D-056). | | | none |
 | AC-22.6 | Every sound | The sound list's triggers | Each plays only from its Bus signal or Session event. Every haptic moment in ux §15 also has a sound (AC-21.5). Every sound moment also has a visual cue. | auto, T2 + QA |
-| AC-22.7 | 100 pokes in 1 s, then a feed with pops | Count voices | Never more than 2 Room, 6 Sfx and 2 Ui players at once, and never more than 2 bubble pops. A full pool stops its oldest voice with a 40 ms fade. | auto, T2 |
+| AC-22.7 | 100 pokes in 1 s, then a feed with pops | Count voices | Never more than 6 Sfx and 2 Ui players at once, and never more than 2 bubble pops. A full pool stops its oldest voice with a 40 ms fade. There is no `Room` bus and no Room player (D-082 removed the room tone's 2). | auto, T2 |
 | AC-22.8 | Bubble pops | Any state | A pop sound plays only for a pop the view draws: none under hooch, none at mold, none when still. None while a sheet is open, during the feed sequence, the smell moment or the time-lapse. | auto, T2 |
 | AC-22.9 | A catch-up, or an open sheet | An event | No event chime until it is presented (`Bus.event_presented`): never during a catch-up and never behind an open sheet (AC-10.8). | auto, T2 |
-| AC-22.10 | The night factor from 0 to 1 | Day into night | The room tone crossfades from `room_day` to `room_night` with the night factor (art's one curve, D-043), with no step. | auto, T2 |
-| AC-22.11 | The loudest overlap: the feed sequence, 2 pops and the room tone | The master bus | Peak ≤ 0 dBFS (no audible clipping). | manual (MAN-D5's listening check on the iPhone, D-069) |
-| AC-22.12 | `project.godot`; the iPhone | Lint; the silent switch and other apps' music | `audio/general/ios/session_category` is Ambient and `mix_with_others` is true (requested of T1). On the phone, the silent switch mutes the game and the player's own music keeps playing. Sound stops in the background and comes back on return. | auto (setting) + manual (MAN-D5) |
+| AC-22.10 | **Removed by D-082** (2026-12-05, the user's call from the iPhone): there is no room tone, so there is no `room_day` to `room_night` crossfade. The night factor still drives the kitchen's light (D-043), and nothing in the audio follows it. What replaces this row: an idle jar is silent (AC-22.13). | | | none |
+| AC-22.11 | The loudest overlaps, with the phone's volume at maximum (D-081: there is no in-app volume; D-082: there is no room tone under them): a whole feed (lid, discard, scoop, pour, stir, band snap), and a later feed with Skip tapped on the discard plop, about 0.5 s in. Pops are off during a feed (AC-22.8), so the old "feed + 2 pops + room tone" mix can't happen | The master bus | Peak ≤ 0 dBFS (no audible clipping). **The OD-56 lint** (`verify_audio.py` on the sound-designer's d25238b, not merged yet) sums the WAVs on Master at 4× true peak, with the beat times parsed from `UiRoot`, `FeedMoment`, `JarAudio` and `World`, stepped at 30, 60 and 120 fps with a Skip tried on every frame. QA ran it on 2026-12-05 (Mac, an offline sum, not a device number): every feed −3.37 dBFS; the worst Skip −1.03 at 0.525 s (120 fps, the snap 80 ms after the tap, D-083), with hooch −1.03 at 1.125 s; the discard ceremony −5.44; `glass_tink` every 10 ms through the 6-voice pool −2.76; `starter_poke` every 10 ms −6.82; pokes every 100 ms plus 2 pops in phase −0.47; then `RESULT: PASS`, exit 0. Its mutant `--mutant snap-at-tap` (the snap at the tap, as before D-083) gives `FAIL overlap Skip ... true peak 1.64 dBFS is over 0` and `RESULT: FAIL (2)`, exit 1. The lint's info line, "in continuous time (no frame grid), the worst Skip is 1.39 dBFS at 0.07 s", is QA-P5-8. | auto (lint audio, once d25238b merges, OD-56) + manual (MAN-D5's listening check on the iPhone, D-069) |
+| AC-22.12 | `project.godot`; the iPhone | Lint; the silent switch, the volume buttons and other apps' music | `audio/general/ios/session_category` is Ambient and `mix_with_others` is true (requested of T1). On the phone, the silent switch mutes the game, and haptics still play while it is on silent (Vibration on). The volume buttons change the game's level, each step down is quieter, and the lowest is silent. Pressed while nothing plays, they still set the game's (media) volume, not the ringer: before D-082 the room tone was always playing, so this was never tried with a silent game. The player's own music keeps playing. Sound stops in the background. On return, nothing plays until something happens (D-082). Since D-081 these are the game's only sound controls. | auto (setting) + manual (MAN-D5) |
+| AC-22.13 | **D-082, idle is silent** (added 2026-12-05, Phase 5). The app open on the main screen, no sheet open, no input, no event waiting | `session_ready`, then a resume with no events, then idle | `JarAudio` makes no `Room` bus and has exactly `SFX_POOL` + `UI_POOL` players (6 + 2). No voice starts until something happens. On the iPhone, over 30 s untouched: the only sound is a soft pop when the jar visibly draws one (AC-22.8), plus a status tick or event chime only if the status or a message changes on screen at that moment. A starter that draws no pops is fully silent: no hum, hiss or loop. The jar draws none under hooch deeper than 0.15, at mold, or at zero activity (`BubblePops.pop_rate`); a dormant fridge starter may still draw a rare one. | auto, T2 (`no-room-tone`) + manual (MAN-D5) |
 
 ### AC-23 Battery
 
@@ -1008,7 +1018,7 @@ Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's fin
 | AC-19 Events | 13 | 13 | 0 | 0 | 0 | 0 |
 | AC-20 Notification | 11 | 10 | 0 | 1 | 0 | 0 |
 | AC-21 Haptics | 6 | 5 | 0 | 1 | 0 | 0 |
-| AC-22 Audio | 12 | 11 | 0 | 1 | 0 | 0 |
+| AC-22 Audio (see the D-081 and D-082 notes below) | 12 | 11 | 0 | 1 | 0 | 0 |
 | AC-23 Battery | 5 | 4 | 0 | 1 | 0 | 0 |
 | AC-24 Compact feed sheet and sheets | 7 | 7 | 0 | 0 | 0 | 0 |
 | AC-25 Journal merge | 5 | 5 | 0 | 0 | 0 | 0 |
@@ -1017,6 +1027,8 @@ Final round (D-069, D-070) closed on `phase-4-polish` 113784b (every track's fin
 | **Total** | **116** | **110** | **0** | **5** | **1** | **0** |
 
 At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open.
+
+The table is the Phase 4 exit record. **D-081 (2026-12-03, Phase 5) removed AC-22.4 and AC-22.5** with the in-app Sound and Volume settings, so AC-22 then had 10 live rows (9 covered, 1 manual), and the Phase 4 set had 114 live rows (108 covered). **D-082 (2026-12-05) removed AC-22.10** with the room tone, so AC-22 now has 9 live Phase 4 rows, and the Phase 4 set has 113 live rows. QA-P5-7 (2026-12-05) moved AC-22.6 from covered to part until D-083 merged (6eb236b). QA's strict gate on the merged tree passed the same day, so AC-22.6 is covered again: AC-22 is 8 covered and 1 manual, and the set has 113 live rows, 107 covered. D-082 also added **AC-22.13** (idle is silent). It is a Phase 5 row, so it stays out of this count: covered by the same gate, with its device half in MAN-D5.
 
 **Status per row.** Short names: `int/` = `tests/integration/`, `t1/` `t2/` `t3/` `t4/` = each track's unit tests, `t3/onb` = `test_onboarding.gd`, `t3/p4` = `test_phase4_sheets.gd`, `t3/rows` = `test_phase4_rows.gd`.
 
@@ -1076,15 +1088,16 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | 21.3 | covered | T3 sends the contract's moments (`t3/p4`: `mix`, `toggle_off`, `tick`, `name`, `discard`; D-068) |
 | 21.6 | manual | MAN-D4 |
 | 22.1 to 22.3 | covered | `lint audio` |
-| 22.4 | covered | `t2/p4_final_rows::test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire`, `t3/p4::test_settings_sound_volume_time_lapse`, `t1/phase4_session::test_sound_settings_round_trip` |
-| 22.5 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_and_volume_maps_to_db`, `t3/p4` (saved on release, previews) |
-| 22.6 | covered | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` |
-| 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44) |
+| 22.4 | removed (D-081) | What D-081 keeps, merged with c5d3718: the old-save rule, `t1/phase4_session::test_d_081_old_sound_and_volume_keys_load_quietly` (the keys are ignored with no error and no quarantine, a Session boots on the file, and the next save drops them). `t2/p4_final_rows::test_d_081_master_stays_at_0_db_and_haptics_are_separate`: Master stays unmuted at 0 dB from an old sound-off file, through a feed, a smell, pokes, the time-lapse and a settings save (its `room_fade()` step is removed on `no-room-tone`, f3ff99d; it passes there, 17 checks, QA ran it on d4b1f67). No Sound or Volume row: `t3/p4::test_settings_time_lapse_and_no_sound_rows`, `t3/phase5_settings::test_settings_root_order_and_header`. These replace `test_ac_22_4_sound_off_mutes_master_and_haptics_still_fire` and `test_settings_sound_volume_time_lapse`. `test_sound_settings_round_trip` is now `t1/phase4_session::test_settings_round_trip` |
+| 22.5 | removed (D-081) | `t2/jar_audio::test_d_081_jar_audio_leaves_master_at_0_db` (no settings or volume API; Master, Sfx and Ui stay at 0 dB, and since D-082 there is no Room bus to check), merged with c5d3718. The volume half of the old crossfade test went with D-081; the rest, `test_room_crossfade_is_equal_power_at_every_night_factor`, goes with D-082 (22.10). The slider's 28 pt thumb check went with the slider (`t3/rows::test_hud_variant_ease`, renamed from `test_volume_thumb_and_variant_ease`) |
+| 22.6 | covered (merged at 6eb236b, QA-P5-7 closed) | `t2/jar_audio::test_every_mapped_file_exists_and_imports`, `::test_beats_map_to_their_sounds`, `int/ac21_haptics::test_ac_21_5_*` prove the map. D-083 (d4b1f67) proves the UI sends each step: `t3/feed_place_smell::test_d_083_a_normal_feed_sends_hooch_every_beat_and_one_settle`, `::test_d_083_skip_at_each_beat_ends_with_exactly_one_settle`, `::test_d_083_reduce_motion_sends_only_the_settle` (each also counts exactly one `feedback(&"settle")`), and the jar plays them: `t2/jar_audio::test_d_083_a_normal_settle_snaps_at_once_over_the_stir_fade`, `::test_d_083_skip_on_the_discard_plop_snaps_80_ms_later`, `::test_d_083_skip_fades_every_feed_sound`. QA ran all 12 `test_d_08*` tests on d4b1f67: "RESULT: 12 passed, 0 failed, 0 skipped". QA's strict gate on 14d58c6 (`phase-5-validation` 20cd4ba, `no-room-tone` merged at 6eb236b, plus QA's `RUN_TIMEOUT_S` change), 2026-12-05: "RESULT: 703 passed, 0 failed, 0 skipped", "RUN: PASS (godot 703 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)", with all 12 among them |
+| 22.7 | covered | `t2/p4_final_rows::test_ac_22_7_*` (100 pokes then a feed, the oldest voice stopped with a 40 ms fade, at most 2 pops), on `JarAudio`'s own voice books, so the headless counts are real (OD-44). D-082 (`no-room-tone` ce23b48): the pool test is now `::test_ac_22_7_pools_never_exceed_6_sfx_2_ui_under_100_pokes_then_a_feed`. It asserts `get_bus_index("Room") == -1` and that every `JarAudio` player is in the Sfx or Ui pool. QA ran the 3 `test_ac_22_7_*` tests on d4b1f67: "RESULT: 3 passed, 0 failed, 0 skipped" |
 | 22.8 | covered | `t2/p4_final_rows::test_ac_22_8_a_pop_sounds_only_for_a_pop_the_view_draws`, `::test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_lapse` |
 | 22.9 | covered | `t2/p4_final_rows::test_ac_22_9_no_chime_until_the_event_is_presented` (a 3-day resume with 2 events), `t3/p4` (`event_presented` when a card shows) |
-| 22.10 | covered | `t2/jar_audio::test_room_crossfade_is_equal_power_*` |
-| 22.11 | manual | MAN-D5's loudest-overlap listening item on the iPhone (D-069) |
-| 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5 |
+| 22.10 | removed (D-082) | `t2/jar_audio::test_room_crossfade_is_equal_power_at_every_night_factor` and `JarAudio.room_gains()` are removed on `no-room-tone` (f3ff99d). Nothing replaces the crossfade; AC-22.13 checks the silence |
+| 22.11 | manual | MAN-D5's loudest-overlap listening item on the iPhone (D-069), now with no room tone under it (D-082) |
+| 22.12 | covered | `lint/p4_settings` (Ambient, `mix_with_others`). Device check in MAN-D5: the silent switch, the volume buttons (D-082: also pressed while nothing plays), haptics on silent, other apps' music (D-081) |
+| 22.13 | covered (merged at 6eb236b); device half manual (MAN-D5) | `t2/jar_audio::test_d_082_idle_is_silent` (f3ff99d): the buses are exactly Master, Sfx and Ui; `JarAudio` has 8 players (`SFX_POOL` + `UI_POOL`); after `session_ready` and a 10 min resume with no events, 6 s of stepped frames start no voice and load no stream. Pops are left out on purpose (`BubblePops` isn't stepped): a pop answers one the jar draws, which AC-22.8 tests. **QA ran it on d4b1f67:** PASS (19 checks). Two mutants in `world.gd`, a `glass_tink` added to `_on_session_ready` and then to `_on_resumed`, each fail it (`no voice started after session_ready and a resume: expected [], got ["glass_tink"]`, then `RESULT: 0 passed, 1 failed, 0 skipped`), so both paths are really exercised. QA's strict gate on 14d58c6 (`phase-5-validation` 20cd4ba, `no-room-tone` merged at 6eb236b, plus QA's `RUN_TIMEOUT_S` change), 2026-12-05: "RESULT: 703 passed, 0 failed, 0 skipped", "RUN: PASS (godot 703 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)", the test among them. Device check in MAN-D5: 30 s untouched, a pop only for a pop you see, silence with none |
 | 23.1 | covered | `int/ac23_idle_cap` |
 | 23.2 | covered | T2's `World.is_busy()` report (`t2/places`), `t3/p4::test_ui_tweens_report_busy_to_the_frame_cap` |
 | 23.3 | covered | Low-processor mode off (`lint/p4_settings`). UI half: a full sheet sends a zero-height jar region (`t3/rows::test_23_3_full_sheet_covers_the_jar`). View half: `t2/p4_final_rows::test_ac_23_3_world_hidden_under_an_opaque_sheet_and_back_within_a_frame`; T2's Mac windowed run counted 0 draw calls covered and 7 shown (Mac estimate) |
@@ -1119,6 +1132,192 @@ At the start of the final round (65c0456): 88 covered, 15 part, 5 manual, 8 open
 | BT-12 | covered | AC-13.2 to AC-13.6 |
 
 **Not closed at the Phase 4 exit:** no auto row. What remains is the user's, on the iPhone: MAN-D0 to MAN-D7, which carry the manual rows 13.12, 20.10 (after the notification plugin, D-057), 21.6, 22.11, 23.5 and AC-02.1's feel.
+
+---
+
+## 3B. Phase 5 acceptance criteria (AC-28 to AC-37)
+
+Owner: `qa-engineer`. Drafted 2026-12-03 on `phase-5-validation` (16b68a7).
+
+**Scope:** D-072 (iOS validation on the user's iPhone 13 Pro, free provisioning, nothing submitted). **Sources:** ux-design §21 (ux's abef92e: Settings order, erase, privacy, credits and licenses, alert permission states, HUD height tween, tap budgets), progression §4.1 (designer's e32da8e: OD-46 stage milestones, cases SM-1 to SM-13), D-057, D-062, D-065, D-068, D-071 (OD-46, OD-47), D-072, architecture §5.3, §11.
+
+**Rules for this section:**
+- **Device rows** run on the user's iPhone 13 Pro and are labeled "iPhone 13 Pro (device)" with the commit. Mac numbers are labeled "Mac estimate". The 4 iPhone sizes are checked in a Mac window only (AC-37), because the simulator can't render (D-044).
+- **Free provisioning:** no paid account, no TestFlight. Every device step uses tools that work on a development-signed app: `tools/build/export_ios_device.sh`, `xcrun devicectl`, `xcrun xctrace`, Xcode's gauges, and iOS Settings.
+- **The Check column names who writes the test**, as in §3A: QA, T1 (`t1-core`), T2 (`t2-view`), T3 (`t3-ui`). `manual` rows point to their MAN-P5 step (§6).
+- **Gating:** as in §3A. A row that needs a track's new API lands with that track's commit, never as a skipped file.
+- `TBD-T1`, `TBD-T2`, `TBD-T3` mark a name that track still has to publish.
+
+### AC-28 The warning alert on the device (D-057, D-068, ux §21.5, MAN-D6)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-28.1 | Desktop, or the plugin missing or failing to start | Settings | `notification_permission()` is `unavailable`. The Warning alert row and its divider are hidden. Nothing calls the plugin. | auto, T1 + T3 |
+| AC-28.2 | A new install, or after Erase (`not_asked`) | Launch, the whole tour, the skip path, a feed, an event card, the `warning_signs` sheet | iOS's permission prompt never shows. 0 permission requests reach the backend before the toggle is tapped. | auto, T1 (stand-in backend); manual MAN-P5.6 |
+| AC-28.3 | `not_asked` | Tap the toggle On | The thumb slides On and the row is inert (`asking`). iOS's prompt shows once. Allow gives `granted`, the toggle stays On, and the intent is saved. 3 taps from the main screen (ux §7). | auto, T3 (state machine); manual MAN-P5.6 |
+| AC-28.4 | The prompt | Don't Allow | `denied`: the toggle is Off and disabled, with `NOTIF_PERM_DENIED_NOTE` and the "Open iOS Settings" button. No toast, no sound, no error color. 0 `schedule` calls. Tapping the toggle shows no prompt. | auto, T3; manual MAN-P5.6 |
+| AC-28.5 | `denied` | "Open iOS Settings", allow, come back | iOS Settings opens on Sourdough's page. On resume the row is On (state 3) with no prompt, and the next background schedules exactly 1 alert. | manual MAN-P5.6 |
+| AC-28.6 | `granted`, intent on, an alert pending | Toggle Off | The pending alert is cancelled at once (the plugin's pending list is empty) and nothing arrives. It stays off after a relaunch. | auto, T1 (stand-in); manual MAN-P5.6 |
+| AC-28.7 | `granted` | Notifications turned off in iOS Settings while the app is away | On resume the row shows state 5 (like denied), in Settings only. No toast, card or badge. 0 `schedule` calls while denied. The intent stays on. | auto, T1 + T3; manual MAN-P5.6 |
+| AC-28.8 | `asking` | 10 s with the app active and no answer from the plugin | The row falls back to `not_asked` (state 1), never stays inert (ux §21.5, asked of T1). | auto, T1 |
+| AC-28.9 | On, `granted`, a starter on the counter | The dev overlay's "send a test notification" (D-068), then swipe home | One real notification arrives at the lead time T1 publishes (TBD-T1), with `NOTIF_WARNING_TITLE` and `_BODY` and the starter's name. Tapping it opens the game with the usual resume, and no other alert is pending after the resume (AC-20.4). | manual MAN-P5.6 |
+| AC-28.10 | On, `granted` | Swipe home with a starter on the counter | Exactly one pending request, id `warning_signs`, at the forecast time, moved to 08:00 if it falls in quiet hours (AC-20.5). Read from the debug log line T1 adds (TBD-T1). A resume cancels it. | manual MAN-P5.6; auto, T1 (stand-in) |
+| AC-28.11 | `ios/plugins/` and `third_party/` | Lint | Only the `.gdip` and the two xcframeworks are in `ios/plugins/` (D-072): no editor plugin, nothing that runs Ruby. The source and `LICENSE` are in `third_party/`, and the `LICENSE` ships in the PCK (AC-29.3). | auto, QA (lands after T1's plugin commit) |
+
+### AC-29 Privacy, credits and licenses (ux §21.3, §21.4)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-29.1 | Settings | Privacy | 2 taps. `PRIVACY_TITLE`, then `PRIVACY_BODY_1` to `_6` in order. No links, no icons. Back is pinned. The page says the same as the store privacy answers (narrative's draft): no data collected, fully offline. | auto, T3; review, narrative |
+| AC-29.2 | Settings | Credits and licenses, then each row | 3 taps to a license, 4 to a Godot part. The version line equals `application/config/version` (0.2.0) and `GameSession.APP_VERSION`. The rows are Godot Engine, Parts inside Godot, Figtree, Fraunces, Notification Scheduler, and Sounds (not a button). | auto, T3 |
+| AC-29.3 | Each iOS preset (`iOS`, `iOS (no shader baker)`) | `python3 -I tools/qa/check_export_licenses.py` | Both `OFL.txt` files and every `LICENSE*`, `COPYING*` and `NOTICE*` under `third_party/` are in the exported PCK, byte for byte (SIL OFL 1.1, condition 2). **Fails on 16b68a7 (2026-12-03):** 4 missing (`figtree/OFL.txt` 4,388 bytes and `fraunces/OFL.txt` 4,391 bytes, in both presets), "RESULT: FAIL (2 license files, 2 presets, 4 missing)", exit 1. **Passes on T1's 39b58f2** (QA ran it on an extract of that commit): "RESULT: PASS (3 license files, 2 presets, 0 missing)", the two OFL texts plus the plugin's `LICENSE` (1,119 bytes) in both presets. | auto, QA (`run.sh` lint `licenses` from Phase 5, OD-49 and D-078) |
+| AC-29.4 | A license page | Open Figtree, Fraunces, the plugin | The words equal the file's words in order, none missing or added (compared with whitespace collapsed, since the page reflows hard-wrapped lines, ux §21.4). Text, not catalog keys. | auto, T3 |
+| AC-29.5 | Godot Engine, and each part | Open | Godot's copyright lines and `Engine.get_license_text()`. Each part's copyright lines, then each named license's full text from `get_license_info()`, once. Non-empty on the iOS template. | auto, T3 (Mac); manual MAN-P5.9 (the iPhone) |
+| AC-29.6 | The longest license page at 150% text | Open on the iPhone | The first screen shows by the end of the 200 ms push. No frame over 33 ms while it opens (the F3 frame line, or xctrace Hitches). | manual MAN-P5.9; capture, Mac estimate |
+| AC-29.7 | Every license page at 150% on the SE width (375 pt) | Scroll to the end | No word or URL runs off screen (`AUTOWRAP_WORD_SMART`). Body text ≥ 16 pt. Back stays pinned. | auto, T3 |
+
+### AC-30 Erase all data (D-062, ux §21.2, `Session.erase_all_data()`)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-30.1 | `is_first_run()` is true | Settings | The Erase row is hidden. | auto, T3 |
+| AC-30.2 | A played game | Erase all data, Erase all data, Erase everything | 4 taps from the main screen (one scroll allowed at larger text). Step 1 lists the starter, the journal and the settings. No erase string names the starter. | auto, T3 |
+| AC-30.3 | Step 1 or step 2 | ‹, a swipe down on the header, "Keep everything", or Back | Nothing changes: `save.json`, `save.prev` and `settings.cfg` are byte-identical before and after. | auto, QA |
+| AC-30.4 | Step 2 just shown | A tap on "Erase everything" within 500 ms of its page transition ending (a double tap carried over from step 1) | Ignored, and the button looks normal. A tap after 500 ms works. Same on step 1. | auto, T3 |
+| AC-30.5 | Erase confirmed | `erase_all_data()` | Returns `OK`. Memory equals a fresh first launch: a new gifted starter, `is_first_run()` true, default settings, no events, journal, memorials, unlocks or traits. Signals in this order: `Bus.settings_changed`, `state_changed`, `data_erased`. `session_ready` doesn't fire again. Then B1 shows exactly as on a first launch. | auto, QA (integration) + T1 |
+| AC-30.6 | After the erase | The files | `user://saves/` holds exactly one new save, the same as a fresh install's first launch. No `save.prev` or `save.tmp` from the old game. `settings.cfg` has the defaults. The pending alert is cancelled. Notifications intent off, `notifications_asked` false. The quarantine folder: TBD-T1 (privacy F6 promises "everything", so QA expects it emptied). | auto, QA |
+| AC-30.7 | A write error during the erase (fault injection) | Erase | Returns the error and emits nothing. The cover fades back to step 2 with `ERASE_FAILED` in words. "Erase everything" again finishes the job. | auto, T1 + T3 |
+| AC-30.8 | A kill at each erase step (fault points TBD-T1) | Relaunch | Either the old game or a first run, never a mix of the two, never a crash, never a quarantine of good data. | auto, QA |
+| AC-30.9 | The iPhone, the alert allowed or denied before | Erase, then turn the alert on | No iOS prompt. The row goes straight to state 3 or 4 after a moment in `asking` (iOS remembers). | manual MAN-P5.9 |
+
+### AC-31 Offline, airplane mode, and a kill mid-save
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-31.1 | `src/**`, `project.godot` | LINT-02 | No network class anywhere (unchanged). The plugin is native code, outside LINT-02: D-072's source review found no network calls, and AC-31.4 checks the device. | auto, QA |
+| AC-31.2 | The iPhone in Airplane mode, Wi-Fi off | A cold launch, then a feed, a smell, every inspect choice, a move, the journal, Settings, a swipe home and back, a swipe away and a relaunch | Everything works as it does online. No error, no wait, no "offline" wording anywhere. | manual MAN-P5.7 |
+| AC-31.3 | Airplane mode | Turn the alert on, swipe home | The permission prompt and the local alert work offline. | manual MAN-P5.7 |
+| AC-31.4 | iOS App Privacy Report on (Settings, Privacy & Security) | 15 min of play, online | Sourdough shows no network activity and no contacted domains. The "find devices on your local network" prompt never appears. | manual MAN-P5.7 |
+| AC-31.5 | The Mac | SAVE-21 (§2.4) | Every SIGKILL round loads with 0 quarantined, loses no save that had finished, and never falls back past the one being written. | auto, QA |
+| AC-31.6 | The iPhone, a debug build with T1's `--qa-save-loop` hook | `tools/qa/ios_kill_mid_save.sh --rounds=20` (the Mac, over USB) | 20 SIGKILLs mid-save. Each round's copied folder passes `tools/qa/save_file_check.py`: one file wins the load order with nothing bad ahead of it, and its count is at least the last `saved` count seen. The next launch's `loaded` line matches that prediction (`ok=true`, same file and count, `quarantined=0`). Labeled "iPhone 13 Pro (device)". **Mac estimate against T1's real hook (39b58f2, 2026-12-03):** `--mac --rounds=10` gave "10 kills, 0 failed checks", "RESULT: PASS" in 21 s. 6 kills landed between saves, 3 with a newer `save.tmp` beside a good `save.json`, and 1 after the rotate and before the rename (`save.json` absent, `save.tmp` won and loaded with count 9964). | manual, scripted (MAN-P5.4) |
+| AC-31.7 | The iPhone, the normal build | Feed, then swipe the app away at once (MAN-D6) | The feed is there once, in the jar and the journal (AC-11.3). | manual MAN-P5.5 |
+
+### AC-32 Stage milestones (OD-46, progression §4.1) and the journal trim (OD-47)
+
+The cases are the designer's SM-1 to SM-13, updated for D-073 (progression §4.1 at the designer's b3f6e32): the `stage_mature` and `stage_seasoned` toasts get events-catalog entries from narrative, so their toast key is whatever that entry names. Line = a `milestone` entry with `data.milestone` `"stage"`, `data.stage` the stage, `text_key` `MILESTONE_STAGE_<S>_TITLE`, `data.body_key` `MILESTONE_STAGE_<S>_BODY`, `at_unix` the feed's time.
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-32.1 (SM-1) | Maturity just under 0.33 after a real peak (`peak_rise` ≥ 1.5, vigor ≥ 0.6, not mostly rye) | A 1:2:2 feed crosses 0.33 | One `stage_steady` line, right after the feed line and before `getting_stretchy` and the unlock lines. Raised toasts: `getting_stretchy` and `trait_revealed`, no stage toast. The day's info count goes up by 2, not 3. | auto, QA + T1 |
+| AC-32.2 (SM-2, SM-3) | SM-1, then 3 more feeds; or a feed that stays under 0.33, or one after a peak under 1.5× | Feed | No second `stage_steady` line, and no line from a feed that doesn't cross. | auto, QA |
+| AC-32.3 (SM-4) | Maturity just under 0.50 | A feed crosses it | One `stage_mature` line and one raised `info` event whose toast reads the key named in narrative's catalog entry for `stage_mature` (D-073; not necessarily `MILESTONE_STAGE_MATURE_TOAST`). The info count goes up by 1. No `EVENT_*` journal line for it. | auto, QA + T1 |
+| AC-32.4 (SM-5) | SM-4 with 4 info toasts already admitted that local day | The crossing feed, then the next feed after local midnight | The line is written at the crossing, with no toast. The next day's feed raises the toast once, with no second line. | auto, QA |
+| AC-32.5 (SM-6) | A mostly-rye starter (rye share ≥ 0.5) | Crosses 0.33, then 0.50 | The `stage_steady` line and the trait toast, no `getting_stretchy` (D-069). At 0.50, as AC-32.3. | auto, QA |
+| AC-32.6 (SM-7) | Starters at 0.329, 0.499 and 0.829 | A 14-day catch-up, and `debug_advance` | No stage line and no stage event. No stage rule in either `step_registry()` list, so PERF-03 is unchanged. If the two toasts are built as rules (D-073), they sit at the end of `RuleIndex` with `on_steps` false and `background` false, and T4's `test_tie_order.gd` gains the two ids last. If the director has T1 build the toast outside `RuleIndex`, only the behavior in this row holds. | auto, QA (+ T4 for the tie order) |
+| AC-32.7 (SM-8) | A forced post-feed `unhealthy` (rule level) | The crossing feed | No line and no toast. Both come on the next clean feed (CLAUDE.md rule 5: never "ready to bake" next to warning signs). | auto, T1 |
+| AC-32.8 (SM-9) | Discard at mold, Start again | Take the new starter to `steady` and `mature` | The new chapter gets its own lines and its own `stage_mature` toast. The old chapter's lines are kept. No unlock lines the second time. | auto, QA |
+| AC-32.9 (SM-10, SM-11) | Saves at maturity 0.40, 0.55 and 0.85 with no stage lines | Load, then one feed | 0.40: one `steady` line dated at that feed, no toast. 0.55: `steady` then `mature`, only the `mature` toast. 0.85: 3 lines in stage order, only the `seasoned` toast, and the `mature` toast never fires later. | auto, QA (fixtures) |
+| AC-32.10 (SM-11) | Maturity just under 0.83 | A feed crosses it | A `stage_seasoned` line and one raised `info` event with the key from narrative's catalog entry for `stage_seasoned` (D-073). One info slot, a retry on the next feed when the day is full (as AC-32.4), no `EVENT_*` journal line. | auto, QA |
+| AC-32.11 (SM-12) | The same save and action list, twice | Run | The same lines, keys, order, times and raised events. | auto, QA |
+| AC-32.12 (SM-13) | The journal filled past `BYTE_CAP` after the 3 stage lines | Trim | All 3 stage lines survive (`milestone` entries are never dropped, SAVE-13). | auto, QA |
+| AC-32.13 | Any stage line or toast | Return summary, demo, empty jar | Never in a return summary, never in the onboarding demo (EC-26), never on the empty jar. | auto, QA |
+| AC-32.14 | `MILESTONE_STAGE_*` keys | Copy lint | Every `_TITLE` and `_BODY` key exists, and so do the 2 toast keys the events catalog names (D-073). `MILESTONE_STAGE_STEADY_TOAST` stays unused. No `mature` line says "doubles" (a rye starter peaks at about 1.65×, spec §4). | auto, QA (lint copy) + review, narrative |
+| AC-32.15 (OD-47) | A move after T1's trim | The journal | The move line keeps only the place and the temperature (field names TBD-T1), not the whole environment record. Its text is unchanged. | auto, T1 + QA |
+| AC-32.16 (OD-47) | The frozen `v1_slice.json` and a Phase 4 save with full move records | Load, render, save, load | Old move lines render the same text. The save passes SAVE-01 and SAVE-11. Trim on load or keep as is: TBD-T1. | auto, QA |
+| AC-32.17 (OD-47) | AC-25.5's worst case (2 days of bursts just past the merge window) | Save | Smaller than Phase 4's 108,052 bytes (84% of 128 KB). The new size is recorded, Mac estimate. t1-core reports 107,837 bytes on its branch (their run, not QA's): the count cap binds now, so 395 move lines are kept against 278 before. Their run of AC-25.5 also caught a real bug: a merged move line grew after the cap check (102,406 > 102,400 bytes), fixed by `JournalEntry.trim_capped()` after every merge. | auto, QA |
+
+### AC-33 Device clock changes (architecture §5.3 on the iPhone)
+
+iOS: Settings, General, Date & Time, turn "Set Automatically" off, then set the date, time or time zone. Every row ends by turning "Set Automatically" back on.
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-33.1 | A starter on the counter, the app swiped away | Clock forward 1 day, open | One catch-up of 1 day: a short time-lapse and at most 3 summary lines, with no blame. The state is the one F3's +1 d gives from the same save (CLK-01 on the device). | manual MAN-P5.8 |
+| AC-33.2 | Same | Clock back 3 h, open | Nothing changes: same state, no summary, no repeated journal line or event (CLK-03). | manual MAN-P5.8 |
+| AC-33.3 | Same | Clock back 8 h, open; then "Set Automatically" on, open again | The first open re-anchors with the state unchanged and no summary (CLK-16). The second credits the 8 h once (CLK-17, the known limit). | manual MAN-P5.8 |
+| AC-33.4 | The app open on the main screen | Time zone moved 9 h ahead (pick a city), back to the app | No catch-up and no summary: the sim runs on Unix time (CLK-07). Journal times and the forecast hint show in the new zone. A feed then works as usual. | manual MAN-P5.8 |
+| AC-33.5 | Free provisioning (D-058) | Any clock change | If iOS won't open the app with the clock moved (the free profile has a 7-day validity window), turn "Set Automatically" on and the app opens with its save intact. Record it as iOS behavior, not a game bug. | manual MAN-P5.8 |
+
+### AC-34 A 15-minute battery and thermal session (PERF-08, AC-23.5)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-34.1 | The iPhone unplugged, battery ≥ 80%, brightness 50% with auto-brightness off, Low Power Mode off, other apps closed, the silent switch off and the phone's volume at medium | 15 min: 5 idle on the main screen, 5 of play (turn, feed, smell, inspect, a move, open each sheet), 5 idle | Recorded, labeled "iPhone 13 Pro (device)": battery % before and after, Sourdough's line in Settings, Battery, the thermal state over time, CPU %, and the F3 frame line at 0, 5, 10 and 15 min (§7, battery and thermal method). | manual MAN-P5.10 |
+| AC-34.2 | Same | Thermal state | Never `serious` or `critical`. | manual MAN-P5.10 |
+| AC-34.3 | Same | The frame line | The idle cap reads 30 (AC-23.1). The p95 frame time at minute 15 is within 10% of minute 0's, so no thermal throttling. | manual MAN-P5.10 |
+| AC-34.4 | Same | Touch the back of the phone at the end | Warm is fine. Hot is a fail. | manual MAN-P5.10 |
+| AC-34.5 | Same | The battery drop | Recorded against OD-52's proposal (≤ 3% in 15 min). | manual MAN-P5.10 |
+
+### AC-35 The carried waivers (D-052, Phase 3 to Phase 5)
+
+| ID | Carried row | Device check | Check |
+|---|---|---|---|
+| AC-35.1 | AC-01.5 draw calls | Main screen idle on the iPhone: fewer than 30 draw calls, fewer than 10 jar draw surfaces, ≤ 16k triangles. Read from T2's `[render] main idle: ...` line (b0d5bbe, debug builds only, at most every 30 s once the idle cap is on). T2's Mac estimate from the exported iOS PCK: 3D draw calls 8, jar surfaces 8, triangles 9,728, plus 20 UI draw calls (28 in all). | manual MAN-P5.10, T2 |
+| AC-35.2 | AC-09.7 first jar frame | 3 cold launches: icon tap to the first jar frame ≤ 2 s, the middle one counts (PERF-05). Also a resume after an F3 +14 d jump: the jar shows within 2 s while the catch-up runs off the main thread (architecture §11), and the `[timing]` catch-up line is recorded. The device lines are T2's `[timing] first jar frame: N ms after engine start` and `[timing] resume to jar frame: N ms` (b0d5bbe). The first counts from engine start, under the launch cover, so the stopwatch number stays the pass test. | manual MAN-P5.10 |
+| AC-35.3 | AC-12.6 layout per device | Mac window, 4 sizes: AC-37.2 (passes). The iPhone: the real safe areas read from the device (expected 47 top and 34 bottom) and the plate and bar edges at safe top + 8 and bottom − (34 + 8). Read them from T3's line (2490310, debug builds with a renderer, once per change), `[layout] ui: screen 390x844 pt, safe top 47 bottom 34, plate top 55 bottom 147, bar top 730 bottom 802`, and T2's `[layout] view:` line (b0d5bbe), or from a screenshot measured on the Mac. | capture (Mac estimate) + manual MAN-P5.1 |
+| AC-35.4 | AC-12.12 sheet transitions | Each sheet opened and closed 3 times on the iPhone after a warm-up: no hitch over 33 ms (xctrace Hitches, or T2's `[sheet] open <id> #<n>: ... max <ms>, p95 <ms>, over 33 ms: <n>` line, b0d5bbe). The first open of each sheet is recorded separately (PERF-07). T2's Mac estimate: only the feed sheet hitches, 65.5 ms and 46.8 ms on first opens and 43.3 ms on one warm open, and `open_sheet(feed)` alone takes 25.3 ms the first time (sent to T3). | manual MAN-P5.10, T2 |
+| AC-35.5 | CLK-13 release export | A release export never builds `DebugClock`, never adds the F3 overlay, and ignores `--fixture`, `--time-scale`, `--perf-log`, `--capture` and `--qa-save-loop`. How it runs is OD-51. | auto or manual, QA + T1 |
+
+### AC-36 The HUD plate height tween and the Settings order (ux §21.1, §21.6)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-36.1 | A plate height change while shown (the hint gains or loses a line at Large or Largest) | Sample every frame | Height H0 at 0 ms, between at 140 ms, H1 at 280 ms (±1 frame), never past either end. The top edge stays at safe top + 8. | auto, T3 |
+| AC-36.2 | Same | Signals | One `jar_region_changed` per change, at the tween's start, with the final region. `plate_bottom()` returns the target during the tween. | auto, T3 |
+| AC-36.3 | Same | Every sampled frame | No row content outside the plate's rect. A toast under the plate follows its live bottom edge. | auto, T3 |
+| AC-36.4 | Reduce motion on | A change | H1 on the first frame. The content crossfades in 120 ms. | auto, T3 |
+| AC-36.5 | B4 naming (unnamed to normal) | Name confirmed | The plate comes back unnamed, then grows, then the toast enters. | auto, T3 |
+| AC-36.6 | A tween running | A new target, or a sheet opening | A new target starts a fresh 280 ms tween from the live height, with no snap. A sheet opening jumps to the end state, then tucks. | auto, T3 |
+| AC-36.7 | Settings | The rows | The ux §21.1 order: Warning alert row 2, Privacy 7, Credits and licenses 8, Erase all data 9, last, under its own divider (D-081 removed the Sound and Volume rows, so these moved up from 9, 10 and 11). Tap budgets from the main screen: erase 4, privacy 2, a license 3, a Godot part 4, alert on 3. | auto, T3 |
+
+### AC-37 Layout on the 4 iPhone sizes, in a Mac window (D-072)
+
+The driver is `tests/layout/layout_capture.gd`, run by `tools/qa/layout_matrix.sh` (§9.3). It boots the real `main.tscn` with Session, sets the device's safe areas, and opens each sheet with a simulated tap on its HUD button. Every number is a Mac estimate.
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-37.1 | The driver | Every gate | `tests/layout/test_layout_capture_parses.gd`: the driver parses, its 4 sizes and safe areas equal §9 and the headless harness's 3 shared profiles, and any harness device with one of its sizes has the same safe areas. So T3's `iphone_17_pro_402x874` (df5a16a) is checked when it merges: 45 checks pass on df5a16a, and a harness mutant with safe top 59 fails. | auto, QA |
+| AC-37.2 | SE (3rd gen), 17e, 17 Pro, 17 Pro Max at 100% and 150% text, the main screen | `tools/qa/layout_matrix.sh` | Plate top = safe top + 8. Bar bottom = H − (safe bottom + 8). Gutters 16. Bar 72. Jar region ≥ 55% of H. The jar's rims inside the region. Every button ≥ 44 × 44, clear of the safe areas, hit areas apart. No cut text. **Passes: 8 of 8** (2026-12-03, §9.3). | capture, QA |
+| AC-37.3 | Same sizes, a fit or peek sheet open (feed, environment, inspect) | Same | The band above the sheet ≥ 160 pt (D-062), ending exactly at the top of the panel the player sees, and the jar inside it. **Fails on all 4 sizes** (QA-P5-2): the jar sits high and its top leaves the screen. Reopens AC-24.4 and AC-24.6's intent. **Fixed at t2-view's 076953d (not merged):** t2-view proved the cause with a probe and reports the matrix going from 24 to 9 failing views, 0 of them jar band (their run). Their new `tests/unit/view/test_jar_band.gd` checks it headless. QA's windowed rerun waits for the Mac screen (§9.3). | capture, QA; fix T2 |
+| AC-37.4 | Every sheet | Same | No label broken inside a word, no tile text cut, no panel off screen. **Fails on main** (QA-P5-1, QA-P5-3, QA-P5-4). Reopens AC-24.2. **Passes on T3's df5a16a (not merged):** QA's matrix there gave "RESULT: FAIL (48 views, 20 failed, 0 crashed)" with all 20 jar band (QA-P5-2) and 0 title, tile or panel failures. | capture, QA; fix T3 |
+| AC-37.5 | The full sheets (settings, journal, and feed at 150%) | Same | The band is covered (World hidden), and controls are on screen and ≥ 44. Settings and journal pass. Feed at 150% fails only AC-37.4 on main, and passes on T3's df5a16a. | capture, QA |
+| AC-37.6 | The same rules on the iPhone 13 Pro (390 × 844, the 17e's size) | MAN-P5.2 | What the Mac shows for the 17e, confirmed or refuted on the device with screenshots. | manual MAN-P5.2 |
+| AC-37.7 | Tile rows (ux §8.1 and §13, 9307b38): schedule, flour, hydration, the place grid | Same, at 100%, 125% and 150% | Every tile or card in a group has the same width (within 1 pt of rounding), so a short last row keeps the column width and is never stretched (ux §13). Every row of a ChoiceTile group holds the same number (never 2 + 1), and a stacked tile is at least 48 pt tall. The place grid may end on a short row, left-aligned (ux confirmed: 3 cards 2 across, 5 cards 3 across). Headless smoke on T3's 62498ee (control checks only, no jar or screenshots): 4 sizes, 3 text sizes, 18 views each, 0 failures. The rule is proven to fire: before the 1 pt tolerance it flagged 108 against 107 pt, and the place grid's [2, 1] before the place exemption. T3's `test_phase5_layout.gd` checks the same headless on every harness device. | capture, QA; T3 |
+
+### 3B.11 Findings so far (2026-12-03)
+
+| ID | Severity | What | Where it ran | Owner |
+|---|---|---|---|---|
+| QA-P5-1 | S2 | The feed sheet's title "Feed" renders one letter per line on all 4 sizes at 100% and 150%: the label is 1.0 pt wide. From the code: `feed_sheet.gd` sets the title to `SIZE_SHRINK_BEGIN` while `sheet.gd` gives it `AUTOWRAP_WORD_SMART`, so its minimum width is about 0 and the spacer takes the row. | Mac estimate (layout matrix) | T3 (fixed at df5a16a, QA's matrix confirms; closes on merge) |
+| QA-P5-2 | S2 | With the feed, place or inspect sheet open, the jar sits above the band and its top leaves the screen. 17e feed: band [55..443] pt, jar [−104.8..225.0]. SE inspect: band [28..270], jar [−49.9..156.0]. Same with reduce motion on or off, and after a 2 s settle. From the code (not yet proven by a probe): `UiRoot` emits `sheet_opened` before the band region, so the view's sheet-cover shift is computed against the old main-screen region and then added to the band's own shift. The predicted extra shift matches the measured offsets (189 pt and 96 pt). | Mac estimate | T2 (fixed at 076953d: the band region alone frames the jar. t2-view's probe confirmed the cause. QA's windowed rerun is pending) |
+| QA-P5-3 | S2 | The feed's 3 schedule tiles are 44 pt tall but need 58 to 78 pt at 100% and 105 pt at 150%: their titles and ratios draw outside the tiles. At 150%, "Tomorrow" (111 pt) is wider than the tile on the SE, 17e and 17 Pro. T3's headless harness has no Session, so the feed sheet's `_on_open` returns early, which may be why AC-24.2 passed in Phase 4. T3 found the root cause: `Button`'s C++ minimum size ignored the script's `_get_minimum_size()`, so every tile was stuck at 44. | Mac estimate | T3 (fixed at df5a16a, QA's matrix confirms; closes on merge) |
+| QA-P5-4 | S3 | iPhone SE, 100% text: the place sheet's panel is 386 pt wide on a 375 pt screen. Its right corner is off screen, and the right gutter is 9.5 pt against 20 on the left. At 150% the tiles wrap and it fits. | Mac estimate | T3 (fixed at df5a16a, QA's matrix confirms; closes on merge) |
+| QA-P5-5 | S1 | The Figtree and Fraunces OFL texts are not in either iOS export (AC-29.3). Shipping fonts without their license breaks OFL condition 2. | Mac (`--export-pack`) | T1 (fixed at 39b58f2, QA verified the PASS; closes on merge) |
+| QA-P5-6 | S3 | At 125% text, the first time the place sheet opens, the jar band is stale. It stays at the 160 pt minimum while the settled sheet's top sits far lower. SE: band ends at 188 pt, sheet top 344. 17e: 215 against 487. 17 Pro: 230 against 517. The Pro Max passes. The view frames the jar in that strip, leaving up to 287 pt empty above the sheet. It doesn't happen at 100% or 150%, or when the place sheet was already opened at another size. The result is the same with reduce motion on or off and after a 3 s settle. Found on T3's 62498ee and on T2's b0d5bbe, so it isn't from either branch's changes. The region comes from `UiRoot._emit_sheet_region`, and the settled sheet's resize doesn't send it again. Repro, headless: `Godot --headless --path . res://tests/layout/layout_capture.tscn -- --device=iphone_se_3 --texts=1.25 --views=main,environment`. | Mac (headless driver, AC-37.3's new band check) | T3 |
+| QA-P5-7 | S2 | **The feed's first and last beats never reach the jar** (2026-12-05; the sound-designer found the sound side in the code, and QA confirmed it and found the missing haptic). `UiRoot.play_feed_sequence()` emits `Bus.feed_moment` only for `discard`, `scoop`, `pour` and `stir` (`FEED_BEATS`). It waits through the hooch and settle times without sending `hooch` or `settle`, and with reduce motion on it sends nothing at all. The view gets no signal on Skip. architecture.md's Bus table lists the same 4 steps, while `FeedMoment` (art §8) and `JarAudio.FEED` expect all 6. From the code, on every feed: `feed_hooch.wav` and `band_snap.wav` never play, the hooch step's lid lift and level dip don't run, and the band snap and lid lowering wait for `FeedMoment.TIMEOUT_S` (8 s after the discard beat). That is about 3.8 s after a later feed's result card, and 2 s after the first feed's. With reduce motion the jar just eases to the fed state, with no feed sound at all (`JarAudio` keeps only `settle` under reduce motion, and it never comes) and no band snap. Nothing sends a pulse at the band snap either: `Haptics.PATTERNS` has no band moment, so MAN-D4's "firmer one when the band snaps on" can't pass. Each side's test passes on its own: `t3/feed_place_smell::test_feed_sequence_beats_skip_and_result` asserts the 4 beats (QA ran it on 1cac143: "RESULT: 1 passed, 0 failed, 0 skipped"), and T2's tests send `settle` themselves. | Mac (code and a headless test), not yet seen on the iPhone | **Closed** (2026-12-05): fixed by D-083, merged at 6eb236b. QA ran its 12 `test_d_08*` tests on d4b1f67 ("RESULT: 12 passed, 0 failed, 0 skipped"), and QA's strict gate on 14d58c6 (`phase-5-validation` 20cd4ba, `no-room-tone` merged at 6eb236b, plus QA's `RUN_TIMEOUT_S` change), 2026-12-05: "RESULT: 703 passed, 0 failed, 0 skipped", "RUN: PASS (godot 703 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)". The Bus contract is merged (tech-architect, f6201c1). The seam: T3's tests record what really crosses the Bus and T2's drive a real `world.tscn` through it, so QA added LINT-13 instead of a full-scene test. It fails when either side names a Bus signal `bus.gd` doesn't declare, or emits with the wrong argument count, the silent drop behind `has_signal`. Left for QA: MAN-D4 and MAN-D5 on the iPhone |
+
+| QA-P5-8 | S3 | **A Skip about 70 ms after Mix can clip** (2026-12-05, the OD-56 lint's info line; the sound-designer's analysis). In continuous time the lid has started its lift and is about 5% up when the Skip lands, so it drops back under 5% and `World._on_lid_moved` plays `lid_set` (it plays `lid_lift` above 0.1% and `lid_set` on the way back under 5%), which lands on `band_snap` 80 ms later: +1.39 dBFS true peak on Master. On a fixed frame grid the two don't line up, so the gated check passes. Rare: Skip has to be tapped within about 70 ms of Mix. | Mac, the lint's continuous-time model (QA ran it: "info: in continuous time (no frame grid), the worst Skip is 1.39 dBFS at 0.07 s"); not heard on a device | T2, with the director: the sound-designer proposes `World` plays `lid_set` only after a real lift |
+
+QA-P5-1 and QA-P5-3 show on every feed. They block the Phase 5 exit unless the director waives them in writing (§11, S2). So does QA-P5-7, found 2026-12-05. All four layout findings are Mac estimates until MAN-P5.2 confirms them on the iPhone.
+
+### 3B.12 Traceability (Phase 5, opening count)
+
+Same terms as §3A.15. Counted 2026-12-03 on QA's branch, before any Phase 5 track has merged. T1's 39b58f2 is checked but not merged, so it moves nothing yet.
+
+| Group | Rows | covered | part | manual | open |
+|---|---|---|---|---|---|
+| AC-28 Warning alert | 11 | 0 | 0 | 0 | 11 (T1's plugin and T3's states) |
+| AC-29 Privacy, credits, licenses | 7 | 0 | 1 (29.3: fails on main, passes on T1's 39b58f2) | 0 | 6 |
+| AC-30 Erase all data | 9 | 0 | 0 | 0 | 9 (T1's API, T3's screens) |
+| AC-31 Offline and kill mid-save | 7 | 2 (31.1 LINT-02, 31.5 SAVE-21) | 1 (31.6: the Mac run passes on T1's hook; the iPhone run is MAN-P5.4) | 4 | 0 |
+| AC-32 Stage milestones and trim | 17 | 0 | 0 | 0 | 17 (T1 builds §4.1 and the trim) |
+| AC-33 Device clocks | 5 | 0 | 0 | 5 | 0 |
+| AC-34 Battery and thermals | 5 | 0 | 0 | 5 | 0 |
+| AC-35 Carried waivers | 5 | 0 | 1 (35.3: the Mac half passes) | 3 | 1 (35.5, OD-51) |
+| AC-36 HUD tween and Settings order | 7 | 0 | 0 | 0 | 7 (T3) |
+| AC-37 Layout, 4 sizes | 7 | 3 (37.1, 37.2, 37.5) | 1 (37.7: headless smoke on T3's branch) | 1 | 2 (37.3, 37.4 fail on main) |
+
+On the track branches (not merged, so not counted above): 29.3 passes on T1's 39b58f2, 37.4 passes on T3's df5a16a, and t2-view reports 37.3 passing on 076953d.
 
 ---
 
@@ -1274,6 +1473,14 @@ Each check time below sits at least 0.3 h inside its window, to absorb jitter an
 | EC-30 | Leaves the empty jar for a year | Relaunch at +365 d | Still the empty jar, no catch-up, no summary, no events, no crash, no notification (AC-18.3). "Start again" gives a fresh starter at now. | auto |
 | EC-31 | Renames the starter 200 times | `RenameAction` 200 times | Each applies. The journal stays inside its caps (SAVE-13), and the old names never appear on the main screen. | auto |
 | EC-32 | Skips onboarding, then discards on day one | Skip path, then force mold with F3 | The first restart uses `first_restart` (the cold spare), and the unlocks from the skip path survive (progression §3: unlocks are per player). | auto |
+| EC-33 | Kills the app during "Erase all data" | (a) on step 2 before the tap; (b) during the 400 ms cover before `erase_all_data()`; (c) right after it returns; (d) during B1 | (a, b) the old game, untouched. (c, d) a first run. Never old settings with a half-erased save that loads as a mix, never a crash, never a quarantine of good data (AC-30.8). | auto (fault points TBD-T1) |
+| EC-34 | Denies the alert, erases, then deletes and reinstalls the app | MAN-P5.6, MAN-P5.9, then reinstall | After the erase: no iOS prompt (iOS keeps its answer, AC-30.9). After a delete and reinstall: iOS asks again, because deleting the app resets its permission [iOS behavior, to confirm on the device]. Either way the row matches `notification_permission()`. | manual |
+| EC-35 | Flies 9 time zones east with an alert pending | Background, change the zone, wait past the alert | One alert at most, at its absolute time; the quiet-hours shift used the offset read at background (the accepted CLK-07 limit), so it can land at an odd local hour once. On resume it's cancelled and replanned with the new offset. | manual + auto (CLK-07) |
+| EC-36 | Never lets the phone go online | A month in Airplane mode, F3 jumps | Identical to online play: no wait, no error, no "offline" wording; the local alert works (AC-31.2, AC-31.3). | manual |
+| EC-37 | Lets the free install expire, then reinstalls | 7 days pass, `export_ios_device.sh --run` over the old install | The save survives an install over the old app (same bundle id) and catches up the missing days, capped at 14 d. Only deleting the app deletes the save. | manual |
+| EC-38 | Sets the clock a month ahead to "skip" the wait, then back | MAN-P5.8 with +30 d | The 14-day cap applies once. Going back re-anchors with the state unchanged. With free provisioning the app may not open while the clock is past the profile's date (AC-33.5). | manual + auto (CLK-02, CLK-05) |
+| EC-39 | Opens every license at 150% text on the SE and closes each at once | The longest pages | No stall over 33 ms while opening, nothing saved or lost, and closing mid-layout leaves no orphaned page or leak (AC-29.6). | auto (T3) + manual |
+| EC-40 | Reaches `mature` on a day whose 4 info toasts are used, then neglects it into `unhealthy` | SM-5, then no feed for days | The `stage_mature` line is in the journal from the crossing. The toast never shows next to warning signs: it waits for the next clean feed (AC-32.4, AC-32.7). | auto |
 
 ---
 
@@ -1487,7 +1694,8 @@ The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iO
 
 #### MAN-D4 Haptics
 
-- [ ] Haptics on: the feed has small taps on its steps and a firmer one when the band snaps on. Every pulse is short and soft, never a long buzz.
+- [ ] Haptics on: the feed has small taps on its steps and a firmer one when the band snaps on (D-083's `settle` pulse; in builds before `no-room-tone` merges nothing sends it, so expect a "no" there). Every pulse is short and soft, never a long buzz.
+- [ ] D-083, Skip: on a later feed, tap Skip early. The firm pulse comes at your tap and the band's snap sound about 0.08 s later (the director accepted that split). Does it still feel like one moment? A yes or no, plus a word on what felt off.
 - [ ] Smell: three soft swells as it "breathes in".
 - [ ] Poke the starter: one light tap. Pinch to the zoom limit: one light tick.
 - [ ] Haptics off in Settings: no vibration at all through a feed, a smell, pokes and a pinch to the limit.
@@ -1495,13 +1703,17 @@ The user's iPhone 13 Pro (390 × 844 pt; the first run on 2026-11-27 reported iO
 
 #### MAN-D5 Sound
 
-- [ ] Sound on, ringer on, medium volume: the room tone is quiet, and pops, lid, pour and stir match what you see. Nothing is loud, harsh or crackly.
-- [ ] AC-22.11 (D-069): volume at maximum, feed a starter that is bubbling (the loudest overlap: the feed sequence, pops and the room tone together). No crackle, buzz or distortion at the loudest moment.
-- [ ] Sound off in Settings: silence through a feed and a smell.
-- [ ] Each lower volume step is quieter, and the lowest is silent.
-- [ ] Flip the ring/silent switch to silent. Write down whether the game goes quiet.
-- [ ] Play music in another app, then open the game. Write down whether the music keeps playing.
-- [ ] Swipe home while a sound plays: it stops. Back in the game, the room tone returns.
+Since D-081 the game has no Sound or Volume setting. The phone's own volume buttons and silent switch are the only sound controls (AC-22.12). Since D-082 there is no background room tone: when nothing happens, the game is silent, and every sound answers something you see or do (AC-22.13).
+
+- [ ] Silent switch off (ringer on), the phone's volume at medium: pops, lid, pour and stir match what you see. Nothing is loud, harsh or crackly, and no sound plays without something on screen to explain it.
+- [ ] AC-22.13 (D-082), idle is silent: on the main screen with no sheet open, put the phone down and leave the jar alone for 30 s. Listen closely, with the phone near your ear. **Listen for:** the only sound is a soft pop when you see a bubble pop. A tick or chime is fine only if the status or a message changes on screen at that moment. Do it twice: once with a bubbling starter, and once with a starter that shows no pops while you watch (hungry with liquid on top, or moldy through the dev overlay as in MAN-D3). The second must be fully silent: no hum, hiss or loop. Write down anything you hear and what was on screen.
+- [ ] AC-22.11 (D-069): the phone's volume at maximum (press volume up until the bar on screen is full), then feed a starter that is bubbling. This is the loudest overlap: the feed's own sounds, then pops as the jar comes back (pops are off during the feed itself). Listen through the whole feed and the few seconds after it. Then feed again (a later feed has Skip) and tap Skip right on the first plop, about half a second in. No crackle, buzz or distortion at the loudest moment of either.
+- [ ] The volume buttons: tap the jar's glass (a soft tink) after each press of volume down, one step at a time. Each tink is quieter, and at the lowest step it is silent. Volume up brings it back. A feed works too: press volume down during the stir.
+- [ ] The volume buttons while the game is silent (D-082): on the idle main screen, with nothing playing, press volume down once. **Look for:** the bar on screen shows a speaker (the media volume, the same one that changed the tinks), not a bell (the ringer). If it shows a bell, write that down: it would mean the player can't set the game's level until a sound plays.
+- [ ] The silent switch: flip it to silent. The game goes quiet through a feed and a smell. Flip it back, then tap the glass: the tink plays again.
+- [ ] Haptics on silent: with the switch on silent and Vibration on in the game's Settings, feed and poke the jar. The pulses still play. If they don't, write down the Haptics setting in iOS Settings, Sounds & Haptics, because iOS has its own control for haptics in silent mode.
+- [ ] Play music in another app, then open the game. The music keeps playing under the game's sounds, and the idle game adds nothing to it.
+- [ ] Swipe home while a sound plays (during the stir, for example): it stops. Come back within a minute: nothing plays until something happens. No leftover of the stir, and no sound starts by itself.
 
 #### MAN-D6 Day and night, a real absence, the notification
 
@@ -1528,6 +1740,148 @@ Label each "iPhone 13 Pro" with the commit.
 | Battery, 10 min idle on the main screen | Battery % before and after, Xcode's Energy Impact, warm or not | recorded (PERF-08, AC-23.5) | |
 | Heat after 15 min of play | Is the phone warm to the touch? | not hot | |
 
+### iPhone checklist (Phase 5, D-072): MAN-P5.0 to MAN-P5.11
+
+This replaces the Phase 4 run of MAN-D0 to MAN-D7 above: every open MAN-D item is folded in here, and the old lists stay as the detail behind each step. Each step says what you do, what to look for, and what to send back. Label every number "iPhone 13 Pro (device)" with the commit from the build summary.
+
+**Who does what.** "You" means a hand step on the phone. "The Mac" means a command QA or the director runs, with the phone unlocked and connected by cable (or paired over Wi-Fi). Everything works with the free Personal Team (D-058): no paid account is needed.
+
+| The Mac can | Command |
+|---|---|
+| Build, install and launch, then print the renderer line, error counts and launch timings | `tools/build/export_ios_device.sh --run` (or `--launch-only` for an installed build) |
+| Launch with the game's log streamed to the Mac, or stop the app | `xcrun devicectl device process launch --terminate-existing --console <bundle id>`, and `xcrun devicectl device process terminate` |
+| Copy the game's save folder to the Mac | `xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier <bundle id>` |
+| Kill the app mid-save, 20 times, and check every round | `tools/qa/ios_kill_mid_save.sh --rounds=20` |
+| Record power, thermal state and CPU for 15 minutes | `xcrun xctrace record --template 'Power Profiler' --instrument 'Thermal State' --instrument 'Activity Monitor' --attach Sourdough --time-limit 15m` |
+
+The Mac can't tap the screen, change iOS Settings, answer the iOS permission prompt, or tell how warm the phone feels. Those are yours.
+
+#### MAN-P5.0 Before you start
+
+1. You: charge the phone to at least 80%. Keep it unlocked, on the same Wi-Fi as the Mac, with the cable nearby.
+2. You: turn on **App Privacy Report** now (Settings, Privacy & Security, App Privacy Report), so it records the whole session (AC-31.4).
+3. You: turn on **Battery Percentage** (Settings, Battery).
+4. The Mac: `tools/build/export_ios_device.sh --run`. The free install lasts 7 days, so this also renews it.
+5. Send back: the build summary block it prints (it hides the phone's identifiers).
+
+#### MAN-P5.1 First launch and the safe areas (MAN-D1, AC-35.3)
+
+1. You: delete Sourdough from the home screen (this deletes its save), then the Mac runs step 4 above again.
+2. You: open it. **Look for:** the jar within a few seconds, the top panel below the notch, the button bar above the home line, nothing cut off.
+3. You: take a screenshot (side button and volume up) and AirDrop it to the Mac.
+4. The Mac: the summary's renderer line names Metal and Forward Mobile, with 0 "SCRIPT ERROR" lines.
+5. Send back: the screenshot. QA measures it: the panel's top should be at 55 pt and the bar's bottom at 802 pt (47 + 8, and 844 − 42).
+
+#### MAN-P5.2 The sheets, at Standard and Largest text (AC-37.6, QA-P5-1 to QA-P5-4)
+
+The Mac window found 4 problems (§3B.11). This step checks whether the phone shows them too. Do it at Standard text, then again at Largest (Settings, Text size).
+
+1. You: tap **Feed**. **Look for:** the word "Feed" on one line at the top. All the words of "In a few hours", "Later today" and "Tomorrow morning" fit inside their tiles. The top of the jar shows above the sheet. Screenshot.
+2. You: close it and tap **Place**. **Look for:** the top of the jar above the sheet, and the same margin on the left and right of the sheet. Screenshot.
+3. You: close it and tap **Inspect**. **Look for:** the top of the jar above the sheet. Screenshot.
+4. You: open **Settings**, then **Journal**. **Look for:** nothing cut off. Screenshots.
+5. Send back: the screenshots (about 10), and a yes or no for each "look for".
+
+#### MAN-P5.3 Onboarding (MAN-D2)
+
+1. You: after MAN-P5.1's fresh install, go through the guided start, and run each MAN-D2 item.
+2. Send back: a yes or no for each MAN-D2 item, and the time the sped-up rise took.
+
+#### MAN-P5.4 Kill the app while it saves (AC-31.6). The Mac does this.
+
+1. You: keep the phone unlocked, the screen on and the cable in for about 5 minutes. Don't touch it. The app will open and close itself 21 times.
+2. The Mac: `tools/qa/ios_kill_mid_save.sh --rounds=20`. It needs a debug build with T1's `--qa-save-loop` hook (39b58f2 on), and stops with "HOOK MISSING" (exit 4) without one. It saves to its own folder, never to your real save.
+3. Send back: nothing. QA keeps the last lines, including `RESULT:`, and the logs in `build/qa/kill/`.
+
+#### MAN-P5.5 Feel, haptics and sound (MAN-D3, MAN-D4, MAN-D5, AC-31.7, AC-08.4, AC-22.13)
+
+1. You: run every MAN-D3, MAN-D4 and MAN-D5 item. MAN-D5 now includes D-081's phone controls: the silent switch mutes the game, the volume buttons change its level, and haptics still play with the switch on silent. It also includes D-082's silence: there is no room tone, so an idle jar plays nothing but a soft pop for each bubble you see pop, and the volume buttons still set the game's level while it is silent.
+2. You: feed, then swipe the app away in the app switcher at once. Reopen. **Look for:** the feed is there once, in the jar and the journal.
+3. You (D-079, your report): on a healthy starter, tap Inspect, then Surface. **Look for:** the lid lifts and slides aside first, then the camera rises, and you see the starter's top, not the lid. Close the inspection. **Look for:** the camera comes back down and the lid goes back on and settles, with its sound.
+4. Send back: a yes or no per item, your one-line D-059 haptics verdict, and, if haptics stopped on silent, the iOS Haptics setting from MAN-D5. If you heard anything while the jar sat idle, say what it was and what was on screen. If the volume bar showed a bell with the game silent, say so. For step 3, a screenshot of the Surface view (side button and volume up).
+
+#### MAN-P5.6 The warning alert (AC-28, MAN-D6)
+
+1. You: on the fresh install from MAN-P5.1, after the guided start. **Look for:** iOS never asked "would like to send you notifications" so far.
+2. You: Settings, turn **Warning alert** on. iOS asks once. Tap **Don't Allow**. **Look for:** the switch goes off and dims, a short note in words says alerts are off, and an "Open iOS Settings" button appears. No sound, no red.
+3. You: tap **Open iOS Settings**, then Notifications, then turn Allow Notifications on, and go back to the game. **Look for:** the switch is now on, with no new question from iOS.
+4. You: open the dev overlay (three-finger hold, 1 s), tap "send a test notification", and swipe home. **Look for:** one alert naming your starter, at the time the overlay says. Tap it: the game opens.
+5. You: turn the switch off and swipe home. The Mac: the log line for pending alerts shows none (TBD-T1).
+6. You: in iOS Settings, turn Sourdough's notifications off, then go back to the game. **Look for:** Settings shows the same note and button as step 2. Nothing else in the game mentions it.
+7. You: play once in daylight and once in the evening (the first MAN-D6 item), and do the swipe-home return check (the second).
+8. Send back: a yes or no per step, the time the test alert arrived, and a screenshot of step 2's screen.
+
+#### MAN-P5.7 Offline and Airplane mode (AC-31.2 to AC-31.4)
+
+1. You: turn on Airplane mode and make sure Wi-Fi is off. Swipe Sourdough away, then open it.
+2. You: feed, smell, try every Inspect choice, move to another place, open the journal and Settings. Swipe home and come back. Swipe the app away and open it again. **Look for:** everything works, with no error, no waiting, and no "offline" message anywhere.
+3. You: still in Airplane mode, turn the warning alert on (if it's off). **Look for:** it turns on as usual.
+4. You: turn Airplane mode off. At the very end of the session, open Settings, Privacy & Security, App Privacy Report, Sourdough. **Look for:** no network activity and no websites listed. Also: iOS never asked to "find devices on your local network".
+5. Send back: a yes or no per step, and a screenshot of Sourdough's App Privacy Report page.
+
+#### MAN-P5.8 Changing the phone's clock (AC-33)
+
+Do this within 5 days of the last install. The free install stops opening after its 7 days, and moving the clock forward can reach that date early. If the app won't open while the clock is moved, turn Set Automatically back on (it opens again with the save intact) and write that down.
+
+Every step starts in Settings, General, Date & Time, with **Set Automatically** off.
+
+1. You: feed the starter and write down its status word. Swipe the app away.
+2. You: move the date **1 day forward**. Open the game. **Look for:** a short time-lapse, at most 3 short lines about the day, and a status word that fits a day without food.
+3. You: swipe the app away, turn Set Automatically **on**, open the game. **Look for:** no time-lapse, and nothing changes (the game ignores the clock going back).
+4. You: swipe away, set the time **3 hours back**, open. **Look for:** nothing changes. Turn Set Automatically on, open again: still nothing changes.
+5. You: swipe away, set the time **8 hours back**, open. **Look for:** nothing changes. Turn Set Automatically on and open again: about 8 hours pass at once, with a time-lapse (this is the documented limit, CLK-17).
+6. You: with the game open, set the **Time Zone** to a city 9 hours ahead of you, then go back to the game. **Look for:** no time-lapse and the same status. The journal's times now read in the new zone. Feed once. Then turn Set Automatically on.
+7. Send back: for each step, the status word before and after, whether a time-lapse played, and the summary lines word for word.
+
+#### MAN-P5.9 Privacy, credits and licenses, and Erase all data (AC-29, AC-30)
+
+1. You: Settings, **Privacy**. **Look for:** it says the game collects no data and works offline. No links. Back.
+2. You: Settings, **Credits and licenses**. Open Figtree and scroll to the end. **Look for:** the full license, ending with the words "OTHER DEALINGS IN THE FONT SOFTWARE". Do the same for Fraunces, the Notification Scheduler and Godot Engine.
+3. You: set text size to Largest, open "Parts inside Godot", then the longest one. **Look for:** it opens with no pause or stutter.
+4. You: Settings, **Erase all data**, then tap **Keep everything**. **Look for:** your starter and journal are unchanged.
+5. You: Settings, Erase all data, Erase all data, then **Erase everything** (tap it twice quickly). **Look for:** the game starts from the very beginning, M.'s note, with text size back to Standard.
+6. You: turn the warning alert on. **Look for:** iOS doesn't ask again (it remembers your earlier answer).
+7. Send back: a yes or no per step, and screenshots of the Credits page and of the first screen after the erase.
+
+#### MAN-P5.10 Battery, heat and timing numbers (AC-34, AC-35, MAN-D7)
+
+**Run A counts: unplugged.**
+
+1. You: brightness at 50% with Auto-Brightness off (Settings, Accessibility, Display & Text Size), Low Power Mode off, other apps closed, the silent switch off and the phone's volume at medium, battery at 80% or more. Unplug. Write down the battery %.
+2. The Mac, only if the phone is paired over Wi-Fi (no cable): start the 15-minute xctrace recording from the table above, then tell you to open the game.
+3. You: open the game and the dev overlay. Write down the frame line (p50, p95, cap) at minute 0.
+4. You: minutes 0 to 5, don't touch the phone. Write down the frame line at minute 5.
+5. You: minutes 5 to 10, play: turn the jar, feed, smell, inspect, move, open every sheet.
+6. You: minutes 10 to 15, don't touch it. At minute 15, write down the frame line and the battery %, and touch the back of the phone: cool, warm or hot?
+7. You: Settings, Battery, Last 24 Hours. Write down Sourdough's % and its minutes on screen.
+
+**Run B, only if Run A had no Wi-Fi recording:** the Mac records the same 15 minutes with the cable in. Charging warms the phone, so Run B's thermal state is a worst case, and its battery numbers don't count.
+
+**Timing and draw calls:**
+8. You: swipe the app away, then time icon tap to jar with a stopwatch, 3 times. The Mac reads the `[timing]` lines too.
+9. You: dev overlay, jump +14 days, swipe away, reopen. **Look for:** the jar shows within about 2 s while it catches up.
+10. The Mac: from `build/logs/ios-device-console-*.log`, the `[render] main idle`, `[timing]` and `[sheet] open` lines (T2's b0d5bbe, debug builds only).
+
+Send back: this table, filled in.
+
+| What | Target | Result |
+|---|---|---|
+| Battery % before, after (Run A) | OD-52 proposal: a drop of 3% or less | |
+| Sourdough in Settings, Battery: % and minutes | recorded | |
+| Thermal state over 15 min (xctrace) | never serious or critical (AC-34.2) | |
+| Frame line at 0, 5, 10, 15 min | idle cap 30; p95 at 15 within 10% of minute 0 (AC-34.3) | |
+| Heat at 15 min | not hot (AC-34.4) | |
+| CPU % while idle and while playing (xctrace Activity Monitor) | recorded | |
+| Launch to jar, 3 cold launches | middle ≤ 2 s (AC-35.2, PERF-05) | |
+| Resume after +14 d: jar shown | ≤ 2 s (AC-35.2) | |
+| Draw calls, jar surfaces, triangles | < 30, < 10, ≤ 16k (AC-35.1) | |
+| Sheet open and close hitches | none over 33 ms after warm-up (AC-35.4) | |
+| Memory, highest in the session (Xcode's gauge) | recorded | |
+
+#### MAN-P5.11 What QA does with it
+
+QA fills §3B.12 from your answers, labels every number "iPhone 13 Pro (device)" with the commit, and turns each "no" into a bug with a severity (§11) and an owner. A step you couldn't do is fine: say which one and why.
+
 ---
 
 ## 7. Performance
@@ -1535,6 +1889,13 @@ Label each "iPhone 13 Pro" with the commit.
 **Labeling rule:** every reported number says "Mac estimate", "simulator estimate" or "iPhone 13 Pro" (a real device number, D-058). From Phase 4 the user's iPhone 13 Pro numbers replace Mac estimates where both exist (MAN-D7).
 
 **PERF-03 under load (Phase 4, measured 2026-11-27, M4, Mac estimate):** with about ten other agents' Godot processes running (load average 7 to 14), the first strict gate failed PERF-03 with a median of 262.4 ms (runs 229.9 to 308.7 ms), and a run of `tests/perf/` alone with `--verbose` gave 316.8 ms and failed PERF-04 too (21.6 ms median, min 6.19). The full suite passed both an hour later in the same worktree with no code change. The code didn't regress; the machine was busy. Proposal OD-26.
+
+**Battery and thermal method (Phase 5, no paid developer account).** A free Personal Team build is development-signed, which is all Instruments and `devicectl` need. Xcode 27.2's `xctrace` lists the Power Profiler template and the Thermal State, Activity Monitor, Display, Core Animation FPS and Hitches instruments (checked with `xcrun xctrace list templates` and `list instruments`). The phone must be unplugged for battery numbers, so the recording runs over a Wi-Fi pairing, or else a second, plugged-in run gives the thermal and CPU numbers only (MAN-P5.10). What it yields:
+- **Battery:** the % drop over 15 min (1% steps, the whole phone) and Sourdough's share and minutes in Settings, Battery. Coarse but real.
+- **Thermal:** the iOS thermal state over time (nominal, fair, serious, critical) from the Thermal State instrument, and a hand check (cool, warm, hot).
+- **Power and CPU:** Power Profiler's CPU, GPU and display power impact for the process, and CPU % from Activity Monitor.
+- **Throttling:** the F3 frame line's p50 and p95 at minutes 0, 5, 10 and 15. A rising p95 with an unchanged scene means the phone slowed down.
+- Not available: milliwatts or a battery temperature. iOS doesn't expose them to a free build, and the plan doesn't need them. If the phone's Settings, Developer menu offers an on-device performance trace, it records the same Power Profiler data with no cable [not checked yet].
 
 The Mac and simulators use **regression gates**: fail on a slowdown of more than 20% against the approved baseline for the same machine and renderer. Absolute phone targets (architecture §11) are checked on a device.
 
@@ -1548,7 +1909,7 @@ The Mac and simulators use **regression gates**: fail on a slowdown of more than
 | PERF-05 | Launch to first jar frame | Device ≤ 2 s. Mac recorded as an estimate. | capture |
 | PERF-06 | Scene | ≤ 16k triangles, < 10 jar draw surfaces, < 30 draw calls | capture |
 | PERF-07 | Hitches after warm-up: first open of each sheet, each state change | No frame over 50 ms (Mac estimate) | capture |
-| PERF-08 | Battery: 10 min idle on the main screen | Device only, Phase 5 | manual |
+| PERF-08 | Battery and heat: 15 min, idle, play, idle (AC-34) | Device only. Thermal state never serious; p95 at minute 15 within 10% of minute 0; drop ≤ 3% (OD-52 proposal). | manual (MAN-P5.10) |
 | PERF-09 | Opaque full-screen UI (journal) | `World` hidden, so 3D draw calls are 0 | capture |
 | PERF-10 | Project settings | `keep_screen_on` = `false`, `scaling_3d_scale` = 0.75, MSAA 2x (ADR-011). A LINT check on `project.godot`, so a perf regression from a setting change shows up as a diff. | auto |
 
@@ -1576,18 +1937,66 @@ The Mac and simulators use **regression gates**: fail on a slowdown of more than
 
 ---
 
-## 9. Device and screen matrix (the iPhone 13 Pro now, the rest in Phase 5)
+## 9. Device and screen matrix (the iPhone 13 Pro, and 4 iPhone sizes in a Mac window)
+
+### 9.1 The real device
 
 **The real device (Phase 4, D-058).** The user's iPhone 13 Pro, iOS 27.2.1, 390 × 844 pt (the same size as the 17e row below), notch, ProMotion. It runs MAN-D0 to MAN-D7, and its numbers are labeled "iPhone 13 Pro". The safe-area insets (expected top 47, bottom 34) are read from the device in MAN-D1, not assumed.
+
+### 9.2 The iPhone sizes
+
+**Sizes verified (2026-12-03)** from each simulator profile's `capabilities.plist` (Xcode 27.2, `/Library/Developer/CoreSimulator/Profiles/DeviceTypes/`): SE (3rd gen) 750 × 1334 px at @2 = 375 × 667 pt, corner 0; 17e 1170 × 2532 at @3 = 390 × 844, corner 47.33, no Dynamic Island; 17 Pro 1206 × 2622 at @3 = 402 × 874, corner 62, Dynamic Island; 17 Pro Max 1320 × 2868 at @3 = 440 × 956, corner 62, Dynamic Island. The 17e's size is no longer assumed. The safe areas below still come from UX §2, and the profiles don't list them.
 
 **iOS simulators.** They can't render this project (D-044), so they are only for boot and log checks. Verified installed with `xcrun simctl list devicetypes` (Xcode 27.2): iPhone SE (3rd generation), iPhone 17e, 17, 17 Pro and 17 Pro Max. The device-type plists don't contain screen sizes (checked), so the sizes below come from UX §2, and the 17e is marked assumed by UX. Confirm each from the booted simulator in Phase 2 and record it here.
 
 | Device | Points (UX §2) | Why | Runs |
 |---|---|---|---|
-| iPhone SE (3rd gen) | 375 × 667, home button | Smallest iOS. UX lists it as supported (OD-14). | AC-12.1, AC-12.2 (150%), AC-12.6, AC-02.5 |
-| iPhone 17e | 390 × 844 (assumed) | Smallest current iPhone | AC-12.6, captures |
-| iPhone 17 Pro | 402 × 874 | Reference size, ProMotion | All capture rows, PERF-01 (simulator estimate) |
-| iPhone 17 Pro Max | 440 × 956 | Largest, hardest reach | A11Y-07, MAN-03, AC-12.6 |
+| iPhone SE (3rd gen) | 375 × 667, home button, safe 20 / 0 | Smallest iOS. UX lists it as supported (OD-14). | AC-12.1, AC-12.2 (150%), AC-12.6, AC-02.5, AC-37 |
+| iPhone 17e | 390 × 844 (verified, safe 47 / 34 from UX) | Smallest current iPhone, and the iPhone 13 Pro's size | AC-12.6, AC-37 |
+| iPhone 17 Pro | 402 × 874, safe 62 / 34 | Reference size, ProMotion. Not in T3's headless harness (OD-53) | AC-37, capture rows |
+| iPhone 17 Pro Max | 440 × 956, safe 62 / 34 | Largest, hardest reach | A11Y-07, MAN-03, AC-12.6, AC-37 |
+
+### 9.3 The Mac window layout matrix (Phase 5, Mac estimate)
+
+`tools/qa/layout_matrix.sh` runs `tests/layout/layout_capture.tscn` once per size in a real window (Metal, Forward Mobile), at 2x when the tallest window fits the screen (it did on the M4: 880 × 1912 px for the Pro Max), else 1x with the jar checks skipped, because the view converts window pixels to pt with the screen scale. It boots the real `main.tscn` with Session and the `at_peak` fixture, sets the safe areas, opens each sheet with a simulated tap on its HUD button, and writes `build/qa/layout/<stamp>-mac-estimate/` (gitignored): a log per size, a PNG per view, a contact sheet per size and text size, and `summary.txt`. About 90 s for all four. The rules are AC-37.2 to AC-37.5.
+
+**Run of 2026-12-03 (16b68a7 plus QA's branch), Mac estimate.** Command: `tools/qa/layout_matrix.sh`. Result: "RESULT: FAIL (48 views, 24 failed, 0 crashed)", exit 1. The main screen passes everywhere:
+
+| Size | Text | Plate (pt) | Bar (pt) | Jar region | ux §2 table | Jar on screen (pt) |
+|---|---|---|---|---|---|---|
+| SE (3rd gen) | 100% | 28 to 172 | 587 to 659 | 415 pt, 62.2% | 415 | 212.4 to 564.7 |
+| SE (3rd gen) | 150% | 28 to 181 | 587 to 659 | 406 pt, 60.9% | 406 | 220.4 to 565.1 |
+| 17e | 100% | 55 to 199 | 730 to 802 | 531 pt, 62.9% | 531 | 250.7 to 701.5 |
+| 17e | 150% | 55 to 208 | 730 to 802 | 522 pt, 61.8% | 522 | 258.7 to 701.9 |
+| 17 Pro | 100% | 70 to 214 | 760 to 832 | 546 pt, 62.5% | not listed | 267.1 to 730.7 |
+| 17 Pro | 150% | 70 to 223 | 760 to 832 | 537 pt, 61.4% | not listed | 275.1 to 731.1 |
+| 17 Pro Max | 100% | 70 to 214 | 842 to 914 | 628 pt, 65.7% | 628 | 275.5 to 808.6 |
+| 17 Pro Max | 150% | 70 to 223 | 842 to 914 | 619 pt, 64.7% | 619 | 283.5 to 809.0 |
+
+Every main view has 7 buttons, the smallest 44 pt, none overlapping or in a safe area. Settings and journal pass on every size and text size. The 24 failing views are the feed, place and inspect sheets (QA-P5-1 to QA-P5-4, §3B.11):
+
+| Sheet | Fails on | What |
+|---|---|---|
+| Feed | all 8 | Title 1.0 pt wide, so "Feed" breaks one letter a line (QA-P5-1). Schedule tiles 44 pt tall against 58 to 105 pt needed, and "Tomorrow" too wide at 150% on 3 sizes (QA-P5-3). At 100%, the jar leaves the band, for example 17e band 55 to 443, jar −104.8 to 225.0 (QA-P5-2). |
+| Place | all 8 | The jar leaves the band, for example 17e 100% band 55 to 549, jar −30.2 to 389.3 (QA-P5-2). SE 100%: the panel is 386 pt wide on 375 (QA-P5-4). |
+| Inspect | all 8 | The jar leaves the band, for example SE 100% band 28 to 270, jar −49.9 to 156.0 (QA-P5-2). |
+
+Ruled out as driver artifacts: the same numbers with reduce motion on and off, with a 0.8 s and a 2 s settle, with the text size set or left alone, and with sheets opened by `UiRoot.open_sheet()` instead of a tap.
+
+**Run on T3's df5a16a (2026-12-03, an extract of that commit plus QA's driver), Mac estimate.** `tools/qa/layout_matrix.sh` gave "RESULT: FAIL (48 views, 20 failed, 0 crashed)". All 20 are QA-P5-2 (the jar leaving the band above the feed at 100%, place and inspect). There were 0 title, tile or panel failures, and the feed at 150% passes. Main, settings and journal pass on all 8.
+
+**Driver changes after that run:**
+- It frees the game before quitting. The run above logged "4 resources still in use at exit" on 2 of 4 sizes (and on 1 of 4 on 16b68a7). After the change, 3 SE runs logged 0.
+- It tags each line with the text size it set, and fails a view whose `UiRoot.text_scale` reads something else. t2-view saw Pro Max lines tagged t100 with a 150% layout after the full feed sheet. A headless tap run on 62498ee didn't reproduce it, so the windowed rerun will show it as a `CHECK FAIL` if it's real.
+- It checks ux's tile-row rule (AC-37.7).
+- It waits 3.5 s after boot, past the 3 s cap of T3's launch cover (2490310), so no branch measures or shoots the cover.
+- It checks that each fit or peek sheet's panel sits at `open_top()` and that the jar band ends exactly at that top (QA-P5-6). A band that only meets the 160 pt minimum isn't enough. t2-view's 125% runs passed the jar check inside a stale band.
+- `layout_matrix.sh` boots fresh for every device and text size. t2-view found that rows changed with the run order. In one boot, an inspect sheet opened before is shorter (SE peek top 270 on a first open, 386.9 on a later one), and QA-P5-6 only shows when 125% comes first. Every row is now the first open of each sheet from the same fixture. A headless dry run of the new script on T3's 62498ee (`GODOT` set to a `--headless` wrapper, so control and band checks only) gave "RESULT: FAIL (72 views, 3 failed, 0 crashed)". All 3 are QA-P5-6.
+- Run headless (`--headless`), it skips screenshots and the jar checks. That makes it a quick smoke run of the control checks, never a layout result.
+
+**The Mac screen must be unlocked and awake.** A windowed run on a locked Mac stalls. On 2026-12-03 the 17 Pro run sat for 7 min at 0.4% CPU while `ioreg` reported `"IOConsoleLocked" = Yes`, and QA stopped it. So the rerun on T3's 62498ee and T2's 076953d is still to do.
+
+### 9.4 Android
 
 **Android emulator: Android phase (D-054).** Nothing below runs until iOS is done. The 360 × 640 and 411 × 914 headless layout profiles still run in every gate (D-054). Before that phase, the SDK still lacks platform 36, build-tools 36.1.0 and the NDK (OD-10). Verify the profiles against the installed AVDs.
 
@@ -1607,14 +2016,14 @@ Every number from this matrix is an estimate until a device exists.
 
 ---
 
-## 10. Definition of done (Phases 2 to 4)
+## 10. Definition of done (Phases 2 to 5)
 
 A feature is done when:
 
 1. Its acceptance rows exist in this plan before the code does.
 2. Each `auto` row has a test, merged with the feature.
 3. `tests/run.sh` passes: exit 0, `RESULT: n passed, 0 failed`, and n has grown. The output is pasted into the report. No test is called passing without its output.
-4. LINT-01 to LINT-11 pass.
+4. LINT-01 to LINT-11 and LINT-13 pass.
 5. New strings have UPPER_SNAKE keys in `en.csv`, or as placeholders in the track's `pending_*.csv` (ADR-014).
 6. If the schema changed: the version is bumped, a fixture is frozen in `tests/fixtures/saves/`, and the migration test passes.
 7. If it's visual: captures are reviewed against the references by art-director (and ux-designer for UI).
@@ -1650,6 +2059,19 @@ A feature is done when:
 - Every row in §3A is covered or manual only, or has a written waiver from the director. The 4 carried rows (§3A.14) too.
 - `tests/run.sh --strict` is green on a fresh clone, with the R-0 import note quoted if a retry happened.
 - The build runs on the iPhone 13 Pro, and the user has run MAN-D0 to MAN-D7.
+
+**Phase 5 features** are also done only when:
+- every AC-28 to AC-37 row the feature touches is covered or manual in §3B.12, updated in the same commit
+- a screen change passes `tools/qa/layout_matrix.sh` on all 4 sizes at 100% and 150% (AC-37), or the failing rows are named in the report
+- anything that reads files at runtime ships them: `tools/qa/check_export_licenses.py` passes for license texts (AC-29.3), and any other non-resource file is checked in an `--export-pack` the same way
+- a new dev flag (like `--qa-save-loop`) is parsed by `DevFlags` (empty in release builds, LINT-10), and any entry point that can run without the flag starts with an `OS.is_debug_build()` guard that LINT-10 checks
+- device steps go into MAN-P5 with what to look for and what to send back
+
+**Phase 5 exit (D-072):**
+- Every row in §3B is covered or manual, or has a written waiver from the director.
+- `tests/run.sh --strict` is green on a fresh clone, with the R-0 import note quoted if a retry happened.
+- The user has run MAN-P5.0 to MAN-P5.11 on the iPhone 13 Pro, and every number is labeled "iPhone 13 Pro (device)".
+- No open S0 or S1 bug, and every S2 is fixed or waived in writing.
 
 ---
 
@@ -1744,3 +2166,12 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-46 | **The stage milestones aren't written** (progression §4 lists `stage_steady`, `stage_mature`, `stage_seasoned`, `one_week` and others as P0). Only Day one and the unlock lines exist, so `MILESTONE_STAGE_*` and the other `MILESTONE_*` keys in `en.csv` are unused. mvp-scope's minimal journal lists no milestones, and D-068 adds nothing, so AC-10.7 reads `stage_steady` as told by `getting_stretchy` and the unlock lines. | game-designer, director | Proposal: record it as Phase 5 (or drop the keys), so progression §4 and the catalog stop promising entries the MVP doesn't write. |
 | OD-47 | **Move lines are the journal's largest entries.** Each carries the whole environment record (place, temperature, humidity, container, cover, time) plus `from_location`. Two days of moves just past the merge window fill the byte cap at 278 move lines and bring save.json to 108,052 bytes, 84% of the 128 KB budget (AC-25.5, Mac). It passes, with less headroom than any other run. | T1 | Optional: keep only the place and its temperature in a move line's data. |
 | OD-48 | **The steady day spends the info cap.** The feed that crosses `steady` fires `getting_stretchy` and `trait_revealed`; with `first_rise` and `peak_now` later that day, the 4 info toasts are used, so a first fridge move the same day gets no `off_to_nap` (it writes a plain move line, as D-067 says). Seen in AC-10.7's run. | game-designer | Accept (the caps work as designed), or let the action-triggered `off_to_nap` bypass the info cap. |
+| OD-49 | **The license texts don't ship** (QA-P5-5, AC-29.3). Both iOS presets have an empty `include_filter`, so `assets/fonts/*/OFL.txt` (4,388 and 4,391 bytes) are missing from the PCK. QA ran `tools/qa/check_export_licenses.py`: "RESULT: FAIL (2 license files, 2 presets, 4 missing)", exit 1. | T1, director | **Closed (D-078).** T1's include_filter is merged on phase-5-validation, and `run.sh` runs the check as the `licenses` lint after the suite. |
+| OD-50 | **Four layout failures in the Mac window** (QA-P5-1 to QA-P5-4, §9.3): the feed title, the schedule tiles, the jar leaving the band above fit and peek sheets, and the SE place sheet. AC-24.2 and AC-24.4 were covered in Phase 4 by headless tests that don't boot a Session or drive the real signal order. | T3, T2 | **All four fixed on track branches, none merged.** T3: QA-P5-1, 3 and 4 at df5a16a (QA's matrix: 0 title, tile or panel failures), then ux's 9307b38 tile rule at 62498ee (headless smoke clean, AC-37.7). T2: QA-P5-2 at 076953d with `test_jar_band.gd` (t2-view's own matrix run: 0 jar band failures). Left for QA: one windowed `layout_matrix.sh --texts=1.0,1.25,1.5` on the merged tree, which should print "RESULT: PASS (72 views, 0 failed, 0 crashed)" once QA-P5-6 is fixed. Then the iPhone (MAN-P5.2). |
+| OD-51 | **How CLK-13's release-export check runs** (AC-35.5). The export templates are installed, but a release iOS build needs signing and only shows its log through Xcode. | QA, T1 | Proposal: export a release PCK on the Mac and run it with the macOS release template, passing `--fixture`, `--time-scale`, `--perf-log`, `--capture` and `--qa-save-loop`; assert no `DebugClock`, no overlay and the flags ignored in its log. Plus one release install on the iPhone in MAN-P5 if the director wants it. |
+| OD-52 | **No battery target exists** (PERF-08 says "recorded"). | tech-architect, director | Proposal: ≤ 3% in the 15-minute session of AC-34 on the iPhone 13 Pro, and thermal state never serious. Revisit after the first device numbers. |
+| OD-53 | **T3's headless layout harness has no iPhone 17 Pro profile** (402 × 874, safe 62 / 34). `tests/unit/ui/ui_harness.gd` lists the SE, 17e, 17 Pro Max and 2 Android sizes. The Mac matrix covers the 17 Pro (AC-37), but the per-commit gate doesn't. | T3 | **Done at T3's df5a16a** (`iphone_17_pro_402x874`, 62 / 34). AC-37.1 now matches harness devices to the driver by size, so the new profile is checked as soon as it merges. |
+| OD-54 | **The device kill test needs T1's hook** (`--qa-save-loop`, AC-31.6). T1 accepted it: its own folder `user://saves_qa_kill`, the lines `QA_KILL_SAVE loaded ...`, `saving` and `saved <n>` every 50 saves, debug builds only. `tools/qa/ios_kill_mid_save.sh` is ready and tested against a stand-in (`--mac`, 5 rounds, "RESULT: PASS"); without the hook it exits 4 ("HOOK MISSING"). | T1, QA | **The hook is at T1's 39b58f2, not merged.** Done: `--mac --rounds=10` against the real hook, "RESULT: PASS" (AC-31.6), and LINT-10 now checks the hook's release guard (passes on 39b58f2, fails on a mutant). Left: MAN-P5.4 on the iPhone. Naming: T1's comment on `start_qa_save_loop()` says "SAVE-22". There is no SAVE-22. The Mac test is SAVE-21 and the device run is AC-31.6 (MAN-P5.4); QA asked T1 to change the comment. |
+| OD-55 | **`run.sh` required `ffmpeg` after D-082.** `lint_audio` failed when `ffmpeg` was missing from PATH ("it decodes the Ogg loops"), but once `no-room-tone` merges there is no Ogg left, so nothing decodes or encodes with it. The sound-designer confirms nothing in audio needs `ffmpeg` after the merge (98da89c). | director, QA | **Done on QA's branch** (the director accepted it if the lint passes with `ffmpeg` hidden). `run.sh` no longer checks for `ffmpeg`. With it hidden, `verify_audio.py` on d4b1f67 gives "RESULT: PASS", exit 0, and on 7dd2b35 (Oggs still there) the lint still fails through the script, so the merge order doesn't matter (R-6). Left for the director: CLAUDE.md marks ffmpeg optional. |
+| OD-56 | **AC-22.11 was only checked by ear.** The sound-designer's offline sum found the one case over 0 dBFS: Skip on the discard plop with `band_snap` at the tap. | sound-designer, director | **Built on `sound-od56-overlap-lint` d25238b** (not merged; it doesn't touch `run.sh`). QA ran it on 2026-12-05: `RESULT: PASS`, exit 0, also with `PATH=/usr/bin:/bin` (no ffmpeg); `--mutant snap-at-tap` gives `RESULT: FAIL (2)`, exit 1, at +1.64 dBFS. Numbers in AC-22.11. On d25238b alone, with ffmpeg hidden, the lint still fails through `run.sh`'s old pre-check (`FAIL lint audio: ffmpeg not found on PATH`); QA's OD-55 change removes that, and the two branches don't touch the same file. |
+| OD-57 | **The suite's runtime nearly doubled in Phase 5** (598 tests in 322 s on 2026-12-03 to 703 tests in 611 s on 2026-12-05, Mac), which pushed the gate past its old 600 s timeout (R-6, now 1200). Six files take 298 s, about half: T3's sheet matrices (`test_phase5_band.gd` 63 s for 1 test, `test_sheets.gd` 60 s, `test_phase5_layout.gd` 51 s, `test_backfill.gd` 47 s, `test_phase5_sheet_edges.gd` 39 s for 1 test, `test_phase5_place_loop.gd` 38 s). They boot the UI per device and text scale, which is real coverage. | T3, director | QA recommends T3 reuse one boot per device across sheets and scales where the test allows, aiming at under 400 s for the whole runner, and keep every device and scale. No coverage is cut without the director's call. QA can add per-file timings to `run_tests.gd` if wanted. Until then, 1200 s holds. |

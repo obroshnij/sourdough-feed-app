@@ -6,11 +6,14 @@
 #   tools/build/export_ios_device.sh --launch-only  # launch the installed app and capture its log (no export, no build)
 #   tools/build/export_ios_device.sh --verify       # export + unsigned device build (CODE_SIGNING_ALLOWED=NO), no Apple ID needed
 #
-# Local settings come from tools/build/local.env (gitignored; copy local.env.example). Environment variables win over it.
+# Local settings come from tools/build/local.env (gitignored; copy local.env.example). Environment variables win over it,
+#   even empty ones: IOS_DEVICE= ignores the file's IOS_DEVICE and detects the phone.
 #   IOS_TEAM_ID    Apple team ID. Unset: read from the keychain's Apple Development certificate, then Xcode's account list.
-#   IOS_DEVICE     UDID, serial number or name of the iPhone. Unset: the first paired physical iPhone in devicectl.
+#   IOS_DEVICE     UDID, serial number or name of the iPhone. Unset: the paired physical iPhone in devicectl. With more
+#                  than one paired, the script won't guess: it lists them (names masked) and stops with exit 2.
 #   IOS_BUNDLE_ID  Development bundle id. Default io.github.obroshnij.sourdough.dev.
-# Other overrides: GODOT; PRESET (default "iOS (no shader baker)": D-044, D-058); WAIT_S (seconds of log capture, default 20);
+# Other overrides: GODOT; PRESET (default "iOS", shader baker on, D-084; fallback "iOS (no shader baker)", which exports
+#   headless and needs no Metal Toolchain); WAIT_S (seconds of log capture, default 20);
 #   IOS_DESTINATION ("device" or "generic"; default "device" with --run, because free provisioning registers only a
 #   destination phone, which must be unlocked; "generic/platform=iOS" otherwise); LAUNCH_ARGS (Godot arguments, default
 #   --verbose, which prints the "Completed load" line the timing needs).
@@ -18,14 +21,18 @@
 # Privacy: the team ID, UDID, serial number and device name never go into tracked files. Output shows at most their first
 # 3 characters plus "…" (less for short values). Raw logs in build/logs/ are not masked: build/ is gitignored, never
 # commit or share them.
-# The export runs headless: with the shader baker off it needs no GPU, and headless leaves project.godot untouched.
-# The script still snapshots project.godot and puts it back if anything rewrote it.
-# Exit codes: 0 done, 1 failed, 2 bad usage or settings, 3 signing not set up (sign in to Xcode).
+# Shader baker: the script reads the preset's shader_baker/enabled in export_presets.cfg. With the baker on (preset
+#   "iOS", the default) the export runs windowed, without --headless, because the baker needs a rendering device; a Godot window
+#   opens on the Mac for a few seconds. The baker also needs Xcode's Metal Toolchain (D-072); without it the script
+#   stops before the import with exit 2. With the baker off the export runs headless. The import is always headless.
+#   A windowed export rewrites project.godot, so the script snapshots it first and puts it back.
+# Exit codes: 0 done, 1 failed, 2 bad usage or settings (also: unknown preset, baker on without the Metal Toolchain,
+#   several paired iPhones and no IOS_DEVICE), 3 signing not set up (sign in to Xcode).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
-PRESET="${PRESET:-iOS (no shader baker)}"
+PRESET="${PRESET:-iOS}"
 WAIT_S="${WAIT_S:-20}"
 LAUNCH_ARGS="${LAUNCH_ARGS-"--verbose"}"
 OUT="$ROOT/build/ios-device"
@@ -80,8 +87,9 @@ if [[ -f "$LOCAL_ENV" ]]; then
 	while IFS='=' read -r key value || [[ -n "$key" ]]; do
 		key="$(printf '%s' "$key" | tr -d '[:space:]')"
 		case "$key" in IOS_TEAM_ID | IOS_DEVICE | IOS_BUNDLE_ID) ;; *) continue ;; esac
+		[[ -z "${!key+x}" ]] || continue  # set in the environment, even to empty: the environment wins
 		value="$(printf '%s' "${value:-}" | sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")"
-		[[ -z "${!key:-}" && -n "$value" ]] && export "$key=$value"
+		[[ -n "$value" ]] && export "$key=$value"
 	done <"$LOCAL_ENV"
 	echo "Settings: tools/build/local.env"
 else
@@ -90,6 +98,35 @@ fi
 IOS_BUNDLE_ID="${IOS_BUNDLE_ID:-io.github.obroshnij.sourdough.dev}"
 [[ "$IOS_BUNDLE_ID" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || { echo "ERROR: IOS_BUNDLE_ID '$IOS_BUNDLE_ID' is not a reverse-DNS id."; exit 2; }
 echo "Bundle id: $IOS_BUNDLE_ID"
+
+# ---------- 1b. the export preset and its shader baker (not needed for --launch-only) ----------
+# Prints "on" or "off" for the named preset's shader_baker/enabled, or "missing" when no preset has that name.
+preset_baker() {
+	awk -v want="name=\"$1\"" '
+		/^\[/ { sec = $0; next }
+		!found && sec ~ /^\[preset\.[0-9]+\]$/ && $0 == want { found = 1; opts = sec; sub(/\]$/, ".options]", opts); next }
+		found && sec == opts && /^shader_baker\/enabled=/ { sub(/^[^=]*=/, ""); val = $0 }
+		END { print (found ? (val == "true" ? "on" : "off") : "missing") }' "$ROOT/export_presets.cfg"
+}
+BAKER=""
+if [[ "$MODE" != launch ]]; then
+	BAKER="$(preset_baker "$PRESET")"
+	case "$BAKER" in
+		missing) echo "ERROR: export_presets.cfg has no preset named '$PRESET'."; exit 2 ;;
+		on)
+			if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then
+				echo "ERROR: preset '$PRESET' has the shader baker on, which needs Xcode's Metal Toolchain, and it is missing"
+				echo "  ('xcrun -sdk iphoneos metal --version' failed; check: xcodebuild -showComponent MetalToolchain). Either:"
+				echo "  - export without the baker: PRESET=\"iOS (no shader baker)\" tools/build/export_ios_device.sh ..."
+				echo "  - or install it (about 0.84 GB; ask the user first, D-072): xcodebuild -downloadComponent MetalToolchain"
+				exit 2
+			fi
+			MT_BUILD="$(xcodebuild -showComponent MetalToolchain 2>/dev/null | sed -n 's/^Build Version: //p' || true)"
+			echo "Preset: $PRESET (shader baker on: windowed export; Metal Toolchain ${MT_BUILD:-installed})"
+			;;
+		*) echo "Preset: $PRESET (shader baker off: headless export)" ;;
+	esac
+fi
 
 # ---------- 2. the iPhone (needed to install and launch, and as the signed build's destination) ----------
 DEVICECTL="$(xcrun -f devicectl)"
@@ -110,11 +147,25 @@ def fields(d):
 rows = [fields(d) for d in devs]
 if want:  # any device devicectl knows, matched by UDID, CoreDevice id, name, serial number or ECID
     hits = [r for r in rows if want in r[:5]]
-else:     # the first paired physical iPhone
-    hits = [r for r in rows if r[9] == "physical" and r[10] == "iOS" and r[11] == "iPhone"]
+else:     # the paired physical iPhone; with several paired, list them for the refusal instead of guessing (D-084)
+    phones = [r for r in rows if r[9] == "physical" and r[10] == "iOS" and r[11] == "iPhone"]
+    paired = [r for r in phones if r[8] == "paired"]
+    if len(paired) > 1:
+        for r in paired:
+            print("\x1f".join(["SEVERAL", r[2], r[5], r[6]]))
+        sys.exit(0)
+    hits = paired or phones
 if hits:
     print("\x1f".join(hits[0][:10]))
 EOF
+		if grep -q '^SEVERAL' "$LOGS/.ios-device-pick"; then
+			echo "ERROR: $(grep -c . "$LOGS/.ios-device-pick") iPhones are paired with this Mac and IOS_DEVICE is unset, so the script won't guess:"
+			while IFS=$'\x1f' read -r _ name model os; do echo "  - $model, iOS $os, name $(mask "$name")"; done <"$LOGS/.ios-device-pick"
+			echo "  Put the one to use in tools/build/local.env as IOS_DEVICE (its UDID, serial number or name, as"
+			echo "  'xcrun devicectl list devices' shows them), or pass IOS_DEVICE=... for one run."
+			rm -f "$LOGS/.ios-device-pick"
+			exit 2
+		fi
 		IFS=$'\x1f' read -r DEV_UDID DEV_ID DEV_NAME DEV_SERIAL DEV_ECID DEV_MODEL DEV_OS DEV_MODE DEV_PAIRING DEV_REALITY \
 			<"$LOGS/.ios-device-pick" || true
 		rm -f "$LOGS/.ios-device-pick"
@@ -220,16 +271,19 @@ if [[ "$MODE" != launch ]]; then
 	cp project.godot "$LOGS/project.godot.before-device-export"
 	"$GODOT" --headless --path . --import >"$LOGS/ios-device-import.log" 2>&1 \
 		|| { echo "ERROR: Godot import failed (log: build/logs/ios-device-import.log)"; exit 1; }
+	# The shader baker needs a rendering device, so a baker preset exports windowed (section 1b checked the toolchain).
+	if [[ "$BAKER" == on ]]; then EXPORT_FLAGS=(); EXPORT_KIND="windowed, shader baker on"; else EXPORT_FLAGS=(--headless); EXPORT_KIND="headless"; fi
 	T0=$(date +%s)
 	set +e
-	"$GODOT" --headless --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" >"$LOGS/ios-device-export.log" 2>&1
+	"$GODOT" ${EXPORT_FLAGS[@]+"${EXPORT_FLAGS[@]}"} --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" \
+		>"$LOGS/ios-device-export.log" 2>&1
 	RC=$?
 	set -e
 	if ! cmp -s project.godot "$LOGS/project.godot.before-device-export"; then
 		cp "$LOGS/project.godot.before-device-export" project.godot
 		echo "Note: the export rewrote project.godot; restored it."
 	fi
-	echo "Godot export ($PRESET, headless): exit $RC in $(( $(date +%s) - T0 )) s (log: build/logs/ios-device-export.log)"
+	echo "Godot export ($PRESET, $EXPORT_KIND): exit $RC in $(( $(date +%s) - T0 )) s (log: build/logs/ios-device-export.log)"
 	sed 's/\x1b\[[0-9;]*m//g' "$LOGS/ios-device-export.log" | grep -E "^(ERROR|WARNING)" | sort | uniq -c || true
 	[[ $RC -eq 0 && -d "$OUT/Sourdough.xcodeproj" ]] || { echo "ERROR: export failed"; exit 1; }
 	echo "PCK: $(( $(stat -f %z "$OUT/Sourdough.pck") / 1024 )) KiB"
@@ -356,6 +410,18 @@ for name, line in (("first engine line", first), ("main.tscn loaded", main)):
     print("launch -> %s: %s" % (name, "%d ms (Mac clock, includes the log transfer)" % round((mac(line) - launch) * 1000) if line else "not found"))
 if first and main and phone(first) and phone(main):
     print("engine start -> main.tscn loaded: %d ms (phone clock)" % round((phone(main) - phone(first)) * 1000))
+# Session.print_device_report() (debug builds): the notification plugin, the engine's license data and the save folder.
+for l in lines:
+    if "[device] " in l:
+        print(l.split("[device] ", 1)[1].strip())
+# T2's view probe (debug builds, src/view/dev/device_probe.gd, AC-35): the first line of each kind, every sheet line.
+for tag in ("[timing] first jar frame:", "[render] main ", "[layout] view:"):
+    l = next((l for l in lines if tag in l), None)
+    if l:
+        print(l[l.index(tag):].strip())
+for l in lines:
+    if "[sheet] " in l:
+        print(l[l.index("[sheet] "):].strip())
 crash = find(r"App terminated due to signal \d+")
 if crash:
     print(crash.split(" ", 1)[1].strip())

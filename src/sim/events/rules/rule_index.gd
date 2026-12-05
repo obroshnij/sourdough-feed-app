@@ -12,7 +12,9 @@ extends RefCounted
 ## - After back_to_strength, the other info outcomes: warm_and_quick (judged at at_peak, like
 ##   back_to_strength), then off_to_nap. Then the fed_before_peak nudge. A nudge has its own daily cap, so its
 ##   place only matters against other nudges, and hungry_again can't fire on the feed that fires it.
-## - big_bubble: last. It is ambient, the first thing dropped from a summary.
+## - big_bubble: after the Phase 4 rules. It is ambient, the first thing dropped from a summary.
+## - stage_mature, stage_seasoned (D-073, Phase 5): appended at the very end, so no earlier rule moves. Both
+##   are feed-only info toasts, so their place only matters against the other toasts of the same feed.
 ## Rules that fire only on an action (on_steps false) or only in the foreground (background false) are left
 ## out of catch-up's step loop by EventRules.step_registry() (D-061, PERF-03).
 
@@ -35,5 +37,7 @@ static func all() -> Array[EventRule]:
 		RuleOffToNap.new(),
 		RuleFedBeforePeak.new(),
 		RuleBigBubble.new(),
+		RuleStageToast.new(&"mature"),
+		RuleStageToast.new(&"seasoned"),
 	]
 	return rules

@@ -38,6 +38,40 @@ const SHOTS: Array[Array] = [
 	["iphone_17e_390x844", &"hungry", true, 1.0, "nudge"],
 ]
 const SESSION_EXTRAS: Array[String] = ["feed", "place", "smell", "inspect", "note", "mold", "memorial", "journal", "nudge"]
+## Phase 5 (ux §21), with `-- --p5` only these run. They go to captures/ui/phase5_mac_estimate/: Mac renders,
+## estimates of the phone, never device captures. The warning alert's state comes from a stand-in Session
+## (SessionSeam.override), because the plugin only answers on the iPhone.
+const P5_DIR: String = "res://captures/ui/phase5_mac_estimate"
+const P5_SHOTS: Array[Array] = [
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_settings"],
+	["iphone_17e_390x844", &"at_peak", false, 1.5, "p5_settings"],
+	["iphone_se_375x667", &"at_peak", false, 1.0, "p5_settings"],
+	["iphone_se_375x667", &"at_peak", false, 1.5, "p5_settings_denied"],
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_privacy"],
+	["iphone_se_375x667", &"at_peak", false, 1.5, "p5_privacy"],
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_credits"],
+	["iphone_17e_390x844", &"at_peak", false, 1.5, "p5_credits"],
+	["iphone_se_375x667", &"at_peak", false, 1.5, "p5_license"],
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_parts"],
+	["iphone_se_375x667", &"at_peak", false, 1.0, "p5_erase1"],
+	["iphone_17e_390x844", &"at_peak", false, 1.5, "p5_erase1"],
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_erase2"],
+	["iphone_17e_390x844", &"at_peak", false, 1.0, "p5_offer"],
+	["iphone_se_375x667", &"at_peak", false, 1.5, "p5_offer"],
+]
+
+
+## The alert row's state for the Phase 5 shots.
+class P5Session:
+	extends RefCounted
+	signal notification_permission_changed(state: StringName)
+	var state: StringName = SessionSeam.NOT_ASKED
+
+	func notification_permission() -> StringName:
+		return state
+
+	func alert_intent() -> bool:
+		return false
 
 
 func _initialize() -> void:
@@ -48,9 +82,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	UiMotion.reduce = true
-	for shot: Array in SHOTS:
+	var p5_only: bool = OS.get_cmdline_user_args().has("--p5")
+	var shots: Array[Array] = P5_SHOTS.duplicate() if p5_only else SHOTS + P5_SHOTS
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(P5_DIR))
+	for shot: Array in shots:
 		await _capture(shot)
-	print("capture_ui: done, %d images in %s" % [SHOTS.size(), OUT_DIR])
+	print("capture_ui: done, %d images (Phase 5 ones in %s are Mac estimates)" % [shots.size(), P5_DIR])
 	quit(0)
 
 
@@ -78,7 +115,13 @@ func _capture(shot: Array) -> void:
 	vp.add_child(bg)
 	var ui: UiRoot = H.mount(vp, device, text_scale, 1.0 if night else 0.0)
 	var session: GameSession = null
-	if SESSION_EXTRAS.has(extra):
+	var p5: bool = extra.begins_with("p5_")
+	var fake: P5Session = null
+	if p5:
+		fake = P5Session.new()
+		fake.state = SessionSeam.DENIED if extra == "p5_settings_denied" else SessionSeam.NOT_ASKED
+		SessionSeam.override = fake
+	if SESSION_EXTRAS.has(extra) or p5:
 		session = GameSession.new()
 		root.add_child(session)
 		var dir: String = "user://capture_tmp/%d" % Time.get_ticks_usec()
@@ -131,6 +174,28 @@ func _capture(shot: Array) -> void:
 			ui.presenter.enqueue(n)
 			await create_timer(0.5).timeout
 			UiMotion.time_scale = 1.0
+		"p5_settings", "p5_settings_denied", "p5_privacy", "p5_credits", "p5_license", "p5_parts", "p5_erase1", "p5_erase2":
+			ui.hud.settings_button.pressed.emit()
+			await create_timer(0.5).timeout
+			var st: SettingsSheet = ui.settings_sheet
+			match extra:
+				"p5_privacy":
+					st.open_privacy()
+				"p5_credits":
+					st.open_credits()
+				"p5_license":
+					st.open_license(LicenseText.file_blocks(LicenseText.FIGTREE_OFL, ""), &"CREDITS_FIGTREE_NAME", "")
+				"p5_parts":
+					st.open_credits()
+					await create_timer(0.4).timeout
+					st.open_parts()
+				"p5_erase1", "p5_erase2":
+					st.open_erase()
+					if extra == "p5_erase2":
+						await create_timer(1.0).timeout
+						st.erase_yes.pressed.emit()
+		"p5_offer":
+			ui._present_offer(&"warning")
 		"inspect":
 			ui.open_sheet(&"inspect")
 			UiMotion.time_scale = 0.05
@@ -141,11 +206,14 @@ func _capture(shot: Array) -> void:
 	var img: Image = vp.get_texture().get_image()
 	var name: String = "%s_%s_%s%s.png" % [device, state, "night" if night else "day",
 		"" if extra == "" else "_" + extra]
-	var path: String = ProjectSettings.globalize_path(OUT_DIR + "/" + name)
+	if p5:
+		name = "%s_t%d_%s.png" % [device, roundi(text_scale * 100.0), extra.trim_prefix("p5_")]
+	var path: String = ProjectSettings.globalize_path((P5_DIR if p5 else OUT_DIR) + "/" + name)
 	var err: Error = img.save_png(path)
 	print("capture_ui: %s %s (%dx%d, %s)" % [name, error_string(err), img.get_width(), img.get_height(),
 		"jar region %s" % ui.jar_region()])
 	vp.queue_free()
+	SessionSeam.override = null
 	if session != null:
 		session.queue_free()
 	await H.settle(self, 2)

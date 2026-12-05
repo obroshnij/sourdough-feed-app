@@ -13,15 +13,14 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | [`production/board.md`](production/board.md) | Who is doing what right now. |
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
-**Status:** Phases 2 and 3 are merged into `main`. Phase 4 (polish and the rest of the MVP) is code-complete on branch `phase-4-polish`, waiting for the user's iPhone play session and review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 4 adds:
-- the onboarding tour with its demo, and the skip path
-- the P1 content: 4 flours, 3 hydrations, the window sill and proofing box, traits and renaming, and consistency and development inspection
-- the empty jar as a real state, and 16 live event rules
-- the synthesized sound set and haptics
-- the compact feed sheet and the new settings
-- the notification scheduler, wrapper only (the plugin is a Phase 5 item)
+**Status:** Phases 2 to 4 are merged into `main`. Phase 5 (iOS validation on free provisioning, D-072) is on branch `phase-5-validation`, waiting for the user's review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 5 adds:
+- the notification plugin behind `Notifier`, with opt-in permission and a dev-overlay test notification
+- "Erase all data", privacy, credits and licenses screens, and the stage milestones (D-073)
+- the app icon and launch screen (D-076), and a store listing draft (prepared, not submitted)
+- the user's iPhone fixes: Surface lifts the lid first (D-079), no Sound or Volume settings (D-081), no background room tone (D-082), and the feed's settle beat and haptic (D-083)
+- the shader baker for device builds (D-084)
 
-All 116 Phase 4 acceptance rows are covered, manual or waived (D-069, D-071). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
+Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
 
@@ -30,9 +29,10 @@ All 116 Phase 4 acceptance rows are covered, manual or waived (D-069, D-071). St
 | Godot | `/Applications/Godot.app/Contents/MacOS/Godot` | 4.7.2.stable.official.ed1daf0bf |
 | Blender | `/Applications/Blender.app/Contents/MacOS/Blender` | 5.3.0 |
 | Xcode | `/Applications/Xcode.app` | 27.2, iPhone 17 Pro simulators |
+| Metal Toolchain | Xcode component (`xcodebuild -downloadComponent MetalToolchain`) | 27B47, installed 2026-12-05. The shader baker needs it (D-084) |
 | JDK | `/Applications/Android Studio.app/Contents/jbr/Contents/Home` | OpenJDK 21.0.10 |
 | Android SDK | `~/Library/Android/sdk` | Missing platform 36, build-tools 36.1.0 and the NDK. Deferred to the Android phase (D-054) |
-| ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Needed by the audio lint (`art/audio/scripts/verify_audio.py`) and the Ogg room loops |
+| ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Optional since D-082 (OD-55): the sound set is WAV only, so neither the audio lint nor the build needs it |
 
 Godot 4.7.2 export templates are installed in `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`, checksum-verified against the official SHA512-SUMS (2026-11-26). The physical test phone is the user's iPhone 13 Pro (D-058), built and installed with `tools/build/export_ios_device.sh --run`. Numbers from it are labeled "iPhone 13 Pro (device)". Numbers from the Mac or simulators are estimates and must be labeled that way.
 
@@ -47,14 +47,16 @@ Only commands that have actually been run go here.
 # Reference simulation: checks test vectors V1 to V21 against the spec (about 3 s)
 python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 269 run, 0 failed", exit 0; exit 1 on any miss (spec v1.1)
 
-# Full test gate: imports first, runs every Godot test plus 5 lints; --strict fails on any skip (D-041).
+# Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
-tests/run.sh --strict   # "RESULT: 598 passed, 0 failed, 0 skipped" / "RUN: PASS" on a fresh clone (Phase 4 exit, 396a352; about 5 min)
+# The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
+# so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
+tests/run.sh --strict   # "RESULT: 705 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (Phase 5 exit, e7d5b24; tests 602 s, about 11 min in all)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 640 strings, "OK: ... pending CSVs", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 734 strings, "OK: ... pending CSVs", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 734 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
@@ -67,9 +69,13 @@ tools/build/export_android_debug.sh --run   # Android phase (D-054)
 tools/build/export_ios_sim.sh --run          # boot check only; crashes in the GLES3 canvas renderer since Phase 3
 
 # iPhone build, install and launch (D-058; signing from the keychain or tools/build/local.env, never committed).
-# Phone unlocked and connected. "renderer: Metal 4.0 - Forward Mobile ... Apple A15 GPU", 0 script errors (2026-11-27)
+# Phone unlocked and connected. "renderer: Metal 4.0 - Forward Mobile ... Apple A15 GPU", 0 script errors (2026-12-05).
+# The default preset bakes shaders (D-084): a windowed export of 15 to 25 s and a 9,889 KiB PCK. The 3 "en.csv" ERROR
+# lines in that export are harmless. PRESET="iOS (no shader baker)" is the headless fallback. With 2 iPhones paired,
+# set IOS_DEVICE or the script exits 2. Build logs in build/logs/ are not masked: never commit or share them.
 tools/build/export_ios_device.sh --run
-tools/build/export_ios_device.sh --verify   # unsigned build only, proves export and compile
+tools/build/export_ios_device.sh --launch-only   # relaunch the installed build and read the probe lines
+tools/build/export_ios_device.sh --verify        # unsigned build only, proves export and compile
 
 # Jar GLB contract and triangle budgets: "PASS: contract nodes ..." and exit 0
 python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
@@ -95,7 +101,7 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 
 1. **The simulation is pure.** `src/sim/` never touches Nodes, scenes or engine singletons (`Time`, `OS`, global `randi()`). Time arrives as arguments, randomness from a seeded `RandomNumberGenerator` passed in. Same inputs, same outputs.
 2. **The jar never shows what the sim didn't produce.** Visuals come from `VisualMapper.from_state()`. Smell and inspection text come from the state, never from an unrelated random pick.
-3. **Every player-facing string goes through `tr()`** with a key in `src/i18n/`. No literal text in scenes or scripts.
+3. **Every player-facing string goes through `tr()`** with a key in `src/i18n/`. No literal text in scenes or scripts. The one exception: license texts are shown word for word from the shipped license files (D-074).
 4. **Static typing everywhere.** Untyped declarations are errors.
 5. **Never present potentially unsafe starter as safe.** Fuzzy growth of any color, or pink, orange or red streaks, means discard. See `docs/sourdough-science.md`.
 6. **Offline only.** No network calls, accounts or analytics.

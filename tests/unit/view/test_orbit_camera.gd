@@ -162,9 +162,138 @@ func test_mold_preset_and_counter_clearance() -> void:
 	check(rig.camera.global_position.y >= OrbitCamera.COUNTER_CLEARANCE_M - 1e-6, "D-049: never below 20 mm")
 
 
-func test_sheet_centers_the_target_between_hud_and_sheet() -> void:
+## QA-P5-2: with a sheet open, UiRoot sends the band above it as the region. That band alone frames the
+## jar: centered in it, the whole jar inside it, at every size QA measured. The old per-sheet shift came
+## on top of the band's own and put the 17e feed's jar at [-104.8..225.0] in a [55..443] band.
+func test_qa_p5_2_the_band_alone_frames_the_whole_jar() -> void:
+	# [screen h, main region (plate bottom to bar top), the band above the feed, place and inspect sheets]
+	# from QA's matrix at 100% text (test-plan §3B.11, Mac estimate).
+	var cases: Dictionary[String, Array] = {
+		"se": [667.0, Rect2(0, 172, 375, 415), [Rect2(0, 28, 375, 272), Rect2(0, 28, 375, 378), Rect2(0, 28, 375, 242)]],
+		"17e": [844.0, Rect2(0, 199, 390, 531), [Rect2(0, 55, 390, 388), Rect2(0, 55, 390, 494), Rect2(0, 55, 390, 358)]],
+		"17pro": [874.0, Rect2(0, 214, 402, 546), [Rect2(0, 70, 402, 403), Rect2(0, 70, 402, 509), Rect2(0, 70, 402, 373)]],
+		"pro_max": [956.0, Rect2(0, 214, 440, 628), [Rect2(0, 70, 440, 485), Rect2(0, 70, 440, 591), Rect2(0, 70, 440, 455)]],
+	}
+	# The loose lid's top, which the framing extent includes (JAR_CENTER is half of it).
+	var lid: Array[Vector3] = []
+	for i: int in 24:
+		var a: float = TAU * float(i) / 24.0
+		lid.append(Vector3(sin(a) * JarGeometry.OUTER_RADIUS_M, 2.0 * OrbitCamera.JAR_CENTER.y, cos(a) * JarGeometry.OUTER_RADIUS_M))
+	for label: String in cases:
+		var h: float = cases[label][0]
+		var main: Rect2 = cases[label][1]
+		for band: Rect2 in cases[label][2]:
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			# UiRoot's order: sheet_opened first (the view no longer reframes on it), then the band.
+			rig.set_jar_region(band, h)
+			_step(0.5)
+			var tag: String = "%s band [%.0f..%.0f]" % [label, band.position.y, band.end.y]
+			check_close(rig.frame_shift, 0.5 - band.get_center().y / h, 0.0, 1e-6, "%s: centered in the band" % tag)
+			var jar: Vector2 = jar_extent_pt(rig.camera, h, lid)
+			check(jar.x >= band.position.y and jar.y <= band.end.y,
+				"%s: the jar [%.1f..%.1f] stays inside it" % [tag, jar.x, jar.y])
+			check(absf((jar.x + jar.y) * 0.5 - band.get_center().y) < 0.06 * band.size.y,
+				"%s: and sits near its middle (jar mid %.1f, band mid %.1f)" % [tag, (jar.x + jar.y) * 0.5, band.get_center().y])
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			check_close(rig.frame_shift, 0.5 - main.get_center().y / h, 0.0, 1e-6, "%s: back to the main region on close" % tag)
+
+
+## QA-P5-2 at 125% text: the place sheet grows until the band is ux-design §3's 160 pt minimum, which the
+## matrix caught with the jar at [38.9..238.4] in the 17e's [55..215] band. The home distance stopped at
+## FIT_DIST_MAX. Now the frustum widens past it, so the whole jar fits any band down to 160 pt with the
+## same margins, the camera goes no farther back, and the main region gets the plain frustum back.
+func test_qa_p5_2_a_160_pt_band_still_holds_the_whole_jar() -> void:
+	# [screen h, main region, bands]: 160 pt under each safe top + 8, and the matrix's 125% place bands.
+	var cases: Dictionary[String, Array] = {
+		"se": [667.0, Rect2(0, 176, 375, 411), [Rect2(0, 28, 375, 160)]],
+		"17e": [844.0, Rect2(0, 203, 390, 527), [Rect2(0, 55, 390, 160)]],
+		"17pro": [874.0, Rect2(0, 218, 402, 542), [Rect2(0, 70, 402, 160)]],
+		"pro_max": [956.0, Rect2(0, 218, 440, 624), [Rect2(0, 70, 440, 160), Rect2(0, 70, 440, 224)]],
+	}
+	var lid: Array[Vector3] = []
+	for i: int in 24:
+		var a: float = TAU * float(i) / 24.0
+		lid.append(Vector3(sin(a) * JarGeometry.OUTER_RADIUS_M, 2.0 * OrbitCamera.JAR_CENTER.y, cos(a) * JarGeometry.OUTER_RADIUS_M))
+	for label: String in cases:
+		var h: float = cases[label][0]
+		var main: Rect2 = cases[label][1]
+		for band: Rect2 in cases[label][2]:
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			check_close(rig.frame_scale, 1.0, 0.0, 1e-9, "%s: the main region needs no wider frustum" % label)
+			rig.set_jar_region(band, h)
+			_step(0.5)
+			var tag: String = "%s band [%.0f..%.0f]" % [label, band.position.y, band.end.y]
+			check(rig.distance() <= OrbitCamera.FIT_DIST_MAX + 1e-6,
+				"%s: the camera stays within %.2f m (%.3f)" % [tag, OrbitCamera.FIT_DIST_MAX, rig.distance()])
+			check(rig.frame_scale > 1.0, "%s: the frustum widens instead (x%.3f)" % [tag, rig.frame_scale])
+			var jar: Vector2 = jar_extent_pt(rig.camera, h, lid)
+			check(jar.x >= band.position.y and jar.y <= band.end.y,
+				"%s: the jar [%.1f..%.1f] stays inside it" % [tag, jar.x, jar.y])
+			check(jar.y - jar.x > 0.8 * band.size.y,
+				"%s: and still fills it (%.1f of %.0f pt)" % [tag, jar.y - jar.x, band.size.y])
+			check(absf((jar.x + jar.y) * 0.5 - band.get_center().y) < 0.06 * band.size.y,
+				"%s: near its middle (jar mid %.1f, band mid %.1f)" % [tag, (jar.x + jar.y) * 0.5, band.get_center().y])
+			rig.set_jar_region(main, h)
+			_step(0.5)
+			check_close(rig.frame_scale, 1.0, 0.0, 1e-9, "%s: the plain frustum is back on close" % tag)
+
+
+## A new region is one reframe: the shift and the home distance ease together over REFRAME_S with a
+## cubic ease-out (the sheet's own curve), never past either end. The first region frames at once.
+func test_a_new_region_eases_shift_and_distance_together() -> void:
+	var main := Rect2(0, 199, 390, 531)
+	var band := Rect2(0, 55, 390, 388)
+	rig.set_jar_region(main, 844.0)
+	check(not rig.is_reframing(), "the first region frames at once (under the launch cover)")
+	var d0: float = rig.frame_dist
+	var s0: float = rig.frame_shift
+	rig.set_jar_region(band, 844.0)
+	var d1: float = rig.home_dist
+	var s1: float = 0.5 - band.get_center().y / 844.0
+	check(d1 > d0, "a shorter band moves the camera back so the jar fits (%.3f to %.3f m)" % [d0, d1])
+	check_close(rig.frame_dist, d0, 0.0, 1e-9, "no jump in size on the frame the region arrives")
+	var t: float = 0.0
+	var prev_d: float = d0
+	var monotonic: bool = true
+	while rig.is_reframing() and t < 1.0:
+		rig._process(DT)
+		t += DT
+		monotonic = monotonic and rig.frame_dist >= prev_d - 1e-9 and rig.frame_dist <= d1 + 1e-9
+		prev_d = rig.frame_dist
+		if absf(t - OrbitCamera.REFRAME_S * 0.5) < DT * 0.5:
+			var k: float = 1.0 - pow(0.5, 3.0)
+			check_close(rig.frame_dist, lerpf(d0, d1, k), 0.0, 0.01, "half way: the cubic ease-out")
+			check_close(rig.frame_shift, lerpf(s0, s1, k), 0.0, 0.01, "and the shift on the same curve")
+	check(monotonic, "the distance never goes past either end")
+	check_close(t, OrbitCamera.REFRAME_S, 0.0, DT + 1e-6, "done in %.2f s" % OrbitCamera.REFRAME_S)
+	check_close(rig.frame_dist, d1, 0.0, 1e-9, "at the new home distance")
+	check_close(rig.distance(), d1, 0.0, 1e-9, "distance() follows it")
 	rig.reduce_motion = true
-	rig.set_jar_region(Rect2(0, 162, 375, 425), 667.0)
-	rig.set_sheet_cover(0.42)
-	var center: float = (162.0 / 667.0 + 0.58) * 0.5
-	check_close(rig.frame_shift, 0.5 - center, 0.0, 1e-6, "target at the middle of the visible band")
+	rig.set_jar_region(main, 844.0)
+	check(not rig.is_reframing(), "reduce motion: a cut")
+	check_close(rig.frame_dist, rig.home_dist, 0.0, 1e-9, "at once")
+
+
+## Top and bottom of the jar's glass rims on screen in pt, from the camera's own projection, so it needs
+## no viewport size (KEEP_HEIGHT: the vertical frustum doesn't depend on the aspect).
+static func jar_extent_pt(cam: Camera3D, screen_h_pt: float, extra: Array[Vector3] = []) -> Vector2:
+	var pts: Array[Vector3] = extra.duplicate()
+	for i: int in 24:
+		var a: float = TAU * float(i) / 24.0
+		var p := Vector3(sin(a) * JarGeometry.OUTER_RADIUS_M, 0.0, cos(a) * JarGeometry.OUTER_RADIUS_M)
+		pts.append(p)
+		pts.append(p + Vector3(0.0, JarGeometry.HEIGHT_M, 0.0))
+	var proj: Projection = cam.get_camera_projection()
+	var view: Transform3D = cam.global_transform.affine_inverse()
+	var lo: float = INF
+	var hi: float = -INF
+	for p: Vector3 in pts:
+		var c: Vector3 = view * p
+		var v: Vector4 = proj * Vector4(c.x, c.y, c.z, 1.0)
+		var y_pt: float = (1.0 - v.y / v.w) * 0.5 * screen_h_pt
+		lo = minf(lo, y_pt)
+		hi = maxf(hi, y_pt)
+	return Vector2(lo, hi)
