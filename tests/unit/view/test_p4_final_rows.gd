@@ -312,6 +312,76 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	check(not cfg.has_section_key(SettingsStore.SECTION, "sound"), "the save dropped the old sound key")
 
 
+# ------------------------------------------------------------------ D-083
+
+## D-083: with the settle beat at its place in UiRoot's timeline (after the stir beat), the lid is down
+## within FeedMoment.LID_S of the settle and the feed visuals end long before FeedMoment.TIMEOUT_S. Without
+## it (the old sequence) the lid stays up until the timeout. The beats go out at UiRoot's own times
+## (FEED_BEATS, a later feed with no hooch) and the view is stepped by hand with fixed deltas.
+func test_d_083_the_settle_lowers_the_lid_long_before_the_timeout() -> void:
+	var settle_at: float = 0.0
+	for beat: Array in UiRoot.FEED_BEATS:
+		settle_at += float(beat[1])
+	var fixed: Vector3 = _run_feed(true)
+	var old: Vector3 = _run_feed(false)
+	print("    with settle: lid down at %.2f s, done at %.2f s; without: lid down at %.2f s, done at %.2f s"
+		% [fixed.y, fixed.z, old.y, old.z])
+	check(fixed.x > 0.9, "the lid lifts during the feed (%.2f)" % fixed.x)
+	check_between(fixed.y, settle_at, settle_at + FeedMoment.LID_S + 2.0 * DT,
+		"the lid is down %.1f s after the settle beat" % FeedMoment.LID_S)
+	check_between(fixed.z, settle_at, FeedMoment.TIMEOUT_S - 1.0, "the feed visuals end well before the timeout")
+	check(old.y >= FeedMoment.TIMEOUT_S, "without the settle beat the lid waits for the 8 s timeout (%.2f s)" % old.y)
+
+
+## D-083 under reduce motion: the settle (the only beat UiRoot sends) plays band_snap at once and leaves
+## the feed visuals off: no band overshoot, no level wobble, and the lid stays down (ux §8).
+func test_d_083_reduce_motion_settle_plays_band_snap_and_moves_nothing() -> void:
+	world.set_reduce_motion(true)
+	started.clear()
+	bus.emit_signal(&"feed_moment", &"settle")
+	check_eq(started, ["band_snap"] as Array[String], "band_snap plays at once")
+	check(not world.feed.active(), "the feed visuals don't start")
+	var moved: bool = false
+	for i: int in 60:
+		_frame()
+		var f: FeedMoment = world.feed
+		if f.active() or f.lid > 0.0 or not is_equal_approx(f.rise_mul, 1.0) or not is_equal_approx(f.band_t, 1.0):
+			moved = true
+	check(not moved, "nothing moves for a second after the settle")
+
+
+## Emits the feed beats at UiRoot's times, plus the settle after the stir beat when asked, and steps the
+## view for 12 s. Returns x: the highest lid, y: when the lid is back down after the last beat, z: when
+## the feed visuals end, in seconds from the first beat (-1 when it never happens).
+func _run_feed(with_settle: bool) -> Vector3:
+	var times: Array[float] = []
+	var steps: Array[StringName] = []
+	var t: float = 0.0
+	for beat: Array in UiRoot.FEED_BEATS:
+		times.append(t)
+		steps.append(beat[0])
+		t += float(beat[1])
+	if with_settle:
+		times.append(t)
+		steps.append(&"settle")
+	var next: int = 0
+	var now: float = 0.0
+	var out := Vector3(0.0, -1.0, -1.0)
+	while now < 12.0:
+		while next < steps.size() and times[next] <= now + 1e-6:
+			bus.emit_signal(&"feed_moment", steps[next])
+			next += 1
+		_frame()
+		now += DT
+		var f: FeedMoment = world.feed
+		out.x = maxf(out.x, f.lid)
+		if next == steps.size() and out.y < 0.0 and out.x > 0.5 and f.lid <= 0.001:
+			out.y = now
+		if next == steps.size() and out.z < 0.0 and not f.active():
+			out.z = now
+	return out
+
+
 # ------------------------------------------------------------------ AC-22.9
 
 func test_ac_22_9_no_chime_until_the_event_is_presented() -> void:

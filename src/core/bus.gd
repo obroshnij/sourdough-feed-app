@@ -23,15 +23,24 @@ signal smell_moment_started()
 @warning_ignore("unused_signal")
 signal smell_moment_finished()
 
-## ui to view. step is one of &"discard", &"scoop", &"pour", &"stir", plus (Phase 4, sound-designer) &"hooch"
-## before &"discard", only when the hooch step plays, and &"settle" after &"stir", the band-snap beat.
+## ui to view. The feed sequence's beats, in order: &"hooch" (only when FeedPreview.hooch_step), &"discard",
+## &"scoop", &"pour", &"stir", then &"settle", the band-snap beat that lowers the lid. Every feed ends with
+## exactly one &"settle" (D-083): after &"stir", at once on Skip (right after feed_skipped), or alone under
+## reduce motion at the end of the 600 ms crossfade.
 @warning_ignore("unused_signal")
 signal feed_moment(step: StringName)
+
+## D-083. ui to view: the player tapped Skip during the feed sequence. Sent once, right before that feed's
+## &"settle", and never after it. JarAudio fades every feed sound still playing over 80 ms and starts
+## band_snap as the fade ends (audio-direction §5).
+@warning_ignore("unused_signal")
+signal feed_skipped()
 
 ## Phase 4 (D-056, D-059). ui to view and core: a feedback moment, such as &"tap" (buttons, the status pill,
 ## a long-press popup), &"tick" (chips, steppers, the zoom limit), &"toggle_on", &"toggle_off", &"mix" (the
 ## Mix tap), &"discard" (the mold discard ceremony), &"name" (the naming confirm), &"status" (each status
-## change in the B6 demo) or &"poke" (a poke's pulse, no sound). T2 plays its sound (whatever the haptics
+## change in the B6 demo), &"poke" (a poke's pulse, no sound) or &"settle" (the band snap's firm pulse, once
+## per feed, D-083; no sound here, band_snap comes from feed_moment(&"settle")). T2 plays its sound (whatever the haptics
 ## setting says); Session plays its pulse through Haptics (Haptics.PATTERNS, only when SettingsStore.haptics
 ## is on). Nothing else vibrates.
 @warning_ignore("unused_signal")

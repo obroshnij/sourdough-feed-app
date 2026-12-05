@@ -19,6 +19,11 @@ const UI_POOL: int = 2
 const MAX_POPS: int = 2
 ## A full pool stops its oldest voice with this fade, then starts the new sound on that player (§5).
 const STEAL_FADE_S: float = 0.04
+## A normal settle: feed_stir fades out over this while band_snap starts (audio-direction §5).
+const SETTLE_FADE_S: float = 0.12
+## A Skip (D-083): every feed sound still playing fades out over this, and band_snap starts as the fade
+## ends, 80 ms after the tap. Measured -2.0 dBFS at the worst moment, against +2.3 with the snap at the tap.
+const SKIP_FADE_S: float = 0.08
 const PITCH_CYCLE: Array[float] = [1.0, 1.03, 0.97]
 const SILENT_DB: float = -60.0
 
@@ -44,6 +49,10 @@ var _ui: Array[Voice] = []
 ## Seconds since this node started, advanced by tick(). Voice books are kept on it.
 var _clock: float = 0.0
 var _pitch_i: Dictionary[String, int] = {}
+## The clock of the last feed_skipped. The settle in the same tick is that Skip's settle. -1 when none.
+var _skip_at: float = -1.0
+## When a Skip's band_snap starts (tick() starts it). -1 when none waits.
+var _snap_at: float = -1.0
 
 
 ## One pooled player and its books, in JarAudio's clock seconds.
@@ -246,18 +255,47 @@ func tick(delta: float) -> void:
 			v.file = ""
 		if v.file == "" and v.next != "":
 			_start(v, v.next)
+	# After the voices, so the Skip fade has freed its players when the snap starts.
+	if _snap_at >= 0.0 and _clock >= _snap_at:
+		_snap_at = -1.0
+		play(FEED[&"settle"])
 
 
 func on_feedback(moment: StringName) -> void:
 	play(FEEDBACK.get(moment, ""))
 
 
+## Bus.feed_moment. Under reduce motion only the settle sounds. A normal settle fades feed_stir over
+## SETTLE_FADE_S and starts band_snap at once. The settle right after on_feed_skip() starts band_snap when
+## the Skip fade ends, SKIP_FADE_S later (audio-direction §5, D-083).
 func on_feed(step: StringName) -> void:
 	if reduce_motion and step != &"settle":
 		return
-	if step == &"settle":
-		fade_out("feed_stir", 0.12)
-	play(FEED.get(step, ""))
+	if step != &"settle":
+		play(FEED.get(step, ""))
+		return
+	if _skip_at >= 0.0 and _skip_at == _clock:
+		_skip_at = -1.0
+		_snap_at = _clock + SKIP_FADE_S
+		return
+	fade_out("feed_stir", SETTLE_FADE_S)
+	play(FEED[&"settle"])
+
+
+## Bus.feed_skipped (D-083), sent right before the Skip's settle: every feed sound still playing fades out
+## over SKIP_FADE_S, and one waiting to start after a pool steal never starts.
+func on_feed_skip() -> void:
+	_skip_at = _clock
+	for v: Voice in _sfx:
+		if _is_feed_step(v.next):
+			v.next = ""
+		if _is_feed_step(v.file):
+			_fade(v, SKIP_FADE_S)
+
+
+## A feed step's own sound (hooch, discard, scoop, pour, stir), not the band snap.
+static func _is_feed_step(file: String) -> bool:
+	return file != "" and file != FEED[&"settle"] and file in FEED.values()
 
 
 func on_event(event_id: StringName, tier: StringName) -> void:
@@ -282,6 +320,8 @@ func _notification(what: int) -> void:
 			v.file = ""
 			v.next = ""
 			v.fade_end = -1.0
+		_skip_at = -1.0
+		_snap_at = -1.0
 
 
 func _process(delta: float) -> void:

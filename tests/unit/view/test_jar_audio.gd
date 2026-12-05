@@ -1,6 +1,7 @@
 extends TestCase
 ## Audio rules (audio-direction.md §3, §5, §6): which file plays for which beat, buses, that every
-## mapped file exists, that JarAudio leaves Master alone (D-081), and that an idle game is silent (D-082).
+## mapped file exists, that JarAudio leaves Master alone (D-081), that an idle game is silent (D-082), and
+## the settle and Skip fades (D-083).
 
 const U := preload("res://tests/unit/view/view_test_util.gd")
 
@@ -102,6 +103,104 @@ func test_d_082_idle_is_silent() -> void:
 			check(p.stream == null, "no stream was ever loaded on a %s player" % p.bus)
 	harness.dispose()
 	world.free()
+
+
+## D-083, a normal settle (audio-direction §5): feed_stir (1.8 s) is still sounding when the settle comes
+## 1.2 s in, and band_snap starts at the settle while the stir fades out over 120 ms.
+func test_d_083_a_normal_settle_snaps_at_once_over_the_stir_fade() -> void:
+	var a: JarAudio = await _audio()
+	var started: Array[String] = []
+	a.voice_started.connect(func(file: String) -> void: started.append(file))
+	a.on_feed(&"stir")
+	a.tick(1.2)
+	var i: int = a.voices(&"Sfx").find("feed_stir")
+	check(i >= 0, "the stir is still sounding at the settle")
+	a.on_feed(&"settle")
+	check_eq(started, ["feed_stir", "band_snap"] as Array[String], "band_snap starts at the settle")
+	a.tick(JarAudio.SETTLE_FADE_S * 0.5)
+	if i >= 0:
+		check(a.voice_db(&"Sfx", i) < -3.0, "the stir is fading (%.1f dB)" % a.voice_db(&"Sfx", i))
+	a.tick(JarAudio.SETTLE_FADE_S * 0.5 + 0.001)
+	check_eq(a.voices(&"Sfx").count("feed_stir"), 0, "the stir is gone 120 ms after the settle")
+	check_eq(a.voices(&"Sfx").count("band_snap"), 1, "the snap plays on")
+	a.free()
+
+
+## D-083, Skip at its worst moment (audio-direction §5): 0.53 s in, on the discard plop, before the stir.
+## The plop fades out over 80 ms and band_snap starts as the fade ends, never at the tap, so the two
+## never sound together.
+func test_d_083_skip_on_the_discard_plop_snaps_80_ms_later() -> void:
+	var a: JarAudio = await _audio()
+	var started: Array[String] = []
+	a.voice_started.connect(func(file: String) -> void: started.append(file))
+	a.on_feed(&"discard")
+	a.tick(0.53)
+	var i: int = a.voices(&"Sfx").find("feed_discard")
+	check(i >= 0, "the plop is sounding 0.53 s in")
+	a.on_feed_skip()
+	a.on_feed(&"settle")
+	check(not started.has("band_snap"), "no band_snap at the tap")
+	var waited: float = 0.0
+	var mid_db: float = 0.0
+	var overlap: bool = false
+	while not started.has("band_snap") and waited < 0.5:
+		a.tick(0.001)
+		waited += 0.001
+		if i >= 0 and absf(waited - 0.04) < 0.0005:
+			mid_db = a.voice_db(&"Sfx", i)
+		var v: PackedStringArray = a.voices(&"Sfx")
+		if v.has("band_snap") and v.has("feed_discard"):
+			overlap = true
+	check(started.has("band_snap"), "band_snap starts")
+	check_between(waited, JarAudio.SKIP_FADE_S - 1e-6, JarAudio.SKIP_FADE_S + 0.0015,
+		"band_snap starts 80 ms after the tap")
+	check(mid_db < -3.0, "the plop fades rather than cuts (%.1f dB halfway)" % mid_db)
+	check(not a.voices(&"Sfx").has("feed_discard"), "the plop is gone when the snap starts")
+	check(not overlap, "the plop and the snap never sound together")
+	a.free()
+
+
+## D-083: on a Skip every feed sound still playing fades (hooch, discard, scoop, pour and stir), not only
+## the stir. A Skip with nothing playing still snaps 80 ms after the tap.
+func test_d_083_skip_fades_every_feed_sound() -> void:
+	var a: JarAudio = await _audio()
+	var started: Array[String] = []
+	a.voice_started.connect(func(file: String) -> void: started.append(file))
+	for step: StringName in [&"hooch", &"discard", &"scoop", &"pour", &"stir"]:
+		a.on_feed(step)
+	a.tick(0.1)
+	check_eq(a.live_count(&"Sfx"), 5, "five feed sounds at once")
+	a.on_feed_skip()
+	a.on_feed(&"settle")
+	a.tick(JarAudio.SKIP_FADE_S - 0.001)
+	check_eq(a.live_count(&"Sfx"), 5, "all five are still fading just before 80 ms")
+	var louder: int = 0
+	for k: int in JarAudio.SFX_POOL:
+		if a.voices(&"Sfx")[k] != "" and a.voice_db(&"Sfx", k) > -20.0:
+			louder += 1
+	check_eq(louder, 0, "every one of them has faded below -20 dB")
+	check(not started.has("band_snap"), "no snap yet")
+	a.tick(0.002)
+	check_eq(Array(a.voices(&"Sfx")).filter(func(f: String) -> bool: return f != ""), ["band_snap"],
+		"at 80 ms the feed sounds are gone and only the snap plays")
+	a.tick(2.0)
+	started.clear()
+	a.on_feed_skip()
+	a.on_feed(&"settle")
+	a.tick(JarAudio.SKIP_FADE_S - 0.001)
+	check(started.is_empty(), "nothing playing: still no snap before 80 ms")
+	a.tick(0.002)
+	check_eq(started, ["band_snap"] as Array[String], "and the snap at 80 ms")
+	a.free()
+
+
+## A JarAudio in the tree with its own processing off, so only tick() moves its clock.
+func _audio() -> JarAudio:
+	await U.tree_ready()
+	var a := JarAudio.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(a)
+	a.set_process(false)
+	return a
 
 
 ## One idle stretch of the view, frame by frame: World, the camera and JarAudio, never wall time.

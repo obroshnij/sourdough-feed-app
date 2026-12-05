@@ -79,6 +79,9 @@ func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
 			# The poke's sound comes from Bus.starter_tapped(&"starter"), not the feedback id
 			# (audio-direction §3: starter_poke.wav, plus a bubble_pop for each pop it draws).
 			file = "starter_poke"
+		elif m == &"settle":
+			# The settle's sound comes from Bus.feed_moment(&"settle"), not the feedback id (D-083).
+			file = JarAudio.FEED[&"settle"]
 		if file.is_empty() or not FileAccess.file_exists(JarAudio.DIR + file + ".wav"):
 			silent.append("%s (%s)" % [m, file])
 	check(silent.is_empty(), "haptic moments with no sound file: %s" % ", ".join(silent))

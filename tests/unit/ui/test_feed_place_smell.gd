@@ -78,7 +78,8 @@ func test_feed_sequence_beats_skip_and_result() -> void:
 	check(ui.feed_running, "the sequence runs after Mix")
 	check(not ui.skip_pill.visible, "the first feed has no Skip")
 	await ui.feed_sequence_finished
-	check_eq(heard(&"feed_moment"), [&"discard", &"scoop", &"pour", &"stir"], "Bus.feed_moment at each beat")
+	check_eq(heard(&"feed_moment"), [&"discard", &"scoop", &"pour", &"stir", &"settle"],
+		"Bus.feed_moment at each beat, then the settle (D-083)")
 	check(ui.card.is_shown() and ui.card.kind == &"feed_result", "the result card follows")
 	check(not RegEx.create_from_string(DIGITS).search(ui.card.body_label.text), "the forecast card has no digits")
 	# Second feed: Skip shows and jumps to the end.
@@ -90,8 +91,96 @@ func test_feed_sequence_beats_skip_and_result() -> void:
 	check(ui.skip_pill.visible, "from the second feed on, Skip shows")
 	ui.skip_pill.pressed.emit()
 	await ui.feed_sequence_finished
-	check(heard(&"feed_moment").size() < 4, "Skip ends the beats early")
+	var beats: Array = heard(&"feed_moment")
+	check(beats.size() < 5, "Skip ends the beats early: %s" % [beats])
+	check(beats.count(&"settle") == 1 and beats[-1] == &"settle", "and ends them with one settle (D-083): %s" % [beats])
 	check(not ui.skip_pill.visible, "Skip hides at the end")
+
+
+# ------------------------------------------------------------------ D-083
+
+## Every beat in order, with hooch first when the hooch step plays.
+const D083_BEATS: Array = [&"hooch", &"discard", &"scoop", &"pour", &"stir", &"settle"]
+
+
+## D-083: a feed through the real sheet with the hooch step sends hooch, the four beats, then exactly one
+## settle and one firm settle haptic (the discard pulse, D-059), and no feed_skipped.
+func test_d_083_a_normal_feed_sends_hooch_every_beat_and_one_settle() -> void:
+	UiMotion.reduce = false
+	await boot("dormant_starved")
+	await tap_action(&"feed")
+	check(ui.feed_sheet.preview.hooch_step, "this fixture shows the hooch step")
+	ui.feed_sheet.done_button.pressed.emit()
+	await ui.feed_sequence_finished
+	check_eq(heard(&"feed_moment"), D083_BEATS, "hooch, discard, scoop, pour, stir, settle")
+	check_eq(heard(&"feedback").count(&"settle"), 1, "one firm settle haptic")
+	check_eq(heard(&"feed_skipped").size(), 0, "no feed_skipped without a Skip")
+	check_eq(Haptics.PATTERNS.get(&"settle", Vector2.ZERO), Haptics.PATTERNS[&"discard"], "the settle pulse is the firm one")
+	check(not JarAudio.FEEDBACK.has(&"settle"), "feedback(&\"settle\") adds no second sound")
+
+
+## D-083: a Skip at each beat (hooch included) gives the beats so far, then feed_skipped and exactly one
+## settle at once. A Skip after the settle sends nothing more. Every path has one settle haptic.
+func test_d_083_skip_at_each_beat_ends_with_exactly_one_settle() -> void:
+	UiMotion.reduce = false
+	await boot("at_peak")
+	var bus: Node = tree.root.get_node(^"Bus")
+	var preview := FeedPreview.new()
+	preview.hooch_step = true
+	for i: int in D083_BEATS.size():
+		var at: StringName = D083_BEATS[i]
+		bus_heard.clear()
+		var skip_on := func(step: StringName) -> void:
+			if step == at:
+				ui.skip_pill.pressed.emit()
+		bus.connect(&"feed_moment", skip_on)
+		await ui.play_feed_sequence(preview)
+		bus.disconnect(&"feed_moment", skip_on)
+		var want: Array = D083_BEATS.slice(0, i + 1)
+		if at != &"settle":
+			want.append(&"settle")
+		check_eq(heard(&"feed_moment"), want, "Skip at %s" % at)
+		check_eq(heard(&"feedback").count(&"settle"), 1, "Skip at %s: one settle haptic" % at)
+		check_eq(heard(&"feed_skipped").size(), 0 if at == &"settle" else 1, "Skip at %s: feed_skipped" % at)
+		if at != &"settle":
+			check_eq(_row_before_settle(), &"feed_skipped", "Skip at %s: feed_skipped comes right before the settle" % at)
+		check(not ui.feed_running, "Skip at %s: the sequence ended" % at)
+		ui.card.dismiss()
+
+
+## D-083: under reduce motion the only beat is the settle, sent once the 600 ms crossfade ends, with one
+## settle haptic. A Skip during the crossfade sends feed_skipped and the settle at once, still only once.
+func test_d_083_reduce_motion_sends_only_the_settle() -> void:
+	await boot("at_peak")
+	# After boot: binding the Session applies the saved setting (off in this fixture).
+	ui.set_reduce_motion(true)
+	check(UiMotion.reduce, "reduce motion is on")
+	var preview := FeedPreview.new()
+	preview.hooch_step = true
+	bus_heard.clear()
+	ui.play_feed_sequence(preview)
+	check_eq(heard(&"feed_moment"), [], "nothing before the crossfade ends")
+	await ui.feed_sequence_finished
+	check_eq(heard(&"feed_moment"), [&"settle"], "reduce motion: only the settle")
+	check_eq(heard(&"feedback").count(&"settle"), 1, "one settle haptic")
+	check_eq(heard(&"feed_skipped").size(), 0, "no Skip, no feed_skipped")
+	ui.card.dismiss()
+	bus_heard.clear()
+	ui.play_feed_sequence(preview)
+	ui.skip_pill.pressed.emit()
+	check_eq(heard(&"feed_moment"), [&"settle"], "Skip under reduce motion: the settle at once")
+	await ui.feed_sequence_finished
+	check_eq(heard(&"feed_moment"), [&"settle"], "and only once")
+	check_eq(heard(&"feed_skipped").size(), 1, "one feed_skipped")
+	check_eq(heard(&"feedback").count(&"settle"), 1, "one settle haptic")
+
+
+## The Bus signal recorded just before feed_moment(&"settle"), or &"" with no settle.
+func _row_before_settle() -> StringName:
+	for i: int in range(1, bus_heard.size()):
+		if bus_heard[i][0] == &"feed_moment" and bus_heard[i][1] == &"settle":
+			return bus_heard[i - 1][0]
+	return &""
 
 
 func test_place_sheet_applies_at_once() -> void:

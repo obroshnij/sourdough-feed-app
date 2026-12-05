@@ -122,6 +122,7 @@ func _ready() -> void:
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
+		bus.connect(&"feed_skipped", audio.on_feed_skip)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
 		bus.connect(&"starter_tapped", _on_starter_tapped)
@@ -683,11 +684,15 @@ func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void
 
 
 func _on_feed_moment(step: StringName) -> void:
+	audio.on_feed(step)
+	# ux §8: reduce motion is a 600 ms crossfade to the fed state. Its one beat, the settle, only adds the
+	# band_snap sound: no band overshoot, no level wobble and no lid move (D-083).
+	if reduce_motion:
+		return
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
 	_update_pop_mute()
-	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
