@@ -210,8 +210,6 @@ func set_night(n: float) -> void:
 	if _move_t >= 0.0 and _wall_a != _wall_b:
 		wall_mix = PlacePresets.set_progress(_move_t, reduce_motion)
 	jar.set_place_look(pl, wall_mix, night)
-	if audio != null:
-		audio.night = night
 	# Under the warm lamp the tonemapper lifts the cream's saturation in the darker range (N1, §18.6).
 	for m: ShaderMaterial in jar.starter_materials():
 		if m != null:
@@ -572,12 +570,10 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	if v != null:
 		set_visuals(v)
 	set_night(session.get_night_factor())
-	audio.room_fade(true, 2.0)
 	start_time_lapse(summary)
 
 
 func _on_resumed(summary: CatchUpResult) -> void:
-	audio.room_fade(true, 1.5)
 	start_time_lapse(summary)
 
 
@@ -823,7 +819,7 @@ func _on_jar_region_changed(region: Rect2) -> void:
 
 
 ## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
-## breathing, the room tone and the frame-cap report stay current for the moment it shows again.
+## breathing and the frame-cap report stay current for the moment it shows again.
 func set_covered(on: bool) -> void:
 	if on == covered:
 		return

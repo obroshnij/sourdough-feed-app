@@ -51,8 +51,6 @@ MANIFEST = {
     "starter_new": ("wav", "oneshot", -24.0, "momentary"),
     "mold_found": ("wav", "oneshot", -23.0, "momentary"),
     "mold_discard": ("wav", "oneshot", -22.0, "momentary"),
-    "room_day": ("ogg", "loop", -38.0, "integrated"),
-    "room_night": ("ogg", "loop", -44.0, "integrated"),
 }
 SET_LIMIT_BYTES = 2 * 1024 * 1024
 

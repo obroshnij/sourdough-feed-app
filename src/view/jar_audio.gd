@@ -1,8 +1,9 @@
 class_name JarAudio
 extends Node
-## Sound playback (audio-direction.md §3, §5, §6). Buses Room, Sfx and Ui under Master, all at 0 dB:
-## the mix is baked into the files. Pools: Room 2 (day and night loops, crossfaded by the night
-## factor), Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers, no 3D.
+## Sound playback (audio-direction.md §3, §5, §6). Buses Sfx and Ui under Master, both at 0 dB: the mix
+## is baked into the files. Pools: Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers,
+## no 3D. Every sound answers something (a feed step, the lid, a smell, a chime, a UI tick, a drawn pop).
+## There is no background loop and no Room bus: when nothing happens, nothing plays (D-082).
 ## Nothing here touches Master: it stays unmuted at 0 dB, so the mix plays as mixed. The phone's volume buttons
 ## set the level and iOS's Ambient session follows the silent switch (D-081). Haptics are Session's, never here.
 ## The pools keep their own books on an internal clock (each voice's start, end and fade), never on
@@ -13,13 +14,11 @@ extends Node
 signal voice_started(file: String)
 
 const DIR: String = "res://assets/audio/"
-const ROOM_PLAYERS: int = 2
 const SFX_POOL: int = 6
 const UI_POOL: int = 2
 const MAX_POPS: int = 2
 ## A full pool stops its oldest voice with this fade, then starts the new sound on that player (§5).
 const STEAL_FADE_S: float = 0.04
-const DUCK_DB: float = -3.0
 const PITCH_CYCLE: Array[float] = [1.0, 1.03, 0.97]
 const SILENT_DB: float = -60.0
 
@@ -37,7 +36,6 @@ const FEED: Dictionary[StringName, String] = {
 const UI_FILES: Array[String] = ["ui_tap", "ui_tick", "ui_toggle_on", "ui_toggle_off", "sheet_open", "sheet_close"]
 
 var reduce_motion: bool = false
-var night: float = 0.0
 ## Pops are off while a sheet is open, during a feed, the smell moment and the time-lapse (§5).
 var pops_muted: bool = false
 var _streams: Dictionary[String, AudioStream] = {}
@@ -45,15 +43,7 @@ var _sfx: Array[Voice] = []
 var _ui: Array[Voice] = []
 ## Seconds since this node started, advanced by tick(). Voice books are kept on it.
 var _clock: float = 0.0
-var _room_day: AudioStreamPlayer
-var _room_night: AudioStreamPlayer
-var _room_level: float = 0.0
-var _room_target: float = 0.0
-var _room_rate: float = 0.5
-var _duck: float = 0.0
-var _duck_target: float = 0.0
 var _pitch_i: Dictionary[String, int] = {}
-var _sheets_open: int = 0
 
 
 ## One pooled player and its books, in JarAudio's clock seconds.
@@ -83,15 +73,7 @@ class Voice:
 
 ## File name to the bus it plays on.
 static func bus_for(file: String) -> StringName:
-	if file.begins_with("room_"):
-		return &"Room"
 	return &"Ui" if file in UI_FILES else &"Sfx"
-
-
-## Equal-power day and night gains for a night factor (§5).
-static func room_gains(n: float) -> Vector2:
-	var k: float = clampf(n, 0.0, 1.0)
-	return Vector2(cos(k * PI * 0.5), sin(k * PI * 0.5))
 
 
 ## Event tier to chime. mold_found has its own dark swell.
@@ -102,7 +84,7 @@ static func event_file(event_id: StringName, tier: StringName) -> String:
 
 
 func _ready() -> void:
-	for b: StringName in [&"Room", &"Sfx", &"Ui"]:
+	for b: StringName in [&"Sfx", &"Ui"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			var i: int = AudioServer.bus_count - 1
@@ -112,10 +94,6 @@ func _ready() -> void:
 		_sfx.append(Voice.new(_player(&"Sfx")))
 	for i: int in UI_POOL:
 		_ui.append(Voice.new(_player(&"Ui")))
-	_room_day = _player(&"Room")
-	_room_night = _player(&"Room")
-	_room_day.stream = _load("room_day.ogg")
-	_room_night.stream = _load("room_night.ogg")
 
 
 func _player(bus: StringName) -> AudioStreamPlayer:
@@ -212,7 +190,7 @@ func fade_out(file: String, seconds: float) -> void:
 			_fade(v, seconds)
 
 
-## Players under a bus, live or not: always ROOM_PLAYERS, SFX_POOL and UI_POOL.
+## Players under a bus, live or not: always SFX_POOL and UI_POOL, and 0 on any other bus.
 func player_count(bus: StringName) -> int:
 	var n: int = 0
 	for c: Node in get_children():
@@ -284,32 +262,17 @@ func on_feed(step: StringName) -> void:
 
 func on_event(event_id: StringName, tier: StringName) -> void:
 	play(event_file(event_id, tier))
-	if event_id == &"mold_found":
-		_duck_target = DUCK_DB
 
 
 func on_sheet(opened: bool) -> void:
-	_sheets_open = maxi(_sheets_open + (1 if opened else -1), 0)
 	play("sheet_open" if opened else "sheet_close")
-	if not opened and _sheets_open == 0:
-		_duck_target = 0.0
 
 
 func on_smell(started: bool) -> void:
-	_duck_target = DUCK_DB if started else 0.0
 	if started:
 		play("smell_swell")
 	else:
 		fade_out("smell_swell", 0.15)
-
-
-## Room tone: fade in over `seconds` (2 s at session_ready, 1.5 s on resume), or out.
-func room_fade(on: bool, seconds: float) -> void:
-	_room_target = 1.0 if on else 0.0
-	_room_rate = 1.0 / maxf(seconds, 0.01)
-	if on and not _room_day.playing and _can_sound():
-		_room_day.play()
-		_room_night.play()
 
 
 func _notification(what: int) -> void:
@@ -319,18 +282,7 @@ func _notification(what: int) -> void:
 			v.file = ""
 			v.next = ""
 			v.fade_end = -1.0
-		room_fade(false, 0.15)
 
 
 func _process(delta: float) -> void:
 	tick(delta)
-	_room_level = move_toward(_room_level, _room_target, _room_rate * delta)
-	_duck = move_toward(_duck, _duck_target, absf(DUCK_DB) / 0.3 * delta)
-	if _room_day == null:
-		return
-	var g: Vector2 = room_gains(night)
-	_room_day.volume_db = linear_to_db(maxf(g.x * _room_level, 0.0001)) + _duck
-	_room_night.volume_db = linear_to_db(maxf(g.y * _room_level, 0.0001)) + _duck
-	if _room_level <= 0.0 and _room_target <= 0.0 and _room_day.playing:
-		_room_day.stop()
-		_room_night.stop()

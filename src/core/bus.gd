@@ -80,6 +80,6 @@ signal interaction_ended()
 ## Phase 5 (ux-design §21.2 and §21.11, D-076). ui to view: T3's full-screen cover, at launch and on "Erase all
 ## data". covered is true when it goes up, with secs its fade in (0 for the launch cover, which is up from the
 ## first frame). covered is false when it starts to lift, with secs the reveal (0.5 s, or 0.2 s with reduce
-## motion). Things on the launch path (the room tone, the time-lapse, B1's camera ease) start at covered false.
+## motion). Things on the launch path (the time-lapse, B1's camera ease) start at covered false.
 @warning_ignore("unused_signal")
 signal screen_cover(covered: bool, secs: float)

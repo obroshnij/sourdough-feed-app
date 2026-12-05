@@ -110,7 +110,7 @@ func _length(file: String) -> float:
 
 # ------------------------------------------------------------------ AC-22.7
 
-func test_ac_22_7_pools_never_exceed_2_room_6_sfx_2_ui_under_100_pokes_then_a_feed() -> void:
+func test_ac_22_7_pools_never_exceed_6_sfx_2_ui_under_100_pokes_then_a_feed() -> void:
 	var a: JarAudio = world.audio
 	var poke_s: float = _length("starter_poke")
 	print("    starter_poke %.3f s, ui_tap %.3f s" % [poke_s, _length("ui_tap")])
@@ -137,7 +137,6 @@ func test_ac_22_7_pools_never_exceed_2_room_6_sfx_2_ui_under_100_pokes_then_a_fe
 			max_pops = maxi(max_pops, a.live_pops())
 	check(max_sfx <= JarAudio.SFX_POOL, "the feed on top of the pokes stays within 6, max %d" % max_sfx)
 	check(max_pops <= JarAudio.MAX_POPS, "never more than 2 pops, max %d" % max_pops)
-	check_eq(a.player_count(&"Room"), 2, "Room has its 2 players (day and night)")
 	check_eq(a.player_count(&"Sfx"), JarAudio.SFX_POOL, "no Sfx player was added")
 	check_eq(a.player_count(&"Ui"), JarAudio.UI_POOL, "no Ui player was added")
 
@@ -252,7 +251,7 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 
 ## D-081: the phone controls the sound, so nothing in the game mutes or turns down Master. A settings.cfg from
 ## before D-081 that still says sound off boots with Master unmuted at 0 dB, and Master stays there through a
-## feed, a smell, pokes, the time-lapse, the room tone and a settings save. Haptics follow their own setting,
+## feed, a smell, pokes, the time-lapse and a settings save. Haptics follow their own setting,
 ## and haptics off keeps every sound.
 func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	harness = SliceHarness.new("t2_d081")
@@ -267,7 +266,7 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	var master: int = AudioServer.get_bus_index(&"Master")
 	check(not AudioServer.is_bus_mute(master), "Master is unmuted after boot, whatever the old file said")
 	check_close(AudioServer.get_bus_volume_db(master), 0.0, 0.0, 1e-6, "Master is at 0 dB after boot")
-	for b: StringName in [&"Room", &"Sfx", &"Ui"]:
+	for b: StringName in [&"Sfx", &"Ui"]:
 		check_eq(AudioServer.get_bus_send(AudioServer.get_bus_index(b)), &"Master", "%s routes into Master" % b)
 	started.clear()
 	var pulses: int = harness.haptics_backend.pulses.size()
@@ -283,11 +282,9 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 		bus.emit_signal(&"feedback", &"poke")
 	bus.emit_signal(&"feedback", &"tap")
 	world.play_demo(_lapse())
-	_frames(1.0)
-	world.audio.room_fade(true, 2.0)
-	_frames(2.0)
+	_frames(3.0)
 	check(not AudioServer.is_bus_mute(master) and is_zero_approx(AudioServer.get_bus_volume_db(master)),
-		"Master stays unmuted at 0 dB through a feed, a smell, pokes, the time-lapse and the room tone")
+		"Master stays unmuted at 0 dB through a feed, a smell, pokes and the time-lapse")
 	check(started.size() >= 8, "the sounds run (%d)" % started.size())
 	check_eq(harness.haptics_backend.pulses.size() - pulses, 5, "haptics fire: mix, 3 pokes, tap")
 	# Haptics off keeps every sound.
