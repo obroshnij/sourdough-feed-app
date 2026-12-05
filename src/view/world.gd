@@ -122,6 +122,7 @@ func _ready() -> void:
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
+		bus.connect(&"feed_skipped", audio.on_feed_skip)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
 		bus.connect(&"starter_tapped", _on_starter_tapped)
@@ -210,8 +211,6 @@ func set_night(n: float) -> void:
 	if _move_t >= 0.0 and _wall_a != _wall_b:
 		wall_mix = PlacePresets.set_progress(_move_t, reduce_motion)
 	jar.set_place_look(pl, wall_mix, night)
-	if audio != null:
-		audio.night = night
 	# Under the warm lamp the tonemapper lifts the cream's saturation in the darker range (N1, §18.6).
 	for m: ShaderMaterial in jar.starter_materials():
 		if m != null:
@@ -572,12 +571,10 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	if v != null:
 		set_visuals(v)
 	set_night(session.get_night_factor())
-	audio.room_fade(true, 2.0)
 	start_time_lapse(summary)
 
 
 func _on_resumed(summary: CatchUpResult) -> void:
-	audio.room_fade(true, 1.5)
 	start_time_lapse(summary)
 
 
@@ -687,11 +684,15 @@ func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void
 
 
 func _on_feed_moment(step: StringName) -> void:
+	audio.on_feed(step)
+	# ux §8: reduce motion is a 600 ms crossfade to the fed state. Its one beat, the settle, only adds the
+	# band_snap sound: no band overshoot, no level wobble and no lid move (D-083).
+	if reduce_motion:
+		return
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
 	_update_pop_mute()
-	audio.on_feed(step)
 
 
 ## The smell moment: lid up, wisps tinted by what the sim smells like, a small camera dolly.
@@ -823,7 +824,7 @@ func _on_jar_region_changed(region: Rect2) -> void:
 
 
 ## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
-## breathing, the room tone and the frame-cap report stay current for the moment it shows again.
+## breathing and the frame-cap report stay current for the moment it shows again.
 func set_covered(on: bool) -> void:
 	if on == covered:
 		return

@@ -72,6 +72,8 @@ var _region: Rect2 = Rect2()
 var _base_region: Rect2 = Rect2()
 var _clock: Timer = null
 var _feed_skipped: bool = false
+## The feed's one settle beat has been sent (D-083).
+var _feed_settled: bool = false
 var _ready_poll: Timer = null
 var _nudge_uid: int = 0
 var _prompt_uid: int = 0
@@ -939,10 +941,12 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 
 # ------------------------------------------------------------------ feed sequence (ux §8)
 ## Runs after Mix: Bus.feed_moment at each beat, a Skip pill from the second feed on, then the result card.
-## The sim has already changed (Session.apply ran at Mix); this is presentation only.
+## The sim has already changed (Session.apply ran at Mix); this is presentation only. Every feed ends with
+## exactly one settle (D-083): after the stir beat, at once on Skip, or alone after reduce motion's crossfade.
 func play_feed_sequence(preview: FeedPreview) -> void:
 	feed_running = true
 	_feed_skipped = false
+	_feed_settled = false
 	var first: bool = session == null or session.get_history().real_feeds <= 1
 	var stretch: float = FIRST_FEED_STRETCH if first else 1.0
 	skip_pill.visible = not first
@@ -950,6 +954,7 @@ func play_feed_sequence(preview: FeedPreview) -> void:
 		await _sleep(FEED_REDUCED_S)
 	else:
 		if preview != null and preview.hooch_step:
+			_bus_emit(&"feed_moment", &"hooch")
 			await _sleep(FEED_HOOCH_S * stretch)
 		for beat: Array in FEED_BEATS:
 			if _feed_skipped:
@@ -959,7 +964,10 @@ func play_feed_sequence(preview: FeedPreview) -> void:
 			_bus_emit(&"feed_moment", step)
 			await _sleep(secs * stretch)
 		if not _feed_skipped:
+			_settle_feed()
 			await _sleep(FEED_SETTLE_S * stretch)
+	# Reduce motion settles here, at the end of its crossfade. After a Skip or the stir beat this does nothing.
+	_settle_feed()
 	skip_pill.visible = false
 	feed_running = false
 	_present_feed_result(preview)
@@ -982,10 +990,25 @@ func _sleep(seconds: float) -> void:
 		await get_tree().process_frame
 
 
+## The feed's settle beat, sent at most once per feed (D-083): the band snaps and the lid lowers
+## (feed_moment), and the firm haptic plays (feedback; its sound is band_snap from the beat).
+func _settle_feed() -> void:
+	if _feed_settled:
+		return
+	_feed_settled = true
+	_bus_emit(&"feed_moment", &"settle")
+	_bus_emit(&"feedback", &"settle")
+
+
 ## Skip ends the feed sequence, or asks the view to end the time-lapse (it then sends time_lapse_finished).
+## A Skip before the settle beat sends feed_skipped, then the settle at once (D-083); after it, nothing more.
 func _on_skip() -> void:
 	if feed_running:
+		var settle_now: bool = not _feed_skipped and not _feed_settled
 		_feed_skipped = true
+		if settle_now:
+			_bus_emit(&"feed_skipped")
+			_settle_feed()
 	elif onboarding.demo_running:
 		onboarding.skip_demo()
 	elif return_running:

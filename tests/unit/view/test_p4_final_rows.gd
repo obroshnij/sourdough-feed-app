@@ -110,7 +110,7 @@ func _length(file: String) -> float:
 
 # ------------------------------------------------------------------ AC-22.7
 
-func test_ac_22_7_pools_never_exceed_2_room_6_sfx_2_ui_under_100_pokes_then_a_feed() -> void:
+func test_ac_22_7_pools_never_exceed_6_sfx_2_ui_under_100_pokes_then_a_feed() -> void:
 	var a: JarAudio = world.audio
 	var poke_s: float = _length("starter_poke")
 	print("    starter_poke %.3f s, ui_tap %.3f s" % [poke_s, _length("ui_tap")])
@@ -137,7 +137,12 @@ func test_ac_22_7_pools_never_exceed_2_room_6_sfx_2_ui_under_100_pokes_then_a_fe
 			max_pops = maxi(max_pops, a.live_pops())
 	check(max_sfx <= JarAudio.SFX_POOL, "the feed on top of the pokes stays within 6, max %d" % max_sfx)
 	check(max_pops <= JarAudio.MAX_POPS, "never more than 2 pops, max %d" % max_pops)
-	check_eq(a.player_count(&"Room"), 2, "Room has its 2 players (day and night)")
+	check_eq(AudioServer.get_bus_index("Room"), -1, "no Room bus (D-082)")
+	var players: int = 0
+	for c: Node in a.get_children():
+		if c is AudioStreamPlayer:
+			players += 1
+	check_eq(players, JarAudio.SFX_POOL + JarAudio.UI_POOL, "every player is in the Sfx or Ui pool")
 	check_eq(a.player_count(&"Sfx"), JarAudio.SFX_POOL, "no Sfx player was added")
 	check_eq(a.player_count(&"Ui"), JarAudio.UI_POOL, "no Ui player was added")
 
@@ -252,7 +257,7 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 
 ## D-081: the phone controls the sound, so nothing in the game mutes or turns down Master. A settings.cfg from
 ## before D-081 that still says sound off boots with Master unmuted at 0 dB, and Master stays there through a
-## feed, a smell, pokes, the time-lapse, the room tone and a settings save. Haptics follow their own setting,
+## feed, a smell, pokes, the time-lapse and a settings save. Haptics follow their own setting,
 ## and haptics off keeps every sound.
 func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	harness = SliceHarness.new("t2_d081")
@@ -267,7 +272,7 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	var master: int = AudioServer.get_bus_index(&"Master")
 	check(not AudioServer.is_bus_mute(master), "Master is unmuted after boot, whatever the old file said")
 	check_close(AudioServer.get_bus_volume_db(master), 0.0, 0.0, 1e-6, "Master is at 0 dB after boot")
-	for b: StringName in [&"Room", &"Sfx", &"Ui"]:
+	for b: StringName in [&"Sfx", &"Ui"]:
 		check_eq(AudioServer.get_bus_send(AudioServer.get_bus_index(b)), &"Master", "%s routes into Master" % b)
 	started.clear()
 	var pulses: int = harness.haptics_backend.pulses.size()
@@ -283,11 +288,9 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 		bus.emit_signal(&"feedback", &"poke")
 	bus.emit_signal(&"feedback", &"tap")
 	world.play_demo(_lapse())
-	_frames(1.0)
-	world.audio.room_fade(true, 2.0)
-	_frames(2.0)
+	_frames(3.0)
 	check(not AudioServer.is_bus_mute(master) and is_zero_approx(AudioServer.get_bus_volume_db(master)),
-		"Master stays unmuted at 0 dB through a feed, a smell, pokes, the time-lapse and the room tone")
+		"Master stays unmuted at 0 dB through a feed, a smell, pokes and the time-lapse")
 	check(started.size() >= 8, "the sounds run (%d)" % started.size())
 	check_eq(harness.haptics_backend.pulses.size() - pulses, 5, "haptics fire: mix, 3 pokes, tap")
 	# Haptics off keeps every sound.
@@ -307,6 +310,76 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 	var cfg := ConfigFile.new()
 	check_eq(cfg.load(harness.path("settings.cfg")), OK, "settings.cfg reads")
 	check(not cfg.has_section_key(SettingsStore.SECTION, "sound"), "the save dropped the old sound key")
+
+
+# ------------------------------------------------------------------ D-083
+
+## D-083: with the settle beat at its place in UiRoot's timeline (after the stir beat), the lid is down
+## within FeedMoment.LID_S of the settle and the feed visuals end long before FeedMoment.TIMEOUT_S. Without
+## it (the old sequence) the lid stays up until the timeout. The beats go out at UiRoot's own times
+## (FEED_BEATS, a later feed with no hooch) and the view is stepped by hand with fixed deltas.
+func test_d_083_the_settle_lowers_the_lid_long_before_the_timeout() -> void:
+	var settle_at: float = 0.0
+	for beat: Array in UiRoot.FEED_BEATS:
+		settle_at += float(beat[1])
+	var fixed: Vector3 = _run_feed(true)
+	var old: Vector3 = _run_feed(false)
+	print("    with settle: lid down at %.2f s, done at %.2f s; without: lid down at %.2f s, done at %.2f s"
+		% [fixed.y, fixed.z, old.y, old.z])
+	check(fixed.x > 0.9, "the lid lifts during the feed (%.2f)" % fixed.x)
+	check_between(fixed.y, settle_at, settle_at + FeedMoment.LID_S + 2.0 * DT,
+		"the lid is down %.1f s after the settle beat" % FeedMoment.LID_S)
+	check_between(fixed.z, settle_at, FeedMoment.TIMEOUT_S - 1.0, "the feed visuals end well before the timeout")
+	check(old.y >= FeedMoment.TIMEOUT_S, "without the settle beat the lid waits for the 8 s timeout (%.2f s)" % old.y)
+
+
+## D-083 under reduce motion: the settle (the only beat UiRoot sends) plays band_snap at once and leaves
+## the feed visuals off: no band overshoot, no level wobble, and the lid stays down (ux §8).
+func test_d_083_reduce_motion_settle_plays_band_snap_and_moves_nothing() -> void:
+	world.set_reduce_motion(true)
+	started.clear()
+	bus.emit_signal(&"feed_moment", &"settle")
+	check_eq(started, ["band_snap"] as Array[String], "band_snap plays at once")
+	check(not world.feed.active(), "the feed visuals don't start")
+	var moved: bool = false
+	for i: int in 60:
+		_frame()
+		var f: FeedMoment = world.feed
+		if f.active() or f.lid > 0.0 or not is_equal_approx(f.rise_mul, 1.0) or not is_equal_approx(f.band_t, 1.0):
+			moved = true
+	check(not moved, "nothing moves for a second after the settle")
+
+
+## Emits the feed beats at UiRoot's times, plus the settle after the stir beat when asked, and steps the
+## view for 12 s. Returns x: the highest lid, y: when the lid is back down after the last beat, z: when
+## the feed visuals end, in seconds from the first beat (-1 when it never happens).
+func _run_feed(with_settle: bool) -> Vector3:
+	var times: Array[float] = []
+	var steps: Array[StringName] = []
+	var t: float = 0.0
+	for beat: Array in UiRoot.FEED_BEATS:
+		times.append(t)
+		steps.append(beat[0])
+		t += float(beat[1])
+	if with_settle:
+		times.append(t)
+		steps.append(&"settle")
+	var next: int = 0
+	var now: float = 0.0
+	var out := Vector3(0.0, -1.0, -1.0)
+	while now < 12.0:
+		while next < steps.size() and times[next] <= now + 1e-6:
+			bus.emit_signal(&"feed_moment", steps[next])
+			next += 1
+		_frame()
+		now += DT
+		var f: FeedMoment = world.feed
+		out.x = maxf(out.x, f.lid)
+		if next == steps.size() and out.y < 0.0 and out.x > 0.5 and f.lid <= 0.001:
+			out.y = now
+		if next == steps.size() and out.z < 0.0 and not f.active():
+			out.z = now
+	return out
 
 
 # ------------------------------------------------------------------ AC-22.9
