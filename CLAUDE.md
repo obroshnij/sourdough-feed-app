@@ -32,7 +32,7 @@ All 116 Phase 4 acceptance rows are covered, manual or waived (D-069, D-071). St
 | Xcode | `/Applications/Xcode.app` | 27.2, iPhone 17 Pro simulators |
 | JDK | `/Applications/Android Studio.app/Contents/jbr/Contents/Home` | OpenJDK 21.0.10 |
 | Android SDK | `~/Library/Android/sdk` | Missing platform 36, build-tools 36.1.0 and the NDK. Deferred to the Android phase (D-054) |
-| ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Needed by the audio lint (`art/audio/scripts/verify_audio.py`) and the Ogg room loops |
+| ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Needed by the audio lint (`art/audio/scripts/verify_audio.py`) |
 
 Godot 4.7.2 export templates are installed in `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`, checksum-verified against the official SHA512-SUMS (2026-11-26). The physical test phone is the user's iPhone 13 Pro (D-058), built and installed with `tools/build/export_ios_device.sh --run`. Numbers from it are labeled "iPhone 13 Pro (device)". Numbers from the Mac or simulators are estimates and must be labeled that way.
 
