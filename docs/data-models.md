@@ -1,6 +1,6 @@
 # Data models
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-05 on `phase-5-validation`: §9.1 drops the `sound` and `master_volume` settings and adds the old-file rule (D-081). Checked for D-082: this doc describes no room tone, `Room` bus, night audio crossfade or duck. The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules.
 Sources: `starter-simulation-spec.md` v1 (§1, §2, §4, §12, §13, §14, §16, §17), `game-designer` event and history needs (by message), `art-director` mesh contract (by message).
 
 ## 1. Conventions
@@ -342,9 +342,9 @@ Keep priority: attention, milestone, peak, hunger (one merged row; `hungry_again
 | `show_time_lapse` | bool | true | "Show time-lapse on return". Off still shows the summary card |
 | `haptics` | bool | true | ux-design §15. Every haptic moment also has a sound (D-043) |
 | `keep_messages` | bool | false | "Keep messages on screen": toasts and cards stay until dismissed (D-043) |
-| `sound` | bool | true | **Phase 4, in T1's worktree, not merged yet** (D-056, `ux-design.md` §14.3). False mutes every sound. Haptics are separate |
-| `master_volume` | float | 1.0 | **Phase 4, same.** 0..1 (the slider moves in 0.1 steps), the master volume T2's audio player applies on top of the mix. The default is 100% because the mix is already quiet, so the phone's volume buttons are the main control (sound-designer). A missing or NaN value loads as 1.0; an out-of-range value is clamped |
-| `notifications` | bool | false | **Phase 4, same** (D-025, D-057). The one opt-in "warning signs" notification, off until the player turns it on |
+| `notifications` | bool | false | Phase 4 (D-025, D-057). The one opt-in "warning signs" notification, off until the player turns it on |
+
+**No sound or volume setting (D-081).** The phone controls both: its volume buttons set the level, and its silent switch turns the game's sound off (iOS's Ambient audio session). Older builds wrote `sound` and `master_volume`. A settings file that still has them loads quietly: the keys are ignored, with no error and no quarantine, and the next `save_settings()` drops them. Test: `core/test_phase4_session::test_d_081_old_sound_and_volume_keys_load_quietly`.
 
 ### 9.2 File layout
 Line 1 is a header. Everything after the first newline is the payload, byte for byte:
