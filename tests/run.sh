@@ -242,17 +242,14 @@ lint_golden_fresh() {
 }
 
 # AC-22.1 to AC-22.3 (OD-38): sound-designer's offline check of assets/audio (files, peaks, loudness,
-# edges, loops, the 2 MB budget). It needs ffmpeg for the Ogg loops and numpy. A missing tool FAILS this
-# lint, never skips it (director, 2026-11-27). The first python3 on PATH that can import numpy in -I mode
+# edges, the 2 MB budget). It needs numpy. Since D-082 the set is WAV only, so ffmpeg is no longer required
+# here (OD-55): verify_audio.py still exits non-zero by itself if an Ogg comes back and ffmpeg is missing.
+# A missing tool FAILS this lint, never skips it (director, 2026-11-27). The first python3 on PATH that can import numpy in -I mode
 # runs it: on this Mac /usr/bin/python3 (3.9) has no numpy and /opt/homebrew/bin/python3 does.
 lint_audio() {
   local script="art/audio/scripts/verify_audio.py" log="$WORK/lint_audio.txt" py="" cand code
   if [ ! -f "$ROOT/$script" ]; then
     echo "FAIL lint audio: $script is missing"; LINT_F=$((LINT_F + 1)); return
-  fi
-  if ! command -v ffmpeg >/dev/null 2>&1; then
-    echo "FAIL lint audio: ffmpeg not found on PATH (it decodes the Ogg loops; on macOS: brew install ffmpeg)"
-    LINT_F=$((LINT_F + 1)); return
   fi
   for cand in $(which -a python3 2>/dev/null); do
     if "$cand" -I -c 'import numpy' >/dev/null 2>&1; then py="$cand"; break; fi
