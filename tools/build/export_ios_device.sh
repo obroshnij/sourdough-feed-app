@@ -6,11 +6,14 @@
 #   tools/build/export_ios_device.sh --launch-only  # launch the installed app and capture its log (no export, no build)
 #   tools/build/export_ios_device.sh --verify       # export + unsigned device build (CODE_SIGNING_ALLOWED=NO), no Apple ID needed
 #
-# Local settings come from tools/build/local.env (gitignored; copy local.env.example). Environment variables win over it.
+# Local settings come from tools/build/local.env (gitignored; copy local.env.example). Environment variables win over it,
+#   even empty ones: IOS_DEVICE= ignores the file's IOS_DEVICE and detects the phone.
 #   IOS_TEAM_ID    Apple team ID. Unset: read from the keychain's Apple Development certificate, then Xcode's account list.
-#   IOS_DEVICE     UDID, serial number or name of the iPhone. Unset: the first paired physical iPhone in devicectl.
+#   IOS_DEVICE     UDID, serial number or name of the iPhone. Unset: the paired physical iPhone in devicectl. With more
+#                  than one paired, the script won't guess: it lists them (names masked) and stops with exit 2.
 #   IOS_BUNDLE_ID  Development bundle id. Default io.github.obroshnij.sourdough.dev.
-# Other overrides: GODOT; PRESET (default "iOS (no shader baker)": D-044, D-058); WAIT_S (seconds of log capture, default 20);
+# Other overrides: GODOT; PRESET (default "iOS", shader baker on, D-084; fallback "iOS (no shader baker)", which exports
+#   headless and needs no Metal Toolchain); WAIT_S (seconds of log capture, default 20);
 #   IOS_DESTINATION ("device" or "generic"; default "device" with --run, because free provisioning registers only a
 #   destination phone, which must be unlocked; "generic/platform=iOS" otherwise); LAUNCH_ARGS (Godot arguments, default
 #   --verbose, which prints the "Completed load" line the timing needs).
@@ -19,17 +22,17 @@
 # 3 characters plus "…" (less for short values). Raw logs in build/logs/ are not masked: build/ is gitignored, never
 # commit or share them.
 # Shader baker: the script reads the preset's shader_baker/enabled in export_presets.cfg. With the baker on (preset
-#   "iOS") the export runs windowed, without --headless, because the baker needs a rendering device; a Godot window
+#   "iOS", the default) the export runs windowed, without --headless, because the baker needs a rendering device; a Godot window
 #   opens on the Mac for a few seconds. The baker also needs Xcode's Metal Toolchain (D-072); without it the script
 #   stops before the import with exit 2. With the baker off the export runs headless. The import is always headless.
 #   A windowed export rewrites project.godot, so the script snapshots it first and puts it back.
-# Exit codes: 0 done, 1 failed, 2 bad usage or settings (also: unknown preset, baker on without the Metal Toolchain),
-#   3 signing not set up (sign in to Xcode).
+# Exit codes: 0 done, 1 failed, 2 bad usage or settings (also: unknown preset, baker on without the Metal Toolchain,
+#   several paired iPhones and no IOS_DEVICE), 3 signing not set up (sign in to Xcode).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
-PRESET="${PRESET:-iOS (no shader baker)}"
+PRESET="${PRESET:-iOS}"
 WAIT_S="${WAIT_S:-20}"
 LAUNCH_ARGS="${LAUNCH_ARGS-"--verbose"}"
 OUT="$ROOT/build/ios-device"
@@ -84,8 +87,9 @@ if [[ -f "$LOCAL_ENV" ]]; then
 	while IFS='=' read -r key value || [[ -n "$key" ]]; do
 		key="$(printf '%s' "$key" | tr -d '[:space:]')"
 		case "$key" in IOS_TEAM_ID | IOS_DEVICE | IOS_BUNDLE_ID) ;; *) continue ;; esac
+		[[ -z "${!key+x}" ]] || continue  # set in the environment, even to empty: the environment wins
 		value="$(printf '%s' "${value:-}" | sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")"
-		[[ -z "${!key:-}" && -n "$value" ]] && export "$key=$value"
+		[[ -n "$value" ]] && export "$key=$value"
 	done <"$LOCAL_ENV"
 	echo "Settings: tools/build/local.env"
 else
@@ -143,11 +147,25 @@ def fields(d):
 rows = [fields(d) for d in devs]
 if want:  # any device devicectl knows, matched by UDID, CoreDevice id, name, serial number or ECID
     hits = [r for r in rows if want in r[:5]]
-else:     # the first paired physical iPhone
-    hits = [r for r in rows if r[9] == "physical" and r[10] == "iOS" and r[11] == "iPhone"]
+else:     # the paired physical iPhone; with several paired, list them for the refusal instead of guessing (D-084)
+    phones = [r for r in rows if r[9] == "physical" and r[10] == "iOS" and r[11] == "iPhone"]
+    paired = [r for r in phones if r[8] == "paired"]
+    if len(paired) > 1:
+        for r in paired:
+            print("\x1f".join(["SEVERAL", r[2], r[5], r[6]]))
+        sys.exit(0)
+    hits = paired or phones
 if hits:
     print("\x1f".join(hits[0][:10]))
 EOF
+		if grep -q '^SEVERAL' "$LOGS/.ios-device-pick"; then
+			echo "ERROR: $(grep -c . "$LOGS/.ios-device-pick") iPhones are paired with this Mac and IOS_DEVICE is unset, so the script won't guess:"
+			while IFS=$'\x1f' read -r _ name model os; do echo "  - $model, iOS $os, name $(mask "$name")"; done <"$LOGS/.ios-device-pick"
+			echo "  Put the one to use in tools/build/local.env as IOS_DEVICE (its UDID, serial number or name, as"
+			echo "  'xcrun devicectl list devices' shows them), or pass IOS_DEVICE=... for one run."
+			rm -f "$LOGS/.ios-device-pick"
+			exit 2
+		fi
 		IFS=$'\x1f' read -r DEV_UDID DEV_ID DEV_NAME DEV_SERIAL DEV_ECID DEV_MODEL DEV_OS DEV_MODE DEV_PAIRING DEV_REALITY \
 			<"$LOGS/.ios-device-pick" || true
 		rm -f "$LOGS/.ios-device-pick"
