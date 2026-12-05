@@ -17,4 +17,5 @@ None. Any CC0 recording is added only after the director approves it (D-056), an
 |---|---|---|---|
 | Python | 3.15.2 | All generators | Not applicable: the sounds are computed, nothing from Python is copied into them |
 | numpy | 2.5.4 | All generators | Same |
-| ffmpeg (built-in Vorbis encoder) | 9.0.2 | Encoding `room_day.ogg` and `room_night.ogg` | Same: an encoder adds no content |
+
+ffmpeg's Vorbis encoder was used only for the two room tone loops, which D-082 removed. No file in the set is encoded with ffmpeg now.
