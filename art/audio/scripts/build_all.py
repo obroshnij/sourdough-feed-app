@@ -1,6 +1,6 @@
 """Rebuilds every sound in assets/audio, then runs verify_audio.py (docs/audio-direction.md).
 
-Run: python3 -I art/audio/scripts/build_all.py     (about 3 s)
+Run: python3 -I art/audio/scripts/build_all.py     (about 4 s)
 """
 import sys
 from pathlib import Path
