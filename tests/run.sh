@@ -7,8 +7,9 @@
 #   tests/run.sh --strict           a skipped test or lint counts as a failure (phase exit gate)
 #   tests/run.sh --selftest         prove the runner catches every known false pass (R-9)
 #
-# Environment: GODOT (engine binary), RUN_TIMEOUT_S (outer timeout per Godot call, default 600; the suite
-# took about 210 s on the Mac at the Phase 3 exit, so 300 s left too little room on a loaded machine).
+# Environment: GODOT (engine binary), RUN_TIMEOUT_S (outer timeout per Godot call, default 1200). History:
+# 300 until the Phase 3 exit (suite about 210 s on the Mac), then 600. On 2026-12-05 the suite took 619 s and
+# 632 s on the Mac (703 tests), so 600 killed healthy runs mid-suite; 1200 keeps about 2x headroom (R-6).
 # Exit 0 only when every step passed. The last line is always "RUN: PASS ..." or "RUN: FAIL ...".
 # Written for the bash 3.2 that ships with macOS.
 
@@ -18,7 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 # The license lint (tools/qa/check_export_licenses.py) runs the same engine through this variable.
 export GODOT
-RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-600}"
+RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-1200}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
