@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21.
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11).
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -461,6 +461,19 @@ Inspect opens a peek sheet with a 2-column chip grid. The slice had the 3 P0 chi
 
 Tapping a chip moves the camera (500 ms, ease-in-out cubic). The camera then holds on the cue for 1.0 s before the result text fades in: look first, then read. game-mechanics allows up to 3 s, and a tap anywhere shows the text at once. The back arrow ‹ (48 pt) or another chip returns to the grid.
 
+**Views into the jar lift the lid first (D-079, the user's iPhone report).** A view that shows only the lid tells the player nothing, and real bakers lift the lid to look at the surface. The lid is a loose lid under the rubber band, so it lifts off. It doesn't unscrew.
+
+| Rule | Value |
+|---|---|
+| Which views | Any view whose sight line to the starter's top crosses the lid. A line-of-sight test over every camera preset and starter level decides: `surface` always, and `consistency` (the `top` preset) on a full jar. The other views never cross the lid, so it stays on |
+| Opening | The lid lifts and slides aside first, with the `lid_lift` sound. It's the same motion the consistency spoon already used. The lid leads the camera by 0.25 s, so the camera never passes the rim with the lid in the way, and then looks into the open jar |
+| Arrival | The camera arrives in the jar in about 0.73 s, not 500 ms, because the lid must clear the rim first (accepted in D-079; AC-08.4) |
+| While the view holds | The lid stays aside. On a full jar it also stays aside after the spoon, until the inspection closes |
+| Closing | When the inspection closes, the camera goes back, and the lid returns and settles with the `lid_set` sound |
+| Mold | The jar stays closed. A view that would need the lid off becomes the mold close-up, which looks at the top through the glass. No spoon goes in: nothing goes into that jar. On a full jar the close-up drops from 38° to 19° so it sees the top past the lid (art-direction §16.2) |
+| Reduce motion | The lid and the camera cut together |
+| Taps | Unchanged: Inspect → Surface = 2 (§7) |
+
 ```
 ┌─────────────────────────────────────┐
 │ ▬▬                                  │
@@ -507,15 +520,15 @@ Tapping a chip moves the camera (500 ms, ease-in-out cubic). The camera then hol
 | Kind | Camera target | Framing | Extra animation |
 |---|---|---|---|
 | `bubbles` | Glass wall, the side facing the light. Fixed distance 0.36 m and a fixed direction (yaw −28°, pitch 4.4°), so bubbles appear at the same scale in every state, because bubble size is one of the cues the player reads. Target y = max(floor + 0.55 × level × rise, starter_top_y − 0.028). It stays at mid-paste until the paste gets tall, then rises so the cap stays in view (art-direction §18.7) | Close-up, glass about 70% of the width, fitted to the visible band between the HUD plate and the inspect sheet (195 to 340 pt tall, 31 to 36% of the screen). The frustum shift centers the target in the band. art-director checked it with a masked SE render at `freshly_fed`, `at_peak` and maximum rise: the whole cap stays inside the band | Glass focus pull, bubbles in sharp focus |
-| `consistency` | Jar mouth, from 50° above | Medium | A spoon lifts a strand and lets it fall |
+| `consistency` | Jar mouth, from 50° above (the `top` preset) | Medium | The spoon lifts the lid aside, then lifts a strand and lets it fall. On a full jar the lid goes aside before the camera moves (D-079, above). No spoon at mold |
 | `height` | Side view at the band | Medium, band and top both in frame | Band glints, a faint guide line rises from band to top |
-| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87 | Close-up | Lid lifts away |
+| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87 | Close-up | The lid lifts and slides aside before the camera rises, and goes back on when the inspection closes (D-079, above). At mold the jar stays closed and the camera takes the mold close-up through the glass |
 | `development` | Slow orbit, 40° over 3 s, at home distance × 1.2 | Wide | None. Reduce motion: a static wide 3/4 view |
 
 - Results come from the sim state only (CLAUDE.md hard rule 2). The observation describes what the jar shows. The meaning connects it to the state, in plain words.
 - Readouts are words, never raw numbers ("about doubled" is fine). Meaning lines fade like smell's do, except lines about warning or mold signs, which never fade. The `surface` result at `moldy` says to discard it.
 - 3D input stays off while the sheet is open. The camera is driven, which is simpler for less tech-fluent players.
-- Reduce motion: the camera move is a 200 ms crossfade cut.
+- Reduce motion: the camera move is a 200 ms crossfade cut. In a view into the jar, the lid cuts with it (D-079).
 
 ---
 
@@ -821,6 +834,7 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | Status change | 250 ms crossfade + one 1.06× pulse | `BACK`, `EASE_OUT` | crossfade only |
 | Camera: double-tap reset | 350 ms | `CUBIC`, `EASE_OUT` | 150 ms crossfade cut |
 | Camera: inspect or "Show me" | 500 ms | `CUBIC`, `EASE_IN_OUT` | 200 ms crossfade cut |
+| Camera: a view into the jar (§10, D-079) | The lid leads the camera by 0.25 s, then the camera's move. It arrives in about 0.73 s | as above | the lid and the camera cut together |
 | Camera: smell dolly | 600 ms in, 400 ms out | `SINE`, `EASE_IN_OUT` | none |
 | Camera: reframe above a sheet | 300 ms, matches the sheet | `CUBIC`, `EASE_OUT` | instant |
 | Orbit inertia / idle return | τ 250 ms / 1,500 ms | exponential / `SINE` | off / off |
@@ -1166,12 +1180,12 @@ The Settings sheet stays a full sheet with one Done. Dividers (outline, 1 pt) sp
 | Time | What happens |
 |---|---|
 | 0 | The tap on "Erase everything". A full-screen `STOP` layer takes every touch until B1's note page is up |
-| 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. It's the same cover as the launch cover (§21.11), in `launch_bg` #C2B79E (art-direction §2.2, §23.2), so it reads as a fresh launch. The room tone fades out with it |
+| 0 to 400 ms | A full-screen cover fades in over everything, the sheet included, `SINE` `EASE_IN_OUT`. It's the same cover as the launch cover (§21.11), in `launch_bg` #C2B79E (art-direction §2.2, §23.2), so it reads as a fresh launch |
 | 400 ms | T3 calls `Session.erase_all_data()` only now, because its signals restyle the UI at once (Standard text, Vibration on). Behind the cover: `Bus.settings_changed`, `state_changed` (the new gifted starter), then `data_erased`. On `data_erased`, T3 closes Settings, hides the HUD and the bar, and starts the first-launch path: `begin_demo()`, then M.'s note |
 | Hold | At least 300 ms, and until the new B1 jar has drawn, exactly like the launch cover's hold (§21.11), so the reset never shows |
-| Reveal | The cover lifts with the launch cover's reveal (500 ms, `CUBIC` `EASE_OUT`) onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s. The room tone fades back in |
+| Reveal | The cover lifts with the launch cover's reveal (500 ms, `CUBIC` `EASE_OUT`) onto **B1 Arrival exactly as on a first launch** (§14.4): no HUD or bar, the camera's 2.4 s ease from yaw −25°, M.'s note page rising at 1.6 s |
 | Reduce motion | The cover fades in over 200 ms, using the setting as it was **before** erasing. The reveal follows the launch cover's rule with the defaults, so it's the full 500 ms. B1 then plays with the defaults, and reduce motion is off. Step 1's list says the settings are lost. B1's note page has the ⚙, so text size and reduce motion are one tap away |
-| Sound and haptics | None for the erase itself. It isn't a celebration |
+| Sound and haptics | None for the erase itself. It isn't a celebration. There's no room tone (D-082), so no sound fades out with the cover or back in with the reveal |
 
 **The core call** (agreed with `t1-core`): `Session.erase_all_data() -> Error`, synchronous, plus `signal data_erased()` on Session.
 - It cancels every pending notification, including the plugin's own cache.
@@ -1498,7 +1512,7 @@ Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to th
 | Reveal | 500 ms fade, `CUBIC` `EASE_OUT`. Reduce motion (the stored setting, which loads before the first frame): a 200 ms crossfade |
 | Touch | The cover is `STOP` while it holds and `IGNORE` from the moment it starts lifting, so the jar is live during the reveal |
 | What comes next | Everything on the launch path starts when the reveal **starts**, not when the cover first appeared: B1's 1.6 s note page and its 2.4 s camera ease (§14.4), or the return flow's time-lapse (§12). The hold never eats their timing |
-| Sound | The room tone fades in with the reveal |
+| Sound | Nothing plays. There is no room tone (D-082): the game is silent until something happens |
 | Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
 | QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
 
