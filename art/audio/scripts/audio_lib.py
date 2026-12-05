@@ -10,9 +10,6 @@ from __future__ import annotations
 
 import hashlib
 import math
-import shutil
-import subprocess
-import tempfile
 import wave
 from pathlib import Path
 
@@ -156,15 +153,6 @@ def filt(x: np.ndarray, *sections: tuple[float, ...], tail_s: float = 0.3, circu
     n = len(x) + pad
     y = np.fft.irfft(np.fft.rfft(x, n) * _response(list(sections), n), n)
     return y[:len(x)]
-
-
-def shape_noise(n: int, rand: Rand, gain_db_at) -> np.ndarray:
-    """Circular (loopable) noise with any magnitude response: gain_db_at(freq_hz_array) -> dB."""
-    spec = np.fft.rfft(rand.normal(n))
-    f = np.fft.rfftfreq(n, 1.0 / SR)
-    g = 10.0 ** (gain_db_at(np.maximum(f, 1.0)) / 20.0)
-    g[0] = 0.0
-    return np.fft.irfft(spec * g, n)
 
 
 def svf(x: np.ndarray, fc, q: float, mode: str = "bp") -> np.ndarray:
@@ -416,29 +404,6 @@ def write_wav(name: str, x: np.ndarray, channels: int = 1) -> Path:
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
     _report(path, pcm.astype(np.float64).reshape(-1, channels)[:, 0] / 32767.0)
-    return path
-
-
-def write_ogg(name: str, stereo: np.ndarray, quality: int) -> Path:
-    """Stereo Ogg Vorbis through ffmpeg's built-in encoder (it only takes 2 channels). Bit-exact flags
-    keep the serial number and tags fixed, so the same ffmpeg gives the same bytes."""
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        raise SystemExit("ffmpeg not found: it encodes the room tone loops (docs/audio-direction.md section 7)")
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"{name}.ogg"
-    with tempfile.TemporaryDirectory() as tmp:
-        src = Path(tmp) / "src.wav"
-        with wave.open(str(src), "wb") as w:
-            w.setnchannels(2)
-            w.setsampwidth(2)
-            w.setframerate(SR)
-            w.writeframes(to_pcm16(stereo.reshape(-1)).tobytes())
-        subprocess.run([ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-                        "-c:a", "vorbis", "-strict", "experimental", "-q:a", str(quality),
-                        "-fflags", "+bitexact", "-flags:a", "+bitexact", "-map_metadata", "-1", str(path)],
-                       check=True)
-    _report(path, stereo.reshape(-1, 2)[:, 0])
     return path
 
 
