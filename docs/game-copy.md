@@ -1,6 +1,6 @@
 # Game copy
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15).
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15). Phase 6A, 2026-12-06: the info line (§3.7, D-086) and the feed amounts (§7, D-087).
 
 Every player-facing string with its `tr()` key, ready for `en.csv`. Voice: [`narrative.md`](narrative.md) §4. Events: [`events-catalog.md`](events-catalog.md). Onboarding, naming, traits and the memorial: [`narrative.md`](narrative.md) §6 to §9.
 
@@ -35,7 +35,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Away heading / moment row | 26 / 44 |
 | Smell title / sensory line / note / meaning | 20 / 60 / 30 / 90 |
 | Inspect chip / observation / meaning | 11 / 90 / 90 |
-| Feed ratio option title / sub-line | 20 / 34 |
+| Feed amount tile title (Phase 6, was the schedule tile) | 20 |
 | Flour chip, location card label and sub | 14 |
 | Journal body | 200 |
 | Empty-state body | 90 |
@@ -44,6 +44,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Notification title / body (after the slice) | 30 / 90 |
 | Status tap meaning (plus `FORECAST_LINE` during a rise) | 90 |
 | Sheet section label | 26 |
+| Info line (Phase 6, D-086; ux to confirm) | 40 |
 
 ### 1.3 Placeholders
 
@@ -57,6 +58,9 @@ Lengths are checked with each placeholder at its worst case.
 | `{hours}`, `{days}` | "47", "14" | 2 | sim |
 | `{start_date}`, `{end_date}` | "Nov 26, 2026" | 12 | device locale |
 | `{grams}` | "150" | 3 | mechanics §2.3 |
+| `{keep_g}`, `{flour_g}`, `{water_g}` | "150" | 3 | the feed preview's whole grams (§7, D-087) |
+| `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
+| `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
 | `{ratio}` | "1:5:5" | 5 | mechanics §2.1 |
 | `{flour}` | "Whole wheat" | 11 | §7 |
@@ -306,6 +310,25 @@ One name (26) and one line (60) per item. Each row is a whole-row tap target wit
 - Figtree is "most text", not "all text", because Fraunces sets the starter's name and journal titles (D-029).
 
 Product names are proper nouns and stay as their projects spell them. "Notification Scheduler" is the display form of `godot-notification-scheduler`. If its license file names the project differently, the name follows the license.
+
+### 3.7 The info line (Phase 6, D-086)
+
+One quiet line on the main screen with the three readings a baker takes off a thermometer, a calendar and a kitchen scale. Numbers come from the session's snapshot (CLAUDE.md rule 2). Status still comes from looking and smelling, so the line never says whether a reading is good or bad.
+
+| Key | Text | Max |
+|---|---|---|
+| `INFO_LINE` | {place} {temp} °C · Day {day} · {grams} g | 40 |
+| `INFO_LINE_EMPTY` | {place} {temp} °C | 40 |
+| `INFO_LINE_A11Y` | {place}, {temp} °C. Day {day} in your care. It weighs {grams} g. | 120 |
+
+Example: "Counter 22 °C · Day 12 · 148 g". Worst case "Proofing box 40 °C · Day 9999 · 999 g", 37 of 40.
+
+**One template, raw numbers.** The UI passes plain whole numbers and the place's name, and the template holds every unit and separator, so a translator can reorder the readings or change a unit without touching code.
+- `{place}` is the place's `LOC_*` label (§13). `{temp}` is the place's set temperature in whole °C, so the fridge reads 4 °C, the same number the place sheet shows (`PLACE_TEMP_C`).
+- `{day}` is the snapshot's `day_number` (data-models §8): the local calendar day in the player's care, 1 on the day they get the starter, turning over at local midnight. It matches the journal's "Day one" page. Every starter starts at Day 1, M.'s included, so the game never invents an older age. "Day" needs no singular or plural form (Godot CSV has none, §1.1), and it reads the same at a week ("Day 9") or a year ("Day 400").
+- `{grams}` is the starter's own weight (`mass_g`) in whole grams, without the jar.
+- **Empty jar:** no starter, so no age and no weight. `INFO_LINE_EMPTY` shows only the place and its temperature, because the jar is still somewhere.
+- `INFO_LINE_A11Y` is the line's description (worst case 60 of 120).
 
 ## 4. Forecast
 
@@ -655,11 +678,44 @@ Phase 5 fix (designer's OD-46 note, scientist-checked 2026-12-03): the stage lin
 
 Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix.
 
+**Feeding is always now (D-087).** Mix feeds at once. The sheet asks how much to feed, never when, and the forecast line says when the peak should come. No string on the sheet suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
+
 | Key | Text | Max |
 |---|---|---|
 | `FEED_SHEET_TITLE` | Feed | 26 |
 | `FEED_SAME_AS_LAST` | Same as last time | 18 |
 | `FEED_SUMMARY` | Keep {grams} g · {ratio} · {flour} | 34 |
+| `FEED_AMOUNT_QUESTION` | How much to feed? | 26 |
+| `FEED_AMOUNT_ONE_TO_ONE_TITLE` | Light | 20 |
+| `FEED_AMOUNT_ONE_TO_TWO_TITLE` | Medium | 20 |
+| `FEED_AMOUNT_ONE_TO_FIVE_TITLE` | Hearty | 20 |
+| `FEED_AMOUNT_LINE` | Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water. | 60 |
+| `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It gets going once it's out. | 60 |
+| `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
+| `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
+| `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
+| `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
+| `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
+| `FEED_HOOCH_POUR` | Pour off | 18 |
+| `FEED_HOOCH_STIR` | Stir in | 18 |
+| `FEED_STEP_HOOCH` | Hooch | 14 |
+| `FEED_STEP_FLOUR` | Flour | 14 |
+| `FEED_STEP_HYDRATION` | Water | 14 |
+| `FEED_MIX_BTN` | Mix | 18 |
+| `FEED_MIX_HOLD` | Hold to mix. | 60 |
+| `FEED_SKIP_ANIM_BTN` | Skip | 18 |
+| `FEED_DONE_TITLE` | Fed | 26 |
+
+**Amount tiles (Phase 6, D-087).** Three tiles in the order of `data/feed_amounts.json` (data-models §4.1), smallest feed first: `one_to_one` "Light" (keep 50 g, add 50 g flour and 50 g water), `one_to_two` "Medium" (keep 30 g, add 60 g and 60 g) and `one_to_five` "Hearty" (keep 14 g, add 70 g and 70 g), about 150 g in all (mechanics §2.3). The key is `FEED_AMOUNT_<ID>_TITLE` with the amount's id in capitals, so the ids describe the data and the words can change without touching it. A new id in the file needs a new title row here. Each tile shows its title over the ratio, a value with no key, as the schedule tiles did. The grams show once, in the pinned footer, in `FEED_AMOUNT_LINE`, under `FEED_DISCARD_LINE` and above `FORECAST_LINE`. The words name the size of the meal next to the starter, so "Hearty" (keep less, feed more) is the one that takes longest to peak. They make no claim about speed, flavor or strength, which the forecast line covers.
+
+- `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams. Water follows the hydration choice, so a stiff feed reads "Add 50 g flour, 30 g water."
+- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix.
+- `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired: they said a ratio missed a schedule window, and with no window there is nothing to miss. The forecast line already says when the peak comes, wherever the jar is.
+
+**Retiring (D-087).** These stay in the catalog only until `t3-ui`'s new sheet and `t1-core`'s planner stop reading them, then one commit removes them, in the same merge. Nothing new may use them. `FEED_STEP_TIMING` was the schedule step's label and `FEED_EXACT_BTN` the exact-preset picker that the amount tiles replace; neither is read by code today. `ONBOARD_FEED_SCHEDULE` goes too ([`narrative.md`](narrative.md) §8.2).
+
+| Key | Text | Max |
+|---|---|---|
 | `FEED_SCHEDULE_QUESTION` | When will you check next? | 26 |
 | `FEED_OPTION_SOON_TITLE` | In a few hours | 20 |
 | `FEED_OPTION_LATER_TITLE` | Later today | 20 |
@@ -668,25 +724,8 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_EXACT_BTN` | Pick a ratio | 18 |
 | `FEED_FIT_TOO_WARM` | Even 1:5:5 will peak early here. A cooler spot fits better. | 60 |
 | `FEED_FIT_TOO_COOL` | Even 1:1:1 will peak late here. A warmer spot fits better. | 60 |
-| `FEED_FIT_FRIDGE` | It'll barely rise in the fridge. Feed it when it comes out. | 60 |
-| `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
-| `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
-| `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
 | `FEED_ROUTINE_HINT` | Feeding once a day? "Tomorrow morning" fits that rhythm. | 60 |
-| `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
-| `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
-| `FEED_HOOCH_POUR` | Pour off | 18 |
-| `FEED_HOOCH_STIR` | Stir in | 18 |
-| `FEED_STEP_HOOCH` | Hooch | 14 |
 | `FEED_STEP_TIMING` | Timing | 14 |
-| `FEED_STEP_FLOUR` | Flour | 14 |
-| `FEED_STEP_HYDRATION` | Water | 14 |
-| `FEED_MIX_BTN` | Mix | 18 |
-| `FEED_MIX_HOLD` | Hold to mix. | 60 |
-| `FEED_SKIP_ANIM_BTN` | Skip | 18 |
-| `FEED_DONE_TITLE` | Fed | 26 |
-
-`FEED_ROUTINE_HINT` shows when the last 3 feeds were each at least 20 h apart and the chosen ratio peaks in under 10 h, at most once a week (mechanics §2.2). It describes the feeding rhythm, never how long the player was away.
 
 Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
 
