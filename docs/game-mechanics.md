@@ -590,7 +590,7 @@ My reference-model runs at the edges (2026-12-06, 22 °C, MATURE, jitter 0.95 to
 | 5 + 130 + 65 (50%), outside | 19.6 to 20.9 h | 2.83 to 2.89× | 26.1 to 27.5 h |
 | 5 + 10 + 5 (20 g), outside | 8.4 to 8.75 h | 2.65 to 2.68× | 15.0 to 15.3 h |
 
-Inside the bounds, every feed tried from a healthy starter peaks within about 19.5 h at the counter, and within about 21 h just past them. From a starter just out of 14 days in the fridge, a 5 g keep with 97 g of flour takes about 30 h (scientist): a weak, cold starter given a huge dilution is honestly slow, and the soft note past 1:10 says so.
+Inside the bounds, every feed tried from a healthy starter peaks within about 19.5 h at the counter, and within about 21 h just past them. From a starter just out of 14 days in the fridge, a 5 g keep with 97 g of flour takes 23 to 25 h at 100% water, and about 30 h at 50% (scientist, spec v1.2 §21.4): a weak, cold starter given a huge dilution is honestly slow, and the soft note past 1:10 says so.
 
 ### 15.5 Going back and stopping
 
