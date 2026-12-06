@@ -165,7 +165,7 @@ def render_icon(path, size, samples):
     coll = bpy.data.collections.new("Scene_Icon")
     sc.collection.children.link(coll)
 
-    m_starter, sv = rs.mat_starter_masked(rs.load_mask("starter_side_bubbles.png"),
+    m_starter, sv = rs.mat_starter_masked(rs.load_mask(rs.SIDE_MASK),
                                           rs.load_mask("starter_top_pits.png"))
     m_liner, lv = rs.mat_liner_masked(rs.load_mask("starter_liner_streaks.png"))
     objs = {
