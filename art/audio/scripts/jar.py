@@ -1,8 +1,10 @@
-"""The jar's own sounds: glass_tink, starter_poke, lid_lift, lid_set, band_snap (docs/audio-direction.md).
+"""The jar's own sounds: glass_tink, starter_poke, lid_lift, band_snap, and the 6B hold: jar_lift and
+jar_set_down (docs/audio-direction.md). The screw lid's sounds, lid_set among them, are in lid.py.
 
-The jar is thick glass (84 mm across, 3.5 mm wall) with a turned oak lid that has a plug in the neck and
-a rubber band around the glass (art-direction sections 8 and 12). Every sound keeps its character above
-300 Hz, so it still reads on a phone speaker.
+The jar is thick glass (84 mm across, 3.5 mm wall) with a rubber band around it, standing on an oak
+butcher block (art-direction sections 8, 12 and 24). Every sound keeps its character above 300 Hz, so it
+still reads on a phone speaker. lid_lift is the Phase 1 plug lid's sound: it retires when JarLid replaces
+LidOpener (audio-direction section 9.4), and the automatic trip is then built from lid.py's parts.
 
 Rebuild: python3 -I art/audio/scripts/jar.py
 """
@@ -57,19 +59,6 @@ def lid_lift() -> np.ndarray:
     return A.finish(x, -24.0, fade_in=0.005, fade_out=0.08)
 
 
-def lid_set() -> np.ndarray:
-    """The lid comes down on the rim: a woody knock, the glass answering, a small thump of the jar on the
-    counter, then a lighter second touch as the lid settles. The first contact is 5 ms in."""
-    n = A.n_of(0.45)
-    hit = (A.strike(A.modes(n, LID_FREQS, LID_TAUS, LID_AMPS), 3500.0)
-           + A.strike(A.jar_ring(n, gain=0.28, damp=0.6), 4000.0)
-           + A.strike(A.modes(n, [310.0], [0.02], [0.5]), 900.0))
-    x = np.zeros(n)
-    A.place(x, hit, 0.005)
-    A.place(x, hit, 0.037, gain=0.3)
-    return A.finish(x, -24.0, fade_in=0.001, fade_out=0.08)
-
-
 def band_snap() -> np.ndarray:
     """The rubber band slides to the new level and taps the glass: a soft, dull thup that falls in pitch,
     with a hint of glass behind it (art-direction section 8, "a soft rubber tick")."""
@@ -82,12 +71,53 @@ def band_snap() -> np.ndarray:
     return A.finish(x, -24.0, fade_in=0.001, fade_out=0.06)
 
 
+# The jar standing on the oak counter: the counter's dull body under the jar's weight.
+FOOT_FREQS = (300.0, 470.0, 760.0, 1150.0)
+FOOT_TAUS = (0.022, 0.014, 0.009, 0.006)
+FOOT_AMPS = (1.0, 0.6, 0.35, 0.2)
+
+
+def jar_lift() -> np.ndarray:
+    """The jar leaves the counter (6B, ux-design section 23.2): the glass foot slides a hair on the oak as
+    the weight comes off, a few dry catches, then the foot's edge lets go with a soft touch and the jar,
+    free in the hand, glints once. Everything is in the first 80 ms, where the lift starts; the jar then
+    moves in silence. No whoosh."""
+    rand = A.Rand(204)
+    n = A.n_of(0.42)
+    slide = A.scrape(n, rand, 150.0, [560.0, 910.0, 1480.0], [0.006, 0.004, 0.012], [0.8, 0.5, 0.35],
+                     [(0.0, 0.0), (0.012, 1.0), (0.045, 0.6), (0.06, 0.0)], 500.0, 2600.0, 0.05, 3500.0)
+    letgo = A.strike(A.modes(n, FOOT_FREQS, FOOT_TAUS, [a * 0.35 for a in FOOT_AMPS]), 1500.0)
+    glint = A.strike(A.jar_ring(n, gain=0.16, damp=0.25, bright=0.9), 3500.0)
+    x = slide * 0.45
+    A.place(x, letgo + glint, 0.055)
+    x = A.filt(x, A.rbj("lowpass", 6000.0, 0.7))
+    return A.finish(x, -28.0, fade_in=0.002, fade_out=0.1)
+
+
+def jar_set_down() -> np.ndarray:
+    """The jar is put back (6B): the glass foot lands on the oak, a soft, dull body with the starter inside
+    damping the glass, and a lighter second touch 21 ms later as the foot rocks flat. The contact is 5 ms
+    in, so T2 plays it the moment JarHold reaches on_counter."""
+    rand = A.Rand(205)
+    n = A.n_of(0.5)
+    body = A.strike(A.modes(n, FOOT_FREQS, FOOT_TAUS, FOOT_AMPS), 1400.0)
+    glass = A.strike(A.jar_ring(n, gain=0.2, damp=0.35, bright=0.8), 2500.0)
+    settle = A.burst(n, rand, 0.03, 300.0, 900.0) * 0.12
+    hit = body + glass + settle
+    x = np.zeros(n)
+    A.place(x, hit, 0.005)
+    A.place(x, hit, 0.026, gain=0.3)
+    x = A.filt(x, A.rbj("lowpass", 5000.0, 0.7))
+    return A.finish(x, -26.0, fade_in=0.001, fade_out=0.1)
+
+
 def main() -> None:
     A.write_wav("glass_tink", glass_tink())
     A.write_wav("starter_poke", starter_poke())
     A.write_wav("lid_lift", lid_lift())
-    A.write_wav("lid_set", lid_set())
     A.write_wav("band_snap", band_snap())
+    A.write_wav("jar_lift", jar_lift())
+    A.write_wav("jar_set_down", jar_set_down())
 
 
 if __name__ == "__main__":
