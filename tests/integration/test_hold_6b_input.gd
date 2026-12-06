@@ -272,32 +272,31 @@ func test_lid_02_the_resting_lid_never_takes_a_press_on_the_glass() -> void:
 	var p: Vector2 = _glass_point_in(both)
 	if not check(p.is_finite(), "a point in the overlap %s where the ray meets the glass first" % str(both)):
 		return
-	# A drag first, while the camera is at home.
+	# A tap first: it never moves the camera on the counter, so the drag below starts from the same frame.
 	var l0: int = lid_log.size()
-	var before: Vector3 = pose()
-	swipe(p, Vector2(-120.0, 0.0))
-	await seconds(0.6)
+	var n0: int = order.size()
+	tap(p, ms + 1000)
+	await seconds(1.2)
 	check(lid_changes(l0).is_empty() and lid_state() == &"off",
-		"a drag from the glass at %s (inside the resting lid's rect %s) never carries the lid: %s, now %s"
+		"a tap on the glass at %s (inside the resting lid's rect %s) leaves the lid alone: %s, now %s"
 		% [str(p), str(rest), str(lid_changes(l0)), lid_state()])
-	check(absf(pose().x - before.x) > 5.0, "the drag orbits: yaw %.1f to %.1f" % [before.x, pose().x])
-	# Then a tap, from wherever the camera is now.
-	await seconds(0.5)
+	check(order_index(&"starter_tapped", null, n0) >= 0, "and pokes or tinks the jar")
 	if lid_state() != &"off" and not check(await open_lid(), "the lid is off again"):
 		return
+	await seconds(0.3)
 	rest = lid_rest_rect()
 	both = jar_rect().intersection(rest)
 	p = _glass_point_in(both)
-	if not check(p.is_finite(), "after the drag, a glass point in the overlap %s" % str(both)):
+	if not check(p.is_finite(), "a glass point in the overlap %s for the drag" % str(both)):
 		return
 	var l1: int = lid_log.size()
-	var n1: int = order.size()
-	tap(p, ms + 1000)
-	await seconds(1.2)
+	var before: Vector3 = pose()
+	swipe(p, Vector2(-120.0, 0.0))
+	await seconds(0.6)
 	check(lid_changes(l1).is_empty() and lid_state() == &"off",
-		"a tap on the glass at %s (inside the resting lid's rect %s) leaves the lid alone: %s, now %s"
+		"a drag from the glass at %s (inside the resting lid's rect %s) never carries the lid: %s, now %s"
 		% [str(p), str(rest), str(lid_changes(l1)), lid_state()])
-	check(order_index(&"starter_tapped", null, n1) >= 0, "and pokes or tinks the jar")
+	check(absf(pose().x - before.x) > 5.0, "the drag orbits: yaw %.1f to %.1f" % [before.x, pose().x])
 
 
 ## The point of `r` nearest its center where a camera ray meets the jar's glass or starter first, or INF.
