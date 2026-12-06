@@ -623,7 +623,7 @@ The jar moves at most 35 mm up and 80 mm forward, and turns about its own axis.
 | Holders | `player` (until the player closes it), `view` (a camera preset that looks in from above, D-079, today's `LidOpener`), `spoon`, `smell`, `feed_moment`. The lid goes off when any holder asks, and comes back on when the last one lets go. A holder's own animation (the spoon's dip, the wisps, the flour dust) waits for `off`. Smell and surface use a lid that's already off and leave it off, because the player still holds it |
 | The player's twist | A horizontal drag on the lid, like a real screw lid: the front edge moving right opens it. It scrubs 0 to 1 and stays where it's let go. At 1 the lid lifts and carries itself to its spot |
 | Carrying it back | A drag from the resting lid scrubs 2 to 1 along the path's screen projection. Let go past halfway, it seats on the jar at 1; otherwise it goes back to its spot. Then a twist the other way screws it from 1 to 0 |
-| The assist | A single tap on the lid (after the 300 ms window), the "Close lid" pill (`lid_requested(false)`), or a 6C "do it for me" (`lid_requested(true or false)`) finishes the trip in its direction: from `on` it opens, from `off` it closes, and a partial trip finishes the way it was going |
+| The assist | A single tap on the lid (after the 300 ms window), the "Put lid on" pill (`LID_BTN_CLOSE`, `lid_requested(false)`), or a 6C "do it for me" (`lid_requested(true or false)`) finishes the trip in its direction: from `on` it opens, from `off` it closes, and a partial trip finishes the way it was going |
 | Automatic trips | For the holders and the assist: 0.35 s to unscrew plus 0.35 s to carry (placeholders; today's trip is 0.5 s, so smell and inspect take about 0.2 s longer until ux and art time it). Reduce motion: a cut with its sound |
 | Refused | Opening while moldy. Any lid gesture while a non-player holder holds it, while held, with a sheet open, or during a time-lapse. During a hand feed, closing before the `close_lid` step (`World` reads the step from `hand_feed_changed`) |
 | Mold | When `state_changed` brings `moldy` and the lid isn't on, `World` runs the assist to close it. T3 shows the mold sheet after `lid_changed(&"on")` (game-designer) |
@@ -643,7 +643,7 @@ T1 adds these to `bus.gd` in the 6B contracts commit. LINT-13 checks the names a
 | `jar_hold_changed(state: StringName)` | view to ui | `on_counter`, `lifting`, `held`, `setting_down`. T3 swaps the bars on `lifting` and on `on_counter` |
 | `jar_hold_allowed(allowed: bool)` | ui to view | False while the tour, or any card moment, sheet, smell, inspect or feed sequence, owns the screen |
 | `lid_requested(open: bool)` | ui to view | The lid's assist from a button |
-| `lid_changed(state: StringName, cause: StringName)` | view to ui | `on`, `opening`, `off`, `closing`, with the cause (§15.7). T3 shows "Close lid" while it isn't `on`. A hand feed commits only on `on` with cause `player` or `assist` (§16.5), so a snap or an automatic trip can never apply a feed |
+| `lid_changed(state: StringName, cause: StringName)` | view to ui | `on`, `opening`, `off`, `closing`, with the cause (§15.7). T3 shows "Put lid on" while it isn't `on`. A hand feed commits only on `on` with cause `player` or `assist` (§16.5), so a snap or an automatic trip can never apply a feed |
 
 ### 15.9 Budgets (iPhone 13 Pro)
 
@@ -815,7 +815,7 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 
 | Id | What | Where |
 |---|---|---|
-| HF-01 | `FeedBounds` equals `cap_hand_feed()` on V22 to V25 and on a seeded sweep of 10,000 random inputs (DIFF-01 style) | T1 unit, QA lint |
+| HF-01 | `FeedBounds` equals `cap_hand_feed()` on V22 to V26 (V26: exact outcomes at the 50 g and 200 g totals, the scientist's e3f4e8b) and on a seeded sweep of 10,000 random inputs (DIFF-01 style) | T1 unit, QA lint |
 | HF-02 | `FeedDraft`: each setter clamps, the `can_advance()` keys, `notes()`, `to_action()` in whole grams, the back rules | T1 unit, T3 unit for the flow |
 | HF-03 | `validate()` accepts every `FeedBounds` output and every 6A amount; the golden traces and V1 to V21 are byte-equal | T1 unit, QA |
 | HF-04 | No pop: `during_feed()` at `feed_mix` 1 equals `from_state()` after the feed within 0.001 per field | T1 unit |
