@@ -712,20 +712,7 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 - `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix.
 - `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired: they said a ratio missed a schedule window, and with no window there is nothing to miss. The forecast line already says when the peak comes, wherever the jar is.
 
-**Retiring (D-087).** These stay in the catalog only until `t3-ui`'s new sheet and `t1-core`'s planner stop reading them, then one commit removes them, in the same merge. Nothing new may use them. `FEED_STEP_TIMING` was the schedule step's label and `FEED_EXACT_BTN` the exact-preset picker that the amount tiles replace; neither is read by code today. `ONBOARD_FEED_SCHEDULE` goes too ([`narrative.md`](narrative.md) §8.2).
-
-| Key | Text | Max |
-|---|---|---|
-| `FEED_SCHEDULE_QUESTION` | When will you check next? | 26 |
-| `FEED_OPTION_SOON_TITLE` | In a few hours | 20 |
-| `FEED_OPTION_LATER_TITLE` | Later today | 20 |
-| `FEED_OPTION_TOMORROW_TITLE` | Tomorrow morning | 20 |
-| `FEED_OPTION_SUB` | {ratio} · keep {grams} g | 34 |
-| `FEED_EXACT_BTN` | Pick a ratio | 18 |
-| `FEED_FIT_TOO_WARM` | Even 1:5:5 will peak early here. A cooler spot fits better. | 60 |
-| `FEED_FIT_TOO_COOL` | Even 1:1:1 will peak late here. A warmer spot fits better. | 60 |
-| `FEED_ROUTINE_HINT` | Feeding once a day? "Tomorrow morning" fits that rhythm. | 60 |
-| `FEED_STEP_TIMING` | Timing | 14 |
+**Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2).
 
 Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
 
