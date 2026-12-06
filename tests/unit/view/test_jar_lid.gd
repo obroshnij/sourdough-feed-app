@@ -2,7 +2,9 @@ extends TestCase
 ## LID-01 (architecture §15.7, ux §23.6, D-093, D-099, D-101): JarLid on its own, stepped with fixed deltas.
 ## Holders, the trip and its states, the assist from each state, the twist, the carry and the self-screw,
 ## the refusals (locked, other holders, blocked), the events sound plays from, snap_on, reduce motion and
-## the pose. World's own refusals (held, sheets) are in test_hold_world.gd.
+## the pose. World's own refusals (held, sheets) are in test_world_hold.gd.
+## QA-P6-25: a carry let go at or past the mouth still screws itself on. QA-P6-26: hand twists made of whole
+## pt or whole pixel drags always reach their ends and make free and snug.
 
 const DT: float = 1.0 / 60.0
 
@@ -152,16 +154,75 @@ func test_lid_01_the_carry_seats_and_screws_itself_on() -> void:
 	check_close(took + JarLid.AUTO_SCREW_WAIT_S - 0.1, JarLid.AUTO_SCREW_WAIT_S + JarLid.AUTO_SCREW_S, 0.0, 3.0 * DT,
 		"no twist within 1.0 s: it screws itself on in 0.5 s (D-101)")
 	check(_others(l).has(&"snug"), "snug")
-	# A twist during the wait takes over.
+	# A twist during the wait takes over (released over the mouth, so the wait was armed: QA-P6-25).
 	l.assist(true)
 	_until(l, func() -> bool: return l.is_off(), 2.0)
 	l.carry(1.0)
 	l.release_carry(true)
-	_until(l, func() -> bool: return not l.is_animating(), 2.0)
+	check(l.is_busy(), "the screw-on wait is armed")
+	_run(l, 0.5)
 	l.twist(-60.0)
 	var left: float = l.t
 	_run(l, 2.0)
 	check_close(l.t, left, 0.0, 1e-6, "a twist cancels the self-screw; it stays where the finger left it")
+
+
+func test_qa_p6_25_a_carry_let_go_at_or_past_the_mouth_screws_itself_on() -> void:
+	for rm: bool in [false, true]:
+		for progress: float in [1.0, 1.2, 0.999999, 0.97]:
+			var l := JarLid.new()
+			l.reduce_motion = rm
+			l.assist(true)
+			_until(l, func() -> bool: return l.is_off(), 2.0)
+			l.clear_events()
+			var tag: String = "progress %s%s" % [progress, ", reduce motion" if rm else ""]
+			check(l.carry(progress), "%s: carried" % tag)
+			l.release_carry(true)
+			check(not l.holders.has(JarLid.PLAYER), "%s: seating lets go" % tag)
+			check(l.is_busy(), "%s: it lands and the screw-on wait is armed" % tag)
+			var took: float = _until(l, func() -> bool: return l.is_on(), 4.0)
+			check(took > 0.0, "%s: it screws itself on (took %.2f s; t %.6f, state %s)" % [tag, took, l.t, l.state])
+			check_eq(l.cause, JarLid.CAUSE_PLAYER, "%s: the player's screw-on (D-106)" % tag)
+			check_eq(l.t, 0.0, "%s: exactly snug" % tag)
+			check(_others(l).has(&"set") and _others(l).has(&"snug"), "%s: set and snug (%s)" % [tag, _others(l)])
+
+
+## Twists one way with whole-number drags (pt, or pixels at 3x: k/3 pt) until the finger is `past` pt beyond
+## the end, as one drag event per frame would.
+func _drag_to_end(l: JarLid, rng: RandomNumberGenerator, sign: float, px: bool, past: float) -> void:
+	var need: float = 360.0 * l.unscrew_turns / JarLid.TWIST_DEG_PER_PT + past
+	var went: float = 0.0
+	while went < need:
+		var d: float = float(rng.randi_range(1, 36)) / 3.0 if px else float(rng.randi_range(1, 12))
+		l.twist(sign * d)
+		went += d
+
+
+func test_qa_p6_26_hand_twists_of_whole_pt_and_whole_pixels_always_reach_their_ends() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6026
+	var runs: int = 2000
+	for px: bool in [false, true]:
+		var stuck_off: int = 0
+		var stuck_on: int = 0
+		var bad_events: int = 0
+		for i: int in runs:
+			var l := JarLid.new()
+			_drag_to_end(l, rng, 1.0, px, float(rng.randi_range(0, 80)))
+			if l.t != 1.0:
+				stuck_off += 1
+			if _others(l).count(&"free") != 1:
+				bad_events += 1
+			l.clear_events()
+			_drag_to_end(l, rng, -1.0, px, float(rng.randi_range(0, 80)))
+			if l.t != 0.0 or not l.is_on():
+				stuck_on += 1
+			if _others(l) != ([&"snug"] as Array[StringName]):
+				bad_events += 1
+		var unit: String = "whole pixels at 3x" if px else "whole pt"
+		check_eq(stuck_off, 0, "%s: %d unscrews all reach one full turn" % [unit, runs])
+		check_eq(stuck_on, 0, "%s: %d screw-ons all end on and snug" % [unit, runs])
+		check_eq(bad_events, 0, "%s: one free up and one snug down every time" % unit)
 
 
 func test_lid_01_refusals() -> void:

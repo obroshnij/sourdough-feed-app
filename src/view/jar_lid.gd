@@ -62,6 +62,9 @@ const ARC_H_M: float = 0.012
 ## REST_FADE_M of the set-down (art §24.1).
 const SHADOW_U: float = 0.4
 const REST_FADE_M: float = 0.004
+## Within this of 0, 1 or 2, t is at that end (QA-P6-26). Float drift from many small drags must never strand
+## the lid a hair short of an end with its snug, free, set or rest event unplayed. 1e-5 of a turn is 0.004 degrees.
+const END_EPS: float = 1e-5
 
 ## From the lid's GLB extras (art §24.1). The defaults match art's build.
 var unscrew_turns: float = 1.0
@@ -243,8 +246,8 @@ func twist(dx_pt: float) -> bool:
 	if locked:
 		return false
 	_screw_wait = -1.0
-	var to: float = clampf(t + dx_pt * TWIST_DEG_PER_PT / (360.0 * unscrew_turns), 0.0, 1.0)
-	if is_equal_approx(to, t):
+	var to: float = _snap_end(clampf(t + dx_pt * TWIST_DEG_PER_PT / (360.0 * unscrew_turns), 0.0, 1.0))
+	if to == t:
 		return true
 	_dir = 1 if to > t else -1
 	_move(to, CAUSE_PLAYER)
@@ -268,8 +271,8 @@ func carry(progress: float) -> bool:
 	if t < 1.0 - 1e-6 or not can_gesture():
 		return false
 	_screw_wait = -1.0
-	var to: float = 2.0 - clampf(progress, 0.0, 1.0)
-	if is_equal_approx(to, t):
+	var to: float = _snap_end(2.0 - clampf(progress, 0.0, 1.0))
+	if to == t:
 		return true
 	_dir = -1 if to < t else 1
 	_move(to, CAUSE_PLAYER)
@@ -284,6 +287,15 @@ func release_carry(seat: bool) -> void:
 		return
 	if seat:
 		holders.erase(PLAYER)
+		if t <= 1.0 + END_EPS:
+			# Let go at or past the mouth: World clamps that to t 1, so the lid has already landed and there is
+			# no seat animation to arm the screw-on (QA-P6-25). The carry's own move made `set`.
+			_move(1.0, CAUSE_PLAYER)
+			_dir = -1
+			_cause = CAUSE_PLAYER
+			_screw_wait = AUTO_SCREW_WAIT_S
+			_update_state(CAUSE_PLAYER)
+			return
 		_animate(1.0, 1.0, maxf(t - 1.0, 0.001) / CARRY_BACK_S, CAUSE_PLAYER)
 	else:
 		_animate(2.0, 1.0, maxf(2.0 - t, 0.001) / CARRY_BACK_S, CAUSE_PLAYER)
@@ -370,7 +382,7 @@ func step(dt: float) -> void:
 
 
 func _animate(goal: float, rate_screw: float, rate_carry: float, why: StringName) -> void:
-	if is_equal_approx(t, goal) and _goal < 0.0:
+	if t == goal and _goal < 0.0:
 		return
 	_dir = 1 if goal > t else -1
 	_cause = why
@@ -399,7 +411,13 @@ func _jump(goal: float, why: StringName) -> void:
 		_event(&"set", why)
 		if why == CAUSE_PLAYER and from > 1.0:
 			_screw_wait = AUTO_SCREW_WAIT_S
-	_hi_above_seat = 0.0
+	# The event memory as if it had moved there, so a hand carry back from a jumped-to spot still makes `set`
+	# at the mouth, and a later twist still makes snug.
+	_hi_above_seat = goal if goal > 1.0 else 0.0
+	if goal > 0.0:
+		_hi_since_snug = maxf(_hi_since_snug, goal)
+	if goal < 2.0:
+		_lo_since_rest = minf(_lo_since_rest, goal)
 	_update_state(why)
 
 
@@ -407,7 +425,8 @@ func _jump(goal: float, why: StringName) -> void:
 func _move(to: float, why: StringName) -> void:
 	var from: float = t
 	t = to
-	if is_equal_approx(from, to):
+	# Exact: a move of a hair onto an end still crosses it and makes its event (QA-P6-26).
+	if from == to:
 		return
 	# Thread ticks at k/8 of the unscrew, either way, listed in the order they are crossed (sound plays the
 	# first one of a frame and drops the rest within JarAudio.THREAD_GAP_S).
@@ -436,6 +455,13 @@ func _move(to: float, why: StringName) -> void:
 		_hi_above_seat = 0.0
 	else:
 		_hi_above_seat = maxf(_hi_above_seat, to)
+
+
+static func _snap_end(x: float) -> float:
+	for e: float in [0.0, 1.0, 2.0]:
+		if absf(x - e) <= END_EPS:
+			return e
+	return x
 
 
 func _event(e: StringName, why: StringName) -> void:
