@@ -44,7 +44,7 @@ Only commands that have actually been run go here.
 
 # Reference simulation: checks test vectors V1 to V26 against the spec (about 8 s)
 python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1569 run, 0 failed", exit 0; exit 1 on any miss (spec v1.2)
-python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 24 traces, 3988 rows"; diff -rq OUTDIR tests/golden/reference_traces is empty
+python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 26 traces, 4086 rows"; diff -rq OUTDIR tests/golden/reference_traces is empty
 
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
