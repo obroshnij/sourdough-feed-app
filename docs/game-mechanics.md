@@ -77,7 +77,7 @@ Grams shown are whole grams (`roundi` of the action's grams). The action keeps f
 - its forecast peak is under 10 h;
 - it hasn't counted in the last 7 days.
 
-It counts (starts its 7-day clock) only at Mix, when the fed tile isn't `hearty` and the conditions held for that feed. Switching to `hearty` after seeing it doesn't count, and the next sheet opens on `hearty`, so it can't nag. The copy is about feeding rhythm and points at the hearty amount, never at a time of day and never at absences. Why keep it: a mismatched routine (once a day at 1:1:1) is hungry half of each day and matures about 3× slower (progression §2), so the game says why instead of going silent.
+It counts (starts its 7-day clock) only when a feed applies, when the tile selected on the sheet isn't `hearty` and the conditions held for that feed. A feed applies at Mix; from 6C, at "Do it for me" or when the lid closes on a hand feed. A hand feed cut short (§15.5) doesn't count. Switching to `hearty` after seeing it doesn't count, and the next sheet opens on `hearty`, so it can't nag. The copy is about feeding rhythm and points at the hearty amount, never at a time of day and never at absences. Why keep it: a mismatched routine (once a day at 1:1:1) is hungry half of each day and matures about 3× slower (progression §2), so the game says why instead of going silent.
 
 **Sim peak times:** [`starter-simulation-spec.md`](starter-simulation-spec.md) §15 and V2, V18, V19 are the source.
 - **Design requirement** (BT-17): at `counter`, at maturity 0.2 and 0.6 and every hydration, the `at_peak` start of `light`, `medium` and `hearty` falls inside 4 to 7 h, 7 to 10 h and 10 to 16 h. Every other place except the fridge keeps the strict order `light` < `medium` < `hearty`. A reference-model run (2026-12-06, MATURE, white 100%, jitter 0.95 to 1.05) gives 6.0 to 6.2, 8.0 to 8.4 and 10.75 to 11.4 h at the counter, and 4.8 to 5.0, 6.4 to 6.7 and 8.6 to 9.1 h at `warm_spot`. Every hydration and both maturities landed inside the windows.
@@ -406,7 +406,7 @@ These are for `qa-engineer`. Scenario first, then the pass condition. "Steady st
 | BT-19 | Age (§1) | Born at 21:00 local, read at 08:00 the next local day: Day 2. Read at the adoption moment: Day 1. After a restart: Day 1. |
 | BT-20 | Hold the jar (§13) | Lift, turn, zoom and put back for 10 min of play, against the same play without holding: identical starter state, environment, events and journal. |
 | BT-21 | Feed by hand matches the quick path (§15) | Every step on its assist gives exactly the action the quick path applies for the same plan: same grams, same post-feed state. |
-| BT-22 | Feed cut short (§15.7) | Cancel, background or kill at every step before the lid closes: the starter, environment, history, journal and ledger equal a run where the feed never started. |
+| BT-22 | Feed cut short (§15.5) | Cancel, kill, or background for 10 min or more, at every step before the lid closes: the starter, environment, history, journal and ledger equal a run where the feed never started. Background for under 10 min: the feed resumes at the same step with the same grams. Entering `moldy` mid-feed: nothing applied, `mold_found` shows, no toast. |
 | BT-23 | Bounds (§15.4) | Scripted gestures past every bound (scrape to empty, pour flour and water without stopping, stop flour at 0 g): every applied feed lies inside the bounds, and no step ever blocks the player for good. |
 | BT-16 | No dead ends (L-11) | For each non-`moldy` state, apply the corrective action. Within 6 h, the state is no worse and `mold_risk` hasn't risen. |
 
@@ -421,6 +421,7 @@ These are for `qa-engineer`. Scenario first, then the pass condition. "Steady st
 | Hold: what puts the jar back by itself | An `attention` event, or backgrounding. No idle timer (ux) | design + ux |
 | Hand-feed bounds: keep, flour, water, total | 5 to min(100, after pour-off) g; at least 10 g and 0.5 × keep, at most (200 − keep) ÷ 2; 50 to 150% of flour; 50 to 200 g (§15.4). The total never goes past 210 g, the view's clamp | scientist; the total with art-director |
 | Hand-feed soft notes | Thinner than 1:1, thicker than 1:10 | scientist |
+| Hand-feed resume window | A background under 10 min resumes the feed; 10 min or more drops it (§15.5). Keep it well under the return flow's 60 min | design |
 | "Last time" option match | Within 1 g on keep, flour and water | design |
 | Hydration presets (P1) | 60, 100, 125% (v1) | scientist |
 | Location temperatures | 22, 26, 4, 18, 26 (24 to 30) °C | scientist (v0) |
@@ -563,13 +564,13 @@ Flour then water (either order is real practice, scientist #14). The jar sits on
 
 ### 15.4 Bounds (scientist #15, agreed with tech-architect)
 
-These replace `FeedAction`'s 150 ± 5 g rule. The amount tiles all sit inside them. Reaching a bound is never a failure: the motion stops or Next waits, a gentle note says why (narrative writes it, never "wrong"), and "Do it for me" always works.
+These replace `FeedAction`'s 150 ± 5 g rule: `validate()` checks these bounds instead (t1-core), so a feed inside them is never refused when the lid closes. The amount tiles all sit inside them. Today's golden traces all sit near 150 g, so the scientist adds test vectors near 50 g and 200 g. Reaching a bound is never a failure: the motion stops or Next waits, a gentle note says why (narrative writes it, never "wrong"), and "Do it for me" always works.
 
 | Quantity | Bound | When it's reached | Why |
 |---|---|---|---|
 | Keep | 5 g to min(100 g, the weight after any pour-off) | The spoon comes up empty at 5 g. Above 100 g, Next waits, with a note | A feed needs some starter. Above about 114 g, even the smallest allowed feed (half the kept grams of flour at 50% water) passes the 200 g cap, so 100 g leaves a margin (scientist). |
 | Flour | At least 10 g and at least half the kept grams. At most (200 − kept) ÷ 2, in whole grams: 97 g at a 5 g keep, 75 g at a 50 g keep | Scooping stops at the top. Below the bottom, Next waits, with a note | The top always leaves room for 100% water under the 200 g cap, so a player aiming for a standard paste is never forced stiff (scientist; a flat 120 g cap would stop the water at 62% after a 5 g keep). Every preset fits under it. The bottom: 150 g kept + 10 g + 10 g goes `hungry` 0.15 h after the feed, yet resets `starved_h` and cuts `mold_risk` to 30%. "Hungry" right after a feed reads as a bug and is a near-free mold reset. 1:0.5:0.5 peaks at 4.2 to 4.3 h at 1.93×, which looks healthy. |
-| Water | 50% to 150% of the flour in the jar | Pouring stops at 150%. Below 50%, Next waits | A sane paste. The presets use 60 to 125%. Flour first lets this bound be stated. |
+| Water | 50% to 150% of the flour in the jar | Pouring stops at whichever comes first, 150% of the flour or the 200 g total: after a 5 g keep and 97 g of flour, that's 98 g (101%), not 145 g. Below 50%, Next waits | A sane paste. The presets use 60 to 125%. Flour first lets this bound be stated. |
 | Total | 50 g to 200 g | Scooping and pouring stop at 200 g. Below 50 g, Next on Water waits, and the player can go back to Flour | 200 g: jar headroom (§2.3). It fills about 40 mm. The tallest rise found inside the bounds (5 g + 97 g + 98 g, 2.53 to 2.57×) reaches about 103 mm. Even a feed past the flour cap (5 g + 130 g + 65 g at 50%, 2.83 to 2.89×) reaches only about 116 mm, under the 125 mm the liner and streaks are built to, and the shoulder starts at 129 mm (art-director, confirmed against the build). The view's own clamp (210 g at a 3.0× rise) is the hard ceiling: the cap never goes past 210 g, nor the rise past 3.0×, without the art-director. 50 g: a visual floor only, so the jar never looks nearly empty after a feed (tech-architect); the sim is fine at 20 g. It fills about 10 mm, and the shader holds up there (art-director). Low fills need a steeper surface view to see in through the mouth; the angle is ux's and art's. |
 
 **Soft notes, never caps** (scientist): a feed thinner than 1:1 (less flour than kept) gets a note that it'll peak sooner and lower and get hungry sooner. A feed thicker than 1:10 gets a note that it'll take a long time to peak. ux places them; narrative writes them.
@@ -589,7 +590,7 @@ My reference-model runs at the edges (2026-12-06, 22 °C, MATURE, jitter 0.95 to
 | 5 + 130 + 65 (50%), outside | 19.6 to 20.9 h | 2.83 to 2.89× | 26.1 to 27.5 h |
 | 5 + 10 + 5 (20 g), outside | 8.4 to 8.75 h | 2.65 to 2.68× | 15.0 to 15.3 h |
 
-Inside the bounds, every feed tried from a healthy starter peaks within about 19.5 h at the counter, and within about 21 h just past them. From a starter just out of 14 days in the fridge, a 5 g keep with 97 g of flour takes about 30 h (scientist): a weak, cold starter given a huge dilution is honestly slow, and the soft note past 1:10 says so.
+Inside the bounds, every feed tried from a healthy starter peaks within about 19.5 h at the counter, and within about 21 h just past them. From a starter just out of 14 days in the fridge, a 5 g keep with 97 g of flour takes 23 to 25 h at 100% water, and about 30 h at 50% (scientist, spec v1.2 §21.4): a weak, cold starter given a huge dilution is honestly slow, and the soft note past 1:10 says so.
 
 ### 15.5 Going back and stopping
 
@@ -598,14 +599,17 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | Discard | Open until flour goes in. Starter can't be put back. |
 | Flour and water | Add-only. The player can switch between them to add more until stirring starts. Then the grams are locked. |
 | ✕ | Cancels the whole feed at any step, with no confirm, because nothing is lost but the motions. Nothing is applied and the jar is as it was. A toast says nothing changed (narrative). |
-| Background or kill | The same: the draft is thrown away, nothing is applied, and the jar is as it was (D-088, tech-architect's design). The draft is never saved. The toast shows on return, so the missing discard doesn't look like a bug. |
+| Background, back within 10 min | The feed resumes at the same step with the same grams. The draft stays in memory and is never saved. The starter catches up the minutes away as it does every 60 s, and events still wait. A phone call never costs the player a feed (qa-engineer). 10 min is well under the return flow's 60 min (§8), so the time-lapse never plays over a half-done feed. |
+| Background for 10 min or more | The draft is thrown away, nothing is applied, and the jar is as it was (D-088). The toast shows on return, so the missing discard doesn't look like a bug. |
+| Kill, or the OS ends the app | The same, but with no toast: nothing about the draft is saved, so there's nothing to tell (tech-architect's design). |
+| `moldy` mid-feed | The one event that doesn't wait. The feed ends at once: nothing is applied, the lid goes back on (§14) and `mold_found` shows. No "nothing changed" toast. A moldy starter is never shown being fed (CLAUDE.md rule 5). It can also happen during catch-up on a resume. |
 
 ### 15.6 Feed like last time
 
 | Path | Rule |
 |---|---|
 | Quick | Feed, then "Do it for me": 2 taps with last time's plan (BT-13). |
-| A "Last time" option | When the last feed's grams match no tile at any hydration preset (within 1 g each for keep, flour and water), the sheet shows a fourth option holding those grams, preselected, with "Same as last time". So a by-hand recipe repeats exactly in 2 taps. It never shows when the last feed matches a tile. It keeps its own grams even if they'd exceed today's jar mass: the keep is capped as in §2.2. |
+| A "Last time" option | When the last feed's grams match no tile at any hydration preset (within 1 g each for keep, flour and water), the sheet shows a fourth option holding those grams, preselected, with "Same as last time". So a by-hand recipe repeats exactly in 2 taps. It never shows when the last feed matches a tile. It keeps its own grams even if they'd exceed today's jar mass: the keep is capped as in §2.2. Four options is a layout ux sets; I suggest "Last time" as its own full-width row above the three tiles, so the amount tiles keep their equal widths. |
 | By hand | The same targets, step by step. |
 
 ### 15.7 Applying the feed
@@ -615,7 +619,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | When | Once, when the lid is back on. One `FeedAction` with the measured grams, the flour and the hooch choice, at `grid(now)` (tech-architect). |
 | During the feed | The starter keeps living: the pre-feed state keeps stepping every 60 s, with autosave as usual, so the feed applies to the state at that moment. The draft itself is never saved. |
 | Mid-feed visuals | Show an action in progress, such as flour on top before stirring (D-088). The sim's output returns when the lid closes. |
-| Events | Wait until the lid closes, as for an open sheet. |
+| Events | Wait until the lid closes, as for an open sheet. The one exception is `moldy` (§15.5). |
 | Afterward | Exactly as any feed: timing class (§2.4), maturity gain, journal line with the measured grams, the result card with the forecast for those grams. |
 
 ### 15.8 The tour (B7)
