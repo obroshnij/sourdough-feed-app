@@ -82,9 +82,10 @@ func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
 		elif m == &"settle":
 			# The settle's sound comes from Bus.feed_moment(&"settle"), not the feedback id (D-083).
 			file = JarAudio.FEED[&"settle"]
-		elif m == &"lid_free" or m == &"lid_snug":
-			# D-099: T2 plays lid_free.wav and lid_snug.wav from JarLid's state changes, not from the
-			# feedback id, so JarAudio.FEEDBACK doesn't list them (the same shape as settle).
+		elif m == &"lid_free" or m == &"lid_snug" or m == &"jar_lift" or m == &"jar_set_down":
+			# D-099: T2 plays lid_free.wav and lid_snug.wav from JarLid's state changes, and D-104:
+			# jar_lift.wav and jar_set_down.wav from JarHold's, not from the feedback id, so
+			# JarAudio.FEEDBACK doesn't list them (the same shape as settle).
 			file = String(m)
 		if file.is_empty() or not FileAccess.file_exists(JarAudio.DIR + file + ".wav"):
 			silent.append("%s (%s)" % [m, file])
