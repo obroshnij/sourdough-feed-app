@@ -13,14 +13,12 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | [`production/board.md`](production/board.md) | Who is doing what right now. |
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
-**Status:** Phases 2 to 4 are merged into `main`. Phase 5 (iOS validation on free provisioning, D-072) is on branch `phase-5-validation`, waiting for the user's review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 5 adds:
-- the notification plugin behind `Notifier`, with opt-in permission and a dev-overlay test notification
-- "Erase all data", privacy, credits and licenses screens, and the stage milestones (D-073)
-- the app icon and launch screen (D-076), and a store listing draft (prepared, not submitted)
-- the user's iPhone fixes: Surface lifts the lid first (D-079), no Sound or Volume settings (D-081), no background room tone (D-082), and the feed's settle beat and haptic (D-083)
-- the shader baker for device builds (D-084)
+**Status:** Phases 2 to 5 are merged into `main` (Phase 5, iOS validation, in PR #4). Phase 6, hands-on starter care (D-085), is on branch `phase-6-hands-on`, in three milestones:
+- **6A "Always know":** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
+- **6B "Hold the jar":** lift, turn and zoom in on any part of the jar, and unscrew the lid by hand (D-088)
+- **6C "Feed by hand":** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088)
 
-Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
+iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
 

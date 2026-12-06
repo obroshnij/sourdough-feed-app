@@ -9,7 +9,7 @@ Keep a living sourdough starter happy in a beautiful glass jar. Watch it rise, s
 ## Pillars
 
 1. **Alive in the jar.** The starter breathes, rises, bubbles and settles on the real clock. The jar is worth looking at even when nothing is happening.
-2. **Observe, understand, act.** Players learn by looking and smelling, not by reading meters. Every sign on screen comes from the simulation.
+2. **Observe, understand, act.** Players learn by looking and smelling, not by reading meters. Every sign on screen comes from the simulation. The only numbers on the main screen are what a baker reads off a thermometer, a calendar and a scale: temperature, age and weight (D-086).
 3. **Gentle real time.** A few minutes a day is enough. Normal life (work, sleep, a day away) never ruins the starter.
 4. **Honest science.** Inspired by real fermentation and never wrong about safety. A player who finishes the game could keep a real starter.
 
@@ -19,7 +19,7 @@ Keep a living sourdough starter happy in a beautiful glass jar. Watch it rise, s
 - Typical play: one to three check-ins a day of one to five minutes, plus a longer feeding session.
 - Assume some players are older, low-vision or less tech-fluent. Portrait, one-handed play.
 - Tone: warm, charming, slightly humorous, sometimes playful. Never childish. The starter's personality shows through its behavior and the game's narrator voice. **It has no face, no eyes and no speech bubbles.**
-- Premium and calm. No dashboards on the main screen, no flashing alerts, no guilt.
+- Premium and calm. No dashboards on the main screen (one quiet line of real readings, D-086), no flashing alerts, no guilt.
 
 ## Decisions already made
 
