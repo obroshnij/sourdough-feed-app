@@ -356,9 +356,12 @@ func step(dt: float) -> void:
 		else:
 			to = move_toward(to, edge, rate * left)
 			left = 0.0
+	# Snap before _move, so an arrival a hair short of the goal still crosses it and makes its event
+	# (free at 1, set at 1, rest at 2, snug at 0).
+	if is_equal_approx(to, _goal):
+		to = _goal
 	_move(to, _cause)
-	if is_equal_approx(t, _goal):
-		t = _goal
+	if t == _goal:
 		var landed_seat: bool = is_equal_approx(_goal, 1.0) and _cause == CAUSE_PLAYER and _dir < 0
 		_goal = -1.0
 		if landed_seat:

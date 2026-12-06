@@ -513,15 +513,26 @@ func lift_allowed() -> bool:
 ## in viewport units.
 func _route_press(pos: Vector2) -> StringName:
 	_press_prev_in = _press_last_in
-	_press_last_in = jar_hit_rect().has_point(pos)
 	_carry_from = Vector2.INF
+	var route: StringName = _press_route(pos)
+	# The resting lid is not part of the jar's hit area (ux §23.2): two taps there are a camera reset.
+	_press_last_in = route != OrbitCamera.ROUTE_LID_CARRY and jar_hit_rect().has_point(pos)
+	return route
+
+
+func _press_route(pos: Vector2) -> StringName:
 	if not hold.is_on_counter():
 		return OrbitCamera.ROUTE_HELD if hold.is_held() else OrbitCamera.ROUTE_NONE
 	if _lid_gestures_ok():
 		if lid_hit_rect().has_point(pos):
 			return OrbitCamera.ROUTE_LID_TWIST
+		# The lid rests behind and right of the jar, so its rect overlaps the glass (QA-P6-23): where the
+		# glass is in front the press orbits. The rect's 8 pt pad still counts where the ray meets nothing.
 		if lid_rest_hit_rect().has_point(pos):
-			return OrbitCamera.ROUTE_LID_CARRY
+			var cam: Camera3D = rig.camera
+			var where: StringName = hit_test(cam.project_ray_origin(pos), cam.project_ray_normal(pos))
+			if where != &"starter" and where != &"glass":
+				return OrbitCamera.ROUTE_LID_CARRY
 	return OrbitCamera.ROUTE_ORBIT
 
 
