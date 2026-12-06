@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050).
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094).
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -23,6 +23,9 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 013 | Events: pure scheduler, no RNG in events | D-030, D-048 | accepted (agreed with `game-designer` and the scientist); Phase 3: stateless shared registry, tie order |
 | 014 | Localization: generated `en.csv` plus per-track pending CSVs | D-003 | **accepted** (confirmed by `narrative-designer`) |
 | 015 | UI scale: 1 unit = 1 pt or dp | | proposed (Mac value in; simulator check in Phase 2) |
+| 016 | 6B: the held jar moves and turns, the camera's yaw stays; zoom to a point | D-088, D-089 | proposed (zoom math **[ran]**; the wall sweep for held targets and the phone frame time pending) |
+| 017 | 6B: one owner for the lid, with holders and causes | D-079, D-088 | proposed |
+| 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094 | proposed (agreed with game-designer and the scientist; lid exception pending their wording) |
 
 ---
 
@@ -233,6 +236,32 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Evidence.** `screen_get_scale`, `screen_get_dpi` and `Window.content_scale_factor` exist in 4.7.2 **[ran]**. On this Mac, `screen_get_scale` is 2.0 and dpi 303 [spike]. iOS and Android values need the Phase 2 simulator and emulator check.
 - **Revisit if** Android returns 1.0. Then derive the scale from `screen_get_dpi() / 160`.
 
+## ADR-016 6B: the held jar moves, the camera's yaw stays (D-088, D-089)
+- **Context.** D-088 asks that turning moves the jar, not the camera, so the baked kitchen wall (D-078) still covers the view. D-089 keeps today's orbit and makes holding a mode entered by a double tap. Zoom must reach "any part" of the jar.
+- **Options.** (a) Orbit the camera all the way around a lifted jar: the wall is wrapped to ±82° only, so the back of the room would show. (b) Turn the jar about its own axis with the camera's yaw fixed, pitch kept to today's -5 to +35°. (c) A separate close-up scene: a second set, a second lighting setup, and a cut in and out.
+- **Decision.** (b). A pure `JarHold` (T2) owns the lift and the turn; `World` is the only writer of the jar's transform; the `Counter` mesh moves to a fixed `Set` node; the counter shader gets `jar_xz` and `jar_lift_m`; `hit_test()` works in jar space. Zoom moves the target toward the point under the fingers, T′ = P + (T − P) × d′/d, with the camera's orientation fixed, down to 0.12 m from that point. The turn eases back to a whole turn on put back. Details: `architecture.md` §15.
+- **Evidence.** The zoom formula keeps the point still on screen within 0.00017 px at 1.3× to 3×, with a perspective camera and with an off-axis frustum like ours **[ran]**. Glass and starter shading are already correct for any transform (world normals; object space with `MODEL_NORMAL_MATRIX`), read in our shaders. iPhone 13 Pro idle numbers: D-084.
+- **Consequences.** No new draw calls. Two to four uniform sets per frame, only while the jar is off the counter or moving. The spoon, the wisps and the visual goldens don't change, because the jar is back at turn 0 on the counter.
+- **Status.** Proposed. Pending: art's wall sweep over the held targets (gate: 0 misses), art's close-up audit of the 0.12 m floor, and the 60 fps check at 3× on the phone.
+- **Revisit if** the phone misses 60 fps at 3× (first fallback: Tier A glass past 2×), the audit needs more than 0.12 m, or the user wants the turn to stay after putting the jar back.
+
+## ADR-017 6B: one owner for the lid (D-079, D-088)
+- **Context.** Today `World` shows the highest of four lifts (`LidOpener`, the spoon, the smell moment, the feed moment). A screw lid the player twists and leaves off has state that persists between gestures, and 6C must apply a feed when the player closes it, never when something else does.
+- **Options.** (a) Keep the max of the lifts and add the player as a fifth input. (b) One `JarLid` with a set of holders and a cause on every state change. (c) Let each feature animate the lid itself.
+- **Decision.** (b). The lid is off while any holder holds it. `Bus.lid_changed(state, cause)` says why (`player`, `assist`, `auto`, `snap`), and a hand feed commits only on `on` from `player` or `assist`. Details: `architecture.md` §15.7.
+- **Why the cause.** At `APPLICATION_PAUSED` several nodes react, and their order follows the main scene's child order: a rule that depends on it breaks when someone reorders `main.tscn`. With a cause, a background snap can never apply a feed, whatever the order.
+- **Consequences.** `LidOpener` is deleted. Smell and inspect take about 0.2 s longer while the automatic trip unscrews (until ux and art time it). The sim's `cover` stays `loose_lid` (scientist).
+- **Revisit if** a feature needs the lid partly open as a held pose (none does today).
+
+## ADR-018 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` (D-088, D-094)
+- **Context.** D-088: the sim applies one feed with the measured grams when the lid closes, and a feed cut short by the app closing applies nothing. D-094: a background under 10 minutes resumes the feed; 10 minutes or more, or a kill, drops it.
+- **Options.** (a) A draft owned by `Session`, saved, with a recovery path after a kill. (b) A draft in `HandFeedFlow`'s memory (T3), with the commit through `Session.apply()`. (c) Apply each step as its own action (discard, then flour, then water).
+- **Decision.** (b). Nothing is saved, so a kill can't apply half a feed, and the save schema doesn't change. The 10 minutes come from `Session`'s own catch-up span on `resumed`, through one pure helper, `FeedDraft.survives_resume()`, that T2 and T3 both call, so their listening order doesn't matter. `FeedAction.validate()` moves to the spec v1.2 §21.4 bounds through `FeedBounds`, which mirrors the reference model's `cap_hand_feed()`. Details: `architecture.md` §16, `data-models.md` §4.2.
+- **Why not (a):** the designer wants a kill to drop the feed, so recovery would be code for an outcome nobody wants, plus a save field to migrate. **Why not (c):** it applies the feed in parts, which D-088 rules out, and a cut-short feed would leave a discarded but unfed starter.
+- **Evidence.** A nested node receives `NOTIFICATION_APPLICATION_PAUSED`, `RESUMED`, `FOCUS_OUT` and `FOCUS_IN` (2015, 2014, 2017, 2016) **[ran]**, so `HandFeedFlow` and `World` can each handle the background themselves. A clock `hold` gives an empty span (`CatchUpResult.empty()`, read in the code), so a clock that went backwards resumes the feed. Spec v1.2: 1,473 checks, 0 failed (D-094, the director's run).
+- **Consequences.** The span is measured on the 60 s grid, so it can read up to 59 s long (accepted). During a hand feed the lid's put-back at the background is deferred to the moment the feed is dropped, an exception to spec §21.5 and mechanics §14 that the scientist and the designer need to word (fallback in `architecture.md` §16.5). No "nothing changed" toast after a kill, because nothing records the feed.
+- **Revisit if** players often lose feeds to kills (then a settings flag written at the start could bring the toast back), or the 59 s grid error confuses anyone at the 10-minute edge.
+
 ---
 
 ## Verification log (what I ran)
@@ -257,5 +286,7 @@ Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `
 | `t_hex.gd` (wave B) | 0.25 is `000000000000d03f`, 1/3 is `555555555555d53f`, 0.18 is `0ad7a3703d0ac73f`, 150.0 is `0000000000c06240`. All decode back equal |
 | `t_bytes.gd` (wave B) | `HashingContext` SHA-256 over the payload bytes read back equals `sha256_text()` of the written string. `get_file_as_bytes` on a missing file: size 0, nothing logged |
 | `assets/probe.gltf` import + `t_gltf.gd` | Node `extras` became `get_meta("extras")` Dictionaries with the authored values |
+| Phase 6, `scratchpad/notif/` (`run.gd`, `probe.gd`): a probe node nested under a `Node3D`, `SceneTree.notification()` sent four times | `nested node got: [2015, 2014, 2017, 2016] expected [2015, 2014, 2017, 2016]`: `APPLICATION_PAUSED`, `RESUMED`, `FOCUS_OUT` and `FOCUS_IN` reach a nested node (ADR-018) |
+| Phase 6, `scratchpad/zoom/run.gd`: a `Camera3D` in a 390x844 `SubViewport`, yaw -12°, pitch 15°, distance 0.58 m; perspective (FOV 33.4°) and frustum (size 0.004, offset (0, -0.0011)); zoom 1.3×, 1.7×, 2.2×, 3× toward a point with T′ = P + (T − P) × d′/d | The point's `unproject_position()` moved at most `0.00017059844686` px; camera to point 0.416 m down to 0.180 m (ADR-016) |
 
 Source reads (`gh api repos/godotengine/godot/contents/<path>?ref=4.7.2-stable`): `core/io/dir_access.cpp` (`rename_absolute`, `create_for_path`), `drivers/unix/dir_access_unix.cpp` (`::rename`), `drivers/unix/file_access_unix.cpp` (no fsync, backup save), `drivers/unix/os_unix.cpp` and `drivers/apple_embedded/os_apple_embedded.*` (iOS uses the Unix drivers), `platform/android/os_android.cpp` (`ACCESS_USERDATA` is `DirAccessUnix`, `ACCESS_FILESYSTEM` is `DirAccessJAndroid`), and the Android Java files `FilesystemDirectoryAccess.kt`, `FileAccessHandler.kt`, `DataAccess.kt` and `FileData.kt` (`File.renameTo`).
