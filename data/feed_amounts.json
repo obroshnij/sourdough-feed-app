@@ -1,0 +1,10 @@
+{
+	"version": 1,
+	"default": "light",
+	"tour": "light",
+	"amounts": [
+		{"id": "light", "kept_g": 50, "flour_g": 50, "water_g": 50},
+		{"id": "medium", "kept_g": 30, "flour_g": 60, "water_g": 60},
+		{"id": "hearty", "kept_g": 14, "flour_g": 70, "water_g": 70}
+	]
+}

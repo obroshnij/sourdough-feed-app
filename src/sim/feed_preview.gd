@@ -5,7 +5,11 @@ extends RefCounted
 
 ## Ready to apply. Same instance the UI hands to Session.apply() (it may change hooch_choice first).
 var action: FeedAction = null
-## The schedule answer it was planned for (&"soon", &"later", &"tomorrow"), or &"" for an exact preset.
+## Phase 6 (D-087): the FeedAmounts id this preview is for (Session.preview_amount()), or &"" for any other
+## feed (preview_feed(), such as last time's exact feed).
+var amount_id: StringName = &""
+## Deprecated by D-087, goes with plan(): the schedule answer it was planned for (&"soon", &"later",
+## &"tomorrow"), or &"" for an exact preset.
 var answer: StringName = &""
 ## Grams to scrape out before feeding: the jar's mass now minus kept_g, rounded (always shown in grams).
 var discard_g: int = 0
@@ -18,7 +22,8 @@ var ratio_text: String = ""
 var forecast: PeakForecast = null
 ## WINDOW_* for FORECAST_LINE ({window}), or &"" when the forecast has no window.
 var window_key: StringName = &""
-## The forecast at_peak start lands inside the schedule answer's window (always true for an exact preset).
+## Deprecated by D-087, goes with plan(): the forecast at_peak start lands inside the schedule answer's window
+## (always true for an exact preset).
 var fits_window: bool = true
 ## &"", or FEED_FIT_TOO_WARM, FEED_FIT_TOO_COOL or FEED_FIT_FRIDGE (non-blocking line, game-copy §7).
 var fit_key: StringName = &""
@@ -28,8 +33,9 @@ var timing: StringName = &""
 var note_key: StringName = &""
 ## True when hooch is visible (hooch >= 0.10): the sheet opens on the hooch step, Pour off preselected.
 var hooch_step: bool = false
-## Show FEED_ROUTINE_HINT (game-mechanics §2.2): the last 3 feeds were each 20 h or more apart, this feed
-## peaks in under 10 h, and the hint wasn't shown in the last 7 days.
+## Show the routine note (D-090, narrative's FEED_ROUTINE_NOTE; FEED_ROUTINE_HINT is retired): the last 3 feeds
+## were each 20 h or more apart, this feed peaks in under 10 h, the note wasn't shown in the last 7 days
+## (game-mechanics §2.2), and, from Session, the feed isn't the heartiest amount.
 var routine_hint: bool = false
 ## &"" when Mix would be accepted, else the reason key Session.apply() would return (MOLD_FEED_BLOCKED...).
 var reason_key: StringName = &""
