@@ -11,13 +11,16 @@ func _jar(state: StringName) -> void:
 	await H.settle(tree)
 
 
-## A finger down and up on the jar band, where no control sits.
-func _touch() -> void:
+## A finger down and up, by default on the jar band, where no control sits.
+func _touch(at: Vector2 = Vector2.INF) -> void:
+	if at == Vector2.INF:
+		at = Vector2(ui.size.x * 0.5, ui.main_region().get_center().y)
 	for pressed: bool in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
 		ev.pressed = pressed
-		ev.position = Vector2(ui.size.x * 0.5, ui.main_region().get_center().y)
+		ev.position = at
+		ev.global_position = at
 		tree.root.push_input(ev)
 	await H.settle(tree)
 
@@ -50,6 +53,28 @@ func test_the_invite_shows_once_after_3_idle_seconds() -> void:
 	check(not hc.is_shown(), "any touch dismisses it")
 	await wait(IDLE_WAIT_S * 2.0)
 	check(not hc.is_shown(), "it never shows again")
+
+
+## The layout matrix found this at 150% on the SE: the mark's wrapped label grew it down over the bar a frame
+## after it was placed, and the press meant for Feed landed on the mark.
+func test_the_invite_never_covers_the_bar_and_lets_touches_through() -> void:
+	await boot("at_peak", "iphone_se_375x667")
+	ui.set_text_scale(1.5)
+	await H.settle(tree, 3)
+	var hc: HoldCoach = ui.hold_coach
+	await wait(IDLE_WAIT_S)
+	check(hc.is_shown(), "the invite is up at 150% on the SE")
+	await H.settle(tree, 5)
+	var mark: Rect2 = hc.coach.get_global_rect()
+	check(mark.end.y <= ui.hud.bar_top() - 12.0 + 0.5, "it ends 12 pt above the bar, after its label wraps (%.1f)" % mark.end.y)
+	check(not mark.intersects(ui.hud.action_bar.get_global_rect()), "it never covers the bar")
+	check_eq(hc.coach.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the mark takes no touch: a press goes on to what's under it")
+	# The headless root viewport is 64 x 64, so a pushed press can't reach the bar here; the windowed layout
+	# matrix taps it for real. This checks that the press dismisses the mark and the tap still opens Feed.
+	await _touch(ui.hud.bar_button(&"feed").get_global_rect().get_center())
+	check(not hc.is_shown(), "a press dismisses it")
+	await tap_action(&"feed")
+	check_eq(ui.sheets.current_id(), &"feed", "and Feed opens")
 
 
 func test_the_invite_waits_for_a_quiet_screen_and_a_rising_starter() -> void:
@@ -136,3 +161,4 @@ func test_the_held_coach_goes_with_the_put_back() -> void:
 	check(ui.hold_coach.is_shown(), "the held coach is up")
 	await _jar(&"setting_down")
 	check(not ui.hold_coach.is_shown(), "the put back dismisses it")
+
