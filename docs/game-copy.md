@@ -1005,7 +1005,7 @@ Move lines are `JOURNAL_LOG_MOVE_<LOCATION>`, one per location id. When a fridge
 
 The inspect log line is the observation the player just read, `INSPECT_<KIND>_<STATE>_OBS` from §6 (at most 90, within the 200 journal body). It needs no key of its own. Logged once per observation per rise cycle (data-models §6).
 
-**Measured grams (Phase 6C).** A feed whose grams match no tile at any hydration preset (the same test as the `Last time` tile, mechanics §15.6) logs `JOURNAL_LOG_FEED_GRAMS`, or `_GRAMS_AT_PEAK` when it was fed at peak, because its ratio isn't one of the presets and won't fit `{ratio}`. Every other feed keeps `JOURNAL_LOG_FEED` and `_AT_PEAK`. `JOURNAL_LOG_FEED_RESCUE` has no ratio, so it serves both. The two sets match, so an off-tile feed loses no timing line (game-designer, mechanics §15.7).
+**Measured grams (Phase 6C).** A feed whose grams match no tile at any hydration preset (the same test as the Last time row, mechanics §15.6; T1 uses `FeedAmounts.matches_any`, tech-architect) logs `JOURNAL_LOG_FEED_GRAMS`, or `_GRAMS_AT_PEAK` when it was fed at peak, because its ratio isn't one of the presets and won't fit `{ratio}`. Every other feed keeps `JOURNAL_LOG_FEED` and `_AT_PEAK`. `JOURNAL_LOG_FEED_RESCUE` has no placeholder, so it serves both and needs no grams twin. The two sets match, so an off-tile feed loses no timing line (game-designer, mechanics §15.7).
 
 Journal args use the §1.3 placeholder names. `JOURNAL_LOG_FEED` needs `ratio`, `flour` (the flour's display name, `FLOUR_<ID>`) and `grams` (grams kept). `JOURNAL_LOG_FEED_AT_PEAK` needs `ratio` and `flour`. `JOURNAL_LOG_SMELL` needs `smell` (the descriptor's `SMELL_<ID>_TITLE`).
 
