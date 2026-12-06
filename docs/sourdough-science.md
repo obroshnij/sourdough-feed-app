@@ -2,7 +2,7 @@
 
 Owner: `sourdough-scientist`. Plain-language science behind the starter sim and every safety rule. The numbers the game uses live in [`starter-simulation-spec.md`](starter-simulation-spec.md). Game copy may only make science claims that appear here.
 
-**Confidence:** **high** = peer-reviewed data or consistent across authoritative sources. **medium** = established baking references agree, little lab data. **low** = anecdote, forum consensus, or my reasoning. Source keys are in §12. "Via summary" means the page could not be read in full (blocked or paywalled), so the claim rests on an abstract or search excerpt.
+**Confidence:** **high** = peer-reviewed data or consistent across authoritative sources. **medium** = established baking references agree, little lab data. **low** = anecdote, forum consensus, or my reasoning. Source keys are in §13. "Via summary" means the page could not be read in full (blocked or paywalled), so the claim rests on an abstract or search excerpt.
 
 ---
 
@@ -19,8 +19,9 @@ Owner: `sourdough-scientist`. Plain-language science behind the starter sim and 
 | **Pink, orange or red tint or streaks** | Spoilage (often bacteria) | **Discard all of it.** | high [KA18], [KA23] |
 | Flat, wrinkly white film, not fuzzy ("kahm yeast") | Sources disagree (§9.3) | **Conservative: discard if you are not sure.** | low |
 | A musty, damp-basement smell | Can point to mold growth | Look closely. If any fuzz or color, discard. | low [EPA], [MVOC] |
+| A lid screwed down tight on an active starter | Gas builds up. The lid can pop off. | Close the lid loosely so gas can escape (§12.2). | medium [KAS], [ILL] |
 
-Never present a starter with fuzz or pink, orange or red color as safe or fixable. Sourdough is food, not medicine: the game gives no health advice.
+Never present a starter with fuzz or pink, orange or red color as safe or fixable. Sourdough is food, not medicine: the game gives no health advice. Raw starter is raw flour: never suggest tasting it (§12.5).
 
 ## 2. Who lives in a starter
 
@@ -161,6 +162,8 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 | Acetone smell always means hunger | **Usually**, but not always | medium [TFL], [SJa] |
 | The float test proves readiness | **Unreliable** | medium [PL] |
 | Older starters are better | **Unproven folklore** | low |
+| A starter needs air, so the lid must let it "breathe" | **False.** It doesn't need air to ferment. The lid stays loose so gas can get out. | medium [KAS] |
+| Water must go in before flour (or the reverse) | **No source says the order matters.** Either works if it ends smooth. | low |
 
 ## 11. What the game simplifies (honest list)
 
@@ -169,8 +172,57 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 - One constant temperature per location. No day and night swings.
 - Mold timing is a game rule built on real risk factors, not a forecast.
 - All speed, height and sourness magnitudes not named in §3 are tuned for game. Their direction follows this document.
+- The starter's weight changes only when it is fed. A real one loses about 1 g a day to gas and a little evaporation (§12.1).
+- Pouring off hooch removes its grams from the jar, but the sim does not make the kept paste stiffer. Doing so moved the next peak by under 0.05 h (spec §21.3).
+- A few minutes with the lid off leave no trace in the sim (§12.2).
 
-## 12. Sources
+## 12. Handling the jar and feeding by hand (Phase 6)
+
+### 12.1 Weight between feeds
+- A starter gets a little lighter between feeds. Mostly that's CO2 leaving, plus some alcohol and water evaporating. Yeast turns sugar into alcohol and CO2, and about half the sugar's weight leaves as CO2 (180 g of glucose gives 88 g of CO2). **high** (textbook chemistry)
+- One home baker who weighed levains on a fine scale found that they lose about 2% of the fed flour's weight by the time they are ripe, and used that as a ripeness test. In the fridge, the same loss took about a week. **low** [DD] (one person's careful measurements, not a study)
+- In the same tests, a cup of water under a snap-on lid that doesn't seal lost about 0.25% of its weight per day at room temperature, and nothing measurable in the fridge. **low** [DD]
+- For a 150 g starter fed 1:1:1 (50 g of new flour, 75 g of water in the jar), that's about 1 g of gas by the peak and about 0.2 g of water a day. On a kitchen scale reading whole grams: 150 g after the feed, 149 g after the peak, about 147 g after a week unfed. **low** (my arithmetic on [DD])
+- Hooch is liquid that separates out of the starter, so it counts in the starter's weight while it sits in the jar. Pouring it off removes those grams. **high** (hooch is mostly water and alcohol [KA23])
+
+### 12.2 Covering the jar and the screw lid
+- A starter doesn't need air to ferment. Bakers cover it loosely because of gas: in a tightly closed container, gas builds up and can pop the lid off. **medium** [KAS] (King Arthur staff replies, consistent)
+- On a screw-top jar, put the lid on without tightening it, so some gas can get out: "Just the lid; don't tighten the screw band" [ILL]. King Arthur staff say the same for canning jars [KAS]. **medium**
+- The Perfect Loaf uses a glass lid that rests on top without its clamps, so gas escapes. **medium** [PL], [PLS]
+- Keep it covered so the top doesn't dry out. **medium** [KAS]
+- Having the lid off for the few minutes of a feed or a look is ordinary practice. Left uncovered for hours, the top dries into a skin, and flies or dust can get in. **medium** for drying [KAS]; the rest is kitchen sense, **low**
+- If a crust builds up around the rim, move the starter to a clean jar. **medium** [ILL]
+- No reliable source says whether starter gas can crack a sealed glass jar. The game never shows or suggests a sealed jar, so it doesn't need the answer. A bulging or domed lid is the sign of a sealed container under pressure, so the jar never shows one.
+
+### 12.3 Temperature after a move
+- A jar of starter from the fridge takes time to warm. The sim's 1.5 h time constant is my estimate for about 150 g of paste in a glass jar (spec §3). It puts the starter within 2 °C of the counter after about 3.3 h. **low** (tuned)
+- Glass colder than the room air's dew point fogs on the outside. At 22 °C and 50% humidity the dew point is about 11 °C, so a jar fresh from the fridge mists over for a while. **high** (standard physics; dew point from the Magnus formula)
+
+### 12.4 How bakers feed by hand
+
+| Step | Real practice | Confidence |
+|---|---|---|
+| Open | Unscrew or lift the lid. | high |
+| Hooch | Pour it off or stir it in. Both are fine. Pour off a thick or dark layer. | high [KA23] |
+| Discard | Take out starter until the amount to keep is left, usually weighed on a kitchen scale. King Arthur keeps 113 g. The Perfect Loaf keeps 20 g, or 5 g for a small starter. | medium [KA25], [PL], [PLS] |
+| Flour and water | Add both by weight. King Arthur: 113 g each (1:1:1). The Perfect Loaf: 100 g each on 20 g kept (1:5:5), or 25 g each on 5 g kept. No source says the order matters. | medium [KA25], [PL], [PLS] |
+| Mix | Until completely smooth, with no dry flour left. | medium [PL] |
+| Scrape down | Clean the glass above the starter. Dried bits on the wall are where mold and pink or orange spots show first. | medium for the reason [KA18], [KA23]; the step is common practice, low |
+| Mark the level | A rubber band at the top of the freshly fed starter shows how far it rises. | medium [PL] |
+| Close | Lid on loosely (§12.2). | medium [ILL], [KAS] |
+
+- Maintenance feeds run from 1:1:1 up to about 1:5:5 or 1:10:10, with bigger ratios for longer gaps (§3). **medium**
+- Below 1:1 (more starter kept than new flour) is not a normal maintenance feed. There is little new food, so the starter peaks soon and low and gets hungry early. **low** (direction follows "ratio is dilution", §3; the size is the sim's)
+- Small starters are real. The Perfect Loaf keeps 55 g (5 g + 25 g + 25 g) and says the keep can go down to 1 or 2 g. **medium** [PLS]
+- Hydration: stiff starters run about 50 to 65%, liquid ones 125% or more (§4).
+
+### 12.5 Safety in a hand feed
+- **Never suggest tasting the starter or licking the spoon.** Most flour is raw and can carry germs such as E. coli and Salmonella, and the CDC advises against tasting any raw dough or batter. A starter is raw flour and water. **high** [CDC]
+- Wash hands, bowls and utensils after handling raw flour. Copy may say this but doesn't have to. **high** [CDC]
+- **Never seal or tighten the lid on a living starter** (§12.2).
+- **Never feed, stir or keep any part of a moldy starter.** All of it goes, and none of it is used for baking. Never scrape mold off and keep the rest (§1, §9, §10).
+
+## 13. Sources
 
 | Key | Source |
 |---|---|
@@ -196,4 +248,9 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 | [BC] | Beyond Celiac. Is spelt gluten-free? (spelt is a form of wheat and contains gluten). https://www.beyondceliac.org/gluten-free-diet/is-it-gluten-free/spelt/ Via summary, 2026-11-28. |
 | [C25] | Chen J, Pu D, Cao B, Sun B, Zhang Y (2025). Effect of temperature and water addition ratio on the aroma release of yeast proteins. *Foods* 14(6):1037. https://doi.org/10.3390/foods14061037 (read 2026-11-27: tested at 25, 35, 45 and 55 °C; in the water model, 22 volatiles rose with temperature and 3 fell) |
 | [EPAH] | US EPA. Estimated Henry's law constants: background (soil-gas partitioning and its temperature dependence). https://www3.epa.gov/ceampubl/learn2model/part-two/onsite/esthenry-background.html Via summary. |
+| [KAS] | King Arthur Baking staff replies in blog comment threads, read 2026-12-06. Morgan (2020-01-02) on "Ripe sourdough starter: Here's what that means": keep it covered so it doesn't dry out, and with a canning jar don't tighten the lid all the way, https://kingarthurbaking.com/comment/reply/node/26081/field_comments/466206 . Barb (2021-09-10) on "Sourdough starter troubleshooting": the starter doesn't need air, and gas can pop a tight lid, https://kingarthurbaking.com/comment/reply/node/27181/field_comments/560356 . Maggie (2024-04-11) on "Does sourdough starter get better with age?": leave the lid unlocked, because it can pressurize, https://kingarthurbaking.com/comment/reply/node/57301/field_comments/651281 . Staff advice, not a formal guide. |
+| [ILL] | University of Illinois Extension (2024). Sourdough Bread: From Starter to Loaf Webinars, Frequently Asked Questions (modified December 2024). https://extension.illinois.edu/sites/default/files/2024-12/sourdough_bread_from_starter_to_loaf_webinars_faqs.pdf Read 2026-12-06. |
+| [DD] | Doc.Dough on The Fresh Loaf: "The 2% weight loss method for judging levain maturity" (2021-01-23), https://www.thefreshloaf.com/node/67214/2-weight-loss-method-judging-levain-maturity ; "Judging levain maturity by weight loss?" (2017), https://www.thefreshloaf.com/node/51875/judging-levain-maturity-weight-loss . One person's measurements, low authority. Read 2026-12-06. |
+| [PLS] | The Perfect Loaf. Keeping a smaller sourdough starter to reduce waste. https://www.theperfectloaf.com/keeping-a-smaller-sourdough-starter-to-reduce-waste/ Read 2026-12-06. |
+| [CDC] | US CDC. Raw Flour and Dough. https://www.cdc.gov/food-safety/foods/no-raw-dough.html Via summary, 2026-12-06. |
 | [KAHM] | Kahm yeast guidance: Brød & Taylor starter FAQ https://brodandtaylor.com/blogs/recipes/starter-creation-faq ; Cultures for Health https://www.culturesforhealth.com/white-film-cultured-vegetables-mold. Via summary, low authority. |

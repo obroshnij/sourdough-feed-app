@@ -17,7 +17,7 @@ extends Node
 ##   toast, card or sheet. Cards and sheets stay pending until apply(AckEventAction.new(uid, choice)).
 ##   Toasts need no acknowledgement. event_withdrawn(uid) means a raised card went stale: hide it.
 ## - Feed sheet: plan_feed(answer, flour, hooch) or preview_feed(last_feed_action()), then
-##   apply(preview.action).
+##   apply(preview.action). Phase 6 (D-087) replaces plan_feed(): see the Phase 6 sequences below.
 ## - Mold: the mold_found sheet, confirm, then preview_memorial() and restart_preset() for the memorial and
 ##   restart pages, then naming, then apply(DiscardStarterAction.new(name)): memorial plus new starter at once.
 ##
@@ -58,6 +58,18 @@ extends Node
 ##   session_ready does not fire again. On an error it returns it and emits nothing; a retry finishes the job.
 ## - Journal: a move within MOVE_MERGE_S of the previous move, with nothing journaled between, updates that
 ##   line instead of adding one (OD-22). journal_appended then carries a uid already seen: replace that row.
+##
+## Phase 6 call sequences:
+## - The info line (D-086, D-090, D-091): read StarterSnapshot.location, temperature_c, temperature_trend,
+##   mass_g and day_number from state_changed (or get_snapshot()). No other signal: every accepted apply() emits it (a move, a feed, a
+##   discard, start again), tick() emits on each 60 s step (a new day shows within a minute), and resume and
+##   erase_all_data emit it, so a trend that settles back to steady arrives on a tick too. In the onboarding
+##   demo the age is 0 and the day 1.
+## - Feed sheet (D-087): get_feed_amounts() for the tiles (ids(), default_id, tour_id for B7, action() for
+##   grams without a forecast). Open on amount_for(last_feed_action()) (the nearest amount when last time
+##   matches none, D-090), keep last time's exact feed with preview_feed(last_feed_action()) when it is that
+##   amount's feed, and preview a tile, flour or water change with preview_amount(id, flour, hooch,
+##   hydration_pct). Mix: apply(preview.action). preview.routine_hint shows FEED_ROUTINE_NOTE (D-090).
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -109,6 +121,8 @@ const ALERT_OFFER_WARNING: StringName = &"warning"
 const ALERT_OFFER_AWAY: StringName = &"away"
 ## The away trigger: a launch or resume that covers at least this much time away (the return summary's span).
 const ALERT_OFFER_AWAY_MIN_S: int = 86400
+## D-087: the feed sheet's fixed amounts, as data (FeedAmounts). read_feed_amounts() parses it.
+const FEED_AMOUNTS_PATH: String = "res://data/feed_amounts.json"
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
 const NOT_READY_KEY: StringName = &"REASON_NOT_READY"
 ## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction.
@@ -173,6 +187,8 @@ var _clock: Clock = null
 var _store: SaveStore = null
 var _settings: SettingsStore = null
 var _catalog: SimCatalog = SimCatalog.builtin()
+## Read on the first get_feed_amounts() (FEED_AMOUNTS_PATH, builtin() if that fails).
+var _feed_amounts: FeedAmounts = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _rng_seed: int = 0
 var _starter: StarterState = StarterState.new()
@@ -832,11 +848,18 @@ func is_jar_empty() -> bool:
 	return _starter.empty
 
 
-## What the HUD reads. In the onboarding demo, the demo's starter (no name yet).
+## What the HUD reads. In the onboarding demo, the demo's starter (no name yet). The D-086 readings
+## (temperature_c, mass_g, age_days, day_number) come with every state_changed: apply() emits it after a move,
+## a feed or a discard, and tick() on every 60 s step, so a new day shows within a minute.
 func get_snapshot() -> StarterSnapshot:
 	if _demo != null:
-		return StarterSnapshot.make(_demo, _demo_derived, _demo_env)
-	var snap: StarterSnapshot = StarterSnapshot.make(_starter, _derived, _env)
+		var demo: StarterSnapshot = StarterSnapshot.make(_demo, _demo_derived, _demo_env, local_utc_offset_s())
+		# The tour's starter was just mixed: its sped-up B6 run (about 400 sim minutes) never ages it, even
+		# across midnight.
+		demo.age_days = 0
+		demo.day_number = 1
+		return demo
+	var snap: StarterSnapshot = StarterSnapshot.make(_starter, _derived, _env, local_utc_offset_s())
 	snap.trait_id = _history.dominant_trait
 	return snap
 
@@ -1098,6 +1121,8 @@ func forecast_feed(feed: FeedAction) -> PeakForecast:
 	return Forecast.peak_window(_starter, _env, feed)
 
 
+## Deprecated by D-087 (the schedule question goes): removed once T3's feed sheet and onboarding stop calling
+## it. Use preview_amount().
 ## The feed sheet for a schedule answer (&"soon", &"later", &"tomorrow"): the preset that fits, its grams,
 ## discard, forecast words, notes and hooch step. Changes nothing. Runs up to 3 forecasts (about 40 ms).
 ## Phase 4: `hydration_pct` is one of FeedPlanner.HYDRATION_PRESETS (60, 100, 125; OD-25: FeedAction.from_preset).
@@ -1108,8 +1133,58 @@ func plan_feed(answer: StringName, flour_id: StringName, hooch_choice: StringNam
 
 
 ## The same preview for a feed the UI already has (an exact preset, or last_feed_action()). Changes nothing.
+## `answer` is deprecated by D-087 and goes with plan_feed(). routine_hint is false for the heartiest amount
+## (D-090).
 func preview_feed(feed: FeedAction, answer: StringName = &"") -> FeedPreview:
-	return FeedPlanner.preview(_starter, _env, _history, feed, answer, now_unix(), local_utc_offset_s())
+	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, answer, now_unix(), local_utc_offset_s())
+	p.routine_hint = p.routine_hint and _routine_note_allowed(feed)
+	return p
+
+
+## D-087: the feed sheet's fixed amounts (ids in the sheet's order, default_id, tour_id, grams). Read once from
+## FEED_AMOUNTS_PATH; if the file is missing or invalid, FeedAmounts.builtin() with an error in the log.
+func get_feed_amounts() -> FeedAmounts:
+	if _feed_amounts == null:
+		_feed_amounts = read_feed_amounts(FEED_AMOUNTS_PATH)
+		if _feed_amounts == null:
+			push_error("Feed amounts not read from %s; using the built-in table." % FEED_AMOUNTS_PATH)
+			_feed_amounts = FeedAmounts.builtin()
+	return _feed_amounts
+
+
+## Parses a feed amounts file (FeedAmounts.from_dict). Null when it can't be read, isn't JSON or is invalid.
+## Logs nothing, so tests can try bad files.
+static func read_feed_amounts(path: String) -> FeedAmounts:
+	if not FileAccess.file_exists(path):
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = json.data
+	return FeedAmounts.from_dict(d)
+
+
+## D-087: the feed sheet's preview for one of get_feed_amounts()'s amounts, with this flour, hooch choice and
+## hydration preset (a FeedPlanner.HYDRATION_PRESETS value). Grams, discard, forecast words, notes and the
+## hooch step, as preview_feed(); `amount_id` says which amount it is. An unknown id previews the default
+## amount. A starter lighter than the amount to keep keeps all of it: kept_g is its whole mass, discard_g 0
+## (D-090). Changes nothing; Mix is apply(preview.action). One forecast, so call it on open and on a change.
+func preview_amount(amount_id: StringName, flour_id: StringName, hooch_choice: StringName = &"pour_off",
+		hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT) -> FeedPreview:
+	var table: FeedAmounts = get_feed_amounts()
+	var id: StringName = amount_id if table.find(amount_id) != null else table.default_id
+	var feed: FeedAction = table.action(id, flour_id, hydration_pct, _starter.mass_g)
+	feed.hooch_choice = hooch_choice
+	var p: FeedPreview = preview_feed(feed)
+	p.amount_id = id
+	return p
+
+
+## D-090: the amount a feed is closest to by its flour-to-starter ratio (FeedAmounts.id_for): its own amount
+## for any tile's feed at any water, else the nearest (f < 1.4 light, f < 3.2 medium, else hearty). With
+## last_feed_action(), the tile the sheet opens on. Never &"" while there are amounts.
+func amount_for(feed: FeedAction) -> StringName:
+	return get_feed_amounts().id_for(feed)
 
 
 ## "Feed like last time" (AC-05.3): a new FeedAction equal to the last accepted feed field by field, or
@@ -1889,15 +1964,23 @@ func _day_one_entry() -> JournalEntry:
 	return entry
 
 
-## The feed sheet showed FEED_ROUTINE_HINT for this feed if its conditions held; note when, so it shows at
-## most once a week (game-mechanics §2.2). The cheap history checks run before the forecast.
+## The feed sheet showed the routine note (D-090, FEED_ROUTINE_NOTE) for this feed if its conditions held; note
+## when, so it shows at most once a week (game-mechanics §2.2). The cheap checks run before the forecast.
 func _note_routine_hint(feed: FeedAction, before: StarterState) -> void:
+	if not _routine_note_allowed(feed):
+		return
 	var probe := PeakForecast.new()
 	probe.has_window = true
 	if not FeedPlanner.routine_hint(_history, probe, feed.at_unix):
 		return
 	if FeedPlanner.routine_hint(_history, Forecast.peak_window(before, _env, feed), feed.at_unix):
 		_history.routine_hint_unix = feed.at_unix
+
+
+## D-090: the routine note suggests a heartier feed, so never for a feed that is already the heartiest amount.
+func _routine_note_allowed(feed: FeedAction) -> bool:
+	var table: FeedAmounts = get_feed_amounts()
+	return table.id_for(feed) != table.heartiest_id()
 
 
 func _make_entry(kind: StringName, key: StringName, data: Dictionary) -> JournalEntry:

@@ -19,18 +19,48 @@ var location: StringName = &"counter"
 var empty_jar: bool = false
 ## Phase 4. The revealed trait (Traits.IDS), &"" before the reveal: picks the trait copy variants.
 var trait_id: StringName = &""
+## Phase 6 (D-086, D-090, D-091), the info line's readings. The HUD shows roundi() of the two floats.
+## The set temperature of the place the jar is in (EnvironmentState.temperature_c): the fridge reads 4, the
+## proofing box the player's setting. Raw, so a later °F setting converts from it. Set for an empty jar too.
+var temperature_c: float = 22.0
+## D-091: &"warming" or &"cooling" while the starter's own temperature (StarterState.temp_c) is more than
+## TREND_THRESHOLD_C away from the place's, by sign, else &"steady" (and for an empty jar). The line says
+## "warming up" or "cooling down" next to temperature_c. A sim step can flip it back to steady (about 3.3 h
+## after leaving the fridge), and tick() sends that with the next state_changed.
+var temperature_trend: StringName = &"steady"
+## The starter's own weight in grams (StarterState.mass_g), not counting the jar. Only a feed changes it.
+## 0 for an empty jar.
+var mass_g: float = 0.0
+## Whole days since adoption (born_unix), measured on the sim clock (sim_time_unix), so a device clock moved
+## back, daylight saving or a time zone change never changes it. The same count as Memorial.days_together().
+## 0 for an empty jar. The line shows day_number instead; nothing reads this one yet.
+var age_days: int = 0
+## game-designer's "Day N" (D-090): the local calendar day in the player's care, 1 on the adoption day
+## (LocalDay with the session's UTC offset, in step with the journal's dates), at least 1. 0 for an empty jar.
+## Session pins it to 1 during the onboarding demo.
+var day_number: int = 0
+
+## D-091: how far the starter's temperature may be from the place's and still read steady, in °C.
+const TREND_THRESHOLD_C: float = 2.0
+const TRENDS: Array[StringName] = [&"warming", &"cooling", &"steady"]
 
 
-static func make(s: StarterState, d: DerivedState, env: EnvironmentState) -> StarterSnapshot:
+## `utc_offset_s` is the device's local offset (Session.local_utc_offset_s()); only day_number reads it.
+static func make(s: StarterState, d: DerivedState, env: EnvironmentState, utc_offset_s: int = 0) -> StarterSnapshot:
 	var snap := StarterSnapshot.new()
 	snap.name = s.name
 	snap.location = env.location
+	snap.temperature_c = env.temperature_c
 	if s.empty:
 		snap.empty_jar = true
 		snap.state = &""
 		snap.can_feed = false
 		snap.maturity_stage = &""
 		return snap
+	snap.mass_g = s.mass_g
+	snap.temperature_trend = trend_of(s.temp_c, env.temperature_c)
+	snap.age_days = age_days_of(s)
+	snap.day_number = day_number_of(s, utc_offset_s)
 	snap.state = d.state
 	snap.rise_phase = d.rise_phase
 	snap.dormant_cause = d.dormant_cause
@@ -40,3 +70,28 @@ static func make(s: StarterState, d: DerivedState, env: EnvironmentState) -> Sta
 	snap.maturity_stage = SimConstants.maturity_stage(s.maturity)
 	snap.location = env.location
 	return snap
+
+
+## Whole days from born_unix to sim_time_unix, never negative: born_unix is the adoption second while
+## sim_time_unix sits on the 60 s grid, so the first minute would otherwise floor to -1.
+static func age_days_of(s: StarterState) -> int:
+	@warning_ignore("integer_division")
+	return maxi(s.sim_time_unix - s.born_unix, 0) / 86400
+
+
+## The local calendar day of sim_time_unix, counted from born_unix's local day as day 1. Never below 1.
+static func day_number_of(s: StarterState, utc_offset_s: int) -> int:
+	return maxi(LocalDay.day_index(s.sim_time_unix, utc_offset_s) - LocalDay.day_index(s.born_unix, utc_offset_s)
+		+ 1, 1)
+
+
+## D-091, spec §21.2 (temp_trend in sim.py, V24): &"warming" when the starter is more than TREND_THRESHOLD_C
+## colder than its place, &"cooling" when it is more than that warmer, else &"steady". The place's temperature
+## is clamped to T_ENV_MIN..T_ENV_MAX first, as Sim.step does, so the trend settles where the starter does.
+static func trend_of(starter_temp_c: float, place_temp_c: float) -> StringName:
+	var gap: float = clampf(place_temp_c, SimConstants.T_ENV_MIN, SimConstants.T_ENV_MAX) - starter_temp_c
+	if gap > TREND_THRESHOLD_C:
+		return &"warming"
+	if gap < -TREND_THRESHOLD_C:
+		return &"cooling"
+	return &"steady"
