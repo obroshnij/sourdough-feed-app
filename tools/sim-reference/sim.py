@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.1.
+"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.2.
 
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V21 (spec §18)
+    python3 -I sim.py vectors       # test vectors V1 to V25 (spec §18)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -353,6 +353,54 @@ def smell_check(s, env):
     return '', ''
 
 
+# ------------------------------------------------------------------ Phase 6 readouts and hand-feed bounds (spec §21)
+TEMP_TREND_C = 2.0     # spec §21.2: "warming up" / "cooling down" while the starter is more than this from the place
+HOOCH_MASS_FRAC = 0.3  # spec §21.3: hooch 1 = a third of the column (1 cm of 3 cm at 150 g), hooch a bit lighter than paste
+HAND = dict(kept_min=5.0, kept_max=100.0, flour_min=10.0, flour_per_kept_min=0.5,
+            hyd_min=50.0, hyd_max=150.0, total_max=200.0, note_ratio_min=1.0, note_ratio_max=10.0)
+
+
+def temp_trend(s, env):
+    """Spec §21.2. +1 warming up, -1 cooling down, 0 settled. Pure; reads temp_c and the place's temperature."""
+    t_env = clamp(env.temp_c, P['t_env_min'], P['t_env_max'])
+    if t_env - s.temp_c > TEMP_TREND_C:
+        return 1
+    if s.temp_c - t_env > TEMP_TREND_C:
+        return -1
+    return 0
+
+
+def hooch_g(s):
+    """Spec §21.3. Grams of hooch in the jar. It is part of mass_g; pouring it off lowers the scale by this much."""
+    return HOOCH_MASS_FRAC * s.hooch * s.mass_g
+
+
+def cap_hand_feed(jar_g, kept, flour, water):
+    """Spec §21.4. Caps measured grams to the hard bounds, in the hand feed's order (keep, flour, water).
+    jar_g: grams in the jar when the keep is measured (mass_g, minus hooch_g after a pour-off).
+    Returns (kept, flour, water). Every result is a valid FeedAction: the sim only ever sees grams inside the bounds."""
+    h = HAND
+    k = clamp(kept, min(h['kept_min'], jar_g), min(h['kept_max'], jar_g))   # under 5 g in the jar: keep it all
+    f_lo = max(h['flour_min'], h['flour_per_kept_min'] * k)
+    f_hi = (h['total_max'] - k) / 2.0   # leaves room for 100% water, so too much flour never forces a stiff starter
+    f = clamp(flour, f_lo, f_hi)
+    w_lo = f * h['hyd_min'] / 100.0
+    w_hi = min(f * h['hyd_max'] / 100.0, h['total_max'] - k - f)
+    w = clamp(water, w_lo, w_hi)
+    return k, f, w
+
+
+def hand_feed_notes(kept, flour, water):
+    """Spec §21.4 soft range: gentle notes, never caps. Returns a list of note ids."""
+    r = flour / kept
+    notes = []
+    if r < HAND['note_ratio_min']:
+        notes.append('thin_feed')      # under 1:1: peaks sooner and lower, hungry sooner
+    if r > HAND['note_ratio_max']:
+        notes.append('big_feed')       # over 1:10: a long wait to peak
+    return notes
+
+
 # ------------------------------------------------------------------ fixtures and scenario helpers (spec §18)
 COUNTER = location('counter')
 
@@ -495,7 +543,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V20 and asserts them against spec §18. Returns the number of failed checks."""
+    """Prints V1 to V25 and asserts them against spec §18. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -686,6 +734,7 @@ def vectors():
     c.true('V20 peaks close', abs(ra['peak'][0] - rb['peak'][0]) <= 0.05 and abs(ra['peak'][1] - rb['peak'][1]) <= 0.01)
     c.true('V20 acid identical', pa.acid == sa.acid)
     _v21(c, base)
+    _phase6(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -742,6 +791,109 @@ def _v21(c, base):
                all(r[1] == '' for r in rows), str([r[:3] for r in rows if r[1]][:3]))
     print("V21 smell check: 1:1:1 at 22 C none; window_sill mid-rise faint (mild); fridge faint (cold); "
           f"neglect musty from {first_musty:.1f} h; rye 60% at peak not faint")
+
+
+def _hand_corners():
+    """Spec §21.4 hard-bound corners: keep 5, 50, 100 g x least and most flour x 50% and 150% water (total capped)."""
+    out = []
+    for k in (HAND['kept_min'], 50.0, HAND['kept_max']):
+        f_lo = max(HAND['flour_min'], HAND['flour_per_kept_min'] * k)
+        f_hi = (HAND['total_max'] - k) / 2.0
+        for f in (f_lo, f_hi):
+            for hyd in (HAND['hyd_min'], HAND['hyd_max']):
+                out.append((k, f, min(f * hyd / 100.0, HAND['total_max'] - k - f)))
+    return out
+
+
+def _phase6(c, base):
+    """Spec §21: hand-feed bounds (V22), measured grams (V23), temperature trend (V24), hooch grams and weight (V25)."""
+    fr = location('fridge')
+    starts = {
+        'mature': base,
+        'young': copy_state(base, maturity=0.2),
+        'hungry 36 h': advance(feed_ratio(base), 36.0, COUNTER),
+        'unhealthy 120 h': advance(feed_ratio(base), 120.0, COUNTER),
+        'fridge 14 d': advance(advance(feed_ratio(base), 1.0, COUNTER), 14 * 24.0, fr),
+        'rye 60%': converted(base, 'rye', 60.0),
+    }
+    tallest_mm = 0.0
+    latest = {}
+    for name, st in starts.items():
+        for (k, f, w) in _hand_corners():
+            for fid in ('white_bread', 'rye'):
+                for u in (0.0, 1.0):
+                    n = feed(st, k, {fid: f}, w, u)
+                    tag = f'V22 {name} keep {k:g} flour {f:g} {fid} water {w:g} u={u:g}'
+                    c.within(tag + ' culture hydration', n.culture_hydration, 50.0, 150.0)
+                    c.true(tag + ' food after feed >= 0.4', n.food >= 0.4, f"{n.food:.3f}")
+                    rec = trace(n, 24.0, COUNTER, checkpoints=(1,))
+                    c.true(tag + ' not hungry 1 h after', rec['rows'][1][0] != 'hungry', rec['rows'][1][0])
+                    c.true(tag + ' in range for 24 h', _in_range(rec['end']))
+                    tallest_mm = max(tallest_mm, rec['peak'][1] * (k + f + w) * 0.2)
+                    if name in ('mature', 'young') and rec['peak'][0] >= 23.9:
+                        latest[tag] = rec['peak'][0]
+    c.true('V22 from mature and young, every hard-bound feed peaks within 24 h', not latest, str(list(latest)[:3]))
+    c.within('V22 tallest peak in classic_jar (mm, 0.2 mm per g)', tallest_mm, 0.0, 110.0)
+    caps = (((150, 150, 10, 100), (100, 50, 50)), ((150, 2, 200, 0), (5, 97.5, 48.75)), ((40, 50, 50, 50), (40, 50, 50)),
+            ((150, 50, 50, 50), (50, 50, 50)), ((150, 37, 63, 58), (37, 63, 58)), ((150, 100, 20, 200), (100, 50, 50)),
+            ((3, 50, 50, 50), (3, 50, 50)), ((120, 60, 300, 300), (60, 70, 70)))
+    for args, want in caps:
+        got = cap_hand_feed(*args)
+        c.true(f'V22 cap_hand_feed{args} = {want}', all(abs(a - b) < 1e-9 for a, b in zip(got, want)), str(got))
+    c.true('V22 notes', hand_feed_notes(100, 50, 50) == ['thin_feed'] and hand_feed_notes(5, 97.5, 97.5) == ['big_feed']
+           and hand_feed_notes(50, 50, 50) == [] and hand_feed_notes(10, 100, 100) == [])
+    print(f"V22 hand-feed bounds: {len(starts)} start states x {len(_hand_corners())} corners x 2 flours x 2 draws; "
+          f"tallest peak {tallest_mm:.1f} mm")
+    odd = [trace(feed(at_temp(base, 22.0), 37.0, {'white_bread': 63.0}, 58.0, u), 30.0, COUNTER) for u in U3]
+    mix = [trace(feed(at_temp(base, 22.0), 20.0, {'white_bread': 40.0, 'rye': 20.0}, 60.0, u), 30.0, COUNTER) for u in U3]
+    print(f"V23 37 + 63 + 58 g: at_peak {rng(_aps(odd))} h, peak {rng(_peaks(odd))} h at {rng(_heights(odd))}x; "
+          f"20 + 40 white + 20 rye + 60 g: at_peak {rng(_aps(mix))} h, peak {rng(_peaks(mix))} h at {rng(_heights(mix))}x")
+    _check_peak(c, 'V23 37/63/58', odd, (7.55, 7.9), (7.65, 8.05), (2.34, 2.37))
+    _check_peak(c, 'V23 two-flour', mix, (8.55, 9.05), (8.65, 9.15), (2.21, 2.24))
+    for i in range(3):
+        c.true('V23 37/63/58 lands between V2 22 C and V18', _peaks(odd)[i] > 6.3 and _peaks(odd)[i] < 8.5)
+    small = trace(feed(base, 5.0, {'white_bread': 25.0}, 25.0, 0.5), 30.0, COUNTER)
+    big = trace(feed(base, 40.0, {'white_bread': 200.0}, 200.0, 0.5), 30.0, COUNTER)
+    diff = max(abs(getattr(small['end'], k) - getattr(big['end'], k)) for k in RANGES)
+    print(f"V23 batch size: 5/25/25 vs 40/200/200 max abs diff {diff}, peak {small['peak'][0]:.2f} h both")
+    c.true('V23 only the ratio matters: 5/25/25 equals 40/200/200 exactly', diff == 0.0 and small['peak'] == big['peak'])
+    for name, t0, env, sign, settle in (('fridge to counter', 4.0, COUNTER, 1, 3.30), ('counter to fridge', 22.0, fr, -1, 3.30),
+                                         ('counter to warm_spot', 22.0, location('warm_spot'), 1, 1.05),
+                                         ('counter to window_sill', 22.0, location('window_sill'), -1, 1.05),
+                                         ('counter to proofing_box 30 C', 22.0, env_at(30.0, 60.0), 1, 2.08)):
+        s = copy_state(base, temp_c=t0)
+        at_move = temp_trend(s, env)
+        t, settled = 0.0, None
+        while t < 8.0:
+            tr = temp_trend(s, env)
+            if settled is None and tr == 0:
+                settled = t
+            if settled is not None and tr != 0:
+                settled = -1.0
+                break
+            s = step(s, env)
+            t += 1 / 60
+        print(f"V24 {name}: trend {at_move:+d} at the move, settles at {settled:.2f} h")
+        c.true(f'V24 {name} trend at the move', at_move == sign)
+        c.within(f'V24 {name} settles', settled, settle - 0.05, settle + 0.05)
+    far = advance(copy_state(base, temp_c=4.0), 200.0, COUNTER)
+    c.true('V24 settled after 200 h (temp_c never quite reaches 22)', temp_trend(far, COUNTER) == 0 and far.temp_c != 22.0)
+    hg = []
+    for u in U3:
+        s = advance(feed_ratio(base, feed_u=u), 36.0, COUNTER)
+        hg.append(hooch_g(s))
+        c.true(f'V25 u={u:g} mass_g unchanged between feeds', s.mass_g == 150.0)
+    c.within('V25 hooch_g at 36 h unfed', hg, 20.4, 21.0)
+    s = advance(feed_ratio(base), 36.0, COUNTER)
+    flour_c = s.mass_g * 100.0 / (100.0 + s.culture_hydration)
+    phys = copy_state(s, mass_g=s.mass_g - hooch_g(s),
+                      culture_hydration=(s.mass_g - flour_c - hooch_g(s)) / flour_c * 100.0)
+    ra, rb = trace(feed_ratio(s), 24.0, COUNTER), trace(feed_ratio(phys), 24.0, COUNTER)
+    print(f"V25 hooch_g at 36 h {rng(hg)} g; pour-off as the sim does it: peak {ra['peak'][0]:.2f} h {ra['peak'][1]:.3f}x; "
+          f"with the hooch water removed (paste {phys.culture_hydration:.1f}%): {rb['peak'][0]:.2f} h {rb['peak'][1]:.3f}x")
+    c.true('V25 removing the hooch water changes the next peak by <= 0.05 h and <= 0.01x',
+           abs(ra['peak'][0] - rb['peak'][0]) <= 0.05 and abs(ra['peak'][1] - rb['peak'][1]) <= 0.01)
+    c.true('V25 hooch_g at 120 h unfed is 0.3 x mass', abs(hooch_g(advance(feed_ratio(base), 120.0, COUNTER)) - 45.0) < 1e-9)
 
 
 def calibration():
