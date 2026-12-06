@@ -114,7 +114,12 @@ func _ready() -> void:
 	var clock := DebugClock.new(1.0)
 	var cur_min: int = LocalDay.minute_of_day(clock.now_unix(), clock.local_utc_offset_s())
 	clock.advance(float(posmod(13 * 60 - cur_min, 24 * 60) * 60))  # 13:00 local: the day palette
-	session.setup(clock, SaveStore.new(SAVE_DIR), SettingsStore.new(""))
+	# An empty path: load_settings() finds no file and keeps these. The two 6B coach marks (ux §23.7) are seen,
+	# so the invite never covers the main view and the held view has no coach. Their fit is T3's test.
+	var settings := SettingsStore.new("")
+	settings.hold_invite_seen = true
+	settings.hold_coach_seen = true
+	session.setup(clock, SaveStore.new(SAVE_DIR), settings)
 	ProjectSettings.set_setting("display/window/size/viewport_width", pt.x)
 	ProjectSettings.set_setting("display/window/size/viewport_height", pt.y)
 	var main: Node = (load(MAIN_SCENE) as PackedScene).instantiate()
@@ -252,7 +257,7 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 	elif view == "held":
 		detail = _measure_held(tag, ui, world, Vector2(w, h), safe, jar)
 	elif view == "lid_off":
-		detail = _measure_lid_off(tag, ui, world, Vector2(w, h), safe)
+		detail = _measure_lid_off(tag, ui, world, Vector2(w, h), safe, text)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -787,17 +792,22 @@ func _measure_held(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, s
 	if state != &"held":
 		_fail(tag, "the jar never got to held (state %s; WorldView.hold missing?)" % ("none" if state == &"" else state))
 		return "hold=%s" % state
+	# ux §23.4: the hold bar sits on the action bar's own 72 pt plate, which stays. Only the five actions
+	# (Hud.action_slots) fade out.
+	var r: Rect2 = ui.hud.action_bar.get_global_rect()
+	_expect(tag, "plate bottom", r.end.y, screen.y - (safe.y + 8.0))
+	_expect(tag, "plate height", r.size.y, Hud.BAR_HEIGHT)
+	_expect(tag, "plate gutter left", r.position.x, 16.0)
+	_expect(tag, "plate gutter right", screen.x - r.end.x, 16.0)
 	var bar: Control = ui.hud.get(&"hold_bar") as Control
 	if bar == null or not _seen(bar):
 		_fail(tag, "the hold bar isn't shown (Hud.hold_bar %s)" % ("missing" if bar == null else "hidden"))
 		return "hold_bar=missing"
-	var r: Rect2 = bar.get_global_rect()
-	_expect(tag, "hold bar bottom", r.end.y, screen.y - (safe.y + 8.0))
-	_expect(tag, "hold bar height", r.size.y, Hud.BAR_HEIGHT)
-	_expect(tag, "hold bar gutter left", r.position.x, 16.0)
-	_expect(tag, "hold bar gutter right", screen.x - r.end.x, 16.0)
-	if _seen(ui.hud.action_bar):
-		_fail(tag, "the action bar still shows with the hold bar")
+	var slots: CanvasItem = ui.hud.get(&"action_slots") as CanvasItem
+	if slots == null:
+		_fail(tag, "Hud.action_slots is missing")
+	elif _seen(slots):
+		_fail(tag, "the five actions still show under the hold bar")
 	var tucked: Variant = ui.hud.call(&"is_tucked") if ui.hud.has_method(&"is_tucked") else null
 	if typeof(tucked) == TYPE_BOOL and not bool(tucked):
 		_fail(tag, "the top plate isn't tucked while held (ux §23.1)")
@@ -809,19 +819,24 @@ func _measure_held(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, s
 			continue
 		var br: Rect2 = b.get_global_rect()
 		if not r.grow(EPS).encloses(br):
-			_fail(tag, "hold bar button %s %s sticks out of the bar %s" % [id, _rect(br), _rect(r)])
+			_fail(tag, "hold bar button %s %s sticks out of the plate %s" % [id, _rect(br), _rect(r)])
+		if br.size.x < MIN_TARGET - EPS or br.size.y < MIN_TARGET - EPS:
+			_fail(tag, "hold bar button %s is %.1fx%.1f pt, under 44" % [id, br.size.x, br.size.y])
 		buttons.append("%s=%.0fx%.0f" % [id, br.size.x, br.size.y])
 	var region: Rect2 = ui.jar_region()
 	if ui.has_method(&"hold_region"):
 		region = ui.call(&"hold_region")
+	else:
+		_fail(tag, "UiRoot.hold_region() is missing")
 	_expect(tag, "hold region top", region.position.y, safe.x + 8.0)
 	_expect(tag, "hold region bottom", region.end.y, r.position.y)
 	_check_jar_inside(tag, region, jar)
-	return "hold_bar=[%.1f..%.1f] region=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] %s" % [r.position.y, r.end.y,
+	return "plate=[%.1f..%.1f] region=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] %s" % [r.position.y, r.end.y,
 		region.position.y, region.end.y, region.size.y, jar.x, jar.y, " ".join(buttons)]
 
 
-func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, safe: Vector2) -> String:
+func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, safe: Vector2,
+		text: float) -> String:
 	var state: StringName = _state_6b("lid_off")
 	if state != &"off":
 		_fail(tag, "the lid never got to off (state %s; WorldView.lid missing?)" % ("none" if state == &"" else state))
@@ -834,15 +849,18 @@ func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2
 		_fail(tag, "the Put lid on pill isn't shown (Hud.lid_pill %s)" % ("missing" if pill == null else "hidden"))
 		return "pill=missing"
 	var r: Rect2 = pill.get_global_rect()
-	_expect(tag, "pill height", r.size.y, PILL_H)
+	# 44 pt at 100% text. At 125% and 150% it grows to fit its label (T3), never below 44.
+	if text < 1.1:
+		_expect(tag, "pill height", r.size.y, PILL_H)
+	elif r.size.y < PILL_H - EPS:
+		_fail(tag, "the pill is %.1f pt tall at %d%% text, under 44" % [r.size.y, roundi(text * 100.0)])
 	if r.size.x < MIN_TARGET - EPS:
 		_fail(tag, "the pill is %.1f pt wide, under 44" % r.size.x)
 	if absf(bar.position.y - r.end.y - PILL_GAP) > 1.0 + EPS:
 		_fail(tag, "the pill ends %.1f pt above the bar, expected %.0f" % [bar.position.y - r.end.y, PILL_GAP])
-	if r.get_center().x < screen.x * 0.5:
-		_fail(tag, "the pill %s isn't at the right" % _rect(r))
-	if r.end.x > screen.x - 16.0 + EPS:
-		_fail(tag, "the pill %s reaches into the 16 pt gutter" % _rect(r))
+	_expect(tag, "pill gutter right", screen.x - r.end.x, 16.0)
+	if r.position.x < 16.0 - EPS:
+		_fail(tag, "the pill %s reaches into the left gutter" % _rect(r))
 	var rest: Rect2 = Rect2()
 	if world.has_method(&"lid_rest_hit_rect"):
 		rest = world.call(&"lid_rest_hit_rect")
