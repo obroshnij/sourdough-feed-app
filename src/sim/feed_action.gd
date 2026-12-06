@@ -5,6 +5,8 @@ extends GameAction
 const TARGET_TOTAL_G: float = 150.0
 ## game-mechanics §2.3 gives 154 g for 1:5:5 (flour and water rounded to 5 g); data-models §4 says
 ## within 1 g of 150. This tolerance admits the designer's presets. Open decision for the director.
+## Since D-090 only the upper cap applies (jar capacity, mechanics §2.3): a starter lighter than the amount to
+## keep keeps all of it, and the feed goes ahead with a smaller total.
 const MASS_TOLERANCE_G: float = 5.0
 const HYDRATION_MIN: float = 40.0
 const HYDRATION_MAX: float = 200.0
@@ -139,7 +141,7 @@ func validate(state: StarterState, _env: EnvironmentState, _catalog: SimCatalog)
 	var h: float = hydration_pct()
 	if h < HYDRATION_MIN or h > HYDRATION_MAX:
 		return REASON_WATER
-	if absf(mass_after_g() - TARGET_TOTAL_G) > MASS_TOLERANCE_G:
+	if mass_after_g() > TARGET_TOTAL_G + MASS_TOLERANCE_G:
 		return REASON_MASS
 	if not HOOCH_CHOICES.has(hooch_choice):
 		return REASON_HOOCH_CHOICE

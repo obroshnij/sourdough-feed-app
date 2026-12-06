@@ -1,8 +1,13 @@
 class_name FeedPlanner
 extends RefCounted
 ## The slice's feed sheet logic (game-mechanics §2.1 to §2.5, D-020). Pure: the state, environment and
-## history arrive as arguments, and nothing here mutates them. Session.plan_feed() and preview_feed() wrap it.
+## history arrive as arguments, and nothing here mutates them. Session.preview_feed() and preview_amount()
+## wrap preview().
 ##
+## Deprecated by D-087 and D-090, removed once T3's sheet stops using them: plan(), ANSWERS, ANSWER_RATIO,
+## ANSWER_WINDOW_H, RATIOS and the FEED_FIT_TOO_WARM and _TOO_COOL notes. The fixed amounts (FeedAmounts)
+## replace the schedule question. The routine hint stays (D-090) under a new key: Session adds its "not the
+## heartiest amount" condition.
 ## The schedule question ("When will you check next?") has three answers. Each picks the ratio preset whose
 ## forecast at_peak start falls inside the answer's window at the current location, the one closest to the
 ## window's center if several do. At the counter each answer maps to exactly one preset (BT-17). If none fits,

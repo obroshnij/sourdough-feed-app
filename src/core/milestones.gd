@@ -18,10 +18,17 @@ extends RefCounted
 ##                 jar (DiscardStarterAction.to_empty_jar, StartAgainAction), the onboarding demo (begin_demo,
 ##                 play_demo, demo_start), the journal merge of quick moves (OD-22), Notifier, Haptics,
 ##                 sound settings, EventContext.prev_env, feed_ref_at_peak_s, the smell check
+##   p6a_readings  D-086, D-090, D-091: StarterSnapshot.temperature_c, temperature_trend, mass_g, age_days and
+##                 day_number, set by make() and Session.get_snapshot() (the demo pins age 0 and day 1), sent
+##                 with every state_changed
+##   p6a_amounts   D-087 and D-090: FeedAmount, FeedAmounts (data/feed_amounts.json with light, medium and
+##                 hearty, builtin() fallback), Session.get_feed_amounts(), preview_amount(), amount_for()
+##                 (the nearest amount), FeedPreview.amount_id, keep-all for a light jar (FeedAction's lower
+##                 mass bound gone), the routine note never for the heartiest amount
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
-	&"p4_contracts",
+	&"p4_contracts", &"p6a_readings", &"p6a_amounts",
 ]
 
 
