@@ -564,7 +564,7 @@ Flour then water (either order is real practice, scientist #14). The jar sits on
 
 ### 15.4 Bounds (scientist #15, agreed with tech-architect)
 
-These replace `FeedAction`'s 150 ± 5 g rule: `validate()` checks these bounds instead (t1-core), so a feed inside them is never refused when the lid closes. The amount tiles all sit inside them. Today's golden traces all sit near 150 g, so the scientist adds test vectors near 50 g and 200 g. Reaching a bound is never a failure: the motion stops or Next waits, a gentle note says why (narrative writes it, never "wrong"), and "Do it for me" always works.
+These replace `FeedAction`'s 150 ± 5 g rule: `validate()` checks these bounds instead (t1-core), so a feed inside them is never refused when the lid closes. The amount tiles all sit inside them. The golden traces all sit near 150 g, so V26 (spec §18) adds hand feeds at the edges: 5 + 97 + 98 g (200 g, peaks at 14.9 to 15.9 h, about 103 mm) and 25 + 13 + 12 g (50 g, peaks at 4.4 to 4.5 h, about 20 mm), with the golden traces unchanged. Reaching a bound is never a failure: the motion stops or Next waits, a gentle note says why (narrative writes it, never "wrong"), and "Do it for me" always works.
 
 | Quantity | Bound | When it's reached | Why |
 |---|---|---|---|
