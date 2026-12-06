@@ -1033,6 +1033,12 @@ SCHEDULES = [
     ('T22', 'Neglect to mold, then a refused feed at 300 h', 'mature', 336, [_feed(0), _feed(300)]),
     ('T23', 'Domain edge: 40 C, 20% RH, cloth, 5 d', 'mature', 120, [_env(0, 40.0, 20.0, 'cloth'), _feed(0)]),
     ('T24', 'Domain edge: 0 C, 80% RH, fed, 5 d', 'mature', 120, [_env(0, 0.0, 80.0), _feed(0)]),
+    ('T25', 'Hand feed at the 200 g total (spec §21.4): keep 5 g + 97 g + 98 g (flour at its cap), '
+            'then at 24 h keep 100 g + 50 g + 50 g (keep at its max, flour at its min), 48 h', 'mature', 48,
+     [_feed(0, kept=5.0, flour_g=97.0, water_g=98.0, u=0.35), _feed(24, kept=100.0, flour_g=50.0, water_g=50.0, u=0.8)]),
+    ('T26', 'Hand feed at the 50 g total (spec §21.4): keep 25 g + 13 g + 12 g (flour near its min), '
+            'then at 24 h keep 10 g + 20 g + 20 g, 48 h', 'mature', 48,
+     [_feed(0, kept=25.0, flour_g=13.0, water_g=12.0, u=0.6), _feed(24, kept=10.0, flour_g=20.0, water_g=20.0, u=0.15)]),
 ]
 
 
@@ -1074,7 +1080,7 @@ def write_traces(outdir):
     import json
     import os
     os.makedirs(outdir, exist_ok=True)
-    manifest = {'spec': 'starter-simulation-spec.md v1', 'dt_s': P['dt_s'],
+    manifest = {'spec': 'starter-simulation-spec.md v1.2', 'dt_s': P['dt_s'],
                 'row_rule': 'every whole hour, after that minute\'s events, before that minute\'s step',
                 'start_states': {'seed': 'State() defaults, temp_c 22',
                                  'mature': 'mature(): seed fed 50 g + 50 g white_bread + 50 g water, 12 h at the counter',

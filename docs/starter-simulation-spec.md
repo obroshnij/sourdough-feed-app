@@ -4,7 +4,7 @@ Owner: `sourdough-scientist`. This is the authority for every starter number. Sc
 
 **Status:** v1.2, Phase 6. Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
 
-**v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so the golden traces (DIFF-01) are byte-identical (checked).
+**v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so golden traces T01 to T24 (DIFF-01) are byte-identical (checked). Two traces are added for qa-engineer: T25 (hand feeds at the 200 g total) and T26 (at the 50 g total), so a port is tested away from 150 g.
 - §21 (new): the info line's weight and temperature, the `temp_trend` readout, `hooch_g`, the hand-feed bounds and the cap rule, the screw lid and the open jar, a feed in real time, and the hand-feed safety rules.
 - §1, §2.1, §2.2, §6: pointers to §21.
 - §18: vectors V22 to V26 (V26: hand feeds at the 50 g and 200 g totals, for QA). §19: three knobs. §20: three simplifications.
@@ -595,7 +595,7 @@ What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws
 
 ### 21.5 The screw lid and the open jar (6B)
 - A screw lid closed short of snug is `loose_lid` (cover_dry 0.35). Bakers close a screw-top jar loosely so gas can escape, and a tight lid can pop off (SCI §12.2). The game has no "tighten" step, and the jar never shows a domed or bulging lid.
-- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5): a hand feed resumed within 10 min keeps the lid off. That is still under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
+- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5, D-094): during a hand feed in progress, the lid stays as the player left it, and the feed resumes as left within 10 min. A dropped feed puts the lid back on before the jar is shown. Ten minutes uncovered is under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
 - Smelling and inspecting with the lid off give the same results as today.
 
 ### 21.6 A feed in real time (6C)
