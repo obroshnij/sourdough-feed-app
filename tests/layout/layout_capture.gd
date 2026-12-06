@@ -61,6 +61,8 @@ const INFO_TEXT_METHOD: StringName = &"info_text"
 ## ux §22 fit ladder (asked of T3): every rung's text at the current snapshot, full first, and the index shown.
 const INFO_LADDER_METHOD: StringName = &"info_ladder"
 const INFO_RUNG_METHOD: StringName = &"info_rung"
+## ux §22.1 (a02b835, OD-59): the fifth rung, index 4, keeps the trend icon and drops the word.
+const ICON_ONLY_RUNG: int = 4
 ## D-091 (t1-core): StarterSnapshot.temperature_trend is &"warming", &"cooling" or &"steady".
 const TREND_KEYS: Dictionary[StringName, StringName] = {
 	&"warming": &"INFO_TREND_WARMING", &"cooling": &"INFO_TREND_COOLING",
@@ -481,7 +483,9 @@ func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> 
 		_fail(tag, "the info line may wrap or trim (autowrap %d, overrun %d): ux §22 says never" % [
 			label.autowrap_mode, label.text_overrun_behavior])
 	var text: String = _info_text(ui, line)
-	var weight_shown: bool = _check_info_numbers(tag, text)
+	# ux §22.1 (a02b835): rung index 4 shows the trend by its icon only (a 5-digit day while trending).
+	var icon_only: bool = ui.hud.has_method(INFO_RUNG_METHOD) and int(ui.hud.call(INFO_RUNG_METHOD)) >= ICON_ONLY_RUNG
+	var weight_shown: bool = _check_info_numbers(tag, text, icon_only)
 	var rung: String = _check_info_rung(tag, ui, line, text, weight_shown)
 	return "info=[%.1f..%.1f] %.1fx%.1fpt rung=%s \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, rung,
 		text.replace("\n", " / ")]
@@ -490,8 +494,9 @@ func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> 
 ## The line's numbers are exactly the snapshot's rounded place temperature and day_number (D-090), plus
 ## its rounded weight unless the ladder dropped it (ux §22). The temperature carries its degree sign, and
 ## the trend word shows exactly while temperature_trend isn't steady (D-091). Returns whether the weight
-## shows. Read through get(), so the driver parses on a tree without T1's p6a_readings.
-func _check_info_numbers(tag: String, text: String) -> bool:
+## shows. On the icon-only rung the word is gone and the icon node carries the trend, so the word isn't
+## required there. Read through get(), so the driver parses on a tree without T1's p6a_readings.
+func _check_info_numbers(tag: String, text: String, icon_only: bool = false) -> bool:
 	var snap: StarterSnapshot = session.get_snapshot()
 	var temp: Variant = snap.get(&"temperature_c")
 	var mass: Variant = snap.get(&"mass_g")
@@ -534,6 +539,8 @@ func _check_info_numbers(tag: String, text: String) -> bool:
 			for word: String in words:
 				shown = shown or text.contains(word)
 			var want_shown: bool = StringName(str(trend)) == t
+			if icon_only and want_shown:
+				continue
 			if shown != want_shown:
 				_fail(tag, "the info line '%s' %s the trend word %s while temperature_trend is %s (D-091)" % [
 					_short(text), "lacks" if want_shown else "shows", str(words), str(trend)])
@@ -541,7 +548,7 @@ func _check_info_numbers(tag: String, text: String) -> bool:
 
 
 ## ux §22's fit ladder: full, then without the weight, then temperature (with trend) and day, then the same
-## without the trend icon. With T3's info_ladder() and info_rung(), the shown rung is the first whose text
+## with the short trend word, then (a 5-digit day while trending) the trend icon without a word. With T3's info_ladder() and info_rung(), the shown rung is the first whose text
 ## fits the line's room, and every earlier rung doesn't fit. Without them, only the weight drop is logged.
 func _check_info_rung(tag: String, ui: UiRoot, line: Control, text: String, weight_shown: bool) -> String:
 	if not (ui.hud.has_method(INFO_LADDER_METHOD) and ui.hud.has_method(INFO_RUNG_METHOD)):
