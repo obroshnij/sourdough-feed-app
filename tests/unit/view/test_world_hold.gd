@@ -7,6 +7,8 @@ extends TestCase
 ##   the second sends no tap. During orbit inertia the first press stops the camera and the second lifts,
 ##   each judged by the rect at its own press. (A hand feed ignoring it waits for 6C.)
 ## - HOLD-06: APPLICATION_PAUSED snaps the jar down and the lid on with no sound; FOCUS_OUT changes nothing.
+## - D-104: a lift and a put-back each send one Bus.feedback (jar_lift, jar_set_down), also under reduce
+##   motion; a refused lift, a turnaround and a pause send no extra one.
 ## - HOLD-07: zoom to a point. P stays under 0.5 px over a pinch, the camera never comes closer than
 ##   CLOSE_M (also when the pinch misses the jar), and the target stays in the jar's box.
 ## - LID-01's World refusals: a lid tap assists after the double tap window and sends starter_tapped(glass);
@@ -25,6 +27,7 @@ var vp: SubViewport = null
 var started: Array[String] = []
 var taps: Array[StringName] = []
 var holds: Array[StringName] = []
+var feedback: Array[StringName] = []
 var _ms: int = 100000
 
 
@@ -33,12 +36,14 @@ func before_each() -> void:
 	var bus: Node = _bus()
 	bus.connect(&"starter_tapped", _on_starter_tapped)
 	bus.connect(&"jar_hold_changed", _on_jar_hold_changed)
+	bus.connect(&"feedback", _on_feedback)
 
 
 func after_each() -> void:
 	var bus: Node = _bus()
 	bus.disconnect(&"starter_tapped", _on_starter_tapped)
 	bus.disconnect(&"jar_hold_changed", _on_jar_hold_changed)
+	bus.disconnect(&"feedback", _on_feedback)
 	if vp != null:
 		vp.free()
 		vp = null
@@ -55,6 +60,14 @@ func _on_starter_tapped(where: StringName) -> void:
 
 func _on_jar_hold_changed(state: StringName) -> void:
 	holds.append(state)
+
+
+func _on_feedback(moment: StringName) -> void:
+	feedback.append(moment)
+
+
+func _count_feedback(moment: StringName) -> int:
+	return feedback.count(moment)
 
 
 func _on_voice(file: String) -> void:
@@ -80,6 +93,7 @@ func _new_world(p: VisualParams = null) -> void:
 	started.clear()
 	taps.clear()
 	holds.clear()
+	feedback.clear()
 	world.audio.voice_started.connect(_on_voice)
 
 
@@ -248,6 +262,55 @@ func test_hold_03_a_press_during_orbit_inertia_stops_the_camera_and_the_second_l
 	_ms += 60
 	world.rig.gestures.release(0, (c + Vector2(3.0, 0.0)) * world.rig.pt_per_unit(), _ms)
 	check_eq(world.hold.state, JarHold.LIFTING, "and it lifts")
+
+
+# ------------------------------------------------------------------ D-104: the lift and landing haptics
+
+func test_d104_a_lift_and_a_put_back_each_send_one_haptic_and_a_pause_none() -> void:
+	_new_world()
+	world._on_hold_allowed(false)
+	world._on_hold_requested(true)
+	_frames(0.1)
+	check(world.hold.is_on_counter(), "a refused lift stays on the counter")
+	check_eq(feedback.size(), 0, "and sends no haptic (%s)" % [feedback])
+	world._on_hold_allowed(true)
+	_lift()
+	check_eq(_count_feedback(WorldView.FEEDBACK_LIFT), 1, "one jar_lift for the lift (%s)" % [feedback])
+	check_eq(_count_feedback(WorldView.FEEDBACK_SET_DOWN), 0, "no jar_set_down yet")
+	world._on_hold_requested(false)
+	check_eq(_count_feedback(WorldView.FEEDBACK_SET_DOWN), 0, "none as the set-down starts")
+	_frames(JarHold.SET_DOWN_S + 0.1)
+	check(world.hold.is_on_counter(), "back on the counter")
+	check_eq(_count_feedback(WorldView.FEEDBACK_SET_DOWN), 1, "one jar_set_down as it lands (%s)" % [feedback])
+	check_eq(_count_feedback(WorldView.FEEDBACK_LIFT), 1, "still one jar_lift")
+	# A lift turned around mid-way lands without a second lift haptic.
+	feedback.clear()
+	world._on_hold_requested(true)
+	_frames(JarHold.LIFT_S * 0.5)
+	world._on_hold_requested(false)
+	_frames(JarHold.SET_DOWN_S + 0.1)
+	check_eq(feedback, [WorldView.FEEDBACK_LIFT, WorldView.FEEDBACK_SET_DOWN] as Array[StringName],
+			"turned around mid-lift: one each")
+	# The pause snaps down with no haptic.
+	_lift()
+	feedback.clear()
+	world.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	_frames(0.1)
+	check(world.hold.is_on_counter(), "PAUSED: on the counter")
+	check_eq(feedback.size(), 0, "a pause sends no haptic (%s)" % [feedback])
+
+
+func test_d104_reduce_motion_still_sends_one_of_each() -> void:
+	_new_world()
+	world.set_reduce_motion(true)
+	world._on_hold_requested(true)
+	_frame()
+	check(world.is_held(), "held at once")
+	world._on_hold_requested(false)
+	_frame()
+	check(world.hold.is_on_counter(), "back at once")
+	check_eq(feedback, [WorldView.FEEDBACK_LIFT, WorldView.FEEDBACK_SET_DOWN] as Array[StringName],
+			"one jar_lift and one jar_set_down (%s)" % [feedback])
 
 
 # ------------------------------------------------------------------ HOLD-06
