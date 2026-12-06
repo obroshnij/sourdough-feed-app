@@ -376,18 +376,19 @@ func test_ac12_7_tap_budgets() -> void:
 	ui.card.dismiss(true)
 	var feeds: int = _feeds()
 	taps = 0
+	var ids: Array[StringName] = session.get_feed_amounts().ids()
 	await _tap_bar(&"feed")
-	await _tap(ui.feed_sheet.rows[&"tomorrow"])
+	await _tap(ui.feed_sheet.amount_tiles[ids.back()])
 	await _tap(ui.feed_sheet.done_button)
-	check(_feeds() == feeds + 1 and taps == 3, "a different ratio: 3 taps (budget 4)")
+	check(_feeds() == feeds + 1 and taps == 3, "a different amount: 3 taps (budget 4)")
 	await _until_idle()
 	ui.card.dismiss(true)
 	taps = 0
 	await _tap_bar(&"feed")
-	await _tap(ui.feed_sheet.rows[&"later"])
+	await _tap(ui.feed_sheet.amount_tiles[ids.front()])
 	await _tap(ui.feed_sheet.flour_chips[&"whole_wheat"])
 	await _tap(ui.feed_sheet.done_button)
-	check(_feeds() == feeds + 2 and taps == 4, "a different ratio and flour: 4 taps (budget 4)")
+	check(_feeds() == feeds + 2 and taps == 4, "a different amount and flour: 4 taps (budget 4)")
 	await _until_idle()
 	ui.card.dismiss(true)
 	taps = 0

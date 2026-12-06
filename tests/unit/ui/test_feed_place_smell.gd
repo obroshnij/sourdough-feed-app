@@ -13,8 +13,10 @@ func test_feed_like_last_time_is_two_taps() -> void:
 	await tap_action(&"feed")
 	var sheet: FeedSheet = ui.feed_sheet
 	check(sheet.is_open(), "tap 1 opens the feed sheet")
-	check_eq(sheet.answer, &"soon", "last time's ratio (1:1:1) is preselected")
-	check(sheet.rows[&"soon"].button_pressed, "its row shows selected")
+	var last_amount: StringName = session.amount_for(session.last_feed_action())
+	check(last_amount != &"", "last time's feed (1:1:1) is one of the amounts")
+	check_eq(sheet.amount, last_amount, "last time's amount is preselected")
+	check(sheet.amount_tiles[last_amount].button_pressed, "its tile shows selected")
 	check(sheet.flour_chips[&"white_bread"].button_pressed, "last time's flour is preselected")
 	check(sheet.same_as_last, "'Same as last time' shows")
 	check(sheet.preview != null and sheet.preview.discard_g >= 0, "the discard comes from the preview")
@@ -39,19 +41,27 @@ func test_mix_spam_feeds_once() -> void:
 	check_eq(session.get_history().real_feeds, feeds + 1, "20 taps on Mix give exactly 1 feed (AC-05.9)")
 
 
-func test_answer_and_flour_change_the_preview() -> void:
+func test_amount_and_flour_change_the_preview() -> void:
 	await boot("at_peak")
 	await tap_action(&"feed")
 	var sheet: FeedSheet = ui.feed_sheet
-	sheet.rows[&"tomorrow"].button_pressed = true
+	var ids: Array[StringName] = session.get_feed_amounts().ids()
+	check_eq(sheet.amount_tiles.keys(), ids, "one tile per amount, in the designer's order (D-087)")
+	var most: StringName = ids.back()
+	sheet.amount_tiles[most].button_pressed = true
 	await tree.process_frame
-	check_eq(sheet.answer, &"tomorrow", "picking an answer selects it")
+	check_eq(sheet.amount, most, "picking an amount selects it")
 	check(not sheet.same_as_last, "'Same as last time' hides once anything changes")
-	check_eq(sheet.preview.answer, &"tomorrow", "the preview is planned for that answer")
+	check_eq(sheet.preview.amount_id, most, "the preview is for that amount")
+	var grams: FeedAmount = session.get_feed_amounts().find(most)
+	check_eq(sheet.preview.kept_g, roundi(grams.kept_g), "the amount's starter kept, in grams")
+	check_eq(sheet.preview.flour_g, roundi(grams.flour_g), "its flour")
+	check_eq(sheet.preview.water_g, roundi(grams.water_g), "its water")
 	sheet.flour_chips[&"whole_wheat"].button_pressed = true
 	await tree.process_frame
 	check_eq(sheet.preview.action.main_flour(), &"whole_wheat", "the flour chip changes the planned feed")
-	check(sheet.rows[&"tomorrow"].text_fits(), "the row's title and sub-line fit")
+	check_eq(sheet.preview.amount_id, most, "and keeps the amount")
+	check(sheet.amount_tiles[most].text_fits(), "the tile's title and sub-line fit")
 	var forecast: Label = sheet.forecast_label
 	check(not RegEx.create_from_string(DIGITS).search(forecast.text), "the forecast line has no digits: " + forecast.text)
 

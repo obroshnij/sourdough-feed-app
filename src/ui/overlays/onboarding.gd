@@ -23,6 +23,8 @@ const LOOK_MIN_S: float = 2.0
 const SMELL_AFTER_S: float = 1.5
 const HUD_FADE_S: float = 0.3
 const COACH_GAP: float = 12.0
+## B7's second read coach, ringing the amount tiles (D-087, narrative's key).
+const B7_AMOUNT_KEY: StringName = &"ONBOARD_FEED_AMOUNT"
 ## Read coach in the feed sheet's band: they never block Mix, so they time out like read coaches.
 const NONE: Array[StringName] = [&"none"]
 
@@ -402,13 +404,13 @@ func _b7(coaches: bool) -> void:
 		ui.open_sheet(&"feed")
 
 
-## B7 in the sheet: two read coaches in the jar band, ringing the discard line, then the schedule tiles.
-## They never block Mix (no catcher).
+## B7 in the sheet: two read coaches in the jar band, the discard read ringing the amount line, then the
+## amount read ringing the tiles (D-087, ux 6A). They never block Mix (no catcher).
 func _feed_reads() -> void:
 	_slot = &"band"
-	_read(&"ONBOARD_FEED_DISCARD", ui.feed_sheet.discard_label, func() -> void:
+	_read(&"ONBOARD_FEED_DISCARD", ui.feed_sheet.amount_label, func() -> void:
 		if beat == &"b7" and ui.feed_sheet.is_open():
-			_read(&"ONBOARD_FEED_SCHEDULE", ui.feed_sheet.rows[&"soon"].get_parent() as Control, _hide_coach),
+			_read(B7_AMOUNT_KEY, ui.feed_sheet.amount_row(), _hide_coach),
 		false)
 
 

@@ -32,7 +32,7 @@ func test_touch_down_prewarms_and_the_open_reuses_it() -> void:
 	check(sheet.is_open(), "the tap opens the feed sheet")
 	check(sheet.preview == warm, "the open uses the warm preview")
 	check(sheet._warm == null, "once")
-	var fresh: FeedPreview = session.preview_feed(session.last_feed_action().copy(), sheet.answer)
+	var fresh: FeedPreview = session.preview_feed(session.last_feed_action().copy())
 	for field: String in ["kept_g", "flour_g", "water_g", "discard_g", "window_key", "timing", "fit_key"]:
 		check_eq(sheet.preview.get(field), fresh.get(field), "the same %s as an open without it" % field)
 	sheet.close()

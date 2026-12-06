@@ -143,7 +143,7 @@ func test_24_2_se_scrolls_with_hooch_and_pins_mix() -> void:
 	var screen := Rect2(Vector2.ZERO, H.device_size("iphone_se_375x667"))
 	check(screen.encloses(sheet.done_button.get_global_rect()), "Mix is on screen")
 	var scroll_end: float = sheet.scroll.get_global_rect().end.y
-	check(sheet.discard_label.get_global_rect().position.y >= scroll_end - 0.5, "the result block is below the scroll area, pinned")
+	check(sheet.amount_label.get_global_rect().position.y >= scroll_end - 0.5, "the result block is below the scroll area, pinned")
 
 
 ## 24.7: every hint the slot can show is one line at 360 pt and 100% text, the forecast hint with every window.
