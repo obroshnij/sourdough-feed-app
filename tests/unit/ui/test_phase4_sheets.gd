@@ -49,25 +49,28 @@ func test_compact_feed_sheet_everything_unlocked() -> void:
 	check((sheet.content.get_node(^"Water") as Control).visible, "the Water row once hydration is unlocked")
 	check(sheet.sheet_height() <= sheet.max_height() + 0.5, "under the jar band's cap")
 	check(not sheet.is_scrolling(), "everything fits above the fold on 390 x 844 at 100% (ux §8.1)")
-	check(sheet.discard_label.get_parent() == sheet.footer_box, "the result block is pinned in the footer")
+	check(sheet.amount_label.get_parent() == sheet.footer_box, "the result block is pinned in the footer")
 	# Tiles in a row share one width and one height, and selecting one never changes its size.
 	var tiles: Array[ChoiceTile] = []
-	for a: StringName in FeedSheet.ANSWERS:
-		tiles.append(sheet.rows[a])
+	for id: StringName in sheet.amount_tiles:
+		tiles.append(sheet.amount_tiles[id])
+	check_eq(tiles.size(), session.get_feed_amounts().ids().size(), "one tile per amount")
 	var w: float = tiles[0].size.x
 	for t: ChoiceTile in tiles:
 		check_close(t.size.x, w, 0.0, 1.0, "%s tile is equal width" % t.name)
 		check(t.size.y >= 44.0 - 0.5, "%s tile is at least 44 tall" % t.name)
 		check(t.text_fits(), "%s title fits without ellipsis" % t.name)
-	var before: Vector2 = sheet.rows[&"later"].size
-	sheet.rows[&"later"].button_pressed = true
+	var other: StringName = _other_amount(sheet)
+	var before: Vector2 = sheet.amount_tiles[other].size
+	sheet.amount_tiles[other].button_pressed = true
 	await H.settle(tree, 3)
-	check_eq(sheet.rows[&"later"].size, before, "a tile's size never changes when selected")
-	check_eq(sheet.answer, &"later", "the tap picks the answer")
-	# Water: Stiff plans a 60% feed through Session.plan_feed (OD-25).
+	check_eq(sheet.amount_tiles[other].size, before, "a tile's size never changes when selected")
+	check_eq(sheet.amount, other, "the tap picks the amount")
+	# Water: Stiff plans a 60% feed through Session.preview_amount (OD-25).
 	sheet.water_tiles[&"stiff"].button_pressed = true
 	await H.settle(tree, 2)
-	check_close(sheet.preview.action.hydration_pct(), 60.0, 0.0, 0.6, "Stiff plans 60% hydration")
+	# D-090's whole grams: Hearty at 60% is 17/85/50, which is 58.8%.
+	check_close(sheet.preview.action.hydration_pct(), 60.0, 0.0, 1.5, "Stiff plans about 60% hydration")
 	check_eq(sheet.preview.reason_key, &"", "and the 60% feed is not refused")
 	sheet.done_button.pressed.emit()
 	await wait(0.5)
@@ -83,12 +86,13 @@ func test_same_as_last_caption_follows_the_choices() -> void:
 	ui.card.dismiss(true)
 	sheet = await _open(&"feed") as FeedSheet
 	check(sheet.same_as_last, "a second feed opens on last time's choices, with the caption")
-	var first: StringName = sheet.answer
-	var other: StringName = &"tomorrow" if first != &"tomorrow" else &"soon"
-	sheet.rows[other].button_pressed = true
+	var first: StringName = sheet.amount
+	check(first != &"", "last time's amount is selected")
+	var other: StringName = _other_amount(sheet)
+	sheet.amount_tiles[other].button_pressed = true
 	await H.settle(tree, 2)
 	check(not sheet.same_as_last, "changing a choice hides it")
-	sheet.rows[first].button_pressed = true
+	sheet.amount_tiles[first].button_pressed = true
 	await H.settle(tree, 2)
 	check(sheet.same_as_last, "changing it back brings it back (ux §8.2)")
 
@@ -330,3 +334,9 @@ func test_inspect_five_chips_and_what_it_means() -> void:
 		check(sheet.meaning_button.visible, "coming back shows the button again")
 	sheet.close()
 	await wait(0.3)
+
+
+## An amount other than the selected one: the last in the designer's order, or the first if that's selected.
+func _other_amount(sheet: FeedSheet) -> StringName:
+	var ids: Array[StringName] = session.get_feed_amounts().ids()
+	return ids.back() if ids.back() != sheet.amount else ids.front()

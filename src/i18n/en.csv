@@ -152,33 +152,28 @@ EVENT_WARNING_SIGNS_JOURNAL_BODY,"Warning signs showed up: a musty smell and a t
 EVENT_WARNING_SIGNS_JOURNAL_TITLE,Warning signs
 EVENT_WARNING_SIGNS_OUTCOME_FED,Fed through the warning signs. Look in again tomorrow.
 EVENT_WARNING_SIGNS_TITLE,Warning signs
-FEED_DISCARD_LINE,Take out {grams} g first.
+FEED_AMOUNT_HEARTY_TITLE,Hearty
+FEED_AMOUNT_LIGHT_TITLE,Light
+FEED_AMOUNT_LINE,"Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water."
+FEED_AMOUNT_MEDIUM_TITLE,Medium
+FEED_AMOUNT_QUESTION,How much to feed?
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
-FEED_EXACT_BTN,Pick a ratio
-FEED_FIT_FRIDGE,It’ll barely rise in the fridge. Feed it when it comes out.
-FEED_FIT_TOO_COOL,Even 1:1:1 will peak late here. A warmer spot fits better.
-FEED_FIT_TOO_WARM,Even 1:5:5 will peak early here. A cooler spot fits better.
+FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
 FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
 FEED_HOOCH_STIR,Stir in
 FEED_MIX_BTN,Mix
 FEED_MIX_HOLD,Hold to mix.
-FEED_OPTION_LATER_TITLE,Later today
-FEED_OPTION_SOON_TITLE,In a few hours
-FEED_OPTION_SUB,{ratio} · keep {grams} g
-FEED_OPTION_TOMORROW_TITLE,Tomorrow morning
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
-FEED_ROUTINE_HINT,Feeding once a day? “Tomorrow morning” fits that rhythm.
+FEED_ROUTINE_NOTE,Feeding about once a day? A hearty feed lasts longest.
 FEED_SAME_AS_LAST,Same as last time
-FEED_SCHEDULE_QUESTION,When will you check next?
 FEED_SHEET_TITLE,Feed
 FEED_SKIP_ANIM_BTN,Skip
 FEED_STEP_FLOUR,Flour
 FEED_STEP_HOOCH,Hooch
 FEED_STEP_HYDRATION,Water
-FEED_STEP_TIMING,Timing
 FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
 FLOUR_RYE_NOTE,The sourest. A lower rise and a cracked top.
@@ -188,7 +183,7 @@ FLOUR_WHITE_BREAD,Bread flour
 FLOUR_WHITE_BREAD_NOTE,"The mildest. A tall, smooth dome."
 FLOUR_WHOLE_WHEAT,Whole wheat
 FLOUR_WHOLE_WHEAT_NOTE,"Tan and flecked, with a sourer smell."
-FORECAST_HINT,At its best {window}
+FORECAST_HINT,Peaks {window}
 FORECAST_LINE,It should be at its best {window}.
 GLOSS_DISCARD,"Discard: the part you take out before feeding, so the jar doesn’t overflow."
 GLOSS_FEED,"Feed: fresh flour and water, so it has food again."
@@ -204,6 +199,18 @@ HYDRATION_STANDARD,Standard
 HYDRATION_STANDARD_NOTE,Equal weights of flour and water. The usual.
 HYDRATION_STIFF,Stiff
 HYDRATION_STIFF_NOTE,Water at 60% of the flour. Thick and firm.
+INFO_AGE,Day {day}
+INFO_LINE,{place} {temp_text} · Day {day} · {grams} g
+INFO_LINE_A11Y,"{place}, {temp_text}. Day {day} in your care. It weighs {grams} g."
+INFO_LINE_NO_WEIGHT,{place} {temp_text} · Day {day}
+INFO_LINE_SHORT,{temp_text} · Day {day}
+INFO_PLACE,"{place}, {temp_text}"
+INFO_TEMP_TREND,{temp} °C {trend}
+INFO_TREND_COOLING,cooling down
+INFO_TREND_COOLING_SHORT,cooling
+INFO_TREND_WARMING,warming up
+INFO_TREND_WARMING_SHORT,warming
+INFO_WEIGHT,{grams} g
 INSPECT_ANY_DORMANT_RISEN_MEAN,The cold has paused it partway. It will sink slowly while it rests.
 INSPECT_ANY_MOLDY_MEAN,Please discard all of it and wash the jar.
 INSPECT_ANY_MOLDY_OBS,There’s mold on the surface. No need to look closer.
@@ -477,10 +484,10 @@ NOTIF_PEAK_SOON_TITLE,Nearly at its peak
 NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
+ONBOARD_FEED_AMOUNT,"Keep less, feed more, and the peak comes later."
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
-ONBOARD_FEED_DISCARD,"First, the discard: take some out so it won’t overflow."
+ONBOARD_FEED_DISCARD,Keep this much and take out the rest. That’s the discard.
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.
-ONBOARD_FEED_SCHEDULE,More fresh flour for the same starter means a later peak.
 ONBOARD_HANDOFF_BODY,"From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you."
 ONBOARD_HANDOFF_BTN,Got it
 ONBOARD_HANDOFF_FRIDGE,Busy few days? The fridge slows it right down.
@@ -531,6 +538,11 @@ REACT_MOVE_COOL,A cooler spot. Things will slow down.
 REACT_MOVE_COUNTER,Back on the counter. Its usual pace.
 REACT_MOVE_PROOFING,Into the proofing box. Warm and steady.
 REACT_MOVE_WARM,"Somewhere warmer. A faster rise, and hungry sooner."
+READINGS_AGE_LABEL,In your care
+READINGS_NOTE,"How warm its place is. Day 1 was the day it came to you. Its own weight, not the jar’s."
+READINGS_PLACE_LABEL,Where
+READINGS_TREND_NOTE,"After a move, it takes up to a few hours to reach its place’s temperature."
+READINGS_WEIGHT_LABEL,Weight
 REASON_ADOPT,It already has a name.
 REASON_EMPTY_JAR,The jar is empty. Start again when you’re ready.
 REASON_ENVIRONMENT,That place isn’t available.
@@ -650,7 +662,7 @@ STATUS_ACTIVE_WORD,Rising
 STATUS_AT_PEAK_HINT,"Tall, domed, at its best"
 STATUS_AT_PEAK_TAP,"Its tallest point, just before it falls. The best time to feed it."
 STATUS_AT_PEAK_WORD,At its peak
-STATUS_COLLAPSING_HINT,"Dome falling, food running low"
+STATUS_COLLAPSING_HINT,"Dome falling, nearly hungry"
 STATUS_COLLAPSING_TAP,It peaked and is falling back. A fine time to feed.
 STATUS_COLLAPSING_WORD,Past peak
 STATUS_DEVELOPING_HINT,First bubbles are forming
@@ -665,7 +677,7 @@ STATUS_DORMANT_STARVED_WORD,Run down
 STATUS_FRESHLY_FED_HINT,"Flat, smooth and settling in"
 STATUS_FRESHLY_FED_TAP,"Fresh flour and water, just mixed in. The rise comes next."
 STATUS_FRESHLY_FED_WORD,Just fed
-STATUS_HUNGRY_HINT,Food’s gone. Ready for a feed
+STATUS_HUNGRY_HINT,All eaten. Ready for a feed
 STATUS_HUNGRY_TAP,It has eaten everything. Sour smells and hooch are normal now. Feed it.
 STATUS_HUNGRY_WORD,Hungry
 STATUS_MOLDY_HINT,Mold. Please discard it
@@ -679,7 +691,7 @@ STATUS_RECOVERING_HINT,Getting its strength back
 STATUS_RECOVERING_TAP,Weaker than usual after a hard stretch. Regular feeds rebuild it.
 STATUS_RECOVERING_WORD,Recovering
 STATUS_SHOW_ME_BTN,Show me
-STATUS_UNHEALTHY_HINT,"Warning signs. Look, then feed"
+STATUS_UNHEALTHY_HINT,"Check for mold, then feed"
 STATUS_UNHEALTHY_TAP,"Musty, run down. No mold yet. Fuzz or color on top means discard. If none, feed it."
 STATUS_UNHEALTHY_WORD,At risk
 TIME_AM,AM

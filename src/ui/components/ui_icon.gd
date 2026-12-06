@@ -5,7 +5,8 @@ extends RefCounted
 ## one. Imported at svg/scale 4 with mipmaps (96 px for a 24 pt icon), so they stay sharp at 3x.
 
 const DIR: String = "res://assets/icons/"
-const UTILITY: Array[StringName] = [&"ui_settings", &"ui_close", &"ui_back", &"ui_check", &"ui_chevron_right"]
+const UTILITY: Array[StringName] = [&"ui_settings", &"ui_close", &"ui_back", &"ui_check", &"ui_chevron_right",
+	&"info_warming", &"info_cooling"]
 
 static var _cache: Dictionary[String, Texture2D] = {}
 

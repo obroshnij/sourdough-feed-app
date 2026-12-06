@@ -1,18 +1,28 @@
 class_name FeedSheet
 extends Sheet
-## The compact feed sheet (ux-design §8.1 and §8.2, game-copy §7, D-020, D-062). A fit sheet of equal-width
-## ChoiceTiles: the Hooch row (only while hooch shows), the schedule question, the Flour row (2 or more flours
+## The compact feed sheet (ux-design §8.1 and §8.2, game-copy §7, D-020, D-062, D-087). A fit sheet of
+## equal-width ChoiceTiles: the Hooch row (only while hooch shows), the amount tiles (how much to feed, in
+## grams, the designer's fixed amounts from Session.get_feed_amounts()), the Flour row (2 or more flours
 ## unlocked) and the Water row (hydration unlocked), then one note line. The result block (discard grams and
 ## the forecast) and Mix are pinned at the bottom. Past the jar band's cap the tiles scroll; at the largest
-## text the sheet opens full height. It opens on last time's choices, so "feed like last time" is Feed then
-## Mix: 2 taps (AC-05.3). Everything shown comes from Session.preview_feed() or plan_feed(); Mix applies
-## preview.action through Session.apply(). Nothing here does sim math.
+## text the sheet opens full height. It opens on last time's feed, so "feed like last time" is Feed then
+## Mix: 2 taps (AC-05.3). Feeding is always now: nothing here schedules anything for later (D-087).
+## Everything shown comes from Session.preview_feed() or preview_amount(); Mix applies preview.action through
+## Session.apply(). Nothing here does sim math.
 
 signal mixed(result: ActionResult, preview: FeedPreview)
+## Mix was tapped and the feed is about to go to Session.apply(). The HUD holds the info line's weight from
+## here to the feed's settle beat (D-086).
+signal mix_started()
+## Session.apply() refused the feed: the weight goes back to following the snapshot.
+signal mix_refused()
 
-const ANSWERS: Array[StringName] = [&"soon", &"later", &"tomorrow"]
 const HOOCH: Array[StringName] = [&"pour_off", &"stir_in"]
 const HOOCH_KEYS: Dictionary[StringName, StringName] = {&"pour_off": &"FEED_HOOCH_POUR", &"stir_in": &"FEED_HOOCH_STIR"}
+## The amount block's label (D-087, game-copy).
+const AMOUNT_LABEL_KEY: StringName = &"FEED_AMOUNT_QUESTION"
+## The routine hint (D-090, game-copy): a once-a-day player is pointed at the heartiest amount.
+const ROUTINE_HINT_KEY: StringName = &"FEED_ROUTINE_NOTE"
 ## ux §8.1: blocks 16 apart, tiles 6 apart, inline label column then 12 pt.
 const BLOCK_GAP: int = 16
 const TILE_GAP: int = 6
@@ -21,18 +31,22 @@ const LABEL_GAP: float = 12.0
 const FULL_AT_SCALE_PT: int = 24
 
 var preview: FeedPreview = null
-var answer: StringName = &""
+## The selected amount id (Session.get_feed_amounts().ids()), or &"" when last time's feed matches none.
+var amount: StringName = &""
 var flour: StringName = &"white_bread"
 var hooch: StringName = &"pour_off"
 var hydration: StringName = &"standard"
 var same_as_last: bool = true
-## The onboarding B7 sheet: schedule tiles only, "In a few hours" preselected (ux §14.4).
+## The onboarding B7 sheet: the amount tiles only, the tour amount preselected (ux §14.4).
 var tour: bool = false
-var rows: Dictionary[StringName, ChoiceTile] = {}
+## One tile per amount, in the designer's order. Built on the first open, from the Session's list.
+var amount_tiles: Dictionary[StringName, ChoiceTile] = {}
 var flour_chips: Dictionary[StringName, ChoiceTile] = {}
 var hooch_chips: Dictionary[StringName, ChoiceTile] = {}
 var water_tiles: Dictionary[StringName, ChoiceTile] = {}
-var discard_label: Label = null
+## D-087, D-092: the pinned result block's first line, the grams to keep and add (FEED_AMOUNT_LINE). The
+## discard line left the sheet: "Keep 50 g" says it.
+var amount_label: Label = null
 var forecast_label: Label = null
 var note_label: Label = null
 
@@ -40,13 +54,14 @@ var _last: FeedAction = null
 var _hooch_box: BoxContainer = null
 var _flour_box: VBoxContainer = null
 var _water_box: BoxContainer = null
-var _schedule_box: VBoxContainer = null
+var _amount_box: VBoxContainer = null
+var _amount_row: GridContainer = null
 var _hooch_label: Label = null
 var _water_label: Label = null
 var _same_row: HBoxContainer = null
 var _same_label: Label = null
 var _labels: Dictionary[StringName, Label] = {}
-var _answer_group := ButtonGroup.new()
+var _amount_group := ButtonGroup.new()
 var _flour_group := ButtonGroup.new()
 var _hooch_group := ButtonGroup.new()
 var _water_group := ButtonGroup.new()
@@ -89,20 +104,14 @@ func _build_content(box: VBoxContainer) -> void:
 				_choose_hooch(h))
 		hooch_chips[h] = t
 	_inline(_hooch_box, _hooch_label, hrow)
-	# 2. Schedule: the question above 3 tiles, title over the ratio.
-	_schedule_box = VBoxContainer.new()
-	_schedule_box.name = "Schedule"
-	_schedule_box.add_theme_constant_override(&"separation", 8)
-	box.add_child(_schedule_box)
-	_schedule_box.add_child(_label(&"FEED_SCHEDULE_QUESTION", &"SectionLabel"))
-	var srow: GridContainer = _tile_row("ScheduleTiles")
-	_schedule_box.add_child(srow)
-	for a: StringName in ANSWERS:
-		var t: ChoiceTile = _tile(srow, a, _answer_group, "Answer_")
-		t.toggled.connect(func(on: bool) -> void:
-			if on and not _syncing:
-				_choose_answer(a))
-		rows[a] = t
+	# 2. Amount: the label above one tile per amount (D-087). The tiles come from the Session on open.
+	_amount_box = VBoxContainer.new()
+	_amount_box.name = "Amount"
+	_amount_box.add_theme_constant_override(&"separation", 8)
+	box.add_child(_amount_box)
+	_amount_box.add_child(_label(AMOUNT_LABEL_KEY, &"SectionLabel"))
+	_amount_row = _tile_row("AmountTiles")
+	_amount_box.add_child(_amount_row)
 	# 3. Flour: one row of equal tiles, white_bread, whole_wheat, rye, spelt; only the unlocked ones.
 	_flour_box = VBoxContainer.new()
 	_flour_box.name = "Flours"
@@ -136,9 +145,9 @@ func _build_content(box: VBoxContainer) -> void:
 	box.add_child(note_label)
 	# 6. The pinned result block.
 	footer_box.visible = true
-	discard_label = _label(&"", &"BodyLabel")
-	discard_label.name = "Discard"
-	footer_box.add_child(discard_label)
+	amount_label = _label(&"", &"BodyLabel")
+	amount_label.name = "AmountLine"
+	footer_box.add_child(amount_label)
 	forecast_label = _label(&"", &"BodyLabel")
 	forecast_label.name = "Forecast"
 	footer_box.add_child(forecast_label)
@@ -211,17 +220,21 @@ func _on_open() -> void:
 	flour = _last.main_flour() if unlocked.has(_last.main_flour()) else unlocked[0]
 	hooch = _last.hooch_choice if HOOCH.has(_last.hooch_choice) else &"pour_off"
 	hydration = hydration_for(_last) if session.is_unlocked(&"hydration") else &"standard"
-	answer = answer_for(_last)
+	_ensure_amount_tiles()
+	amount = session.amount_for(_last)
 	same_as_last = not tour
 	if tour:
-		answer = &"soon"
+		amount = session.get_feed_amounts().tour_id
 		flour = unlocked[0]
 		hydration = &"standard"
-		preview = session.plan_feed(answer, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
-	elif _warm != null and _warm_key == _preview_key(_last, answer):
+		preview = session.preview_amount(amount, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
+	elif not is_exact_amount(_last, amount):
+		# game-mechanics (D-087): a last feed that matches no tile opens on the nearest one, without the caption.
+		preview = session.preview_amount(amount, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
+	elif _warm != null and _warm_key == _preview_key(_last):
 		preview = _warm
 	else:
-		preview = session.preview_feed(_last.copy(), answer)
+		preview = session.preview_feed(_last.copy())
 	_warm = null
 	_refresh_new_dots()
 	_refresh()
@@ -235,22 +248,34 @@ func prewarm() -> void:
 	if not session.state_changed.is_connected(_drop_warm):
 		session.state_changed.connect(_drop_warm)
 	var last: FeedAction = session.last_feed_action()
-	var a: StringName = answer_for(last)
-	var key: String = _preview_key(last, a)
+	if not is_exact_amount(last, session.amount_for(last)):
+		return
+	var key: String = _preview_key(last)
 	if _warm != null and _warm_key == key:
 		return
 	_warm_key = key
-	_warm = session.preview_feed(last.copy(), a)
+	_warm = session.preview_feed(last.copy())
 
 
 func _drop_warm(_snapshot: StarterSnapshot, _visuals: VisualParams) -> void:
 	_warm = null
 
 
-## The inputs of the opening preview: the last feed, the answer, and the wall-clock minute (the forecast's
-## window words read the time of day). Sim state changes drop the cache through state_changed.
-func _preview_key(last: FeedAction, a: StringName) -> String:
-	return "%s|%s|%d" % [JSON.stringify(last.to_dict()), a, floori(session.now_unix() / 60.0)]
+## The inputs of the opening preview: the last feed and the wall-clock minute (the forecast's window words
+## read the time of day). Sim state changes drop the cache through state_changed.
+func _preview_key(last: FeedAction) -> String:
+	return "%s|%d" % [JSON.stringify(last.to_dict()), floori(session.now_unix() / 60.0)]
+
+
+## True when `feed` is exactly what tile `id` gives at the feed's own flour and water (or no tile matched, so
+## the last ratio is kept): the sheet then opens on the feed itself, so "feed like last time" applies it field
+## by field (AC-05.3). False when the Session picked the nearest tile for a feed that matches none.
+func is_exact_amount(feed: FeedAction, id: StringName) -> bool:
+	if id == &"":
+		return true
+	var pct: float = FeedPlanner.HYDRATION_PRESETS[hydration_for(feed)]
+	var tile: FeedAction = session.get_feed_amounts().action(id, feed.main_flour(), pct)
+	return tile.ratio().distance_to(feed.ratio()) < 0.25
 
 
 ## The flours the player may pick now, in canonical order (progression §3).
@@ -264,14 +289,22 @@ func unlocked_flours() -> Array[StringName]:
 	return out
 
 
-## The schedule answer whose own preset matches `feed`'s ratio, or &"" (an exact ratio from elsewhere).
-static func answer_for(feed: FeedAction) -> StringName:
-	var r: Vector2 = feed.ratio()
-	for a: StringName in ANSWERS:
-		var p: Vector2 = FeedPlanner.ANSWER_RATIO[a]
-		if absf(p.x - r.x) < 0.25 and absf(p.y - r.y) < 0.25:
-			return a
-	return &""
+## One tile per amount, in the designer's order (Session.get_feed_amounts().ids()). Rebuilt only when the
+## list changes, so the open frame normally reuses the tiles.
+func _ensure_amount_tiles() -> void:
+	var ids: Array[StringName] = session.get_feed_amounts().ids()
+	if ids == amount_tiles.keys():
+		return
+	for t: ChoiceTile in amount_tiles.values():
+		_amount_row.remove_child(t)
+		t.queue_free()
+	amount_tiles.clear()
+	for id: StringName in ids:
+		var t: ChoiceTile = _tile(_amount_row, id, _amount_group, "Amount_")
+		t.toggled.connect(func(on: bool) -> void:
+			if on and not _syncing:
+				_choose_amount(id))
+		amount_tiles[id] = t
 
 
 ## The hydration preset closest to `feed`'s water share.
@@ -287,8 +320,8 @@ static func hydration_for(feed: FeedAction) -> StringName:
 	return best
 
 
-func _choose_answer(a: StringName) -> void:
-	answer = a
+func _choose_amount(id: StringName) -> void:
+	amount = id
 	_replan()
 
 
@@ -310,18 +343,29 @@ func _choose_hooch(h: StringName) -> void:
 	_refresh()
 
 
-## A new plan for the current answer, flour and water. With no answer (an exact ratio from elsewhere) the
+## A new preview for the current amount, flour and water. With no amount (last time's feed matched none) the
 ## last ratio is kept.
 func _replan() -> void:
 	var pct: float = FeedPlanner.HYDRATION_PRESETS[hydration]
-	if answer != &"":
-		preview = session.plan_feed(answer, flour, hooch, pct)
+	if amount != &"":
+		preview = session.preview_amount(amount, flour, hooch, pct)
 	else:
 		var r: Vector2 = _last.ratio()
 		var feed: FeedAction = FeedAction.from_ratio(r.x, r.y, flour, pct)
 		feed.hooch_choice = hooch
 		preview = session.preview_feed(feed)
 	_refresh()
+
+
+## An amount tile (D-087, game-copy): its title (FEED_AMOUNT_<ID>_TITLE) over its ratio, a value like the
+## grams with no key. The grams themselves are in the pinned result block.
+func _set_amount_texts(t: ChoiceTile, id: StringName, feed: FeedAction) -> void:
+	t.set_texts(tr(StringName("FEED_AMOUNT_%s_TITLE" % Keys.up(id))), feed.ratio_text())
+
+
+## The amount tiles' grid (the B7 coach rings it, ux §14.4).
+func amount_row() -> GridContainer:
+	return _amount_row
 
 
 ## ux §8.2: the caption shows while the choices equal last time's (ratio, flour, water, hooch).
@@ -336,19 +380,18 @@ func _matches_last() -> bool:
 
 
 func _refresh() -> void:
-	if preview == null or rows.is_empty():
+	if preview == null or amount_tiles.is_empty():
 		return
 	_syncing = true
-	for a: StringName in ANSWERS:
-		var ratio_text: String
-		if a == answer:
-			ratio_text = preview.ratio_text
-		else:
-			var p: Vector2 = FeedPlanner.ANSWER_RATIO[a]
-			ratio_text = FeedAction.from_ratio(p.x, p.y, flour).ratio_text()
-		rows[a].set_texts(tr(StringName("FEED_OPTION_%s_TITLE" % Keys.up(a))), ratio_text)
-		rows[a].set_pressed_no_signal(a == answer)
-		rows[a].queue_redraw()
+	var pct: float = FeedPlanner.HYDRATION_PRESETS[hydration]
+	var amounts: FeedAmounts = session.get_feed_amounts()
+	for id: StringName in amount_tiles:
+		# The selected tile shows the preview's own grams; the others the same amount at this flour and water.
+		var feed: FeedAction = preview.action if id == amount and preview.action != null \
+			else amounts.action(id, flour, pct)
+		_set_amount_texts(amount_tiles[id], id, feed)
+		amount_tiles[id].set_pressed_no_signal(id == amount)
+		amount_tiles[id].queue_redraw()
 	var unlocked: Array[StringName] = unlocked_flours()
 	_flour_box.visible = not tour and unlocked.size() >= 2
 	for f: StringName in flour_chips:
@@ -363,7 +406,9 @@ func _refresh() -> void:
 	for h: StringName in hooch_chips:
 		hooch_chips[h].set_pressed_no_signal(h == hooch)
 		hooch_chips[h].queue_redraw()
-	discard_label.text = _fmt(&"FEED_DISCARD_LINE", {"grams": preview.discard_g})
+	# D-090: a starter lighter than the amount to keep keeps all of it (Session's kept_g says so).
+	amount_label.text = _fmt(&"FEED_AMOUNT_LINE", {"keep_g": preview.kept_g, "flour_g": preview.flour_g,
+		"water_g": preview.water_g})
 	forecast_label.visible = preview.window_key != &""
 	if forecast_label.visible:
 		forecast_label.text = _fmt(&"FORECAST_LINE", {"window": String(preview.window_key)})
@@ -378,13 +423,14 @@ func _refresh() -> void:
 
 
 ## ux §8.1 note slot, one line at most: the refusal reason, the fit line, the early or rescue note, the
-## routine hint, then the hooch note (only while the hooch row shows).
+## routine hint, then the hooch note (only while the hooch row shows). The routine hint (D-090) comes from the
+## preview: the once-a-day condition, and never for the heartiest amount (Session's rule, not the UI's).
 func note_key() -> StringName:
 	for k: StringName in [preview.reason_key, preview.fit_key, preview.note_key]:
 		if k != &"":
 			return k
 	if preview.routine_hint:
-		return &"FEED_ROUTINE_HINT"
+		return ROUTINE_HINT_KEY
 	return &"FEED_HOOCH_NOTE" if preview.hooch_step else &""
 
 
@@ -408,11 +454,13 @@ func _on_done() -> void:
 	var action: FeedAction = preview.action
 	if preview.hooch_step:
 		action.hooch_choice = hooch
+	mix_started.emit()
 	var result: ActionResult = session.apply(action)
 	if result.ok:
 		close()
 		mixed.emit(result, preview)
 	else:
+		mix_refused.emit()
 		_mixing = false
 		note_label.visible = true
 		note_label.text = tr(result.reason_key)
@@ -450,7 +498,7 @@ func _relayout_inline() -> void:
 		row_box.vertical = above
 		label.custom_minimum_size = Vector2(0.0 if above else col, 0.0)
 		_fit_columns(tiles, width - (0.0 if above else col + LABEL_GAP))
-	_fit_columns(rows, width)
+	_fit_columns(amount_tiles, width)
 	_fit_columns(flour_chips, width)
 	_place_caption(largest)
 
@@ -458,7 +506,7 @@ func _relayout_inline() -> void:
 ## ux §8.1 (Phase 5): tile labels never ellipsize or shrink. A row breaks when a tile's longest word, measured,
 ## is wider than its equal share of the row. Flour's 4 tiles go 2 across first; any row then stacks, one
 ## full-width one-line tile per line (QA AC-24.2: "Tomorrow" is 111 pt at 150%, the SE's tile is 108).
-## Schedule never splits 2 + 1, so it still reads soonest to latest.
+## The amount row never splits 2 + 1, so it still reads from least to most.
 func _fit_columns(tiles: Dictionary, width: float) -> void:
 	var shown: Array[ChoiceTile] = []
 	for t: ChoiceTile in tiles.values():

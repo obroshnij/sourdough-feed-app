@@ -1,6 +1,6 @@
 # Game copy
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15).
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15). Phase 6A, 2026-12-06: the info line (§3.7, D-086) and the feed amounts (§7, D-087).
 
 Every player-facing string with its `tr()` key, ready for `en.csv`. Voice: [`narrative.md`](narrative.md) §4. Events: [`events-catalog.md`](events-catalog.md). Onboarding, naming, traits and the memorial: [`narrative.md`](narrative.md) §6 to §9.
 
@@ -25,7 +25,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 |---|---|
 | Starter name, name suggestion | 16 |
 | Status word | 12 |
-| Status hint (target 28) | 34 |
+| Status hint, and `FORECAST_HINT` (one line at 150% on the SE, Phase 6) | 28 |
 | Action bar label | 7 |
 | Toast (`info`), coach mark, reaction, one-line note, feed result | 60 |
 | Card, sheet, page, confirmation, empty-state and journal title | 26 |
@@ -35,7 +35,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Away heading / moment row | 26 / 44 |
 | Smell title / sensory line / note / meaning | 20 / 60 / 30 / 90 |
 | Inspect chip / observation / meaning | 11 / 90 / 90 |
-| Feed ratio option title / sub-line | 20 / 34 |
+| Feed amount tile title (Phase 6, one word, was the schedule tile) | 14 |
 | Flour chip, location card label and sub | 14 |
 | Journal body | 200 |
 | Empty-state body | 90 |
@@ -44,6 +44,8 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Notification title / body (after the slice) | 30 / 90 |
 | Status tap meaning (plus `FORECAST_LINE` during a rise) | 90 |
 | Sheet section label | 26 |
+| Info line, measured to fit one line / its short form (Phase 6, D-086) | 40 / 24 |
+| Readings card label / value / note (Phase 6) | 14 / 26 / 90 |
 
 ### 1.3 Placeholders
 
@@ -57,12 +59,17 @@ Lengths are checked with each placeholder at its worst case.
 | `{hours}`, `{days}` | "47", "14" | 2 | sim |
 | `{start_date}`, `{end_date}` | "Nov 26, 2026" | 12 | device locale |
 | `{grams}` | "150" | 3 | mechanics §2.3 |
+| `{keep_g}`, `{flour_g}`, `{water_g}` | "150" | 3 | the feed preview's whole grams (§7, D-087) |
+| `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
+| `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
+| `{temp_text}` | "40 °C ↑ cooling down" | 20 | `PLACE_TEMP_C`, or `INFO_TEMP_TREND` with its icon counted as 1 (§3.7, D-091) |
+| `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*`, or `INFO_TREND_*_SHORT` on the last rung (§3.7) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
 | `{ratio}` | "1:5:5" | 5 | mechanics §2.1 |
 | `{flour}` | "Whole wheat" | 11 | §7 |
 | `{smell}` | "Nail polish remover" | 19 | §5 |
 | `{note}` | "nail polish remover" | 19 | §5 |
-| `{word}`, `{hint}` | status word, status hint | 12, 34 | §2 |
+| `{word}`, `{hint}` | status word, status hint | 12, 28 | §2 |
 | `{version}` | "10.12.100 (1234)" | 16 | export preset: short version and build number (§3.6) |
 
 ### 1.4 Deterministic picks
@@ -109,45 +116,47 @@ The pill shows an icon plus the word, never color alone. The hint is always show
 | Key | Text | Max |
 |---|---|---|
 | `STATUS_FRESHLY_FED_WORD` | Just fed | 12 |
-| `STATUS_FRESHLY_FED_HINT` | Flat, smooth and settling in | 34 |
+| `STATUS_FRESHLY_FED_HINT` | Flat, smooth and settling in | 28 |
 | `STATUS_FRESHLY_FED_TAP` | Fresh flour and water, just mixed in. The rise comes next. | 90 |
 | `STATUS_DEVELOPING_WORD` | Stirring | 12 |
-| `STATUS_DEVELOPING_HINT` | First bubbles are forming | 34 |
+| `STATUS_DEVELOPING_HINT` | First bubbles are forming | 28 |
 | `STATUS_DEVELOPING_TAP` | The yeast is waking up. It's starting to rise. | 90 |
 | `STATUS_ACTIVE_WORD` | Rising | 12 |
-| `STATUS_ACTIVE_HINT` | Bubbly and climbing steadily | 34 |
+| `STATUS_ACTIVE_HINT` | Bubbly and climbing steadily | 28 |
 | `STATUS_ACTIVE_TAP` | Busy making gas. That gas is what raises bread. | 90 |
 | `STATUS_NEAR_PEAK_WORD` | Nearly there | 12 |
-| `STATUS_NEAR_PEAK_HINT` | Rise slowing, dome forming | 34 |
+| `STATUS_NEAR_PEAK_HINT` | Rise slowing, dome forming | 28 |
 | `STATUS_NEAR_PEAK_TAP` | Close to its tallest. Peak comes soon. | 90 |
 | `STATUS_AT_PEAK_WORD` | At its peak | 12 |
-| `STATUS_AT_PEAK_HINT` | Tall, domed, at its best | 34 |
+| `STATUS_AT_PEAK_HINT` | Tall, domed, at its best | 28 |
 | `STATUS_AT_PEAK_TAP` | Its tallest point, just before it falls. The best time to feed it. | 90 |
 | `STATUS_COLLAPSING_WORD` | Past peak | 12 |
-| `STATUS_COLLAPSING_HINT` | Dome falling, food running low | 34 |
+| `STATUS_COLLAPSING_HINT` | Dome falling, nearly hungry | 28 |
 | `STATUS_COLLAPSING_TAP` | It peaked and is falling back. A fine time to feed. | 90 |
 | `STATUS_HUNGRY_WORD` | Hungry | 12 |
-| `STATUS_HUNGRY_HINT` | Food's gone. Ready for a feed | 34 |
+| `STATUS_HUNGRY_HINT` | All eaten. Ready for a feed | 28 |
 | `STATUS_HUNGRY_TAP` | It has eaten everything. Sour smells and hooch are normal now. Feed it. | 90 |
 | `STATUS_DORMANT_COLD_WORD` | Resting | 12 |
-| `STATUS_DORMANT_COLD_HINT` | Cold and quiet. It can wait | 34 |
+| `STATUS_DORMANT_COLD_HINT` | Cold and quiet. It can wait | 28 |
 | `STATUS_DORMANT_COLD_TAP` | The cold slows it nearly to a stop. A feed or two wakes it later. | 90 |
 | `STATUS_DORMANT_STARVED_WORD` | Run down | 12 |
-| `STATUS_DORMANT_STARVED_HINT` | Very hungry. Feed it today | 34 |
+| `STATUS_DORMANT_STARVED_HINT` | Very hungry. Feed it today | 28 |
 | `STATUS_DORMANT_STARVED_TAP` | It has gone a long time without food. A feed or two brings it round. | 90 |
 | `STATUS_RECOVERING_WORD` | Recovering | 12 |
-| `STATUS_RECOVERING_HINT` | Getting its strength back | 34 |
+| `STATUS_RECOVERING_HINT` | Getting its strength back | 28 |
 | `STATUS_RECOVERING_TAP` | Weaker than usual after a hard stretch. Regular feeds rebuild it. | 90 |
 | `STATUS_UNHEALTHY_WORD` | At risk | 12 |
-| `STATUS_UNHEALTHY_HINT` | Warning signs. Look, then feed | 34 |
+| `STATUS_UNHEALTHY_HINT` | Check for mold, then feed | 28 |
 | `STATUS_UNHEALTHY_TAP` | Musty, run down. No mold yet. Fuzz or color on top means discard. If none, feed it. | 90 |
 | `STATUS_MOLDY_WORD` | Moldy | 12 |
-| `STATUS_MOLDY_HINT` | Mold. Please discard it | 34 |
+| `STATUS_MOLDY_HINT` | Mold. Please discard it | 28 |
 | `STATUS_MOLDY_TAP` | Mold can't be fixed. Discard all of it and wash the jar. | 90 |
 | `STATUS_A11Y` | Status: {word}. {hint} | 120 |
 | `STATUS_SHOW_ME_BTN` | Show me | 18 |
 
 The status pill's `accessibility_name` is the status word itself (12, within 40). `STATUS_A11Y` is its description. `STATUS_SHOW_ME_BTN` is the button in the status explainer.
+
+**Hints are one line (Phase 6, ux).** With the info line in the plate, a hint may no longer wrap: every hint fits one line at 150% text on the SE, which ux measured as at most 307 pt in Figtree Regular, about 28 characters. QA measures the real width. Three hints were shortened for it: `_COLLAPSING_HINT` (was "Dome falling, food running low"), `_HUNGRY_HINT` (was "Food's gone. Ready for a feed") and `_UNHEALTHY_HINT` (was "Warning signs. Look, then feed"). The `unhealthy` pill already says "At risk", and the tap line names the signs and the discard rule. The hint still names the real check, mold, so the shorter line says no less about safety (D-092). sourdough-scientist signed off all three, and `FORECAST_HINT`.
 
 ## 3. Action bar and main screen
 
@@ -307,14 +316,56 @@ One name (26) and one line (60) per item. Each row is a whole-row tap target wit
 
 Product names are proper nouns and stay as their projects spell them. "Notification Scheduler" is the display form of `godot-notification-scheduler`. If its license file names the project differently, the name follows the license.
 
+### 3.7 The info line and the readings card (Phase 6, D-086)
+
+One quiet line on the main screen with the three readings a baker takes off a thermometer, a calendar and a kitchen scale: a one-line subtitle under the starter's name, text only, no icons (ux). Numbers come from the session's snapshot (CLAUDE.md rule 2). Status still comes from looking and smelling, so the line never says whether a reading is good or bad.
+
+| Key | Text | Max |
+|---|---|---|
+| `INFO_LINE` | {place} {temp_text} · Day {day} · {grams} g | 60 |
+| `INFO_LINE_NO_WEIGHT` | {place} {temp_text} · Day {day} | 60 |
+| `INFO_LINE_SHORT` | {temp_text} · Day {day} | 34 |
+| `INFO_LINE_A11Y` | {place}, {temp_text}. Day {day} in your care. It weighs {grams} g. | 120 |
+| `INFO_TEMP_TREND` | {temp} °C {trend} | 34 |
+| `INFO_TREND_WARMING` | warming up | 14 |
+| `INFO_TREND_COOLING` | cooling down | 14 |
+| `INFO_TREND_WARMING_SHORT` | warming | 8 |
+| `INFO_TREND_COOLING_SHORT` | cooling | 8 |
+| `INFO_PLACE` | {place}, {temp_text} | 40 |
+| `INFO_AGE` | Day {day} | 12 |
+| `INFO_WEIGHT` | {grams} g | 12 |
+| `READINGS_PLACE_LABEL` | Where | 14 |
+| `READINGS_AGE_LABEL` | In your care | 14 |
+| `READINGS_WEIGHT_LABEL` | Weight | 14 |
+| `READINGS_NOTE` | How warm its place is. Day 1 was the day it came to you. Its own weight, not the jar's. | 90 |
+| `READINGS_TREND_NOTE` | After a move, it takes up to a few hours to reach its place's temperature. | 90 |
+
+Example: "Counter 22 °C · Day 12 · 148 g", or right after leaving the fridge, "Counter 22 °C ↑ warming up · Day 12 · 148 g". Without a trend the worst case is "Proofing box 40 °C · Day 9999 · 999 g" (37), which ux measured at 266, 335 and 401 pt at 100, 125 and 150% text, against 311 pt on the SE. With a trend the worst case is 52 of 60. The `Max` values here are character guards; the real fit is measured (the ladder below).
+
+**The fit ladder (ux).** The line never wraps. The UI measures it and uses the first template that fits: `INFO_LINE`, then `INFO_LINE_NO_WEIGHT`, then `INFO_LINE_SHORT`, then `INFO_LINE_SHORT` with the short trend word (`INFO_TREND_*_SHORT`, "30 °C ↑ warming · Day 9999"), which only happens while there is a trend. Temperature, the trend (icon and word) and age never drop. The short word shortens the trend, it doesn't drop it: ux measured "cooling down" too wide for the SE at 150% even without the icon, and the short rung's worst case at 305 of 311 pt. Without a trend, the full line always fits at 100%. When the weight or the place drops, it is one tap away on the readings card.
+
+**The trend (D-091).** While the starter's own temperature is more than 2 °C from its place's, `{temp_text}` is `INFO_TEMP_TREND`: the place's temperature, then a small arrow icon and `INFO_TREND_WARMING` or `INFO_TREND_COOLING` as `{trend}` (icon plus word, never color alone). Otherwise `{temp_text}` is `PLACE_TEMP_C` alone. It lasts about 3.3 h after leaving the fridge and about 1 h after a smaller move (scientist). The line never shows the starter's own temperature. The words are lowercase because they continue the reading. The cold-state lines (`STATUS_DORMANT_COLD_*`, `SMELL_FAINT_*`) read true beside "warming up": the starter is still cold while it warms, so none of them changes.
+
+**One template, raw numbers.** The UI passes plain whole numbers and the place's name, and each template holds its own units and separators, so a translator can reorder the readings or change a unit without touching code.
+- `{place}` is the place's `LOC_*` label (§13). `{temp}` is the place's set temperature in whole °C, so the fridge reads 4 °C, the same number the place sheet shows (`PLACE_TEMP_C`). `{temp_text}` is that number already formatted, with the trend when there is one.
+- `{day}` is the snapshot's `day_number` (data-models §8, mechanics §1): the local calendar day in the player's care, 1 on the day they get the starter, turning over at local midnight. It matches the journal's "Day one" page. Every starter starts at Day 1, M.'s included, so the game never invents an older age (D-090). "Day" needs no singular or plural form (Godot CSV has none, §1.1), and it reads the same at a week ("Day 9") or a year ("Day 400").
+- `{grams}` is the starter's own weight (`mass_g`) in whole grams, without the jar. It is the weight after the last feed, so no copy calls it exact or says it changes on its own (scientist).
+- `INFO_LINE_A11Y` is the line's description (worst case 60 of 120).
+
+**The readings card.** Tapping the name block opens a card in the card slot (ux). Its title is the starter's name (no key). Three rows, each a label and a value: `READINGS_PLACE_LABEL` with `INFO_PLACE`, `READINGS_AGE_LABEL` with `INFO_AGE`, `READINGS_WEIGHT_LABEL` with `INFO_WEIGHT`. Then `READINGS_NOTE`, and `READINGS_TREND_NOTE` only while there is a trend. "In your care" labels the day count, so "Day 12" can't read as a date.
+
+**When it's hidden (ux, mechanics §1).** On the empty jar (no starter to read) and before naming in the tour (it grows in with the name). It shows while `moldy`, until the discard.
+
 ## 4. Forecast
 
 Shown on the feed result card and on a status tap during a rise phase. Not shown for `hungry`, `dormant`, `unhealthy` or `moldy` (mechanics §6).
 
+`FORECAST_HINT` is the status hint after a feed (ux §11.1), so it follows the one-line hint rule (§2): "Peaks {window}" is 24 at worst ("Peaks tomorrow afternoon"). Phase 6 changed it from "At its best {window}", which ran to 30. "Peak" is glossed on first use (`GLOSS_PEAK`).
+
 | Key | Text | Max |
 |---|---|---|
 | `FORECAST_LINE` | It should be at its best {window}. | 60 |
-| `FORECAST_HINT` | At its best {window} | 34 |
+| `FORECAST_HINT` | Peaks {window} | 28 |
 
 ## 5. Smell
 
@@ -655,30 +706,27 @@ Phase 5 fix (designer's OD-46 note, scientist-checked 2026-12-03): the stage lin
 
 Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix.
 
+**Feeding is always now (D-087).** Mix feeds at once. The sheet asks how much to feed, never when, and the forecast line says when the peak should come. No string on the sheet suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
+
 | Key | Text | Max |
 |---|---|---|
 | `FEED_SHEET_TITLE` | Feed | 26 |
 | `FEED_SAME_AS_LAST` | Same as last time | 18 |
 | `FEED_SUMMARY` | Keep {grams} g · {ratio} · {flour} | 34 |
-| `FEED_SCHEDULE_QUESTION` | When will you check next? | 26 |
-| `FEED_OPTION_SOON_TITLE` | In a few hours | 20 |
-| `FEED_OPTION_LATER_TITLE` | Later today | 20 |
-| `FEED_OPTION_TOMORROW_TITLE` | Tomorrow morning | 20 |
-| `FEED_OPTION_SUB` | {ratio} · keep {grams} g | 34 |
-| `FEED_EXACT_BTN` | Pick a ratio | 18 |
-| `FEED_FIT_TOO_WARM` | Even 1:5:5 will peak early here. A cooler spot fits better. | 60 |
-| `FEED_FIT_TOO_COOL` | Even 1:1:1 will peak late here. A warmer spot fits better. | 60 |
-| `FEED_FIT_FRIDGE` | It'll barely rise in the fridge. Feed it when it comes out. | 60 |
-| `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
+| `FEED_AMOUNT_QUESTION` | How much to feed? | 26 |
+| `FEED_AMOUNT_LIGHT_TITLE` | Light | 14 |
+| `FEED_AMOUNT_MEDIUM_TITLE` | Medium | 14 |
+| `FEED_AMOUNT_HEARTY_TITLE` | Hearty | 14 |
+| `FEED_AMOUNT_LINE` | Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water. | 60 |
+| `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It picks up once it warms up. | 60 |
 | `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
 | `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
-| `FEED_ROUTINE_HINT` | Feeding once a day? "Tomorrow morning" fits that rhythm. | 60 |
+| `FEED_ROUTINE_NOTE` | Feeding about once a day? A hearty feed lasts longest. | 60 |
 | `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
 | `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
 | `FEED_HOOCH_POUR` | Pour off | 18 |
 | `FEED_HOOCH_STIR` | Stir in | 18 |
 | `FEED_STEP_HOOCH` | Hooch | 14 |
-| `FEED_STEP_TIMING` | Timing | 14 |
 | `FEED_STEP_FLOUR` | Flour | 14 |
 | `FEED_STEP_HYDRATION` | Water | 14 |
 | `FEED_MIX_BTN` | Mix | 18 |
@@ -686,7 +734,22 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
 
-`FEED_ROUTINE_HINT` shows when the last 3 feeds were each at least 20 h apart and the chosen ratio peaks in under 10 h, at most once a week (mechanics §2.2). It describes the feeding rhythm, never how long the player was away.
+**Amount tiles (Phase 6, D-087, D-090).** Three tiles, left to right: `light` "Light" (1:1:1), `medium` "Medium" (1:2:2) and `hearty` "Hearty" (1:5:5), about 150 g in all. The ids are UI-only and never saved (game-designer). The key is `FEED_AMOUNT_<ID>_TITLE`, so a new id needs a new title row here. Each tile shows its title over the ratio, a value with no key. The words name the size of the meal next to the starter, so "Hearty" (keep less, feed more) is the one that takes longest to peak. They make no claim about speed, flavor or strength, which the forecast line covers. No tile ever shows a forecast: a time on a tile is the misreading D-087 removes.
+
+| id | Kept / flour / water at 60% | at 100% | at 125% |
+|---|---|---|---|
+| `light` | 58 / 58 / 35 g | 50 / 50 / 50 g | 46 / 46 / 58 g |
+| `medium` | 36 / 72 / 43 g | 30 / 60 / 60 g | 27 / 54 / 68 g |
+| `hearty` | 17 / 85 / 50 g | 14 / 70 / 70 g | 12 / 60 / 75 g |
+
+- **The grams** show in the pinned footer, which is two lines (ux): `FEED_AMOUNT_LINE`, then `FORECAST_LINE`. `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams, so a stiff light feed reads "Keep 58 g. Add 58 g flour, 35 g water." "Keep 50 g" is the discard said the way a baker weighs it, so there is no separate "Take out" line. When the starter weighs no more than the amount to keep, it keeps all of it and the feed goes ahead (D-090), and `kept_g` is what it really keeps.
+- **`FEED_ROUTINE_NOTE`** (D-090) takes the old routine hint's place and condition (mechanics §2.2: the last 3 feeds each at least 20 h apart, this feed's peak under 10 h, at most once a week), and shows only when the selected tile isn't `hearty`. It is advice about amounts, never about when to feed, and it never counts time away. "Hearty" in the line is the tile's word, so the two change together.
+- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix. Scientist-checked 2026-12-06 against the reference model: fed and chilled, it still has about half its fresh food after a day, and a fridge-cold jar takes about 3 h to warm to the counter. After about a week the food is gone, and the status says so.
+- `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired with no replacement (D-090): they said a ratio missed a schedule window, and with no window there is nothing to miss.
+
+**Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2). With ux's two-line footer (Phase 6), `FEED_DISCARD_LINE` ("Take out {grams} g first.") and `FEED_DISCARD_NONE` leave too: `FEED_AMOUNT_LINE` says how much to keep.
+
+Scientist (2026-12-06): `ONBOARD_FEED_AMOUNT` holds (King Arthur's ratio test, science §3; sim at 22 °C: 1:1:1 peaks at 6.2 h, 1:2:2 at 8.3 h, 1:5:5 at 11.2 h). The info line's weight is the starter's mass after the last feed, so no copy calls it exact or says it changes on its own.
 
 Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
 
@@ -1028,3 +1091,7 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **Last run, 2026-11-26:** `python3 -I tools/i18n/check_copy.py .` over 614 strings (narrative 123, events 69, game copy 422). First run found 3 over-length strings, all fixed. Second run: 0 problems. After the scientist's wave B review (21 fixes, 3 strings removed, 6 added, net 612 strings), the run still finds 0 problems. It also confirmed the smell rule shows all 3 variants within 300 feeds and never repeats a line on consecutive cycles. Phase 2, 2026-11-26: after adding `AWAY_CAPPED`, the checker reports 613 strings (narrative 123, events 68, game copy 422) and 0 problems, and `build_catalog.py` writes all 613 to `en.csv`. The T1 copy pass added the 13 `REASON_*` lines (§3.1), `JOURNAL_LOG_MOVE_FRIDGE` and `JOURNAL_LOG_RENAME`: 628 strings. The T3 copy pass added 12 UI keys (§2, §3.2, §6): 640 strings. The checker now also lints `pending_*.csv`. Phase 4 ended at 689 strings.
 
 **Phase 5, 2026-12-03:** the erase confirmations (§3.4), the privacy page (§3.5), credits and licenses (§3.6), three settings rows and `UI_BACK_BTN` (§3.2), and the notification permission note and button (§15) add 41 keys. The OD-46 pass rewrites the stage lines (§14.1) and three development lines (§6.5) and removes `MILESTONE_STAGE_STEADY_TOAST`. `{version}` joins §1.3. The one-time alert offer (§15, D-074, ux §21.10) adds 7 more keys, and D-075 rewrites `SMELL_ALCOHOL_3`. `python3 -I tools/i18n/check_copy.py .` reports 736 strings (narrative 126, events 70, game copy 540) and `OK`. `build_catalog.py` wrote all 736 to `en.csv` (sha256 `6e7430eaa56b904c`), and `--check` then printed `OK, up to date.`
+
+**Phase 6A, 2026-12-06 (D-086, D-087, D-090):** the info line (§3.7) adds 3 keys, the feed amounts (§7) add 7 (`FEED_AMOUNT_QUESTION`, 3 tile titles, `FEED_AMOUNT_LINE`, `FEED_DISCARD_NONE`, `FEED_ROUTINE_NOTE`) and B7 adds `ONBOARD_FEED_AMOUNT`. The schedule question's 11 keys are retired (§7). `FEED_FIT_FRIDGE` is reworded. New placeholders `{keep_g}`, `{flour_g}`, `{water_g}`, `{day}` and `{place}` (§1.3). `python3 -I tools/i18n/check_copy.py .` reports 734 strings (narrative 126, events 70, game copy 538) and `OK`.
+
+**Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 15 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, their two `_SHORT` forms for the last rung, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 746 strings (narrative 126, events 70, game copy 550) and `OK`.
