@@ -43,7 +43,7 @@ const float HOOCH_MAX_M = 0.010;
 const float BREATH_M = 0.0006;
 
 // Art-direction.md §16.3. Mirror art/textures/make_starter_masks.py.
-const float SIDE_REPEATS = 4.0;
+const float SIDE_REPEATS = 1.0;
 const float SIDE_TILE_M = 0.059690;
 const float TOP_TILE_M = 0.048;
 const float TOP_ROT = 0.6;

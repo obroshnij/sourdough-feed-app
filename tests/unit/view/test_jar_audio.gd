@@ -10,10 +10,14 @@ func test_every_mapped_file_exists_and_imports() -> void:
 	var files: Array[String] = []
 	files.append_array(JarAudio.FEEDBACK.values())
 	files.append_array(JarAudio.FEED.values())
-	files.append_array(["glass_tink", "starter_poke", "lid_lift", "lid_set", "sheet_open", "sheet_close",
+	files.append_array(JarAudio.LID.values())
+	files.append_array([JarAudio.JAR_LIFT, JarAudio.JAR_SET_DOWN])
+	files.append_array(["glass_tink", "starter_poke", "sheet_open", "sheet_close",
 			"smell_swell", "event_chime", "event_chime_soft", "mold_found", "starter_new"])
 	for i: int in 6:
 		files.append("bubble_pop_%d" % (i + 1))
+	for i: int in JarAudio.THREAD_TICKS:
+		files.append(JarAudio.THREAD_TICK % (i + 1))
 	for f: String in files:
 		check(ResourceLoader.exists(JarAudio.DIR + f + ".wav"), "%s.wav imports" % f)
 
@@ -30,6 +34,69 @@ func test_beats_map_to_their_sounds() -> void:
 	check_eq(JarAudio.bus_for("ui_tap"), &"Ui", "clicks on Ui")
 	check_eq(JarAudio.bus_for("sheet_open"), &"Ui", "sheet air on Ui")
 	check_eq(JarAudio.bus_for("feed_pour"), &"Sfx", "feed on Sfx")
+
+
+## 6B (audio-direction §9.2, D-099): JarHold's lift and set-down, JarLid's events by cause, the thread
+## ticks' variant per spot and their 30 ms gap, and the view's own feedback ticks staying quiet.
+func test_6b_hold_and_lid_events_play_their_files() -> void:
+	await U.tree_ready()
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var a := JarAudio.new()
+	tree.root.add_child(a)
+	a.set_process(false)
+	var got: Array[String] = []
+	a.voice_started.connect(func(f: String) -> void: got.append(f))
+	a.on_hold(JarHold.LIFTING, JarHold.ON_COUNTER)
+	a.on_hold(JarHold.HELD, JarHold.LIFTING)
+	a.on_hold(JarHold.SETTING_DOWN, JarHold.HELD)
+	a.on_hold(JarHold.LIFTING, JarHold.SETTING_DOWN)
+	a.on_hold(JarHold.SETTING_DOWN, JarHold.LIFTING)
+	a.on_hold(JarHold.ON_COUNTER, JarHold.SETTING_DOWN)
+	check_eq(got, ["jar_lift", "jar_set_down"] as Array[String], "one lift, one set-down; a turnaround plays neither")
+	got.clear()
+	a.tick(1.0)
+	for e: StringName in [&"free", &"snug", &"set", &"rest", &"rattle", &"knock"]:
+		a.on_lid(e, JarLid.CAUSE_AUTO)
+	check_eq(got, ["lid_free", "lid_snug", "lid_set", "lid_rest", "lid_rattle"] as Array[String],
+		"each event its file; the knocks are in lid_rattle")
+	got.clear()
+	a.tick(1.0)
+	for e: StringName in [&"free", &"snug", &"tick_3"]:
+		a.on_lid(e, JarLid.CAUSE_SNAP)
+	check(got.is_empty(), "a snap is silent")
+	for e: StringName in [&"free", &"tick_1"]:
+		a.on_lid(e, JarLid.CAUSE_PLAYER)
+		a.on_lid(e, JarLid.CAUSE_ASSIST)
+	check_eq(got.size(), 3, "player and assist trips sound too (the second tick in the same moment is dropped)")
+	got.clear()
+	a.tick(1.0)
+	for k: int in range(1, 8):
+		a.tick(JarAudio.THREAD_GAP_S + 0.001)
+		a.on_lid(StringName("tick_%d" % k), JarLid.CAUSE_PLAYER)
+	check_eq(got, ["lid_thread_tick_2", "lid_thread_tick_3", "lid_thread_tick_4", "lid_thread_tick_1",
+		"lid_thread_tick_2", "lid_thread_tick_3", "lid_thread_tick_4"] as Array[String], "tick k plays variant k % 4 + 1")
+	got.clear()
+	a.tick(1.0)
+	a.tick(1.0)
+	a.on_lid(&"tick_5", JarLid.CAUSE_AUTO)
+	a.on_lid(&"tick_4", JarLid.CAUSE_AUTO)
+	a.tick(JarAudio.THREAD_GAP_S * 0.5)
+	a.on_lid(&"tick_3", JarLid.CAUSE_AUTO)
+	a.tick(JarAudio.THREAD_GAP_S * 0.6)
+	a.on_lid(&"tick_2", JarLid.CAUSE_AUTO)
+	check_eq(got, ["lid_thread_tick_2", "lid_thread_tick_3"] as Array[String],
+		"the first crossing plays; others within THREAD_GAP_S are dropped, never queued")
+	got.clear()
+	a.tick(1.0)
+	a.quiet_feedback = true
+	a.on_feedback(&"tick")
+	a.quiet_feedback = false
+	check(got.is_empty(), "the view's own feedback tick plays no ui_tick")
+	a.on_feedback(&"tick")
+	check_eq(got, ["ui_tick"] as Array[String], "a UI tick still does")
+	check(not JarAudio.FEEDBACK.has(&"lid_free") and not JarAudio.FEEDBACK.has(&"lid_snug"),
+		"lid_free and lid_snug come from JarLid, not from FEEDBACK (director)")
+	a.free()
 
 
 ## D-081: no in-app sound or volume setting. JarAudio has no way to mute or turn down Master, and a running
