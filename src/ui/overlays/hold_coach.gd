@@ -35,8 +35,7 @@ var shown_key: StringName = &""
 var jar_ring: Control = null
 
 var _quiet_since_ms: int = -1
-## Where the mark's bottom edge sits. A wrapped label can grow the mark a frame after it's placed; it grows
-## upward from here, so it never covers the bar.
+## Where the mark's bottom edge sits. The mark keeps that edge as its height changes, so it never covers the bar.
 var _bottom: float = 0.0
 
 
@@ -55,9 +54,10 @@ func _ready() -> void:
 	coach.name = "HoldCoachMark"
 	add_child(coach)
 	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coach.resized.connect(func() -> void:
-		if shown_key != &"":
-			coach.position.y = _bottom - coach.size.y)
+	# The wrapped label first measures itself with no width (one character a line, about 1,000 pt tall), and
+	# a Control grows to its minimum but never shrinks back. So the mark refits each time its minimum changes,
+	# once the label has its real width too.
+	coach.minimum_size_changed.connect(_fit)
 
 
 ## Connects to the UI once (UiRoot._ready).
@@ -171,7 +171,15 @@ func _place() -> void:
 		var put_back: Control = ui.hud.hold_bar.button(&"put_back")
 		coach.pointer_x = put_back.get_global_rect().get_center().x - global_position.x - x
 	coach.custom_minimum_size = Vector2(w, 0.0)
-	coach.size = Vector2(w, 0.0)
-	coach.reset_size()
-	coach.position = Vector2(x, _bottom - coach.size.y)
+	coach.position.x = x
+	_fit()
+	_fit.call_deferred()
 	coach.queue_redraw()
+
+
+## Shrinks or grows the mark to its text (a size under the minimum clamps to it), its bottom edge kept.
+func _fit() -> void:
+	if not coach.visible:
+		return
+	coach.size = Vector2(coach.custom_minimum_size.x, 0.0)
+	coach.position.y = _bottom - coach.size.y
