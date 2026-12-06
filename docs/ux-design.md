@@ -1805,7 +1805,7 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 
 | Motion | Spec |
 |---|---|
-| Lift | 500 ms, `CUBIC` `EASE_OUT`. In the same 500 ms the camera eases to the home pose (yaw 0), so the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
+| Lift | 500 ms, `CUBIC` `EASE_OUT`. In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
 | Plate and bar | The top plate tucks (§3's tuck, 280 ms). The action bar crossfades to the hold bar on the same 72 pt plate (200 ms) |
 | Put back | 450 ms, `CUBIC` `EASE_IN_OUT`. The jar returns to its spot with its original rotation, the camera resumes from home, the hold bar crossfades back, the plate untucks |
 | Haptics | Lift: medium. Put back: light. Each can be turned off with Haptics (§14.3) |
@@ -2117,7 +2117,7 @@ Every haptic follows the Haptics setting. Sounds are sound-designer's: the spoon
 
 | Item | Proposal |
 |---|---|
-| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change. Needs art and tech-architect |
+| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11). Waiting on the director's confirmation and art's staging |
 | "Do the rest" | Not specced. Today, finishing quickly means "Do it for me" once per step (up to 7 taps), or ✕ then Feed → Do it for me (3 taps, losing the hand-measured grams). Add it only if playtests ask |
 | Hold rates | The §24.2 rates are starting values. T2 tunes them on the iPhone 13 Pro (device) |
 
