@@ -834,6 +834,21 @@ func close_distance(p: Vector3) -> float:
 	return sqrt(dr * dr + dy * dy)
 
 
+## The world ray through a viewport point: from the camera (ray_origin) along ray_normal. Camera3D's own
+## project_ray_normal ignores the frame shift's frustum offset in Godot 4.7.2: its ray lands frame_shift x
+## the viewport height off, 34.5 pt on the 17e home frame. This unprojects through the camera's projection.
+func ray_normal(pos_vp: Vector2) -> Vector3:
+	var size: Vector2 = camera.get_viewport().get_visible_rect().size
+	var ndc := Vector4(pos_vp.x / maxf(size.x, 1.0) * 2.0 - 1.0, 1.0 - pos_vp.y / maxf(size.y, 1.0) * 2.0, -1.0, 1.0)
+	var p: Vector4 = camera.get_camera_projection().inverse() * ndc
+	var local := Vector3(p.x, p.y, p.z) / p.w
+	return (camera.global_transform.basis * local).normalized()
+
+
+func ray_origin(_pos_vp: Vector2) -> Vector3:
+	return camera.global_transform.origin
+
+
 ## The camera's position for the current pose.
 func camera_position() -> Vector3:
 	return _orbit_position(yaw, pitch, distance(), target)

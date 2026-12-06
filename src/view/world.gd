@@ -531,8 +531,7 @@ func _press_route(pos: Vector2) -> StringName:
 		# The lid rests behind and right of the jar, so its rect overlaps the glass (QA-P6-23): where the
 		# glass is in front the press orbits. The rect's 8 pt pad still counts where the ray meets nothing.
 		if lid_rest_hit_rect().has_point(pos):
-			var cam: Camera3D = rig.camera
-			var where: StringName = hit_test(cam.project_ray_origin(pos), cam.project_ray_normal(pos))
+			var where: StringName = hit_test(rig.ray_origin(pos), rig.ray_normal(pos))
 			if where != &"starter" and where != &"glass":
 				return OrbitCamera.ROUTE_LID_CARRY
 	return OrbitCamera.ROUTE_ORBIT
@@ -553,9 +552,8 @@ func _on_tapped(screen_pos: Vector2) -> void:
 	if rig.route == OrbitCamera.ROUTE_LID_TWIST or rig.route == OrbitCamera.ROUTE_LID_CARRY:
 		_lid_tap_pending = true
 		return
-	var cam: Camera3D = rig.camera
-	var origin: Vector3 = cam.project_ray_origin(screen_pos)
-	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	var origin: Vector3 = rig.ray_origin(screen_pos)
+	var dir: Vector3 = rig.ray_normal(screen_pos)
 	var where: StringName = hit_test(origin, dir)
 	if where == &"":
 		return
@@ -700,8 +698,7 @@ func hit_point(origin: Vector3, dir: Vector3) -> Vector3:
 
 ## The rig's point_picker: the jar point under a viewport position.
 func _pick_point(pos: Vector2) -> Vector3:
-	var cam: Camera3D = rig.camera
-	return hit_point(cam.project_ray_origin(pos), cam.project_ray_normal(pos))
+	return hit_point(rig.ray_origin(pos), rig.ray_normal(pos))
 
 
 ## The lid on the jar as a cylinder about the jar's axis (it stays coaxial until it lifts clear), in jar
