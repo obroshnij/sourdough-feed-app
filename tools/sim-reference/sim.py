@@ -1033,6 +1033,12 @@ SCHEDULES = [
     ('T22', 'Neglect to mold, then a refused feed at 300 h', 'mature', 336, [_feed(0), _feed(300)]),
     ('T23', 'Domain edge: 40 C, 20% RH, cloth, 5 d', 'mature', 120, [_env(0, 40.0, 20.0, 'cloth'), _feed(0)]),
     ('T24', 'Domain edge: 0 C, 80% RH, fed, 5 d', 'mature', 120, [_env(0, 0.0, 80.0), _feed(0)]),
+    ('T25', 'Hand feed at the 200 g total (spec §21.4): keep 5 g + 97 g + 98 g (flour at its cap), '
+            'then at 24 h keep 100 g + 50 g + 50 g (keep at its max, flour at its min), 48 h', 'mature', 48,
+     [_feed(0, kept=5.0, flour_g=97.0, water_g=98.0, u=0.35), _feed(24, kept=100.0, flour_g=50.0, water_g=50.0, u=0.8)]),
+    ('T26', 'Hand feed at the 50 g total (spec §21.4): keep 25 g + 13 g + 12 g (flour near its min), '
+            'then at 24 h keep 10 g + 20 g + 20 g, 48 h', 'mature', 48,
+     [_feed(0, kept=25.0, flour_g=13.0, water_g=12.0, u=0.6), _feed(24, kept=10.0, flour_g=20.0, water_g=20.0, u=0.15)]),
 ]
 
 
@@ -1074,7 +1080,7 @@ def write_traces(outdir):
     import json
     import os
     os.makedirs(outdir, exist_ok=True)
-    manifest = {'spec': 'starter-simulation-spec.md v1', 'dt_s': P['dt_s'],
+    manifest = {'spec': 'starter-simulation-spec.md v1.2', 'dt_s': P['dt_s'],
                 'row_rule': 'every whole hour, after that minute\'s events, before that minute\'s step',
                 'start_states': {'seed': 'State() defaults, temp_c 22',
                                  'mature': 'mature(): seed fed 50 g + 50 g white_bread + 50 g water, 12 h at the counter',
@@ -1098,8 +1104,112 @@ def write_traces(outdir):
     print(f"wrote {len(SCHEDULES)} traces, {total} rows, to {outdir}")
 
 
+# ------------------------------------------------------------------ cap sweep (qa-engineer HF-01, spec §21.4)
+CAPS_DOMAIN = dict(jar_g=(1.0, 210.0), kept=(0.0, 250.0), flour=(0.0, 300.0), water=(0.0, 400.0))
+
+
+def _caps_inputs(seed, count):
+    """Seeded inputs: 40% drawn inside the bounds, 40% across the whole domain, 20% on or next to a bound.
+    Half of the first two groups are whole grams (what the scale shows), half fractional."""
+    r = random.Random(seed)
+    d = CAPS_DOMAIN
+    out = []
+    for _ in range(count):
+        u = r.random()
+        whole = r.random() < 0.5
+        if u < 0.4:
+            jar = d['jar_g'][0] + r.random() * (d['jar_g'][1] - d['jar_g'][0])
+            k_lo, k_hi = min(HAND['kept_min'], jar), min(HAND['kept_max'], jar)
+            k = k_lo + r.random() * (k_hi - k_lo)
+            f_lo = max(HAND['flour_min'], HAND['flour_per_kept_min'] * k)
+            f = f_lo + r.random() * ((HAND['total_max'] - k) / 2.0 - f_lo)
+            w_lo, w_hi = f * HAND['hyd_min'] / 100.0, min(f * HAND['hyd_max'] / 100.0, HAND['total_max'] - k - f)
+            w = w_lo + r.random() * (w_hi - w_lo)
+            vals = dict(jar_g=jar, kept=k, flour=f, water=w)
+            if whole:   # rounding can step just past a bound; the cap then moves it back
+                vals = {key: float(round(v)) for key, v in vals.items()}
+                vals['jar_g'] = max(d['jar_g'][0], vals['jar_g'])
+        elif u < 0.8:
+            vals = {}
+            for key, (lo, hi) in d.items():
+                v = lo + r.random() * (hi - lo)
+                vals[key] = float(math.floor(v)) if whole else v
+            vals['jar_g'] = max(d['jar_g'][0], vals['jar_g'])
+        else:
+            jar = 1.0 + math.floor(r.random() * 210.0)
+            k = r.choice([jar, jar - 1.0, 4.0, 5.0, 6.0, 99.0, 100.0, 101.0, 0.0])
+            kc = clamp(k, min(HAND['kept_min'], jar), min(HAND['kept_max'], jar))
+            f_lo = max(HAND['flour_min'], HAND['flour_per_kept_min'] * kc)
+            f_hi = (HAND['total_max'] - kc) / 2.0
+            f = r.choice([f_lo, f_lo - 1.0, f_lo + 1.0, f_hi, f_hi - 1.0, f_hi + 1.0, 0.0])
+            fc = clamp(f, f_lo, f_hi)
+            w = r.choice([fc * HAND['hyd_min'] / 100.0, fc * HAND['hyd_max'] / 100.0, HAND['total_max'] - kc - fc,
+                          fc, 0.0, fc * HAND['hyd_max'] / 100.0 + 1.0])
+            vals = dict(jar_g=jar, kept=max(0.0, k), flour=max(0.0, f), water=max(0.0, w))
+        out.append(vals)
+    return out
+
+
+def caps(inputs):
+    """cap_hand_feed and hand_feed_notes over each input, plus self-checks. Returns (cases, problems)."""
+    h = HAND
+    cases, problems = [], []
+    for i, x in enumerate(inputs):
+        jar, k0, f0, w0 = (float(x[key]) for key in ('jar_g', 'kept', 'flour', 'water'))
+        if jar < CAPS_DOMAIN['jar_g'][0]:
+            problems.append(f"case {i}: jar_g {jar} is under {CAPS_DOMAIN['jar_g'][0]} g, outside the sweep's domain")
+            continue
+        k, f, w = cap_hand_feed(jar, k0, f0, w0)
+        notes = hand_feed_notes(k, f, w)
+        e = 1e-9
+        ok = (min(h['kept_min'], jar) - e <= k <= min(h['kept_max'], jar) + e
+              and max(h['flour_min'], h['flour_per_kept_min'] * k) - e <= f <= (h['total_max'] - k) / 2.0 + e
+              and f * h['hyd_min'] / 100.0 - e <= w <= f * h['hyd_max'] / 100.0 + e
+              and k + f + w <= h['total_max'] + e
+              and cap_hand_feed(jar, k, f, w) == (k, f, w))
+        if not ok:
+            problems.append(f"case {i}: {x} -> {(k, f, w)} breaks a §21.4 bound or is not a fixed point")
+        cases.append({'jar_g': jar, 'kept': k0, 'flour': f0, 'water': w0,
+                      'out': {'kept': k, 'flour': f, 'water': w}, 'notes': notes})
+    return cases, problems
+
+
+def caps_main(argv):
+    import argparse
+    import json
+    ap = argparse.ArgumentParser(prog='sim.py caps', description='cap_hand_feed sweep for HF-01 (spec §21.4)')
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument('--seed', type=int, help='seeded random inputs (use with --count)')
+    src.add_argument('--in', dest='infile', help='JSON: a list of {jar_g, kept, flour, water}, or {"cases": [...]}')
+    ap.add_argument('--count', type=int, default=10000)
+    ap.add_argument('--out', help='write the JSON here instead of stdout')
+    a = ap.parse_args(argv)
+    if a.infile:
+        with open(a.infile) as fh:
+            data = json.load(fh)
+        inputs = data['cases'] if isinstance(data, dict) else data
+    else:
+        inputs = _caps_inputs(a.seed, a.count)
+    cases, problems = caps(inputs)
+    doc = {'tool': 'sim.py caps', 'spec': 'starter-simulation-spec.md v1.2 §21.4', 'seed': a.seed,
+           'source': a.infile, 'count': len(cases), 'hand': HAND, 'domain': CAPS_DOMAIN,
+           'notes_on': 'the capped grams', 'cases': cases}
+    text = json.dumps(doc, indent=1)
+    if a.out:
+        with open(a.out, 'w') as fh:
+            fh.write(text + '\n')
+    else:
+        print(text)
+    for p in problems:
+        print('FAIL ' + p, file=sys.stderr)
+    print(f"caps: {len(cases)} cases, {len(problems)} problems", file=sys.stderr)
+    return 1 if problems else 0
+
+
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'all'
+    if what == 'caps':
+        sys.exit(caps_main(sys.argv[2:]))
     failed = 0
     if what in ('vectors', 'all'):
         failed = vectors()

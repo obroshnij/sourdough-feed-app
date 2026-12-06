@@ -4,7 +4,7 @@ Owner: `sourdough-scientist`. This is the authority for every starter number. Sc
 
 **Status:** v1.2, Phase 6. Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
 
-**v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so the golden traces (DIFF-01) are byte-identical (checked).
+**v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so golden traces T01 to T24 (DIFF-01) are byte-identical (checked). Two traces are added for qa-engineer: T25 (hand feeds at the 200 g total) and T26 (at the 50 g total), so a port is tested away from 150 g.
 - §21 (new): the info line's weight and temperature, the `temp_trend` readout, `hooch_g`, the hand-feed bounds and the cap rule, the screw lid and the open jar, a feed in real time, and the hand-feed safety rules.
 - §1, §2.1, §2.2, §6: pointers to §21.
 - §18: vectors V22 to V26 (V26: hand feeds at the 50 g and 200 g totals, for QA). §19: three knobs. §20: three simplifications.
@@ -559,7 +559,7 @@ What the info line (D-086), the screw lid (D-088, D-089) and the feed by hand (D
 | counter to proofing_box at 30 °C | +1 | 2.1 h |
 | warm_spot to fridge | −1 | 3.6 h |
 
-After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C at 2 h, 20 °C at 3 h, and the cold `dormant` ends at 0.73 h. Because temp_c only ever approaches the place's temperature (§14.2), use a strict `>` against 2.0, never an equality test. All of this is **tuned** (the 1.5 h lag, §3).
+After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C at 2 h, 20 °C at 3 h, and the cold `dormant` ends at 0.73 h. Because temp_c only ever approaches the place's temperature (§14.2), use a strict `>` against 2.0, never an equality test. A move of exactly 2 °C (for example the proofing box dial from 24 to 26 °C) can show the word for one 60 s tick, because temp_c is still a hair short of the old temperature (0.0007 °C after 12 h). That is true and brief, so it stays (QA-P6-14). A starter set exactly to the old temperature never shows it. All of this is **tuned** (the 1.5 h lag, §3).
 
 ### 21.3 Hooch grams
 ```
@@ -589,13 +589,13 @@ kept  = clamp(kept,  min(5, jar_g), min(100, jar_g))
 flour = clamp(flour, max(10, 0.5 × kept), (200 − kept) / 2)
 water = clamp(water, 0.5 × flour, min(1.5 × flour, 200 − kept − flour))
 ```
-These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open.
+These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open. `python3 -I tools/sim-reference/sim.py caps --seed N --count M` writes a seeded sweep of this rule and the notes as JSON, and checks that every output is inside the bounds and unchanged by a second cap (HF-01; see the sim-reference README).
 
 What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws gave no NaN and nothing out of range. Culture hydration stayed 50 to 150%, food right after the feed ≥ 0.44, and no feed was `hungry` 1 h later. Only the ratios matter to the sim. A 5/25/25 feed and a 40/200/200 feed give identical states (V23), so a hand feed of any size inside the bounds behaves like its ratio in §15. The 6A tiles (D-090) all sit inside the hard bounds. V26 pins exact outcomes at the 50 g and 200 g totals, so a port is tested away from 150 g.
 
 ### 21.5 The screw lid and the open jar (6B)
 - A screw lid closed short of snug is `loose_lid` (cover_dry 0.35). Bakers close a screw-top jar loosely so gas can escape, and a tight lid can pop off (SCI §12.2). The game has no "tighten" step, and the jar never shows a domed or bulging lid.
-- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5): a hand feed resumed within 10 min keeps the lid off. That is still under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
+- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5, D-094): during a hand feed in progress, the lid stays as the player left it, and the feed resumes as left within 10 min. A dropped feed puts the lid back on before the jar is shown. Ten minutes uncovered is under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
 - Smelling and inspecting with the lid off give the same results as today.
 
 ### 21.6 A feed in real time (6C)

@@ -6,7 +6,7 @@ Owner: `sourdough-scientist`. One self-contained Python file, `sim.py`, that imp
 
 - Spec v1.1: every equation in §3 to §11, the **§7 per-step procedure** (simultaneous explicit Euler, 60 s fixed step, start-of-step `temp_c`, then clamp, mold latch, peaks, temperature lag, clock), feeding in §6 (including `stir_in` and generation-weighted maturity), state and `rise_phase` derivation in §12 (with `dormant_cause`), the smell model in §13 (musty first and undamped, ties by vision.md order), and the §13.1 smell check (`smell_check()`, vector V21).
 - v1.1 changed only smell (the `pleasantly_tangy` curve) and added the smell check. Stored fields and states are unchanged, so the `trace` output is byte-identical to v1 and the committed golden traces stay valid.
-- v1.2 (Phase 6, spec §21) adds four pure helpers and changes no equation: `temp_trend()` (the warming or cooling word), `hooch_g()` (what a pour-off takes off the scale), `cap_hand_feed()` (the hand-feed hard bounds) and `hand_feed_notes()` (the soft 1:1 to 1:10 notes). Vectors V22 to V25 check them, and V26 pins hand feeds at the 50 g and 200 g totals. The `trace` output is still byte-identical, so the golden traces stay valid.
+- v1.2 (Phase 6, spec §21) adds four pure helpers and changes no equation: `temp_trend()` (the warming or cooling word), `hooch_g()` (what a pour-off takes off the scale), `cap_hand_feed()` (the hand-feed hard bounds) and `hand_feed_notes()` (the soft 1:1 to 1:10 notes). Vectors V22 to V25 check them, and V26 pins hand feeds at the 50 g and 200 g totals. Traces T01 to T24 are still byte-identical. v1.2 adds T25 and T26 (hand feeds at the 200 g and 50 g totals, for qa-engineer), and the manifest now says v1.2.
 - `feed_u` is passed in explicitly. `feed_jitter = 0.95 + 0.10 × feed_u`, as in §17.
 - Not implemented: the §14 inspection readouts and the §14.1 event rules. Those are thin lookups over the state, owned by the game layer.
 
@@ -19,6 +19,7 @@ python3 -I tools/sim-reference/sim.py vectors        # V1 to V26 (spec §18), 15
 python3 -I tools/sim-reference/sim.py calibration    # calibration rows (spec §15)
 python3 -I tools/sim-reference/sim.py all            # both, about 10 s on the Mac
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # golden JSON traces (below)
+python3 -I tools/sim-reference/sim.py caps --seed 1 --count 10000 --out FILE   # hand-feed cap sweep (below)
 ```
 
 `-I` (isolated mode) ignores environment variables and user site-packages. The file imports nothing outside the standard library, so it runs the same anywhere.
@@ -27,12 +28,22 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # golden JSON traces (below
 
 ## Golden traces (`trace`)
 
-`trace OUTDIR` writes `T01.json` to `T24.json` plus `manifest.json`: 24 fixed schedules, 3,988 rows, about 3 MB. qa-engineer commits them as `tests/golden/reference_traces/` for DIFF-01. Only `sourdough-scientist` regenerates them, and only when the spec changes. Two runs are byte-identical.
+`trace OUTDIR` writes `T01.json` to `T26.json` plus `manifest.json`: 26 fixed schedules, 4,086 rows, about 3 MB. qa-engineer commits them as `tests/golden/reference_traces/` for DIFF-01. Only `sourdough-scientist` regenerates them, and only when the spec changes. Two runs are byte-identical.
 
-- **Schedules** (listed in `SCHEDULES` in `sim.py`): the fixture build; 1:1:1 at 22, 24 and 28 °C; 1:5:5 and 1:10:10; rye, whole wheat at 60%, spelt at 125%; neglect at the counter, the warm spot with cloth, and 35 °C; fridge round trips; rapid feeds; once- and twice-a-day routines; recovery from unhealthy; stir-in; location moves mid-rise; a young starter; a refused feed on a moldy starter; the 0 °C and 40 °C domain edges.
+- **Schedules** (listed in `SCHEDULES` in `sim.py`): the fixture build; 1:1:1 at 22, 24 and 28 °C; 1:5:5 and 1:10:10; rye, whole wheat at 60%, spelt at 125%; neglect at the counter, the warm spot with cloth, and 35 °C; fridge round trips; rapid feeds; once- and twice-a-day routines; recovery from unhealthy; stir-in; location moves mid-rise; a young starter; a refused feed on a moldy starter; the 0 °C and 40 °C domain edges; hand feeds at the 200 g and 50 g totals (T25, T26: keep, flour and water at their §21.4 bounds).
 - **Events** carry explicit `feed_u` values, so traces need no RNG. Each event applies at its minute, in listed order. An `env` event replaces the whole environment.
 - **Rows** are taken every whole hour, after that minute's events and before that minute's step. Each row holds `t_h`, every stored field, and the derived `state`, `rise_phase` and `dormant_cause`. Floats are written with Python's shortest round-trip repr, so they parse back to the exact double.
 - **Start states:** `seed` = `State()` defaults; `mature` = `mature()`; `young` = `mature()` with maturity 0.2. The initial environment is the counter (22 °C, 50% RH, `loose_lid`, `classic_jar`).
+
+## Hand-feed cap sweep (`caps`, for HF-01)
+
+`caps` runs `cap_hand_feed()` and `hand_feed_notes()` (spec §21.4) over many inputs and writes one JSON file, so the GDScript `FeedBounds` can be checked against it.
+
+- `--seed N --count M`: seeded inputs. 40% are drawn inside the bounds, 40% across the whole domain (jar 1 to 210 g, keep 0 to 250 g, flour 0 to 300 g, water 0 to 400 g), and 20% sit on or next to a bound. Half of the first two groups are whole grams. Seed 1 with 10,000 cases: 5,748 capped, 4,252 unchanged, 184 with under 5 g in the jar, 3,676 at the 200 g total; notes `thin_feed` 4,731, `big_feed` 904, none 4,365. About 0.1 s.
+- `--in FILE`: your own inputs, a JSON list of `{jar_g, kept, flour, water}` or `{"cases": [...]}`. `jar_g` must be at least 1 g.
+- Output: each case's input, `out` (the capped kept, flour and water) and `notes` (on the capped grams), plus `hand` (the bounds used). Without `--out` it prints to stdout.
+- Self-check: every output must sit inside the §21.4 bounds and be a fixed point (capping it again changes nothing). Any miss prints a `FAIL` line on stderr and exits 1. A planted flour-cap bug, (200 - kept) / 1.5, fails 3,421 of the 10,000 cases.
+- To match it from GDScript, repeat the same operations in the same order, for example `flour * hyd_min / 100.0`, not `flour * 0.5`. Compare with the trace tolerance below, because a JSON parser may not round every long decimal to the same double.
 
 ## Regenerating the test vectors
 
