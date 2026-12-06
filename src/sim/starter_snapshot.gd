@@ -24,24 +24,24 @@ var trait_id: StringName = &""
 ## proofing box the player's setting. Raw, so a later °F setting converts from it. Set for an empty jar too.
 var temperature_c: float = 22.0
 ## D-091: &"warming" or &"cooling" while the starter's own temperature (StarterState.temp_c) is more than
-## TREND_THRESHOLD_C away from the place's, by sign, else &"steady" (and for an empty jar). The line says
+## SimConstants.TEMP_TREND_C away from the place's, by sign, else &"steady" (and for an empty jar). The line says
 ## "warming up" or "cooling down" next to temperature_c. A sim step can flip it back to steady (about 3.3 h
 ## after leaving the fridge), and tick() sends that with the next state_changed.
 var temperature_trend: StringName = &"steady"
 ## The starter's own weight in grams (StarterState.mass_g), not counting the jar. Only a feed changes it.
 ## 0 for an empty jar.
 var mass_g: float = 0.0
-## Whole days since adoption (born_unix), measured on the sim clock (sim_time_unix), so a device clock moved
-## back, daylight saving or a time zone change never changes it. The same count as Memorial.days_together().
-## 0 for an empty jar. The line shows day_number instead; nothing reads this one yet.
+## Whole days since adoption (born_unix), measured on the sim clock (sim_time_unix), so daylight saving or a
+## time zone change never changes it. A clock set back more than 6 h re-anchors the sim clock and lowers it,
+## as it does day_number (D-098). The same count as Memorial.days_together(). 0 for an empty jar. The line
+## shows day_number instead; nothing reads this one yet (kept by the director's ruling).
 var age_days: int = 0
 ## game-designer's "Day N" (D-090): the local calendar day in the player's care, 1 on the adoption day
 ## (LocalDay with the session's UTC offset, in step with the journal's dates), at least 1. 0 for an empty jar.
 ## Session pins it to 1 during the onboarding demo.
 var day_number: int = 0
 
-## D-091: how far the starter's temperature may be from the place's and still read steady, in °C.
-const TREND_THRESHOLD_C: float = 2.0
+## The trend's threshold is SimConstants.TEMP_TREND_C (moved there by D-096, next to the reference model's).
 const TRENDS: Array[StringName] = [&"warming", &"cooling", &"steady"]
 
 
@@ -85,13 +85,14 @@ static func day_number_of(s: StarterState, utc_offset_s: int) -> int:
 		+ 1, 1)
 
 
-## D-091, spec §21.2 (temp_trend in sim.py, V24): &"warming" when the starter is more than TREND_THRESHOLD_C
-## colder than its place, &"cooling" when it is more than that warmer, else &"steady". The place's temperature
-## is clamped to T_ENV_MIN..T_ENV_MAX first, as Sim.step does, so the trend settles where the starter does.
+## D-091, spec §21.2 (temp_trend in sim.py, V24): &"warming" when the starter is more than
+## SimConstants.TEMP_TREND_C colder than its place, &"cooling" when it is more than that warmer, else &"steady".
+## The place's temperature is clamped to T_ENV_MIN..T_ENV_MAX first, as Sim.step does, so the trend settles
+## where the starter does.
 static func trend_of(starter_temp_c: float, place_temp_c: float) -> StringName:
 	var gap: float = clampf(place_temp_c, SimConstants.T_ENV_MIN, SimConstants.T_ENV_MAX) - starter_temp_c
-	if gap > TREND_THRESHOLD_C:
+	if gap > SimConstants.TEMP_TREND_C:
 		return &"warming"
-	if gap < -TREND_THRESHOLD_C:
+	if gap < -SimConstants.TEMP_TREND_C:
 		return &"cooling"
 	return &"steady"
