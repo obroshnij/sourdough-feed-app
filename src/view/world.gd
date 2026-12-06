@@ -24,6 +24,8 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 const LID_LEAD_T: float = 1.5
 ## ux §23.2: a press counts as on the jar inside its projected rect plus this much.
 const HIT_PAD_PT: float = 8.0
+## Points sampled around each rim of a hit rect's cylinder. 32 misses a circle's extent by under 0.5%.
+const HIT_RIM_SAMPLES: int = 32
 
 ## Off for the dev scrubber, which drives the jar directly.
 @export var follow_session: bool = true
@@ -642,12 +644,22 @@ func lid_rest_hit_rect() -> Rect2:
 	return _projected_rect(mi.global_transform, mi.get_aabb())
 
 
+## The screen rect of the upright cylinder inside `box` (local +Y up), sampled around both rims, plus 8 pt.
+## The jar and the lids are round: the box's corners overstated the seated lid about 2x in height and
+## pushed the resting lid's rect over the glass (QA-P6-23). ux §23.2 and §23.5 measure the silhouette.
 func _projected_rect(xf: Transform3D, box: AABB) -> Rect2:
 	var cam: Camera3D = rig.camera
+	var c: Vector3 = box.get_center()
+	var rx: float = box.size.x * 0.5
+	var rz: float = box.size.z * 0.5
 	var rect := Rect2()
-	for i: int in 8:
-		var p: Vector2 = cam.unproject_position(xf * box.get_endpoint(i))
-		rect = Rect2(p, Vector2.ZERO) if i == 0 else rect.expand(p)
+	for i: int in HIT_RIM_SAMPLES:
+		var a: float = TAU * float(i) / float(HIT_RIM_SAMPLES)
+		var x: float = c.x + cos(a) * rx
+		var z: float = c.z + sin(a) * rz
+		var lo: Vector2 = cam.unproject_position(xf * Vector3(x, box.position.y, z))
+		var hi: Vector2 = cam.unproject_position(xf * Vector3(x, box.end.y, z))
+		rect = Rect2(lo, Vector2.ZERO).expand(hi) if i == 0 else rect.expand(lo).expand(hi)
 	return rect.grow(HIT_PAD_PT / maxf(rig.pt_per_unit(), 0.0001))
 
 
@@ -814,7 +826,8 @@ func _apply_lid_pose() -> void:
 	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown)
 	_lid_t_shown = lid.t
 	_lid_jar_shown = j
-	var rest := Transform3D(Basis.IDENTITY, jar.lid_spot.origin)
+	# Spot_Lid whole, so a yaw art gives it (art §24.1 says 25 degrees; the GLB's Empty has none yet) shows.
+	var rest: Transform3D = jar.lid_spot
 	var poses: Dictionary[StringName, Transform3D] = {}
 	for cover: StringName in JarView.LID_COVERS:
 		if not jar.covers.has(cover):
