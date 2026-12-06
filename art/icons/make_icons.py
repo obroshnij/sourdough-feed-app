@@ -17,7 +17,12 @@ File names: <group>_<canonical id>_<variant>.svg, groups status, action, inspect
 Plus five utility icons, one variant each: ui_settings, ui_close, ui_back,
 ui_check, ui_chevron_right. And two info-line icons (D-091, Phase 6A), one variant
 each: info_warming and info_cooling, a thermometer with an up or a down arrow. The
-arrow's direction carries the meaning, never the color.
+arrow's direction carries the meaning, never the color. And six hold-bar icons
+(Phase 6B, ux-design §23.2 and §23.4), one variant each: hold_turn_left,
+hold_turn_right, hold_closer, hold_farther, hold_put_back, hold_pick_up.
+
+Every SVG imports in Godot at svg/scale 4 with mipmaps (96 px for a 24 pt icon).
+New files get that .import written here, so Godot never picks its 1x default.
 """
 
 import math
@@ -195,6 +200,46 @@ def gear():
 MERCURY = p("M8 15V10") + circle(8, 17.3, 1.8, True)
 
 
+def arrowhead(tip, direction, length=4.0, spread_deg=35.0):
+    """Two strokes back from tip, opening spread_deg each side of the reversed direction."""
+    dx, dy = direction
+    n = math.hypot(dx, dy)
+    bx, by = -dx / n, -dy / n
+    c, s = math.cos(math.radians(spread_deg)), math.sin(math.radians(spread_deg))
+    a = (tip[0] + length * (bx * c - by * s), tip[1] + length * (bx * s + by * c))
+    b = (tip[0] + length * (bx * c + by * s), tip[1] + length * (-bx * s + by * c))
+    return "M%.2f %.2fL%.2f %.2fL%.2f %.2f" % (a[0], a[1], tip[0], tip[1], b[0], b[1])
+
+
+def turn(right):
+    """6B hold bar: the jar turning about its own axis. The orbit is a flat ellipse (a turntable seen
+    from a little above), so it never reads as inspect_development's round orbit. Its back half is
+    hidden by the jar; the arrowhead rides the front half, low on the side the jar turns toward.
+    The left icon is the exact mirror of the right one."""
+    m = 1.0 if right else -1.0                              # mirror about x = 12
+    cx, cy, rx, ry = 12.0, 14.0, 9.0, 4.0
+    a0, a1 = math.radians(200.0), math.radians(40.0)       # tail upper left, head lower right
+    x0, y0 = cx + m * rx * math.cos(a0), cy + ry * math.sin(a0)
+    x1, y1 = cx + m * rx * math.cos(a1), cy + ry * math.sin(a1)
+    tangent = (m * rx * math.sin(a1), -ry * math.cos(a1))    # direction of travel at the head
+    head = arrowhead((x1, y1), tangent)
+    jar = rrect(9, 5, 15, 12.5, 1.5) + "M10 2.8H14"          # symmetric about x = 12
+    sweep = 0 if right else 1
+    orbit = "M%.2f %.2fA%g %g 0 0 %d %.2f %.2f" % (x0, y0, rx, ry, sweep, x1, y1)
+    return p(jar) + p(orbit) + p(head)
+
+
+LENS = ring(10.5, 10.5, 6.5)
+HANDLE = "M15.2 15.2L20.5 20.5"
+# An open right hand, palm toward the player, fingers up: four U-shaped fingers 3 px wide on a
+# rounded palm, the thumb out to the left.
+HAND = ("M8 13.5V6A1.5 1.5 0 0 1 11 6V11.5"
+        "M11 11.5V4.5A1.5 1.5 0 0 1 14 4.5V11.5"
+        "M14 11.5V5.5A1.5 1.5 0 0 1 17 5.5V12"
+        "M17 12V8.5A1.5 1.5 0 0 1 20 8.5V14.5C20 18.4 17.4 21 13.8 21H12.6"
+        "C10.5 21 8.8 20 7.6 18.4L4.4 14A1.5 1.5 0 0 1 6.9 12.3L8 13.5")
+
+
 # Utility icons for the HUD and sheets (requested by T3). One variant each.
 UI = {
     "ui_settings": p(gear()) + circle(12, 12, 2.8),
@@ -206,6 +251,14 @@ UI = {
     # to a new place's temperature. Same thermometer, the arrow says which way.
     "info_warming": p(THERMO) + MERCURY + p("M17.5 19.5V5") + p("M15 7.5L17.5 5L20 7.5"),
     "info_cooling": p(THERMO) + MERCURY + p("M17.5 5V19.5") + p("M15 17L17.5 19.5L20 17"),
+    # 6B hold bar (ux-design §23.4) and Inspect's "Pick it up" chip (§23.2), requested by T3.
+    # Both Turn buttons share the label "Turn": the arrowhead's side is the only difference.
+    "hold_turn_left": turn(right=False),
+    "hold_turn_right": turn(right=True),
+    "hold_closer": p(LENS) + p(HANDLE) + p("M10.5 7.5V13.5") + p("M7.5 10.5H13.5"),
+    "hold_farther": p(LENS) + p(HANDLE) + p("M7.5 10.5H13.5"),
+    "hold_put_back": p("M12 3V14.5") + p("M7.5 10L12 14.5L16.5 10") + p("M4 20H20"),
+    "hold_pick_up": p(HAND),
 }
 
 STATUS_TONES = {   # ux-design §11 / §16.1: tone, pill fill
@@ -232,7 +285,25 @@ def write_all():
         with open(path, "w") as f:
             f.write(HEAD + body + "</svg>\n")
         written.append(path)
+    for path in written:
+        write_import_if_missing(path)
     return written
+
+
+IMPORT_REFERENCE = os.path.join(OUT, "ui_settings.svg.import")
+
+
+def write_import_if_missing(svg_path):
+    """Give a new icon the same import params as the rest (svg/scale 4, mipmaps). Godot fills in the
+    uid and the paths on the next --import. Existing .import files are never touched."""
+    imp = svg_path + ".import"
+    if os.path.exists(imp):
+        return
+    ref = open(IMPORT_REFERENCE).read()
+    params = ref[ref.index("[params]"):]
+    with open(imp, "w") as f:
+        f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n' + params)
+    print("WROTE %s (svg/scale 4, mipmaps)" % imp)
 
 
 def check():
