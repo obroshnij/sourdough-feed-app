@@ -3,8 +3,9 @@ extends TestCase
 ## In Godot 4.7.2, Camera3D.project_ray_normal() ignores the frustum offset OrbitCamera uses to center the jar
 ## in the UI region, so from Phase 3 until t2-view's 274e3f6 every tap ray landed about 34.5 pt above the finger
 ## on the 17e home frame. project_local_ray_normal() is the same ray in camera space, so it is banned too. Only
-## orbit_camera.gd may call them (its HOLD-07 canary compares the two). Comments are skipped: they may name the
-## trap. project_ray_origin() is not banned: for a perspective camera it is the camera's position either way.
+## orbit_camera.gd may call them. HOLD-07's canary compares the two rays: test_hold_07_the_screen_ray_follows_
+## the_frame_shift in tests/unit/view/test_world_hold.gd. Comments are skipped: they may name the trap.
+## project_ray_origin() is not banned: for a perspective camera it is the camera's position either way.
 
 const SRC_DIR: String = "res://src"
 const ALLOWED: PackedStringArray = ["res://src/view/orbit_camera.gd"]
