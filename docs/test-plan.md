@@ -1,8 +1,8 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 6 (hands-on care, D-085). Last updated 2026-12-06 (6A's tests run on QA's scratch merge with T1, T3, narrative and the scientist: §3C.8 counted, AC-38.6 to 38.8 corrected from the runs, QA-P6-14 and QA-P6-15, LINT-14, BT-11 over the amounts, golden traces T25 and T26; then QA-P6-14 accepted (spec §21.2), QA-P6-15 fixed (T3 c3e27ba, EC-43 passes), OD-58 resolved by D-098, and §3C.8 recounted on T3 627d574; before that, the Phase 6 rows, §3C: 6A's info line, feed amounts and B7 in full, with 6B and 6C drafts; D-086 to D-094; BT-17 revised and BT-18 to BT-23 in §4.2; EC-41 to EC-50; MAN-P6A; the Phase 6 definition of done; OD-58 to OD-60). Before that, 2026-12-05 (D-082, no background room tone: AC-22.10 removed; AC-22.1, 22.2, 22.7, 22.11 and 22.12 reworded; the new AC-22.13 "idle is silent"; their traceability, MAN-D5, MAN-P5.5 and OD-55; then the sound-designer's overlap numbers in AC-22.11, finding QA-P5-7 (the feed's hooch and settle beats never reach the jar), AC-22.6 and 05.7 to part, MAN-D4, OD-56; then the `no-room-tone` test names with QA's runs and 2 mutants on d4b1f67, QA-P5-7 fixed by D-083 there, a MAN-D4 Skip item, and OD-55 done with R-6; then the OD-56 lint's numbers in AC-22.11, run by QA on d25238b, and QA-P5-8, a rare Skip clip; then the merged tree's strict gate: AC-22.6, 22.13 and 05.7 covered and QA-P5-7 closed, R-6's timeout raised to 1200 s after three gates hit 600 s, LINT-13 (Bus names) and OD-57). Before that, 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
+Owner: `qa-engineer`. Status: Phase 6 (hands-on care, D-085). Last updated 2026-12-06 (6B: AC-41 with the numbers from ux §23, architecture §15, D-096 and D-099 and a test for every row, findings QA-P6-16 to QA-P6-22, EC-51 to EC-55, MAN-P6B, PERF-6B-mac and PERF-6B, the held and lid-off layout views, §3C.9; before that, 6A's tests run on QA's scratch merge with T1, T3, narrative and the scientist: §3C.8 counted, AC-38.6 to 38.8 corrected from the runs, QA-P6-14 and QA-P6-15, LINT-14, BT-11 over the amounts, golden traces T25 and T26; then QA-P6-14 accepted (spec §21.2), QA-P6-15 fixed (T3 c3e27ba, EC-43 passes), OD-58 resolved by D-098, and §3C.8 recounted on T3 627d574; before that, the Phase 6 rows, §3C: 6A's info line, feed amounts and B7 in full, with 6B and 6C drafts; D-086 to D-094; BT-17 revised and BT-18 to BT-23 in §4.2; EC-41 to EC-50; MAN-P6A; the Phase 6 definition of done; OD-58 to OD-60). Before that, 2026-12-05 (D-082, no background room tone: AC-22.10 removed; AC-22.1, 22.2, 22.7, 22.11 and 22.12 reworded; the new AC-22.13 "idle is silent"; their traceability, MAN-D5, MAN-P5.5 and OD-55; then the sound-designer's overlap numbers in AC-22.11, finding QA-P5-7 (the feed's hooch and settle beats never reach the jar), AC-22.6 and 05.7 to part, MAN-D4, OD-56; then the `no-room-tone` test names with QA's runs and 2 mutants on d4b1f67, QA-P5-7 fixed by D-083 there, a MAN-D4 Skip item, and OD-55 done with R-6; then the OD-56 lint's numbers in AC-22.11, run by QA on d25238b, and QA-P5-8, a rare Skip clip; then the merged tree's strict gate: AC-22.6, 22.13 and 05.7 covered and QA-P5-7 closed, R-6's timeout raised to 1200 s after three gates hit 600 s, LINT-13 (Bus names) and OD-57). Before that, 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
 
-**Phase 6 additions:** the acceptance criteria AC-38 to AC-42 with findings QA-P6-1 to QA-P6-13 and an opening count (§3C), the headless hint width test and the info line's fit ladder in the layout matrix, BT-17 revised and BT-18 to BT-23 (§4.2), edge cases EC-41 to EC-50 (§5), the iPhone checklist MAN-P6A (§6), the Phase 6 definition of done (§10) and open items OD-58 to OD-60 (§13).
+**Phase 6 additions:** the acceptance criteria AC-38 to AC-42 with findings QA-P6-1 to QA-P6-22 and an opening count (§3C), the headless hint width test and the info line's fit ladder in the layout matrix, BT-17 revised and BT-18 to BT-23 (§4.2), edge cases EC-41 to EC-55 (§5), the iPhone checklists MAN-P6A and MAN-P6B (§6), PERF-6B-mac and PERF-6B (§7), the Phase 6 definition of done (§10) and open items OD-58 to OD-60 (§13).
 
 **Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
@@ -1328,7 +1328,7 @@ On the track branches (not merged, so not counted above): 29.3 passes on T1's 39
 
 Owner: `qa-engineer`. Drafted 2026-12-06 on `phase-6-hands-on` (03796fa, D-091).
 
-**Scope:** D-085 to D-092. 6A ("Always know": the info line and feeding by amounts) is being built, so its rows are written in full (AC-38 to AC-40). 6B ("Hold the jar") and 6C ("Feed by hand") are in design: their rows (AC-41, AC-42) are drafts from game-designer's rules BT-20 to BT-23 (game-mechanics 6acc554, c39fda5) and the scientist's V22 to V25 (spec v1.2, 1a80fd7), and §3C.6 lists what QA still needs.
+**Scope:** D-085 to D-099. 6A ("Always know": the info line and feeding by amounts) is merged and approved on the iPhone (D-099), and its rows are AC-38 to AC-40. 6B ("Hold the jar") is being built: its rows (AC-41) carry the numbers from ux §23, architecture §15, D-096 and D-099, and each names its test. 6C ("Feed by hand") is still in design: its rows (AC-42) are drafts from game-designer's rules BT-21 to BT-23 (game-mechanics 6acc554, c39fda5) and the scientist's V22 to V25 (spec v1.2, 1a80fd7), and §3C.6 lists what QA still needs.
 
 **Sources for 6A:**
 - Decisions: D-086, D-087, D-090, D-091, D-092.
@@ -1416,22 +1416,26 @@ AC-40 replaces AC-13.9. AC-13.7, 13.8, 13.10 and 13.13 still apply, reading "the
 | AC-40.3 | Tap budgets | Scripted | B7 takes 2 taps (+1 to change the tile). The tour still takes at least 11 taps and the skip path 3 (AC-13.13). | auto, T3 |
 | AC-40.4 | Killed after B4 | Relaunch while still `at_peak` | Resumes at B7 with the amount sheet (AC-13.10). | auto, QA + T3 |
 
-### AC-41 6B: hold the jar and the screw lid (DRAFT; D-088, D-089, game-mechanics §13)
+### AC-41 6B: hold the jar and the screw lid (D-088, D-089, D-096, D-099; ux §23; architecture §15; game-mechanics §13, §14)
 
-The numbers wait for ux's and tech-architect's 6B specs (§3C.6).
+Numbers from ux §23 (993edfb), architecture §15 (2cf8a5d), D-096 and D-099. D-096's lift and lid trip times are placeholders until T2 tunes them on the iPhone 13 Pro, so those rows test a range that holds both ux's and the architecture's values (QA-P6-16, QA-P6-17). The range narrows when the tuned numbers land. "int/" is `tests/integration/`, and "t1/", "t2/" and "t3/" are the tracks' own unit tests. Every QA test below is written against the names agreed with t2-view and t3-ui (`tests/integration/hold_case.gd`) and skips with the missing names until their code lands.
 
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
-| AC-41.1 | Two runs from the same save and FakeClock | 10 min of play, once with lift, turn, zoom and put back, once without (BT-20) | The same starter state, environment, events and journal, byte for byte in the save. | auto, QA |
-| AC-41.2 | Every hold and lid gesture | The hold bar and the lid | Each gesture has a button (the hold bar). A single tap on the lid is its assist. | auto, T3; manual |
-| AC-41.3 | The jar held | An info toast or nudge comes due; an attention event fires; the app goes to the background and back | Info and nudges wait until the jar is back. An attention event puts the jar back by itself, then shows. After a background, the jar is back in place. | auto, QA + T2 |
-| AC-41.4 | The lid on; the lid off | Smell, or a view into the jar | With the lid on: 1 tap, and the lid is back on afterward. With the lid off: they leave it off. | auto, T3 + T2 |
-| AC-41.5 | The lid off | A launch; a return from the background; a place change; the starter turns `moldy`; the empty jar | The lid has no sim effect and isn't saved, so it's on at every launch and every return. The one exception: a hand feed resumed within 10 min keeps the lid off (game-mechanics §15.5). A place change screws it on first. `moldy`: it can't be opened, and turning `moldy` with the lid off puts it back on before the mold sheet. The empty jar can't be opened. | auto, QA + T2 |
-| AC-41.6 | The main screen (ux §23) | Scripted pairs of taps through `parse_input_event`, each varied at its edges | A double tap is two taps, each moving under 10 pt, at most 300 ms from the first release to the second press and at most 24 pt apart. It fires on the second release. It lifts the jar only when both presses land in the hit area: the jar's projected bounding rect (glass, band and lid), padded 8 pt and recomputed every frame. Otherwise it's §6's camera reset. Edge cases: 9.9 and 10 pt of movement, 300 and 301 ms, 24 and 25 pt apart, and one press in the hit area with the other out. If the second touch becomes a drag, there's no double tap: it orbits, or turns the held jar. A tap on any STOP control (name block, pill, gear, bar, hold bar, card, toast) never reaches 3D and breaks a pair. While the jar is held, a double tap anywhere in 3D puts it back. | auto, QA (scripted input) |
-| AC-41.6a | The lid on the counter | One tap; two taps | One tap runs the open or close assist after 300 ms. Two taps lift the jar, and the assist never runs. | auto, QA |
-| AC-41.7 | The jar held, turned and zoomed | A double tap puts it back | It lands where it was, with position and yaw within TBD-UX tolerances. The lift and put-back times are TBD-UX, and shorter with reduce motion. | auto, T2 |
-| AC-41.8 | The iPhone 13 Pro | Held at full zoom for 60 s | Frame times stay within the Phase 5 numbers (§7), labeled "iPhone 13 Pro (device)". The close-up holds up on the device (review, art-director). | capture + manual |
-| AC-41.9 | The hold bar and the lid (ux §23.8) | The 4 sizes at 100, 125 and 150%; scripted drags | Tap budgets: lift 2 (a double tap, or Inspect then "Pick it up"), put back 1 or 2, lid 1. The hold bar's labels fit at 16 pt on the SE. A drag on the lid never orbits, and a drag off the lid never twists it. Reduce motion gives crossfades and no inertia. A background resets the hold and the lid. | auto, T3 + QA; capture, QA |
+| AC-41.1 | Two runs from the same seeded save and FakeClock T0, the real World bound to each Session | 10 min of the app open (10 ticks of 60 s): once with lifts, turns, zooms, pinches, lid twists, lid taps, pokes, double taps and put-backs between the ticks, once untouched (BT-20) | save.json is byte-equal. The Session's signals match in order and unix time, and the state after every tick matches. Holding never makes a reading, card, journal line or sim change (ux §23.3). The touched run must do enough to prove it: at least 5 lifts, held 3 times, zoom 1.5× or more, a 30° turn, the lid off once, and 4 ticks while off the counter or with the lid off. | auto, QA: HOLD-08 `int/hold_08_bt20::test_hold_08_ten_minutes_of_holding_change_nothing_in_the_sim` |
+| AC-41.2 | Held; the lid on the counter | Every hold gesture, every lid gesture | Each has a button. The hold bar has 5 (ux §23.4): Turn left and Turn right (45° over 300 ms), Farther (zoom ÷ 1.5 toward 1×), Put back (the center slot), Closer (zoom × 1.5 toward the look point, up to 3×). Farther dims at 1× and Closer at the top, from `jar_hold_zoom_changed` (D-099), with the disabled style and a light tick on tap, never color alone. The lid: one tap is its assist, and the "Put lid on" pill closes it. No twist button (D-096). | auto, T3 (the hold bar); QA: the hold bar's buttons never reach 3D (`int/hold_6b_input::test_hold_04_stop_controls_never_reach_the_jar`); manual MAN-P6B.3 |
+| AC-41.3 | The jar held | An `info` or `nudge` comes due; an `attention` event fires; a sheet, a camera focus, smell, a feed moment, a place move, the time-lapse or the screen cover is asked for; Inspect, then "Pick it up" | `info` and `nudge` wait until it's back (they show after Put back). `attention`: exactly one `jar_hold_requested(false)`, then `on_counter`, then 600 ms (580 to 1000 ms measured at `UiMotion.time_scale` 1), then the sheet, and the hold bar is gone. A sheet that opens anyway snaps it back (no `setting_down`, within 2 frames). Every other request runs once, after `on_counter`, never before. Smell and the feed moment open the lid (`opening/auto`) only after `on_counter`. "Pick it up": `sheet_closed` comes before `jar_hold_requested(true)`, and it lifts once. | auto, QA: HOLD-05 `int/hold_6b_flow::test_hold_05_*` (10 tests) |
+| AC-41.4 | The lid on; the lid off | Smell, or a view into the jar | Lid on: still 1 tap. The lid's automatic trip (0.35 s unscrew plus 0.35 s carry, a D-096 placeholder) runs first, and the lid is back on afterward. Lid off: they use the open jar and leave it off. | auto, T2 (LID-01), T3; QA in HOLD-05 (the order with a held jar) |
+| AC-41.5 | The lid off | A launch; a return from the background; a place change; the starter turns `moldy`; the empty jar | The lid has no sim effect and isn't saved (the cover stays `loose_lid`), so it's on at every launch and every return. The one exception: a hand feed resumed within 10 min keeps it off (game-mechanics §15.5). A place change screws it on first. `moldy`: it can't be opened, and turning `moldy` with the lid off puts it back on (`auto`) before the mold sheet. The empty jar can't be opened. | auto, T2 (LID-01); QA: the background snap in HOLD-06 |
+| AC-41.6 | The main screen, with the root viewport at the device's size in pt, so touches, the camera's projection and the hit rects share one frame | Scripted pairs of taps through `push_input`, the gesture clock driven by `OrbitCamera.now_ms`, each pair varied at one edge | A tap is press and release within 10 pt and 500 ms: 9.9 and 10.0 pt are taps, 10.5 is a drag, and a 500 ms tap counts but 501 doesn't. A double tap is a second press at most 300 ms after the first release (300 lifts, 301 doesn't) and at most 24 pt from the first press (24 lifts, 25 doesn't). It fires on the second release, never the second press, and pokes once (the first tap's `starter_tapped`; the second sends no `tapped`). It lifts only when both presses are inside the jar's projected rect plus 8 pt (glass, band and the lid on the jar; not the resting lid or the shadow), each judged at its own press. One press 1 pt in and one 1 pt out, at the right, left and bottom edges, does today's camera reset. A tap then a drag, or a tap, a drag and a tap, never lifts. A tap on any STOP control (the name block, the status pill, the gear, the 5 action bar buttons, the readings card, a toast, the 5 hold bar buttons, a dimmed hold bar button, the lid pill) is never claimed by the camera and breaks a pair: jar, STOP, jar a frame apart neither lifts nor resets. Held, a double tap anywhere in 3D, on the jar or off it, puts it back. | auto, QA: HOLD-04 `int/hold_6b_input::test_ac41_6_double_tap_edges` (21 cases), `test_ac41_6_fires_on_the_second_release_and_pokes_once`, `test_ac41_6_held_double_tap_anywhere_puts_back`, `test_hold_04_a_tap_then_a_drag_is_never_a_double_tap`, `test_hold_04_stop_controls_never_reach_the_jar`; T2: HOLD-03 (a pair during orbit inertia) |
+| AC-41.6a | The lid on the jar, on the counter | One tap on the lid; two taps on it | The lid's hit rect is inside the jar's and at least 60 × 60 pt. One tap: nothing at 150 ms, then the assist after the 300 ms window (`opening/assist`). One tap on the resting lid closes it (`closing/assist`). Two taps lift the jar, and the lid never moves. | auto, QA: `int/hold_6b_input::test_ac41_6a_one_lid_tap_is_the_assist_two_lift` |
+| AC-41.7 | The jar held, turned and zoomed, with full motion and with reduce motion | Put back | It lands where it was: origin within 0.1 mm and basis within 0.0002 of its resting transform (the turn eases to the nearest whole turn, the short way). The camera is back home within 0.1°, and zoom within 0.001 of 1×. Times from `lifting` to `held` and from `setting_down` to `on_counter`: lift 350 to 800 ms and put back 300 to 750 ms with full motion (ux 500 and 450 ms; D-096's placeholders 0.45 and 0.40 s), at most 400 ms each with reduce motion (ux's 200 ms crossfade). | auto, QA: `int/hold_6b_flow::test_ac41_7_put_back_lands_where_it_was`; T2: HOLD-01 |
+| AC-41.8 | Held at 3×, turning | PERF-6B-mac on the Mac first, then PERF-6B on the iPhone 13 Pro | Architecture §15.9: 60 fps, max frame 16.7 ms over 2 s, at most 1 frame over 20 ms, at `scaling_3d_scale` 0.75. Held idle drops to 30 fps after 3 s. No new 3D draw calls (30 in all), under 16k visible triangles. The Mac numbers are labeled "Mac estimate" and gate only regressions. The phone's are "iPhone 13 Pro (device)". The close-up holds up on the device (art-director's review). | capture, QA (PERF-6B-mac, §7); manual MAN-P6B.4 |
+| AC-41.9 | The held view and the lid-off view (§9.3) | The 4 sizes at 100, 125 and 150% text | The hold bar sits on the action bar's 72 pt plate, each button at least 44 × 44 pt, and every label fits at 16 pt SemiBold on the SE (ux measured "Put back" at 64 pt in an 83 pt slot, "Farther" at 53 in 63). The held jar sits inside the free region. The "Put lid on" pill is 44 pt tall, at the bottom right of the jar region, 12 pt above the bar, on screen and clear of the resting lid and every button. Tap budgets (ux §23.8): lift 2, put back 1 or 2, lid 1. | capture, QA (`tools/qa/layout_matrix.sh`, views `held` and `lid_off`); auto, T3 |
+| AC-41.10 | Held (ux §23.3, architecture §15.5) | One-finger drags, pinches, two-finger drags, a tap, the zoom buttons | A horizontal drag turns the jar 0.5° per pt, unbounded, with inertia τ 250 ms (none with reduce motion). A vertical drag pitches the camera 0.20° per pt within −5° to +35° with the lid on, up to +60° with it off, with a 5° rubber band. The yaw stays at −12°. A pinch zooms 1× to 3× toward the fingers' midpoint, which moves under 0.5 px, and the camera never comes closer than 0.12 m to the jar's outside (`CLOSE_M`). A two-finger pan keeps the target inside the jar's box. A tap sets the look point and still pokes or tinks. The idle return is off. | auto, T2: HOLD-01, HOLD-07; QA drives every gesture in HOLD-08; manual MAN-P6B.2 |
+| AC-41.11 | The lid on the counter (ux §23.6, architecture §15.7) | Twist it off and on; carry it; let go early | A drag that starts on the lid owns that finger until release and never orbits, even off the lid. One that starts on the glass orbits and never twists. Rightward unscrews at 1.5° per pt, so one turn is about 240 pt, with a tick every 45° and `lid_free` at one turn, then it arcs to its spot. Let go early, it stays at that angle (`opening/player`, not `off`). A short carry from the resting lid goes back to its spot and never orbits. Seated, a leftward twist screws it on to `lid_snug`. With no twist within 1.0 s, it screws itself on. Reduce motion: the twist still follows the finger, and the arc, seat and assist become crossfades. | auto, QA: LID-02 `int/hold_6b_input::test_lid_02_a_lid_drag_never_orbits`; T2: LID-01; manual MAN-P6B.5 |
+| AC-41.12 | Holding not allowed (the tour until B8 ends, a card moment, a sheet, smell, inspect, a feed sequence, the time-lapse, a catch-up, a place move, before `session_ready`); a `moldy` or empty jar | A double tap on the jar; a press or tap on the lid; Put lid on | A refused double tap does today's camera reset, and the jar lifts again once `jar_hold_allowed(true)` comes. Lid gestures follow the same switch (D-099): a lid drag orbits and a lid tap tinks like the glass, while `lid_requested` still works. A moldy or empty jar can be held. Its lid never opens: a tap or twist rattles it (3° and back, 200 ms, two ticks), and moldy adds the `REASON_MOLDY_LOCKED` toast. | auto, QA: `int/hold_6b_input::test_ac41_12_a_refused_lift_resets_the_camera` and the refused half of `test_lid_02_a_lid_drag_never_orbits`; T2: LID-01; manual MAN-P6B.6 |
+| AC-41.13 | A finished tour (ux §23.7, D-099) | The main screen idle for 3 s with the starter `active`, `near_peak` or `at_peak`; the first lift | `HOLD_COACH_INVITE` shows once, in the jar band with a ring. It never hides by itself, and any touch dismisses it (a double tap also lifts). `HOLD_COACH_HELD` shows once, the first time the jar is held, above the hold bar. Their flags, `hold_invite_seen` and `hold_coach_seen`, live in settings, never the save: optional on load, no save version bump, reset by Erase all data. | auto, T1 (`t1/phase6b_contracts`: the flag round trip, never in the save); T3 (the coach marks) |
 
 ### AC-42 6C: feed by hand (DRAFT; D-088, game-mechanics §14, §15; spec v1.2 V22, V23)
 
@@ -1451,7 +1455,7 @@ The numbers wait for ux's and tech-architect's 6B specs (§3C.6).
 | AC-42.12 | The step panel (ux §24.9) | The 4 sizes at 100, 125 and 150%, with the longest prompt and a 2-line note | The panel leaves the jar at least 160 pt in all 12 cases. A tap adds exactly 1 g, and "Do it for me" lands exactly on the target. On "Do it for me" for every step, the feed takes 9 taps (10 with hooch). Holds stop at each bound with the right note, and Next waits with the right note. One `FeedAction` applies at Close, and the info line changes at the settle beat (AC-38.4). | auto, T3 + QA; capture, QA |
 | AC-42.13 | The 6B and 6C copy (narrative e9233f6; game-copy §3.8, §7.3) | LINT-15 and the layout harness | No `HAND_NOTE_*` says "wrong", "too much" or "error", and each shows its bound in `{grams}`. `TOTAL_MAX` replaces `WATER_MAX` when the 200 g total stops the water first. `HAND_TOAST_STOPPED` shows after ✕ and after a dropped draft. Prompts (at most 48 characters) and notes (at most 50) fit in 2 lines at 150% on the SE. "Scrape" stays banned, so the stir step says to wipe the glass clean. | auto, QA |
 
-### 3C.5 Findings so far (6A, 2026-12-06)
+### 3C.5 Findings so far (6A and 6B, 2026-12-06)
 
 | ID | Severity | What | Owner | Status |
 |---|---|---|---|---|
@@ -1470,20 +1474,33 @@ The numbers wait for ux's and tech-architect's 6B specs (§3C.6).
 | QA-P6-13 | S3 | **"Last time" can hold grams outside the 6C bounds.** A save from before 6C whose last feed was 1:50:50 kept about 1.5 g. That matches no tile, so "Last time" shows, and "Do it for me" would apply a keep under the 5 g floor (game-mechanics §15.4). | game-designer | Resolved: OD-60 B (game-mechanics §15.6, b54776f) |
 | QA-P6-14 | S4 | **A 2 °C dial step shows the trend word for up to a minute.** temp_c only approaches the place (spec §14.2), so a starter settled for 12 h at 24 °C sits 0.0007 °C under it. Turning the box to 26 makes the gap 2.0007, over the strict 2.0, so the line reads "26 °C warming up" until the next tick (at most 60 s), then "26 °C". From exactly 24.0 it never shows. Measured by `int/ac38_readings` on the scratch merge. | sourdough-scientist (spec §21.2), T1 | Closed 2026-12-06: accepted, the strict `>` stays. The scientist reproduced it in sim.py (0.000671 °C short after 12 h at 24 °C, +1 at the move to 26, 0 after one tick) and spec §21.2 documents it (e6ed0fb). `int/ac38_readings::test_ac38_8b` pins the one-tick word. |
 | QA-P6-15 | S4 | **A 5-digit day while trending overflows on the SE at 150%.** With art's trend icon (T3 b4a1157) the last rung is "40 °C [icon] warming · Day 27000": 325 of 311 pt warming, 312 of 311 pt cooling, measured from the nodes, and `info_widths()` agrees. The ladder had no fifth rung, so InfoTail clipped. Only a clock set decades ahead reaches it (EC-43). Test: `int/ac38_info_line::test_ec43`. | T3 | Fixed by T3 c3e27ba (OD-59 C's fifth rung, index 4: the icon without the word). On the scratch merge with T3 627d574, warming and cooling show rung 4, "40 °C [icon] · Day 27000", at 233 of 311 pt; steady shows rung 2 at 199 pt. `test_ec43` passes (9 checks). |
+| QA-P6-16 | S4 | **Lift and put-back times differ between the specs.** ux §23.2 says 500 ms and 450 ms. D-096 and architecture §15.3 say 0.45 s and 0.40 s, as placeholders until T2 tunes them on the iPhone. | ux, tech-architect | Open. AC-41.7 accepts 350 to 800 ms and 300 to 750 ms until the tuned numbers land in both docs. |
+| QA-P6-17 | S4 | **The lid's assist time differs.** ux §23.6 says 0.8 s each way. D-096 and architecture §15.7 say 0.7 s (0.35 s unscrew plus 0.35 s carry, a placeholder). | ux, tech-architect | Open. QA's tests wait up to 4 s for `off` and never assert the trip time. |
+| QA-P6-18 | S4 | **The zoom buttons' step time differs.** ux §23.4 says Closer and Farther step over 300 ms. Architecture §15.5 says 200 ms. | ux, tech-architect | Open. No QA test asserts it. T2's HOLD-07 should pin whichever stands. |
+| QA-P6-19 | S4 | **The recenter threshold differs.** ux §23.3 recenters on the look point "when zoomed past 1×". Architecture §15.5 says past 1.05×. Between 1.00× and 1.05×, a tap recenters in one and not the other. | ux, tech-architect | Open |
+| QA-P6-20 | S4 | **"Less than 10 pt" against "within 10 pt".** ux §23.2 says each tap moves less than 10 pt. Architecture §15.2 and `TouchGestures` (`TAP_SLOP_PT`, inclusive) count exactly 10.0 pt as a tap. | ux | Resolved with t2-view: 10.0 pt is a tap, 10.5 is a drag. AC-41.6 pins 9.9, 10.0 and 10.5. ux's wording should say "at most 10 pt". |
+| QA-P6-21 | S3 | **A STOP tap didn't break a pair in the architecture.** ux §23.2 says a tap on any STOP control breaks a pair in progress. Architecture §15.2 only says STOP presses never reach `TouchGestures`, so jar, button, jar within 300 ms and 24 pt would still form a double tap and lift the jar the player just tapped past. | t2-view, tech-architect | t2-view agreed (2026-12-06): a press that doesn't reach `_unhandled_input` calls `TouchGestures.break_pair()`, and a drag release and `cancel_all()` break a pair too. `int/hold_6b_input::test_hold_04_stop_controls_never_reach_the_jar` checks jar, STOP, jar a frame apart for each STOP control. Verify on T2's commit. |
+| QA-P6-22 | S4 | **The lid carry has two rules.** ux §23.6 seats a carried lid when it's dropped within 30 pt of the rim, and screws it on by itself if no twist comes within 1.0 s. Architecture §15.7 seats it when it's let go past halfway along the path, and has no 1.0 s self-screw. | ux, tech-architect | Open. AC-41.11 asserts only what both agree on (a short carry goes back to its spot). |
 
 ### 3C.6 6B and 6C: what QA still needs from the specs
 
-**6B** (asked of ux and tech-architect):
-- **Double taps:** answered by ux §23 (AC-41.6). Art confirms the hit area's size at the SE home frame (about 200 × 300 pt).
-- **Numbers to measure.** Lift height and time, turn rate in degrees per pt, zoom limits, put-back time, and the landing tolerance, each with its reduce-motion version.
-- **One-handed zoom while held**, and its button.
-- **Seams.** The held and lid states readable on the view (`is_held()`, `is_lid_off()` or `Bus` signals), so tests don't infer them from the camera.
+**6B** (asked of ux and tech-architect): **all answered** (ux §23, architecture §15, D-096, D-099). AC-41 now carries the numbers.
+- **Double taps:** ux §23.2 and architecture §15.2, with t2-view's answers on the edges: 10.0 pt counts as a tap (QA-P6-20), a second press during `lifting` puts the jar back and one during `setting_down` lifts it again when both presses are on the jar and holding is allowed, and a STOP press breaks a pair (QA-P6-21).
+- **Numbers to measure:** ux §23.2 to §23.6 and architecture §15.3 to §15.7. The lift, put-back and lid trip times are D-096 placeholders until T2 tunes them on the iPhone 13 Pro, and ux's numbers differ (QA-P6-16, QA-P6-17), so AC-41.7 tests a range.
+- **One-handed zoom:** a tap sets the look point, then Closer (ux §23.4). Its step time and recenter threshold differ between the specs (QA-P6-18, QA-P6-19).
+- **Seams, agreed with t2-view (2026-12-06):** `WorldView.hold` (`JarHold`: `state`, `turn_deg`) and `WorldView.lid` (`JarLid`: `state`), `jar_hit_rect()`, `lid_hit_rect()` and `lid_rest_hit_rect()` (viewport units, each padded 8 pt, empty when absent), and `OrbitCamera.now_ms: Callable` so scripted taps hit exact milliseconds. `World` handles `APPLICATION_PAUSED` and `WM_CLOSE_REQUEST` in its own `_notification`.
+- **Seams, agreed with t3-ui (2026-12-06):** `Hud.hold_bar` with `button(id)`, `Hud.is_holding()`, `Hud.lid_pill`, `InspectSheet.hold_chip` and `UiRoot.hold_coach`. The layout matrix opens the held and lid-off views through the Bus, so no debug hook is needed.
+- **Still open:** T2's tuned lift and trip times, art-director's close-up review on the iPhone (MAN-P6B.4), and PERF-6B on the device.
 
 **tech-architect's test ids (9630b11)** map onto the rows as follows:
+- AC-41.1: HOLD-08
 - AC-41.3: HOLD-05 and HOLD-06
 - AC-41.5: LID-01
-- AC-41.6: HOLD-02 to HOLD-04
-- AC-41.9: LID-02
+- AC-41.6: HOLD-03 and HOLD-04
+- AC-41.7: HOLD-01
+- AC-41.8: PERF-6B and PERF-6B-mac
+- AC-41.10: HOLD-01 and HOLD-07
+- AC-41.11: LID-01 and LID-02
 - AC-42.2: HF-05, HF-07 and HF-12
 - AC-42.3: HF-06, HF-06b and HF-06c
 - AC-42.4: HF-01 and HF-02
@@ -1528,7 +1545,8 @@ Counted 2026-12-06 on QA's local scratch merge, never pushed: QA's branch with T
 | AC-38 The info line | 20 | 14 | 3 | 1 | 2 |
 | AC-39 Feed amounts | 14 | 5 | 5 | 1 | 3 |
 | AC-40 B7 | 4 | 0 | 2 | 0 | 2 |
-| AC-41, AC-42 (drafts) | 23 | 0 | 0 | 0 | 23 |
+| AC-41 (6B, counted in §3C.9) | 14 | | | | |
+| AC-42 (6C, drafts) | 13 | 0 | 0 | 0 | 13 |
 
 - **AC-38 covered:** 38.1 and 38.2 (`int/ac38_readings`: the snapshot is the sim's at the 5 places and the box at 24, 27 and 30 °C, 136 checks; T3's unit test fills the templates; the matrix checks the line's numbers against the snapshot), 38.3 (`int/ac38_info_line`: a move shows 2 texts across the crossfade, never a mix), 38.5 (Day N at local midnight at UTC+0, +2 and −5, and adopted at 23:59:30), 38.6 (held, re-anchored across and within a day, back past the adoption, 30 days away; D-098 accepts the step back; t1-core's `t1/phase6_session::day_n_is_the_real_age_after_a_capped_catch_up` adds a 30 d 23 h absence through boot, boot_async, on_resume and resume_async: Day 32, age 30), 38.7 (offsets −12 to +14 h, the 23:30 case), 38.8 (V24's five moves within ±0.05 h, the dial at exactly 2 °C, every minute), 38.9 (unnamed, moldy with the card, the empty jar's `INFO_PLACE`, Start again at Day 1), 38.12 (all 12 fixtures at the warm spot and the fridge: one ink for InfoText, InfoTail and the icon, 128 checks), 38.13 (through the viewport: a 6 pt tap opens the card, 14 pt doesn't, a drag from the name block never orbits, one from the hint row does), 38.15 (T3's ladder test and `int/ac38_info_line::test_ec43`: a 5-digit day while trending shows rung 4 at 233 of 311 pt on the SE at 150%, measured from the nodes, and `info_widths()` agrees within 1 pt), 38.16 (`layout/hint_one_line`, and the matrix's widest hint 306 of 311 pt on the SE at 150%), 38.17 (the matrix, 72 views, 0 failed, Mac estimate), 38.19 (`int/ac08_no_digits`, exempting the "InfoLine" row).
 - **AC-38 part:** 38.4 (the line and the pill change on the same frame, 222 of 254 with full motion and 223 of 255 with reduce motion; the hooch stir-in case isn't run), 38.14 (T3's live card test; the midnight case isn't run), 38.18 (T3's crossfade test; the idle cap isn't rechecked).
@@ -1539,6 +1557,16 @@ Counted 2026-12-06 on QA's local scratch merge, never pushed: QA's branch with T
 - **AC-40 part:** 40.2 (`int/ac13_onboarding`: B7 is the tour tile, 50/50/50 g, `on_time` on both paths, one day-one entry; B8's words aren't read), 40.4 (the Session half of the kill after B4). **Open:** 40.1 and 40.3 (T3's).
 - **Mutants**, each applied to the scratch merge and then restored (src clean after): the snapshot showing `temp_c`, Day N at offset 0, `id_for` with `<=`, and no keep cap (6 tests failed); the name block PASS and `hold_hud` not holding (3 tests failed).
 - **Edge cases run:** EC-41 (in AC-38.5), EC-43 (passes since T3 c3e27ba, QA-P6-15), EC-46's tile (1:50:50 opens `hearty`, in AC-39.5).
+
+### 3C.9 Traceability (Phase 6B)
+
+Every AC-41 row names its test. QA's integration tests are written (`tests/integration/hold_case.gd` and three test files, 21 tests) and parse in the gate. Until t2-view's and t3-ui's code lands, each skips with the names it waits for: the runner alone (`Godot --headless --path . -s res://tests/run_tests.gd -- --filter=test_hold`) gave "RESULT: 0 passed, 0 failed, 21 skipped" on QA's branch (2026-12-06), so nothing below is counted as covered yet. The count is taken on QA's scratch merge with T2 and T3, then on `phase-6-hands-on` once both merge.
+
+| Group | Rows | QA auto | Track auto | Capture | Manual |
+|---|---|---|---|---|---|
+| AC-41 Hold the jar and the lid | 14 | 41.1, 41.3, 41.6, 41.6a, 41.7, 41.12 (and parts of 41.2, 41.5, 41.10, 41.11) | 41.2, 41.4, 41.5, 41.10, 41.11, 41.13 | 41.8 (PERF-6B-mac), 41.9 (the matrix) | 41.8, 41.10, 41.11, 41.12 (MAN-P6B) |
+
+- **Edge cases with a scripted test:** EC-50, EC-51, EC-52. EC-53 is T2's and T3's, EC-54 is covered by HOLD-08 and HOLD-05 except its frame rate, and EC-55 is manual for now.
 
 ---
 
@@ -1717,7 +1745,12 @@ Each check time below sits at least 0.3 h inside its window, to absorb jitter an
 | EC-47 | Gets mold, then keeps tapping around | `moldy`, then tap the name block, Feed and the lid | The line still shows, and the readings card opens. Feed and the hand feed can't start (AC-42.8), and the lid can't open (AC-41.5). |
 | EC-48 | Leaves for a month at the warm spot | +30 d past the 14-day cap | On return the trend is `steady`, the day reads the true calendar day, and the weight is unchanged (V25, no drift). |
 | EC-49 | Takes a phone call mid hand feed | Backgrounds at the flour step for 9 min, then for 10 min, then kills it | 9 min: it resumes at the flour step with the same grams and the lid off. 10 min: it's dropped, with the toast. Kill: it's dropped, with no toast. Each matches a run where the feed never started, apart from the resumed one. |
-| EC-50 | Double taps the jar 20 times as fast as allowed | Scripted pairs 301 ms apart | It alternates between lift and put-back and never sticks mid-animation. The held state read on the view matches every pair, and the sim state is unchanged (BT-20). |
+| EC-50 | Double taps the jar 20 times as fast as allowed | Scripted pairs 301 ms apart | It alternates between lift and put-back and never sticks mid-animation. The held state read on the view matches every pair, and the sim state is unchanged (BT-20). Every change is a legal step, it ends at rest, and a final put back lands within AC-41.7's tolerances. Test: `int/hold_6b_input::test_ec50_twenty_fast_double_taps`. |
+| EC-51 | Taps the jar, then starts a drag on it within 300 ms, then taps again | Tap, drag, tap on the jar, each within the double tap window of the last | Never a lift: a tap, an orbit (or a turn when held) and a tap. A drag's release breaks any pair, so the last tap pokes once and nothing more. | auto, QA: `int/hold_6b_input::test_hold_04_a_tap_then_a_drag_is_never_a_double_tap` |
+| EC-52 | Backgrounds the app while holding at 3× with the lid off | `APPLICATION_PAUSED` or `WM_CLOSE_REQUEST` mid-turn | On return the jar is on the counter with no `setting_down`, the lid is on (`on/snap`), the camera is home, the action bar is back and the pill is gone. `FOCUS_OUT` (Control Center) changes nothing. | auto, QA: `int/hold_6b_flow::test_hold_06_background_snaps_the_jar_and_the_lid` |
+| EC-53 | Taps Closer 10 times, then Farther 10 times | The hold bar, fast | Closer dims once it can't zoom in (at 3× or at `CLOSE_M`, D-099), and further taps only tick. The camera never comes closer than 0.12 m to the glass. Farther dims at 1×. Never stuck between steps. | auto, T2 (HOLD-07) and T3; manual MAN-P6B.2 |
+| EC-54 | Holds the jar and walks away for an hour | Held, no touch, the app open | No timer puts it back (architecture §15.6). Held idle drops to 30 fps after 3 s. The sim keeps ticking exactly as on the counter (BT-20, HOLD-08), and an `attention` event that comes due puts the jar back, then shows. | auto, QA (HOLD-08, HOLD-05); manual for the frame rate |
+| EC-55 | Starts twisting the lid, then a second finger lands on the jar | One finger owns the lid, a second presses the glass | The lid keeps its finger until release, and the second finger neither orbits nor lifts. Releasing both leaves the lid where the twist stopped. | manual MAN-P6B.5 (no scripted test yet) |
 
 ---
 
@@ -2153,6 +2186,75 @@ Only if the director asks, because it erases the starter: Settings, Erase all da
 
 QA fills §3C.8 from your answers, labels every observation "iPhone 13 Pro (device)" with the commit, and turns each "no" into a bug with a severity (§11) and an owner.
 
+### iPhone checklist (Phase 6B): MAN-P6B.0 to MAN-P6B.8
+
+The director builds and installs. You hold the phone in one hand for most of it, about 20 minutes. Answer each item yes or no, and send a photo or screen recording of anything odd. Haptics stay on (Settings) unless an item says otherwise.
+
+#### MAN-P6B.0 Before you start
+
+- The director runs `tools/build/export_ios_device.sh --run` on the merged 6B commit and notes its hash. PERF-6B-mac (§7) has run on the same commit.
+- The phone is unlocked, at Standard text, with Reduce Motion off (iOS Settings, Accessibility, Motion).
+- The starter is healthy (`active`, `near_peak` or `at_peak`), so the jar has something to look at.
+
+#### MAN-P6B.1 Lift and put back (AC-41.6, AC-41.7)
+
+1. Double tap the jar. Does it lift toward you in about half a second, with a medium buzz and a glass-off-wood sound?
+2. Does the bottom bar change to Turn, Farther, Put back, Closer, Turn, and the name at the top tuck away?
+3. Double tap anywhere, on the jar or beside it. Does it go back to exactly where it was, facing the same way, with a light buzz and a soft set-down?
+4. Double tap beside the jar (not on it). Does the camera go home as before, with no lift?
+5. Tap the jar once, slowly, then once more after a second. Two pokes, and no lift?
+6. Inspect, then "Pick it up". Does the sheet close, then the jar lift? That's 2 taps.
+
+#### MAN-P6B.2 While held: turn, look, zoom (AC-41.10)
+
+1. Drag sideways. Does the jar turn on its own axis, and keep spinning a little after you let go?
+2. Drag up and down. Does the camera tilt over and under the jar, never the jar itself? Does the starter stay level?
+3. Pinch out on the band. Does the band stay under your fingers as it grows? Does it stop at about 3×, with a light tick?
+4. One hand only: tap a spot on the jar, then tap Closer 3 times. Does the view move to that spot and zoom in on it? Does Closer look dimmed (not just a different color) at the top?
+5. Tap Farther until it dims. Is the whole jar back in view?
+6. Two-finger drag. Does the view pan, but never so far the jar leaves the middle of the screen?
+7. At full zoom, do the bubbles, the band and the lid's wood look sharp, not blurry or blocky? (art-director reviews the screenshots too.)
+
+#### MAN-P6B.3 The hold bar (AC-41.2, AC-41.9)
+
+1. Can you read every label without squinting: Turn, Farther, Put back, Closer, Turn?
+2. Do the two Turn buttons turn the jar 45° left and right, about a third of a second each?
+3. Long-press a button. Does the large label show?
+4. Set the text size to Largest and lift again. Does every label still fit, with nothing cut off?
+
+#### MAN-P6B.4 60 s held at full zoom (AC-41.8, PERF-6B)
+
+1. F3 (three-finger hold) shows the frame line. Lift, pinch to full zoom on the band, and keep turning the jar slowly with one finger for 60 s.
+2. Screenshot the frame line at 0, 30 and 60 s. QA reads the max frame and the frames over 20 ms against §15.9: max 16.7 ms over 2 s, at most 1 frame over 20 ms.
+3. Stop touching for 5 s, still held. Does the frame line drop to about 30 fps?
+4. Is the phone warm, hot or cool afterward?
+
+#### MAN-P6B.5 The screw lid (AC-41.6a, AC-41.11)
+
+1. Put the jar back. Drag right across the lid, slowly. Does it unscrew with a click about every eighth of a turn, and come free with a soft pop after about one full turn? Does it land beside the jar?
+2. Does a "Put lid on" button show at the bottom right, just above the bar? Tap it. Does the lid go back on in one step?
+3. Twist the lid halfway and let go. Does it stay half-unscrewed? Did the camera stay still the whole time, even when your finger slid off the lid?
+4. Tap the lid once. Does it open by itself after a short pause? Tap the resting lid once. Does it close?
+5. Double tap the lid. Does the jar lift instead, with the lid untouched?
+6. Drag the resting lid a little and let go. Does it slide back to its spot? Drag it all the way onto the jar. Does it seat, then screw on (by itself, or with a leftward twist)?
+7. Lid off, lift the jar, then drag down. Can you look down into the open mouth?
+
+#### MAN-P6B.6 A moldy or empty jar (AC-41.12)
+
+Only if the director gives you a moldy or empty fixture build.
+1. Tap or twist the lid. Does it rattle a little, with two light buzzes, and stay shut? Moldy: does the "locked" message show?
+2. Can you still double tap to lift and look at it?
+
+#### MAN-P6B.7 The background (AC-41.3, AC-41.5)
+
+1. Lift the jar, zoom in, then swipe home and come back. Is the jar back in its place, with no animation, and the normal bottom bar?
+2. Unscrew the lid, swipe home and come back. Is the lid back on?
+3. Lift the jar and pull down Control Center, then put it away. Is the jar still held?
+
+#### MAN-P6B.8 What QA does with it
+
+QA fills §3C.9 from your answers, labels every observation "iPhone 13 Pro (device)" with the commit, and turns each "no" into a bug with a severity (§11) and an owner. Frame times from MAN-P6B.4 go into §7's PERF-6B row next to the PERF-6B-mac estimate.
+
 ---
 
 ## 7. Performance
@@ -2183,6 +2285,8 @@ The Mac and simulators use **regression gates**: fail on a slowdown of more than
 | PERF-08 | Battery and heat: 15 min, idle, play, idle (AC-34) | Device only. Thermal state never serious; p95 at minute 15 within 10% of minute 0; drop ≤ 3% (OD-52 proposal). | manual (MAN-P5.10) |
 | PERF-09 | Opaque full-screen UI (journal) | `World` hidden, so 3D draw calls are 0 | capture |
 | PERF-10 | Project settings | `keep_screen_on` = `false`, `scaling_3d_scale` = 0.75, MSAA 2x (ADR-011). A LINT check on `project.godot`, so a perf regression from a setting change shows up as a diff. | auto |
+| PERF-6B-mac | Held at 3×, turning (architecture §15.9), on the Mac | `tools/qa/perf_6b_mac.sh` runs `tests/perf/held_capture.tscn` windowed (Metal, Forward Mobile, the 17e's 390 × 844 pt at the screen scale), boots the real `main.tscn` with the `at_peak` fixture, waits out the launch cover, lifts through `jar_hold_requested(true)`, steps Closer until `jar_hold_zoom_changed` says it can't zoom in, then turns with `turn_right` nudges and a scripted one-finger drag for 60 s. It writes the PerfLog CSV columns below to `--perf-log=<csv>` (`gpu_ms` empty on Metal, PERF-01b) and prints p50, p95, p99 and max frame, frames over 16.7 and 20 ms, the worst 2 s window, draw calls and primitives at 1× and at 3×. Labeled "Mac estimate". It gates regressions only: 3× must stay within 20% of 1× held on the same run, draw calls must not rise (no new 3D draw calls), and primitives stay under 16k. A parse test keeps the driver building in the gate. | capture, QA (once T2's held camera lands) |
+| PERF-6B | Held at 3×, turning, on the iPhone 13 Pro | 60 fps: max frame 16.7 ms over 2 s, at most 1 frame over 20 ms, at `scaling_3d_scale` 0.75. Held idle 30 fps after 3 s. If it misses, the first fallback is Tier A glass past 2× zoom (T2, art signs off), not a lower 3D scale. Labeled "iPhone 13 Pro (device)". | manual (MAN-P6B.4) |
 
 **`PerfLog` CSV columns:** `unix_ms`, `scene`, `renderer`, `driver`, `tier`, `frame_ms`, `cpu_ms`, `gpu_ms` (empty when not measured), `draw_calls`, `primitives`. A summary line gives p50, p95, p99 and max. Baselines are kept per machine, renderer, driver and tier.
 
@@ -2264,6 +2368,11 @@ Ruled out as driver artifacts: the same numbers with reduce motion on and off, w
 - It checks that each fit or peek sheet's panel sits at `open_top()` and that the jar band ends exactly at that top (QA-P5-6). A band that only meets the 160 pt minimum isn't enough. t2-view's 125% runs passed the jar check inside a stale band.
 - `layout_matrix.sh` boots fresh for every device and text size. t2-view found that rows changed with the run order. In one boot, an inspect sheet opened before is shorter (SE peek top 270 on a first open, 386.9 on a later one), and QA-P5-6 only shows when 125% comes first. Every row is now the first open of each sheet from the same fixture. A headless dry run of the new script on T3's 62498ee (`GODOT` set to a `--headless` wrapper, so control and band checks only) gave "RESULT: FAIL (72 views, 3 failed, 0 crashed)". All 3 are QA-P5-6.
 - Run headless (`--headless`), it skips screenshots and the jar checks. That makes it a quick smoke run of the control checks, never a layout result.
+
+**6B views (AC-41.9).** Two more views per case, opened through the Bus as the game does, so no debug hook is needed (agreed with t3-ui):
+- `held`: from the idle main screen, `jar_hold_requested(true)`, then wait for `jar_hold_changed(&"held")`. Checks: the hold bar replaces the action bar on the same plate (72 pt tall, bottom at H − (safe bottom + 8), gutters 16); its 5 buttons are each at least 44 × 44 pt, on screen, hit areas apart; each label fits its button at the case's text size, with the 100% rows held to ux's measured widths at 16 pt on the SE ("Put back" 64 in 83, "Farther" 53, "Closer" 47, "Turn" 32 in 63); the top plate is tucked; the held jar's projected rect sits inside the free region from safe top + 8 to the hold bar's top; the `HOLD_COACH_HELD` coach, once T3 ships it, fits above the bar without covering a button.
+- `lid_off`: from the idle main screen, `lid_requested(true)`, then wait for `lid_changed(&"off", ...)`. Checks: the "Put lid on" pill is 44 pt tall, at least 44 pt wide, at the bottom right of the jar region, 12 pt above the bar (±1 pt), on screen, its label not cut, and clear of the resting lid's hit rect and every bar button. The action bar's checks (AC-37.2) still hold.
+- The views run last in each boot, so every earlier row is unchanged. A headless run checks the controls only; the jar checks need the windowed run.
 
 **The Mac screen must be unlocked and awake.** A windowed run on a locked Mac stalls. On 2026-12-03 the 17 Pro run sat for 7 min at 0.4% CPU while `ioreg` reported `"IOConsoleLocked" = Yes`, and QA stopped it. So the rerun on T3's 62498ee and T2's 076953d is still to do.
 

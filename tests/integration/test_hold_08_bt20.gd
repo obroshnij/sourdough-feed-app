@@ -149,17 +149,18 @@ func _block(minute: int) -> void:
 			tap(lid_rect().get_center(), ms + 400)
 			await until(func() -> bool: return lid_state() == &"off", 4.0)
 		5:
+			# Held with the lid off (it stays as it was, ux §23.5): look down into the mouth, turn, zoom.
 			await lift()
+			swipe(jar, Vector2(0.0, 160.0))
+			await frames(4)
 			emit(&"jar_hold_nudge", [&"turn_right"])
 			emit(&"jar_hold_nudge", [&"zoom_in"])
 			await seconds(0.3)
 			_note_pose()
-			# The resting lid's tap screws it back on, while the jar is held.
-			if lid_rest_rect().has_area():
-				tap(lid_rest_rect().get_center(), ms + 400)
-				await seconds(0.5)
 		6:
 			await put_back()
+			# The "Put lid on" pill's path.
+			emit(&"lid_requested", [false])
 			await until(func() -> bool: return lid_state() == &"on", 3.0)
 			# A poke on the glass.
 			tap(Vector2(jar.x, jar_rect().end.y - 24.0), ms + 400)
