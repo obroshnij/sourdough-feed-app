@@ -1,7 +1,7 @@
 extends CoreCase
 ## Phase 6B contracts (D-088, D-089, D-096, D-099; architecture §14.4, §15.8): the seven hold and lid Bus
-## signals, the trend threshold in SimConstants next to the reference model's, and the two hold coach "seen" flags
-## in settings. Owner: T1. T2 and T3 build on these.
+## signals, the trend threshold in SimConstants next to the reference model's, the two hold coach "seen" flags in
+## settings, and the lid's two haptic moments. Owner: T1. T2 and T3 build on these.
 
 const BUS_SCRIPT: String = "res://src/core/bus.gd"
 const SIM_PY: String = "res://tools/sim-reference/sim.py"
@@ -16,6 +16,9 @@ const SIGNALS_6B: Dictionary[String, Array] = {
 	# D-099: view to ui, so the hold bar dims Closer and Farther (ux §23.4).
 	"jar_hold_zoom_changed": [["can_zoom_in", TYPE_BOOL], ["can_zoom_out", TYPE_BOOL]],
 }
+## D-099: the lid's moments, medium, started at mix's pulse until judged on the iPhone.
+const LID_MOMENTS: Array[StringName] = [&"lid_free", &"lid_snug"]
+const LID_PULSE: Vector2 = Vector2(18.0, 0.35)
 
 
 func test_the_hold_and_lid_signals_are_declared_as_the_contract_says() -> void:
@@ -228,3 +231,32 @@ func test_the_hold_invite_flag_goes_through_session_and_never_into_the_save() ->
 	check_eq(again.erase_all_data(), OK, "Erase all data")
 	check_eq(again.get_settings().hold_invite_seen, false, "and then the invite shows again")
 	again.free()
+
+
+func test_the_lid_moments_are_medium_pulses_through_the_feedback_path() -> void:
+	if not require(&"p6b_contracts"):
+		return
+	for m: StringName in LID_MOMENTS:
+		if not check(Haptics.PATTERNS.has(m), "Haptics.PATTERNS has %s" % m):
+			continue
+		check_eq(Haptics.PATTERNS[m], LID_PULSE, "%s is 18 ms at 0.35" % m)
+		check_eq(Haptics.PATTERNS[m], Haptics.PATTERNS[&"mix"], "%s starts at mix's pulse (medium)" % m)
+	# What Bus.feedback reaches: Session.on_feedback, a pulse with the table's values when haptics are on.
+	var buzz := HapticsBackend.new()
+	var dir: String = fresh_dir("lid_haptics")
+	var s := GameSession.new()
+	s.setup(FakeClock.new(T0), SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"), null, buzz)
+	s.boot()
+	for m: StringName in LID_MOMENTS:
+		check(s.on_feedback(m), "%s pulses" % m)
+	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "one pulse each")
+	for i: int in mini(buzz.pulses.size(), LID_MOMENTS.size()):
+		var p: Dictionary = buzz.pulses[i]
+		check_eq([p["moment"], int(p["duration_ms"]), float(p["amplitude"])], [LID_MOMENTS[i], 18, LID_PULSE.y],
+			"pulse %d" % i)
+	# Haptics off: neither reaches the backend.
+	s.get_settings().haptics = false
+	for m: StringName in LID_MOMENTS:
+		check(not s.on_feedback(m), "%s is quiet with haptics off" % m)
+	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "still one pulse each")
+	s.free()
