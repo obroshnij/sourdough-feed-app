@@ -1581,8 +1581,9 @@ Added 2026-12-06. The user asked to always see the temperature and the starter's
 | 2 | Place temperature (trend) · age. The weight is one tap away (readings card) | `INFO_LINE_NO_WEIGHT` |
 | 3 | Temperature (trend) · age. The place is one tap away | `INFO_LINE_SHORT` "{temp_text} · Day {day}" |
 | 4 | As 3, with the short trend word: "30 °C ↑ warming · Day 9999". Only reached while trending | `INFO_LINE_SHORT` with `INFO_TREND_WARMING_SHORT` / `_COOLING_SHORT` (8 each, **new**, narrative) |
+| 5 | As 3, with the trend icon and no word: "40 °C ↑ · Day 27000". Only reached with a 5-digit day while trending, which takes a clock set decades ahead (QA's OD-59). The icon's shape still carries the trend (rule 7), and the full form stays in `INFO_LINE_A11Y` and the readings card. It's honest where clipping would show a wrong number and capping would show a false one | `INFO_LINE_SHORT` with the icon only |
 
-Temperature, the trend (icon and word) and age never drop, as D-092 says. That's the user's "always" for temperature and age. The weight is "able to know": in the line whenever it fits, and always one tap away. Rung 4 shortens the trend word, it doesn't drop it: "cooling down" didn't fit on the SE at 150% even with the icon gone ("18 °C cooling down · Day 120" is 312 pt against 311). Rung 4's worst case, icon included, is 307 pt there (narrative's 40 °C and Day 9999), inside the 311, so the ladder always lands on the smallest phone at the largest text.
+Temperature, the trend (icon and word) and age never drop on any real save, as D-092 says. Rung 5 is the one exception, for an absurd clock. That's the user's "always" for temperature and age. The weight is "able to know": in the line whenever it fits, and always one tap away. Rung 4 shortens the trend word, it doesn't drop it: "cooling down" didn't fit on the SE at 150% even with the icon gone ("18 °C cooling down · Day 120" is 312 pt against 311). Rung 4's worst case, icon included, is 307 pt there (narrative's 40 °C and Day 9999), inside the 311, so the ladder always lands on the smallest phone at the largest text.
 
 **Measured widths (pt, Figtree Regular, Mac; trend rows include the icon at 20 / 24 / 28).**
 
@@ -1612,7 +1613,7 @@ So, when steady: at 100%, rung 1 on every phone. At 125%, the SE drops the weigh
 | State | The line |
 |---|---|
 | Normal | Shown |
-| Unnamed (the tour before B4, including B6's demo) | Hidden. There's no name block. It grows in with the name at B4 (§21.6's row grow) |
+| Unnamed (the tour from B1 through B6; the beats run B1, B2, B3, B5, B6, then B4) | Hidden. There's no name block, and during B6's demo `apply_snapshot()` is paused, so the line could only show the real starter frozen. It grows in with the name at B4 (§21.6's row grow), showing the real starter's values |
 | Empty jar (§14.5) | Only the place and its temperature, under `EMPTY_JAR_TITLE`: `INFO_PLACE` ("Counter, 22 °C"), body Regular ink_muted, never a trend, no age or weight. It's a plain label (`IGNORE`), not a button. This keeps the user's "always" for temperature (t3-ui and narrative asked). The variant keeps the gear in its name row and grows by one body line (about 22 / 27 / 32 pt) |
 | Moldy | Shown, as normal |
 | Return time-lapse (§12) | The HUD is hidden. It comes back showing the final values at once, with no count-up |
