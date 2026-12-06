@@ -56,6 +56,8 @@ const INFO_LADDER: Array[Array] = [
 ]
 ## The block's accessible text: always the long form with every reading.
 const INFO_A11Y_KEY: StringName = &"INFO_LINE_A11Y"
+## ux §22.1: the empty jar's line, "Counter, 22 °C".
+const EMPTY_KEY: StringName = &"INFO_PLACE"
 ## `{temp_text}`: the place's temperature, with the trend word while the starter catches up (D-091).
 const TEMP_KEY: StringName = &"PLACE_TEMP_C"
 const TEMP_TREND_KEY: StringName = &"INFO_TEMP_TREND"
@@ -286,9 +288,9 @@ func _show_variant(v: StringName) -> void:
 	name_slot.present = v != &"unnamed"
 	status_slot.present = v != &"empty"
 	hint_slot.present = v != &"empty"
-	# ux 6A: the info line shows in the normal variant only (moldy included). The empty jar's name row keeps
-	# its title and the gear.
-	info_line.visible = v == &"normal"
+	# ux §22.1: the info line shows in the normal variant (moldy included), and on the empty jar as the place
+	# and its temperature under EMPTY_JAR_TITLE (that row keeps the gear). Not before the name.
+	info_line.visible = v != &"unnamed"
 	# The first row carries no gap above it.
 	status_slot.gap = 0.0 if v == &"unnamed" else ROW_GAP
 	_batching = false
@@ -440,7 +442,7 @@ func _on_name_block_input(event: InputEvent) -> void:
 ## The info line's text (QA's hook), or "" when it isn't on the plate. During a crossfade, the text it is
 ## fading to.
 func info_text() -> String:
-	if info_line == null or not info_line.visible or shown_variant != &"normal":
+	if info_line == null or not info_line.visible or shown_variant == &"unnamed":
 		return ""
 	return _info_target
 
@@ -457,6 +459,12 @@ func reading_args() -> Dictionary:
 func info_ladder() -> PackedStringArray:
 	var out := PackedStringArray()
 	if _info_args.is_empty():
+		return out
+	if snapshot != null and snapshot.empty_jar:
+		# ux §22.1: the empty jar's line is the place and its temperature, never a trend, one rung.
+		var steady: Dictionary = _info_args.duplicate()
+		steady["temp_text"] = _info_args["temp_text_steady"]
+		out.append(Keys.format(EMPTY_KEY, steady))
 		return out
 	var trending: bool = not String(_info_args["trend"]).is_empty()
 	var short_args: Dictionary = _info_args.duplicate()
@@ -494,7 +502,7 @@ func _apply_info(fade: bool) -> void:
 		if width <= 0.0 or font == null or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 				font_size).x <= width:
 			break
-	name_block.accessibility_name = Keys.format(INFO_A11Y_KEY, _info_args)
+	name_block.accessibility_name = text if snapshot.empty_jar else Keys.format(INFO_A11Y_KEY, _info_args)
 	if text == _info_target:
 		return
 	_info_target = text
@@ -526,6 +534,7 @@ static func _reading_args(snap: StarterSnapshot) -> Dictionary:
 	return {"place": String(Keys.location(snap.location)), "temp": temp,
 		"temp_text": Keys.format(temp_key, {"temp": temp, "trend": String(trend_key)}),
 		"temp_text_short": Keys.format(temp_key, {"temp": temp, "trend": String(short_key)}),
+		"temp_text_steady": Keys.format(TEMP_KEY, {"temp": temp}),
 		"day": snap.day_number, "grams": roundi(snap.mass_g), "trend": String(trend_key)}
 
 

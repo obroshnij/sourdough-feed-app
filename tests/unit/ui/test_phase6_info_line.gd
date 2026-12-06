@@ -207,10 +207,16 @@ func test_variants_place_the_gear_and_the_line() -> void:
 	var empty := StarterSnapshot.new()
 	empty.empty_jar = true
 	empty.can_feed = false
+	empty.location = &"window_sill"
+	empty.temperature_c = 18.4
+	empty.temperature_trend = &"cooling"
 	ui.apply_snapshot(empty)
 	await wait(0.4)
 	check(ui.hud.settings_button.get_parent() == ui.hud.name_block.get_parent(), "empty: the gear in the name row")
-	check(not ui.hud.info_line.visible and ui.hud.info_text() == "", "no line on the empty jar (ux §22.1)")
+	check_eq(ui.hud.info_text(), Keys.format(&"INFO_PLACE", {"place": String(Keys.location(&"window_sill")),
+		"temp_text": Keys.format(&"PLACE_TEMP_C", {"temp": 18})}),
+		"the empty jar: the place and its temperature, no trend, day or weight (ux §22.1)")
+	check_eq(ui.hud.info_ladder().size(), 1, "one rung there")
 	check_eq(ui.hud.name_block.mouse_filter, Control.MOUSE_FILTER_IGNORE, "and no readings card")
 
 
@@ -257,3 +263,23 @@ func test_a_move_updates_the_line_through_state_changed() -> void:
 	check_eq(snap.temperature_trend, &"cooling", "a warm starter in the fridge is cooling (D-091)")
 	check_eq(ui.hud.info_text(), _expected(ui.hud.info_rung(), &"fridge", roundi(snap.temperature_c),
 		snap.day_number, roundi(snap.mass_g), &"cooling"), "the line follows the move: " + ui.hud.info_text())
+
+
+func test_an_open_readings_card_follows_state_changed() -> void:
+	UiMotion.reduce = false
+	await _mount()
+	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"warming"))
+	await wait(0.4)
+	await _tap(ui.hud.name_block)
+	await wait(0.4)
+	check(ui.card.is_shown() and ui.card.kind == &"readings", "the card is open")
+	var first: Label = ui.card.rows_box.get_child(0).get_node(^"Label") as Label
+	var value: Label = ui.card.rows_box.get_child(0).get_node(^"Value") as Label
+	check(value.position.y >= first.position.y + first.size.y - 0.5, "the label sits above its value (ux §22.2)")
+	check_eq(value.max_lines_visible, 2, "a value wraps to 2 lines at most")
+	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0))
+	await tree.process_frame
+	check(ui.card.is_animating(), "the rows crossfade to the new reading")
+	await wait(0.35)
+	check_eq(ui.card.row_texts()[0][1], Keys.format(&"INFO_PLACE", ui.hud.reading_args()), "now steady")
+	check(not ui.card.extra_label.text.contains(tr(&"READINGS_TREND_NOTE")), "the trend note left with the trend")

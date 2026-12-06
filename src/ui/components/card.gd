@@ -13,8 +13,9 @@ signal dismissed(kind: StringName)
 var title_label: Label = null
 var body_label: Label = null
 var extra_label: Label = null
-## The readings card's rows (ux 6A): each a label (ink_muted) then its value (ink, semibold), under the body.
+## The readings card's rows (ux §22.2): each a label (ink_muted) above its value (ink, semibold), under the body.
 var rows_box: VBoxContainer = null
+var _rows_tween: Tween = null
 var ribbon_label: Label = null
 ## A row, or a column when `stacked` (a plain BoxContainer, so its orientation can change).
 var buttons: BoxContainer = null
@@ -84,7 +85,7 @@ func is_shown() -> bool:
 ## The in or out animation is running (AC-23.2).
 func is_animating() -> bool:
 	return (_tween != null and _tween.is_running()) or (_body_tween != null and _body_tween.is_running()) \
-		or buttons_slot.is_animating()
+		or buttons_slot.is_animating() or (_rows_tween != null and _rows_tween.is_running())
 
 
 ## Shows a card. `extra` is the optional ink_muted line (a smell meaning). `hold_s` > 0 auto-hides it after
@@ -127,23 +128,55 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	_animate(true)
 
 
-## Replaces the label and value rows under the body (the readings card). present() clears them. A value
-## wraps at words beside its label when the two don't fit on one line.
+## Replaces the label and value rows under the body (the readings card). present() clears them. ux §22.2:
+## the label sits above its value, and the value wraps at words, 2 lines at most.
 func set_rows(pairs: Array[PackedStringArray]) -> void:
+	if _rows_tween != null and _rows_tween.is_valid():
+		_rows_tween.kill()
+	rows_box.modulate.a = 1.0
+	_fill_rows(pairs)
+
+
+## The rows' texts now, label and value per row.
+func row_texts() -> Array[PackedStringArray]:
+	var out: Array[PackedStringArray] = []
+	for row: Node in rows_box.get_children():
+		out.append(PackedStringArray([(row.get_node(^"Label") as Label).text, (row.get_node(^"Value") as Label).text]))
+	return out
+
+
+## Swaps the rows with a crossfade over `secs` when their text changed (the readings card updating live,
+## ux §22.2). Off screen, or with nothing changed, it's at once.
+func crossfade_rows(pairs: Array[PackedStringArray], secs: float) -> void:
+	if pairs == row_texts():
+		return
+	if _rows_tween != null and _rows_tween.is_valid():
+		_rows_tween.kill()
+	if secs <= 0.0 or not is_visible_in_tree() or rows_box.get_child_count() == 0:
+		rows_box.modulate.a = 1.0
+		_fill_rows(pairs)
+		return
+	var half: float = secs * 0.5 * UiMotion.time_scale
+	_rows_tween = create_tween()
+	_rows_tween.tween_property(rows_box, "modulate:a", 0.0, half)
+	_rows_tween.tween_callback(func() -> void: _fill_rows(pairs))
+	_rows_tween.tween_property(rows_box, "modulate:a", 1.0, half)
+
+
+func _fill_rows(pairs: Array[PackedStringArray]) -> void:
 	for child: Node in rows_box.get_children():
 		rows_box.remove_child(child)
 		child.queue_free()
 	for i: int in pairs.size():
-		var row := HBoxContainer.new()
+		var row := VBoxContainer.new()
 		row.name = "Row%d" % i
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override(&"separation", 8)
+		row.add_theme_constant_override(&"separation", 0)
 		var label: Label = _label(&"HintLabel", "Label")
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.text = pairs[i][0]
 		row.add_child(label)
 		var value: Label = _label(&"SectionLabel", "Value")
-		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.max_lines_visible = 2
 		value.text = pairs[i][1]
 		row.add_child(value)
 		rows_box.add_child(row)

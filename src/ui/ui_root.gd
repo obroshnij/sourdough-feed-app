@@ -934,6 +934,12 @@ func _show_readings() -> void:
 	var note: String = tr(&"READINGS_NOTE")
 	if not String(args.get("trend", "")).is_empty():
 		note += "\n" + tr(&"READINGS_TREND_NOTE")
+	if card.is_shown() and card.kind == &"readings":
+		# ux §22.2: an open card follows state_changed live, with the line's crossfade.
+		card.title_label.text = snap.name
+		card.extra_label.text = note
+		card.crossfade_rows(rows, Hud.INFO_FADE_REDUCED_S if UiMotion.reduce else Hud.INFO_FADE_S)
+		return
 	card.present(&"readings", snap.name, "", note)
 	card.set_rows(rows)
 
