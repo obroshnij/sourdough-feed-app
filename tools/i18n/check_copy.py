@@ -20,6 +20,8 @@ WORST = {
     "keep_g": 3, "flour_g": 3, "water_g": 3, "day": 4, "place": 12,
     # D-091: the formatted temperature with its trend (icon counted as 1)
     "temp_text": 20, "trend": 14,
+    # Phase 6C: the hand feed's step counter (8 steps at most)
+    "n": 1, "total": 1,
 }
 BANNED = [
     "safe", "safely", "probably fine", "should be ok", "scrape", "scraping", "salvage",

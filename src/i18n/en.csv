@@ -157,6 +157,8 @@ FEED_AMOUNT_LIGHT_TITLE,Light
 FEED_AMOUNT_LINE,"Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water."
 FEED_AMOUNT_MEDIUM_TITLE,Medium
 FEED_AMOUNT_QUESTION,How much to feed?
+FEED_BTN_BY_HAND,By hand
+FEED_BTN_DO_IT,Do it for me
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
 FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
@@ -164,6 +166,8 @@ FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
 FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
 FEED_HOOCH_STIR,Stir in
+FEED_LAST_TIME_TITLE,Last time
+FEED_LAST_TIME_VALUE,{keep_g} · {flour_g} · {water_g} g
 FEED_MIX_BTN,Mix
 FEED_MIX_HOLD,Hold to mix.
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
@@ -174,7 +178,6 @@ FEED_SKIP_ANIM_BTN,Skip
 FEED_STEP_FLOUR,Flour
 FEED_STEP_HOOCH,Hooch
 FEED_STEP_HYDRATION,Water
-FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
 FLOUR_RYE_NOTE,The sourest. A lower rise and a cracked top.
 FLOUR_SPELT,Spelt
@@ -193,6 +196,59 @@ GLOSS_PEAK,"Peak: its tallest point after a feed, just before it falls."
 GLOSS_RATIO,"Ratio: starter, flour and water by weight. 1:1:1 means equal parts."
 GLOSS_RUBBER_BAND,The rubber band marks where it started after a feed. Bakers really do this.
 GLOSS_STARTER,"Starter: flour and water, alive with wild yeast and bacteria. It raises sourdough bread."
+HAND_A11Y_BACK,Back to the last step
+HAND_A11Y_CLOSE,Stop this feed
+HAND_A11Y_PROGRESS,Step {n} of {total}
+HAND_ACTION_DISCARD,Spoon out
+HAND_ACTION_FLOUR,Add flour
+HAND_ACTION_HOOCH,Pour it off
+HAND_ACTION_STIR,Stir
+HAND_ACTION_WATER,Pour water
+HAND_BTN_MORE_FLOUR,Add more flour
+HAND_BTN_NEXT,Next
+HAND_NOTE_BIG,A big meal. It’ll take a long time to peak.
+HAND_NOTE_FLOUR_MAX,"That’s the most flour, with room left for water."
+HAND_NOTE_FLOUR_MIN,"Add at least {grams} g, so it has enough to eat."
+HAND_NOTE_KEEP_MAX,"Keep {grams} g or less, to leave room for the feed."
+HAND_NOTE_KEEP_MIN,"Keep at least {grams} g, so there’s starter to feed."
+HAND_NOTE_THIN,"It’ll peak sooner and lower, and be hungry sooner."
+HAND_NOTE_TOTAL_MAX,That’s all the jar takes. It needs room to rise.
+HAND_NOTE_TOTAL_MIN,Add a little more. It needs at least {grams} g in all.
+HAND_NOTE_WATER_MAX,That’s the most water for this much flour.
+HAND_NOTE_WATER_MIN,"Add at least {grams} g, half the flour’s weight."
+HAND_ON_TARGET,On target
+HAND_STEP_BAND_PROMPT,Slide the band level with the starter.
+HAND_STEP_BAND_TITLE,Rubber band
+HAND_STEP_CLOSE_PROMPT,"Screw the lid on loosely, so gas can escape."
+HAND_STEP_CLOSE_TITLE,Lid on
+HAND_STEP_DISCARD_ALL_PROMPT,Keep all {grams} g this time. Nothing to take out.
+HAND_STEP_DISCARD_PROMPT,Spoon starter into the bowl until {keep_g} g is left.
+HAND_STEP_DISCARD_TITLE,Discard
+HAND_STEP_FLOUR_PROMPT,Scoop in flour until the scale shows {flour_g} g.
+HAND_STEP_FLOUR_TITLE,Flour
+HAND_STEP_HOOCH_POURING_PROMPT,"Keep pouring, or tap Next to pour off the rest."
+HAND_STEP_HOOCH_PROMPT,"Pour off the hooch, or tap Next to stir it in."
+HAND_STEP_HOOCH_TITLE,Hooch
+HAND_STEP_OPEN_PROMPT,"Twist the lid off, or tap it."
+HAND_STEP_OPEN_TITLE,Open
+HAND_STEP_STIR_PROMPT,Stir it smooth. Wipe the glass above it clean.
+HAND_STEP_STIR_TITLE,Stir
+HAND_STEP_WATER_PROMPT,Pour in water until the scale shows {water_g} g.
+HAND_STEP_WATER_TITLE,Water
+HAND_TARGET_ADD,Add {grams} g
+HAND_TARGET_KEEP,Keep {grams} g
+HAND_TOAST_STOPPED,"That feed wasn’t finished, so the jar is just as it was."
+HOLD_A11Y_CLOSER,Look closer
+HOLD_A11Y_FARTHER,Look from farther away
+HOLD_A11Y_PUT_BACK,Put the jar back
+HOLD_A11Y_TURN_LEFT,Turn the jar left
+HOLD_A11Y_TURN_RIGHT,Turn the jar right
+HOLD_BAR_CLOSER,Closer
+HOLD_BAR_FARTHER,Farther
+HOLD_BAR_PUT_BACK,Put back
+HOLD_BAR_TURN,Turn
+HOLD_COACH_HELD,"Drag to turn it, pinch to zoom. Double-tap to put it back."
+HOLD_COACH_INVITE,Bubbles at the glass. Double-tap the jar to pick it up.
 HYDRATION_LOOSE,Loose
 HYDRATION_LOOSE_NOTE,"Water at 125% of the flour. A looser, runnier paste."
 HYDRATION_STANDARD,Standard
@@ -237,6 +293,7 @@ INSPECT_CHIP_BUBBLES,Bubbles
 INSPECT_CHIP_CONSISTENCY,Consistency
 INSPECT_CHIP_DEVELOPMENT,Development
 INSPECT_CHIP_HEIGHT,Height
+INSPECT_CHIP_HOLD,Pick it up
 INSPECT_CHIP_SURFACE,Surface
 INSPECT_CONSISTENCY_ACTIVE_MEAN,Good activity. It’s on track.
 INSPECT_CONSISTENCY_ACTIVE_OBS,Softer and airier as it fills with gas.
@@ -333,7 +390,7 @@ INSPECT_SURFACE_RISING_RYE_OBS,No dome. The top is opening into cracks as it ris
 INSPECT_SURFACE_SUNKEN_RYE_OBS,"The cracked top has sunk a little, and the cracks are softening."
 INSPECT_SURFACE_UNHEALTHY_MEAN,"Warning sign. Fuzz, or pink or orange color, means discard. If none, feed it now."
 INSPECT_SURFACE_UNHEALTHY_OBS,"A dull, dry skin across the top, maybe with dark liquid."
-JAR_A11Y_DESC,Drag to turn the jar. Pinch to look closer.
+JAR_A11Y_DESC,Drag to turn the jar. Pinch to look closer. Double-tap to pick it up.
 JAR_A11Y_NAME,Starter jar
 JOURNAL_CHAPTER_SINCE,Since {start_date}
 JOURNAL_DAY_ONE_BODY,"Took over from M. today. Named it {name}. Watched it rise, then fed it right at its peak. It seemed to approve."
@@ -343,6 +400,8 @@ JOURNAL_EMPTY_BODY,"Notes appear here as it rises, falls and gets fed."
 JOURNAL_EMPTY_TITLE,Nothing yet
 JOURNAL_LOG_FEED,"Fed {ratio}, {flour}. Kept {grams} g."
 JOURNAL_LOG_FEED_AT_PEAK,"Fed at its peak. {ratio}, {flour}."
+JOURNAL_LOG_FEED_GRAMS,"{flour}. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water."
+JOURNAL_LOG_FEED_GRAMS_AT_PEAK,"Fed at its peak. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water."
 JOURNAL_LOG_FEED_RESCUE,Fed through the warning signs.
 JOURNAL_LOG_HOOCH_POURED,Poured off the hooch.
 JOURNAL_LOG_HOOCH_STIRRED,Stirred the hooch back in.
@@ -356,6 +415,7 @@ JOURNAL_LOG_SMELL,Smell: {smell}.
 JOURNAL_RENAME_BTN,Rename
 JOURNAL_RENAME_TITLE,A new name
 JOURNAL_SCREEN_TITLE,Journal
+LID_BTN_CLOSE,Put lid on
 LOC_COUNTER,Counter
 LOC_COUNTER_SUB,Usual pace
 LOC_FRIDGE,Fridge
@@ -485,6 +545,7 @@ NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
 ONBOARD_FEED_AMOUNT,"Keep less, feed more, and the peak comes later."
+ONBOARD_FEED_BY_HAND,Now feed it yourself. Tap By hand.
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
 ONBOARD_FEED_DISCARD,Keep this much and take out the rest. That’s the discard.
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.
@@ -493,6 +554,13 @@ ONBOARD_HANDOFF_BTN,Got it
 ONBOARD_HANDOFF_FRIDGE,Busy few days? The fridge slows it right down.
 ONBOARD_HANDOFF_JOURNAL,M.’s journal is yours now. It keeps notes for you.
 ONBOARD_HANDOFF_TITLE,"Now, the real clock"
+ONBOARD_HAND_BAND,Slide the band level with the starter. It marks the start.
+ONBOARD_HAND_CLOSE,"Last step. Screw the lid on loosely, so gas can escape."
+ONBOARD_HAND_DISCARD,Now spoon starter into the bowl until {keep_g} g is left.
+ONBOARD_HAND_FLOUR,The scale is back at 0. Scoop in {flour_g} g of flour.
+ONBOARD_HAND_OPEN,"First, the lid. Twist it off, or just tap it."
+ONBOARD_HAND_STIR,Stir it smooth. Wipe the glass above it to see the rise.
+ONBOARD_HAND_WATER,Back to 0 again. Now pour in {water_g} g of water.
 ONBOARD_INSPECT_COACH,"Look closer. Tap Inspect, then Bubbles."
 ONBOARD_LOOK_COACH,Drag to turn the jar. Pinch to look closer.
 ONBOARD_LOOK_DONE,The jar shows you almost everything. Almost.
