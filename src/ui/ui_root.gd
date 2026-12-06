@@ -9,8 +9,8 @@ extends Control
 ## set_night_blend(); with one, bind_session().
 ## 6B, hold the jar (ux §23, architecture §15.6 and §15.8): the view owns the jar and the lid and reports their
 ## states on the Bus. This layer swaps the hold bar in, sends the hold region, says when holding is allowed,
-## shows the "Put lid on" pill, keeps events waiting while the jar is held, and holds the mold sheet until the
-## lid is on.
+## shows the "Put lid on" pill, keeps events waiting while the jar is held, holds the mold sheet until the lid
+## is on, and runs the two hold coach marks (HoldCoach).
 
 signal smell_finished(card: SmellCardText)
 signal feed_sequence_finished()
@@ -67,6 +67,8 @@ var _held_snapshot: StarterSnapshot = null
 var presenter: EventPresenter = null
 ## The onboarding tour (ux §14.4). Drawn above the sheets, so its coach marks can sit in the jar band.
 var onboarding: Onboarding = null
+## 6B's two one-time coach marks (ux §23.7), drawn above the tour's.
+var hold_coach: HoldCoach = null
 ## ux §14.5: the empty-jar card rises this long after the restart page closes.
 const EMPTY_CARD_DELAY_S: float = 0.6
 ## Safety net if the view never reports the time-lapse's end (T2 owns playback).
@@ -206,6 +208,10 @@ func _ready() -> void:
 	onboarding.name = "Onboarding"
 	add_child(onboarding)
 	onboarding.setup(self)
+	hold_coach = HoldCoach.new()
+	hold_coach.name = "HoldCoach"
+	add_child(hold_coach)
+	hold_coach.setup(self)
 	toast.link_opened.connect(func() -> void: open_sheet(&"journal"))
 	_tap_catcher = Control.new()
 	_tap_catcher.name = "TimeLapseTapCatcher"
@@ -233,7 +239,7 @@ func _ready() -> void:
 	if bus != null and bus.has_signal(&"jar_hold_changed"):
 		bus.connect(&"jar_hold_changed", _on_jar_hold_changed)
 		bus.connect(&"lid_changed", _on_lid_changed)
-	# D-099, T1's small commit: the hold bar's Closer and Farther follow the view's zoom limits.
+	# D-099: the hold bar's Closer and Farther follow the view's zoom limits.
 	if bus != null and bus.has_signal(&"jar_hold_zoom_changed"):
 		bus.connect(&"jar_hold_zoom_changed", _on_hold_zoom_changed)
 	settings_sheet.erase_confirmed.connect(_on_erase_confirmed)
@@ -257,6 +263,8 @@ func is_animating() -> bool:
 	if feed_running or smell_running or card.is_animating() or toast.is_animating() or hud.is_animating():
 		return true
 	if onboarding != null and onboarding.coach.is_animating():
+		return true
+	if hold_coach != null and hold_coach.is_animating():
 		return true
 	for s: Sheet in sheets.sheets():
 		if s.is_animating():
@@ -812,6 +820,12 @@ func _emit_main_region() -> void:
 		_emit_region(_base_region)
 
 
+## The main screen's jar region, between the plate and the bar: the one sent with no sheet open and the jar on
+## the counter.
+func main_region() -> Rect2:
+	return _base_region
+
+
 ## ux §23.2 and architecture §15.5: from safe top + 8 (the plate is tucked) down to the hold bar's top, which
 ## is the action bar's plate.
 func hold_region() -> Rect2:
@@ -1167,6 +1181,11 @@ func _on_setting_toggled(setting: StringName, on: bool) -> void:
 			Toast.keep_messages = on
 		&"show_time_lapse":
 			settings.show_time_lapse = on
+	_save_settings()
+
+
+## Saves the first-time flags the overlays set (the hold coach's), the same way the settings sheet does.
+func save_settings() -> void:
 	_save_settings()
 
 

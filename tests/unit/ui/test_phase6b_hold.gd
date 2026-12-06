@@ -41,13 +41,9 @@ func _put_down() -> void:
 	await wait(0.1)
 
 
-## The view's zoom limits (D-099). Bus.jar_hold_zoom_changed arrives with T1's small commit; until it's merged
-## the test calls the same handler the Bus would.
+## The view's zoom limits (D-099), as it sends them on held and on each change.
 func _zoom(can_in: bool, can_out: bool) -> void:
-	if _bus().has_signal(&"jar_hold_zoom_changed"):
-		_bus().emit_signal(&"jar_hold_zoom_changed", can_in, can_out)
-	else:
-		ui._on_hold_zoom_changed(can_in, can_out)
+	_bus().emit_signal(&"jar_hold_zoom_changed", can_in, can_out)
 	await H.settle(tree)
 
 
