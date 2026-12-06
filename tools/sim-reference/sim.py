@@ -4,7 +4,7 @@
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V25 (spec §18)
+    python3 -I sim.py vectors       # test vectors V1 to V26 (spec §18)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -543,7 +543,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V25 and asserts them against spec §18. Returns the number of failed checks."""
+    """Prints V1 to V26 and asserts them against spec §18. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -735,6 +735,7 @@ def vectors():
     c.true('V20 acid identical', pa.acid == sa.acid)
     _v21(c, base)
     _phase6(c, base)
+    _v26(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -894,6 +895,44 @@ def _phase6(c, base):
     c.true('V25 removing the hooch water changes the next peak by <= 0.05 h and <= 0.01x',
            abs(ra['peak'][0] - rb['peak'][0]) <= 0.05 and abs(ra['peak'][1] - rb['peak'][1]) <= 0.01)
     c.true('V25 hooch_g at 120 h unfed is 0.3 x mass', abs(hooch_g(advance(feed_ratio(base), 120.0, COUNTER)) - 45.0) < 1e-9)
+
+
+# V26 cases: name, kept, flour, water, notes, at_peak, peak time, peak height, hungry onset, peak mm, hooch_g at 48 h
+V26_CASES = (
+    ('200 g, flour at its cap', 5.0, 97.0, 98.0, ['big_feed'], (14.75, 15.85), (14.85, 15.95), (2.53, 2.57),
+     (21.35, 22.45), (101.0, 103.0), (30.8, 32.1)),
+    ('50 g, thin', 25.0, 13.0, 12.0, ['thin_feed'], (4.25, 4.4), (4.35, 4.5), (1.96, 1.97),
+     (10.9, 11.05), (19.6, 19.7), (9.95, 10.05)),
+    ('200 g, 1:1:1', 66.0, 67.0, 67.0, [], (6.05, 6.3), (6.15, 6.4), (2.17, 2.19),
+     (12.65, 12.95), (86.9, 87.5), (41.4, 41.75)),
+    ('50 g, 1:1:1', 16.0, 17.0, 17.0, [], (6.15, 6.4), (6.25, 6.55), (2.18, 2.21),
+     (12.8, 13.1), (21.85, 22.05), (10.3, 10.4)),
+)
+
+
+def _v26(c, base):
+    """Spec §18 V26: hand feeds at the 50 g and 200 g totals (§21.4), white_bread, 22 C from MATURE, 48 h."""
+    start = at_temp(base, 22.0)
+    for name, k, f, w, notes, ap, pk, ht, hungry, mm, hg in V26_CASES:
+        tag = f'V26 {name} ({k:g} + {f:g} + {w:g} g)'
+        total = k + f + w
+        c.true(tag + ' inside the hard bounds (cap leaves it unchanged)',
+               all(abs(a - b) < 1e-9 for a, b in zip(cap_hand_feed(150.0, k, f, w), (k, f, w))))
+        c.true(tag + ' soft notes', hand_feed_notes(k, f, w) == notes, str(hand_feed_notes(k, f, w)))
+        news = [feed(start, k, {'white_bread': f}, w, u) for u in U3]
+        c.true(tag + ' mass_g is the total', all(n.mass_g == total for n in news))
+        recs = [trace(n, 48.0, COUNTER, checkpoints=(1, 36)) for n in news]
+        _check_peak(c, tag, recs, ap, pk, ht)
+        c.within(tag + ' hungry onset', [r['first'].get('hungry') for r in recs], hungry[0], hungry[1], TOL_T)
+        c.within(tag + ' peak level in classic_jar (mm, 0.2 mm per g)', [r['peak'][1] * total * 0.2 for r in recs],
+                 mm[0], mm[1], TOL_R * total * 0.2)
+        c.true(tag + ' not hungry 1 h after', all(r['rows'][1][0] != 'hungry' for r in recs))
+        c.true(tag + ' hooch visible by 36 h', all(r['rows'][36][3] for r in recs))
+        c.within(tag + ' hooch_g at 48 h', [hooch_g(r['end']) for r in recs], hg[0], hg[1])
+        c.true(tag + ' in range at 48 h, never moldy', all(_in_range(r['end']) and not r['end'].moldy for r in recs))
+        print(f"V26 {name}: at_peak {rng(_aps(recs))} h, peak {rng(_peaks(recs))} h at {rng(_heights(recs))}x, "
+              f"level {total * 0.2:.0f} to {rng([r['peak'][1] * total * 0.2 for r in recs])} mm, "
+              f"hungry from {rng([r['first']['hungry'] for r in recs])} h, hooch_g at 48 h {rng([hooch_g(r['end']) for r in recs])} g")
 
 
 def calibration():
