@@ -1590,6 +1590,7 @@ Every AC-41 row names its test. QA's integration tests are `tests/integration/ho
 | the same | JarLid probes (scratch scripts, not committed) | QA-P6-25: `carry(1.0)` never goes on, `carry(0.999)` does in 1.78 s. QA-P6-26: a hand screw-on never snugs in 106 of 2,000 runs with whole-pixel steps at 3× and 211 with whole-pt steps |
 | QA's branch rebased on 009fc4c (T2's c5ae709) | `--filter=test_ac41_11` | "RESULT: 2 passed, 0 failed, 0 skipped": the QA-P6-25 repro and the D-106 test, 10 checks each |
 | the same | the same JarLid probes | QA-P6-25: `carry(1.0)` goes `on/player` in 1.48 s. QA-P6-26: 0 of 2,000 screw-ons fail to snug and 0 of 2,000 unscrews miss `free`, for every kind of step |
+| the same | `tests/run.sh --strict` (QA's e01944d on 009fc4c) | "RESULT: 858 passed, 0 failed, 0 skipped" / "RUN: PASS (godot 858 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)", no import retry. PERF-03 fastest 230.6 ms of 7 (Mac estimate) |
 
 | Group | Rows | QA auto | Track auto | Capture | Manual |
 |---|---|---|---|---|---|
