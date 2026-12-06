@@ -161,7 +161,7 @@ FEED_DISCARD_LINE,Take out {grams} g first.
 FEED_DISCARD_NONE,Nothing to take out this time.
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
-FEED_FIT_FRIDGE,It’ll barely rise in the cold. It gets going once it’s out.
+FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
 FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
