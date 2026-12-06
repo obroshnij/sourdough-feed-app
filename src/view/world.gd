@@ -22,6 +22,10 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 ## before the camera leaves, so the lid is out of the way before the camera passes the rim. Checked frame
 ## by frame in tests/unit/view/test_lid_sight.gd.
 const LID_LEAD_T: float = 1.5
+## D-104: Bus.feedback moments for the lift and the landing (Haptics.PATTERNS, T1). Their sounds play from
+## JarHold's states (JarAudio.on_hold), so JarAudio.FEEDBACK leaves them out.
+const FEEDBACK_LIFT: StringName = &"jar_lift"
+const FEEDBACK_SET_DOWN: StringName = &"jar_set_down"
 ## ux §23.2: a press counts as on the jar inside its projected rect plus this much.
 const HIT_PAD_PT: float = 8.0
 ## Points sampled around each rim of a hit rect's cylinder. 32 misses a circle's extent by under 0.5%.
@@ -468,7 +472,10 @@ func _snap_down(with_cut: bool) -> void:
 
 ## Emits Bus.jar_hold_changed for a change from `was`. A jump (reduce motion) passes through the state
 ## in between, so listeners that key on lifting or setting_down still see it. A snap goes straight to the
-## counter with no sound.
+## counter with no sound and no haptic.
+## D-104: the jar_lift haptic as it leaves the counter and jar_set_down as it lands, the same two moments
+## JarAudio plays its sounds on. A move turned around mid-way gives neither. Reduce motion still gives both:
+## it changes how the jar moves, not what the player did.
 func _hold_changed(was: StringName, snap: bool = false) -> void:
 	var now: StringName = hold.state
 	if now == was:
@@ -483,6 +490,10 @@ func _hold_changed(was: StringName, snap: bool = false) -> void:
 	for s: StringName in path:
 		if not snap:
 			audio.on_hold(s, from)
+			if s == JarHold.LIFTING and from == JarHold.ON_COUNTER:
+				_feedback_quiet(FEEDBACK_LIFT)
+			elif s == JarHold.ON_COUNTER and from == JarHold.SETTING_DOWN:
+				_feedback_quiet(FEEDBACK_SET_DOWN)
 		from = s
 		if bus != null:
 			bus.emit_signal(&"jar_hold_changed", s)
