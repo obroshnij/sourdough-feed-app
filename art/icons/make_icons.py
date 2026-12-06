@@ -15,7 +15,9 @@ stroke also runs around it.
 
 File names: <group>_<canonical id>_<variant>.svg, groups status, action, inspect.
 Plus five utility icons, one variant each: ui_settings, ui_close, ui_back,
-ui_check, ui_chevron_right.
+ui_check, ui_chevron_right. And two info-line icons (D-091, Phase 6A), one variant
+each: info_warming and info_cooling, a thermometer with an up or a down arrow. The
+arrow's direction carries the meaning, never the color.
 """
 
 import math
@@ -99,6 +101,9 @@ DROP = "M12 11C12 11 7.5 15.3 7.5 17.3A4.5 4.5 0 0 0 16.5 17.3C16.5 15.3 12 11 1
 ORBIT = "M20.18 14.66A8.6 8.6 0 1 1 16.30 4.55"
 ORBIT_HEAD = "M15.31 1.51L16.30 4.55L13.17 5.22"
 SMALL_JAR = rrect(9.5, 9, 14.5, 16, 1.5)
+# Thermometer: a 4 px tube on a 3.6 px bulb, joined where the tube meets the bulb's circle.
+# The bulb is solid and the column runs up the tube. 1.4 px clear to the arrow at the bulb.
+THERMO = "M6 14.31V5.5A2 2 0 0 1 10 5.5V14.31A3.6 3.6 0 1 1 6 14.31Z"
 
 ICONS = {
     # --- Status (ux-design §11 brief). Distinct silhouettes, readable in grayscale.
@@ -187,6 +192,9 @@ def gear():
     return "M" + " L".join("%.2f %.2f" % q for q in pts) + "Z"
 
 
+MERCURY = p("M8 15V10") + circle(8, 17.3, 1.8, True)
+
+
 # Utility icons for the HUD and sheets (requested by T3). One variant each.
 UI = {
     "ui_settings": p(gear()) + circle(12, 12, 2.8),
@@ -194,6 +202,10 @@ UI = {
     "ui_back": p("M15 5L8 12L15 19"),
     "ui_check": p("M5 12.5L10 17.5L19 7"),
     "ui_chevron_right": p("M9 5L16 12L9 19"),
+    # HUD info line (D-091): shown before "warming up" and "cooling down" while the jar catches up
+    # to a new place's temperature. Same thermometer, the arrow says which way.
+    "info_warming": p(THERMO) + MERCURY + p("M17.5 19.5V5") + p("M15 7.5L17.5 5L20 7.5"),
+    "info_cooling": p(THERMO) + MERCURY + p("M17.5 5V19.5") + p("M15 17L17.5 19.5L20 17"),
 }
 
 STATUS_TONES = {   # ux-design §11 / §16.1: tone, pill fill
