@@ -92,3 +92,30 @@ signal interaction_ended()
 ## motion). Things on the launch path (the time-lapse, B1's camera ease) start at covered false.
 @warning_ignore("unused_signal")
 signal screen_cover(covered: bool, secs: float)
+
+## Phase 6B, hold the jar and the screw lid (D-088, D-089, D-096; architecture §15.6 to §15.8).
+## ui to view. Lift the jar (true) or put it back (false): the hold bar's Put back, the Inspect sheet's
+## "Pick it up" (sent after sheet_closed), and the attention rule. World refuses a lift by itself where
+## §15.6 says, and puts the jar back first for any other screen request.
+@warning_ignore("unused_signal")
+signal jar_hold_requested(held: bool)
+## ui to view. The hold bar's buttons: &"turn_left", &"turn_right", &"zoom_in", &"zoom_out".
+@warning_ignore("unused_signal")
+signal jar_hold_nudge(action: StringName)
+## view to ui. &"on_counter", &"lifting", &"held" or &"setting_down". T3 swaps the bars on &"lifting" and
+## on &"on_counter"; an attention event waits for &"on_counter", then 600 ms.
+@warning_ignore("unused_signal")
+signal jar_hold_changed(state: StringName)
+## ui to view. False while the tour, a card moment, a sheet, smell, inspect or a feed sequence owns the
+## screen; true when it ends.
+@warning_ignore("unused_signal")
+signal jar_hold_allowed(allowed: bool)
+## ui to view. The lid's assist from a button: "Put lid on" (false), or a 6C "do it for me" (true or false).
+@warning_ignore("unused_signal")
+signal lid_requested(open: bool)
+## view to ui. state is &"on", &"opening", &"off" or &"closing"; cause is &"player" (a twist or a carry),
+## &"assist" (a tap or lid_requested), &"auto" (a holder's trip, the mold close, the place close, a canceled
+## feed) or &"snap" (the background, a dropped feed). T3 shows "Put lid on" while it isn't &"on". A hand feed
+## commits only on &"on" with cause &"player" or &"assist" (§16.5).
+@warning_ignore("unused_signal")
+signal lid_changed(state: StringName, cause: StringName)

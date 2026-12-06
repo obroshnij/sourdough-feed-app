@@ -21,6 +21,9 @@ const L_TMAX: float = 41.0
 const TAU_H: float = 1.5
 const T_ENV_MIN: float = 0.0
 const T_ENV_MAX: float = 40.0
+## Spec v1.2 §21.2, sim.py's TEMP_TREND_C (D-091, D-096): the info line says "warming up" or "cooling down"
+## while the starter's temp_c is more than this from the place's temperature (StarterSnapshot.trend_of).
+const TEMP_TREND_C: float = 2.0
 
 # --- rates (spec §7, §19)
 const MU_Y: float = 0.405
