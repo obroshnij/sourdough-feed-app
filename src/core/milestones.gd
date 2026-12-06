@@ -28,6 +28,7 @@ extends RefCounted
 ##   p6b_contracts D-088, D-089, D-096 (architecture §14.4, §15.8): the six Bus signals jar_hold_requested,
 ##                 jar_hold_nudge, jar_hold_changed, jar_hold_allowed, lid_requested and lid_changed;
 ##                 SimConstants.TEMP_TREND_C (moved from StarterSnapshot); SettingsStore.hold_coach_seen
+##                 D-099: SettingsStore.hold_invite_seen, Bus.jar_hold_zoom_changed
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",

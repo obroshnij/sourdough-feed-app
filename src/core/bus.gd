@@ -40,9 +40,9 @@ signal feed_skipped()
 ## a long-press popup), &"tick" (chips, steppers, the zoom limit), &"toggle_on", &"toggle_off", &"mix" (the
 ## Mix tap), &"discard" (the mold discard ceremony), &"name" (the naming confirm), &"status" (each status
 ## change in the B6 demo), &"poke" (a poke's pulse, no sound) or &"settle" (the band snap's firm pulse, once
-## per feed, D-083; no sound here, band_snap comes from feed_moment(&"settle")). T2 plays its sound (whatever the haptics
-## setting says); Session plays its pulse through Haptics (Haptics.PATTERNS, only when SettingsStore.haptics
-## is on). Nothing else vibrates.
+## per feed, D-083; no sound here, band_snap comes from feed_moment(&"settle")). T2 plays its sound (whatever the
+## haptics setting says); Session plays its pulse through Haptics (Haptics.PATTERNS, only when
+## SettingsStore.haptics is on). Nothing else vibrates.
 @warning_ignore("unused_signal")
 signal feedback(moment: StringName)
 
@@ -93,7 +93,7 @@ signal interaction_ended()
 @warning_ignore("unused_signal")
 signal screen_cover(covered: bool, secs: float)
 
-## Phase 6B, hold the jar and the screw lid (D-088, D-089, D-096; architecture §15.6 to §15.8).
+## Phase 6B, hold the jar and the screw lid (D-088, D-089, D-096, D-099; architecture §15.6 to §15.8).
 ## ui to view. Lift the jar (true) or put it back (false): the hold bar's Put back, the Inspect sheet's
 ## "Pick it up" (sent after sheet_closed), and the attention rule. World refuses a lift by itself where
 ## §15.6 says, and puts the jar back first for any other screen request.
@@ -110,6 +110,12 @@ signal jar_hold_changed(state: StringName)
 ## screen; true when it ends.
 @warning_ignore("unused_signal")
 signal jar_hold_allowed(allowed: bool)
+## view to ui (D-099, ux-design §23.4). Whether the hold bar's Closer and Farther can step: World emits it on
+## &"held" and on each change while held. can_zoom_in is false at 3× or where CLOSE_M stops the camera first;
+## can_zoom_out is false at 1×, the held framing. A bool pair, not a zoom number, because CLOSE_M can stop
+## Closer before 3×. T3 dims a button that can't step.
+@warning_ignore("unused_signal")
+signal jar_hold_zoom_changed(can_zoom_in: bool, can_zoom_out: bool)
 ## ui to view. The lid's assist from a button: "Put lid on" (false), or a 6C "do it for me" (true or false).
 @warning_ignore("unused_signal")
 signal lid_requested(open: bool)
