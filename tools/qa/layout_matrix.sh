@@ -29,7 +29,7 @@ DEVICES="iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max"
 TEXTS="1.0,1.25,1.5"
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
-VIEWS="main feed environment inspect settings journal"
+VIEWS="main feed environment inspect settings journal held lid_off held_coach"
 
 for a in "$@"; do
 	case "$a" in
@@ -71,7 +71,7 @@ run_one() {
 	fi
 	echo "$result t$pct exit=$rc engine_errors=$errors" | tee -a "$SUMMARY"
 	views=$(sed -n 's/.* views=\([0-9]*\).*/\1/p' <<< "$result")
-	bad=$(grep -cE "^LAYOUT $d t[0-9]+ [a-z]+ FAIL" "$log" | tr -d ' ')
+	bad=$(grep -cE "^LAYOUT $d t[0-9]+ [a-z_]+ FAIL" "$log" | tr -d ' ')
 	total_views=$((total_views + views))
 	failed_views=$((failed_views + bad))
 }

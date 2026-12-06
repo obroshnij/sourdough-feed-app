@@ -8,7 +8,7 @@ extends Node
 ##   Godot --path . res://tests/layout/layout_capture.tscn -- --device=iphone_17_pro --out=build/qa/layout/x
 ##     --fixture=res://tests/unit/ui/fixtures/at_peak.json   read by Session (DevFlags), the starter shown
 ##     --texts=1.0,1.5                                       text sizes (TypeScale.SCALES)
-##     --views=main,feed,environment,inspect,settings,journal
+##     --views=main,feed,environment,inspect,settings,journal,held,lid_off
 ##     --scale=auto|1|2   window px per pt. auto = the screen's scale if the tallest window fits, else 1
 ##
 ## For each text size and view it prints one LAYOUT line, a CHECK line per failed rule, saves a PNG, and
@@ -30,6 +30,15 @@ extends Node
 ##              parses on a tree without the line, and a missing line fails the matrix, not the gate.
 ##   hints (D-092, AC-38.16): every STATUS_*_HINT and FORECAST_HINT with every WINDOW_* fits one line in
 ##              the live hint label's width, at every size and text size.
+##   held (Phase 6B, ux §23.4, architecture §15.5, test-plan AC-41.9): opened by Bus.jar_hold_requested(true)
+##              and measured once the view says `held`. The hold bar replaces the action bar on its plate (bar
+##              bottom, 72 pt, gutters 16), the top plate is tucked, the hold region runs from safe top + 8 to
+##              the hold bar's top, the held jar is inside it, and the 5 buttons pass the button and label rules.
+##   lid_off (Phase 6B, ux §23.6, AC-41.9): opened by Bus.lid_requested(true), measured once the view says
+##              `off`. The "Put lid on" pill is 44 pt tall and at least 44 wide, right of center, 12 pt above
+##              the action bar (1 pt slack), inside the gutter, and clear of the resting lid's hit rect.
+##   Both read the 6B names through get() and call(), so the driver parses before t2-view's and t3-ui's code;
+##   a missing name fails the view, not the gate. A control faded to alpha 0 counts as not shown.
 
 const MAIN_SCENE: String = "res://src/main/main.tscn"
 const SAVE_DIR: String = "user://qa_layout_saves"
@@ -53,7 +62,19 @@ const DEVICES: Dictionary[String, Array] = {
 const UX_REGION: Dictionary[String, Vector2] = {
 	"iphone_se_3": Vector2(415, 406), "iphone_17e": Vector2(531, 522), "iphone_17_pro_max": Vector2(628, 619),
 }
-const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal"]
+const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal", "held", "lid_off",
+	"held_coach"]
+## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06). held_coach is the first lift
+## with hold_coach_seen false (ux §23.7's HOLD_COACH_HELD, the director's ask). It runs last, so the other rows
+## never see a coach.
+const VIEWS_6B: Array[String] = ["held", "lid_off", "held_coach"]
+## T3's HoldCoach: the held mark's key, its gap above the bar, and CoachMark's widest plate.
+const HELD_COACH_KEY: StringName = &"HOLD_COACH_HELD"
+const COACH_GAP: float = 12.0
+const COACH_MAX_W: float = 280.0
+## ux §23.6: the "Put lid on" pill's height and its gap above the bar.
+const PILL_H: float = 44.0
+const PILL_GAP: float = 12.0
 ## T3's hook names for the info line (agreed 2026-12-06): the node "InfoLine" as `Hud.info_line`, and
 ## `Hud.info_text()`, the line's shown text as one string.
 const INFO_LINE_PROP: StringName = &"info_line"
@@ -82,6 +103,7 @@ var _view_failures: int = 0
 ## runs at the screen's scale. At 1x on a 2x screen the jar checks are skipped and the LAYOUT line says so.
 var framing_valid: bool = true
 var session: GameSession = null
+var _world: WorldView = null
 
 
 func _ready() -> void:
@@ -99,7 +121,12 @@ func _ready() -> void:
 	var clock := DebugClock.new(1.0)
 	var cur_min: int = LocalDay.minute_of_day(clock.now_unix(), clock.local_utc_offset_s())
 	clock.advance(float(posmod(13 * 60 - cur_min, 24 * 60) * 60))  # 13:00 local: the day palette
-	session.setup(clock, SaveStore.new(SAVE_DIR), SettingsStore.new(""))
+	# An empty path: load_settings() finds no file and keeps these. The two 6B coach marks (ux §23.7) are seen,
+	# so the invite never covers the main view and the held view has no coach. Their fit is T3's test.
+	var settings := SettingsStore.new("")
+	settings.hold_invite_seen = true
+	settings.hold_coach_seen = true
+	session.setup(clock, SaveStore.new(SAVE_DIR), settings)
 	ProjectSettings.set_setting("display/window/size/viewport_width", pt.x)
 	ProjectSettings.set_setting("display/window/size/viewport_height", pt.y)
 	var main: Node = (load(MAIN_SCENE) as PackedScene).instantiate()
@@ -110,6 +137,7 @@ func _ready() -> void:
 			and DisplayServer.get_name() != "headless"
 	var ui: UiRoot = main.get_node(^"UI/Root") as UiRoot
 	var world: WorldView = main.get_node(^"World") as WorldView
+	_world = world
 	ui.set_insets_override(SafeInsets.make(safe.x, safe.y))
 	ui.set_reduce_motion(_arg("reduce-motion", "1") == "1")
 	# T3's launch cover (2490310) lifts at session_ready plus a 0.5 s reveal, or at its 3 s cap. Wait past
@@ -139,7 +167,9 @@ func _ready() -> void:
 			var want_text: float = t.to_float()
 			_measure(device, pt, safe, want_text, view, ui, world)
 			await _shoot("%s/%s_t%d_%s.png" % [out, device, roundi(want_text * 100.0), view])
-			if view != "main":
+			if VIEWS_6B.has(view):
+				await _close_6b(view)
+			elif view != "main":
 				ui.sheets.close_current()
 				await _settle(0.5)
 	print("LAYOUT_RESULT device=%s views=%d failed=%d (Mac estimate)" % [device, views_done, failures])
@@ -153,6 +183,9 @@ func _ready() -> void:
 ## Opens a sheet the way a player does: a mouse press and release at the center of its HUD button
 ## (the settings gear for settings), in window pixels. --open=call uses UiRoot.open_sheet() instead.
 func _open(ui: UiRoot, view: String, px_per_pt: float) -> void:
+	if VIEWS_6B.has(view):
+		await _open_6b(view)
+		return
 	if _arg("open", "tap") == "call":
 		ui.open_sheet(StringName(view))
 		return
@@ -228,6 +261,12 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 			region.size.y, share * 100.0, ux, jar.x, jar.y, (jar.x + jar.y) * 0.5 - region.get_center().y]
 		detail += " " + _check_info_line(tag, ui, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
 		detail += " " + _check_hints(tag, ui)
+	elif view == "held":
+		detail = _measure_held(tag, ui, world, Vector2(w, h), safe, jar)
+	elif view == "lid_off":
+		detail = _measure_lid_off(tag, ui, world, Vector2(w, h), safe, text)
+	elif view == "held_coach":
+		detail = _measure_held_coach(tag, ui, Vector2(w, h), safe, jar)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -711,6 +750,203 @@ func _jar_extent_pt(world: WorldView) -> Vector2:
 	return Vector2(lo, hi)
 
 
+# ------------------------------------------------------------------ the 6B views (AC-41.9)
+
+## The view's hold or lid state, or "" when t2-view's names aren't there.
+func _state_6b(view: String) -> StringName:
+	var part: Object = _world.get(&"lid" if view == "lid_off" else &"hold") as Object
+	return StringName(part.get(&"state")) if part != null else &""
+
+
+func _bus_emit(sig: StringName, arg: bool) -> void:
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus != null and bus.has_signal(sig):
+		bus.emit_signal(sig, arg)
+
+
+## Lifts the jar or takes the lid off the way the hold bar's and the pill's buttons do, and waits up to 4 s
+## for the view to say so.
+func _open_6b(view: String) -> void:
+	var lid: bool = view == "lid_off"
+	if view == "held_coach":
+		_settings().hold_coach_seen = false
+	var want: StringName = &"off" if lid else &"held"
+	_bus_emit(&"lid_requested" if lid else &"jar_hold_requested", true)
+	var t_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and _state_6b(view) != want:
+		await get_tree().process_frame
+
+
+func _close_6b(view: String) -> void:
+	var lid: bool = view == "lid_off"
+	var want: StringName = &"on" if lid else &"on_counter"
+	_bus_emit(&"lid_requested" if lid else &"jar_hold_requested", false)
+	var t_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and _state_6b(view) != want:
+		await get_tree().process_frame
+	await _settle(0.5)
+	if view == "held_coach":
+		_settings().hold_coach_seen = true
+
+
+func _settings() -> SettingsStore:
+	return session.get_settings()
+
+
+## True when `c` is drawn: visible in the tree and not faded out anywhere above it.
+func _seen(c: CanvasItem) -> bool:
+	if c == null or not c.is_visible_in_tree():
+		return false
+	var n: Node = c
+	while n != null:
+		var ci: CanvasItem = n as CanvasItem
+		if ci != null and ci.modulate.a <= 0.01:
+			return false
+		n = n.get_parent()
+	return true
+
+
+func _measure_held(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, safe: Vector2, jar: Vector2) -> String:
+	var state: StringName = _state_6b("held")
+	if state != &"held":
+		_fail(tag, "the jar never got to held (state %s; WorldView.hold missing?)" % ("none" if state == &"" else state))
+		return "hold=%s" % state
+	# ux §23.4: the hold bar sits on the action bar's own 72 pt plate, which stays. Only the five actions
+	# (Hud.action_slots) fade out.
+	var r: Rect2 = ui.hud.action_bar.get_global_rect()
+	_expect(tag, "plate bottom", r.end.y, screen.y - (safe.y + 8.0))
+	_expect(tag, "plate height", r.size.y, Hud.BAR_HEIGHT)
+	_expect(tag, "plate gutter left", r.position.x, 16.0)
+	_expect(tag, "plate gutter right", screen.x - r.end.x, 16.0)
+	var bar: Control = ui.hud.get(&"hold_bar") as Control
+	if bar == null or not _seen(bar):
+		_fail(tag, "the hold bar isn't shown (Hud.hold_bar %s)" % ("missing" if bar == null else "hidden"))
+		return "hold_bar=missing"
+	var slots: CanvasItem = ui.hud.get(&"action_slots") as CanvasItem
+	if slots == null:
+		_fail(tag, "Hud.action_slots is missing")
+	elif _seen(slots):
+		_fail(tag, "the five actions still show under the hold bar")
+	var tucked: Variant = ui.hud.call(&"is_tucked") if ui.hud.has_method(&"is_tucked") else null
+	if typeof(tucked) == TYPE_BOOL and not bool(tucked):
+		_fail(tag, "the top plate isn't tucked while held (ux §23.1)")
+	var buttons: PackedStringArray = PackedStringArray()
+	for id: StringName in [&"turn_left", &"zoom_out", &"put_back", &"zoom_in", &"turn_right"]:
+		var b: Control = bar.call(&"button", id) as Control if bar.has_method(&"button") else null
+		if b == null or not _seen(b):
+			_fail(tag, "hold bar button %s isn't shown" % id)
+			continue
+		var br: Rect2 = b.get_global_rect()
+		if not r.grow(EPS).encloses(br):
+			_fail(tag, "hold bar button %s %s sticks out of the plate %s" % [id, _rect(br), _rect(r)])
+		if br.size.x < MIN_TARGET - EPS or br.size.y < MIN_TARGET - EPS:
+			_fail(tag, "hold bar button %s is %.1fx%.1f pt, under 44" % [id, br.size.x, br.size.y])
+		buttons.append("%s=%.0fx%.0f" % [id, br.size.x, br.size.y])
+	var region: Rect2 = ui.jar_region()
+	if ui.has_method(&"hold_region"):
+		region = ui.call(&"hold_region")
+	else:
+		_fail(tag, "UiRoot.hold_region() is missing")
+	_expect(tag, "hold region top", region.position.y, safe.x + 8.0)
+	_expect(tag, "hold region bottom", region.end.y, r.position.y)
+	_check_jar_inside(tag, region, jar)
+	return "plate=[%.1f..%.1f] region=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] %s" % [r.position.y, r.end.y,
+		region.position.y, region.end.y, region.size.y, jar.x, jar.y, " ".join(buttons)]
+
+
+func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2, safe: Vector2,
+		text: float) -> String:
+	var state: StringName = _state_6b("lid_off")
+	if state != &"off":
+		_fail(tag, "the lid never got to off (state %s; WorldView.lid missing?)" % ("none" if state == &"" else state))
+		return "lid=%s" % state
+	var bar: Rect2 = ui.hud.action_bar.get_global_rect()
+	_expect(tag, "bar bottom", bar.end.y, screen.y - (safe.y + 8.0))
+	_expect(tag, "bar height", bar.size.y, Hud.BAR_HEIGHT)
+	var pill: Control = ui.hud.get(&"lid_pill") as Control
+	if pill == null or not _seen(pill):
+		_fail(tag, "the Put lid on pill isn't shown (Hud.lid_pill %s)" % ("missing" if pill == null else "hidden"))
+		return "pill=missing"
+	var r: Rect2 = pill.get_global_rect()
+	# 44 pt at 100% text. At 125% and 150% it grows to fit its label (T3), never below 44.
+	if text < 1.1:
+		_expect(tag, "pill height", r.size.y, PILL_H)
+	elif r.size.y < PILL_H - EPS:
+		_fail(tag, "the pill is %.1f pt tall at %d%% text, under 44" % [r.size.y, roundi(text * 100.0)])
+	if r.size.x < MIN_TARGET - EPS:
+		_fail(tag, "the pill is %.1f pt wide, under 44" % r.size.x)
+	if absf(bar.position.y - r.end.y - PILL_GAP) > 1.0 + EPS:
+		_fail(tag, "the pill ends %.1f pt above the bar, expected %.0f" % [bar.position.y - r.end.y, PILL_GAP])
+	_expect(tag, "pill gutter right", screen.x - r.end.x, 16.0)
+	if r.position.x < 16.0 - EPS:
+		_fail(tag, "the pill %s reaches into the left gutter" % _rect(r))
+	var rest: Rect2 = Rect2()
+	if world.has_method(&"lid_rest_hit_rect"):
+		rest = world.call(&"lid_rest_hit_rect")
+		if rest.has_area() and rest.intersects(r.grow(-EPS)):
+			_fail(tag, "the pill %s covers the resting lid's hit rect %s" % [_rect(r), _rect(rest)])
+	else:
+		_fail(tag, "WorldView.lid_rest_hit_rect() is missing")
+	return "pill=%s above_bar=%.1f lid_rest=%s" % [_rect(r), bar.position.y - r.end.y, _rect(rest)]
+
+
+## ux §23.7: the first lift shows HOLD_COACH_HELD above the hold bar, pointing at Put back, with its text. It sits
+## inside the free region (safe top + 8 down to 12 pt above the bar's plate) and inside the 16 pt gutters, covers
+## no hold bar button, and shows its whole message. Reported, not enforced: how much of the held jar it covers.
+func _measure_held_coach(tag: String, ui: UiRoot, screen: Vector2, safe: Vector2, jar: Vector2) -> String:
+	var state: StringName = _state_6b("held_coach")
+	if state != &"held":
+		_fail(tag, "the jar never got to held (state %s)" % ("none" if state == &"" else state))
+		return "hold=%s" % state
+	var hc: Object = ui.get(&"hold_coach") as Object
+	if hc == null:
+		_fail(tag, "UiRoot.hold_coach is missing")
+		return "coach=missing"
+	var key: StringName = StringName(hc.get(&"shown_key"))
+	if key != HELD_COACH_KEY:
+		_fail(tag, "the held coach didn't show on a first lift with hold_coach_seen false (shown_key %s)" % key)
+		return "coach=%s" % key
+	var coach: Control = hc.get(&"coach") as Control
+	if coach == null or not _seen(coach):
+		_fail(tag, "the held coach's mark isn't drawn")
+		return "coach=hidden"
+	var r: Rect2 = coach.get_global_rect()
+	var plate: Rect2 = ui.hud.action_bar.get_global_rect()
+	if r.position.y < safe.x + 8.0 - EPS:
+		_fail(tag, "the coach %s starts above the free region (top %.1f, safe top + 8 is %.1f)" % [_rect(r),
+			r.position.y, safe.x + 8.0])
+	if r.end.y > plate.position.y - COACH_GAP + EPS:
+		_fail(tag, "the coach %s reaches within 12 pt of the hold bar (bar top %.1f)" % [_rect(r), plate.position.y])
+	if r.size.x > COACH_MAX_W + EPS or r.position.x < 16.0 - EPS or r.end.x > screen.x - 16.0 + EPS:
+		_fail(tag, "the coach %s breaks the 280 pt width or the 16 pt gutters" % _rect(r))
+	var bar: Object = ui.hud.get(&"hold_bar") as Object
+	var put_back: Control = bar.call(&"button", &"put_back") as Control if bar != null else null
+	for id: StringName in [&"turn_left", &"zoom_out", &"put_back", &"zoom_in", &"turn_right"]:
+		var b: Control = bar.call(&"button", id) as Control if bar != null else null
+		if b != null and r.intersects(b.get_global_rect().grow(-EPS)):
+			_fail(tag, "the coach %s covers hold bar button %s" % [_rect(r), id])
+	var point_at: float = NAN
+	if put_back != null:
+		var target: float = put_back.get_global_rect().get_center().x
+		point_at = r.position.x + float(coach.get(&"pointer_x"))
+		if absf(point_at - target) > 1.0 + EPS:
+			_fail(tag, "the coach points at x %.1f, Put back's center is %.1f" % [point_at, target])
+	var label: Label = coach.get(&"label") as Label
+	var lines: int = 0
+	if label == null or not _seen(label):
+		_fail(tag, "the coach has no visible label (an empty card)")
+	elif label.text != tr(HELD_COACH_KEY):
+		_fail(tag, "the coach reads %s, expected the text of %s" % [label.text.c_escape(), HELD_COACH_KEY])
+	else:
+		lines = label.get_line_count()
+		if label.get_visible_line_count() < lines:
+			_fail(tag, "the coach shows %d of its %d lines" % [label.get_visible_line_count(), lines])
+	var cover: float = 0.0
+	if jar.y > jar.x:
+		cover = clampf((minf(r.end.y, jar.y) - maxf(r.position.y, jar.x)) / (jar.y - jar.x), 0.0, 1.0)
+	return "coach=%s lines=%d points_at=%.1f covers_jar_height=%.0f%%" % [_rect(r), lines, point_at, cover * 100.0]
+
+
 func _shoot(path: String) -> void:
 	# Headless (a smoke run of the control checks only): nothing is drawn, so frame_post_draw never comes.
 	if DisplayServer.get_name() == "headless":
@@ -752,7 +988,8 @@ func _visible_controls(node: Node) -> Array[Control]:
 func _collect(node: Node, out: Array[Control]) -> void:
 	var c: Control = node as Control
 	if c != null:
-		if not c.is_visible_in_tree():
+		# Faded out (a crossfade's far end, the action bar under the hold bar) is not shown.
+		if not c.is_visible_in_tree() or c.modulate.a <= 0.01:
 			return
 		out.append(c)
 	for child: Node in node.get_children():

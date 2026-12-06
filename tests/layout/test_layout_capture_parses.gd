@@ -62,8 +62,18 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 			check_eq(float(h_row[2]), float(want[2]), "%s (size of %s): safe bottom matches" % [h_id, id])
 	check(matched >= SHARED.size(), "the harness has at least %d of the driver's sizes" % SHARED.size())
 	var views: Array = consts.get("VIEWS", [])
-	for v: String in ["main", "feed", "environment", "inspect", "settings", "journal"]:
+	for v: String in ["main", "feed", "environment", "inspect", "settings", "journal", "held", "lid_off", "held_coach"]:
 		check(views.has(v), "driver checks the %s view" % v)
+	# Phase 6B (AC-41.9): the held, lid-off and first-lift coach views run last, after every sheet, so earlier rows
+	# don't move, and the coach view (hold_coach_seen false) comes after the plain held view.
+	check(views.size() >= 3 and views.slice(-3) == ["held", "lid_off", "held_coach"],
+		"held, lid_off and held_coach run last: %s" % str(views))
+	check_eq(String(consts.get("HELD_COACH_KEY", &"")), "HOLD_COACH_HELD", "the coach view looks for ux §23.7's key")
+	check_eq(float(consts.get("PILL_H", 0.0)), 44.0, "the pill is 44 pt tall (ux §23.6)")
+	check_eq(float(consts.get("PILL_GAP", 0.0)), 12.0, "12 pt above the bar (ux §23.6)")
+	var matrix: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
+	check(matrix.contains("held lid_off held_coach"), "layout_matrix.sh makes contact sheets of the 6B views")
+	check(matrix.contains("[a-z_]+ FAIL"), "layout_matrix.sh counts a failed lid_off view (underscore in the name)")
 
 
 ## Phase 6A (D-086, AC-38.15, AC-38.17): the driver checks T3's info line by the agreed hook names, and the matrix runs
