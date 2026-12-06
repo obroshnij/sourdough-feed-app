@@ -37,10 +37,15 @@ var notifications: bool = false
 var notifications_asked: bool = false
 ## Phase 5 (D-074). One of ALERT_OFFER_STATES. Session arms it and reads it (Session.alert_offer_pending()).
 var alert_offer: StringName = ALERT_OFFER_NONE
-## Phase 6B (D-096, architecture §14.4). True once T3's hold coach mark has shown, so it shows only once.
-## Optional on load: a file from before 6B has no key and reads false. No save version bump, because
-## settings.cfg is apart from the save. "Erase all data" sets it back to false.
+## Phase 6B (D-096, D-099, architecture §14.4). True once T3's HOLD_COACH_HELD coach mark has shown (ux-design
+## §23.7, the first time the jar is held), so it shows only once. Optional on load: a file from before 6B has no
+## key and reads false. No save version bump, because settings.cfg is apart from the save. "Erase all data" sets
+## it back to false.
 var hold_coach_seen: bool = false
+## Phase 6B (D-099). True once T3's HOLD_COACH_INVITE coach mark has shown (ux-design §23.7, the first idle main
+## screen after the tour with bubbles at the glass), so it shows only once. The same rules as hold_coach_seen:
+## optional on load, no save version bump, and "Erase all data" sets it back to false.
+var hold_invite_seen: bool = false
 
 
 func _init(file_path: String = "user://settings.cfg") -> void:
@@ -78,6 +83,7 @@ func _read(cfg: ConfigFile) -> void:
 			and ALERT_OFFER_STATES.has(StringName(str(offer))):
 		alert_offer = StringName(str(offer))
 	hold_coach_seen = _bool(cfg, "hold_coach_seen", false)
+	hold_invite_seen = _bool(cfg, "hold_invite_seen", false)
 
 
 func save_settings() -> Error:
@@ -92,6 +98,7 @@ func save_settings() -> Error:
 	cfg.set_value(SECTION, "notifications_asked", notifications_asked)
 	cfg.set_value(SECTION, "alert_offer", String(alert_offer))
 	cfg.set_value(SECTION, "hold_coach_seen", hold_coach_seen)
+	cfg.set_value(SECTION, "hold_invite_seen", hold_invite_seen)
 	return cfg.save(path)
 
 

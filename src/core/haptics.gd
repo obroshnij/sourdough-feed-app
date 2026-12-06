@@ -20,6 +20,10 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	&"name": Vector2(20.0, 0.4),
 	&"status": Vector2(8.0, 0.2),
 	&"poke": Vector2(8.0, 0.2),
+	# Phase 6B (D-099): T2's JarLid sends these. Both medium, started at mix's pulse. Placeholders to judge on the
+	# iPhone 13 Pro with the lid in hand. Their sounds come from the lid's state change, not from Bus.feedback.
+	&"lid_free": Vector2(18.0, 0.35),
+	&"lid_snug": Vector2(18.0, 0.35),
 }
 
 var backend: HapticsBackend = null

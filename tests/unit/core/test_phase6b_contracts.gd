@@ -1,7 +1,7 @@
 extends CoreCase
-## Phase 6B contracts (D-088, D-089, D-096; architecture §14.4, §15.8): the six hold and lid Bus signals, the
-## trend threshold in SimConstants next to the reference model's, and the hold coach's "seen" flag in settings.
-## Owner: T1. T2 and T3 build on these.
+## Phase 6B contracts (D-088, D-089, D-096, D-099; architecture §14.4, §15.8): the seven hold and lid Bus
+## signals, the trend threshold in SimConstants next to the reference model's, the two hold coach "seen" flags in
+## settings, and the lid's two haptic moments. Owner: T1. T2 and T3 build on these.
 
 const BUS_SCRIPT: String = "res://src/core/bus.gd"
 const SIM_PY: String = "res://tools/sim-reference/sim.py"
@@ -13,10 +13,15 @@ const SIGNALS_6B: Dictionary[String, Array] = {
 	"jar_hold_allowed": [["allowed", TYPE_BOOL]],
 	"lid_requested": [["open", TYPE_BOOL]],
 	"lid_changed": [["state", TYPE_STRING_NAME], ["cause", TYPE_STRING_NAME]],
+	# D-099: view to ui, so the hold bar dims Closer and Farther (ux §23.4).
+	"jar_hold_zoom_changed": [["can_zoom_in", TYPE_BOOL], ["can_zoom_out", TYPE_BOOL]],
 }
+## D-099: the lid's moments, medium, started at mix's pulse until judged on the iPhone.
+const LID_MOMENTS: Array[StringName] = [&"lid_free", &"lid_snug"]
+const LID_PULSE: Vector2 = Vector2(18.0, 0.35)
 
 
-func test_the_six_hold_and_lid_signals_are_declared_as_the_contract_says() -> void:
+func test_the_hold_and_lid_signals_are_declared_as_the_contract_says() -> void:
 	if not require(&"p6b_contracts"):
 		return
 	var script: GDScript = load(BUS_SCRIPT) as GDScript
@@ -53,15 +58,21 @@ func test_the_signals_carry_their_values_end_to_end() -> void:
 	bus.connect(&"lid_requested", func(open: bool) -> void: got.append([&"lid_requested", open]))
 	bus.connect(&"lid_changed", func(state: StringName, cause: StringName) -> void:
 		got.append([&"lid_changed", state, cause]))
+	bus.connect(&"jar_hold_zoom_changed", func(can_in: bool, can_out: bool) -> void:
+		got.append([&"jar_hold_zoom_changed", can_in, can_out]))
 	bus.emit_signal(&"jar_hold_requested", true)
 	bus.emit_signal(&"jar_hold_nudge", &"zoom_in")
 	bus.emit_signal(&"jar_hold_changed", &"lifting")
 	bus.emit_signal(&"jar_hold_allowed", false)
 	bus.emit_signal(&"lid_requested", false)
 	bus.emit_signal(&"lid_changed", &"off", &"assist")
+	# Held at 1x: Closer can step, Farther can't. Then at the CLOSE_M stop: the reverse.
+	bus.emit_signal(&"jar_hold_zoom_changed", true, false)
+	bus.emit_signal(&"jar_hold_zoom_changed", false, true)
 	check_eq(got, [
 		[&"jar_hold_requested", true], [&"jar_hold_nudge", &"zoom_in"], [&"jar_hold_changed", &"lifting"],
 		[&"jar_hold_allowed", false], [&"lid_requested", false], [&"lid_changed", &"off", &"assist"],
+		[&"jar_hold_zoom_changed", true, false], [&"jar_hold_zoom_changed", false, true],
 	], "each signal arrives once, with its values, in order")
 	bus.free()
 
@@ -147,3 +158,105 @@ func test_the_hold_coach_flag_goes_through_session_and_never_into_the_save() -> 
 	check_eq(again.erase_all_data(), OK, "Erase all data")
 	check_eq(again.get_settings().hold_coach_seen, false, "and then the coach shows again")
 	again.free()
+
+
+func test_the_hold_invite_flag_is_optional_on_load_and_round_trips() -> void:
+	if not require(&"p6b_contracts"):
+		return
+	var dir: String = fresh_dir("hold_invite")
+	# A settings file from before D-099: hold_coach_seen is there, hold_invite_seen isn't.
+	var old_path: String = dir + "/old.cfg"
+	var old := ConfigFile.new()
+	old.set_value(SettingsStore.SECTION, "text_scale", 1.5)
+	old.set_value(SettingsStore.SECTION, "hold_coach_seen", true)
+	check_eq(old.save(old_path), OK, "an old file written")
+	var a := SettingsStore.new(old_path)
+	a.load_settings()
+	check_eq(a.hold_invite_seen, false, "a missing key reads false")
+	check_eq([a.text_scale, a.hold_coach_seen], [1.5, true], "and the rest of the old file still loads")
+	# Seen, saved, read back. The two flags are separate keys: one never sets the other.
+	a.hold_invite_seen = true
+	a.hold_coach_seen = false
+	check_eq(a.save_settings(), OK, "saved")
+	var written := ConfigFile.new()
+	check_eq(written.load(old_path), OK, "the saved file reads")
+	check_eq(written.get_value(SettingsStore.SECTION, "hold_invite_seen", null), true, "its own key in the file")
+	var b := SettingsStore.new(old_path)
+	b.load_settings()
+	check_eq([b.hold_invite_seen, b.hold_coach_seen], [true, false], "invite seen, held not: both survive a relaunch")
+	# A wrong type falls back to the default, like every other flag.
+	for bad_value: Variant in ["yes", 1, 1.0]:
+		var bad := ConfigFile.new()
+		bad.set_value(SettingsStore.SECTION, "hold_invite_seen", bad_value)
+		check_eq(bad.save(dir + "/bad.cfg"), OK, "a bad file written")
+		var c := SettingsStore.new(dir + "/bad.cfg")
+		c.load_settings()
+		check_eq(c.hold_invite_seen, false, "%s (%s) is not a bool: false" % [str(bad_value),
+			type_string(typeof(bad_value))])
+	# reset_to_defaults and Erase all data both show the invite again.
+	b.reset_to_defaults()
+	check_eq(b.hold_invite_seen, false, "reset_to_defaults sets it back to false")
+	b.hold_invite_seen = true
+	check_eq(b.erase(), OK, "erased")
+	check_eq(b.hold_invite_seen, false, "erase sets it back to false")
+	check(not FileAccess.file_exists(old_path), "and the file is gone")
+
+
+func test_the_hold_invite_flag_goes_through_session_and_never_into_the_save() -> void:
+	if not require(&"p6b_contracts"):
+		return
+	var clock := FakeClock.new(T0)
+	var cfg: String = fresh_dir("invite_cfg") + "/s.cfg"
+	var save_dir: String = fresh_dir("invite_save")
+	var s := GameSession.new()
+	s.setup(clock, SaveStore.new(save_dir), SettingsStore.new(cfg))
+	s.boot()
+	check(s.apply(AdoptStarterAction.new("Bramble", &"skip")).ok, "adopt")
+	check_eq(s.get_settings().hold_invite_seen, false, "not seen on a new game")
+	s.get_settings().hold_invite_seen = true
+	check_eq(s.save_settings(), OK, "T3 marks it seen")
+	var payload: String = payload_text(s.build_payload())
+	check(not payload.contains("invite_seen"), "the save never carries it")
+	check_eq(SaveCodec.CURRENT_VERSION, 1, "no save version bump (D-099)")
+	s.on_background()
+	s.free()
+	# A relaunch: Session.start() loads settings.cfg right after setup(), so do the same here.
+	var settings := SettingsStore.new(cfg)
+	settings.load_settings()
+	var again := GameSession.new()
+	again.setup(clock, SaveStore.new(save_dir), settings)
+	again.boot()
+	check_eq(again.get_settings().hold_invite_seen, true, "a relaunch remembers it")
+	check_eq(again.get_settings().hold_coach_seen, false, "and leaves the held coach unseen")
+	check_eq(again.erase_all_data(), OK, "Erase all data")
+	check_eq(again.get_settings().hold_invite_seen, false, "and then the invite shows again")
+	again.free()
+
+
+func test_the_lid_moments_are_medium_pulses_through_the_feedback_path() -> void:
+	if not require(&"p6b_contracts"):
+		return
+	for m: StringName in LID_MOMENTS:
+		if not check(Haptics.PATTERNS.has(m), "Haptics.PATTERNS has %s" % m):
+			continue
+		check_eq(Haptics.PATTERNS[m], LID_PULSE, "%s is 18 ms at 0.35" % m)
+		check_eq(Haptics.PATTERNS[m], Haptics.PATTERNS[&"mix"], "%s starts at mix's pulse (medium)" % m)
+	# What Bus.feedback reaches: Session.on_feedback, a pulse with the table's values when haptics are on.
+	var buzz := HapticsBackend.new()
+	var dir: String = fresh_dir("lid_haptics")
+	var s := GameSession.new()
+	s.setup(FakeClock.new(T0), SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"), null, buzz)
+	s.boot()
+	for m: StringName in LID_MOMENTS:
+		check(s.on_feedback(m), "%s pulses" % m)
+	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "one pulse each")
+	for i: int in mini(buzz.pulses.size(), LID_MOMENTS.size()):
+		var p: Dictionary = buzz.pulses[i]
+		check_eq([p["moment"], int(p["duration_ms"]), float(p["amplitude"])], [LID_MOMENTS[i], 18, LID_PULSE.y],
+			"pulse %d" % i)
+	# Haptics off: neither reaches the backend.
+	s.get_settings().haptics = false
+	for m: StringName in LID_MOMENTS:
+		check(not s.on_feedback(m), "%s is quiet with haptics off" % m)
+	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "still one pulse each")
+	s.free()
