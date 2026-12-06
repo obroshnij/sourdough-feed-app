@@ -595,7 +595,7 @@ What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws
 
 ### 21.5 The screw lid and the open jar (6B)
 - A screw lid closed short of snug is `loose_lid` (cover_dry 0.35). Bakers close a screw-top jar loosely so gas can escape, and a tight lid can pop off (SCI §12.2). The game has no "tighten" step, and the jar never shows a domed or bulging lid.
-- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on.
+- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5): a hand feed resumed within 10 min keeps the lid off. That is still under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
 - Smelling and inspecting with the lid off give the same results as today.
 
 ### 21.6 A feed in real time (6C)
