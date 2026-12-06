@@ -1800,11 +1800,14 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 | Both presses inside the jar's hit area, on the counter | **Lift.** The first tap's poke or tink has already played (no delay on single taps, as today) |
 | Either press outside the hit area, on the counter | Today's camera reset (§6) |
 | While held, anywhere in 3D, on the jar or off it | **Put back** |
+| During the lift, anywhere in 3D | **Put back**, turning around from where it is (D-105) |
+| During the put back, both presses inside the jar's hit area | **Lift** again, turning around from where it is (D-105) |
+| During the put back, either press outside the hit area | Nothing. No camera reset (D-105) |
 | The second touch turns into a drag | No double tap. It's an orbit (counter) or a turn (held) |
 | A tap on any `STOP` control (name block, pill, gear, bar or hold-bar buttons, cards, toasts, the lid pill) | Never reaches 3D, never counts, and breaks a pair in progress (D-101, QA-P6-21) |
 | Two taps on the lid (counter) | Lift. The lid's single-tap assist waits 300 ms for that second tap (§23.6) |
 
-**The jar's hit area** is its screen-projected bounding rect (glass, band and the lid while it's on the jar; not a lid resting on the counter, not the shadow), padded by 8 pt on each side and recomputed each frame. At the SE home frame it's about 200 × 300 pt (estimate; art and T2 measure).
+**The jar's hit area** is its screen-projected bounding rect (glass, band and the lid while it's on the jar; not a lid resting on the counter, not the shadow), padded by 8 pt on each side and recomputed each frame. At the SE home frame the jar with its lid is about 146 × 351 pt, so the hit area is about 162 × 367 pt with the pad (estimate: t3-ui's layout matrix on the Mac; D-105).
 
 **When lifting is off.** During the tour (until B8 ends), and while a sheet, the smell moment, an inspection framing, the feed sequence, the hand feed or the return time-lapse owns the screen. A double tap there does what it does today. A moldy jar and an empty jar can be held (mechanics §13).
 
@@ -1814,10 +1817,10 @@ The times below are ux's, as built: D-101 (QA-P6-16) kept them over D-096's 0.45
 
 | Motion | Spec |
 |---|---|
-| Lift | 500 ms, `CUBIC` `EASE_OUT`. Every lift starts at 1× zoom (D-101). In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
+| Lift | 500 ms, sine in and out for both the jar and the camera, as built (D-105). If the lift feels flat on the iPhone, try `CUBIC` `EASE_OUT`, the first spec. Every lift starts at 1× zoom (D-101). In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
 | Plate and bar | The top plate tucks (§3's tuck, 280 ms). The action bar crossfades to the hold bar on the same 72 pt plate (200 ms) |
 | Contact ring and shadow | Fade out over the lift and back in over the put back. At +60° pitch the ring would sit right behind the held jar (art-director) |
-| Put back | 450 ms, `CUBIC` `EASE_IN_OUT`. The jar returns to its spot with its original rotation and the camera resumes from home. As the put back starts, the hold bar's buttons stop acting and the jar region goes back to the counter's, so the camera eases home during it. As the jar lands, the hold bar crossfades back and the plate untucks (D-101) |
+| Put back | 450 ms, sine in and out for both the jar and the camera, as built (D-105; the first spec was `CUBIC` `EASE_IN_OUT`). The jar returns to its spot with its original rotation and the camera resumes from home. As the put back starts, the hold bar's buttons stop acting and the jar region goes back to the counter's, so the camera eases home during it. As the jar lands, the hold bar crossfades back and the plate untucks (D-101) |
 | Haptics | Lift: `jar_lift`, medium (`lid_free`'s pulse), as the jar leaves the counter. Put back: `jar_set_down`, light (`tap`'s pulse), as the jar lands (D-104). Neither fires on a snap (the app going to the background, or a sheet that opens while the jar is held) or on a refused lift. A move turned around halfway adds none: one `jar_lift` when it leaves the counter, one `jar_set_down` when it lands. Under reduce motion both still fire: reduce motion changes how the jar moves, not what the player did. Each can be turned off with Haptics (§14.3) |
 | Sound | Lift: glass leaving wood (`jar_lift`). Put back: a soft set-down (`jar_set_down`). sound-designer's, played at the same two moments as the haptics, never on a snap (D-099, D-104) |
 | Reduce motion | Lift and put back are 200 ms crossfades to the end pose. No inertia anywhere |
@@ -1878,7 +1881,7 @@ Two lid trips keep their own times (D-101, QA-P6-17). The **assist** (a tap on t
 | Twist on | On a seated lid, a leftward twist screws it on, with ticks, ending in a firm snug (medium haptic) at one turn. "Closed" is always loose enough for gas to escape. There's no tightening and no airtight state (mechanics §14). If no twist comes within 1.0 s of seating, it screws itself on in 0.5 s (D-101) |
 | One-tap assist | A single tap on the lid opens it (unscrews and sets it aside, 0.8 s) or closes it (lifts, seats and screws, 0.8 s). It waits 300 ms for a possible double tap (§23.2). Like a tap on the glass, it also dismisses a card (D-101) |
 | "Put lid on" pill | While the lid is off on the counter: a pill button (`LID_BTN_CLOSE`, "Put lid on", 44 tall; narrative avoided "Close" so nothing reads as sealing) at the bottom right of the jar region, 12 pt above the bar, near the resting lid. One tap closes it with the 0.8 s assist. It hides while a card shows or the jar is held, and comes back after |
-| Size | Hit rects are the lid's projected rect padded by 8 pt, as for the jar, and clear 60 × 60 pt (art-director, measured). The seated screw lid's hit rect on the SE home frame is 146 × 87 pt, as built (D-104). The 146 × 62 pt in earlier drafts was the old, shorter lid. Resting, it sits behind and right of the jar, 61 pt clear of the glass on the SE (58 with the info line), fully on screen. On the 13 Pro its right edge trims 18 pt |
+| Size | Hit rects are the lid's projected rect padded by 8 pt, as for the jar, and clear 60 × 60 pt (art-director, measured). The seated screw lid's hit rect on the SE home frame is 146 × 87 pt, as built (D-104). The 146 × 62 pt in earlier drafts was the old, shorter lid. Resting, it sits behind and right of the jar, 61 pt clear of the glass on the SE (58 with the info line), fully on screen. On phones 390 pt wide, like the 13 Pro, its right edge trims 19 pt (T2, measured at bc59be7; D-105). Its padded rect can overlap the glass, and a press where the glass or the starter is in front goes to the jar, never to the resting lid (QA-P6-23) |
 | Smell, views into the jar | Lid on: they open and close it themselves with the 0.7 s automatic trip, still 1 tap (D-079, D-101). A view into the jar waits until the lid is three quarters of the way through its trip (`LID_LEAD_T` 1.5 of 2) before the camera leaves (D-104). Lid off: they use the open jar and leave it off |
 | Place | Screws the lid on with the 0.7 s automatic trip before the jar moves |
 | Not saved | On at every launch and every return from the background. Exception: a hand feed resumed within 10 minutes keeps it off (§24.6) |
@@ -1887,13 +1890,13 @@ Two lid trips keep their own times (D-101, QA-P6-17). The **assist** (a tap on t
 | Covers | Lid gestures exist for `loose_lid` and `tight_lid` only, never `cloth` (D-104) |
 | Reduce motion | The twist still follows the finger. The arc, seat, assist and automatic trip become 200 ms crossfades |
 
-**Routing.** On press, the rig ray-picks the lid's collider first. If the lid is hit, the lid owns that finger until release, the same claim rule as the camera (§6 rule 1). Otherwise the press goes to the jar and orbit as today.
+**Routing (as built, D-105).** Hit tests are analytic, with no colliders. On press, the rig tries the seated lid's padded rect first, then the resting lid's padded rect, except where the glass or the starter is in front of the resting lid (QA-P6-23). If a lid wins, it owns that finger until release, the same claim rule as the camera (§6 rule 1). Otherwise the press goes to the jar and orbit as today.
 
 ### 23.7 Teaching
 
 | Coach | Trigger (mechanics §13) | Placement | Dismissed by |
 |---|---|---|---|
-| `HOLD_COACH_INVITE` (read) | Once, after the tour: the first time the main screen is idle for 3 s with the starter `active`, `near_peak` or `at_peak` | In the jar band, with a soft ring around the jar | Any touch. A double tap also lifts. Never auto-hides |
+| `HOLD_COACH_INVITE` (read) | Once, after the tour: the first time the main screen is idle for 3 s with the starter `active`, `near_peak` or `at_peak`. Dropped for good if the player lifts the jar before it shows (D-105; game-designer may revisit the trigger in 6C) | In the jar band, with a soft ring around the jar | Any touch. A double tap also lifts. Never auto-hides, but it goes when anything else takes the screen (D-105) |
 | `HOLD_COACH_HELD` (read) | The first time the jar is held | Above the hold bar, centered. A 12 pt pointer points down at Put back, its tip 12 pt above the hold bar's plate, so the card's body ends 24 pt above it. A ring on the bar | Any touch |
 
 Neither ever shows again (`hold_invite_seen` and `hold_coach_seen`, stored with the other first-time flags, D-099). Both are coach marks (§17): 280 pt wide (the screen width less 32 pt, if that's narrower), and only as tall as their text (QA-P6-24, fixed at 5af2c38).
