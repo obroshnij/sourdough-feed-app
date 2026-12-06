@@ -630,7 +630,7 @@ The jar moves at most 35 mm up and 80 mm forward, and turns about its own axis.
 | Mold | When `state_changed` brings `moldy` and the lid isn't on, `World` runs the assist to close it. T3 shows the mold sheet after `lid_changed(&"on")` (game-designer) |
 | Place | A place move closes the lid first (the one pending request, §15.6) |
 | Not saved | On at launch. `APPLICATION_PAUSED` and `WM_CLOSE_REQUEST` snap it on and clear every holder (spec v1.2 §21.5, mechanics §14). **One exception, D-094:** while a hand feed is open, the lid stays as the player left it and is snapped on only if the feed is dropped on return (§16.5) |
-| The sim | The cover stays `loose_lid` whether the lid is screwed, off, or between. The scientist confirmed the difference is negligible over the minutes it's off. `JarLid` never touches `EnvironmentState` |
+| The sim | The cover stays the place's cover (`loose_lid`, the only MVP cover, mechanics §3.2) whether the lid is screwed, off, or between. The scientist confirmed the difference is negligible over the minutes it's off. `JarLid` never touches `EnvironmentState` |
 | Sound | `JarAudio` plays the unscrew, screw and set sounds from `JarLid`'s state changes, once per trip. QA-P5-8's `lid_set` timing fix folds in here |
 
 ### 15.8 Bus signals (6B)
