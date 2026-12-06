@@ -9,6 +9,8 @@ Options (after a bare "--"):
     --scale P            resolution percentage (default 100)
     --cover NAME         Jar_Lid_Loose (default), Jar_Lid_Tight or Cloth_Cover
     --out DIR            write renders to DIR instead of art/previews
+    --phase6-only        render only the screw lid shots (jar_v0_lid_off_home and the close-ups)
+    --no-phase6          skip the screw lid shots
 
 Writes:
     art/blender/jar_v0.blend
@@ -60,6 +62,21 @@ BEAD_OUT = 0.0016
 INNER_R = JAR_OUTER_R - WALL
 NECK_IN_R = NECK_R - WALL
 
+# --- Neck thread (Phase 6B, D-088): the oak lid screws on ---------------------------
+# A glass ridge between the bead and the lip, like a common one-turn jar finish. Right hand,
+# single start: the lid unscrews counterclockwise seen from above (+Z here, +Y in Godot) and
+# rises THREAD_PITCH per turn. Built as an open strip on Jar_Glass surface 0 whose edges sink
+# into the neck, so there is no new surface and no seam (art-direction §24.1).
+THREAD_PITCH = 0.0042         # rise per turn, 6 per inch like a common 70 mm finish
+THREAD_TURNS = 1.25           # full engagement. The closed lid sits a quarter turn short of snug
+UNSCREW_TURNS = 1.0           # so the player unscrews 1.0 turn (ux), then the lid lifts free
+THREAD_RUNOUT_DEG = 35.0      # each end tapers to nothing over this angle
+THREAD_H = 0.0015             # radial height of the ridge (1.5 mm reads at the close-up limit)
+THREAD_W = 0.0026             # axial width at the base (crest about 1.1 mm)
+THREAD_SINK = 0.0002          # the strip's edges start this far inside the neck surface
+THREAD_Z0 = 0.1605            # ridge centerline where the start run-out begins (bead top 0.1587)
+THREAD_START_DEG = 180.0      # the 160 degree double-ridge overlap faces the home camera (yaw -12)
+
 # --- Starter ------------------------------------------------------------------
 FED_LEVEL = 0.030             # starter height right after a feed (150 g, approx.)
 STARTER_GAP = 0.0005          # air gap to the glass, avoids z-fighting
@@ -74,17 +91,30 @@ STARTER_R = INNER_R - STARTER_GAP
 # --- Liner (streaks left on the glass) -----------------------------------------
 LINER_GAP = 0.00015
 LINER_H = 0.125               # top of the liner above the inner floor, below the shoulder
-LINER_RINGS = 24
+LINER_RINGS = 4                # no vertex work in the liner shader: 4 rings keep UV v exact (Phase 6: was 24)
 LINER_R = INNER_R - LINER_GAP
 
 # --- Covers (cover ids: loose_lid, tight_lid, cloth) ----------------------------
-LID_PLUG_DEPTH = 0.007
-LID_R = NECK_R + 0.0035
-LID_T = 0.014
-LID_KNOB_R = 0.0105
-LID_KNOB_H = 0.012
-CAP_IN_R = NECK_R + 0.0010
-CAP_OUT_R = NECK_R + 0.0030
+# Jar_Lid_Loose (Phase 6B): a turned oak screw lid. No gasket, wood on glass, so it never seals.
+# Origin = rim top, as before. Closed, the ceiling sits a quarter turn short of snug (LID_SEAT_GAP).
+# The skirt hides the thread and ends just above the bead. The internal thread is not modeled:
+# the skirt's inside never shows.
+LID_SEAT_GAP = 0.25 * THREAD_PITCH   # closed pose: a quarter turn short of snug, the ceiling 1.05 mm
+                                     # above the lip. Baked into the mesh, so the origin stays at y 0.170
+LID_SKIRT = 0.0120            # skirt depth below the ceiling (foot at y 0.15905, just above the bead)
+LID_IN_R = NECK_R + THREAD_H + 0.0005   # clears the thread crest by 0.5 mm
+LID_R = 0.0425                # outer radius, 0.5 mm proud of the body
+LID_T = 0.0100                # top surface above the lip, at the shoulder
+LID_DOME = 0.0008             # the top rises this much toward the knob
+LID_EDGE_R = 0.0030           # rounded top edge
+LID_GROOVE_Z = -0.0040        # one turned line on the skirt
+LID_KNOB_R = 0.0110           # foot of the knob
+LID_KNOB_WAIST_R = 0.0085     # a waist you could pinch
+LID_KNOB_HEAD_R = 0.0115
+LID_KNOB_H = 0.0155           # knob top about 0.1963 m above the counter, as before
+LID_SPOT = (0.095, 0.085)     # Blender (x, y) where the lid rests when set down: Godot (0.095, ., -0.085)
+CAP_IN_R = NECK_R + THREAD_H + 0.0004   # the enamel cap clears the thread too
+CAP_OUT_R = CAP_IN_R + 0.0020
 CAP_SKIRT = 0.011
 CLOTH_SIZE = 0.15             # square linen cover; short skirt so the starter stays visible
 CLOTH_ROT = math.radians(18)  # turn the square so corners don't face camera
@@ -220,7 +250,7 @@ PREVIEW_DIR = os.path.join(REPO, "art", "previews")
 
 EXPORT_NAMES = ["Jar_Glass", "Starter_Body", "Starter_Liner", "Jar_Lid_Loose",
                 "Jar_Lid_Tight", "Cloth_Cover", "Rubber_Band", "Counter",
-                "StarterFloor", "StarterRim"]
+                "StarterFloor", "StarterRim", "Spot_Lid"]
 
 EPS = 1e-7
 GN_IDS = {}   # GN input name -> socket identifier (kept out of the GLB extras)
@@ -265,7 +295,7 @@ def ease_pts(a, b, n):
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"render": True, "states": list(STATES), "samples": RENDER_SAMPLES, "scale": 100,
-            "cover": PREVIEW_COVER, "out": PREVIEW_DIR}
+            "cover": PREVIEW_COVER, "out": PREVIEW_DIR, "phase6": True}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -286,6 +316,10 @@ def parse_args():
         elif a == "--out":            # check renders elsewhere, keep the previews intact
             i += 1
             opts["out"] = os.path.abspath(argv[i])
+        elif a == "--phase6-only":    # only the screw lid shots (art-direction §24)
+            opts["states"] = []
+        elif a == "--no-phase6":
+            opts["phase6"] = False
         i += 1
     return opts
 
@@ -413,25 +447,96 @@ def glass_profile():
     return P, lip_top
 
 
+def thread_z_range():
+    """Lowest and highest z the neck thread reaches."""
+    total = 360.0 * THREAD_TURNS + 2.0 * THREAD_RUNOUT_DEG
+    return THREAD_Z0 - THREAD_W / 2.0, THREAD_Z0 + THREAD_PITCH * total / 360.0 + THREAD_W / 2.0
+
+
 def jar_outer_r(z):
-    """Outer glass radius at height z (used to keep the cloth off the glass)."""
+    """Outer glass radius at height z (used to keep the cloth off the glass). In the thread's
+    band it returns the thread's crest, a conservative envelope."""
     prof, lip_top = glass_profile()
     outer = [p for p in prof[3:lip_top + 1]]
     best = JAR_OUTER_R
+    t0, t1 = thread_z_range()
+    crest = NECK_R + THREAD_H if t0 <= z <= t1 else 0.0
     for (r0, z0), (r1, z1) in zip(outer, outer[1:]):
         if min(z0, z1) <= z <= max(z0, z1) and abs(z1 - z0) > EPS:
             t = (z - z0) / (z1 - z0)
-            return r0 + (r1 - r0) * t
+            return max(r0 + (r1 - r0) * t, crest)
     if z > JAR_H:
         return 0.0
     return best
+
+
+def build_thread(segments=SEGMENTS):
+    """The neck thread: an open strip swept along a right-hand helix. Returns a bmesh.
+
+    Cross-section (axial a in -1..1 of the half width, radial h in 0..1 of THREAD_H): a rounded
+    ridge. Both run-outs taper height and width to a point, and the strip's edges sit
+    THREAD_SINK inside the neck, so it grows out of the glass with no visible seam.
+    """
+    section = [(-1.0, 0.0), (-0.70, 0.42), (-0.40, 0.90), (0.0, 1.0), (0.40, 0.90), (0.70, 0.42), (1.0, 0.0)]
+    total = 360.0 * THREAD_TURNS + 2.0 * THREAD_RUNOUT_DEG
+    steps = int(round(total / 360.0 * segments))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    rings = []
+    for j in range(steps + 1):
+        deg = total * j / steps
+        ang = math.radians(THREAD_START_DEG + deg)
+        taper = smooth(deg / THREAD_RUNOUT_DEG) * smooth((total - deg) / THREAD_RUNOUT_DEG)
+        zc = THREAD_Z0 + THREAD_PITCH * deg / 360.0
+        c, s = math.cos(ang), math.sin(ang)
+        if j == 0 or j == steps:
+            r = NECK_R - THREAD_SINK
+            rings.append([bm.verts.new((r * c, r * s, zc))])
+            continue
+        hw = 0.5 * THREAD_W * math.sqrt(taper)
+        ring = []
+        for a, h in section:
+            r = NECK_R - THREAD_SINK + (THREAD_H + THREAD_SINK) * h * taper
+            ring.append(bm.verts.new((r * c, r * s, zc + a * hw)))
+        rings.append(ring)
+    for j in range(steps):
+        A, B = rings[j], rings[j + 1]
+        u0, u1 = j / steps, (j + 1) / steps
+        n = len(section) - 1
+        for i in range(n):
+            if len(A) == 1:
+                vs, uvs = [A[0], B[i + 1], B[i]], [(u0, 0.5), (u1, (i + 1) / n), (u1, i / n)]
+            elif len(B) == 1:
+                vs, uvs = [A[i], A[i + 1], B[0]], [(u0, i / n), (u0, (i + 1) / n), (u1, 0.5)]
+            else:
+                vs = [A[i], A[i + 1], B[i + 1], B[i]]
+                uvs = [(u0, i / n), (u0, (i + 1) / n), (u1, (i + 1) / n), (u1, i / n)]
+            f = bm.faces.new(vs)
+            for loop, t in zip(f.loops, uvs):
+                loop[uv].uv = t
+
+    def outward(f):
+        cc = f.calc_center_median()
+        return f.normal.dot(Vector((cc.x, cc.y, 0.0))) > 0
+
+    orient_normals(bm, outward)
+    return bm
 
 
 def build_glass(coll, mats):
     prof, lip_top = glass_profile()
     bm, _ = lathe(prof, slot_from=lip_top)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    # The thread joins surface 0 (M_Glass). Added after the shell's normals are settled.
+    tb = build_thread()
+    tmp = bpy.data.meshes.new("_thread")
+    tb.to_mesh(tmp)
+    tb.free()
+    bm.from_mesh(tmp)
+    bpy.data.meshes.remove(tmp)
     ob = make_object("Jar_Glass", bm, coll, sharp_angle=None, mats=mats)
+    ob["thread_pitch_m"] = THREAD_PITCH
+    ob["thread_turns"] = THREAD_TURNS
     ob["inner_radius_m"] = INNER_R
     ob["outer_radius_m"] = JAR_OUTER_R
     ob["height_m"] = JAR_H
@@ -728,30 +833,63 @@ def build_empties(coll):
         e.location = loc
         coll.objects.link(e)
         out[name] = e
+    # Phase 6B: where the screw lid's origin goes when it is set down, right side up on its skirt.
+    # Behind-right of the jar: at the home frame it shows beside the jar, and it fits inside the
+    # proofing box (inner back wall at Godot z -0.14). art-direction §24.1.
+    e = bpy.data.objects.new("Spot_Lid", None)
+    e.empty_display_type = "PLAIN_AXES"
+    e.empty_display_size = 0.01
+    e.location = (LID_SPOT[0], LID_SPOT[1], LID_SKIRT - LID_SEAT_GAP)
+    e["meaning"] = "Jar_Lid_Loose origin when set down on the counter, right side up, any yaw"
+    coll.objects.link(e)
+    out["Spot_Lid"] = e
     return out
 
 
 # --- Covers -----------------------------------------------------------------------
+def lid_profile():
+    """Turned oak screw lid, (r, z) from the rim top: the ceiling that rests on the lip, the
+    inner skirt wall, the skirt foot, the outer wall with one turned line, the rounded top edge,
+    the slightly domed top, and a knob with a waist."""
+    zb = LID_T + LID_DOME                       # knob foot height
+    P = [(0.0, 0.0), (LID_IN_R - 0.0008, 0.0)]
+    P += arc(LID_IN_R - 0.0008, -0.0008, 0.0008, 90, 0, 2)[1:]
+    P += [(LID_IN_R, -LID_SKIRT + 0.0006)]
+    P += arc(LID_IN_R + 0.0006, -LID_SKIRT + 0.0006, 0.0006, 180, 270, 2)[1:]
+    P += [(LID_R - 0.0008, -LID_SKIRT)]
+    P += arc(LID_R - 0.0008, -LID_SKIRT + 0.0008, 0.0008, 270, 360, 2)[1:]
+    gz = LID_GROOVE_Z
+    P += [(LID_R, gz - 0.0006), (LID_R - 0.0004, gz - 0.0002), (LID_R - 0.0004, gz + 0.0002),
+          (LID_R, gz + 0.0006)]
+    P += [(LID_R, LID_T - LID_EDGE_R)]
+    P += arc(LID_R - LID_EDGE_R, LID_T - LID_EDGE_R, LID_EDGE_R, 0, 90, 5)[1:]
+    P += [(LID_R - LID_EDGE_R - 0.012, LID_T + LID_DOME * 0.55)]
+    P += [(LID_KNOB_R + 0.0015, zb)]
+    P += arc(LID_KNOB_R + 0.0015, zb + 0.0015, 0.0015, 270, 180, 2)[1:]
+    P += [(LID_KNOB_WAIST_R + 0.0011, zb + 0.0038), (LID_KNOB_WAIST_R, zb + 0.0058),
+          (LID_KNOB_WAIST_R + 0.0012, zb + 0.0080), (LID_KNOB_HEAD_R - 0.0002, zb + 0.0100),
+          (LID_KNOB_HEAD_R, zb + 0.0112)]
+    P += arc(LID_KNOB_HEAD_R - 0.0040, zb + 0.0112, 0.0040, 0, 90, 4)[1:]
+    P += [(0.0, zb + 0.0112 + 0.0043)]
+    return [(r, z + LID_SEAT_GAP) for r, z in P]
+
+
 def build_lid_loose(coll, mats):
-    """Turned acacia lid with a plug that sits inside the mouth. Origin = rim top."""
-    rp = NECK_IN_R - 0.0008
-    P = [(0.0, -LID_PLUG_DEPTH), (rp * 0.5, -LID_PLUG_DEPTH)]
-    P += arc(rp - 0.0012, -LID_PLUG_DEPTH + 0.0012, 0.0012, -90, 0, 3)[1:]
-    P += [(rp, -0.0008)]
-    P += arc(rp + 0.0008, -0.0008, 0.0008, 180, 90, 2)[1:]
-    P += [(LID_R - 0.002, 0.0)]
-    P += arc(LID_R - 0.002, 0.002, 0.002, -90, 0, 3)[1:]
-    P += [(LID_R, LID_T - 0.004)]
-    P += arc(LID_R - 0.004, LID_T - 0.004, 0.004, 0, 90, 5)[1:]
-    P += [(LID_KNOB_R + 0.004, LID_T + 0.0006)]
-    P += arc(LID_KNOB_R + 0.0015, LID_T + 0.0021, 0.0015, -90, -180, 3)[1:]
-    P += [(LID_KNOB_R, LID_T + LID_KNOB_H - 0.004)]
-    P += arc(LID_KNOB_R - 0.004, LID_T + LID_KNOB_H - 0.004, 0.004, 0, 90, 4)[1:]
-    P += [(LID_KNOB_R * 0.45, LID_T + LID_KNOB_H + 0.0003), (0.0, LID_T + LID_KNOB_H + 0.0005)]
-    bm, _ = lathe(P)
+    """The MVP cover (`loose_lid`) since Phase 6B: a turned oak screw lid. Origin = rim top. Closed,
+    its ceiling sits LID_SEAT_GAP above the lip, a quarter turn short of snug (the mesh carries the
+    gap, so the node needs no offset). Unscrewing turns it counterclockwise seen from above and
+    lifts it THREAD_PITCH per turn for UNSCREW_TURNS turns, then it lifts straight up."""
+    bm, _ = lathe(lid_profile())
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    return make_object("Jar_Lid_Loose", bm, coll, location=(0, 0, JAR_H),
-                       sharp_angle=50, mats=mats)
+    ob = make_object("Jar_Lid_Loose", bm, coll, location=(0, 0, JAR_H), sharp_angle=60, mats=mats)
+    ob["thread_pitch_m"] = THREAD_PITCH
+    ob["unscrew_turns"] = UNSCREW_TURNS
+    ob["seat_gap_m"] = round(LID_SEAT_GAP, 5)
+    ob["lift_clear_m"] = round(LID_SKIRT - LID_SEAT_GAP - THREAD_PITCH * UNSCREW_TURNS + 0.002, 4)
+    ob["unscrew_dir"] = "counterclockwise seen from above (+rotation about Godot +Y)"
+    ob["skirt_m"] = LID_SKIRT
+    ob["rest_spot"] = "Spot_Lid"
+    return ob
 
 
 def build_lid_tight(coll, mats):
@@ -1349,17 +1487,36 @@ def wood(t, coord, light, dark, ring_scale, stretch, direction="Y"):
     return col, g
 
 
+LID_DETAIL = os.path.join(REPO, "assets", "textures", "lid_oak_detail.png")
+LID_DETAIL_TILE_M = 0.064     # bake_kitchen_set.py LID_TILE_M
+
+
 def mat_lid_wood():
+    """Since Phase 6B the previews use the game's own grain map (art §17), box-projected in object
+    space like lid_wood.gdshader, so a turned lid shows its grain turning. A faint bump from the
+    same map catches the key in a close-up."""
     m, t = new_mat("M_Lid_Wood")
     tc = t.n("ShaderNodeTexCoord")
-    # Flat-sawn board: ring layers stacked in z, so the sides show fine horizontal
-    # lines and the slightly domed top shows a cathedral pattern.
-    col, g = wood(t, tc.outputs["Object"], hexcol(C["lid_wood_lt"]), hexcol(C["lid_wood_dk"]),
-                  150.0, (1.0, 0.6, 1.0), direction="Z")
+    img = bpy.data.images.load(LID_DETAIL, check_existing=True)
+    img.colorspace_settings.name = "Non-Color"
+    mp = t.n("ShaderNodeMapping")
+    t.put(mp.inputs["Vector"], tc.outputs["Object"])
+    mp.inputs["Scale"].default_value = (1.0 / LID_DETAIL_TILE_M,) * 3
+    tex = t.n("ShaderNodeTexImage")
+    tex.image = img
+    tex.interpolation = "Cubic"
+    tex.extension = "REPEAT"
+    tex.projection = "BOX"
+    tex.projection_blend = 0.25
+    t.put(tex.inputs["Vector"], mp.outputs[0])
+    d = t.sep(tex.outputs["Color"])[0]
+    col = t.mix_col(d, hexcol(C["lid_wood_dk"]), hexcol(C["lid_wood_lt"]))
     bump = t.n("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.08
-    t.put(bump.inputs["Height"], g)
-    p = t.principled(Base_Color=col, Roughness=0.42, Coat_Weight=0.25, Coat_Roughness=0.3)
+    bump.inputs["Strength"].default_value = 0.05
+    bump.inputs["Distance"].default_value = 0.0002
+    t.put(bump.inputs["Height"], d)
+    p = t.principled(Base_Color=col, Coat_Weight=0.15, Coat_Roughness=0.3)
+    t.put(p.inputs["Roughness"], t.maprange(d, 0.0, 1.0, 0.6, 0.4, smooth_step=False))
     t.put(p.inputs["Normal"], bump.outputs[0])
     t.out(p.outputs[0])
     return m
@@ -1622,6 +1779,100 @@ def show_cover(objs, cover):
 
 
 # =============================================================================
+# PHASE 6B SHOTS: the screw lid (art-direction §24)
+# =============================================================================
+# The game's home frame on the iPhone 13 Pro (OrbitCamera): yaw -12, pitch 15, the jar fitted into
+# the band between the HUD plate and the action bar (199 to 730 of 844 pt), no depth of field.
+HOME13_SCREEN_PT = (390, 844)
+HOME13_BAND_PT = (199, 730)
+HOME_YAW_DEG, HOME_PITCH_DEG = -12.0, 15.0
+JAR_CENTER_Y = 0.1018           # OrbitCamera.JAR_CENTER
+JAR_EXTENT_M = 0.22             # OrbitCamera.JAR_EXTENT_M
+FRAME_MARGIN = 0.06
+SPOT_LID_YAW_DEG = 25.0         # any yaw reads; this one puts the grain's arch at 3/4
+
+
+def godot_to_blender(p):
+    return Vector((p[0], -p[2], p[1]))
+
+
+def orbit_position(yaw_deg, pitch_deg, dist, target):
+    """OrbitCamera._orbit_position, Godot coordinates."""
+    y, p = math.radians(yaw_deg), math.radians(pitch_deg)
+    d = (math.cos(p) * math.sin(y), math.sin(p), math.cos(p) * math.cos(y))
+    pos = [target[i] + d[i] * dist for i in range(3)]
+    pos[1] = max(pos[1], 0.02)
+    return pos
+
+
+def home_fit():
+    """Home distance and frustum shift for the 13 Pro band, as OrbitCamera.set_jar_region does."""
+    h = HOME13_SCREEN_PT[1]
+    frac = (HOME13_BAND_PT[1] - HOME13_BAND_PT[0]) / h
+    fov = 2.0 * math.atan(18.0 / CAM_LENS)
+    dist = JAR_EXTENT_M / (2.0 * math.tan(fov / 2.0) * frac * (1.0 - 2.0 * FRAME_MARGIN))
+    shift = -(0.5 - (HOME13_BAND_PT[0] + HOME13_BAND_PT[1]) * 0.5 / h)
+    return dist, shift
+
+
+def place_cam(cam, pos_godot, target_godot, shift_y=0.0, dof=False):
+    cam.location = godot_to_blender(pos_godot)
+    aim(cam, godot_to_blender(target_godot))
+    cam.data.shift_y = shift_y
+    cam.data.dof.use_dof = dof
+
+
+def lid_pose(objs, turn=0.0, lift=0.0, spot=False):
+    """turn: turns unscrewed (CCW from above), lift: extra rise above the thread's."""
+    lid = objs["Jar_Lid_Loose"]
+    if spot:
+        e = objs["Spot_Lid"]
+        lid.location = e.location
+        lid.rotation_euler = (0.0, 0.0, math.radians(SPOT_LID_YAW_DEG))
+        return
+    lid.location = (0.0, 0.0, JAR_H + THREAD_PITCH * turn + lift)
+    lid.rotation_euler = (0.0, 0.0, 2.0 * math.pi * turn)
+
+
+def render_phase6(objs, starter_vals, liner_vals, out_dir):
+    sc = bpy.context.scene
+    cam = sc.camera
+    keep = (sc.render.resolution_x, sc.render.resolution_y, cam.data.shift_y, cam.data.dof.use_dof,
+            tuple(cam.location), tuple(cam.rotation_euler))
+    show_cover(objs, "Jar_Lid_Loose")
+    apply_state("at_peak", objs, starter_vals, liner_vals)
+    neck = (0.0, 0.163, 0.0)
+    shots = [
+        # The home frame with the lid set down: what the player sees after unscrewing it.
+        ("lid_off_home", (780, 1688), dict(spot=True),
+         lambda: place_cam(cam, orbit_position(HOME_YAW_DEG, HOME_PITCH_DEG, home_fit()[0],
+                                               (0.0, JAR_CENTER_Y, 0.0)),
+                           (0.0, JAR_CENTER_Y, 0.0), home_fit()[1])),
+        # The bare neck, 0.12 m from the glass: thread, bead and lip.
+        ("thread_closeup", (640, 800), dict(spot=True),
+         lambda: place_cam(cam, orbit_position(-18.0, 12.0, 0.12 + NECK_R, neck), neck)),
+        # Half a turn out: the skirt has risen 2.1 mm and the thread starts to show under it.
+        ("unscrewing", (640, 800), dict(turn=0.5),
+         lambda: place_cam(cam, orbit_position(-18.0, 6.0, 0.12 + NECK_R, neck), neck)),
+        # Seated, the same view: the skirt covers the thread and stops just above the bead.
+        ("lid_seated_closeup", (640, 800), dict(),
+         lambda: place_cam(cam, orbit_position(-18.0, 6.0, 0.12 + NECK_R, neck), neck)),
+    ]
+    for name, res, pose, frame in shots:
+        t1 = time.time()
+        lid_pose(objs, **pose)
+        frame()
+        sc.render.resolution_x, sc.render.resolution_y = res
+        sc.render.filepath = os.path.join(out_dir, "jar_v0_%s.png" % name)
+        bpy.ops.render.render(write_still=True)
+        print("RENDERED %s in %.1fs" % (sc.render.filepath, time.time() - t1))
+    lid_pose(objs)
+    sc.render.resolution_x, sc.render.resolution_y = keep[0], keep[1]
+    cam.data.shift_y, cam.data.dof.use_dof = keep[2], keep[3]
+    cam.location, cam.rotation_euler = keep[4], keep[5]
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 def main():
@@ -1674,7 +1925,7 @@ def main():
         export_apply=False, export_yup=True, export_extras=True,
         export_cameras=False, export_lights=False, export_animations=False,
         export_texcoords=True, export_normals=True, export_tangents=False,
-        export_materials="EXPORT")
+        export_materials="EXPORT", export_image_format="NONE")   # placeholders only, no images
     print("EXPORTED", GLB_OUT, os.path.getsize(GLB_OUT), "bytes")
 
     # --- Save the .blend at a nice-looking default state -----------------------
@@ -1696,6 +1947,8 @@ def main():
             sc.render.filepath = os.path.join(opts["out"], "jar_v0_%s.png" % name)
             bpy.ops.render.render(write_still=True)
             print("RENDERED %s in %.1fs" % (sc.render.filepath, time.time() - t1))
+        if opts["phase6"]:
+            render_phase6(objs, starter_vals, liner_vals, opts["out"])
     print("DONE in %.1fs" % (time.time() - t0))
 
 
