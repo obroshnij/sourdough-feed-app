@@ -63,7 +63,7 @@ Lengths are checked with each placeholder at its worst case.
 | `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
 | `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
 | `{temp_text}` | "40 °C ↑ cooling down" | 20 | `PLACE_TEMP_C`, or `INFO_TEMP_TREND` with its icon counted as 1 (§3.7, D-091) |
-| `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*` (§3.7) |
+| `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*`, or `INFO_TREND_*_SHORT` on the last rung (§3.7) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
 | `{ratio}` | "1:5:5" | 5 | mechanics §2.1 |
 | `{flour}` | "Whole wheat" | 11 | §7 |
@@ -326,9 +326,11 @@ One quiet line on the main screen with the three readings a baker takes off a th
 | `INFO_LINE_NO_WEIGHT` | {place} {temp_text} · Day {day} | 60 |
 | `INFO_LINE_SHORT` | {temp_text} · Day {day} | 34 |
 | `INFO_LINE_A11Y` | {place}, {temp_text}. Day {day} in your care. It weighs {grams} g. | 120 |
-| `INFO_TEMP_TREND` | {temp} °C {trend} | 26 |
+| `INFO_TEMP_TREND` | {temp} °C {trend} | 34 |
 | `INFO_TREND_WARMING` | warming up | 14 |
 | `INFO_TREND_COOLING` | cooling down | 14 |
+| `INFO_TREND_WARMING_SHORT` | warming | 8 |
+| `INFO_TREND_COOLING_SHORT` | cooling | 8 |
 | `INFO_PLACE` | {place}, {temp_text} | 40 |
 | `INFO_AGE` | Day {day} | 12 |
 | `INFO_WEIGHT` | {grams} g | 12 |
@@ -340,7 +342,7 @@ One quiet line on the main screen with the three readings a baker takes off a th
 
 Example: "Counter 22 °C · Day 12 · 148 g", or right after leaving the fridge, "Counter 22 °C ↑ warming up · Day 12 · 148 g". Without a trend the worst case is "Proofing box 40 °C · Day 9999 · 999 g" (37), which ux measured at 266, 335 and 401 pt at 100, 125 and 150% text, against 311 pt on the SE. With a trend the worst case is 52 of 60. The `Max` values here are character guards; the real fit is measured (the ladder below).
 
-**The fit ladder (ux).** The line never wraps. The UI measures it and uses the first template that fits: `INFO_LINE`, then `INFO_LINE_NO_WEIGHT`, then `INFO_LINE_SHORT`, then `INFO_LINE_SHORT` without the trend icon. Temperature, the trend word and age never drop. Without a trend, the full line always fits at 100%. When the weight or the place drops, it is one tap away on the readings card.
+**The fit ladder (ux).** The line never wraps. The UI measures it and uses the first template that fits: `INFO_LINE`, then `INFO_LINE_NO_WEIGHT`, then `INFO_LINE_SHORT`, then `INFO_LINE_SHORT` with the short trend word (`INFO_TREND_*_SHORT`, "30 °C ↑ warming · Day 9999"), which only happens while there is a trend. Temperature, the trend (icon and word) and age never drop. The short word shortens the trend, it doesn't drop it: ux measured "cooling down" too wide for the SE at 150% even without the icon, and the short rung's worst case at 305 of 311 pt. Without a trend, the full line always fits at 100%. When the weight or the place drops, it is one tap away on the readings card.
 
 **The trend (D-091).** While the starter's own temperature is more than 2 °C from its place's, `{temp_text}` is `INFO_TEMP_TREND`: the place's temperature, then a small arrow icon and `INFO_TREND_WARMING` or `INFO_TREND_COOLING` as `{trend}` (icon plus word, never color alone). Otherwise `{temp_text}` is `PLACE_TEMP_C` alone. It lasts about 3.3 h after leaving the fridge and about 1 h after a smaller move (scientist). The line never shows the starter's own temperature. The words are lowercase because they continue the reading. The cold-state lines (`STATUS_DORMANT_COLD_*`, `SMELL_FAINT_*`) read true beside "warming up": the starter is still cold while it warms, so none of them changes.
 
@@ -1092,4 +1094,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **Phase 6A, 2026-12-06 (D-086, D-087, D-090):** the info line (§3.7) adds 3 keys, the feed amounts (§7) add 7 (`FEED_AMOUNT_QUESTION`, 3 tile titles, `FEED_AMOUNT_LINE`, `FEED_DISCARD_NONE`, `FEED_ROUTINE_NOTE`) and B7 adds `ONBOARD_FEED_AMOUNT`. The schedule question's 11 keys are retired (§7). `FEED_FIT_FRIDGE` is reworded. New placeholders `{keep_g}`, `{flour_g}`, `{water_g}`, `{day}` and `{place}` (§1.3). `python3 -I tools/i18n/check_copy.py .` reports 734 strings (narrative 126, events 70, game copy 538) and `OK`.
 
-**Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 13 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 744 strings (narrative 126, events 70, game copy 548) and `OK`.
+**Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 15 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, their two `_SHORT` forms for the last rung, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 746 strings (narrative 126, events 70, game copy 550) and `OK`.
