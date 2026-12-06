@@ -25,6 +25,17 @@ func _touch(at: Vector2 = Vector2.INF) -> void:
 	await H.settle(tree)
 
 
+## The mark hugs its text and sits fully on screen (t2-view's windowed run: the first held mark was 1078 pt
+## tall, sized from its label before the label had a width, with its text above the screen).
+func _check_fit(hc: HoldCoach, top_limit: float, tag: String) -> void:
+	var mark: Rect2 = hc.coach.get_global_rect()
+	var need: float = hc.coach.get_combined_minimum_size().y
+	check(mark.size.y <= need + 0.5, "%s: the mark is as tall as its text (%.1f, needs %.1f)" % [tag, mark.size.y, need])
+	check(mark.size.y < 200.0, "%s: a few lines tall, not a wall (%.1f)" % [tag, mark.size.y])
+	check(mark.position.y >= top_limit - 0.5, "%s: its top is in the free region (%.1f >= %.1f)" % [tag,
+		mark.position.y, top_limit])
+
+
 func _saved(flag: String) -> bool:
 	var store := SettingsStore.new(session.get_settings().path)
 	store.load_settings()
@@ -46,6 +57,7 @@ func test_the_invite_shows_once_after_3_idle_seconds() -> void:
 	check(absf(jar.get_center().y - ui.main_region().get_center().y) <= ui.main_region().size.y * 0.03, "near its center, like the jar")
 	var mark: Rect2 = hc.coach.get_global_rect()
 	check(is_equal_approx(mark.end.y, ui.hud.bar_top() - 12.0), "the mark sits in the card slot above the bar")
+	_check_fit(hc, ui.main_region().position.y, "invite")
 	check(ui.settings.hold_invite_seen and _saved("hold_invite_seen"), "the flag is set and saved as it shows")
 	await wait(1.0)
 	check(hc.is_shown(), "it never auto-hides")
@@ -68,6 +80,7 @@ func test_the_invite_never_covers_the_bar_and_lets_touches_through() -> void:
 	var mark: Rect2 = hc.coach.get_global_rect()
 	check(mark.end.y <= ui.hud.bar_top() - 12.0 + 0.5, "it ends 12 pt above the bar, after its label wraps (%.1f)" % mark.end.y)
 	check(not mark.intersects(ui.hud.action_bar.get_global_rect()), "it never covers the bar")
+	_check_fit(hc, ui.main_region().position.y, "invite at 150% on the SE")
 	check_eq(hc.coach.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the mark takes no touch: a press goes on to what's under it")
 	# The headless root viewport is 64 x 64, so a pushed press can't reach the bar here; the windowed layout
 	# matrix taps it for real. This checks that the press dismisses the mark and the tap still opens Feed.
@@ -141,6 +154,7 @@ func test_the_held_coach_shows_once() -> void:
 	check(hc.spotlight.target == ui.hud.action_bar, "a ring on the bar")
 	var mark: Rect2 = hc.coach.get_global_rect()
 	check(mark.end.y <= ui.hud.bar_top() - 12.0 + 0.5, "above the hold bar")
+	_check_fit(hc, ui.hold_region().position.y, "held")
 	check_eq(hc.coach.pointer_dir, 1, "pointing down at it")
 	check(ui.settings.hold_coach_seen and _saved("hold_coach_seen"), "the flag is set and saved")
 	await _touch()
