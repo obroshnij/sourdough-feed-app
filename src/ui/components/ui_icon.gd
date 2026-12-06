@@ -6,7 +6,9 @@ extends RefCounted
 
 const DIR: String = "res://assets/icons/"
 const UTILITY: Array[StringName] = [&"ui_settings", &"ui_close", &"ui_back", &"ui_check", &"ui_chevron_right",
-	&"info_warming", &"info_cooling"]
+	&"info_warming", &"info_cooling", &"hold_turn_left", &"hold_turn_right", &"hold_farther", &"hold_closer",
+	&"hold_put_back", &"hold_pick_up"]
+## The hold_* icons are 6B's (ux §23.2, §23.4): the hold bar's five and the Inspect sheet's "Pick it up" chip.
 
 static var _cache: Dictionary[String, Texture2D] = {}
 

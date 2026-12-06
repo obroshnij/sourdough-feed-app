@@ -6,6 +6,9 @@ extends Control
 ## Touch routing (ux-design §6, 6A): the top plate and every layout node IGNORE touches, so a drag that
 ## starts on the plate still orbits the jar. Only the name block (the readings card), the pill and the
 ## settings button STOP. The action bar plate STOPs across its whole area.
+## 6B (ux §23.4, §23.6): while the jar is held the hold bar replaces the five actions on the same plate (a 200 ms
+## crossfade), and the "Put lid on" pill sits at the bottom right of the jar region, 12 pt above the bar.
+## UiRoot decides when each shows.
 
 signal action_requested(action_id: StringName)
 signal locked_pressed(action_id: StringName, reason_key: StringName)
@@ -81,6 +84,12 @@ const TREND_SHORT_KEYS: Dictionary[StringName, StringName] = {
 ## ux 6A: a new reading crossfades in 250 ms (120 ms with reduce motion), with no pulse, sound or haptic.
 const INFO_FADE_S: float = 0.25
 const INFO_FADE_REDUCED_S: float = 0.12
+## ux §23.2: the action bar crossfades to the hold bar and back on the same plate in 200 ms. A fade, not motion,
+## so reduce motion keeps it.
+const HOLD_SWAP_S: float = 0.2
+## ux §23.6: the "Put lid on" pill, 44 tall, 12 pt above the bar, at the jar region's bottom right.
+const LID_PILL_H: float = 44.0
+const LID_PILL_GAP: float = 12.0
 
 @onready var top_plate: PanelContainer = $TopPlate
 @onready var name_label: FitLabel = $TopPlate/Rows/NameRow/Name
@@ -88,6 +97,7 @@ const INFO_FADE_REDUCED_S: float = 0.12
 @onready var status_pill: StatusPill = $TopPlate/Rows/Status
 @onready var hint_label: Label = $TopPlate/Rows/Hint
 @onready var action_bar: PanelContainer = $ActionBar
+@onready var action_slots: HBoxContainer = $ActionBar/Slots
 
 var snapshot: StarterSnapshot = null
 var variant: StringName = &"normal"
@@ -131,6 +141,12 @@ var _laid_out: bool = false
 var _grow_pending: bool = false
 var _grow_running: bool = false
 var _batching: bool = false
+## 6B: the hold bar's row, on the action bar's plate (ux §23.4). Hidden until the jar leaves the counter.
+var hold_bar: HoldBar = null
+## 6B: the "Put lid on" pill (ux §23.6). UiRoot shows it while the lid isn't on and the screen is free.
+var lid_pill: SdButton = null
+var _holding: bool = false
+var _hold_tween: Tween = null
 
 
 func _ready() -> void:
@@ -144,6 +160,8 @@ func _ready() -> void:
 	_build_status_row()
 	_build_name_block()
 	_build_slots()
+	_build_hold_bar()
+	_build_lid_pill()
 	# The plate starts as the normal variant: the gear at the end of the pill row (ux 6A).
 	settings_button.reparent(status_row, false)
 	top_plate.resized.connect(func() -> void: layout_changed.emit())
@@ -189,6 +207,7 @@ func apply_insets(insets: SafeInsets) -> void:
 	action_bar.offset_right = -insets.gutter_right()
 	action_bar.offset_bottom = -insets.bar_gap()
 	action_bar.offset_top = -insets.bar_gap() - BAR_HEIGHT
+	_place_lid_pill()
 	layout_changed.emit()
 
 
@@ -387,7 +406,7 @@ func is_tucked() -> bool:
 func is_animating() -> bool:
 	return (_tuck_tween != null and _tuck_tween.is_running()) \
 		or (_variant_tween != null and _variant_tween.is_running()) or is_resizing() \
-		or (_info_tween != null and _info_tween.is_running())
+		or (_info_tween != null and _info_tween.is_running()) or (_hold_tween != null and _hold_tween.is_running())
 
 
 func _set_tuck(v: float) -> void:
@@ -771,3 +790,77 @@ func _apply_hint() -> void:
 func _on_status_pressed() -> void:
 	status_pill.show_new_dot = false
 	status_pressed.emit()
+
+
+# ------------------------------------------------------------------ 6B: the hold bar and the lid pill
+## The hold bar's row joins the action bar's plate, over the five actions, hidden. The plate keeps STOPping
+## touches, so a press anywhere on it never reaches the jar.
+func _build_hold_bar() -> void:
+	hold_bar = HoldBar.new()
+	hold_bar.name = "HoldSlots"
+	hold_bar.visible = false
+	hold_bar.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	action_bar.add_child(hold_bar)
+
+
+## ux §23.6: a pill button over the jar region, sized by its label, hidden until UiRoot shows it.
+func _build_lid_pill() -> void:
+	lid_pill = SdButton.new(&"LID_BTN_CLOSE", SdButton.Variant.SECONDARY)
+	lid_pill.name = "LidPill"
+	lid_pill.visible = false
+	add_child(lid_pill)
+	# The plate look over the jar (ThemeBuilder LidPill: the IconButton plate and ink label), 44 tall at 100%.
+	lid_pill.theme_type_variation = &"LidPill"
+	lid_pill.custom_minimum_size = Vector2(SdButton.MIN_WIDTH, LID_PILL_H)
+	_place_lid_pill()
+
+
+## Bottom right of the jar region: its right edge on the bar's right edge, its bottom 12 pt above the bar.
+func _place_lid_pill() -> void:
+	if lid_pill == null:
+		return
+	lid_pill.anchor_left = 1.0
+	lid_pill.anchor_right = 1.0
+	lid_pill.anchor_top = 1.0
+	lid_pill.anchor_bottom = 1.0
+	lid_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	lid_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	lid_pill.offset_right = -_insets.gutter_right()
+	lid_pill.offset_bottom = -_insets.bar_gap() - BAR_HEIGHT - LID_PILL_GAP
+	lid_pill.offset_left = lid_pill.offset_right
+	lid_pill.offset_top = lid_pill.offset_bottom
+
+
+## True while the hold bar shows (or is fading in) instead of the five actions.
+func is_holding() -> bool:
+	return _holding
+
+
+## Swaps the action bar's five buttons for the hold bar (true) and back, a 200 ms crossfade on the same plate.
+## The outgoing row stops taking touches at once. Off screen or before the first layout it's at once.
+func set_holding(on: bool) -> void:
+	if on == _holding:
+		return
+	_holding = on
+	var incoming: Control = hold_bar if on else action_slots
+	var outgoing: Control = action_slots if on else hold_bar
+	outgoing.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	incoming.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	for b: ActionBarButton in bar_buttons():
+		b.release_focus()
+	if _hold_tween != null and _hold_tween.is_valid():
+		_hold_tween.kill()
+	incoming.visible = true
+	if not is_node_ready() or not _laid_out or not is_visible_in_tree():
+		incoming.modulate.a = 1.0
+		outgoing.modulate.a = 1.0
+		outgoing.visible = false
+		return
+	var secs: float = HOLD_SWAP_S * UiMotion.time_scale
+	incoming.modulate.a = 0.0 if outgoing.visible else incoming.modulate.a
+	_hold_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_hold_tween.tween_property(incoming, "modulate:a", 1.0, secs)
+	_hold_tween.tween_property(outgoing, "modulate:a", 0.0, secs)
+	_hold_tween.chain().tween_callback(func() -> void:
+		outgoing.visible = false
+		outgoing.modulate.a = 1.0)

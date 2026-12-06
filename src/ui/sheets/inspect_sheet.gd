@@ -9,12 +9,17 @@ extends Sheet
 ## warning and mold lines, which never fade. After that, "What it means" (SMELL_MEANING_BTN) brings the
 ## meaning back for this view (Phase 4, ux §10). Opened from warning_signs ("Look first"), it goes straight
 ## to `surface` and offers "Feed now".
+## 6B (ux §23.2): the grid's last chip is "Pick it up" (INSPECT_CHIP_HOLD, a hand icon), styled like the others
+## but not an inspection kind. It asks UiRoot to close the sheet and lift the jar: 2 taps for players who can't
+## double tap. During the tour it is dimmed and inert like the other chips.
 
 signal feed_requested()
 ## The observation is on screen (after the camera hold). Onboarding B5 advances on it.
 signal result_shown(readout: InspectionReadout)
 signal camera_focus(target: StringName)
 signal camera_release()
+## "Pick it up" was tapped (ux §23.2). UiRoot closes the sheet, then sends Bus.jar_hold_requested(true).
+signal hold_requested()
 
 ## The P0 kinds first; the rest of SimConstants.INSPECT_KINDS follow in its order, once unlocked.
 const KINDS: Array[StringName] = [&"bubbles", &"height", &"surface"]
@@ -29,6 +34,8 @@ var from_warning: bool = false
 ## Onboarding B5: only this kind's chip works; the others are dimmed and inert (ux §14.4). &"" for all.
 var tour_only: StringName = &""
 var meaning_button: SdButton = null
+## The "Pick it up" chip, last in the grid (ux §23.2).
+var hold_chip: Chip = null
 
 var _grid: GridContainer = null
 var _result: VBoxContainer = null
@@ -81,6 +88,14 @@ func _build_content(box: VBoxContainer) -> void:
 		chip.pressed.connect(show_kind.bind(k))
 		_grid.add_child(chip)
 		chips[k] = chip
+	hold_chip = Chip.new(&"INSPECT_CHIP_HOLD")
+	hold_chip.name = "Chip_hold"
+	hold_chip.icon_id = &"hold_pick_up"
+	hold_chip.toggles = false
+	hold_chip.wrap = true
+	hold_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hold_chip.pressed.connect(_on_hold_chip)
+	_grid.add_child(hold_chip)
 	_result = VBoxContainer.new()
 	_result.name = "Result"
 	_result.visible = false
@@ -112,6 +127,7 @@ func _on_open() -> void:
 	for k: StringName in chips:
 		chips[k].visible = KINDS.has(k) or session == null or session.is_unlocked(k)
 		chips[k].modulate.a = 1.0 if tour_only == &"" or tour_only == k else Hud.TOUR_DIM
+	hold_chip.modulate.a = 1.0 if tour_only == &"" else Hud.TOUR_DIM
 	_grid.visible = true
 	_result.visible = false
 	_grid_fit = fit_height()
@@ -121,6 +137,13 @@ func _on_open() -> void:
 		show_kind(k)
 	else:
 		show_grid()
+
+
+## "Pick it up": inert during the tour (ux §14.4), like a dimmed chip.
+func _on_hold_chip() -> void:
+	if tour_only != &"":
+		return
+	hold_requested.emit()
 
 
 ## Opens straight to one kind's result ("Show me", "Look first").
