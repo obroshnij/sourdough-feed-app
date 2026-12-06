@@ -44,7 +44,12 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Notification title / body (after the slice) | 30 / 90 |
 | Status tap meaning (plus `FORECAST_LINE` during a rise) | 90 |
 | Sheet section label | 26 |
-| Info line, measured to fit one line / its short form (Phase 6, D-086) | 40 / 24 |
+| Info line template guard, measured to fit one line / its short form (Phase 6, D-086) | 60 / 34 |
+| Hold bar label / its center slot (Phase 6B, ux §23) | 7 / 8 |
+| Lid pill (Phase 6B) | 12 |
+| Hand-feed step title / prompt / action button / Next (Phase 6C, ux §24) | 14 / 48 / 18 / 12 |
+| Hand-feed target / on target / note (Phase 6C) | 14 / 12 / 50 |
+| Last time row title / value (Phase 6C) | 14 / 24 |
 | Readings card label / value / note (Phase 6) | 14 / 26 / 90 |
 
 ### 1.3 Placeholders
@@ -62,6 +67,7 @@ Lengths are checked with each placeholder at its worst case.
 | `{keep_g}`, `{flour_g}`, `{water_g}` | "150" | 3 | the feed preview's whole grams (§7, D-087) |
 | `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
 | `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
+| `{n}`, `{total}` | "8" | 1 each | the hand feed's step counter, `HAND_A11Y_PROGRESS` (§7.3) |
 | `{temp_text}` | "40 °C ↑ cooling down" | 20 | `PLACE_TEMP_C`, or `INFO_TEMP_TREND` with its icon counted as 1 (§3.7, D-091) |
 | `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*`, or `INFO_TREND_*_SHORT` on the last rung (§3.7) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
@@ -174,7 +180,7 @@ The status pill's `accessibility_name` is the status word itself (12, within 40)
 | `ACTION_JOURNAL_A11Y` | Open the journal | 40 |
 | `SETTINGS_A11Y` | Settings | 40 |
 | `JAR_A11Y_NAME` | Starter jar | 40 |
-| `JAR_A11Y_DESC` | Drag to turn the jar. Pinch to look closer. | 120 |
+| `JAR_A11Y_DESC` | Drag to turn the jar. Pinch to look closer. Double-tap to pick it up. | 120 |
 | `TOAST_A11Y_MORE` | Opens the journal entry | 40 |
 | `STATUS_NEW_A11Y` | New state | 40 |
 
@@ -354,7 +360,30 @@ Example: "Counter 22 °C · Day 12 · 148 g", or right after leaving the fridge,
 
 **The readings card.** Tapping the name block opens a card in the card slot (ux). Its title is the starter's name (no key). Three rows, each a label and a value: `READINGS_PLACE_LABEL` with `INFO_PLACE`, `READINGS_AGE_LABEL` with `INFO_AGE`, `READINGS_WEIGHT_LABEL` with `INFO_WEIGHT`. Then `READINGS_NOTE`, and `READINGS_TREND_NOTE` only while there is a trend. "In your care" labels the day count, so "Day 12" can't read as a date.
 
-**When it's hidden (ux, mechanics §1).** On the empty jar (no starter to read) and before naming in the tour (it grows in with the name). It shows while `moldy`, until the discard.
+**When it's hidden (ux, mechanics §1).** Before naming in the tour (it grows in with the name). It shows while `moldy`, until the discard. **The empty jar** has no starter to read, so it shows only `INFO_PLACE` under `EMPTY_JAR_TITLE`, never with a trend (ux, 2026-12-06). The place and its temperature are always there to know.
+
+### 3.8 Holding the jar and the lid (Phase 6B, D-088, D-089)
+
+Holding is for close looking (mechanics §13). It makes no reading, card or journal line, so it needs very few words. Slots are ux §23. The two coach marks that teach it are in [`narrative.md`](narrative.md) §8.3.
+
+| Key | Text | Max |
+|---|---|---|
+| `HOLD_BAR_TURN` | Turn | 7 |
+| `HOLD_BAR_CLOSER` | Closer | 7 |
+| `HOLD_BAR_FARTHER` | Farther | 7 |
+| `HOLD_BAR_PUT_BACK` | Put back | 8 |
+| `HOLD_A11Y_TURN_LEFT` | Turn the jar left | 40 |
+| `HOLD_A11Y_TURN_RIGHT` | Turn the jar right | 40 |
+| `HOLD_A11Y_CLOSER` | Look closer | 40 |
+| `HOLD_A11Y_FARTHER` | Look from farther away | 40 |
+| `HOLD_A11Y_PUT_BACK` | Put the jar back | 40 |
+| `INSPECT_CHIP_HOLD` | Pick it up | 11 |
+| `LID_BTN_CLOSE` | Put lid on | 12 |
+
+- **The hold bar.** `HOLD_BAR_TURN` shows under both turn buttons, with mirrored arrows, so the `_A11Y` rows carry the direction. `HOLD_BAR_PUT_BACK` sits in the wider center slot.
+- **`INSPECT_CHIP_HOLD`** fills Inspect's empty sixth slot and lifts the jar. It makes no reading, so it has no observation or meaning line.
+- **The lid.** A tap on the lid opens it or puts it back on, so the only lid button is the pill that shows while the lid is off. "Closed" means screwed on loosely, so gas can escape. No string says "tighten" or "seal", or that the starter needs air or breathes (scientist #12, mechanics §14). The hand feed's last step (§7.3) says "loosely".
+- **A locked lid.** A tap on the lid of a `moldy` starter reuses `REASON_MOLDY_LOCKED` ("Not while there's mold. Please discard it.") and an empty jar reuses `REASON_EMPTY_JAR` (§3.1). No new lines, so the mold wording stays the one the scientist signed.
 
 ## 4. Forecast
 
@@ -704,9 +733,9 @@ Phase 5 fix (designer's OD-46 note, scientist-checked 2026-12-03): the stage lin
 
 ## 7. Feed sheet
 
-Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix.
+Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix (from Phase 6C, "Do it for me", §7.3).
 
-**Feeding is always now (D-087).** Mix feeds at once. The sheet asks how much to feed, never when, and the forecast line says when the peak should come. No string on the sheet suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
+**Feeding is always now (D-087).** Mix feeds at once, and so does a hand feed when its lid goes back on. The sheet asks how much to feed, never when, and the forecast line says when the peak should come. No string on the sheet suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
 
 | Key | Text | Max |
 |---|---|---|
@@ -730,6 +759,10 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_STEP_FLOUR` | Flour | 14 |
 | `FEED_STEP_HYDRATION` | Water | 14 |
 | `FEED_MIX_BTN` | Mix | 18 |
+| `FEED_BTN_BY_HAND` | By hand | 18 |
+| `FEED_BTN_DO_IT` | Do it for me | 18 |
+| `FEED_LAST_TIME_TITLE` | Last time | 14 |
+| `FEED_LAST_TIME_VALUE` | {keep_g} · {flour_g} · {water_g} g | 24 |
 | `FEED_MIX_HOLD` | Hold to mix. | 60 |
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
@@ -780,6 +813,86 @@ Presets from scientist v1: stiff 60%, standard 100%, loose 125%. No speed or fla
 | `HYDRATION_STIFF_NOTE` | Water at 60% of the flour. Thick and firm. | 60 |
 | `HYDRATION_STANDARD_NOTE` | Equal weights of flour and water. The usual. | 60 |
 | `HYDRATION_LOOSE_NOTE` | Water at 125% of the flour. A looser, runnier paste. | 60 |
+
+### 7.3 Feed by hand (Phase 6C, D-088)
+
+The whole feed, the way a baker does it (mechanics §15). Slots are ux §24. The sheet stays the plan and ends in two buttons: `FEED_BTN_BY_HAND` (primary, where Mix was) and `FEED_BTN_DO_IT` (today's quick mix). "Do it for me" is also every step's assist, with the same key. `FEED_MIX_BTN` retires in the same merge as the 6C sheet. `FEED_MIX_HOLD` stays for the quick mix.
+
+**The Last time row** (mechanics §15.6) is a full-width row above the tiles, shown only when the last feed's grams match no tile: `FEED_LAST_TIME_TITLE` over `FEED_LAST_TIME_VALUE`, which reads "20 · 90 · 90 g" (kept, flour, water). Its grams fill the footer like any tile. The value uses `{keep_g}`, `{flour_g}` and `{water_g}`, not `{flour}`, which is the flour's name everywhere else.
+
+**Steps.** Each step has a title, a prompt, an action button that does the motion while held, and "Do it for me", which lands exactly on the target. In the tour, the B7 do-coach (narrative §8.2) takes the prompt's place.
+
+| Key | Text | Max |
+|---|---|---|
+| `HAND_STEP_OPEN_TITLE` | Open | 14 |
+| `HAND_STEP_HOOCH_TITLE` | Hooch | 14 |
+| `HAND_STEP_DISCARD_TITLE` | Discard | 14 |
+| `HAND_STEP_FLOUR_TITLE` | Flour | 14 |
+| `HAND_STEP_WATER_TITLE` | Water | 14 |
+| `HAND_STEP_STIR_TITLE` | Stir | 14 |
+| `HAND_STEP_BAND_TITLE` | Rubber band | 14 |
+| `HAND_STEP_CLOSE_TITLE` | Lid on | 14 |
+| `HAND_STEP_OPEN_PROMPT` | Twist the lid off, or tap it. | 48 |
+| `HAND_STEP_HOOCH_PROMPT` | Pour off the hooch, or tap Next to stir it in. | 48 |
+| `HAND_STEP_DISCARD_PROMPT` | Spoon starter into the bowl until {keep_g} g is left. | 48 |
+| `HAND_STEP_DISCARD_ALL_PROMPT` | Keep all {grams} g this time. Nothing to take out. | 48 |
+| `HAND_STEP_FLOUR_PROMPT` | Scoop in flour until the scale shows {flour_g} g. | 48 |
+| `HAND_STEP_WATER_PROMPT` | Pour in water until the scale shows {water_g} g. | 48 |
+| `HAND_STEP_STIR_PROMPT` | Stir it smooth. Wipe the glass above it clean. | 48 |
+| `HAND_STEP_BAND_PROMPT` | Slide the band level with the starter. | 48 |
+| `HAND_STEP_CLOSE_PROMPT` | Screw the lid on loosely, so gas can escape. | 48 |
+| `HAND_ACTION_HOOCH` | Pour it off | 18 |
+| `HAND_ACTION_DISCARD` | Spoon out | 18 |
+| `HAND_ACTION_FLOUR` | Add flour | 18 |
+| `HAND_ACTION_WATER` | Pour water | 18 |
+| `HAND_ACTION_STIR` | Stir | 18 |
+| `HAND_BTN_NEXT` | Next | 12 |
+| `HAND_TARGET_KEEP` | Keep {grams} g | 14 |
+| `HAND_TARGET_ADD` | Add {grams} g | 14 |
+| `HAND_ON_TARGET` | On target | 12 |
+| `HAND_TOAST_STOPPED` | That feed wasn't finished, so the jar is just as it was. | 60 |
+| `HAND_A11Y_CLOSE` | Stop this feed | 40 |
+| `HAND_A11Y_BACK` | Back to the last step | 40 |
+| `HAND_A11Y_PROGRESS` | Step {n} of {total} | 40 |
+
+- **The scale.** The reading is `INFO_WEIGHT` ("{grams} g", §3.7), whole grams, exactly what the sim gets. The target marker is `HAND_TARGET_KEEP` on the discard step and `HAND_TARGET_ADD` on flour and water (the jar is weighed back to 0 before each). `HAND_ON_TARGET` shows when the scale matches. It says where the scale is, not how well the player did: no grades (mechanics §15.3). No copy uses "tare": the B7 coaches say "back at 0" instead.
+- **The prompts' grams** are the plan's targets, `{keep_g}`, `{flour_g}` and `{water_g}`, as in `FEED_AMOUNT_LINE`. `HAND_STEP_DISCARD_ALL_PROMPT` replaces the discard prompt when the jar holds no more than the amount to keep, with `{grams}` the whole starter.
+- **Hooch.** Pouring is optional. Next keeps it, to be stirred in at the stir step, and the prompt says so (ux). Both are normal (§7, `FEED_HOOCH_NOTE`), so neither is framed as a mistake. The step only appears when there is hooch.
+- **Stir.** Bakers scrape down the jar's sides after stirring, but "scrape" is a banned word (narrative §4.4), because it must never sit near "mold" as advice. The prompt says "wipe the glass above it clean": the inside, above the starter, as bakers do with a spatula (scientist, SCI §12.4). "Smooth" means no dry flour left (mechanics §15.2).
+- **Band.** Level with the top of the freshly fed starter, never the top of the jar (SCI §12.4).
+- **Close** is the step that applies the feed. "Loosely" and "so gas can escape" are the scientist's words (#12).
+- **Stopped.** `HAND_TOAST_STOPPED` shows after ✕ at any step, and on return when a draft was dropped after 10 minutes away (ux §24, mechanics §15.5). It says nothing was lost, so the missing discard doesn't read as a bug.
+
+**Notes at the bounds** (mechanics §15.4). The motion stops or Next waits, and one of these shows in the step's note slot, 2 lines at 150% on the SE. None says "wrong", "too much" or "error", and "Do it for me" always works. `{grams}` is the bound itself, passed by the UI, so the copy never hard-codes the scientist's numbers.
+
+| Key | Text | Max |
+|---|---|---|
+| `HAND_NOTE_KEEP_MIN` | Keep at least {grams} g, so there's starter to feed. | 50 |
+| `HAND_NOTE_KEEP_MAX` | Keep {grams} g or less, to leave room for the feed. | 50 |
+| `HAND_NOTE_FLOUR_MIN` | Add at least {grams} g, so it has enough to eat. | 50 |
+| `HAND_NOTE_FLOUR_MAX` | That's the most flour, with room left for water. | 50 |
+| `HAND_NOTE_WATER_MIN` | Add at least {grams} g, half the flour's weight. | 50 |
+| `HAND_NOTE_WATER_MAX` | That's the most water for this much flour. | 50 |
+| `HAND_NOTE_TOTAL_MIN` | Add a little more. It needs at least {grams} g in all. | 50 |
+| `HAND_NOTE_TOTAL_MAX` | That's all the jar takes. It needs room to rise. | 50 |
+| `HAND_NOTE_THIN` | It'll peak sooner and lower, and be hungry sooner. | 50 |
+| `HAND_NOTE_BIG` | A big meal. It'll take a long time to peak. | 50 |
+| `HAND_BTN_MORE_FLOUR` | Add more flour | 18 |
+
+| Key | `{grams}` | When (mechanics §15.4) |
+|---|---|---|
+| `HAND_NOTE_KEEP_MIN` | 5 | The spoon comes up empty |
+| `HAND_NOTE_KEEP_MAX` | 100 | Over the keep cap, Next waits. A jar holding less keeps all of it, so this never shows then |
+| `HAND_NOTE_FLOUR_MIN` | the larger of 10 and half the kept grams | Below the flour floor, Next waits |
+| `HAND_NOTE_FLOUR_MAX` | none | Scooping stops at the flour cap |
+| `HAND_NOTE_WATER_MIN` | half the flour, rounded up | Below 50% of the flour, Next waits |
+| `HAND_NOTE_WATER_MAX` | none | Pouring stops at 150% of the flour. When the 200 g total stops it first (flour at its cap stops water at 100%), show `HAND_NOTE_TOTAL_MAX` instead (scientist) |
+| `HAND_NOTE_TOTAL_MIN` | 50 | Under 50 g in all, Next on Water waits. `HAND_BTN_MORE_FLOUR` sits inline and goes back to Flour |
+| `HAND_NOTE_TOTAL_MAX` | none | Scooping or pouring stops at 200 g in all |
+| `HAND_NOTE_THIN` | none | Soft: less flour than starter kept (thinner than 1:1). Never blocks |
+| `HAND_NOTE_BIG` | none | Soft: flour more than 10 times the starter kept (past 1:10). Never blocks |
+
+The soft notes are the scientist's: a feed thinner than 1:1 peaks sooner and lower and gets hungry sooner (mechanics §15.4: 100 + 50 + 50 g peaks at 4.2 h at 1.93x and is hungry by 11 h, against 6.2 h and 12.8 h for 1:1:1). A feed past 1:10 takes a long time to peak (15 to 19 h from a healthy starter, about 30 h from a cold one). "Enough to eat" in `HAND_NOTE_FLOUR_MIN` is the reason for the floor: a tiny feed would be `hungry` right after it.
 
 ## 8. Reactions
 
@@ -870,6 +983,8 @@ The P0 journal is a read-only log (progression §7). Log lines use the toast len
 | `JOURNAL_LOG_FEED` | Fed {ratio}, {flour}. Kept {grams} g. | 60 |
 | `JOURNAL_LOG_FEED_AT_PEAK` | Fed at its peak. {ratio}, {flour}. | 60 |
 | `JOURNAL_LOG_FEED_RESCUE` | Fed through the warning signs. | 60 |
+| `JOURNAL_LOG_FEED_GRAMS` | {flour}. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water. | 60 |
+| `JOURNAL_LOG_FEED_GRAMS_AT_PEAK` | Fed at its peak. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water. | 60 |
 | `JOURNAL_LOG_SMELL` | Smell: {smell}. | 60 |
 | `JOURNAL_LOG_HOOCH_POURED` | Poured off the hooch. | 60 |
 | `JOURNAL_LOG_HOOCH_STIRRED` | Stirred the hooch back in. | 60 |
@@ -889,6 +1004,8 @@ Peak log lines reuse `EVENT_PEAKED_WHILE_AWAY_AWAY_*`.
 Move lines are `JOURNAL_LOG_MOVE_<LOCATION>`, one per location id. When a fridge move also fires `off_to_nap`, the event's journal entry tells the story, so skip the move line for that action. Otherwise (the event's 24 h cooldown) the move line logs it.
 
 The inspect log line is the observation the player just read, `INSPECT_<KIND>_<STATE>_OBS` from §6 (at most 90, within the 200 journal body). It needs no key of its own. Logged once per observation per rise cycle (data-models §6).
+
+**Measured grams (Phase 6C).** A feed whose grams match no tile at any hydration preset (the same test as the `Last time` tile, mechanics §15.6) logs `JOURNAL_LOG_FEED_GRAMS`, or `_GRAMS_AT_PEAK` when it was fed at peak, because its ratio isn't one of the presets and won't fit `{ratio}`. Every other feed keeps `JOURNAL_LOG_FEED` and `_AT_PEAK`. `JOURNAL_LOG_FEED_RESCUE` has no ratio, so it serves both. The two sets match, so an off-tile feed loses no timing line (game-designer, mechanics §15.7).
 
 Journal args use the §1.3 placeholder names. `JOURNAL_LOG_FEED` needs `ratio`, `flour` (the flour's display name, `FLOUR_<ID>`) and `grams` (grams kept). `JOURNAL_LOG_FEED_AT_PEAK` needs `ratio` and `flour`. `JOURNAL_LOG_SMELL` needs `smell` (the descriptor's `SMELL_<ID>_TITLE`).
 
@@ -1095,3 +1212,5 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **Phase 6A, 2026-12-06 (D-086, D-087, D-090):** the info line (§3.7) adds 3 keys, the feed amounts (§7) add 7 (`FEED_AMOUNT_QUESTION`, 3 tile titles, `FEED_AMOUNT_LINE`, `FEED_DISCARD_NONE`, `FEED_ROUTINE_NOTE`) and B7 adds `ONBOARD_FEED_AMOUNT`. The schedule question's 11 keys are retired (§7). `FEED_FIT_FRIDGE` is reworded. New placeholders `{keep_g}`, `{flour_g}`, `{water_g}`, `{day}` and `{place}` (§1.3). `python3 -I tools/i18n/check_copy.py .` reports 734 strings (narrative 126, events 70, game copy 538) and `OK`.
 
 **Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 15 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, their two `_SHORT` forms for the last rung, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 746 strings (narrative 126, events 70, game copy 550) and `OK`.
+
+**Phase 6B and 6C, 2026-12-06 (D-088, D-089, ux §23 and §24):** holding the jar and the lid (§3.8) add 11 keys. The hand feed (§7 and §7.3) adds 45: the two sheet buttons, the Last time row's 2, 8 step titles, 9 prompts, 5 actions, Next, 2 targets, on target, the stopped toast, 3 `HAND_A11Y_*`, 10 bound and soft notes and the more-flour button. The journal adds 2 measured-grams lines (§11). Narrative adds 10: `ONBOARD_FEED_BY_HAND`, 7 B7 do-coaches and 2 hold coaches. `JAR_A11Y_DESC` now mentions the double tap. `FEED_MIX_BTN` retires in the 6C sheet's merge. New placeholders `{n}` and `{total}` (1 each). "Scrape" stays banned, so the stir step says "wipe the glass above it clean". ux's `_THICK` note is `HAND_NOTE_BIG`, because "thick" means stiff in baking (scientist). sourdough-scientist signed off every practice, hooch and bound line in this round. `python3 -I tools/i18n/check_copy.py .` reports 814 strings (narrative 136, events 70, game copy 608) and `OK`.
