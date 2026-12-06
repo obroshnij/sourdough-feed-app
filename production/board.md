@@ -19,7 +19,7 @@ The user's list after playing Phase 5 on the iPhone. iOS only, free provisioning
 | 6A acceptance rows, the tests that used the schedule tiles, the info line in the layout matrix. Then 6B and 6C testability | `qa-engineer` | 6A done, merged (abc4254 to 1866c14): AC-38 to AC-40 tests (readings, amounts, info line), LINT-14, the info line in the layout matrix, the AC-08.3 exemption, golden traces T25 and T26 with the scientist. OD-58 to OD-60 closed (D-095, D-098; OD-60 hides Last time out of bounds) |
 | 6B build: jar handling, the screw lid, sounds | `t2-view`, `t3-ui`, `t1-core`, `sound-designer` | after 6A and the 6B specs |
 | 6C build: the feed by hand | all tracks | after 6B |
-| Exit 6A: rows green under `--strict` on a fresh clone, the layout matrix at 4 sizes and 3 text sizes, a build on the user's iPhone | director | 6A merged and pushed at f4bee92 (T1, T3, narrative, scientist, QA, art's icons). Fresh-clone gate running. Then T1's planner removal, the layout matrix and the iPhone build |
+| Exit 6A: rows green under `--strict` on a fresh clone, the layout matrix at 4 sizes and 3 text sizes, a build on the user's iPhone | director | Gate passed on a fresh clone of 2534963 (all of 6A, with T1's planner removal and QA's LINT-14): RESULT 763 passed, 0 failed, 0 skipped; lints 7 passed; tests 655 s; PERF-03 227.9 ms (Mac estimate). Layout matrix PASS, 72 views, 0 crashed (Mac estimate). iPhone build next, then the user's check (MAN-P6A) |
 
 ## Phase 5: iOS validation (branch `phase-5-validation`, D-072): merged into `main` (PR #4, ed6b922)
 

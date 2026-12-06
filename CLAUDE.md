@@ -14,7 +14,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
 **Status:** Phases 2 to 5 are merged into `main` (Phase 5, iOS validation, in PR #4). Phase 6, hands-on starter care (D-085), is on branch `phase-6-hands-on`, in three milestones:
-- **6A "Always know":** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
+- **6A "Always know" (code complete, gated at 2534963):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
 - **6B "Hold the jar":** lift, turn and zoom in on any part of the jar, and unscrew the lid by hand (D-088)
 - **6C "Feed by hand":** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088)
 
@@ -51,11 +51,11 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 26 traces, 4086 ro
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
 # The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
 # so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RESULT: 705 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (Phase 5 exit, e7d5b24; tests 602 s, about 11 min in all)
+tests/run.sh --strict   # "RESULT: 763 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6A exit, 2534963; tests 655 s, about 11 min in all)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 734 strings, "OK: ... pending CSVs", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 734 strings", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 814 strings, "OK: ... pending CSVs", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 814 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
