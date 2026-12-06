@@ -620,13 +620,13 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | During the feed | The starter keeps living: the pre-feed state keeps stepping every 60 s, with autosave as usual, so the feed applies to the state at that moment. The draft itself is never saved. |
 | Mid-feed visuals | Show an action in progress, such as flour on top before stirring (D-088). The sim's output returns when the lid closes. |
 | Events | Wait until the lid closes, as for an open sheet. The one exception is `moldy` (§15.5). |
-| Afterward | Exactly as any feed: timing class (§2.4), maturity gain, journal line with the measured grams, the result card with the forecast for those grams. |
+| Afterward | Exactly as any feed: timing class (§2.4), maturity gain, a journal line, and the result card with the forecast for the measured grams. A feed that matches a tile (the same test as the "Last time" row, §15.6) gets the usual ratio line. One that matches no tile gets a grams line instead, since a ratio like 5:97:98 doesn't fit (narrative's `JOURNAL_LOG_FEED_GRAMS` keys). |
 
 ### 15.8 The tour (B7)
 
 | Rule | Value |
 |---|---|
-| B7 | The hand feed, `light` preselected, one do-coach per step (narrative), assists always visible, so tapping straight through is fine. The first feed plays in full. |
+| B7 | The hand feed, `light` preselected, one do-coach per step (narrative), assists always visible, so tapping straight through is fine. The first feed plays in full. The tour's starter is at its peak with no hooch, so B7 has no hooch step and no hooch coach; if hooch ever shows, the step's own prompt covers it. |
 | Length | B7 grows by about a minute, so the tour passes its 7-minute target. I propose 8 minutes (open decision). |
 | Skip path | The sheet with both buttons and no coaches. |
 
