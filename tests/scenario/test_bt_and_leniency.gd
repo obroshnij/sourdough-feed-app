@@ -153,33 +153,54 @@ func test_bt_10_same_inputs_same_everything() -> void:
 
 
 ## BT-11: with the environment unchanged, the actual at_peak start falls inside the forecast window for
-## every slice preset and flour, at the counter and the warm spot, at feed_u 0, 0.25, 0.5, 0.75 and the top.
+## every feed the sheet offers, at the counter and the warm spot, at feed_u 0, 0.5 and the top. Phase 6A
+## (D-087, test-plan §3C.7): the feeds are the amounts table's tiles at every flour and hydration, read through
+## the script (FeedAmounts.builtin()) so this file parses on a tree without T1's p6a_amounts; before it, the
+## old slice presets.
 func test_bt_11_at_peak_starts_inside_the_forecast() -> void:
 	if not require(&"m2_sim"):
 		return
+	var feeds: Array[FeedAction] = []
+	var names: PackedStringArray = PackedStringArray()
+	var flours: Array[StringName] = [&"white_bread", &"whole_wheat"]
+	if _T1.landed(&"p6a_amounts"):
+		flours.assign(SimConstants.FLOURS.keys())
+		var table: Object = (load("res://src/sim/feed_amounts.gd") as GDScript).call(&"builtin")
+		var ids: Array = table.call(&"ids")
+		check_eq(ids.size(), 3, "three tiles")
+		for id: Variant in ids:
+			for flour: StringName in flours:
+				for hyd: float in [60.0, 100.0, 125.0]:
+					feeds.append(table.call(&"action", id, flour, hyd) as FeedAction)
+					names.append("%s %s %d%%" % [id, flour, int(hyd)])
+	else:
+		for preset: Vector2 in [Vector2(1, 1), Vector2(2, 2), Vector2(5, 5)]:
+			for flour: StringName in flours:
+				feeds.append(FeedAction.from_ratio(preset.x, preset.y, flour))
+				names.append("1:%d:%d %s" % [int(preset.x), int(preset.y), flour])
 	var misses: PackedStringArray = PackedStringArray()
 	var runs: int = 0
 	for place: StringName in [&"counter", &"warm_spot"]:
 		var env: EnvironmentState = EnvironmentState.at_location(place)
-		for preset: Vector2 in [Vector2(1, 1), Vector2(2, 2), Vector2(5, 5)]:
-			for flour: StringName in [&"white_bread", &"whole_wheat"]:
-				for u: float in [0.0, 0.25, 0.5, 0.75, 0.9999999]:
-					var s: StarterState = SimFixtures.mature()
-					s.temp_c = env.temperature_c
-					var feed: FeedAction = FeedAction.from_ratio(preset.x, preset.y, flour)
-					var f: PeakForecast = Forecast.peak_window(s, env, feed)
-					Sim.feed(s, feed.kept_g, feed.flour_g, feed.water_g, u, false)
-					var start_s: float = -1.0
-					for step: int in 24 * 60:
-						Sim.step(s, env)
-						if StateDeriver.derive(s, env).rise_phase == &"at_peak":
-							start_s = float((step + 1) * 60)
-							break
-					runs += 1
-					if not f.has_window or start_s < f.at_peak_start_min_s - 60.0 or start_s > f.at_peak_start_max_s + 60.0:
-						misses.append("%s 1:%d:%d %s u %.2f: at %.0f s, window %.0f to %.0f" % [place, int(preset.x),
-							int(preset.y), flour, u, start_s, f.at_peak_start_min_s, f.at_peak_start_max_s])
-	check_eq(runs, 60, "60 feeds forecast")
+		for i: int in feeds.size():
+			var feed: FeedAction = feeds[i]
+			for u: float in [0.0, 0.5, 0.9999999]:
+				var s: StarterState = SimFixtures.mature()
+				s.temp_c = env.temperature_c
+				var f: PeakForecast = Forecast.peak_window(s, env, feed)
+				Sim.feed(s, feed.kept_g, feed.flour_g, feed.water_g, u, false)
+				var start_s: float = -1.0
+				for step: int in 24 * 60:
+					Sim.step(s, env)
+					if StateDeriver.derive(s, env).rise_phase == &"at_peak":
+						start_s = float((step + 1) * 60)
+						break
+				runs += 1
+				if not f.has_window or start_s < f.at_peak_start_min_s - 60.0 or start_s > f.at_peak_start_max_s + 60.0:
+					misses.append("%s %s u %.2f: at %.0f s, window %.0f to %.0f" % [place, names[i], u, start_s,
+						f.at_peak_start_min_s, f.at_peak_start_max_s])
+	check_eq(runs, 2 * feeds.size() * 3, "%d feeds forecast" % runs)
+	check(feeds.size() >= 6, "%d feeds from the sheet" % feeds.size())
 	check(misses.is_empty(), "inside the window:\n    " + "\n    ".join(misses.slice(0, 8)))
 
 

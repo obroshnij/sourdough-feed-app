@@ -20,6 +20,16 @@ extends Node
 ##   a sheet:   band above a non-full sheet >= 160 pt (Sheet.JAR_BAND) and the jar inside it.
 ##   both:      every fully shown button >= 44 x 44, on screen, clear of the safe areas, hit areas apart;
 ##              every label's text fits (one-line width, or all wrapped lines shown).
+##   info line (Phase 6A, D-086, D-091, D-092, ux §22, test-plan AC-38.15, AC-38.17): on the main screen T3's
+##              `Hud.info_line` is shown, on screen and clear of the safe areas, inside the top plate, overlaps
+##              no other HUD text or button, never wraps or trims, and its numbers are exactly the snapshot's
+##              rounded place temperature and day_number, plus its weight unless the fit ladder dropped it.
+##              The trend word shows exactly while the snapshot's temperature_trend isn't steady. When T3
+##              exposes the ladder (info_ladder(), info_rung()), the shown rung is the first that fits. Over a
+##              sheet it never covers the sheet's panel. Read through get() and call(), so the driver still
+##              parses on a tree without the line, and a missing line fails the matrix, not the gate.
+##   hints (D-092, AC-38.16): every STATUS_*_HINT and FORECAST_HINT with every WINDOW_* fits one line in
+##              the live hint label's width, at every size and text size.
 
 const MAIN_SCENE: String = "res://src/main/main.tscn"
 const SAVE_DIR: String = "user://qa_layout_saves"
@@ -44,6 +54,25 @@ const UX_REGION: Dictionary[String, Vector2] = {
 	"iphone_se_3": Vector2(415, 406), "iphone_17e": Vector2(531, 522), "iphone_17_pro_max": Vector2(628, 619),
 }
 const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal"]
+## T3's hook names for the info line (agreed 2026-12-06): the node "InfoLine" as `Hud.info_line`, and
+## `Hud.info_text()`, the line's shown text as one string.
+const INFO_LINE_PROP: StringName = &"info_line"
+## T3 b4a1157: with art's trend icons the line is an HBox, `Hud.info_row` (node "InfoLine"), holding InfoText,
+## the TrendIcon and InfoTail. `Hud.info_widths()` gives each rung's on-screen width with the icon's box.
+const INFO_ROW_PROP: StringName = &"info_row"
+const INFO_WIDTHS_METHOD: StringName = &"info_widths"
+const INFO_TEXT_METHOD: StringName = &"info_text"
+## ux §22 fit ladder (asked of T3): every rung's text at the current snapshot, full first, and the index shown.
+const INFO_LADDER_METHOD: StringName = &"info_ladder"
+const INFO_RUNG_METHOD: StringName = &"info_rung"
+## ux §22.1 (a02b835, OD-59): the fifth rung, index 4, keeps the trend icon and drops the word.
+const ICON_ONLY_RUNG: int = 4
+## D-091 (t1-core): StarterSnapshot.temperature_trend is &"warming", &"cooling" or &"steady".
+const TREND_KEYS: Dictionary[StringName, StringName] = {
+	&"warming": &"INFO_TREND_WARMING", &"cooling": &"INFO_TREND_COOLING",
+}
+const CSVS: Array[String] = ["res://src/i18n/en.csv", "res://src/i18n/pending_core.csv",
+	"res://src/i18n/pending_view.csv", "res://src/i18n/pending_ui.csv"]
 
 var args: Dictionary[String, String] = {}
 var failures: int = 0
@@ -52,6 +81,7 @@ var _view_failures: int = 0
 ## WorldView turns window pixels into pt with the screen scale, so its framing is only right when the window
 ## runs at the screen's scale. At 1x on a 2x screen the jar checks are skipped and the LAYOUT line says so.
 var framing_valid: bool = true
+var session: GameSession = null
 
 
 func _ready() -> void:
@@ -65,7 +95,7 @@ func _ready() -> void:
 	var pt: Vector2i = row[0]
 	var safe := Vector2(float(row[1]), float(row[2]))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	var session: GameSession = get_node(^"/root/Session") as GameSession
+	session = get_node(^"/root/Session") as GameSession
 	var clock := DebugClock.new(1.0)
 	var cur_min: int = LocalDay.minute_of_day(clock.now_unix(), clock.local_utc_offset_s())
 	clock.advance(float(posmod(13 * 60 - cur_min, 24 * 60) * 60))  # 13:00 local: the day palette
@@ -196,6 +226,8 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 		detail = "plate=[%.1f..%.1f] bar=[%.1f..%.1f] region=[%.1f..%.1f] %.1fpt %.1f%% ux_table=%s jar=[%.1f..%.1f] center_off=%.1f" % [
 			plate.position.y, plate.end.y, bar.position.y, bar.end.y, region.position.y, region.end.y,
 			region.size.y, share * 100.0, ux, jar.x, jar.y, (jar.x + jar.y) * 0.5 - region.get_center().y]
+		detail += " " + _check_info_line(tag, ui, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
+		detail += " " + _check_hints(tag, ui)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -221,6 +253,12 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 			_check_jar_inside(tag, region, jar)
 			detail = "sheet=%s top=%.1f band=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f]" % [kind, top, region.position.y,
 				region.end.y, region.size.y, jar.x, jar.y]
+		# The info line tucks with the HUD or stays clear of the panel; it never covers the sheet.
+		var line: Control = _info_line(ui)
+		if line != null and line.is_visible_in_tree() and s.panel != null \
+				and line.get_global_rect().grow(-EPS).intersects(s.panel.get_global_rect()):
+			_fail(tag, "the info line %s covers the %s panel %s" % [_rect(line.get_global_rect()), view,
+				_rect(s.panel.get_global_rect())])
 	var counts: Vector3i = _check_controls(tag, scope, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
 	_line(tag, "%s buttons=%d labels=%d smallest_button=%s%s" % [detail, counts.x, counts.y,
 		"none" if counts.z < 0 else "%dpt" % counts.z, "" if framing_valid else " jar_checks=skipped(1x window)"])
@@ -399,6 +437,254 @@ func _check_jar_inside(tag: String, region: Rect2, jar: Vector2) -> void:
 		return
 	if jar.x < region.position.y - EPS or jar.y > region.end.y + EPS:
 		_fail(tag, "jar [%.1f..%.1f] leaves the region [%.1f..%.1f]" % [jar.x, jar.y, region.position.y, region.end.y])
+
+
+## T3's info line, or null on a tree without it.
+func _info_line(ui: UiRoot) -> Control:
+	var row: Control = ui.hud.get(INFO_ROW_PROP) as Control
+	return row if row != null else ui.hud.get(INFO_LINE_PROP) as Control
+
+
+## The line's Labels: the line itself, or every Label in the row (InfoText and InfoTail).
+func _info_labels(line: Control) -> Array[Label]:
+	var out: Array[Label] = []
+	if line is Label:
+		out.append(line as Label)
+	for c: Node in line.get_children():
+		if c is Label:
+			out.append(c as Label)
+	return out
+
+
+## The shown line's width measured from the nodes on screen, independent of T3's own measure: each visible
+## Label's text in its font, each other visible child's width, and the row's separations.
+func _shown_width(line: Control) -> float:
+	if line is Label:
+		var l: Label = line as Label
+		return l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			l.get_theme_font_size(&"font_size")).x
+	var w: float = 0.0
+	var shown: int = 0
+	for c: Node in line.get_children():
+		var ctl: Control = c as Control
+		if ctl == null or not ctl.visible:
+			continue
+		var l: Label = ctl as Label
+		if l != null:
+			if l.text.is_empty():
+				continue
+			w += l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				l.get_theme_font_size(&"font_size")).x
+		else:
+			w += maxf(ctl.size.x, ctl.get_combined_minimum_size().x)
+		shown += 1
+	return w + float(maxi(shown - 1, 0) * line.get_theme_constant(&"separation"))
+
+
+## The line's shown text: `Hud.info_text()` when T3 provides it, else the line's own Label text.
+func _info_text(ui: UiRoot, line: Control) -> String:
+	if ui.hud.has_method(INFO_TEXT_METHOD):
+		return str(ui.hud.call(INFO_TEXT_METHOD))
+	var label: Label = line as Label
+	return label.text if label != null else ""
+
+
+## Phase 6A (D-086, AC-38.17): the info line on the main screen. Returns the LAYOUT line's fragment.
+func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> String:
+	var line: Control = _info_line(ui)
+	if line == null:
+		_fail(tag, "no info line on the main screen (Hud.%s, D-086)" % INFO_LINE_PROP)
+		return "info=missing"
+	if not line.is_visible_in_tree():
+		_fail(tag, "the info line is hidden on the main screen (D-086)")
+		return "info=hidden"
+	var r: Rect2 = line.get_global_rect()
+	var safe_rect := Rect2(0.0, safe.x, screen.size.x, screen.size.y - safe.x - safe.y)
+	if not safe_rect.grow(EPS).encloses(r):
+		_fail(tag, "the info line %s leaves the screen or reaches into a safe area %s" % [_rect(r), _rect(safe_rect)])
+	var plate: Control = ui.hud.top_plate
+	if plate.is_ancestor_of(line) and not plate.get_global_rect().grow(EPS).encloses(r):
+		_fail(tag, "the info line %s spills out of the top plate %s" % [_rect(r), _rect(plate.get_global_rect())])
+	var min_w: float = line.get_combined_minimum_size().x
+	if min_w > r.size.x + EPS:
+		_fail(tag, "the info line is %.1f pt wide, under its minimum %.1f: its parts overflow" % [r.size.x, min_w])
+	# No other HUD text or button may sit on it (the plate rows, the pill, the gear, the bar).
+	for c: Control in _visible_controls(ui.hud):
+		if c == line or line.is_ancestor_of(c) or c.is_ancestor_of(line):
+			continue
+		var label: Label = c as Label
+		if not (c is BaseButton or (label != null and label.text != "")):
+			continue
+		var cr: Rect2 = c.get_global_rect()
+		if cr.size.x > 0.0 and cr.size.y > 0.0 and cr.grow(-EPS).intersects(r.grow(-EPS)):
+			_fail(tag, "the info line %s overlaps %s %s" % [_rect(r), _name(c), _rect(cr)])
+	for label: Label in _info_labels(line):
+		if label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+			_fail(tag, "the info line's %s may wrap or trim (autowrap %d, overrun %d): ux §22 says never" % [
+				label.name, label.autowrap_mode, label.text_overrun_behavior])
+	var text: String = _info_text(ui, line)
+	# ux §22.1 (a02b835): rung index 4 shows the trend by its icon only (a 5-digit day while trending).
+	var icon_only: bool = ui.hud.has_method(INFO_RUNG_METHOD) and int(ui.hud.call(INFO_RUNG_METHOD)) >= ICON_ONLY_RUNG
+	var weight_shown: bool = _check_info_numbers(tag, text, icon_only)
+	var rung: String = _check_info_rung(tag, ui, line, text, weight_shown)
+	return "info=[%.1f..%.1f] %.1fx%.1fpt rung=%s \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, rung,
+		text.replace("\n", " / ")]
+
+
+## The line's numbers are exactly the snapshot's rounded place temperature and day_number (D-090), plus
+## its rounded weight unless the ladder dropped it (ux §22). The temperature carries its degree sign, and
+## the trend word shows exactly while temperature_trend isn't steady (D-091). Returns whether the weight
+## shows. On the icon-only rung the word is gone and the icon node carries the trend, so the word isn't
+## required there. Read through get(), so the driver parses on a tree without T1's p6a_readings.
+func _check_info_numbers(tag: String, text: String, icon_only: bool = false) -> bool:
+	var snap: StarterSnapshot = session.get_snapshot()
+	var temp: Variant = snap.get(&"temperature_c")
+	var mass: Variant = snap.get(&"mass_g")
+	var day: Variant = snap.get(&"day_number")
+	var trend: Variant = snap.get(&"temperature_trend")
+	if temp == null or mass == null or day == null:
+		_fail(tag, "the snapshot has no info line readings (T1 p6a_readings: temperature_c, mass_g, day_number)")
+		return false
+	if not text.contains("°"):
+		_fail(tag, "the info line '%s' shows no degree sign: the temperature needs its unit, not a color" % _short(text))
+	var got: Array[int] = []
+	for m: RegExMatch in RegEx.create_from_string("[0-9]+").search_all(text):
+		got.append(m.get_string().to_int())
+	var left: Array[int] = got.duplicate()
+	for want: int in [roundi(float(temp)), int(day)]:
+		if left.has(want):
+			left.erase(want)
+		else:
+			_fail(tag, "the info line '%s' lacks %d (numbers %s; temperature_c %.2f, day_number %d)" % [
+				_short(text), want, str(got), float(temp), int(day)])
+	var weight_shown: bool = left.has(roundi(float(mass)))
+	if weight_shown:
+		left.erase(roundi(float(mass)))
+	if not left.is_empty():
+		_fail(tag, "the info line '%s' shows numbers the snapshot doesn't explain: %s (mass_g %.2f; never temp_c)" % [
+			_short(text), str(left), float(mass)])
+	if trend == null:
+		_fail(tag, "the snapshot has no temperature_trend (D-091, T1)")
+	else:
+		for t: StringName in TREND_KEYS:
+			# Rung 4 uses the short word (INFO_TREND_*_SHORT, narrative aceb105); either form counts.
+			var words: Array[String] = []
+			for key: StringName in [TREND_KEYS[t], StringName(String(TREND_KEYS[t]) + "_SHORT")]:
+				var word: String = String(TranslationServer.translate(key))
+				if word != String(key):
+					words.append(word)
+			if words.is_empty():
+				continue
+			var shown: bool = false
+			for word: String in words:
+				shown = shown or text.contains(word)
+			var want_shown: bool = StringName(str(trend)) == t
+			if icon_only and want_shown:
+				continue
+			if shown != want_shown:
+				_fail(tag, "the info line '%s' %s the trend word %s while temperature_trend is %s (D-091)" % [
+					_short(text), "lacks" if want_shown else "shows", str(words), str(trend)])
+	return weight_shown
+
+
+## ux §22's fit ladder: full, then without the weight, then temperature (with trend) and day, then the same
+## with the short trend word, then (a 5-digit day while trending) the trend icon without a word. With T3's info_ladder() and info_rung(), the shown rung is the first whose text
+## fits the line's room, and every earlier rung doesn't fit. Without them, only the weight drop is logged.
+func _check_info_rung(tag: String, ui: UiRoot, line: Control, text: String, weight_shown: bool) -> String:
+	if not (ui.hud.has_method(INFO_LADDER_METHOD) and ui.hud.has_method(INFO_RUNG_METHOD)):
+		return "?(weight %s)" % ("shown" if weight_shown else "dropped")
+	var ladder: PackedStringArray = ui.hud.call(INFO_LADDER_METHOD)
+	var rung: int = int(ui.hud.call(INFO_RUNG_METHOD))
+	if rung < 0 or rung >= ladder.size():
+		_fail(tag, "info_rung() %d is outside info_ladder()'s %d rungs" % [rung, ladder.size()])
+		return str(rung)
+	if ladder[rung] != text:
+		_fail(tag, "info_text() '%s' isn't rung %d of info_ladder() '%s'" % [_short(text), rung, _short(ladder[rung])])
+	var labels: Array[Label] = _info_labels(line)
+	if labels.is_empty():
+		return str(rung)
+	var label: Label = labels[0]
+	var font: Font = label.get_theme_font(&"font")
+	var fsize: int = label.get_theme_font_size(&"font_size")
+	var block: Control = ui.hud.get(&"name_block") as Control
+	var room: float = block.size.x if block != null and line is not Label else _room(label)
+	# With the icon, T3's info_widths() is each rung's width including the icon's box; text alone undercounts.
+	var widths: PackedFloat32Array = PackedFloat32Array()
+	if ui.hud.has_method(INFO_WIDTHS_METHOD):
+		widths = ui.hud.call(INFO_WIDTHS_METHOD)
+		if widths.size() != ladder.size():
+			_fail(tag, "info_widths() has %d rungs, info_ladder() %d" % [widths.size(), ladder.size()])
+			widths = PackedFloat32Array()
+	var shown_w: float = _shown_width(line)
+	if shown_w > room + EPS:
+		_fail(tag, "the info line on screen is %.1f pt, over its %.1f pt (measured from the nodes)" % [shown_w, room])
+	if not widths.is_empty() and absf(widths[rung] - shown_w) > 1.0:
+		_fail(tag, "info_widths()[%d] is %.1f pt, but the nodes on screen measure %.1f pt" % [rung, widths[rung], shown_w])
+	for i: int in rung + 1:
+		var w: float = widths[i] if not widths.is_empty() else font.get_string_size(ladder[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		if i < rung and w <= room + EPS:
+			_fail(tag, "the info line dropped to rung %d, but rung %d '%s' fits (%.1f of %.1f pt)" % [rung, i,
+				_short(ladder[i]), w, room])
+		if i == rung and w > room + EPS:
+			_fail(tag, "the info line's rung %d '%s' doesn't fit (%.1f of %.1f pt)" % [rung, _short(ladder[i]), w, room])
+	return str(rung)
+
+
+## D-092: every hint the plate can show fits one line in the live hint label, so the plate never grows a
+## row and the jar region keeps its 55% floor. Returns the LAYOUT line's fragment.
+func _check_hints(tag: String, ui: UiRoot) -> String:
+	var hint: Label = ui.hud.hint_label
+	if hint == null:
+		return "hints=n/a"
+	var font: Font = hint.get_theme_font(&"font")
+	var fsize: int = hint.get_theme_font_size(&"font_size")
+	var room: float = _room(hint)
+	var texts: Dictionary[String, String] = {}
+	for k: String in _catalog_keys():
+		if k.begins_with("STATUS_") and k.ends_with("_HINT"):
+			texts[k] = String(TranslationServer.translate(StringName(k)))
+		elif k.begins_with("WINDOW_"):
+			texts["FORECAST_HINT+" + k] = session.format_text(&"FORECAST_HINT", {"window": k})
+	var widest: float = 0.0
+	var over: int = 0
+	for id: String in texts:
+		var w: float = font.get_string_size(texts[id], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		widest = maxf(widest, w)
+		if w > room + EPS:
+			over += 1
+			_fail(tag, "hint %s '%s' needs %.1f pt, the hint row has %.1f: it would wrap (D-092)" % [id,
+				_short(texts[id]), w, room])
+	return "hints=%d widest=%.1f/%.1fpt over=%d" % [texts.size(), widest, room, over]
+
+
+## The width a one-line label can use: its own when it fills its row, else its parent's (a label sized to
+## its text says nothing about the room a longer text would get).
+func _room(label: Label) -> float:
+	var holder: Control = label.get_parent_control()
+	if holder != null and (label.size_flags_horizontal & Control.SIZE_FILL) == 0:
+		return holder.size.x
+	return label.size.x
+
+
+## Every key in the catalog and the pending CSVs, once each.
+func _catalog_keys() -> PackedStringArray:
+	var out := PackedStringArray()
+	for path: String in CSVS:
+		if not FileAccess.file_exists(path):
+			continue
+		var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			continue
+		var header: bool = true
+		while not f.eof_reached():
+			var row: PackedStringArray = f.get_csv_line()
+			if header:
+				header = false
+				continue
+			var key: String = row[0].strip_edges() if row.size() > 0 else ""
+			if key != "" and not out.has(key):
+				out.append(key)
+	return out
 
 
 ## Top and bottom of the jar on screen in pt: the glass rims plus any visible cover.

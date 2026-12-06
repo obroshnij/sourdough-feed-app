@@ -4,6 +4,9 @@
 # never device results. Each windowed Godot run (tests/layout/layout_capture.tscn) checks the main screen and
 # the feed, environment, inspect, settings and journal sheets, prints a LAYOUT line per view and a CHECK FAIL
 # line per broken rule, and saves a PNG per view plus a contact sheet.
+# Phase 6A (D-086): the main view also checks the info line (on screen, no overlap, not squeezed, its numbers
+# equal the snapshot's), and every sheet checks the line never covers its panel. The default text sizes are
+# 100, 125 and 150% (the 6A exit, roadmap), so 12 boots instead of 8.
 #
 # Each device and text size gets its own fresh boot, so every row is the first open of each sheet from the
 # same fixture. In one boot, later rows depended on earlier ones (an inspect sheet opened before is shorter,
@@ -12,7 +15,7 @@
 # Usage, from the repo root (the Mac must be awake and unlocked; a window opens for each run, and a run on a
 # locked Mac stalls):
 #   tools/qa/layout_matrix.sh [--devices=iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max]
-#                             [--texts=1.0,1.5] [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
+#                             [--texts=1.0,1.25,1.5] [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
 #                             [--scale=auto|1|2]
 # Output: build/qa/layout/<stamp>-mac-estimate/ (gitignored): <device>_t<pct>.log, <device>_t<pct>_<view>.png,
 # contact_<device>_t<pct>.png when ffmpeg is installed, and summary.txt.
@@ -23,7 +26,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 DEVICES="iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max"
-TEXTS="1.0,1.5"
+TEXTS="1.0,1.25,1.5"
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
 VIEWS="main feed environment inspect settings journal"
@@ -34,7 +37,7 @@ for a in "$@"; do
 		--texts=*) TEXTS="${a#--texts=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--scale=*) SCALE="${a#--scale=}" ;;
-		-h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
