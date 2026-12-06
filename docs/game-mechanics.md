@@ -513,11 +513,11 @@ Holding is for close looking. Today's view stays as it is: the orbit, the pinch 
 | Rule | Value |
 |---|---|
 | What it is | The jar's lid screws off and on. "Closed" means screwed on loosely, so fermentation gas can escape. There is no tightening step and no airtight state. The sim's `cover` stays `loose_lid` (scientist #12). Copy may say gas escapes. It never says the starter needs air or breathes through the gap. |
-| Where | On the counter, with the jar in its place. A one-finger drag that starts on the lid twists it and never orbits; a drag anywhere else orbits as today. A single tap on the lid is the one-tap assist: it opens the lid, or puts it back on and screws it (ux). Not in the hand (§13). Why: a drag turns the held jar, so a twist would fight it, and the hand feed (§15) needs it on the counter. |
+| Where | With the jar resting in its place, never in the hand. A hand feed carries the jar to the counter scale first (D-095). A one-finger drag that starts on the lid twists it and never orbits; a drag anywhere else orbits as today. A single tap on the lid is the one-tap assist: it opens the lid, or puts it back on and screws it (ux). Not in the hand (§13). Why: a drag turns the held jar, so a twist would fight it, and the hand feed (§15) needs it on the counter. |
 | What opening allows | Smell, the views into the jar (`surface`, and `consistency` on a full jar), a feed by hand (§15), and a look down into the mouth. |
 | Smell and views into the jar, lid on | They open the lid and close it again themselves, as today (D-079), still in 1 tap. The motion becomes a quick unscrew. |
 | The same, lid off | They use the open jar and leave the lid off. |
-| Leaving it off | No sim effect (scientist #13). Not saved: the lid is on at every launch and every return from the background, as if the player put it back. The one exception: a hand feed resumed within 10 min keeps the lid off (§15.5). No reminder, no event, no penalty. |
+| Leaving it off | No sim effect (scientist #13). Not saved: the lid is on at every launch and every return from the background, as if the player put it back. The one exception: during an open hand feed, the lid stays as the player left it, and snaps on only if the feed is dropped (§15.5; tech-architect, architecture §16.5). No reminder, no event, no penalty. |
 | Moving the jar | Place screws the lid on before the jar moves. |
 | `moldy` | It can't be opened (D-079). If `moldy` is entered while the lid is off, the lid goes back on before the `mold_found` sheet. Nothing goes into a moldy jar. |
 | Empty jar | Lid on. It can't be opened, because there's nothing to do inside. |
@@ -533,7 +533,7 @@ The feed sheet (§2.2) stays as the plan: amount, flour, water, hooch. It has tw
 - **"By hand"** runs the steps below, with the plan's grams as targets.
 - **"Do it for me"** is today's Mix: the short tactile sequence, skippable after the first feed.
 
-"By hand" is the primary button, where Mix is today, with "Do it for me" right above it (ux). "Do it for me" keeps feed-like-last-time at 2 taps (BT-13).
+"By hand" is the primary button, where Mix is today, with "Do it for me" right above it (ux). A hand feed away from the counter carries the jar to the counter scale and back, with a crossfade; the sim's place doesn't change during the feed (D-095). "Do it for me" keeps feed-like-last-time at 2 taps (BT-13).
 
 ### 15.2 Steps
 
@@ -599,7 +599,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | Discard | Open until flour goes in. Starter can't be put back. |
 | Flour and water | Add-only. The player can switch between them to add more until stirring starts. Then the grams are locked. |
 | ✕ | Cancels the whole feed at any step, with no confirm, because nothing is lost but the motions. Nothing is applied and the jar is as it was. A toast says nothing changed (narrative). |
-| Background, back within 10 min | The feed resumes at the same step with the same grams, and the lid stays off (the one exception to §14's lid rule). The draft stays in memory and is never saved. The starter catches up the minutes away as it does every 60 s, and events still wait. A phone call never costs the player a feed (qa-engineer). 10 min is well under the return flow's 60 min (§8), so the time-lapse never plays over a half-done feed. |
+| Background, back within 10 min | The feed resumes at the same step with the same grams, and the lid stays as the player left it (the one exception to §14's lid rule). The draft stays in memory and is never saved. The 10 min is Session's catch-up span on the 60 s grid, so it can read up to 59 s long. A clock that went backwards resumes the feed; a reanchored clock drops it (tech-architect, architecture §16.5). The starter catches up the minutes away as it does every 60 s, and events still wait. A phone call never costs the player a feed (qa-engineer). 10 min is well under the return flow's 60 min (§8), so the time-lapse never plays over a half-done feed. |
 | Background for 10 min or more | The draft is thrown away, nothing is applied, and the jar is as it was (D-088). The toast shows on return, so the missing discard doesn't look like a bug. |
 | Kill, or the OS ends the app | The same, but with no toast: nothing about the draft is saved, so there's nothing to tell (tech-architect's design). |
 | `moldy` mid-feed | The one event that doesn't wait. The feed ends at once: nothing is applied, the lid goes back on (§14) and `mold_found` shows. No "nothing changed" toast. A moldy starter is never shown being fed (CLAUDE.md rule 5). It can also happen during catch-up on a resume. |
@@ -627,7 +627,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | Rule | Value |
 |---|---|
 | B7 | The hand feed, `light` preselected, one do-coach per step (narrative), assists always visible, so tapping straight through is fine. The first feed plays in full. The tour's starter is at its peak with no hooch, so B7 has no hooch step and no hooch coach; if hooch ever shows, the step's own prompt covers it. |
-| Length | B7 grows by about a minute, so the tour passes its 7-minute target. I propose 8 minutes (open decision). |
+| Length | B7 grows by about a minute, so the tour's target goes from 7 to 8 minutes (D-093). "Skip tour" stays at every beat. |
 | Skip path | The sheet with both buttons and no coaches. |
 
 ### 15.9 Safety
