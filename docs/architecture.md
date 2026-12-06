@@ -1,6 +1,6 @@
 # Architecture
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-05 on `phase-5-validation`: the feed sequence's beats, `feed_skipped` and the settle haptic in §3.3 (D-083). Checked for D-082: this doc describes no room tone, `Room` bus, night audio crossfade or duck. Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
 Related: [`data-models.md`](data-models.md) (every type named here), [`technical-decisions.md`](technical-decisions.md) (why, with evidence).
 
 Claims about Godot 4.7.2 are marked **[ran]** (verified with a headless run in a scratch project, details in `technical-decisions.md`), **[src]** (read in the 4.7.2-stable source), or **[unverified]**.
@@ -51,6 +51,7 @@ src/
                          starter_presets.gd  demo.gd  sim_fixtures.gd  local_day.gd
                readouts: smell_model.gd  smell_readout.gd  inspection.gd  inspection_readout.gd
                          forecast.gd  peak_forecast.gd  forecast_window.gd  feed_planner.gd  feed_preview.gd
+                         feed_amount.gd  feed_amounts.gd   (6A, D-087)
                          catch_up.gd  catch_up_result.gd  time_lapse_keyframe.gd
                records:  player_history.gd  daily_bucket.gd  journal_entry.gd  memorial.gd  dict_reader.gd
   sim/events/  sim_event.gd  event_context.gd  event_rule.gd  event_rules.gd
@@ -65,9 +66,9 @@ src/
   view/        T2: world.tscn, jar, camera, shaders, VFX, time-lapse player, dev/ (scrubber, look probe)
   ui/          T3: ui_root.tscn, theme/, hud/, sheets/, components/
   i18n/        en.csv (generated)  pending_core.csv  pending_view.csv  pending_ui.csv   (*.translation git-ignored)
-data/          not created (D-042). Sim numbers live in SimConstants, mirroring tools/sim-reference/sim.py,
-               and SimCatalog.builtin() builds the profiles in code (data-models.md §3). T1 keeps the path
-               for later .tres profiles
+data/          feed_amounts.json only (6A, D-087; read by core, listed in the export include_filter). Sim
+               numbers live in SimConstants, mirroring tools/sim-reference/sim.py, and SimCatalog.builtin()
+               builds the profiles in code (data-models.md §3, D-042)
 assets/3d/     jar_v0.glb (art-director)
 tests/         run_tests.gd  run.sh  lib/  fixtures/  scenarios/  unit/sim/  unit/core/  unit/view/  unit/ui/
 spikes/        Phase 1 only, has .gdignore
@@ -139,6 +140,9 @@ root
 | `starter_tapped(where: StringName)` | view to ui | `starter`, `glass`. A tap on the jar |
 | `interaction_started()` / `interaction_ended()` | both | Drives the frame cap (§11) |
 
+**The info line (D-086, Phase 6A).** The HUD's temperature, age and weight come from `StarterSnapshot` (`data-models.md` §8) and update through `state_changed`, with no new signal: `apply()` emits it for every accepted action (a move, a proofing-box temperature, a feed, a discard to the empty jar, "Start again"), `tick()` emits it on every 60 s grid step in the foreground (so a new day shows within 60 s of the boundary), and resume and "Erase all data" emit it too. `t1-core` tests a move, a feed, a discard to the empty jar and a day boundary crossed by `tick()`.
+- **The weight during the feed sequence (ux's call).** `mass_g` changes the moment Mix applies the feed, while the jar is still playing the discard and pour beats. If the line should change with the jar, T3 holds the old weight until it sends `feed_moment(&"settle")`. That's UI timing only: the number shown is still the snapshot's.
+
 **The away time-lapse handshake.** Nobody hands a result across the ui and view line. Both read the same `CatchUpResult` from `session_ready` or `resumed`:
 - T2 starts playback by itself when `result.play_time_lapse` is true, emits `time_lapse_started`, plays `keyframes` over `time_lapse_duration_s()`, and turns 3D input off until `time_lapse_finished`.
 - T3 skips the summary when `Session.is_first_run()`. Otherwise, when `play_time_lapse` is true, it hides the HUD, shows the skip pill and waits for `time_lapse_finished`, then shows the summary card and the prompt. When false, it shows the card at once.
@@ -178,7 +182,7 @@ UI builds FeedAction ──► Session.apply(action) ──► ActionResult
 - A rejected action stops at step 2: no mutation, journal entry or save. The step 1 sync may still have advanced the state to `grid(now)`, which is time passing, not the action's effect.
 - Actions: `FeedAction`, `SetEnvironmentAction`, `SmellAction`, `InspectAction`, `RenameAction`, `AckEventAction`, `DiscardStarterAction` (after `moldy`: memorial, then a new starter, one save, D-047), `AdoptStarterAction` (names the gifted starter of a new game). Fields are in `data-models.md` §4.
 - While moldy, feed, smell and place are refused (D-043). Inspect, journal and the discard flow stay open.
-- Read-only helpers the sheets call, which never mutate: `plan_feed()`, `preview_feed()` and `last_feed_action()` (`FeedPreview`, `data-models.md` §4.1), `get_forecast_window_key()`, `preview_memorial()`, `restart_preset()`, `name_suggestion_key()`, `format_text()`, `get_return_summary()`, `get_pending_events()`.
+- Read-only helpers the sheets call, which never mutate: `get_feed_amounts()`, `preview_amount()`, `preview_feed(feed)`, `amount_for()` and `last_feed_action()` (`FeedPreview`, `data-models.md` §4.1; `plan_feed()` and the schedule answers are removed by D-087), `get_forecast_window_key()`, `preview_memorial()`, `restart_preset()`, `name_suggestion_key()`, `format_text()`, `get_return_summary()`, `get_pending_events()`.
 - Actions apply at `grid(now)`, the last 60 s grid point at or before now. The journal records the real `at_unix`.
 
 ## 5. Time, stepping and catch-up
@@ -409,7 +413,7 @@ Command for humans and CI: **`tests/run.sh`** (owned by `qa-engineer`). It:
 
 `tests/run.sh --strict` also fails on any skip, and phase exit gates use it (D-041). Suites that wait for T1 pieces check `Milestones.has(id)` (`src/core/milestones.gd`; Phase 3 added `p3_contracts` and `p3_rules`).
 
-Seams for `qa-engineer`: `Clock` and `FakeClock`; `sim_rng` injected (the only RNG); `SaveStore.new(base_dir)` plus `fault_point` (`before_tmp_write`, `mid_tmp_write`, `before_rename`, `after_rename`); `SaveStore.load_from_path()`; `--fixture=`; `Session.dump_state(path)`; pure entry points (`Sim.step`, `Sim.apply_feed`, `StateDeriver.derive`, `VisualMapper.from_state`, `EventRules.evaluate`, `EventRules.process`, `EventScheduler.admit`, `SmellModel.read`, `Inspection.read`, `CatchUp.run` and `run_with_rules`, `Forecast.peak_window`, `FeedPlanner.plan`, `ReturnSummary.build`, `NightFade.factor`); `Session.on_background()` and `on_resume()`; `boot_async()` plus `wait_for_catch_up()` for the worker path; `Session.shutdown()` (debug) to boot again in one process; `DevOverlay.session` to drive a test session; a `time_override` uniform plus `--capture=<png>`. `--perf-log=<csv>` is parsed but PerfLog isn't built.
+Seams for `qa-engineer`: `Clock` and `FakeClock`; `sim_rng` injected (the only RNG); `SaveStore.new(base_dir)` plus `fault_point` (`before_tmp_write`, `mid_tmp_write`, `before_rename`, `after_rename`); `SaveStore.load_from_path()`; `--fixture=`; `Session.dump_state(path)`; pure entry points (`Sim.step`, `Sim.apply_feed`, `StateDeriver.derive`, `VisualMapper.from_state`, `EventRules.evaluate`, `EventRules.process`, `EventScheduler.admit`, `SmellModel.read`, `Inspection.read`, `CatchUp.run` and `run_with_rules`, `Forecast.peak_window`, `FeedPlanner.preview`, `FeedAmounts.from_dict` and `action`, `ReturnSummary.build`, `NightFade.factor`); `Session.on_background()` and `on_resume()`; `boot_async()` plus `wait_for_catch_up()` for the worker path; `Session.shutdown()` (debug) to boot again in one process; `DevOverlay.session` to drive a test session; a `time_override` uniform plus `--capture=<png>`. `--perf-log=<csv>` is parsed but PerfLog isn't built.
 
 ## 13. Project settings (set in the Phase 2 contracts commit)
 
