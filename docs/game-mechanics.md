@@ -517,7 +517,7 @@ Holding is for close looking. Today's view stays as it is: the orbit, the pinch 
 | What opening allows | Smell, the views into the jar (`surface`, and `consistency` on a full jar), a feed by hand (§15), and a look down into the mouth. |
 | Smell and views into the jar, lid on | They open the lid and close it again themselves, as today (D-079), still in 1 tap. The motion becomes a quick unscrew. |
 | The same, lid off | They use the open jar and leave the lid off. |
-| Leaving it off | No sim effect (scientist #13). Not saved: the lid is on at every launch and every return from the background, as if the player put it back. No reminder, no event, no penalty. |
+| Leaving it off | No sim effect (scientist #13). Not saved: the lid is on at every launch and every return from the background, as if the player put it back. The one exception: a hand feed resumed within 10 min keeps the lid off (§15.5). No reminder, no event, no penalty. |
 | Moving the jar | Place screws the lid on before the jar moves. |
 | `moldy` | It can't be opened (D-079). If `moldy` is entered while the lid is off, the lid goes back on before the `mold_found` sheet. Nothing goes into a moldy jar. |
 | Empty jar | Lid on. It can't be opened, because there's nothing to do inside. |
@@ -542,7 +542,7 @@ Flour then water (either order is real practice, scientist #14). The jar sits on
 | # | Step | When | The player | Target on the scale | "Do it for me" | Optional? |
 |---|---|---|---|---|---|---|
 | 1 | Open | The lid is on | Unscrews the lid (§14) | | Unscrews it | Skipped if the lid is off |
-| 2 | Hooch | `hooch` ≥ 0.10 | Pours it off into the discard bowl, or picks "Stir it in". Pouring off lowers the scale by about 0.3 × `hooch` × `mass_g` (scientist, spec §6; no sim change) | The plan's hooch choice | Does the plan's choice | Going past it means stir in (both are real practice, §2.5) |
+| 2 | Hooch | `hooch` ≥ 0.10 | Pours it off into the discard bowl, or picks "Stir it in". Pouring off lowers the scale by about 0.3 × `hooch` × `mass_g` (scientist, spec §6; no sim change) | The plan's hooch choice | Does the plan's choice | Next before any pouring means stir it in, and the prompt says so (both are real practice, §2.5). Pouring is a hold, about 1.5 s for all of it (ux). Once any hooch has been poured, Next finishes the pour-off: poured hooch can't go back, and the sim's choice is all or nothing, so what the player saw matches what the sim gets |
 | 3 | Discard | Always | Spoons starter into the discard bowl. The scale has the jar tared, so it reads the starter in the jar | The plan's keep, or all of it if the jar holds less | Leaves exactly the target | Next keeps whatever is there, once it's 100 g or less (§15.4) |
 | 4 | Flour | Always | Scoops the plan's flour into the jar. The scale tares and shows grams added. One flour per feed (mixes stay P2) | The plan's flour | Adds exactly the target | Needs at least the minimum (§15.4) |
 | 5 | Water | Always | Pours water into the jar. Tared again | The plan's water | Adds exactly the target | Needs at least the minimum |
@@ -599,7 +599,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | Discard | Open until flour goes in. Starter can't be put back. |
 | Flour and water | Add-only. The player can switch between them to add more until stirring starts. Then the grams are locked. |
 | ✕ | Cancels the whole feed at any step, with no confirm, because nothing is lost but the motions. Nothing is applied and the jar is as it was. A toast says nothing changed (narrative). |
-| Background, back within 10 min | The feed resumes at the same step with the same grams. The draft stays in memory and is never saved. The starter catches up the minutes away as it does every 60 s, and events still wait. A phone call never costs the player a feed (qa-engineer). 10 min is well under the return flow's 60 min (§8), so the time-lapse never plays over a half-done feed. |
+| Background, back within 10 min | The feed resumes at the same step with the same grams, and the lid stays off (the one exception to §14's lid rule). The draft stays in memory and is never saved. The starter catches up the minutes away as it does every 60 s, and events still wait. A phone call never costs the player a feed (qa-engineer). 10 min is well under the return flow's 60 min (§8), so the time-lapse never plays over a half-done feed. |
 | Background for 10 min or more | The draft is thrown away, nothing is applied, and the jar is as it was (D-088). The toast shows on return, so the missing discard doesn't look like a bug. |
 | Kill, or the OS ends the app | The same, but with no toast: nothing about the draft is saved, so there's nothing to tell (tech-architect's design). |
 | `moldy` mid-feed | The one event that doesn't wait. The feed ends at once: nothing is applied, the lid goes back on (§14) and `mold_found` shows. No "nothing changed" toast. A moldy starter is never shown being fed (CLAUDE.md rule 5). It can also happen during catch-up on a resume. |
@@ -609,7 +609,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 | Path | Rule |
 |---|---|
 | Quick | Feed, then "Do it for me": 2 taps with last time's plan (BT-13). |
-| A "Last time" option | When the last feed's grams match no tile at any hydration preset (within 1 g each for keep, flour and water), the sheet shows a fourth option holding those grams, preselected, with "Same as last time". So a by-hand recipe repeats exactly in 2 taps. It never shows when the last feed matches a tile. It keeps its own grams even if they'd exceed today's jar mass: the keep is capped as in §2.2. Four options is a layout ux sets; I suggest "Last time" as its own full-width row above the three tiles, so the amount tiles keep their equal widths. |
+| A "Last time" option | When the last feed's grams match no tile at any hydration preset (within 1 g each for keep, flour and water), the sheet shows a fourth option holding those grams, preselected, with "Same as last time". So a by-hand recipe repeats exactly in 2 taps. It never shows when the last feed matches a tile. It keeps its own grams even if they'd exceed today's jar mass: the keep is capped as in §2.2. Layout (ux §24): its own full-width row above the three tiles, so the amount tiles keep their rules. It shows its title over the exact grams, such as "20 · 90 · 90 g", not a ratio. |
 | By hand | The same targets, step by step. |
 
 ### 15.7 Applying the feed
