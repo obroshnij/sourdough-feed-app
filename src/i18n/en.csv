@@ -160,30 +160,20 @@ FEED_AMOUNT_QUESTION,How much to feed?
 FEED_DISCARD_LINE,Take out {grams} g first.
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
-FEED_EXACT_BTN,Pick a ratio
 FEED_FIT_FRIDGE,It’ll barely rise in the cold. It gets going once it’s out.
-FEED_FIT_TOO_COOL,Even 1:1:1 will peak late here. A warmer spot fits better.
-FEED_FIT_TOO_WARM,Even 1:5:5 will peak early here. A cooler spot fits better.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
 FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
 FEED_HOOCH_STIR,Stir in
 FEED_MIX_BTN,Mix
 FEED_MIX_HOLD,Hold to mix.
-FEED_OPTION_LATER_TITLE,Later today
-FEED_OPTION_SOON_TITLE,In a few hours
-FEED_OPTION_SUB,{ratio} · keep {grams} g
-FEED_OPTION_TOMORROW_TITLE,Tomorrow morning
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
-FEED_ROUTINE_HINT,Feeding once a day? “Tomorrow morning” fits that rhythm.
 FEED_SAME_AS_LAST,Same as last time
-FEED_SCHEDULE_QUESTION,When will you check next?
 FEED_SHEET_TITLE,Feed
 FEED_SKIP_ANIM_BTN,Skip
 FEED_STEP_FLOUR,Flour
 FEED_STEP_HOOCH,Hooch
 FEED_STEP_HYDRATION,Water
-FEED_STEP_TIMING,Timing
 FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
 FLOUR_RYE_NOTE,The sourest. A lower rise and a cracked top.
@@ -489,7 +479,6 @@ ONBOARD_FEED_AMOUNT,"Keep less, feed more, and the peak comes later."
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
 ONBOARD_FEED_DISCARD,"First, the discard: take some out so it won’t overflow."
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.
-ONBOARD_FEED_SCHEDULE,More fresh flour for the same starter means a later peak.
 ONBOARD_HANDOFF_BODY,"From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you."
 ONBOARD_HANDOFF_BTN,Got it
 ONBOARD_HANDOFF_FRIDGE,Busy few days? The fridge slows it right down.

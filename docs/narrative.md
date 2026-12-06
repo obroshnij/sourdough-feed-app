@@ -310,7 +310,6 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_FEED_COACH` | It's at its peak, so it's ready for a feed. Tap Feed. | 60 |
 | `ONBOARD_FEED_DISCARD` | First, the discard: take some out so it won't overflow. | 60 |
 | `ONBOARD_FEED_AMOUNT` | Keep less, feed more, and the peak comes later. | 60 |
-| `ONBOARD_FEED_SCHEDULE` | More fresh flour for the same starter means a later peak. | 60 |
 | `ONBOARD_FEED_DONE` | Fed. The rubber band marks its new starting line. | 60 |
 | `ONBOARD_HANDOFF_TITLE` | Now, the real clock | 26 |
 | `ONBOARD_HANDOFF_BODY` | From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you. | 120 |
@@ -324,7 +323,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 
 `{window}` comes from the sim's forecast peak time, mapped to the `WINDOW_*` phrases in [`game-copy.md`](game-copy.md) §9.
 
-Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retiring with the "When will you check next?" question. It stays only until `t3-ui`'s B7 stops reading it, then goes in the same merge (game-copy §7). The tour sheet shows the amount tiles with the designer's default preselected, and `ONBOARD_FEED_AMOUNT` rings them. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
+Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retired with the "When will you check next?" question (game-copy §7). The tour sheet shows the amount tiles with the designer's default preselected, and `ONBOARD_FEED_AMOUNT` rings them. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
 
 ## 9. The memorial moment
 
