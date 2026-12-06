@@ -20,6 +20,12 @@ extends Node
 ##   a sheet:   band above a non-full sheet >= 160 pt (Sheet.JAR_BAND) and the jar inside it.
 ##   both:      every fully shown button >= 44 x 44, on screen, clear of the safe areas, hit areas apart;
 ##              every label's text fits (one-line width, or all wrapped lines shown).
+##   info line (Phase 6A, D-086, test-plan AC-38.10): on the main screen T3's `Hud.info_line` is shown,
+##              on screen and clear of the safe areas, inside the top plate when it sits in it, overlaps no
+##              other HUD text or button, is not squeezed below its minimum width, and its numbers are
+##              exactly the snapshot's rounded temperature, age (age_days or day_number) and weight. Over a
+##              sheet it never covers the sheet's panel. Read through get() and call(), so the driver still
+##              parses on a tree without the line, and a missing line fails the matrix, not the gate.
 
 const MAIN_SCENE: String = "res://src/main/main.tscn"
 const SAVE_DIR: String = "user://qa_layout_saves"
@@ -44,6 +50,10 @@ const UX_REGION: Dictionary[String, Vector2] = {
 	"iphone_se_3": Vector2(415, 406), "iphone_17e": Vector2(531, 522), "iphone_17_pro_max": Vector2(628, 619),
 }
 const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal"]
+## T3's hook names for the info line (agreed 2026-12-06): the node "InfoLine" as `Hud.info_line`, and
+## `Hud.info_text()`, the line's shown text as one string.
+const INFO_LINE_PROP: StringName = &"info_line"
+const INFO_TEXT_METHOD: StringName = &"info_text"
 
 var args: Dictionary[String, String] = {}
 var failures: int = 0
@@ -52,6 +62,7 @@ var _view_failures: int = 0
 ## WorldView turns window pixels into pt with the screen scale, so its framing is only right when the window
 ## runs at the screen's scale. At 1x on a 2x screen the jar checks are skipped and the LAYOUT line says so.
 var framing_valid: bool = true
+var session: GameSession = null
 
 
 func _ready() -> void:
@@ -65,7 +76,7 @@ func _ready() -> void:
 	var pt: Vector2i = row[0]
 	var safe := Vector2(float(row[1]), float(row[2]))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	var session: GameSession = get_node(^"/root/Session") as GameSession
+	session = get_node(^"/root/Session") as GameSession
 	var clock := DebugClock.new(1.0)
 	var cur_min: int = LocalDay.minute_of_day(clock.now_unix(), clock.local_utc_offset_s())
 	clock.advance(float(posmod(13 * 60 - cur_min, 24 * 60) * 60))  # 13:00 local: the day palette
@@ -196,6 +207,7 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 		detail = "plate=[%.1f..%.1f] bar=[%.1f..%.1f] region=[%.1f..%.1f] %.1fpt %.1f%% ux_table=%s jar=[%.1f..%.1f] center_off=%.1f" % [
 			plate.position.y, plate.end.y, bar.position.y, bar.end.y, region.position.y, region.end.y,
 			region.size.y, share * 100.0, ux, jar.x, jar.y, (jar.x + jar.y) * 0.5 - region.get_center().y]
+		detail += " " + _check_info_line(tag, ui, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -221,6 +233,12 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 			_check_jar_inside(tag, region, jar)
 			detail = "sheet=%s top=%.1f band=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f]" % [kind, top, region.position.y,
 				region.end.y, region.size.y, jar.x, jar.y]
+		# The info line tucks with the HUD or stays clear of the panel; it never covers the sheet.
+		var line: Control = _info_line(ui)
+		if line != null and line.is_visible_in_tree() and s.panel != null \
+				and line.get_global_rect().grow(-EPS).intersects(s.panel.get_global_rect()):
+			_fail(tag, "the info line %s covers the %s panel %s" % [_rect(line.get_global_rect()), view,
+				_rect(s.panel.get_global_rect())])
 	var counts: Vector3i = _check_controls(tag, scope, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
 	_line(tag, "%s buttons=%d labels=%d smallest_button=%s%s" % [detail, counts.x, counts.y,
 		"none" if counts.z < 0 else "%dpt" % counts.z, "" if framing_valid else " jar_checks=skipped(1x window)"])
@@ -399,6 +417,87 @@ func _check_jar_inside(tag: String, region: Rect2, jar: Vector2) -> void:
 		return
 	if jar.x < region.position.y - EPS or jar.y > region.end.y + EPS:
 		_fail(tag, "jar [%.1f..%.1f] leaves the region [%.1f..%.1f]" % [jar.x, jar.y, region.position.y, region.end.y])
+
+
+## T3's info line, or null on a tree without it.
+func _info_line(ui: UiRoot) -> Control:
+	return ui.hud.get(INFO_LINE_PROP) as Control
+
+
+## The line's shown text: `Hud.info_text()` when T3 provides it, else the line's own Label text.
+func _info_text(ui: UiRoot, line: Control) -> String:
+	if ui.hud.has_method(INFO_TEXT_METHOD):
+		return str(ui.hud.call(INFO_TEXT_METHOD))
+	var label: Label = line as Label
+	return label.text if label != null else ""
+
+
+## Phase 6A (D-086, AC-38.10): the info line on the main screen. Returns the LAYOUT line's fragment.
+func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> String:
+	var line: Control = _info_line(ui)
+	if line == null:
+		_fail(tag, "no info line on the main screen (Hud.%s, D-086)" % INFO_LINE_PROP)
+		return "info=missing"
+	if not line.is_visible_in_tree():
+		_fail(tag, "the info line is hidden on the main screen (D-086)")
+		return "info=hidden"
+	var r: Rect2 = line.get_global_rect()
+	var safe_rect := Rect2(0.0, safe.x, screen.size.x, screen.size.y - safe.x - safe.y)
+	if not safe_rect.grow(EPS).encloses(r):
+		_fail(tag, "the info line %s leaves the screen or reaches into a safe area %s" % [_rect(r), _rect(safe_rect)])
+	var plate: Control = ui.hud.top_plate
+	if plate.is_ancestor_of(line) and not plate.get_global_rect().grow(EPS).encloses(r):
+		_fail(tag, "the info line %s spills out of the top plate %s" % [_rect(r), _rect(plate.get_global_rect())])
+	var min_w: float = line.get_combined_minimum_size().x
+	if min_w > r.size.x + EPS:
+		_fail(tag, "the info line is %.1f pt wide, under its minimum %.1f: its parts overflow" % [r.size.x, min_w])
+	# No other HUD text or button may sit on it (the plate rows, the pill, the gear, the bar).
+	for c: Control in _visible_controls(ui.hud):
+		if c == line or line.is_ancestor_of(c) or c.is_ancestor_of(line):
+			continue
+		var label: Label = c as Label
+		if not (c is BaseButton or (label != null and label.text != "")):
+			continue
+		var cr: Rect2 = c.get_global_rect()
+		if cr.size.x > 0.0 and cr.size.y > 0.0 and cr.grow(-EPS).intersects(r.grow(-EPS)):
+			_fail(tag, "the info line %s overlaps %s %s" % [_rect(r), _name(c), _rect(cr)])
+	var text: String = _info_text(ui, line)
+	_check_info_numbers(tag, text)
+	return "info=[%.1f..%.1f] %.1fx%.1fpt \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, text.replace("\n", " / ")]
+
+
+## The line's numbers are exactly the snapshot's rounded temperature and weight plus one age reading
+## (age_days or day_number, whichever ux and narrative pick), and the temperature carries its degree sign.
+## Read through get(), so the driver parses on a tree without T1's p6a_readings.
+func _check_info_numbers(tag: String, text: String) -> void:
+	var snap: StarterSnapshot = session.get_snapshot()
+	var temp: Variant = snap.get(&"temperature_c")
+	var mass: Variant = snap.get(&"mass_g")
+	var age: Variant = snap.get(&"age_days")
+	var day: Variant = snap.get(&"day_number")
+	if temp == null or mass == null or (age == null and day == null):
+		_fail(tag, "the snapshot has no info line readings (T1 p6a_readings: temperature_c, mass_g, age_days)")
+		return
+	if not text.contains("°"):
+		_fail(tag, "the info line '%s' shows no degree sign: the temperature needs its unit, not a color" % _short(text))
+	var got: Array[int] = []
+	for m: RegExMatch in RegEx.create_from_string("[0-9]+").search_all(text):
+		got.append(m.get_string().to_int())
+	var left: Array[int] = got.duplicate()
+	for want: int in [roundi(float(temp)), roundi(float(mass))]:
+		if left.has(want):
+			left.erase(want)
+		else:
+			_fail(tag, "the info line '%s' lacks %d (numbers %s; temperature_c %.2f, mass_g %.2f)" % [_short(text),
+				want, str(got), float(temp), float(mass)])
+	var ages: Array[int] = []
+	if age != null:
+		ages.append(int(age))
+	if day != null:
+		ages.append(int(day))
+	if left.size() != 1 or not ages.has(left[0]):
+		_fail(tag, "the info line '%s' should add exactly one age reading %s, has %s left over" % [_short(text),
+			str(ages), str(left)])
 
 
 ## Top and bottom of the jar on screen in pt: the glass rims plus any visible cover.

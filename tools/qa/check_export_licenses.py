@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that every license text ships, byte for byte, in the exported iOS data pack (QA, AC-29.3).
+"""Checks that every license text and runtime data file ships, byte for byte, in the exported iOS data pack
+(QA, AC-29.3; Phase 6A data files, AC-39.12).
 
 Usage (from the repo root): python3 -I tools/qa/check_export_licenses.py [--preset="iOS (no shader baker)"]...
 
@@ -9,7 +10,9 @@ files, so a .txt license is silently left out. This exports each preset with `--
 folder (about 2 s, Mac) and searches the .pck for each license file's exact bytes. Godot stores pack files
 uncompressed unless pack encryption is on, which these presets don't use.
 
-Checked files: assets/fonts/*/OFL.txt, and every LICENSE*, COPYING* or NOTICE* file under third_party/.
+Checked files: assets/fonts/*/OFL.txt, every LICENSE*, COPYING* or NOTICE* file under third_party/, and every
+data/**/*.json (Phase 6A: data/feed_amounts.json, read with FileAccess at boot, D-087). A missing data file
+doesn't crash: Session logs one push_error and falls back to FeedAmounts.builtin(), so only this check sees it.
 Default presets: "iOS" and "iOS (no shader baker)". GODOT overrides the engine path.
 Exit 0 when every file is in every pack, 1 when one is missing, 2 when an export fails.
 """
@@ -30,16 +33,23 @@ def license_files():
     return [f for f in found if os.path.isfile(f)]
 
 
+def data_files():
+    found = sorted(glob.glob(os.path.join(ROOT, "data", "**", "*.json"), recursive=True))
+    return [f for f in found if os.path.isfile(f)]
+
+
 def main(argv):
     presets = [a.split("=", 1)[1] for a in argv if a.startswith("--preset=")]
     if any(not a.startswith("--preset=") for a in argv):
         print(__doc__.strip().splitlines()[2])
         return 2
     presets = presets or ["iOS", "iOS (no shader baker)"]
-    files = license_files()
-    if not files:
+    licenses = license_files()
+    if not licenses:
         print("FAIL no license files found (expected assets/fonts/*/OFL.txt)")
         return 1
+    data = data_files()
+    files = licenses + data
     missing = 0
     with tempfile.TemporaryDirectory(prefix="qa_licenses_") as tmp:
         for i, preset in enumerate(presets):
@@ -60,8 +70,8 @@ def main(argv):
                 else:
                     print("FAIL %s: %s (%d bytes) is not in the pack" % (preset, rel, len(text)))
                     missing += 1
-    print("RESULT: %s (%d license files, %d presets, %d missing)" % ("PASS" if missing == 0 else "FAIL",
-                                                                      len(files), len(presets), missing))
+    print("RESULT: %s (%d license files, %d data files, %d presets, %d missing)" % (
+        "PASS" if missing == 0 else "FAIL", len(licenses), len(data), len(presets), missing))
     return 0 if missing == 0 else 1
 
 

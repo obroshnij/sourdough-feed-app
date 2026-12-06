@@ -64,3 +64,33 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 	var views: Array = consts.get("VIEWS", [])
 	for v: String in ["main", "feed", "environment", "inspect", "settings", "journal"]:
 		check(views.has(v), "driver checks the %s view" % v)
+
+
+## Phase 6A (D-086, AC-38.10): the driver checks T3's info line by the agreed hook names, and the matrix runs
+## the 6A exit's three text sizes by default (roadmap: 100, 125 and 150%).
+func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
+	var script: GDScript = load(DRIVER) as GDScript
+	if not check(script != null and script.can_instantiate(), "layout_capture.gd parses"):
+		return
+	var consts: Dictionary = script.get_script_constant_map()
+	check_eq(consts.get("INFO_LINE_PROP", &""), &"info_line", "the driver reads Hud.info_line")
+	check_eq(consts.get("INFO_TEXT_METHOD", &""), &"info_text", "and Hud.info_text()")
+	var names: Array[String] = []
+	for m: Dictionary in script.get_script_method_list():
+		names.append(str(m.get("name", "")))
+	for want: String in ["_check_info_line", "_check_info_numbers"]:
+		check(names.has(want), "the driver has %s" % want)
+	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
+	check(sh.contains("TEXTS=\"1.0,1.25,1.5\""), "layout_matrix.sh defaults to 100, 125 and 150% text")
+	# The hooks the driver reads, once T3's line exists (it reads them through get(), so a rename would
+	# otherwise only show in a windowed run).
+	var hud: GDScript = load("res://src/ui/hud/hud.gd") as GDScript
+	var has_line: bool = false
+	for p: Dictionary in hud.get_script_property_list():
+		if str(p.get("name", "")) == "info_line":
+			has_line = true
+	if has_line:
+		var methods: Array[String] = []
+		for m: Dictionary in hud.get_script_method_list():
+			methods.append(str(m.get("name", "")))
+		check(methods.has("info_text"), "Hud has info_line, so it has info_text() too (T3's agreed hook)")
