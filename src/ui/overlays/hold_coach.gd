@@ -10,7 +10,8 @@ extends Control
 ##   who lifts the jar before it shows has found the gesture, so the invite is dropped.
 ## - HOLD_COACH_HELD: the first time the jar is held. Above the hold bar, pointing at Put back, with a ring on
 ##   the bar. Any touch dismisses it, and so does the put back.
-## The layer itself never takes a touch.
+## Neither the layer nor its mark takes a touch: a press anywhere, the mark included, goes on to whatever is
+## under it (the jar, a bar button) and dismisses the mark on the way (_input).
 
 const INVITE_KEY: StringName = &"HOLD_COACH_INVITE"
 const HELD_KEY: StringName = &"HOLD_COACH_HELD"
@@ -34,6 +35,9 @@ var shown_key: StringName = &""
 var jar_ring: Control = null
 
 var _quiet_since_ms: int = -1
+## Where the mark's bottom edge sits. A wrapped label can grow the mark a frame after it's placed; it grows
+## upward from here, so it never covers the bar.
+var _bottom: float = 0.0
 
 
 func _ready() -> void:
@@ -50,7 +54,10 @@ func _ready() -> void:
 	coach = CoachMark.new()
 	coach.name = "HoldCoachMark"
 	add_child(coach)
-	coach.tapped.connect(dismiss)
+	coach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	coach.resized.connect(func() -> void:
+		if shown_key != &"":
+			coach.position.y = _bottom - coach.size.y)
 
 
 ## Connects to the UI once (UiRoot._ready).
@@ -156,18 +163,15 @@ func _place() -> void:
 	jar_ring.position = center - jar * 0.5 - global_position
 	jar_ring.size = jar
 	var w: float = minf(CoachMark.MAX_W, size.x - 32.0)
+	var x: float = (size.x - w) * 0.5
+	var held: bool = shown_key == HELD_KEY
+	_bottom = ui.hud.bar_top() - global_position.y - GAP - (CoachMark.POINTER if held else 0.0)
+	coach.pointer_dir = 1 if held else 0
+	if held:
+		var put_back: Control = ui.hud.hold_bar.button(&"put_back")
+		coach.pointer_x = put_back.get_global_rect().get_center().x - global_position.x - x
 	coach.custom_minimum_size = Vector2(w, 0.0)
 	coach.size = Vector2(w, 0.0)
 	coach.reset_size()
-	var h: float = coach.get_combined_minimum_size().y
-	var x: float = (size.x - w) * 0.5
-	var bar_top: float = ui.hud.bar_top()
-	if shown_key == HELD_KEY:
-		coach.pointer_dir = 1
-		var put_back: Control = ui.hud.hold_bar.button(&"put_back")
-		coach.pointer_x = put_back.get_global_rect().get_center().x - global_position.x - x
-		coach.position = Vector2(x, bar_top - GAP - CoachMark.POINTER - h)
-	else:
-		coach.pointer_dir = 0
-		coach.position = Vector2(x, bar_top - GAP - h)
+	coach.position = Vector2(x, _bottom - coach.size.y)
 	coach.queue_redraw()
