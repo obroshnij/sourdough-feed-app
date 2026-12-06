@@ -2,7 +2,8 @@ class_name JarAudio
 extends Node
 ## Sound playback (audio-direction.md §3, §5, §6). Buses Sfx and Ui under Master, both at 0 dB: the mix
 ## is baked into the files. Pools: Sfx 6, Ui 2; a full pool stops its oldest voice. Plain AudioStreamPlayers,
-## no 3D. Every sound answers something (a feed step, the lid, a smell, a chime, a UI tick, a drawn pop).
+## no 3D. Every sound answers something (a feed step, the jar lifted or put back, the lid, a smell, a chime,
+## a UI tick, a drawn pop).
 ## There is no background loop and no Room bus: when nothing happens, nothing plays (D-082).
 ## Nothing here touches Master: it stays unmuted at 0 dB, so the mix plays as mixed. The phone's volume buttons
 ## set the level and iOS's Ambient session follows the silent switch (D-081). Haptics are Session's, never here.
@@ -39,10 +40,28 @@ const FEED: Dictionary[StringName, String] = {
 	&"stir": "feed_stir", &"settle": "band_snap",
 }
 const UI_FILES: Array[String] = ["ui_tap", "ui_tick", "ui_toggle_on", "ui_toggle_off", "sheet_open", "sheet_close"]
+## The held jar (audio-direction §9.1): the lift as it leaves the counter, the set-down as it lands back.
+const JAR_LIFT: String = "jar_lift"
+const JAR_SET_DOWN: String = "jar_set_down"
+## JarLid's events to files (audio-direction §9.2). tick_k plays lid_thread_tick_(k % 4 + 1), so each spot on
+## the thread always sounds the same. knock has no file: the two knocks are in lid_rattle.
+const LID: Dictionary[StringName, String] = {
+	&"free": "lid_free", &"snug": "lid_snug", &"set": "lid_set", &"rest": "lid_rest", &"rattle": "lid_rattle",
+}
+const THREAD_TICK: String = "lid_thread_tick_%d"
+const THREAD_TICKS: int = 4
+## At most one thread tick per this (seconds): extra crossings are dropped, never queued, so a fast flick
+## plays a sparser ratchet instead of a burst.
+const THREAD_GAP_S: float = 0.03
 
 var reduce_motion: bool = false
 ## Pops are off while a sheet is open, during a feed, the smell moment and the time-lapse (§5).
 var pops_muted: bool = false
+## Set by World around its own Bus.feedback moments (the lid's ticks, knocks, free and snug): Session gives
+## the haptic and nothing plays here, because the lid plays its own sounds (audio-direction §9.2).
+var quiet_feedback: bool = false
+## The clock of the last thread tick (for THREAD_GAP_S), -1 when none.
+var _tick_at: float = -1.0
 var _streams: Dictionary[String, AudioStream] = {}
 var _sfx: Array[Voice] = []
 var _ui: Array[Voice] = []
@@ -262,7 +281,33 @@ func tick(delta: float) -> void:
 
 
 func on_feedback(moment: StringName) -> void:
+	if quiet_feedback:
+		return
 	play(FEEDBACK.get(moment, ""))
+
+
+## JarHold's state changes from World (never a snap, architecture §15.6): jar_lift as it leaves the counter,
+## jar_set_down as it lands from setting_down. A move turned around mid-way plays neither.
+func on_hold(state: StringName, from: StringName) -> void:
+	if state == JarHold.LIFTING and from == JarHold.ON_COUNTER:
+		play(JAR_LIFT)
+	elif state == JarHold.ON_COUNTER and from == JarHold.SETTING_DOWN:
+		play(JAR_SET_DOWN)
+
+
+## One of JarLid's events, with the cause of the motion that made it (audio-direction §9.2). Every cause
+## sounds but a snap. Ticks keep THREAD_GAP_S apart; in one frame only the first crossed plays.
+func on_lid(event: StringName, cause: StringName) -> void:
+	if cause == JarLid.CAUSE_SNAP:
+		return
+	var e: String = String(event)
+	if e.begins_with("tick_"):
+		if _tick_at >= 0.0 and _clock - _tick_at < THREAD_GAP_S:
+			return
+		_tick_at = _clock
+		play(THREAD_TICK % (posmod(e.substr(5).to_int(), THREAD_TICKS) + 1))
+		return
+	play(LID.get(event, ""))
 
 
 ## Bus.feed_moment. Under reduce motion only the settle sounds. A normal settle fades feed_stir over
@@ -322,6 +367,7 @@ func _notification(what: int) -> void:
 			v.fade_end = -1.0
 		_skip_at = -1.0
 		_snap_at = -1.0
+		_tick_at = -1.0
 
 
 func _process(delta: float) -> void:

@@ -5,7 +5,14 @@ extends Node3D
 ##   that finger in _input until release, so an orbit keeps going over the action bar.
 ## - One finger orbits (yaw 0.30 deg/pt, pitch 0.20 deg/pt) with inertia (tau 250 ms).
 ## - Our own pinch zooms 1.0x (home distance) to 2.2x, with an 8% rubber band while held.
-## - Double tap eases home over 350 ms. 20 s idle eases home over 1.5 s.
+## - A double tap goes to World (double_tapped), which lifts the jar, puts it back, or eases home over
+##   350 ms (go_home). 20 s idle eases home over 1.5 s.
+## - 6B (architecture §15.2, §15.5): at each press press_router (set by World) picks the finger's route
+##   until release: orbit (today), lid_twist or lid_carry (World moves the lid, never the camera), held
+##   (the jar is held: horizontal turns the jar, vertical pitches the camera) or none. While held the
+##   camera keeps the home yaw, zooms 1x to 3x toward the point under the fingers, never closer than
+##   CLOSE_M to the jar's outside, pans with two fingers inside the jar's box, and has no inertia, idle
+##   return or nudge.
 ## - Home: yaw -12 deg (toward the key side), pitch 15 deg, the art preview distance and target.
 ## - Free orbit: yaw +-70 deg from the front (8 deg band), pitch -5 to +35 deg (5 deg band). Focus presets
 ##   (inspection) may go past these.
@@ -15,7 +22,20 @@ extends Node3D
 ##   top edge (ux-design §3, D-062).
 ## Pose angles are in degrees.
 
+## Screen positions here are viewport units (pixels before content scaling), like event positions.
 signal tapped(screen_pos: Vector2)
+## The second tap of a double tap, with both presses' positions (TouchGestures sends no tapped for it).
+signal double_tapped(first_pos: Vector2, second_pos: Vector2)
+## Held: the horizontal part of a one-finger drag, in pt, for JarHold.drag_turn, and at its release the
+## horizontal speed in pt per second for JarHold.release_turn.
+signal held_turned(dx_pt: float)
+signal held_turn_released(vel_pt_s: float)
+## A lid finger's drag in pt, once it has passed the tap slop (a tap never moves the lid), and its release
+## after such a drag. route is &"lid_twist" or &"lid_carry".
+signal lid_dragged(route: StringName, delta_pt: Vector2, pos: Vector2)
+signal lid_released(route: StringName, pos: Vector2)
+## Held: whether Closer and Farther can still zoom (D-099), on each change.
+signal held_zoom_changed(can_zoom_in: bool, can_zoom_out: bool)
 signal zoom_limit_reached()
 ## Reduce motion: a move was made as a cut. The view crossfades from the old frame over fade_s
 ## (ux-design §16: 200 ms for inspect and "Show me", 150 ms for the double-tap reset).
@@ -82,6 +102,34 @@ const RESET_CUT_S: float = 0.15
 ## sliding open (UiMotion.SHEET_OPEN), so the jar moves with the sheet.
 const REFRAME_S: float = 0.3
 
+## 6B, the held jar (architecture §15.5, ux §23.3). Placeholders until tuned on the iPhone 13 Pro (D-096).
+const ROUTE_ORBIT: StringName = &"orbit"
+const ROUTE_HELD: StringName = &"held"
+const ROUTE_LID_TWIST: StringName = &"lid_twist"
+const ROUTE_LID_CARRY: StringName = &"lid_carry"
+const ROUTE_NONE: StringName = &"none"
+## Pitch while held: -5 to +35 degrees, up to +60 with the lid off (a look into the mouth), 5 degree band.
+const HELD_PITCH_MIN: float = -5.0
+const HELD_PITCH_MAX: float = 35.0
+const HELD_PITCH_MAX_LID_OFF: float = 60.0
+## Zoom while held: 1x (the held framing) to 3x, 8% band.
+const HELD_ZOOM_MAX: float = 3.0
+## The camera never comes closer than this to the jar's outside (art's close-up audit, §24.2).
+const CLOSE_M: float = 0.12
+## The jar's outside for CLOSE_M and the pan clamp, in the jar's own space: the glass with the lid on.
+## The lid is the widest part (85 mm), its top 0.19735 m over the counter (art §24.1).
+const HELD_JAR_R_M: float = 0.0425
+const HELD_JAR_TOP_M: float = 0.19735
+## The one-handed zoom (ux §23.3, §23.4): a tap sets the look point; past 1.05x the view recenters on it
+## over 300 ms; Closer and Farther step x1.5 toward it. ux §23.4 times the step at 300 ms and the
+## architecture §15.5 at 200 ms: both are kept, and the hold bar's own spec (ux) is the one used.
+const HELD_RECENTER_FROM: float = 1.05
+const HELD_RECENTER_S: float = 0.3
+const HELD_ZOOM_STEP: float = 1.5
+const HELD_ZOOM_STEP_UX_S: float = 0.3
+const HELD_ZOOM_STEP_ARCH_S: float = 0.2
+const HELD_ZOOM_STEP_S: float = HELD_ZOOM_STEP_UX_S
+
 ## Pose (degrees and meters).
 var yaw: float = HOME_YAW
 var pitch: float = HOME_PITCH
@@ -117,6 +165,23 @@ var focus_target: StringName = &""
 
 var camera: Camera3D
 var gestures := TouchGestures.new()
+## The ms clock for every press, move and release (QA's seam: tests pin 300 vs 301 ms with it).
+var now_ms: Callable = Time.get_ticks_msec
+## World's router: (viewport position) -> route, asked once at each gesture's first press. Unset: orbit,
+## or held while held.
+var press_router: Callable = Callable()
+## World's picker for the zoom focus: (viewport position) -> world point on the jar, or Vector3.INF.
+var point_picker: Callable = Callable()
+
+## 6B held mode (World drives it through enter_held, exit_held and set_held_jar).
+var held_mode: bool = false
+## The held jar's axis at its counter (the origin of its own space) and whether its lid is off.
+var held_origin: Vector3 = Vector3.ZERO
+var held_lid_off: bool = false
+## The look point set by a tap while held (ux §23.3), INF when none.
+var held_focus: Vector3 = Vector3.INF
+## The route of the gesture now down.
+var route: StringName = ROUTE_ORBIT
 
 var _anim_from: Pose
 var _anim_to: Pose
@@ -141,6 +206,23 @@ var _region_scale: float = 1.0
 var _scale_from: float = 1.0
 var _shift_t: float = 1.0
 var _zoom_at_limit: bool = false
+## The screen height in pt from the last region (for the pan's meters per pt). 0 until one arrives.
+var _screen_h_pt: float = 0.0
+## A lid finger's movement before it passed the tap slop, sent all at once when it does.
+var _lid_buffer: Vector2 = Vector2.ZERO
+var _lid_dragging: bool = false
+var _lid_pos: Vector2 = Vector2.ZERO
+## Held: this frame's horizontal drag (pt) and the speed it gives at release (pt per second).
+var _frame_dturn: float = 0.0
+var _turn_vel_pt_s: float = 0.0
+## A lift or set-down move is running: a press doesn't stop it.
+var _hold_move: bool = false
+## The last can-zoom pair sent, and the pose it was worked out for.
+var _caps: Vector2i = Vector2i(-1, -1)
+var _caps_key: Array = []
+## A press seen in _input that hasn't reached _unhandled_input yet. Still set at _process: a Control took
+## it, so it breaks a double tap in progress (ux §23.2).
+var _press_unclaimed: bool = false
 
 enum Ease { OUT_CUBIC, IN_OUT_CUBIC, IN_OUT_SINE }
 
@@ -180,6 +262,7 @@ func _ready() -> void:
 	camera.current = true
 	gestures.orbited.connect(_on_orbited)
 	gestures.pinched.connect(_on_pinched)
+	gestures.panned.connect(_on_panned)
 	gestures.tapped.connect(_on_tapped)
 	gestures.double_tapped.connect(_on_double_tapped)
 	gestures.began.connect(_on_began)
@@ -242,7 +325,7 @@ func focus(what: StringName) -> void:
 
 ## Smell moment dolly: 12% closer over 600 ms, back over 400 ms (ux-design.md §15). Off with reduce motion.
 func nudge(on: bool) -> void:
-	if reduce_motion or focus_target != &"":
+	if reduce_motion or focus_target != &"" or held_mode or _hold_move:
 		return
 	if on and _nudge_from < 0.0:
 		_nudge_from = zoom
@@ -350,7 +433,8 @@ func set_jar_region(region: Rect2, screen_h_pt: float) -> void:
 	home_dist = clampf(fit, FIT_DIST_MIN, FIT_DIST_MAX)
 	_region_scale = maxf(fit / FIT_DIST_MAX, 1.0)
 	home_target = JAR_CENTER
-	if focus_target == &"" and not gestures.active():
+	_screen_h_pt = screen_h_pt
+	if focus_target == &"" and not gestures.active() and not held_mode and not _hold_move:
 		target = home_target
 	# The first region frames the jar at once (under the launch cover). Later ones ease.
 	_shift_from = frame_shift
@@ -387,6 +471,11 @@ func set_input_enabled(on: bool) -> void:
 		stop_inertia()
 
 
+## Points per viewport unit (World pads its hit rects by 8 pt with it).
+func pt_per_unit() -> float:
+	return _pt_per_unit()
+
+
 func _pt_per_unit() -> float:
 	var ss: float = maxf(DisplayServer.screen_get_scale(), 0.01)
 	var cs: float = get_window().content_scale_factor if is_inside_tree() else 1.0
@@ -399,53 +488,110 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed and not gestures.is_claimed(st.index):
-			gestures.press(st.index, st.position * _pt_per_unit(), Time.get_ticks_msec())
+			_press_unclaimed = false
+			press(st.index, st.position)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and not DisplayServer.is_touchscreen_available():
 		var mb := event as InputEventMouseButton
+		var step: float = 0.0
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(1.07, false)
+			step = 1.07
 		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(1.0 / 1.07, false)
+			step = 1.0 / 1.07
+		if step > 0.0 and held_mode:
+			_held_zoom_at(step, mb.position, false)
+		elif step > 0.0:
+			_zoom_by(step, false)
 	elif event is InputEventMagnifyGesture and not DisplayServer.is_touchscreen_available():
-		_zoom_by((event as InputEventMagnifyGesture).factor, false)
+		var mg := event as InputEventMagnifyGesture
+		if held_mode:
+			_held_zoom_at(mg.factor, mg.position, false)
+		else:
+			_zoom_by(mg.factor, false)
+
+
+## A press this rig claims, in viewport units. The first finger of a gesture asks press_router for its
+## route (World judges the press against this frame's jar rect there, once, architecture §15.2).
+func press(index: int, pos: Vector2) -> void:
+	if gestures.fingers.is_empty():
+		route = ROUTE_HELD if held_mode else ROUTE_ORBIT
+		if press_router.is_valid():
+			route = press_router.call(pos) as StringName
+		_lid_buffer = Vector2.ZERO
+		_lid_dragging = false
+		_lid_pos = pos
+	gestures.press(index, pos * _pt_per_unit(), now_ms.call() as int)
 
 
 ## Follows claimed fingers even over STOP Controls (architecture.md §9, AC-03.10).
 func _input(event: InputEvent) -> void:
-	if not input_enabled or camera == null:
+	if camera == null:
+		return
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		_press_unclaimed = true
+	if not input_enabled:
 		return
 	if event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if gestures.is_claimed(sd.index):
-			_last_move_ms = Time.get_ticks_msec()
+			_last_move_ms = now_ms.call() as int
+			_lid_pos = sd.position
 			gestures.move(sd.index, sd.position * _pt_per_unit(), _last_move_ms)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if not st.pressed and gestures.is_claimed(st.index):
-			gestures.release(st.index, st.position * _pt_per_unit(), Time.get_ticks_msec(), st.canceled)
+			_lid_pos = st.position
+			gestures.release(st.index, st.position * _pt_per_unit(), now_ms.call() as int, st.canceled)
 			get_viewport().set_input_as_handled()
 
 
 func _on_began() -> void:
 	_idle_s = 0.0
-	_anim_t = -1.0
-	_then = null
+	# A lift or set-down keeps moving under a press; anything else (inertia, the idle return, a reset)
+	# stops at once, so the jar can't drift between the two presses of a double tap (§15.2).
+	if not _hold_move:
+		_anim_t = -1.0
+		_then = null
 	stop_inertia()
+	_turn_vel_pt_s = 0.0
 	_set_interacting(true)
 
 
 func _on_ended() -> void:
 	_idle_s = 0.0
-	if reduce_motion or Time.get_ticks_msec() - _last_move_ms > REST_MS:
+	var resting: bool = reduce_motion or (now_ms.call() as int) - _last_move_ms > REST_MS
+	if resting:
 		stop_inertia()
+	if route == ROUTE_HELD and held_mode:
+		held_turn_released.emit(0.0 if resting else _turn_vel_pt_s)
+		_turn_vel_pt_s = 0.0
+	elif (route == ROUTE_LID_TWIST or route == ROUTE_LID_CARRY) and _lid_dragging:
+		lid_released.emit(route, _lid_pos)
+	_lid_dragging = false
+	_lid_buffer = Vector2.ZERO
 	if yaw_velocity == 0.0 and pitch_velocity == 0.0:
 		_set_interacting(false)
 
 
 func _on_orbited(delta_pt: Vector2) -> void:
-	if focus_target != &"":
+	match route:
+		ROUTE_HELD:
+			if held_mode:
+				_held_drag(delta_pt)
+			return
+		ROUTE_LID_TWIST, ROUTE_LID_CARRY:
+			_lid_buffer += delta_pt
+			if not gestures.is_drag():
+				return
+			_lid_dragging = true
+			var d: Vector2 = _lid_buffer
+			_lid_buffer = Vector2.ZERO
+			lid_dragged.emit(route, d, _lid_pos)
+			return
+		ROUTE_NONE:
+			return
+	if focus_target != &"" or held_mode or _hold_move:
 		return
 	var dyaw: float = -delta_pt.x * YAW_PER_PT
 	var dpitch: float = delta_pt.y * PITCH_PER_PT
@@ -455,10 +601,18 @@ func _on_orbited(delta_pt: Vector2) -> void:
 	_frame_dpitch += dpitch
 
 
-func _on_pinched(scale: float) -> void:
-	if focus_target != &"":
+func _on_pinched(scale: float, center_pt: Vector2) -> void:
+	if route == ROUTE_HELD and held_mode:
+		_held_zoom_at(scale, center_pt / maxf(_pt_per_unit(), 0.0001), true)
+		return
+	if focus_target != &"" or route != ROUTE_ORBIT or held_mode or _hold_move:
 		return
 	_zoom_by(scale, true)
+
+
+func _on_panned(delta_pt: Vector2) -> void:
+	if route == ROUTE_HELD and held_mode:
+		_held_pan(delta_pt)
 
 
 func _zoom_by(scale: float, held: bool) -> void:
@@ -486,8 +640,240 @@ func _on_tapped(pos_pt: Vector2) -> void:
 	tapped.emit(pos_pt / maxf(_pt_per_unit(), 0.0001))
 
 
-func _on_double_tapped(_pos_pt: Vector2) -> void:
-	go_home(true)
+## World decides what a double tap does (architecture §15.2): lift, put back, or go_home(true).
+func _on_double_tapped(first_pt: Vector2, second_pt: Vector2) -> void:
+	var u: float = maxf(_pt_per_unit(), 0.0001)
+	double_tapped.emit(first_pt / u, second_pt / u)
+
+
+## Into the held framing (§15.5) over `seconds` (the lift's time left; 0 is a cut World plays): the home
+## yaw and pitch, 1x, the target on the held jar's center. A reversed set-down calls it again.
+func enter_held(center: Vector3, seconds: float) -> void:
+	held_mode = true
+	focus_target = &""
+	_free_pose = null
+	_nudge_from = -1.0
+	held_focus = Vector3.INF
+	_hold_move = seconds > 0.0
+	_move_to(Pose.new(HOME_YAW, HOME_PITCH, 1.0, center), seconds, Ease.IN_OUT_SINE)
+	_update_caps()
+
+
+## Back to the counter's home pose over `seconds` (the set-down's time; 0 snaps). The zoom eases to 1x
+## on the way, and the old orbit pose isn't restored (ux §23.2).
+func exit_held(seconds: float) -> void:
+	held_mode = false
+	held_focus = Vector3.INF
+	_hold_move = seconds > 0.0
+	_move_to(home_pose(), seconds, Ease.IN_OUT_SINE)
+	_update_caps()
+
+
+## Where the held jar stands (its origin, rig space), and whether its lid is off (pitch up to +60).
+func set_held_jar(origin: Vector3, lid_off: bool) -> void:
+	held_origin = origin
+	held_lid_off = lid_off
+
+
+func held_center() -> Vector3:
+	return held_origin + JAR_CENTER
+
+
+func held_pitch_max() -> float:
+	return HELD_PITCH_MAX_LID_OFF if held_lid_off else HELD_PITCH_MAX
+
+
+## The look point (ux §23.3): a single tap's hit on the held jar. Past HELD_RECENTER_FROM the view eases
+## to center it over HELD_RECENTER_S at the same distance. Closer and Farther step toward it.
+func set_held_focus(point: Vector3) -> void:
+	if not held_mode or not point.is_finite():
+		return
+	held_focus = point
+	if zoom > HELD_RECENTER_FROM and not _hold_move:
+		var t: Vector3 = _clamped_to_jar(point)
+		_move_to(Pose.new(yaw, pitch, zoom, t), 0.0 if reduce_motion else HELD_RECENTER_S, Ease.IN_OUT_SINE)
+		if reduce_motion:
+			cut.emit(CUT_S)
+
+
+## The hold bar's Closer (true) and Farther (false): x1.5 toward the look point (or the target), within
+## 1x to 3x and CLOSE_M, eased over HELD_ZOOM_STEP_S. Reduce motion: a cut. Returns false at a limit.
+func held_zoom_step(zoom_in: bool) -> bool:
+	if not held_mode or _hold_move:
+		return false
+	var p: Vector3 = held_focus if held_focus.is_finite() else target
+	var z: float
+	if zoom_in:
+		z = minf(minf(zoom * HELD_ZOOM_STEP, HELD_ZOOM_MAX), _max_zoom_toward(p))
+	else:
+		z = maxf(zoom / HELD_ZOOM_STEP, 1.0)
+	if absf(z - zoom) < 1e-4:
+		return false
+	var t: Vector3 = _zoomed_target(p, z)
+	_move_to(Pose.new(yaw, pitch, z, t), 0.0 if reduce_motion else HELD_ZOOM_STEP_S, Ease.IN_OUT_SINE)
+	if reduce_motion:
+		cut.emit(CUT_S)
+	_update_caps()
+	return true
+
+
+## Whether Closer and Farther can act (D-099). Read from the zoom and CLOSE_M only, so the answer during
+## the lift is already the one at held (1x: Closer yes, Farther no).
+func can_zoom_in() -> bool:
+	if not held_mode:
+		return false
+	var p: Vector3 = held_focus if held_focus.is_finite() else target
+	return zoom < HELD_ZOOM_MAX - 1e-3 and _max_zoom_toward(p) > zoom + 1e-3
+
+
+func can_zoom_out() -> bool:
+	return held_mode and zoom > 1.0 + 1e-3
+
+
+## Emits held_zoom_changed when Closer's or Farther's answer changes. Only recomputed when the pose moved.
+func _update_caps() -> void:
+	var key: Array = [held_mode, zoom, target, yaw, pitch, frame_dist, held_origin, held_focus]
+	if key == _caps_key:
+		return
+	_caps_key = key
+	var caps := Vector2i(1 if can_zoom_in() else 0, 1 if can_zoom_out() else 0)
+	if caps == _caps:
+		return
+	_caps = caps
+	held_zoom_changed.emit(caps.x == 1, caps.y == 1)
+
+
+## One finger while held: the horizontal part turns the jar (World feeds JarHold), the vertical part
+## pitches the camera around the held jar, both at once like the orbit.
+func _held_drag(delta_pt: Vector2) -> void:
+	held_turned.emit(delta_pt.x)
+	_frame_dturn += delta_pt.x
+	if _hold_move:
+		return
+	pitch = _banded(pitch, delta_pt.y * PITCH_PER_PT, HELD_PITCH_MIN, held_pitch_max(), PITCH_BAND)
+	_enforce_close()
+
+
+## Zoom toward a point (§15.5): P is the jar point under `pos_vp` (point_picker), or the target when it
+## misses. The camera moves along the line through P with its orientation fixed, so P stays put on screen.
+## `banded` (a pinch) gives the 8% rubber band past 1x and 3x; the wheel and trackpad clamp.
+func _held_zoom_at(scale: float, pos_vp: Vector2, banded: bool) -> void:
+	if not held_mode or _hold_move or scale <= 0.0:
+		return
+	var p: Vector3 = target
+	if point_picker.is_valid():
+		var hit: Vector3 = point_picker.call(pos_vp) as Vector3
+		if hit.is_finite():
+			p = hit
+	var lo: float = 1.0
+	var hi: float = HELD_ZOOM_MAX
+	var z: float = zoom * scale
+	if banded:
+		if z > hi:
+			z = hi + (z - hi) * 0.5
+		elif z < lo:
+			z = lo - (lo - z) * 0.5
+		z = clampf(z, lo / (1.0 + ZOOM_BAND), hi * (1.0 + ZOOM_BAND))
+	else:
+		z = clampf(z, lo, hi)
+	# CLOSE_M is a hard stop, never banded: the glass must not fill the lens.
+	var close_z: float = _max_zoom_toward(p)
+	var at_close: bool = scale > 1.0 and z >= close_z
+	if z > zoom:
+		z = minf(z, maxf(close_z, zoom))
+	if absf(z - zoom) > 1e-6:
+		target = _zoomed_target(p, z)
+		zoom = z
+	var at_limit: bool = zoom >= hi or zoom <= lo or at_close
+	if at_limit and not _zoom_at_limit:
+		zoom_limit_reached.emit()
+		var bus: Node = get_node_or_null(^"/root/Bus")
+		if bus != null:
+			bus.emit_signal(&"feedback", &"tick")
+	_zoom_at_limit = at_limit
+	_update_caps()
+
+
+## The target after zooming from `zoom` to `z` about P: T' = P + (T - P) d'/d. Zooming out also pulls
+## the target back toward the jar's center, all the way at 1x, so 1x is always the held framing.
+func _zoomed_target(p: Vector3, z: float) -> Vector3:
+	var t: Vector3 = p + (target - p) * (zoom / maxf(z, 1e-4))
+	if z < zoom:
+		var c: Vector3 = held_center()
+		var f: float = clampf((z - 1.0) / maxf(zoom - 1.0, 1e-6), 0.0, 1.0) if zoom > 1.0 else 0.0
+		t = c + (t - c) * f
+	return _clamped_to_jar(t)
+
+
+## Two fingers' midpoint moves the target in the camera's plane, so a point at the target's depth stays
+## under the fingers. The whole frustum height (KEEP_HEIGHT) spans the screen height, so meters per pt
+## use the screen height, not the region's. The target stays inside the held jar's box.
+func _held_pan(delta_pt: Vector2) -> void:
+	if not held_mode or _hold_move or _screen_h_pt <= 1.0:
+		return
+	var m_per_pt: float = distance() * 2.0 * tan(deg_to_rad(fov_deg) * 0.5) * frame_scale / _screen_h_pt
+	var b: Basis = camera.transform.basis
+	target = _clamped_to_jar(target - (b.x * delta_pt.x - b.y * delta_pt.y) * m_per_pt)
+	_enforce_close()
+
+
+## A point clamped into the held jar's box: inside the glass radius, between its foot and the lid's top.
+func _clamped_to_jar(p: Vector3) -> Vector3:
+	var q: Vector3 = p - held_origin
+	var r := Vector2(q.x, q.z)
+	if r.length() > HELD_JAR_R_M:
+		r = r.normalized() * HELD_JAR_R_M
+	return held_origin + Vector3(r.x, clampf(q.y, 0.0, HELD_JAR_TOP_M), r.y)
+
+
+## The distance from a point to the held jar's outside: the glass cylinder with the lid on (0 inside).
+func close_distance(p: Vector3) -> float:
+	var q: Vector3 = p - held_origin
+	var dr: float = maxf(Vector2(q.x, q.z).length() - HELD_JAR_R_M, 0.0)
+	var dy: float = maxf(maxf(-q.y, q.y - HELD_JAR_TOP_M), 0.0)
+	return sqrt(dr * dr + dy * dy)
+
+
+## The camera's position for the current pose.
+func camera_position() -> Vector3:
+	return _orbit_position(yaw, pitch, distance(), target)
+
+
+## The highest zoom toward P that keeps the camera CLOSE_M from the jar. The jar is convex and P is on or
+## in it, so along the line from P out through the camera the distance only grows: a bisection finds it.
+func _max_zoom_toward(p: Vector3) -> float:
+	var c: Vector3 = camera_position()
+	if close_distance(c) < CLOSE_M:
+		return zoom
+	var lo: float = 0.0
+	var hi: float = 1.0
+	for i: int in 24:
+		var mid: float = (lo + hi) * 0.5
+		if close_distance(p + (c - p) * mid) >= CLOSE_M:
+			hi = mid
+		else:
+			lo = mid
+	return zoom / maxf(hi, 1e-4)
+
+
+## Pushes the camera back along its view ray (the target stays) until it is CLOSE_M from the jar. A pitch,
+## a pan or a reframe can bring it closer than the zoom left it.
+func _enforce_close() -> void:
+	if not held_mode:
+		return
+	var c: Vector3 = camera_position()
+	if close_distance(c) >= CLOSE_M - 1e-6:
+		return
+	var dir: Vector3 = (c - target).normalized()
+	var lo: float = distance()
+	var hi: float = lo + 1.0
+	for i: int in 24:
+		var mid: float = (lo + hi) * 0.5
+		if close_distance(target + dir * mid) >= CLOSE_M:
+			hi = mid
+		else:
+			lo = mid
+	zoom = frame_dist / hi
 
 
 ## A drag past a limit meets resistance that grows to a hard stop at limit + band.
@@ -503,15 +889,22 @@ static func _banded(value: float, delta: float, lo: float, hi: float, band: floa
 func _process(delta: float) -> void:
 	if camera == null:
 		return
+	if _press_unclaimed:
+		# A press a Control took (a STOP button): it breaks a double tap in progress (ux §23.2).
+		_press_unclaimed = false
+		gestures.break_pair()
 	var dragging: bool = gestures.fingers.size() == 1
-	if dragging:
-		var dt: float = maxf(delta, 0.001)
+	var dt: float = maxf(delta, 0.001)
+	if dragging and route == ROUTE_HELD:
+		_turn_vel_pt_s = lerpf(_turn_vel_pt_s, _frame_dturn / dt, 0.5)
+	elif dragging and route == ROUTE_ORBIT:
 		yaw_velocity = lerpf(yaw_velocity, _frame_dyaw / dt, 0.5)
 		pitch_velocity = lerpf(pitch_velocity, _frame_dpitch / dt, 0.5)
 	elif not gestures.active():
 		_coast(delta)
 	_frame_dyaw = 0.0
 	_frame_dpitch = 0.0
+	_frame_dturn = 0.0
 	_animate(delta)
 	_idle(delta)
 	if _shift_t < 1.0:
@@ -523,11 +916,29 @@ func _process(delta: float) -> void:
 			frame_shift = lerpf(_shift_from, _region_shift, k)
 			frame_dist = lerpf(_dist_from, home_dist, k)
 			frame_scale = lerpf(_scale_from, _region_scale, k)
+	if held_mode:
+		_enforce_close()
+		_update_caps()
 	apply_pose()
 
 
-## Inertia after release, then settle back inside the limits.
+## Inertia after release, then settle back inside the limits. Held: no inertia, only the settle.
 func _coast(delta: float) -> void:
+	if held_mode:
+		stop_inertia()
+		if _anim_t < 0.0:
+			var kh: float = 1.0 - exp(-SETTLE_RATE * delta)
+			if pitch > held_pitch_max() or pitch < HELD_PITCH_MIN:
+				pitch = _settle(pitch, HELD_PITCH_MIN, held_pitch_max(), kh)
+			if zoom > HELD_ZOOM_MAX or zoom < 1.0:
+				var z: float = _settle(zoom, 1.0, HELD_ZOOM_MAX, kh)
+				if zoom < 1.0:
+					# Back to 1x is back to the held framing: the target eases to the jar's center with it.
+					var c: Vector3 = held_center()
+					var f: float = clampf((1.0 - z) / maxf(1.0 - zoom, 1e-6), 0.0, 1.0)
+					target = c + (target - c) * f
+				zoom = z
+		return
 	if reduce_motion:
 		stop_inertia()
 	var moving: bool = yaw_velocity != 0.0 or pitch_velocity != 0.0
@@ -564,7 +975,7 @@ static func _settle(value: float, lo: float, hi: float, k: float) -> float:
 
 
 func _idle(delta: float) -> void:
-	if gestures.active() or focus_target != &"" or _anim_t >= 0.0 or reduce_motion:
+	if gestures.active() or focus_target != &"" or _anim_t >= 0.0 or reduce_motion or held_mode or _hold_move:
 		_idle_s = 0.0
 		return
 	_idle_s += delta
@@ -584,6 +995,7 @@ func _move_to(pose: Pose, seconds: float, ease_kind: int) -> void:
 		zoom = pose.zoom
 		target = pose.target
 		_anim_t = -1.0
+		_hold_move = false
 		apply_pose()
 		return
 	_anim_from = current_pose()
@@ -615,6 +1027,7 @@ func _animate(delta: float) -> void:
 	target = _anim_from.target.lerp(_anim_to.target, k)
 	if _anim_t >= 1.0:
 		_anim_t = -1.0
+		_hold_move = false
 		if _then != null:
 			_move_to(_then, _then_s, Ease.IN_OUT_SINE)
 

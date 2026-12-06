@@ -82,18 +82,22 @@ func test_ac_03_8_idle_return_home_and_off_with_reduce_motion() -> void:
 	check_close(r.yaw, 40.0, 0.0, 1e-6, "reduce motion: no idle return")
 
 
+## 6B (architecture §15.2, HOLD-03): the first tap still pokes at once; the second sends no tap, only the
+## double tap, which World turns into a lift, a put back or the camera reset (test_hold_world.gd).
 func test_ac_03_6_double_tap_still_reports_the_first_tap() -> void:
 	var r: OrbitCamera = _rig()
 	var taps: Array[Vector2] = []
+	var doubles: Array[Vector2] = []
 	r.tapped.connect(func(p: Vector2) -> void: taps.append(p))
+	r.double_tapped.connect(func(a: Vector2, _b: Vector2) -> void: doubles.append(a))
 	r.set_pose(40.0, 30.0, 0.3, OrbitCamera.HOME_TARGET)
 	r.gestures.press(0, Vector2(200, 400), 1000)
 	r.gestures.release(0, Vector2(200, 400), 1060)
 	check_eq(taps.size(), 1, "the first tap pokes at once, before any double tap is known")
 	r.gestures.press(0, Vector2(204, 402), 1200)
 	r.gestures.release(0, Vector2(204, 402), 1260)
-	check_eq(taps.size(), 2, "the second tap pokes too")
-	check(r.is_animating(), "and the double tap eases home")
+	check_eq(taps.size(), 1, "the second tap sends no tap")
+	check_eq(doubles.size(), 1, "only the double tap, for World to route")
 
 
 func test_ac_02_6_reduce_motion_stops_decoration_not_the_sim() -> void:

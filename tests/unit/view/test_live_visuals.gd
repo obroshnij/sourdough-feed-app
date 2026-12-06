@@ -88,7 +88,7 @@ func test_feed_discard_then_settle_band_overshoots_six_percent() -> void:
 		f.step(DT)
 	check(not f.active(), "the feed sequence ends")
 	check_eq(f.rise_mul, 1.0, "level back to the sim's")
-	check_eq(f.lid, 0.0, "lid back on")
+	check(not f.settling(), "and the settle is over, so World lets go of the lid (JarLid)")
 
 
 func test_feed_without_a_state_times_out() -> void:
