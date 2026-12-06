@@ -1,10 +1,10 @@
-"""The jar's own sounds: glass_tink, starter_poke, lid_lift, band_snap, and the 6B hold: jar_lift and
-jar_set_down (docs/audio-direction.md). The screw lid's sounds, lid_set among them, are in lid.py.
+"""The jar's own sounds: glass_tink, starter_poke, band_snap, and the 6B hold: jar_lift and jar_set_down
+(docs/audio-direction.md). The screw lid's sounds are in lid.py; the old plug lid's lid_lift is gone
+(audio-direction section 9.4).
 
 The jar is thick glass (84 mm across, 3.5 mm wall) with a rubber band around it, standing on an oak
 butcher block (art-direction sections 8, 12 and 24). Every sound keeps its character above 300 Hz, so it
-still reads on a phone speaker. lid_lift is the Phase 1 plug lid's sound: it retires when JarLid replaces
-LidOpener (audio-direction section 9.4), and the automatic trip is then built from lid.py's parts.
+still reads on a phone speaker.
 
 Rebuild: python3 -I art/audio/scripts/jar.py
 """
@@ -15,11 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 
 import audio_lib as A  # noqa: E402
-
-# Oak lid, about 90 mm across: a short, woody knock.
-LID_FREQS = (640.0, 1530.0, 2710.0, 3920.0)
-LID_TAUS = (0.030, 0.018, 0.010, 0.006)
-LID_AMPS = (1.0, 0.6, 0.35, 0.15)
 
 
 def glass_tink() -> np.ndarray:
@@ -41,22 +36,6 @@ def starter_poke() -> np.ndarray:
     squish = A.burst(n, rand, 0.05, 350.0, 1600.0) * 0.35
     x = A.filt(blob + squish, A.rbj("lowpass", 2000.0, 0.7))
     return A.finish(x, -27.0, fade_in=0.002, fade_out=0.06)
-
-
-def lid_lift() -> np.ndarray:
-    """The oak plug slides up out of the glass neck (a short stick-slip rub), then lets go with a soft
-    knock and a faint ring of the glass. Starts with the lid's 0.5 s lift."""
-    rand = A.Rand(202)
-    n = A.n_of(0.45)
-    rub = A.scrape(n, rand, 170.0, [900.0, 1750.0, 2650.0], [0.006, 0.004, 0.003], [1.0, 0.6, 0.3],
-                   [(0.01, 0.0), (0.06, 0.5), (0.17, 1.0), (0.21, 0.0)], 700.0, 2800.0, 0.04, 3800.0)
-    release = np.zeros(n)
-    knock = A.strike(A.modes(n, LID_FREQS, LID_TAUS, [a * 0.35 for a in LID_AMPS]), 2000.0)
-    puff = A.burst(n, rand, 0.018, 300.0, 1500.0) * 0.25
-    glass = A.strike(A.jar_ring(n, gain=0.12, damp=0.6), 4000.0)
-    A.place(release, knock + puff + glass, 0.205)
-    x = rub * 0.35 + release
-    return A.finish(x, -24.0, fade_in=0.005, fade_out=0.08)
 
 
 def band_snap() -> np.ndarray:
@@ -114,7 +93,6 @@ def jar_set_down() -> np.ndarray:
 def main() -> None:
     A.write_wav("glass_tink", glass_tink())
     A.write_wav("starter_poke", starter_poke())
-    A.write_wav("lid_lift", lid_lift())
     A.write_wav("band_snap", band_snap())
     A.write_wav("jar_lift", jar_lift())
     A.write_wav("jar_set_down", jar_set_down())
