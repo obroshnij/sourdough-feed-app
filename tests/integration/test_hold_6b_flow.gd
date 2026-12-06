@@ -231,6 +231,12 @@ func test_ac41_11_a_carried_lid_that_screws_itself_on_is_the_players() -> void:
 	await _carry_seats_and_screws_on(0.97, "3% short of the mouth")
 
 
+## QA-P6-25: a finger that ends at or past the mouth (World clamps the carry there, so t is exactly 1.0) must
+## seat and screw on the same way. Before T2's c5ae709 it stayed `closing` on the mouth with no holder.
+func test_ac41_11_a_carry_past_the_mouth_still_screws_itself_on() -> void:
+	await _carry_seats_and_screws_on(1.2, "20% past the mouth")
+
+
 ## Drags the resting lid along World's own carry path (spot to mouth on screen) by `fraction` of it, a frame per
 ## step so the lid's pose follows the finger, lets go, and checks the seat, the wait and the self screw-on.
 func _carry_seats_and_screws_on(fraction: float, tag: String) -> void:
