@@ -62,9 +62,16 @@ const DEVICES: Dictionary[String, Array] = {
 const UX_REGION: Dictionary[String, Vector2] = {
 	"iphone_se_3": Vector2(415, 406), "iphone_17e": Vector2(531, 522), "iphone_17_pro_max": Vector2(628, 619),
 }
-const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal", "held", "lid_off"]
-## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06).
-const VIEWS_6B: Array[String] = ["held", "lid_off"]
+const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal", "held", "lid_off",
+	"held_coach"]
+## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06). held_coach is the first lift
+## with hold_coach_seen false (ux §23.7's HOLD_COACH_HELD, the director's ask). It runs last, so the other rows
+## never see a coach.
+const VIEWS_6B: Array[String] = ["held", "lid_off", "held_coach"]
+## T3's HoldCoach: the held mark's key, its gap above the bar, and CoachMark's widest plate.
+const HELD_COACH_KEY: StringName = &"HOLD_COACH_HELD"
+const COACH_GAP: float = 12.0
+const COACH_MAX_W: float = 280.0
 ## ux §23.6: the "Put lid on" pill's height and its gap above the bar.
 const PILL_H: float = 44.0
 const PILL_GAP: float = 12.0
@@ -258,6 +265,8 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 		detail = _measure_held(tag, ui, world, Vector2(w, h), safe, jar)
 	elif view == "lid_off":
 		detail = _measure_lid_off(tag, ui, world, Vector2(w, h), safe, text)
+	elif view == "held_coach":
+		detail = _measure_held_coach(tag, ui, Vector2(w, h), safe, jar)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -745,7 +754,7 @@ func _jar_extent_pt(world: WorldView) -> Vector2:
 
 ## The view's hold or lid state, or "" when t2-view's names aren't there.
 func _state_6b(view: String) -> StringName:
-	var part: Object = _world.get(&"hold" if view == "held" else &"lid") as Object
+	var part: Object = _world.get(&"lid" if view == "lid_off" else &"hold") as Object
 	return StringName(part.get(&"state")) if part != null else &""
 
 
@@ -758,20 +767,30 @@ func _bus_emit(sig: StringName, arg: bool) -> void:
 ## Lifts the jar or takes the lid off the way the hold bar's and the pill's buttons do, and waits up to 4 s
 ## for the view to say so.
 func _open_6b(view: String) -> void:
-	var want: StringName = &"held" if view == "held" else &"off"
-	_bus_emit(&"jar_hold_requested" if view == "held" else &"lid_requested", true)
+	var lid: bool = view == "lid_off"
+	if view == "held_coach":
+		_settings().hold_coach_seen = false
+	var want: StringName = &"off" if lid else &"held"
+	_bus_emit(&"lid_requested" if lid else &"jar_hold_requested", true)
 	var t_end: int = Time.get_ticks_msec() + 4000
 	while Time.get_ticks_msec() < t_end and _state_6b(view) != want:
 		await get_tree().process_frame
 
 
 func _close_6b(view: String) -> void:
-	var want: StringName = &"on_counter" if view == "held" else &"on"
-	_bus_emit(&"jar_hold_requested" if view == "held" else &"lid_requested", false)
+	var lid: bool = view == "lid_off"
+	var want: StringName = &"on" if lid else &"on_counter"
+	_bus_emit(&"lid_requested" if lid else &"jar_hold_requested", false)
 	var t_end: int = Time.get_ticks_msec() + 4000
 	while Time.get_ticks_msec() < t_end and _state_6b(view) != want:
 		await get_tree().process_frame
 	await _settle(0.5)
+	if view == "held_coach":
+		_settings().hold_coach_seen = true
+
+
+func _settings() -> SettingsStore:
+	return session.get_settings()
 
 
 ## True when `c` is drawn: visible in the tree and not faded out anywhere above it.
@@ -869,6 +888,63 @@ func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2
 	else:
 		_fail(tag, "WorldView.lid_rest_hit_rect() is missing")
 	return "pill=%s above_bar=%.1f lid_rest=%s" % [_rect(r), bar.position.y - r.end.y, _rect(rest)]
+
+
+## ux §23.7: the first lift shows HOLD_COACH_HELD above the hold bar, pointing at Put back, with its text. It sits
+## inside the free region (safe top + 8 down to 12 pt above the bar's plate) and inside the 16 pt gutters, covers
+## no hold bar button, and shows its whole message. Reported, not enforced: how much of the held jar it covers.
+func _measure_held_coach(tag: String, ui: UiRoot, screen: Vector2, safe: Vector2, jar: Vector2) -> String:
+	var state: StringName = _state_6b("held_coach")
+	if state != &"held":
+		_fail(tag, "the jar never got to held (state %s)" % ("none" if state == &"" else state))
+		return "hold=%s" % state
+	var hc: Object = ui.get(&"hold_coach") as Object
+	if hc == null:
+		_fail(tag, "UiRoot.hold_coach is missing")
+		return "coach=missing"
+	var key: StringName = StringName(hc.get(&"shown_key"))
+	if key != HELD_COACH_KEY:
+		_fail(tag, "the held coach didn't show on a first lift with hold_coach_seen false (shown_key %s)" % key)
+		return "coach=%s" % key
+	var coach: Control = hc.get(&"coach") as Control
+	if coach == null or not _seen(coach):
+		_fail(tag, "the held coach's mark isn't drawn")
+		return "coach=hidden"
+	var r: Rect2 = coach.get_global_rect()
+	var plate: Rect2 = ui.hud.action_bar.get_global_rect()
+	if r.position.y < safe.x + 8.0 - EPS:
+		_fail(tag, "the coach %s starts above the free region (top %.1f, safe top + 8 is %.1f)" % [_rect(r),
+			r.position.y, safe.x + 8.0])
+	if r.end.y > plate.position.y - COACH_GAP + EPS:
+		_fail(tag, "the coach %s reaches within 12 pt of the hold bar (bar top %.1f)" % [_rect(r), plate.position.y])
+	if r.size.x > COACH_MAX_W + EPS or r.position.x < 16.0 - EPS or r.end.x > screen.x - 16.0 + EPS:
+		_fail(tag, "the coach %s breaks the 280 pt width or the 16 pt gutters" % _rect(r))
+	var bar: Object = ui.hud.get(&"hold_bar") as Object
+	var put_back: Control = bar.call(&"button", &"put_back") as Control if bar != null else null
+	for id: StringName in [&"turn_left", &"zoom_out", &"put_back", &"zoom_in", &"turn_right"]:
+		var b: Control = bar.call(&"button", id) as Control if bar != null else null
+		if b != null and r.intersects(b.get_global_rect().grow(-EPS)):
+			_fail(tag, "the coach %s covers hold bar button %s" % [_rect(r), id])
+	var point_at: float = NAN
+	if put_back != null:
+		var target: float = put_back.get_global_rect().get_center().x
+		point_at = r.position.x + float(coach.get(&"pointer_x"))
+		if absf(point_at - target) > 1.0 + EPS:
+			_fail(tag, "the coach points at x %.1f, Put back's center is %.1f" % [point_at, target])
+	var label: Label = coach.get(&"label") as Label
+	var lines: int = 0
+	if label == null or not _seen(label):
+		_fail(tag, "the coach has no visible label (an empty card)")
+	elif label.text != tr(HELD_COACH_KEY):
+		_fail(tag, "the coach reads %s, expected the text of %s" % [label.text.c_escape(), HELD_COACH_KEY])
+	else:
+		lines = label.get_line_count()
+		if label.get_visible_line_count() < lines:
+			_fail(tag, "the coach shows %d of its %d lines" % [label.get_visible_line_count(), lines])
+	var cover: float = 0.0
+	if jar.y > jar.x:
+		cover = clampf((minf(r.end.y, jar.y) - maxf(r.position.y, jar.x)) / (jar.y - jar.x), 0.0, 1.0)
+	return "coach=%s lines=%d points_at=%.1f covers_jar_height=%.0f%%" % [_rect(r), lines, point_at, cover * 100.0]
 
 
 func _shoot(path: String) -> void:

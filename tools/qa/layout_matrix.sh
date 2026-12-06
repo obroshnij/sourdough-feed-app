@@ -29,7 +29,7 @@ DEVICES="iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max"
 TEXTS="1.0,1.25,1.5"
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
-VIEWS="main feed environment inspect settings journal held lid_off"
+VIEWS="main feed environment inspect settings journal held lid_off held_coach"
 
 for a in "$@"; do
 	case "$a" in
