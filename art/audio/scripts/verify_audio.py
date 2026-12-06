@@ -100,8 +100,8 @@ JAR_HOLD = SRC / "view" / "jar_hold.gd"
 # 6B times: key -> (file, const, the placeholder used until jar_lid.gd exists). Architecture 15.3 and 15.7,
 # ux 23.6, audio-direction 9.5. Once jar_lid.gd exists, each one must be read from its file.
 SIX_B = {
-    "lift_s": (JAR_HOLD, "LIFT_S", 0.45),
-    "set_down_s": (JAR_HOLD, "SET_DOWN_S", 0.40),
+    "lift_s": (JAR_HOLD, "LIFT_S", 0.5),  # D-101
+    "set_down_s": (JAR_HOLD, "SET_DOWN_S", 0.45),
     "unscrew_s": (JAR_LID, "UNSCREW_S", 0.35),
     "carry_s": (JAR_LID, "CARRY_S", 0.35),
     "arc_s": (JAR_LID, "ARC_S", 0.6),
@@ -206,8 +206,9 @@ def _string_map(block: str, file: Path, name: str) -> dict[str, str]:
 
 
 def read_timing(mutant: str = "") -> dict:
-    """Every number the overlap check uses, read from the four sources."""
-    ui, fm, ja, wo = (p.read_text(encoding="utf-8") for p in (UI_ROOT, FEED_MOMENT, JAR_AUDIO, WORLD))
+    """Every number the overlap check uses, read from the sources. FeedMoment's LID_S and World's lid_set
+    threshold belong to today's LidOpener, so they are read only while jar_lid.gd doesn't exist."""
+    ui, ja, wo = (p.read_text(encoding="utf-8") for p in (UI_ROOT, JAR_AUDIO, WORLD))
     if mutant == "snap-at-tap":
         if len(SNAP_LINE.findall(ja)) != 1 or SNAP_LINE.search(ja).group(1) is None:
             raise SourceError("mutant snap-at-tap no longer applies: jar_audio.gd has no `_snap_at = _clock + X`")
@@ -234,13 +235,14 @@ def read_timing(mutant: str = "") -> dict:
              re.findall(r"-?[0-9.]+", pitch_block.split("=", 1)[1])]
     pitched = re.findall(r'file == "(\w+)"', _block(ja, "func _start(", JAR_AUDIO))
     built = JAR_LID.exists()
-    set_thr = None
+    set_thr = lid_s = None
     if not built:  # today's LidOpener: World plays lid_set as the lid drops under a threshold
         lid_fn = _block(wo, "func _on_lid_moved(", WORLD)
         m = re.search(r"k\s*<\s*([0-9.]+)", lid_fn)
         if m is None or "lid_set" not in lid_fn:
             raise SourceError(f"{WORLD.name}: _on_lid_moved's lid_set threshold not found")
         set_thr = float(m.group(1))
+        lid_s = _const(FEED_MOMENT.read_text(encoding="utf-8"), "LID_S", FEED_MOMENT)
     six_b, six_b_from = {}, {}
     for key, (file, name, placeholder) in SIX_B.items():
         if built:
@@ -261,7 +263,7 @@ def read_timing(mutant: str = "") -> dict:
         "beats": beats,
         "hooch_s": _const(ui, "FEED_HOOCH_S", UI_ROOT),
         "first_stretch": _const(ui, "FIRST_FEED_STRETCH", UI_ROOT),
-        "lid_s": _const(fm, "LID_S", FEED_MOMENT),
+        "lid_s": lid_s,
         "set_thr": set_thr,
         "feed": feed,
         "feedback": feedback,

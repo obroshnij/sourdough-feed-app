@@ -141,7 +141,7 @@ Every haptic moment in ux §15 has a sound in this list, including Phase 4's (Vi
 **Headroom: the overlap check (OD-56).** `verify_audio.py` mixes the files sample by sample at the times the game plays them and fails if the 4x true peak of the Master sum is over 0 dBFS. It reads every time, fade and pool size from the code, never from a copy:
 
 - `UiRoot.FEED_BEATS`, `FEED_HOOCH_S` and `FIRST_FEED_STRETCH`
-- `FeedMoment.LID_S`
+- `FeedMoment.LID_S` (until `jar_lid.gd` exists)
 - `JarAudio`'s `FEED` and `FEEDBACK` maps, `SETTLE_FADE_S`, `SKIP_FADE_S`, the Skip's `_snap_at` line, `SFX_POOL`, `STEAL_FADE_S`, `MAX_POPS` and `PITCH_CYCLE`
 - World's `lid_set` threshold (until `jar_lid.gd` exists)
 - For 6B: `JarHold`'s and `JarLid`'s times, `JarAudio.THREAD_GAP_S`, `TouchGestures.DOUBLE_TAP_MS` and `TAP_MAX_MS`, and `UiRoot.SMELL_S` (§9.5)
@@ -281,15 +281,15 @@ Until `src/view/jar_lid.gd` exists, the check uses these placeholders (architect
 
 | Const | File | Placeholder | What |
 |---|---|---|---|
-| `LIFT_S` | `jar_hold.gd` | 0.45 | The lift |
-| `SET_DOWN_S` | `jar_hold.gd` | 0.40 | The put back |
+| `LIFT_S` | `jar_hold.gd` | 0.5 (D-101) | The lift |
+| `SET_DOWN_S` | `jar_hold.gd` | 0.45 (D-101) | The put back |
 | `UNSCREW_S` | `jar_lid.gd` | 0.35 | An automatic unscrew, t 0 to 1 |
 | `CARRY_S` | `jar_lid.gd` | 0.35 | An automatic carry, t 1 to 2 |
 | `ARC_S` | `jar_lid.gd` | 0.6 | The arc to the spot after a twist off |
 | `ASSIST_S` | `jar_lid.gd` | 0.8 | The one-tap assist, split evenly between the unscrew and the carry |
 | `THREAD_GAP_S` | `jar_audio.gd` | 0.03 | The least time between two ticks |
 
-It also reads `DOUBLE_TAP_MS` (300) and `TAP_MAX_MS` (500) from `touch_gestures.gd` and `SMELL_S` (1.2) from `ui_root.gd`. Once `jar_lid.gd` exists, it stops reading World's `lid_set` threshold and drops the old lid's rows.
+It also reads `DOUBLE_TAP_MS` (300) and `TAP_MAX_MS` (500) from `touch_gestures.gd` and `SMELL_S` (1.2) from `ui_root.gd`. Once `jar_lid.gd` exists, it stops reading World's `lid_set` threshold and `FeedMoment.LID_S` (T2's branch deletes that const) and drops the old lid's rows. Checked on 2026-12-06 against T2's working tree, read only: `RESULT: PASS` with every 6B time read from the code, and the mutant gives `FAIL (2)`.
 
 ### 9.6 The 6B overlap rows
 
