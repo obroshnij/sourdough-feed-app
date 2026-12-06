@@ -49,11 +49,16 @@ const NAME_BLOCK_MIN_H: float = 44.0
 const TAP_SLOP: float = 10.0
 ## The line's fit ladder (ux §22.1, game-copy §3.7), first that fits the block's width at the current text
 ## size: everything, then without the weight, then the temperature and the day, then that with the short trend
-## word (only while trending). Each rung: its key, and whether {temp_text} takes the short trend word. The
-## temperature, the trend and the day never drop.
+## word, then that with the trend icon and no word (the last two only while trending). Each rung: its key, and
+## the form of {temp_text} (a key of the reading args). The temperature, the trend and the day never drop.
+## Rung 5 is only reached with a 5-digit day while trending, a clock set decades ahead (ux §22.1, QA's OD-59):
+## the icon still carries the trend, and the readings card and the block's accessible text have the word.
 const INFO_LADDER: Array[Array] = [
-	[&"INFO_LINE", false], [&"INFO_LINE_NO_WEIGHT", false], [&"INFO_LINE_SHORT", false], [&"INFO_LINE_SHORT", true],
+	[&"INFO_LINE", &"icon_text"], [&"INFO_LINE_NO_WEIGHT", &"icon_text"], [&"INFO_LINE_SHORT", &"icon_text"],
+	[&"INFO_LINE_SHORT", &"icon_text_short"], [&"INFO_LINE_SHORT", &"icon_text_only"],
 ]
+## The {temp_text} form of the rungs that show at any trend. The others need a trend to show.
+const INFO_ANY_TREND: StringName = &"icon_text"
 ## The block's accessible text: always the long form with every reading.
 const INFO_A11Y_KEY: StringName = &"INFO_LINE_A11Y"
 ## ux §22.1: the empty jar's line, "Counter, 22 °C".
@@ -111,7 +116,7 @@ var info_tail: Label = null
 ## The text size the line was last laid out at (the icon box follows it).
 var _info_size: int = 0
 ## The ladder rung on show: 0 everything, 1 without the weight, 2 the temperature and the day, 3 that with
-## the short trend word.
+## the short trend word, 4 that with the trend icon and no word.
 var _info_rung: int = 0
 ## The line's text once its crossfade ends.
 var _info_target: String = ""
@@ -487,8 +492,9 @@ func reading_args() -> Dictionary:
 	return _info_args.duplicate()
 
 
-## QA's hook: every rung's text at the current snapshot, the full line first, without the icon. Rung 4 (the
-## short trend word) is there only while trending.
+## QA's hook: every rung's text at the current snapshot, the full line first, without the icon (the mark is
+## dropped, so rung 5 reads "40 °C  · Day 27000" with two spaces). Rungs 4 (the short trend word) and 5 (the
+## icon, no word) are there only while trending.
 func info_ladder() -> PackedStringArray:
 	var out := PackedStringArray()
 	for raw: String in _ladder_raw():
@@ -523,11 +529,11 @@ func _ladder_raw() -> PackedStringArray:
 		return out
 	var trending: bool = not String(_info_args["trend"]).is_empty()
 	for rung: Array in INFO_LADDER:
-		var short: bool = rung[1]
-		if short and not trending:
+		var form: StringName = rung[1]
+		if form != INFO_ANY_TREND and not trending:
 			break
 		var args: Dictionary = _info_args.duplicate()
-		args["temp_text"] = _info_args["icon_text_short" if short else "icon_text"]
+		args["temp_text"] = _info_args[form]
 		out.append(Keys.format(rung[0], args))
 	return out
 
@@ -631,6 +637,7 @@ static func _reading_args(snap: StarterSnapshot) -> Dictionary:
 		"temp_text_steady": Keys.format(TEMP_KEY, {"temp": temp}),
 		"icon_text": Keys.format(temp_key, {"temp": temp, "trend": mark + word}),
 		"icon_text_short": Keys.format(temp_key, {"temp": temp, "trend": mark + short_word}),
+		"icon_text_only": Keys.format(temp_key, {"temp": temp, "trend": mark}),
 		"trend_icon": TREND_ICONS.get(snap.temperature_trend, &""),
 		"day": snap.day_number, "grams": roundi(snap.mass_g), "trend": String(trend_key)}
 

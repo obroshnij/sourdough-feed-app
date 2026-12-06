@@ -6,6 +6,9 @@ extends SliceUiCase
 ## beat. Owner: T3.
 
 const DEVICE: String = "iphone_17e_390x844"
+const TREND_WORDS: Dictionary[StringName, StringName] = {
+	&"warming": &"INFO_TREND_WARMING", &"cooling": &"INFO_TREND_COOLING",
+}
 
 
 func _mount(device: String = DEVICE, scale: float = 1.0) -> void:
@@ -30,14 +33,15 @@ func _snap(location: StringName, temp: float, day: int, mass: float, trend: Stri
 	return s
 
 
-## The line as narrative's templates build it: `rung` 0 everything, 1 without the weight, 2 the temperature
-## and the day, 3 that with the short trend word.
+## The line as narrative's templates build it, as info_text() gives it (no icon): `rung` 0 everything, 1
+## without the weight, 2 the temperature and the day, 3 that with the short trend word, 4 that with no word.
 func _expected(rung: int, location: StringName, temp: int, day: int, grams: int, trend: StringName = &"steady") -> String:
-	var word: String = "" if trend == &"steady" else "INFO_TREND_%s%s" % [String(trend).to_upper(),
+	var word: String = "" if trend == &"steady" or rung == 4 else "INFO_TREND_%s%s" % [String(trend).to_upper(),
 		"_SHORT" if rung == 3 else ""]
-	var temp_text: String = Keys.format(&"PLACE_TEMP_C" if word.is_empty() else &"INFO_TEMP_TREND",
+	var temp_text: String = Keys.format(&"PLACE_TEMP_C" if trend == &"steady" else &"INFO_TEMP_TREND",
 		{"temp": temp, "trend": word})
-	var key: StringName = [&"INFO_LINE", &"INFO_LINE_NO_WEIGHT", &"INFO_LINE_SHORT", &"INFO_LINE_SHORT"][rung]
+	var key: StringName = [&"INFO_LINE", &"INFO_LINE_NO_WEIGHT", &"INFO_LINE_SHORT", &"INFO_LINE_SHORT",
+		&"INFO_LINE_SHORT"][rung]
 	return Keys.format(key, {"place": String(Keys.location(location)), "temp_text": temp_text, "day": day,
 		"grams": grams})
 
@@ -118,6 +122,8 @@ func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
 		[&"counter", 22.0, 12, 148.0, &"steady"], [&"proofing_box", 30.0, 9999, 999.0, &"steady"],
 		[&"counter", 22.0, 12, 148.0, &"warming"], [&"window_sill", 18.0, 120, 154.0, &"cooling"],
 		[&"proofing_box", 40.0, 9999, 999.0, &"cooling"],
+		# QA's EC-43 (OD-59): a 5-digit day while trending, a clock set decades ahead.
+		[&"proofing_box", 40.0, 27000, 999.0, &"warming"], [&"proofing_box", 40.0, 27000, 999.0, &"cooling"],
 	]
 	# iOS first (D-054): the fit is asserted on the four iPhones. The Android sizes are printed only (the
 	# 360 pt phone's 296 pt block is under ux's 307 pt worst case at 150%), for the Android phase.
@@ -153,6 +159,39 @@ func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
 				ui.hud.name_block.size.x, plate.size.y, ui.jar_region().size.y,
 				100.0 * ui.jar_region().size.y / H.device_size(device).y])
 			await _unmount()
+
+
+func test_rung_5_keeps_the_icon_and_drops_the_word_for_a_five_digit_day_while_trending() -> void:
+	# QA-P6-15: on the SE at 150%, rung 4 is 325 pt warming and 312 pt cooling against 311 (ux §22.1 rung 5).
+	await _mount("iphone_se_375x667", 1.5)
+	for trend: StringName in [&"warming", &"cooling"]:
+		ui.apply_snapshot(_snap(&"proofing_box", 40.0, 27000, 999.0, trend))
+		await H.settle(tree)
+		var widths: PackedFloat32Array = ui.hud.info_widths()
+		var block: float = ui.hud.name_block.size.x
+		check_eq(widths.size(), 5, "%s: five rungs while trending" % trend)
+		check_eq(ui.hud.info_rung(), 4, "%s: rung 5 (%s pt against %.0f)" % [trend, widths, block])
+		check(widths[4] <= block + 0.5, "%s: it fits (%.0f of %.0f pt)" % [trend, widths[4], block])
+		check(ui.hud.info_icon.visible and ui.hud.info_icon.get(&"_texture") != null,
+			"%s: the icon carries the trend (rule 7)" % trend)
+		check_eq(ui.hud.info_tail.text, " · " + Keys.format(&"INFO_AGE", {"day": 27000}),
+			"%s: no word after the icon, then the day" % trend)
+		check_eq(ui.hud.info_line.text, Keys.format(&"PLACE_TEMP_C", {"temp": 40}), "%s: the temperature" % trend)
+		# InfoTail fills the rest of the row, so its text is measured, not the node.
+		var tail: float = ui.hud.info_tail.get_theme_font(&"font").get_string_size(ui.hud.info_tail.text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, ui.hud.info_tail.get_theme_font_size(&"font_size")).x
+		var shown: float = ui.hud.info_line.size.x + ui.hud.info_icon.size.x + tail \
+			+ ui.hud.info_row.get_theme_constant(&"separation") * 2.0
+		check_close(shown, widths[4], 0.0, 1.0, "%s: on screen as measured" % trend)
+		check(ui.hud.info_icon.position.x + ui.hud.info_icon.size.x <= ui.hud.info_tail.position.x + 0.5,
+			"%s: the day starts after the icon's box" % trend)
+		check(ui.hud.name_block.accessibility_name.contains(tr(TREND_WORDS[trend])),
+			"%s: the accessible text keeps the word" % trend)
+	ui.apply_snapshot(_snap(&"proofing_box", 40.0, 27000, 999.0))
+	await H.settle(tree)
+	check_eq(ui.hud.info_widths().size(), 3, "steady: three rungs, no trend to show")
+	check(not ui.hud.info_icon.visible, "steady: no icon")
+	await _unmount()
 
 
 func test_a_resize_or_text_size_runs_the_ladder_again_without_a_fade() -> void:
