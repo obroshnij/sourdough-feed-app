@@ -589,7 +589,7 @@ kept  = clamp(kept,  min(5, jar_g), min(100, jar_g))
 flour = clamp(flour, max(10, 0.5 × kept), (200 − kept) / 2)
 water = clamp(water, 0.5 × flour, min(1.5 × flour, 200 − kept − flour))
 ```
-These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open.
+These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open. `python3 -I tools/sim-reference/sim.py caps --seed N --count M` writes a seeded sweep of this rule and the notes as JSON, and checks that every output is inside the bounds and unchanged by a second cap (HF-01; see the sim-reference README).
 
 What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws gave no NaN and nothing out of range. Culture hydration stayed 50 to 150%, food right after the feed ≥ 0.44, and no feed was `hungry` 1 h later. Only the ratios matter to the sim. A 5/25/25 feed and a 40/200/200 feed give identical states (V23), so a hand feed of any size inside the bounds behaves like its ratio in §15. The 6A tiles (D-090) all sit inside the hard bounds. V26 pins exact outcomes at the 50 g and 200 g totals, so a port is tested away from 150 g.
 
