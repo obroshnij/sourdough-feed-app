@@ -10,12 +10,18 @@ Overlaps (doc section 5, OD-56): the files mixed sample by sample at the times t
 the 4x true peak of the sum on Master. The feed sequence (later and first feed, with and without hooch),
 a Skip tried every 10 ms through a later feed, the discard ceremony, and fast taps through the Sfx pool.
 Every time, fade, pool size and step-to-file map is read from the GDScript sources (UiRoot, FeedMoment,
-JarAudio, World), never copied here, so a change there is checked here. A source line this script can no
-longer read fails the check instead of being guessed.
+JarAudio, World, TouchGestures), never copied here, so a change there is checked here. A source line this
+script can no longer read fails the check instead of being guessed.
+
+6B (doc section 9): the screw lid's trips through JarLid's sound rules (a tick at each 45 degrees, lid_free,
+lid_snug, lid_set, lid_rest), the rattle, the double tap's lift and put back, smell with the lid, and the
+feed with the 6B lid trip. Until T2's jar_lid.gd exists, the trip and hold times are the placeholders in
+SIX_B below (architecture sections 15.3 and 15.7), and the feed is checked with both lids: today's
+LidOpener and the 6B trip. Once jar_lid.gd exists, every SIX_B const must be read from the code.
 
 Fails (exit 1) on: a missing or unexpected file, a file that isn't mono 16-bit WAV at 44.1 or 48 kHz, a
 sample peak over -3 dBFS, a loudness more than 1 LU off its target, a first or last sample above -60 dBFS,
-a set over 2 MB, an overlap whose true peak is over 0 dBFS, or a feed that needs more Sfx voices than the
+a set over 2 MB (a RETIRING file may be missing), an overlap whose true peak is over 0 dBFS, or a feed that needs more Sfx voices than the
 pool has (the mix assumes no steal). Needs numpy only: no ffmpeg.
 
 Run: python3 -I art/audio/scripts/verify_audio.py
@@ -43,7 +49,7 @@ MANIFEST = {
     "glass_tink": -24.0,
     "starter_poke": -27.0,
     "lid_lift": -24.0,
-    "lid_set": -24.0,
+    "lid_set": -26.0,
     "band_snap": -24.0,
     "feed_hooch": -23.0,
     "feed_discard": -21.0,
@@ -63,7 +69,18 @@ MANIFEST = {
     "starter_new": -24.0,
     "mold_found": -23.0,
     "mold_discard": -22.0,
+    # 6B (section 9)
+    "jar_lift": -28.0,
+    "jar_set_down": -26.0,
+    **{f"lid_thread_tick_{i}": -36.0 for i in range(1, 5)},
+    "lid_free": -26.5,
+    "lid_snug": -27.5,
+    "lid_rattle": -28.0,
+    "lid_rest": -27.0,
 }
+# Files on their way out: checked while present, not missed once deleted. lid_lift is the plug lid's sound;
+# it goes when JarLid replaces LidOpener (section 9.4), in a follow-up commit after T2's merge.
+RETIRING = {"lid_lift"}
 SET_LIMIT_BYTES = 2 * 1024 * 1024
 AUDIO_SUFFIXES = (".wav", ".ogg", ".mp3", ".flac", ".aiff")
 OVERLAP_CEILING_DB = 0.0
@@ -77,6 +94,21 @@ UI_ROOT = SRC / "ui" / "ui_root.gd"
 FEED_MOMENT = SRC / "view" / "feed_moment.gd"
 JAR_AUDIO = SRC / "view" / "jar_audio.gd"
 WORLD = SRC / "view" / "world.gd"
+TOUCH = SRC / "view" / "touch_gestures.gd"
+JAR_LID = SRC / "view" / "jar_lid.gd"
+JAR_HOLD = SRC / "view" / "jar_hold.gd"
+# 6B times: key -> (file, const, the placeholder used until jar_lid.gd exists). Architecture 15.3 and 15.7,
+# ux 23.6, audio-direction 9.5. Once jar_lid.gd exists, each one must be read from its file.
+SIX_B = {
+    "lift_s": (JAR_HOLD, "LIFT_S", 0.45),
+    "set_down_s": (JAR_HOLD, "SET_DOWN_S", 0.40),
+    "unscrew_s": (JAR_LID, "UNSCREW_S", 0.35),
+    "carry_s": (JAR_LID, "CARRY_S", 0.35),
+    "arc_s": (JAR_LID, "ARC_S", 0.6),
+    "assist_s": (JAR_LID, "ASSIST_S", 0.8),
+    "thread_gap_s": (JAR_AUDIO, "THREAD_GAP_S", 0.03),
+}
+LID_STEPS = 8  # 45 degree steps in the one turn (ux-design 23.6)
 SNAP_LINE = re.compile(r"_snap_at\s*=\s*_clock(?:\s*\+\s*(\w+))?")
 MUTANTS = ("snap-at-tap",)
 
@@ -201,16 +233,36 @@ def read_timing(mutant: str = "") -> dict:
     pitch = [_number(v, f"{JAR_AUDIO.name} PITCH_CYCLE") for v in
              re.findall(r"-?[0-9.]+", pitch_block.split("=", 1)[1])]
     pitched = re.findall(r'file == "(\w+)"', _block(ja, "func _start(", JAR_AUDIO))
-    lid_fn = _block(wo, "func _on_lid_moved(", WORLD)
-    set_thr = re.search(r"k\s*<\s*([0-9.]+)", lid_fn)
-    if set_thr is None or "lid_set" not in lid_fn:
-        raise SourceError(f"{WORLD.name}: _on_lid_moved's lid_set threshold not found")
+    built = JAR_LID.exists()
+    set_thr = None
+    if not built:  # today's LidOpener: World plays lid_set as the lid drops under a threshold
+        lid_fn = _block(wo, "func _on_lid_moved(", WORLD)
+        m = re.search(r"k\s*<\s*([0-9.]+)", lid_fn)
+        if m is None or "lid_set" not in lid_fn:
+            raise SourceError(f"{WORLD.name}: _on_lid_moved's lid_set threshold not found")
+        set_thr = float(m.group(1))
+    six_b, six_b_from = {}, {}
+    for key, (file, name, placeholder) in SIX_B.items():
+        if built:
+            if not file.exists():
+                raise SourceError(f"{file.name} is missing, and jar_lid.gd exists (audio-direction 9.5)")
+            six_b[key] = _const(ja if file == JAR_AUDIO else file.read_text(encoding="utf-8"), name, file)
+            six_b_from[key] = f"{file.name} {name}"
+        else:
+            six_b[key], six_b_from[key] = placeholder, "placeholder"
+    touch = TOUCH.read_text(encoding="utf-8")
     return {
+        "lid_built": built,
+        "six_b": six_b,
+        "six_b_from": six_b_from,
+        "smell_s": _const(ui, "SMELL_S", UI_ROOT),
+        "double_tap_s": _const(touch, "DOUBLE_TAP_MS", TOUCH) / 1000.0,
+        "tap_max_s": _const(touch, "TAP_MAX_MS", TOUCH) / 1000.0,
         "beats": beats,
         "hooch_s": _const(ui, "FEED_HOOCH_S", UI_ROOT),
         "first_stretch": _const(ui, "FIRST_FEED_STRETCH", UI_ROOT),
         "lid_s": _const(fm, "LID_S", FEED_MOMENT),
-        "set_thr": float(set_thr.group(1)),
+        "set_thr": set_thr,
         "feed": feed,
         "feedback": feedback,
         "sfx_pool": int(_const(ja, "SFX_POOL", JAR_AUDIO)),
@@ -301,14 +353,113 @@ def _on_frame(x: float, fps: int | None) -> float:
     return x if fps is None else math.ceil(x * fps - 1e-9) / fps
 
 
+# ------------------------------------------------------------------ the 6B lid (section 9.2)
+class LidSounds:
+    """JarLid's sound rules, fed the lid's trip value t (0 on, 1 free, 2 resting) once per frame, as World
+    will: a tick at each k/8 crossed (variant k % 4 + 1, at most one per THREAD_GAP_S, extra crossings
+    dropped), lid_free at 1 going up, lid_snug at 0 going down after t reached 1/8, lid_set at 1 from above
+    after t reached 1.1, lid_rest at 2 after t was 1.9 or less."""
+
+    def __init__(self, gap_s: float, t0: float = 0.0) -> None:
+        self.gap = gap_s
+        self.prev = t0
+        self.last_tick = -1e9
+        self.snug_armed = t0 >= 1.0 / LID_STEPS
+        self.set_armed = t0 >= 1.1
+        self.rest_armed = t0 <= 1.9
+        self.voices: list[Voice] = []
+
+    def step(self, now: float, cur: float) -> None:
+        a, b = self.prev, cur
+        self.prev = cur
+        if a == b:
+            return
+        up = b > a
+        marks = [k for k in range(1, LID_STEPS) if (a < k / LID_STEPS <= b if up else b <= k / LID_STEPS < a)]
+        if marks and now - self.last_tick >= self.gap - 1e-9:
+            k = marks[0] if up else marks[-1]
+            self.voices.append(Voice(f"lid_thread_tick_{k % 4 + 1}", now))
+            self.last_tick = now
+        if up and a < 1.0 <= b:
+            self.voices.append(Voice("lid_free", now))
+        if not up and b <= 0.0 < a and self.snug_armed:
+            self.voices.append(Voice("lid_snug", now))
+            self.snug_armed = False
+        if not up and b <= 1.0 < a and self.set_armed:
+            self.voices.append(Voice("lid_set", now))
+            self.set_armed = False
+        if up and a < 2.0 <= b and self.rest_armed:
+            self.voices.append(Voice("lid_rest", now))
+            self.rest_armed = False
+        self.snug_armed |= cur >= 1.0 / LID_STEPS
+        self.set_armed |= cur >= 1.1
+        self.rest_armed |= cur <= 1.9
+
+
+def _ease(segments: list[tuple[float, float, float]], at: float, linear: bool = False) -> float:
+    """t at `at` seconds into back-to-back segments (t_from, t_to, seconds), each eased with smoothstep (the
+    automatic trips) or linear (a finger's steady twist)."""
+    acc = 0.0
+    for a, b, secs in segments:
+        if at < acc + secs and secs > 0.0:
+            u = (at - acc) / secs
+            return a + (b - a) * (u if linear else _smoothstep(u))
+        acc += secs
+    return segments[-1][1]
+
+
+def lid_path(segments: list[tuple[float, float, float]], start: float, fps: int | None,
+             until: float | None = None, linear: bool = False) -> list[tuple[float, float]]:
+    """(time, t) once per frame from `start` (on a frame) until the path ends or `until`; every 1 ms with fps
+    None."""
+    total = sum(s for _, _, s in segments)
+    dt = 1.0 / fps if fps else 0.001
+    out, k = [], 1
+    while True:
+        rel = k * dt
+        now = start + rel
+        if until is not None and now >= until - 1e-9:
+            break
+        out.append((now, _ease(segments, min(rel, total), linear)))
+        if rel >= total:
+            break
+        k += 1
+    return out
+
+
+def lid_open(t: dict) -> list[tuple[float, float, float]]:
+    b = t["six_b"]
+    return [(0.0, 1.0, b["unscrew_s"]), (1.0, 2.0, b["carry_s"])]
+
+
+def lid_close_from(t: dict, at: float) -> list[tuple[float, float, float]]:
+    """The automatic trip back on from t = `at`: the carry for what is left of it, then the screw."""
+    b = t["six_b"]
+    segs = []
+    if at > 1.0:
+        segs.append((at, 1.0, b["carry_s"] * (at - 1.0)))
+    segs.append((min(at, 1.0), 0.0, b["unscrew_s"] * min(at, 1.0)))
+    return segs
+
+
+def lid_voices(paths: list[list[tuple[float, float]]], t: dict, t0: float = 0.0) -> list[Voice]:
+    sounds = LidSounds(t["six_b"]["thread_gap_s"], t0)
+    for path in paths:
+        for now, val in path:
+            sounds.step(now, val)
+    return sounds.voices
+
+
 def feed_voices(t: dict, hooch: bool, stretch: float, skip_at: float | None = None,
-                fps: int | None = None) -> list[Voice]:
+                fps: int | None = None, lid: str = "opener") -> list[Voice]:
     """The feed as UiRoot.play_feed_sequence() plays it after Mix (t = 0): the Mix tap and the sheet closing,
     hooch if present, each beat, then the settle (JarAudio.on_feed): a normal settle fades feed_stir over
     SETTLE_FADE_S and starts band_snap at once. A Skip at `skip_at` stops the beats, taps, fades every live
     feed step over SKIP_FADE_S, and starts band_snap after JarAudio's snap delay. The lid lifts with the
-    first step into the jar (FeedMoment) and lowers at the settle; lid_set plays as it crosses World's
-    threshold. With fps, every event lands on a frame and the lid moves one step per frame."""
+    first step into the jar (FeedMoment) and lowers at the settle. lid "opener" is today's LidOpener:
+    lid_lift, then lid_set as it crosses World's threshold. lid "jarlid" is 6B's automatic trip (section
+    9.4): it opens from the first step into the jar and closes from wherever it is at the settle, with
+    LidSounds' rules. With fps, every event lands on a frame and the lid moves one step per frame."""
     feed = t["feed"]
     v = [Voice(t["feedback"]["mix"], 0.0), Voice("sheet_close", 0.0)]
     steps = ([("hooch", t["hooch_s"])] if hooch else []) + t["beats"]
@@ -325,7 +476,8 @@ def feed_voices(t: dict, hooch: bool, stretch: float, skip_at: float | None = No
         v.append(Voice(feed[step], at))
         if step in ("hooch", "discard") and lift_at is None:
             lift_at = at
-            v.append(Voice("lid_lift", at))
+            if lid == "opener":
+                v.append(Voice("lid_lift", at))
     feed_files = {f for s, f in feed.items() if s != "settle"}
     if skipped:
         v.append(Voice(t["feedback"]["tap"], settle))
@@ -338,6 +490,13 @@ def feed_voices(t: dict, hooch: bool, stretch: float, skip_at: float | None = No
             if x.file == feed["stir"]:
                 x.fade(settle, t["settle_fade_s"])
         v.append(Voice(feed["settle"], settle))
+    if lid == "jarlid":
+        if lift_at is not None:
+            opening = lid_path(lid_open(t), lift_at, fps, until=settle)
+            reached = opening[-1][1] if opening else 0.0
+            closing = lid_path(lid_close_from(t, reached), settle, fps) if reached > 0.0 else []
+            v += lid_voices([opening, closing], t)
+        return v
     lifted = 0.0 if lift_at is None else settle - lift_at
     if fps is not None:
         lifted = round(lifted * fps) / fps
@@ -377,13 +536,14 @@ def tap_storm(clips: dict, t: dict, file: str, spacing: float, count: int, sr: i
     return voices
 
 
-def _with_pops_in_phase(mix: np.ndarray, clips: dict, t: dict) -> np.ndarray:
-    """The loudest MAX_POPS pops at full volume, each placed so its peak lands on the mix's peak in phase."""
+def _with_pops_in_phase(mix: np.ndarray, clips: dict, t: dict, until: int | None = None) -> np.ndarray:
+    """The loudest MAX_POPS pops at full volume, each placed so its peak lands on the mix's peak in phase.
+    With `until` (a sample), only a peak before it: no new pop starts once the jar or lid moves (9.2)."""
     out = mix.copy()
     pops = sorted((f for f in clips if f.startswith("bubble_pop_")), key=lambda f: -np.abs(clips[f]).max())
     for f in pops[:t["max_pops"]]:
         y = clips[f]
-        p, q = int(np.argmax(np.abs(out))), int(np.argmax(np.abs(y)))
+        p, q = int(np.argmax(np.abs(out[:until]))), int(np.argmax(np.abs(y)))
         sign = 1.0 if np.sign(out[p]) == np.sign(y[q]) else -1.0
         a = p - q
         lo, hi = max(a, 0), min(len(out), a + len(y))
@@ -395,28 +555,32 @@ def check_overlaps(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
     rows: list[tuple[str, float]] = []
     tp = A.true_peak_db
 
-    def feed_row(label: str, hooch: bool, stretch: float) -> None:
+    def pool_check(label: str, v: list[Voice]) -> None:
+        n = _max_sfx_voices(clips, v, sr)
+        if n > t["sfx_pool"]:
+            failures.append(f"overlap {label}: needs {n} Sfx voices, the pool has {t['sfx_pool']}")
+
+    def feed_row(label: str, hooch: bool, stretch: float, lid: str) -> None:
         worst = (-math.inf, 0)
         for fps in FRAME_RATES:
-            v = feed_voices(t, hooch, stretch, fps=fps)
-            n = _max_sfx_voices(clips, v, sr)
-            if n > t["sfx_pool"]:
-                failures.append(f"overlap {label} at {fps} fps: needs {n} Sfx voices, "
-                                f"the pool has {t['sfx_pool']}")
+            v = feed_voices(t, hooch, stretch, fps=fps, lid=lid)
+            pool_check(f"{label} at {fps} fps", v)
             worst = max(worst, (tp(render(clips, v, sr)), fps))
         rows.append((f"{label}, {worst[1]} fps", worst[0]))
 
-    def skip_sweep(hooch: bool, fps: int | None) -> tuple[float, float]:
+    def skip_sweep(hooch: bool, fps: int | None, lid: str) -> tuple[float, float]:
         """A Skip on every frame (or every 10 ms with fps None) until the settle. Sample peaks pick the
         candidates, then the true peak of the loudest few. Returns (true peak, Skip time)."""
-        length = feed_voices(t, hooch, 1.0, fps=fps)[-1].start  # lid_set or band_snap, past the settle
+        length = max(x.start for x in feed_voices(t, hooch, 1.0, fps=fps, lid=lid))  # the last sound
         step = CONTINUOUS_STEP_S if fps is None else 1.0 / fps
         cands = []
         for k in range(1, int(length / step) + 1):
             at = k * step
-            v = feed_voices(t, hooch, 1.0, skip_at=at, fps=fps)
+            v = feed_voices(t, hooch, 1.0, skip_at=at, fps=fps, lid=lid)
             if not any(x.file == t["feedback"]["tap"] and x.start == at for x in v):
                 break  # the settle came first: a Skip from here does nothing
+            if fps is not None:
+                pool_check(f"Skip at {at:.3f} s, {fps} fps, {lid}", v)
             win = render(clips, v, sr, at - 0.01, at + 1.0)
             cands.append((float(np.abs(win).max()), at, v))
         if not cands:
@@ -425,17 +589,22 @@ def check_overlaps(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
         top = [c for c in cands if c[0] >= cands[0][0] * 10 ** (-1.0 / 20.0)][:8]
         return max((tp(render(clips, v, sr)), at) for _, at, v in top)
 
-    feed_row("later feed", False, 1.0)
-    feed_row("later feed with hooch", True, 1.0)
-    feed_row(f"first feed (x{t['first_stretch']:.2f})", False, t["first_stretch"])
-    feed_row(f"first feed with hooch (x{t['first_stretch']:.2f})", True, t["first_stretch"])
-
-    # Skip (the pill shows from the second feed on, so stretch 1), on every frame until the settle.
-    for hooch in (False, True):
-        worst = max((*skip_sweep(hooch, fps), fps) for fps in FRAME_RATES)
-        rows.append((f"Skip{' with hooch' if hooch else ''}, worst at {worst[1]:.3f} s, {worst[2]} fps "
-                     f"(snap +{t['snap_delay_s'] * 1000:.0f} ms)", worst[0]))
-    cont = skip_sweep(False, None)
+    # Today's lid until T2's JarLid lands, and 6B's trip as well (section 9.6); only the trip once it lands.
+    lids = ["jarlid"] if t["lid_built"] else ["opener", "jarlid"]
+    conts = []
+    for lid in lids:
+        tag = "6B lid: " if lid == "jarlid" and not t["lid_built"] else ""
+        feed_row(f"{tag}later feed", False, 1.0, lid)
+        feed_row(f"{tag}later feed with hooch", True, 1.0, lid)
+        feed_row(f"{tag}first feed (x{t['first_stretch']:.2f})", False, t["first_stretch"], lid)
+        feed_row(f"{tag}first feed with hooch (x{t['first_stretch']:.2f})", True, t["first_stretch"], lid)
+        # Skip (the pill shows from the second feed on, so stretch 1), on every frame until the settle.
+        for hooch in (False, True):
+            worst = max((*skip_sweep(hooch, fps, lid), fps) for fps in FRAME_RATES)
+            rows.append((f"{tag}Skip{' with hooch' if hooch else ''}, worst at {worst[1]:.3f} s, {worst[2]} fps "
+                         f"(snap +{t['snap_delay_s'] * 1000:.0f} ms)", worst[0]))
+        conts.append((tag, skip_sweep(False, None, lid)))
+    six_b_rows = check_6b(clips, sr, t, pool_check)
 
     ceremony = [Voice("sheet_close", 0.0), Voice("mold_discard", 0.0)]
     rows.append(("discard ceremony", tp(render(clips, ceremony, sr))))
@@ -446,17 +615,109 @@ def check_overlaps(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
     rows.append((f"starter_poke every 100 ms + {t['max_pops']} pops in phase",
                  tp(_with_pops_in_phase(pokes, clips, t))))
 
+    lid_line = (f"lid {t['lid_s']:g} s, set under {t['set_thr']:g}" if t["set_thr"] is not None
+                else "lid: JarLid")
     print(f"overlaps, from src: beats {', '.join(f'{s} {v:g}' for s, v in t['beats'])}; hooch {t['hooch_s']:g}; "
-          f"lid {t['lid_s']:g} s, set under {t['set_thr']:g}; settle fade {t['settle_fade_s']:g}; "
+          f"{lid_line}; settle fade {t['settle_fade_s']:g}; "
           f"skip fade {t['skip_fade_s']:g}; Skip snap at +{t['snap_name']} ({t['snap_delay_s']:g} s); "
           f"pool {t['sfx_pool']}, steal {t['steal_fade_s']:g}, pops {t['max_pops']}")
+    b, src = t["six_b"], t["six_b_from"]
+    print("6B, " + ("from src" if t["lid_built"] else "placeholders until jar_lid.gd exists") + ": "
+          + "; ".join(f"{k} {b[k]:g}" + ("" if src[k] == "placeholder" else f" ({src[k]})") for k in b)
+          + f"; double tap {t['double_tap_s']:g} s, tap {t['tap_max_s']:g} s, smell {t['smell_s']:g} s")
     print(f"{'overlap':<62}{'TP dBFS':>9}{'margin':>8}")
-    for label, peak in rows:
+    for label, peak in rows + six_b_rows:
         print(f"{label:<62}{peak:>9.2f}{OVERLAP_CEILING_DB - peak:>8.2f}")
         if peak > OVERLAP_CEILING_DB:
             failures.append(f"overlap {label}: true peak {peak:.2f} dBFS is over {OVERLAP_CEILING_DB:.0f}")
-    print(f"info: in continuous time (no frame grid), the worst Skip is {cont[0]:.2f} dBFS at {cont[1]:.2f} s "
-          f"(audio-direction section 5). Not a pass or fail.")
+    for tag, cont in conts:
+        print(f"info: {tag}in continuous time (no frame grid), the worst Skip is {cont[0]:.2f} dBFS at "
+              f"{cont[1]:.2f} s (audio-direction section 5). Not a pass or fail.")
+
+
+def check_6b(clips: dict, sr: int, t: dict, pool_check) -> list[tuple[str, float]]:
+    """The 6B rows (section 9.6), each the worst over the frame rates (and the swept times). Pops are off
+    while the lid or the jar moves (section 9.2), so only the double tap's first tap brings its own pops."""
+    tp = A.true_peak_db
+    b = t["six_b"]
+    rows: list[tuple[str, float]] = []
+
+    def loudest(mixes) -> tuple[float, str]:
+        """Sample peaks pick the candidates, then the true peak of the loudest few (as the Skip sweep)."""
+        cands = sorted(((float(np.abs(x).max()), note, x) for note, x in mixes), key=lambda c: -c[0])
+        top = [c for c in cands if c[0] >= cands[0][0] * 10 ** (-1.0 / 20.0)][:8]
+        return max((tp(x), note) for _, note, x in top)
+
+    def worst_of(label: str, cases) -> None:
+        def mixes():
+            for note, v in cases:
+                pool_check(f"{label} {note}", v)
+                yield note, render(clips, v, sr)
+        best = loudest(mixes())
+        rows.append((f"{label}, worst {best[1]}", best[0]))
+
+    def twists(close: bool):
+        for fps in FRAME_RATES:
+            for turn_s in (0.1, 0.2, 0.35, 0.6, 1.0):  # a full turn's drag, from a flick to a slow twist
+                if close:  # carried back and seated, then screwed on at once
+                    p0 = lid_path([(2.0, 1.0, 0.3)], 0.0, fps, linear=True)
+                    p1 = lid_path([(1.0, 0.0, turn_s)], p0[-1][0], fps, linear=True)
+                    v = lid_voices([p0, p1], t, 2.0)
+                else:  # twisted off, then the arc to its spot right away
+                    p0 = lid_path([(0.0, 1.0, turn_s)], 0.0, fps, linear=True)
+                    p1 = lid_path([(1.0, 2.0, b["arc_s"])], p0[-1][0], fps)
+                    v = lid_voices([p0, p1], t)
+                yield f"{turn_s:g} s turn, {fps} fps", v
+
+    worst_of("6B lid: twist off and arc", twists(False))
+    worst_of("6B lid: seat and twist on", twists(True))
+
+    def trips():
+        half = b["assist_s"] / 2.0
+        for fps in FRAME_RATES:
+            for name, segs in (("auto", lid_open(t)), ("assist", [(0.0, 1.0, half), (1.0, 2.0, half)])):
+                opened = lid_path(segs, 0.0, fps)
+                back = [(c, a, s) for a, c, s in reversed(segs)]
+                yield f"{name} open, {fps} fps", lid_voices([opened], t)
+                yield f"{name} close, {fps} fps", lid_voices([lid_path(back, 0.0, fps)], t, 2.0)
+
+    worst_of("6B lid: automatic and assist trips", trips())
+
+    gap = t["double_tap_s"]
+    rattles = [Voice("lid_rattle", k * gap) for k in range(4)]
+    worst_of("6B lid: rattle on every tap", [(f"{gap:g} s apart", rattles)])
+
+    def smell_cases():
+        open_s = b["unscrew_s"] + b["carry_s"]
+        for fps in FRAME_RATES:
+            for k in range(0, int(open_s * fps) + 2):  # smell starts with the trip, or waits for it
+                at = k / fps
+                opened = lid_path(lid_open(t), 0.0, fps)
+                end = _on_frame(at + t["smell_s"], fps)
+                closed = lid_path(lid_close_from(t, 2.0), max(end, opened[-1][0]), fps)
+                yield f"smell at +{at:.3f} s, {fps} fps", [Voice("smell_swell", at)] + lid_voices([opened, closed], t)
+
+    worst_of("6B lid: smell with the trip", smell_cases())
+
+    def double_taps(first: str, then: str, delay: float):
+        """The first tap's sound at 0, then `then` at the second release plus `delay`, swept over every frame
+        a double tap can take (TouchGestures)."""
+        for fps in FRAME_RATES:
+            for k in range(2, int((gap + t["tap_max_s"]) * fps) + 1):
+                at = k / fps + _on_frame(delay, fps)
+                yield f"{then} at +{at:.3f} s, {fps} fps", [Voice(first, 0.0), Voice(then, at)]
+
+    worst_of("6B hold: tink, then lift", double_taps("glass_tink", "jar_lift", 0.0))
+    worst_of("6B hold: tink, then put back", double_taps("glass_tink", "jar_set_down", b["set_down_s"]))
+    for then, delay in (("jar_lift", 0.0), ("jar_set_down", b["set_down_s"])):
+        def poked(then=then, delay=delay):
+            for note, v in double_taps("starter_poke", then, delay):
+                moves = int(round((v[1].start - delay) * sr))  # the second release: the jar starts to move
+                yield note, _with_pops_in_phase(render(clips, v, sr), clips, t, moves + 1)
+        best = loudest(poked())
+        rows.append((f"6B hold: poke + {t['max_pops']} pops in phase, then {then.split('_', 1)[1]}, worst "
+                     f"{best[1].split(' at ')[1]}", best[0]))
+    return rows
 
 
 # ------------------------------------------------------------------ main
@@ -482,7 +743,10 @@ def main(argv: list[str] | None = None) -> int:
     for name, target in MANIFEST.items():
         path = folder / f"{name}.wav"
         if not path.exists():
-            failures.append(f"{name}.wav: missing")
+            if name in RETIRING:
+                print(f"{name:<22}  retired, not in the set")
+            else:
+                failures.append(f"{name}.wav: missing")
             continue
         total_bytes += path.stat().st_size
         x, sr = read_wav(path)
@@ -513,9 +777,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"set size {total_bytes / 1024:.1f} KB of {SET_LIMIT_BYTES / 1024:.0f} KB")
     if total_bytes > SET_LIMIT_BYTES:
         failures.append(f"set is {total_bytes} bytes, over {SET_LIMIT_BYTES}")
-    if len(clips) == len(MANIFEST):
+    if set(MANIFEST) - RETIRING <= set(clips):
         try:
-            check_overlaps(clips, rate, read_timing(mutant), failures)
+            t = read_timing(mutant)
+            if not t["lid_built"] and "lid_lift" not in clips:
+                raise SourceError("lid_lift.wav is gone, but today's LidOpener still plays it (no jar_lid.gd yet)")
+            check_overlaps(clips, rate, t, failures)
         except (SourceError, OSError) as e:
             failures.append(f"overlap check could not read the game's code: {e}")
     else:
