@@ -1,5 +1,5 @@
 extends TestCase
-## Phase 3 contracts on the pure sim side: the feed planner, forecast words, the return summary, the
+## Phase 3 contracts on the pure sim side: the feed preview, forecast words, the return summary, the
 ## time-lapse keyframes, the history fields the event rules read, and the memorial. Owner: T1.
 
 const T0: int = 1795651200
@@ -28,36 +28,40 @@ func _event(id: StringName, tier: StringName, at: int, uid: int, payload: Dictio
 	return e
 
 
-func test_schedule_question_picks_one_preset_per_answer_at_the_counter() -> void:
+func test_preview_shows_each_amount_and_never_blocks() -> void:
 	if not require(&"p3_contracts"):
 		return
+	# Since D-087 the sheet previews fixed amounts. BT-17 (each amount's peak window at the counter) is
+	# test_phase6_sim's test_the_amounts_peak_inside_their_windows_at_the_counter.
 	var s: StarterState = _mature_at_peak()
-	var expect: Dictionary = {&"soon": "1:1:1", &"later": "1:2:2", &"tomorrow": "1:5:5"}
-	for answer: StringName in FeedPlanner.ANSWERS:
-		var p: FeedPreview = FeedPlanner.plan(s, _counter(), PlayerHistory.new(), answer, &"white_bread",
-			&"pour_off", T0, 0)
-		check_eq(p.ratio_text, expect[answer], "BT-17 %s picks %s" % [answer, expect[answer]])
-		check(p.fits_window and p.fit_key == &"", "%s fits its window" % answer)
-		check_eq(p.discard_g, roundi(s.mass_g - p.action.kept_g), "%s discard in grams" % answer)
-		check(p.forecast.has_window and p.window_key.begins_with("WINDOW_"), "%s has forecast words" % answer)
-		check_eq(p.reason_key, &"", "%s would be accepted" % answer)
-		check_eq(p.timing, &"on_time", "%s is on time at the peak" % answer)
-	var fridge: FeedPreview = FeedPlanner.plan(s, EnvironmentState.at_location(&"fridge"), PlayerHistory.new(),
-		&"later", &"whole_wheat", &"pour_off", T0, 0)
-	check(not fridge.fits_window and fridge.fit_key == &"FEED_FIT_FRIDGE", "the fridge says so, never blocks")
-	check_eq(fridge.ratio_text, "1:2:2", "the answer's own preset when nothing fits")
+	var amounts: FeedAmounts = FeedAmounts.builtin()
+	var expect: Dictionary[StringName, String] = {&"light": "1:1:1", &"medium": "1:2:2", &"hearty": "1:5:5"}
+	for id: StringName in amounts.ids():
+		var p: FeedPreview = FeedPlanner.preview(s, _counter(), PlayerHistory.new(),
+			amounts.action(id, &"white_bread"), T0, 0)
+		check_eq(p.ratio_text, expect[id], "%s is %s" % [id, expect[id]])
+		check_eq(p.fit_key, &"", "%s: no note at the counter" % id)
+		check_eq(p.discard_g, roundi(s.mass_g - p.action.kept_g), "%s discard in grams" % id)
+		check(p.forecast.has_window and p.window_key.begins_with("WINDOW_"), "%s has forecast words" % id)
+		check_eq(p.reason_key, &"", "%s would be accepted" % id)
+		check_eq(p.timing, &"on_time", "%s is on time at the peak" % id)
+	var fridge: FeedPreview = FeedPlanner.preview(s, EnvironmentState.at_location(&"fridge"), PlayerHistory.new(),
+		amounts.action(&"medium", &"whole_wheat"), T0, 0)
+	check_eq(fridge.fit_key, &"FEED_FIT_FRIDGE", "the fridge says so")
+	check_eq(fridge.reason_key, &"", "and never blocks")
+	check_eq(fridge.ratio_text, "1:2:2", "the chosen amount stays")
 	var moldy: StarterState = s.copy()
 	moldy.moldy = true
 	var blocked: FeedPreview = FeedPlanner.preview(moldy, _counter(), PlayerHistory.new(),
-		FeedAction.from_ratio(1.0, 1.0, &"white_bread"), &"", T0, 0)
+		FeedAction.from_ratio(1.0, 1.0, &"white_bread"), T0, 0)
 	check_eq(blocked.reason_key, GameAction.REASON_MOLDY, "a moldy preview carries the refusal")
 	var hoochy: StarterState = s.copy()
 	hoochy.hooch = CatchUp.HOOCH_VISIBLE
-	check(FeedPlanner.preview(hoochy, _counter(), null, FeedAction.from_ratio(1.0, 1.0, &"white_bread"), &"", T0,
+	check(FeedPlanner.preview(hoochy, _counter(), null, FeedAction.from_ratio(1.0, 1.0, &"white_bread"), T0,
 		0).hooch_step, "hooch at 0.10 opens the hooch step")
 	hoochy.hooch = CatchUp.HOOCH_VISIBLE - 0.001
-	check(not FeedPlanner.preview(hoochy, _counter(), null, FeedAction.from_ratio(1.0, 1.0, &"white_bread"), &"",
-		T0, 0).hooch_step, "just under 0.10 has no hooch step")
+	check(not FeedPlanner.preview(hoochy, _counter(), null, FeedAction.from_ratio(1.0, 1.0, &"white_bread"), T0,
+		0).hooch_step, "just under 0.10 has no hooch step")
 
 
 func test_routine_hint_needs_three_far_apart_feeds_and_a_quick_peak() -> void:

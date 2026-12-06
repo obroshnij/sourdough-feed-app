@@ -16,8 +16,8 @@ extends Node
 ## - Events: event_raised(event) fires once per run for each event when it is due. event.presentation() says
 ##   toast, card or sheet. Cards and sheets stay pending until apply(AckEventAction.new(uid, choice)).
 ##   Toasts need no acknowledgement. event_withdrawn(uid) means a raised card went stale: hide it.
-## - Feed sheet: plan_feed(answer, flour, hooch) or preview_feed(last_feed_action()), then
-##   apply(preview.action). Phase 6 (D-087) replaces plan_feed(): see the Phase 6 sequences below.
+## - Feed sheet: preview_feed(last_feed_action()), then apply(preview.action). Since Phase 6 (D-087) the sheet
+##   offers fixed amounts: see the Phase 6 sequences below.
 ## - Mold: the mold_found sheet, confirm, then preview_memorial() and restart_preset() for the memorial and
 ##   restart pages, then naming, then apply(DiscardStarterAction.new(name)): memorial plus new starter at once.
 ##
@@ -61,10 +61,11 @@ extends Node
 ##
 ## Phase 6 call sequences:
 ## - The info line (D-086, D-090, D-091): read StarterSnapshot.location, temperature_c, temperature_trend,
-##   mass_g and day_number from state_changed (or get_snapshot()). No other signal: every accepted apply() emits it (a move, a feed, a
-##   discard, start again), tick() emits on each 60 s step (a new day shows within a minute), and resume and
-##   erase_all_data emit it, so a trend that settles back to steady arrives on a tick too. In the onboarding
-##   demo the age is 0 and the day 1.
+##   mass_g and day_number from state_changed (or get_snapshot()). No other signal: every accepted apply()
+##   emits it (a move, a feed, a discard, start again), tick() emits on each 60 s step (a new day shows within
+##   a minute), and resume and erase_all_data emit it, so a trend that settles back to steady arrives on a tick
+##   too. In the onboarding demo the age is 0 and the day 1. After a long absence the catch-up stops at 14 days
+##   but the sim clock moves to now, so day_number counts the real calendar days.
 ## - Feed sheet (D-087): get_feed_amounts() for the tiles (ids(), default_id, tour_id for B7, action() for
 ##   grams without a forecast). Open on amount_for(last_feed_action()) (the nearest amount when last time
 ##   matches none, D-090), keep last time's exact feed with preview_feed(last_feed_action()) when it is that
@@ -1116,27 +1117,16 @@ func get_forecast_window_key() -> StringName:
 	return ForecastWindow.for_forecast(get_forecast(), _starter.sim_time_unix, now_unix(), local_utc_offset_s())
 
 
-## What a feed would do, for the feed sheet's schedule question. Changes nothing.
+## What a feed would do: its peak forecast. Changes nothing.
 func forecast_feed(feed: FeedAction) -> PeakForecast:
 	return Forecast.peak_window(_starter, _env, feed)
 
 
-## Deprecated by D-087 (the schedule question goes): removed once T3's feed sheet and onboarding stop calling
-## it. Use preview_amount().
-## The feed sheet for a schedule answer (&"soon", &"later", &"tomorrow"): the preset that fits, its grams,
-## discard, forecast words, notes and hooch step. Changes nothing. Runs up to 3 forecasts (about 40 ms).
-## Phase 4: `hydration_pct` is one of FeedPlanner.HYDRATION_PRESETS (60, 100, 125; OD-25: FeedAction.from_preset).
-func plan_feed(answer: StringName, flour_id: StringName, hooch_choice: StringName = &"pour_off",
-		hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT) -> FeedPreview:
-	return FeedPlanner.plan(_starter, _env, _history, answer, flour_id, hooch_choice, now_unix(),
-		local_utc_offset_s(), hydration_pct)
-
-
-## The same preview for a feed the UI already has (an exact preset, or last_feed_action()). Changes nothing.
-## `answer` is deprecated by D-087 and goes with plan_feed(). routine_hint is false for the heartiest amount
-## (D-090).
-func preview_feed(feed: FeedAction, answer: StringName = &"") -> FeedPreview:
-	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, answer, now_unix(), local_utc_offset_s())
+## The feed sheet's preview for a feed the UI already has (last_feed_action(), or an amount's feed): grams,
+## discard, forecast words, notes and the hooch step. Changes nothing. routine_hint is false for the heartiest
+## amount (D-090).
+func preview_feed(feed: FeedAction) -> FeedPreview:
+	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
 	p.routine_hint = p.routine_hint and _routine_note_allowed(feed)
 	return p
 

@@ -45,17 +45,18 @@ func test_hydration_presets_keep_about_150_g() -> void:
 	check_eq(FeedPlanner.HYDRATION_PRESETS[&"loose"], 125.0, "loose 125")
 
 
-func test_planner_feeds_at_the_chosen_hydration() -> void:
+func test_every_amount_feeds_at_the_chosen_hydration() -> void:
 	if not require(&"p4_contracts"):
 		return
 	var s: StarterState = Demo.run_to_peak(_fed_mature(), _counter())
+	var amounts: FeedAmounts = FeedAmounts.builtin()
 	for h: float in [60.0, 100.0, 125.0]:
-		for answer: StringName in FeedPlanner.ANSWERS:
-			var p: FeedPreview = FeedPlanner.plan(s, _counter(), PlayerHistory.new(), answer, &"whole_wheat",
-				&"pour_off", T0, 0, h)
-			check_eq(p.reason_key, &"", "%s at %d%% is accepted" % [answer, roundi(h)])
-			check_between(p.action.hydration_pct(), h - 2.0, h + 2.0, "%s feeds at about %d%%" % [answer, roundi(h)])
-			check(p.forecast.has_window, "%s at %d%% has a forecast" % [answer, roundi(h)])
+		for id: StringName in amounts.ids():
+			var p: FeedPreview = FeedPlanner.preview(s, _counter(), PlayerHistory.new(),
+				amounts.action(id, &"whole_wheat", h), T0, 0)
+			check_eq(p.reason_key, &"", "%s at %d%% is accepted" % [id, roundi(h)])
+			check_between(p.action.hydration_pct(), h - 2.0, h + 2.0, "%s feeds at about %d%%" % [id, roundi(h)])
+			check(p.forecast.has_window, "%s at %d%% has a forecast" % [id, roundi(h)])
 
 
 func test_demo_runs_the_rise_phases_to_the_new_game_starter() -> void:
