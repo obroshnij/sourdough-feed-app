@@ -211,7 +211,9 @@ func test_ac41_6a_one_lid_tap_is_the_assist_two_lift() -> void:
 		return
 	check(jar_rect().encloses(lid), "the jar's hit area holds the lid's (ux §23.2: glass, band and lid)")
 	check(lid.size.x >= 60.0 and lid.size.y >= 60.0, "the lid's hit rect clears 60 x 60 pt: %s" % str(lid.size))
+	world.set_reduce_motion(false)
 	var l0: int = lid_log.size()
+	var n0: int = order.size()
 	tap(lid.get_center(), ms + 1000)
 	await seconds(0.15)
 	check(lid_changes(l0).is_empty(), "nothing yet 150 ms after the tap: %s" % str(lid_changes(l0)))
@@ -219,6 +221,11 @@ func test_ac41_6a_one_lid_tap_is_the_assist_two_lift() -> void:
 	var opened: PackedStringArray = lid_changes(l0)
 	check(not opened.is_empty() and opened[0] == "opening/assist", "the assist's own cause: %s" % str(opened))
 	check(hold_states().is_empty(), "a single lid tap never lifts")
+	# D-101: once the window closes the lid tap also sends starter_tapped(&"glass"), so it dismisses a card.
+	check(order_index(&"starter_tapped", &"glass", n0) >= 0, "the lid tap tinks like the glass (D-101)")
+	# D-101: the tap's assist is ux's 0.8 s trip (full motion), unlike a holder's 0.7 s.
+	var trip: int = lid_trip_ms(&"opening", &"off", l0)
+	check_between(float(trip), ASSIST_MS * 0.9, ASSIST_MS + SLACK_MS, "the assist's trip took %d ms" % trip)
 	var rest: Rect2 = lid_rest_rect()
 	if check(rest.has_area(), "the resting lid has a hit rect"):
 		check(not jar_rect().intersects(rest), "the resting lid is outside the jar's hit area (architecture §15.2)")
@@ -228,6 +235,8 @@ func test_ac41_6a_one_lid_tap_is_the_assist_two_lift() -> void:
 		check(await until(func() -> bool: return lid_state() == &"on", 3.0), "a tap on the resting lid closes it")
 		var closed: PackedStringArray = lid_changes(l1)
 		check(not closed.is_empty() and closed[0] == "closing/assist", "closed by the assist: %s" % str(closed))
+		trip = lid_trip_ms(&"closing", &"on", l1)
+		check_between(float(trip), ASSIST_MS * 0.9, ASSIST_MS + SLACK_MS, "the closing assist took %d ms" % trip)
 	# Two taps on the lid.
 	await seconds(0.4)
 	lid = lid_rect()

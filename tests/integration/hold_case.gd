@@ -37,6 +37,14 @@ const LAND_BASIS: float = 0.0002
 ## The camera back at home after a put back (AC-41.7): degrees, and zoom as a ratio.
 const HOME_DEG: float = 0.1
 const HOME_ZOOM: float = 0.001
+## D-101's times in ms (placeholders until the user tries them on the iPhone): ux's lift and put back, ux's
+## lid assist (a tap or the pill), and a holder's own trip (smell, inspect, the place close, mold). Tests allow
+## 90% below (a first frame's partial delta) and SLACK_MS above (a loaded machine).
+const LIFT_MS: float = 500.0
+const DOWN_MS: float = 450.0
+const ASSIST_MS: float = 800.0
+const HOLDER_TRIP_MS: float = 700.0
+const SLACK_MS: float = 300.0
 
 var world: WorldView = null
 ## The fake clock behind OrbitCamera.now_ms (t2-view's seam). Every real wait adds the real time that passed,
@@ -346,6 +354,26 @@ func swipe(from: Vector2, by: Vector2, steps: int = 8, step_ms: int = 16, rest_m
 		t += step_ms
 		drag(index, from + by * float(i + 1) / float(steps), t)
 	touch(index, from + by, false, t + rest_ms)
+
+
+## The held zoom, where 1x is the held framing: JarHold's if t2-view keeps it there, else the rig's.
+func zoom() -> float:
+	var h: Object = world.get(&"hold") as Object
+	var z: Variant = h.get(&"zoom") if h != null and &"zoom" in h else world.rig.zoom
+	return float(z)
+
+
+## A lid trip's length in real ms: from the first `from_state` row at or after `from` to the next `to_state`
+## row, or -1.
+func lid_trip_ms(from_state: StringName, to_state: StringName, from: int = 0) -> int:
+	var start: int = -1
+	for i: int in range(from, lid_log.size()):
+		var row: Dictionary = lid_log[i]
+		if start < 0 and row["state"] == from_state:
+			start = int(row["real_ms"])
+		elif start >= 0 and row["state"] == to_state:
+			return int(row["real_ms"]) - start
+	return -1
 
 
 ## The camera's pose as (yaw, pitch, zoom).

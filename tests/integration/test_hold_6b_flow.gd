@@ -51,6 +51,10 @@ func test_hold_05_smell_and_feed_open_the_lid_after_the_put_back() -> void:
 			emit(trigger)
 		check(await until(func() -> bool: return hold_state() == &"on_counter", 2.0), "%s: put back first" % trigger)
 		check(await until(func() -> bool: return lid_state() != &"on", 2.0), "%s: then the lid comes off" % trigger)
+		check(await until(func() -> bool: return lid_state() == &"off", 3.0), "%s: and gets to off" % trigger)
+		# D-101: a holder's own trip is the architecture's 0.7 s (full motion).
+		var trip: int = lid_trip_ms(&"opening", &"off")
+		check_between(float(trip), HOLDER_TRIP_MS * 0.9, HOLDER_TRIP_MS + SLACK_MS, "%s: the trip took %d ms" % [trigger, trip])
 		var down: int = order_index(&"jar_hold_changed", &"on_counter", n0)
 		var opening: int = order_index(&"lid_changed", &"opening", n0)
 		check(down >= 0 and opening > down, "%s: the lid opened after on_counter (%d, %d)" % [trigger, down, opening])
@@ -234,6 +238,7 @@ func test_ac41_7_put_back_lands_where_it_was() -> void:
 		if not check(await lift(), "%s: held" % tag):
 			return
 		var lift_ms: int = Time.get_ticks_msec() - t0
+		check(absf(zoom() - 1.0) <= HOME_ZOOM, "%s: each lift starts at 1x (D-101): %.3f" % [tag, zoom()])
 		for i: int in 3:
 			emit(&"jar_hold_nudge", [&"turn_right"])
 			await seconds(0.35)
@@ -243,7 +248,7 @@ func test_ac41_7_put_back_lands_where_it_was() -> void:
 		await seconds(0.6)
 		var turn: float = _turn()
 		check(absf(fmod(turn, 360.0)) > 1.0, "%s: turned away from home (%.1f deg)" % [tag, turn])
-		check(world.rig.zoom > 1.2, "%s: zoomed in (%.2fx)" % [tag, world.rig.zoom])
+		check(zoom() > 1.2, "%s: zoomed in (%.2fx)" % [tag, zoom()])
 		t0 = Time.get_ticks_msec()
 		if not check(await put_back(), "%s: back on the counter" % tag):
 			return
@@ -258,9 +263,10 @@ func test_ac41_7_put_back_lands_where_it_was() -> void:
 			check(lift_ms <= 400 and down_ms <= 400, "%s: lift %d ms, put back %d ms (a 200 ms cut)" % [tag, lift_ms, down_ms])
 		else:
 			check(states.has(&"lifting") and states.has(&"setting_down"), "%s: animated both ways: %s" % [tag, str(states)])
-			# D-096's placeholders 0.45 s and 0.40 s; ux §23.2 says 500 and 450 ms. Real frames, Mac estimate.
-			check_between(float(lift_ms), 350.0, 800.0, "%s: the lift took %d ms" % [tag, lift_ms])
-			check_between(float(down_ms), 300.0, 750.0, "%s: the put back took %d ms" % [tag, down_ms])
+			# D-101: ux's 500 ms up and 450 ms down. From the request to the end state, real frames (Mac
+			# estimate): 90% of the time below for a first frame's partial delta, 300 ms above for a loaded machine.
+			check_between(float(lift_ms), LIFT_MS * 0.9, LIFT_MS + SLACK_MS, "%s: the lift took %d ms" % [tag, lift_ms])
+			check_between(float(down_ms), DOWN_MS * 0.9, DOWN_MS + SLACK_MS, "%s: the put back took %d ms" % [tag, down_ms])
 
 
 # ------------------------------------------------------------------ helpers
@@ -268,11 +274,12 @@ func test_ac41_7_put_back_lands_where_it_was() -> void:
 var _rest: Transform3D = Transform3D.IDENTITY
 
 
-## World only, the at_peak fixture, the jar lifted and held. Records its resting transform first.
+## World only, the at_peak fixture, full motion, the jar lifted and held. Records its resting transform first.
 func _held_world() -> bool:
 	if world == null:
 		if not await mount("at_peak", false):
 			return false
+	world.set_reduce_motion(false)
 	_rest = world.jar.global_transform
 	return check(await lift(), "held")
 
