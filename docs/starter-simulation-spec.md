@@ -559,7 +559,7 @@ What the info line (D-086), the screw lid (D-088, D-089) and the feed by hand (D
 | counter to proofing_box at 30 °C | +1 | 2.1 h |
 | warm_spot to fridge | −1 | 3.6 h |
 
-After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C at 2 h, 20 °C at 3 h, and the cold `dormant` ends at 0.73 h. Because temp_c only ever approaches the place's temperature (§14.2), use a strict `>` against 2.0, never an equality test. All of this is **tuned** (the 1.5 h lag, §3).
+After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C at 2 h, 20 °C at 3 h, and the cold `dormant` ends at 0.73 h. Because temp_c only ever approaches the place's temperature (§14.2), use a strict `>` against 2.0, never an equality test. A move of exactly 2 °C (for example the proofing box dial from 24 to 26 °C) can show the word for one 60 s tick, because temp_c is still a hair short of the old temperature (0.0007 °C after 12 h). That is true and brief, so it stays (QA-P6-14). A starter set exactly to the old temperature never shows it. All of this is **tuned** (the 1.5 h lag, §3).
 
 ### 21.3 Hooch grams
 ```
