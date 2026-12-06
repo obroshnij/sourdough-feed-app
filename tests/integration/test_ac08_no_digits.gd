@@ -4,7 +4,7 @@ extends SliceCase
 ## T3's 12 state fixtures, then scanned. One fixture is also fed and played through its first rise, so the
 ## forecast hint and an info toast are on screen for the scan. Sheets that legitimately show numbers
 ## (the place cards' °C, the feed grams) are not part of the main screen.
-## Phase 6A (D-086, ux §22.5, test-plan AC-38.19): the info line (T3's `Hud.info_line`, node "InfoLine")
+## Phase 6A (D-086, ux §22.5, test-plan AC-38.19): the info line (T3's `Hud.info_row`, node "InfoLine", and all in it)
 ## and the readings card (`card.kind == &"readings"`) show the real readings, so they alone are exempt. The
 ## at_peak fixture is also scanned with the readings card open, so nothing else gains digits beside it. The
 ## line's numbers are checked against the snapshot in test_ac38_info_line.gd. Read through get() and
@@ -75,7 +75,13 @@ func _mount(h: SliceHarness) -> void:
 func _scan(where: String, found: PackedStringArray) -> int:
 	var digit := RegEx.create_from_string("[0-9]")
 	var n: int = 0
-	var line: Control = _ui.hud.get(&"info_line") as Control
+	# T3 b4a1157: the line is the HBox "InfoLine" (Hud.info_row) with InfoText, the trend icon and InfoTail, so
+	# the exemption is the "InfoLine" node and everything under it. Before the icons, the Label itself.
+	var line: Control = _ui.hud.get(&"info_row") as Control
+	if line == null:
+		line = _ui.hud.get(&"info_line") as Control
+	if line != null:
+		check(line.name == &"InfoLine", "the exempt node is the one named InfoLine (%s)" % line.name)
 	var card: Control = _ui.card if _readings_open() else null
 	for c: Control in H.visible_controls(_ui):
 		if line != null and (c == line or line.is_ancestor_of(c)):

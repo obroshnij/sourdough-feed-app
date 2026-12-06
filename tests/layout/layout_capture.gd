@@ -57,6 +57,10 @@ const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "setting
 ## T3's hook names for the info line (agreed 2026-12-06): the node "InfoLine" as `Hud.info_line`, and
 ## `Hud.info_text()`, the line's shown text as one string.
 const INFO_LINE_PROP: StringName = &"info_line"
+## T3 b4a1157: with art's trend icons the line is an HBox, `Hud.info_row` (node "InfoLine"), holding InfoText,
+## the TrendIcon and InfoTail. `Hud.info_widths()` gives each rung's on-screen width with the icon's box.
+const INFO_ROW_PROP: StringName = &"info_row"
+const INFO_WIDTHS_METHOD: StringName = &"info_widths"
 const INFO_TEXT_METHOD: StringName = &"info_text"
 ## ux §22 fit ladder (asked of T3): every rung's text at the current snapshot, full first, and the index shown.
 const INFO_LADDER_METHOD: StringName = &"info_ladder"
@@ -437,7 +441,44 @@ func _check_jar_inside(tag: String, region: Rect2, jar: Vector2) -> void:
 
 ## T3's info line, or null on a tree without it.
 func _info_line(ui: UiRoot) -> Control:
-	return ui.hud.get(INFO_LINE_PROP) as Control
+	var row: Control = ui.hud.get(INFO_ROW_PROP) as Control
+	return row if row != null else ui.hud.get(INFO_LINE_PROP) as Control
+
+
+## The line's Labels: the line itself, or every Label in the row (InfoText and InfoTail).
+func _info_labels(line: Control) -> Array[Label]:
+	var out: Array[Label] = []
+	if line is Label:
+		out.append(line as Label)
+	for c: Node in line.get_children():
+		if c is Label:
+			out.append(c as Label)
+	return out
+
+
+## The shown line's width measured from the nodes on screen, independent of T3's own measure: each visible
+## Label's text in its font, each other visible child's width, and the row's separations.
+func _shown_width(line: Control) -> float:
+	if line is Label:
+		var l: Label = line as Label
+		return l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			l.get_theme_font_size(&"font_size")).x
+	var w: float = 0.0
+	var shown: int = 0
+	for c: Node in line.get_children():
+		var ctl: Control = c as Control
+		if ctl == null or not ctl.visible:
+			continue
+		var l: Label = ctl as Label
+		if l != null:
+			if l.text.is_empty():
+				continue
+			w += l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				l.get_theme_font_size(&"font_size")).x
+		else:
+			w += maxf(ctl.size.x, ctl.get_combined_minimum_size().x)
+		shown += 1
+	return w + float(maxi(shown - 1, 0) * line.get_theme_constant(&"separation"))
 
 
 ## The line's shown text: `Hud.info_text()` when T3 provides it, else the line's own Label text.
@@ -477,11 +518,10 @@ func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> 
 		var cr: Rect2 = c.get_global_rect()
 		if cr.size.x > 0.0 and cr.size.y > 0.0 and cr.grow(-EPS).intersects(r.grow(-EPS)):
 			_fail(tag, "the info line %s overlaps %s %s" % [_rect(r), _name(c), _rect(cr)])
-	var label: Label = line as Label
-	if label != null and (label.autowrap_mode != TextServer.AUTOWRAP_OFF
-			or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
-		_fail(tag, "the info line may wrap or trim (autowrap %d, overrun %d): ux §22 says never" % [
-			label.autowrap_mode, label.text_overrun_behavior])
+	for label: Label in _info_labels(line):
+		if label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+			_fail(tag, "the info line's %s may wrap or trim (autowrap %d, overrun %d): ux §22 says never" % [
+				label.name, label.autowrap_mode, label.text_overrun_behavior])
 	var text: String = _info_text(ui, line)
 	# ux §22.1 (a02b835): rung index 4 shows the trend by its icon only (a 5-digit day while trending).
 	var icon_only: bool = ui.hud.has_method(INFO_RUNG_METHOD) and int(ui.hud.call(INFO_RUNG_METHOD)) >= ICON_ONLY_RUNG
@@ -560,14 +600,28 @@ func _check_info_rung(tag: String, ui: UiRoot, line: Control, text: String, weig
 		return str(rung)
 	if ladder[rung] != text:
 		_fail(tag, "info_text() '%s' isn't rung %d of info_ladder() '%s'" % [_short(text), rung, _short(ladder[rung])])
-	var label: Label = line as Label
-	if label == null:
+	var labels: Array[Label] = _info_labels(line)
+	if labels.is_empty():
 		return str(rung)
+	var label: Label = labels[0]
 	var font: Font = label.get_theme_font(&"font")
 	var fsize: int = label.get_theme_font_size(&"font_size")
-	var room: float = _room(label)
+	var block: Control = ui.hud.get(&"name_block") as Control
+	var room: float = block.size.x if block != null and line is not Label else _room(label)
+	# With the icon, T3's info_widths() is each rung's width including the icon's box; text alone undercounts.
+	var widths: PackedFloat32Array = PackedFloat32Array()
+	if ui.hud.has_method(INFO_WIDTHS_METHOD):
+		widths = ui.hud.call(INFO_WIDTHS_METHOD)
+		if widths.size() != ladder.size():
+			_fail(tag, "info_widths() has %d rungs, info_ladder() %d" % [widths.size(), ladder.size()])
+			widths = PackedFloat32Array()
+	var shown_w: float = _shown_width(line)
+	if shown_w > room + EPS:
+		_fail(tag, "the info line on screen is %.1f pt, over its %.1f pt (measured from the nodes)" % [shown_w, room])
+	if not widths.is_empty() and absf(widths[rung] - shown_w) > 1.0:
+		_fail(tag, "info_widths()[%d] is %.1f pt, but the nodes on screen measure %.1f pt" % [rung, widths[rung], shown_w])
 	for i: int in rung + 1:
-		var w: float = font.get_string_size(ladder[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		var w: float = widths[i] if not widths.is_empty() else font.get_string_size(ladder[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 		if i < rung and w <= room + EPS:
 			_fail(tag, "the info line dropped to rung %d, but rung %d '%s' fits (%.1f of %.1f pt)" % [rung, i,
 				_short(ladder[i]), w, room])

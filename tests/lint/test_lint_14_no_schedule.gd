@@ -1,0 +1,130 @@
+extends TestCase
+## LINT-14 (test-plan AC-39.1, AC-39.2; D-087): the feed sheet no longer asks "When will you check next?".
+## - AC-39.1: none of the retired keys is in en.csv or a pending CSV, and no code names one. No code names a
+##   schedule answer. The deprecated planner in src/core and src/sim is allowed by name until t1-core removes
+##   it (DEPRECATED_PLANNER); everywhere else (src/ui, src/main, src/view...) a hit fails.
+## - AC-39.2: no key the feed sheet or B7 can show tells the player when to feed or check next.
+## Comments are skipped: they may name the history.
+
+const SRC_DIR: String = "res://src"
+const CSVS: PackedStringArray = [
+	"res://src/i18n/en.csv", "res://src/i18n/pending_core.csv", "res://src/i18n/pending_ui.csv",
+	"res://src/i18n/pending_view.csv",
+]
+## From 8618ed5 (the schedule question) and 8a70e40 (the discard line and the empty info line).
+const RETIRED_KEYS: PackedStringArray = [
+	"FEED_SCHEDULE_QUESTION", "FEED_OPTION_SOON_TITLE", "FEED_OPTION_LATER_TITLE", "FEED_OPTION_TOMORROW_TITLE",
+	"FEED_OPTION_SUB", "FEED_ROUTINE_HINT", "FEED_FIT_TOO_WARM", "FEED_FIT_TOO_COOL", "FEED_STEP_TIMING",
+	"FEED_EXACT_BTN", "ONBOARD_FEED_SCHEDULE", "FEED_DISCARD_LINE", "FEED_DISCARD_NONE", "INFO_LINE_EMPTY",
+]
+const SCHEDULE_TOKENS: PackedStringArray = [
+	"&\"soon\"", "&\"tomorrow\"", "ANSWERS", "ANSWER_RATIO", "ANSWER_WINDOW_H", "plan_feed", "FeedPlanner.plan(",
+]
+## t1-core's deprecated planner (game_session.gd plan_feed, feed_planner.gd plan): allowed until it goes. Each
+## entry is "file::token". Shrink this list when t1-core removes it; nothing else may join it.
+const DEPRECATED_PLANNER: PackedStringArray = [
+	"res://src/core/game_session.gd::plan_feed", "res://src/core/game_session.gd::FeedPlanner.plan(",
+	"res://src/sim/feed_planner.gd::ANSWERS", "res://src/sim/feed_planner.gd::ANSWER_RATIO",
+	"res://src/sim/feed_planner.gd::ANSWER_WINDOW_H", "res://src/sim/feed_planner.gd::&\"soon\"",
+	"res://src/sim/feed_planner.gd::&\"tomorrow\"", "res://src/sim/feed_planner.gd::FEED_FIT_TOO_WARM",
+	"res://src/sim/feed_planner.gd::FEED_FIT_TOO_COOL",
+]
+const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
+const ONBOARDING: String = "res://src/ui/overlays/onboarding.gd"
+## AC-39.2: phrases that tell the player when to feed or check next.
+const BANNED: PackedStringArray = [
+	"when will you", "check next", "check back", "come back", "next feed", "feed again", "feed it later",
+	"feed it tomorrow", "later today", "in a few hours", "tomorrow morning", "tonight",
+]
+## Allowed by name: their {window} dates the peak, not a feed; the routine note is advice about amounts (D-090).
+const EXEMPT: PackedStringArray = ["FORECAST_LINE", "FORECAST_HINT", "FEED_ROUTINE_NOTE"]
+## Keys the sheet builds at run time (preview.note_key, fit_key, the tile titles), so the static scan can't see them.
+const DYNAMIC_PREFIXES: PackedStringArray = ["FEED_", "ONBOARD_FEED_"]
+
+
+func test_lint_14a_retired_keys_are_gone() -> void:
+	var catalog: Dictionary[String, String] = _catalog()
+	check(catalog.size() > 500, "the catalog read (%d keys)" % catalog.size())
+	var in_csv: PackedStringArray = PackedStringArray()
+	for key: String in RETIRED_KEYS:
+		if catalog.has(key):
+			in_csv.append(key)
+	check(in_csv.is_empty(), "retired keys still in the CSVs: " + ", ".join(in_csv))
+	var hits: PackedStringArray = PackedStringArray()
+	var allowed: PackedStringArray = PackedStringArray()
+	var files: PackedStringArray = QaFiles.find(SRC_DIR, ".gd")
+	files.append_array(QaFiles.find(SRC_DIR, ".tscn"))
+	check(files.size() > 50, "src scanned (%d files)" % files.size())
+	for path: String in files:
+		var n: int = 0
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			n += 1
+			if line.strip_edges().begins_with("#"):
+				continue
+			var code: String = line.split("##")[0]
+			var tokens: PackedStringArray = PackedStringArray(SCHEDULE_TOKENS)
+			tokens.append_array(RETIRED_KEYS)
+			for token: String in tokens:
+				if not code.contains(token):
+					continue
+				if token in RETIRED_KEYS and not _names_key(code, token):
+					continue
+				if DEPRECATED_PLANNER.has("%s::%s" % [path, token]):
+					allowed.append("%s:%d %s" % [path.get_file(), n, token])
+				else:
+					hits.append("%s:%d names %s" % [path, n, token])
+	check(hits.is_empty(), "schedule ids or retired keys in code:\n    " + "\n    ".join(hits))
+	print("[lint-14] deprecated planner lines still allowed (t1-core removes them): %d" % allowed.size())
+
+
+func test_lint_14b_feed_copy_never_says_when_to_feed() -> void:
+	var catalog: Dictionary[String, String] = _catalog()
+	var keys: PackedStringArray = PackedStringArray()
+	for path: String in [FEED_SHEET, ONBOARDING]:
+		check(FileAccess.file_exists(path), path + " exists")
+		var rx := RegEx.create_from_string("\"([A-Z][A-Z0-9_]{3,})\"")
+		for m: RegExMatch in rx.search_all(FileAccess.get_file_as_string(path)):
+			var k: String = m.get_string(1)
+			if catalog.has(k) and not keys.has(k):
+				keys.append(k)
+	for k: String in catalog:
+		for prefix: String in DYNAMIC_PREFIXES:
+			if k.begins_with(prefix) and not keys.has(k):
+				keys.append(k)
+	check(keys.has("FEED_AMOUNT_QUESTION"), "the sheet's question is in the scan")
+	check(keys.has("ONBOARD_FEED_AMOUNT"), "B7's amount coach is in the scan")
+	check(keys.has("FEED_FIT_FRIDGE"), "the fridge note is in the scan")
+	var hits: PackedStringArray = PackedStringArray()
+	for k: String in keys:
+		if EXEMPT.has(k):
+			continue
+		var low: String = catalog[k].to_lower().replace("’", "'")
+		for phrase: String in BANNED:
+			if low.contains(phrase):
+				hits.append("%s says \"%s\": %s" % [k, phrase, catalog[k]])
+	print("[lint-14] feed and B7 keys scanned: %d" % keys.size())
+	check(hits.is_empty(), "feed or B7 copy says when to feed or check:\n    " + "\n    ".join(hits))
+
+
+## True when `token` appears as a whole key (not a prefix of a longer key, like FEED_OPTION_SUB in a
+## FEED_OPTION_SUBTITLE).
+func _names_key(code: String, token: String) -> bool:
+	var rx := RegEx.create_from_string("(?<![A-Z0-9_])" + token + "(?![A-Z0-9_])")
+	return rx.search(code) != null
+
+
+func _catalog() -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {}
+	for path: String in CSVS:
+		if not FileAccess.file_exists(path):
+			continue
+		var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+		var header: bool = true
+		while f != null and not f.eof_reached():
+			var row: PackedStringArray = f.get_csv_line()
+			if header:
+				header = false
+				continue
+			if row.size() >= 2 and row[0].strip_edges() != "":
+				out[row[0].strip_edges()] = row[1]
+	return out

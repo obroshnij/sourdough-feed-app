@@ -1,6 +1,8 @@
 extends SliceCase
 ## Phase 4, AC-13.5 (with EC-26), AC-13.6, AC-13.7 (the save part) and AC-13.8, through the real Session:
 ## Demo, Session.adopt_starter, AdoptStarterAction, and T1's B1 preset `demo_start`.
+## Phase 6A (AC-40.2, D-087): B7's feed is the amount sheet's tour tile, get_feed_amounts().action(tour_id,
+## white_bread) at 100%, which is `light`, 50/50/50 g, the same grams as the old 1:1:1.
 
 const OFF_GRID_S: int = 37
 
@@ -73,7 +75,7 @@ func test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry() -> void:
 		else:
 			check(h.apply(AdoptStarterAction.new(SliceHarness.STARTER_NAME, &"skip")).ok, "skip adopts")
 		h.play(MIN)
-		var first: ActionResult = h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
+		var first: ActionResult = h.apply(_b7_feed(s, String(path)))
 		check(first.ok, "%s: the B7 feed applies" % path)
 		check_eq(String(first.journal_entry.data.get("timing", "")), "on_time",
 			"%s: the B7 feed lands at the peak (game-mechanics §8.1)" % path)
@@ -141,7 +143,7 @@ func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
 		if label != "just after":
 			continue
 		# B7's feed, then a kill and a relaunch: the tour is over and stays over.
-		check(h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")).ok, "B7 feed")
+		check(h.apply(_b7_feed(s, label)).ok, "B7 feed")
 		h.kill()
 		h.clock.advance(MIN)
 		s = h.launch()
@@ -161,6 +163,20 @@ func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
 	var ks: GameSession = k.launch()
 	check(not ks.is_first_run(), "skip: named after the kill")
 	check_eq(ks.get_history().onboarding_path, &"skip", "skip: the save says skip, so no B7 coach")
+
+
+## AC-40.2: the B7 feed. Before 6A's amounts (no p6a_amounts milestone), the old 1:1:1.
+func _b7_feed(s: GameSession, tag: String) -> FeedAction:
+	if not s.has_method(&"get_feed_amounts"):
+		return FeedAction.from_ratio(1.0, 1.0, &"white_bread")
+	# Through call() and get(), so this file still parses on a tree without T1's FeedAmounts.
+	var table: Object = s.call(&"get_feed_amounts")
+	var tour: StringName = StringName(str(table.get(&"tour_id")))
+	check_eq(tour, &"light", "%s: the tour tile is light (D-090)" % tag)
+	var a: FeedAction = table.call(&"action", tour, &"white_bread") as FeedAction
+	check(a.kept_g == 50.0 and a.flour_total_g() == 50.0 and a.water_g == 50.0, "%s: B7 is 50/50/50 g" % tag)
+	check_eq(StringName(str(s.call(&"amount_for", a))), &"light", "%s: the sheet reopens on light" % tag)
+	return a
 
 
 func _b1() -> StarterState:
