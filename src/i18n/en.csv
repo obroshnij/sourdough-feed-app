@@ -152,11 +152,16 @@ EVENT_WARNING_SIGNS_JOURNAL_BODY,"Warning signs showed up: a musty smell and a t
 EVENT_WARNING_SIGNS_JOURNAL_TITLE,Warning signs
 EVENT_WARNING_SIGNS_OUTCOME_FED,Fed through the warning signs. Look in again tomorrow.
 EVENT_WARNING_SIGNS_TITLE,Warning signs
+FEED_AMOUNT_LINE,"Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water."
+FEED_AMOUNT_ONE_TO_FIVE_TITLE,Hearty
+FEED_AMOUNT_ONE_TO_ONE_TITLE,Light
+FEED_AMOUNT_ONE_TO_TWO_TITLE,Medium
+FEED_AMOUNT_QUESTION,How much to feed?
 FEED_DISCARD_LINE,Take out {grams} g first.
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
 FEED_EXACT_BTN,Pick a ratio
-FEED_FIT_FRIDGE,It’ll barely rise in the fridge. Feed it when it comes out.
+FEED_FIT_FRIDGE,It’ll barely rise in the cold. It gets going once it’s out.
 FEED_FIT_TOO_COOL,Even 1:1:1 will peak late here. A warmer spot fits better.
 FEED_FIT_TOO_WARM,Even 1:5:5 will peak early here. A cooler spot fits better.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
@@ -204,6 +209,9 @@ HYDRATION_STANDARD,Standard
 HYDRATION_STANDARD_NOTE,Equal weights of flour and water. The usual.
 HYDRATION_STIFF,Stiff
 HYDRATION_STIFF_NOTE,Water at 60% of the flour. Thick and firm.
+INFO_LINE,{place} {temp} °C · Day {day} · {grams} g
+INFO_LINE_A11Y,"{place}, {temp} °C. Day {day} in your care. It weighs {grams} g."
+INFO_LINE_EMPTY,{place} {temp} °C
 INSPECT_ANY_DORMANT_RISEN_MEAN,The cold has paused it partway. It will sink slowly while it rests.
 INSPECT_ANY_MOLDY_MEAN,Please discard all of it and wash the jar.
 INSPECT_ANY_MOLDY_OBS,There’s mold on the surface. No need to look closer.
@@ -477,6 +485,7 @@ NOTIF_PEAK_SOON_TITLE,Nearly at its peak
 NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
+ONBOARD_FEED_AMOUNT,"Keep less, feed more, and the peak comes later."
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
 ONBOARD_FEED_DISCARD,"First, the discard: take some out so it won’t overflow."
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.

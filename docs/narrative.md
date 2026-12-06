@@ -281,10 +281,10 @@ Synced with `game-designer` ([`game-design.md`](game-design.md) §3). Beat ids a
 | 4 | B5 Inspect | Coach mark on Inspect, then `bubbles`. The normal inspect card shows. | Bubbles mean activity. | `ONBOARD_INSPECT_*`, `INSPECT_BUBBLES_*` |
 | 5 | B6 Time-lapse | Page, then about 90 to 120 s of sped-up sim with the badge. It pauses at `at_peak`. Coach line on peak. | What a cycle looks like, and what peak is. | `ONBOARD_TIMELAPSE_*` |
 | 6 | B4 Name | Naming page (§6). | Attachment. | `NAME_*` |
-| 7 | B7 First feed | Coach on Feed. Feed sheet with coach lines for discard and the schedule question. Real time starts on confirm. | Feed at peak. The ratio sets when the next peak comes. | `ONBOARD_FEED_*`, `FEED_*` |
+| 7 | B7 First feed | Coach on Feed. Feed sheet with coach lines for discard and the amount tiles (D-087). Mix feeds now, and real time starts on Mix. | Feed at peak. How much you feed sets when the next peak comes. | `ONBOARD_FEED_*`, `FEED_*` |
 | 8 | B8 Handoff | Page with the forecast. Two coach lines: fridge, journal. The first journal entry is written. | When to come back. The fridge exists. | `ONBOARD_HANDOFF_*`, `JOURNAL_DAY_ONE_*` |
 
-**Skip path** ("I know starters"): B1, then B4 naming, then B7's schedule question, then a single toast. The save starts at `at_peak` (the state B6 ends on), so the first feed is on time (mechanics §8.1).
+**Skip path** ("I know starters"): B1, then B4 naming, then B7's feed sheet with no coach lines, then a single toast. The save starts at `at_peak` (the state B6 ends on), so the first feed is on time (mechanics §8.1).
 
 ### 8.2 Onboarding strings
 
@@ -309,6 +309,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_TIMELAPSE_PEAK` | That's its peak: as tall as it gets. Time to feed it. | 60 |
 | `ONBOARD_FEED_COACH` | It's at its peak, so it's ready for a feed. Tap Feed. | 60 |
 | `ONBOARD_FEED_DISCARD` | First, the discard: take some out so it won't overflow. | 60 |
+| `ONBOARD_FEED_AMOUNT` | Keep less, feed more, and the peak comes later. | 60 |
 | `ONBOARD_FEED_SCHEDULE` | More fresh flour for the same starter means a later peak. | 60 |
 | `ONBOARD_FEED_DONE` | Fed. The rubber band marks its new starting line. | 60 |
 | `ONBOARD_HANDOFF_TITLE` | Now, the real clock | 26 |
@@ -322,6 +323,8 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `JOURNAL_DAY_ONE_SKIP_BODY` | Took over from M. today. Named it {name}. Fed it and left it to get on with things. | 200 |
 
 `{window}` comes from the sim's forecast peak time, mapped to the `WINDOW_*` phrases in [`game-copy.md`](game-copy.md) §9.
+
+Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retiring with the "When will you check next?" question. It stays only until `t3-ui`'s B7 stops reading it, then goes in the same merge (game-copy §7). The tour sheet shows the amount tiles with the designer's default preselected, and `ONBOARD_FEED_AMOUNT` rings them. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
 
 ## 9. The memorial moment
 

@@ -16,6 +16,8 @@ WORST = {
     "start_date": 12, "end_date": 12, "grams": 3, "ratio": 5, "flour": 11,
     "smell": 19, "note": 19, "temp": 2, "word": 12, "hint": 34,
     "version": 16,
+    # Phase 6 (D-086, D-087): feed amounts in grams, and the info line's day count
+    "keep_g": 3, "flour_g": 3, "water_g": 3, "day": 4, "place": 12,
 }
 BANNED = [
     "safe", "safely", "probably fine", "should be ok", "scrape", "scraping", "salvage",
