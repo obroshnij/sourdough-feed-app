@@ -355,7 +355,7 @@ Descriptor ids: `SimConstants.DESCRIPTORS`, the spec §13 order, which also brea
 | Field | Type | Unit | Value | Notes |
 |---|---|---|---|---|
 | `temperature_c` | float | °C | `env.temperature_c` | The place's set temperature, raw: 4 in the fridge, 24..30 in the proofing box. The HUD rounds to whole °C, so a later °F setting converts from the raw value |
-| `temperature_trend` | StringName | | `StarterSnapshot.trend_of(state.temp_c, env.temperature_c)` | `warming`, `cooling` or `steady` (D-091). Not steady while the starter's own `temp_c` is **more than** `TREND_THRESHOLD_C` = 2.0 °C away from the place (strict). The line adds a word and an icon, never `temp_c` itself |
+| `temperature_trend` | StringName | | `StarterSnapshot.trend_of(state.temp_c, env.temperature_c)` | `warming`, `cooling` or `steady` (D-091). Not steady while the starter's own `temp_c` is **more than** `SimConstants.TEMP_TREND_C` = 2.0 °C away from the place (strict; the reference model's name, D-096). The line adds a word and an icon, never `temp_c` itself |
 | `mass_g` | float | g | `state.mass_g` | The starter only, not the jar. Changes only at a feed; no drift (D-091). The HUD rounds to whole grams |
 | `age_days` | int | days | `maxi(state.sim_time_unix - state.born_unix, 0) / 86400` | Elapsed whole days, the same count as `Memorial.days_together()`. **Unused by the line** (it shows `day_number`); kept because QA tests it and it costs nothing |
 | `day_number` | int | day | `LocalDay.day_index(sim_time, off) - LocalDay.day_index(born, off) + 1` | **What the line shows** ("Day {day}", D-090). The local calendar day, 1 on adoption day, matching the journal's "Day one". It turns over at local midnight, so a 21:00 adoption reads Day 2 the next morning |
