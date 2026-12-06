@@ -2119,7 +2119,7 @@ Every haptic follows the Haptics setting. Sounds are sound-designer's: the spoon
 
 | Item | Proposal |
 |---|---|
-| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11) and so does art-director: the jar never moves between places (art §19.1), so the one lid spot and the counter scale work for all of them. Waiting on the director's confirmation |
+| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11) and so does art-director: the jar never moves between places (art §19.1), so the one lid spot and the counter scale work for all of them. **Decided** (D-095, D-096) |
 | "Do the rest" | Not specced. Today, finishing quickly means "Do it for me" once per step (up to 7 taps), or ✕ then Feed → Do it for me (3 taps, losing the hand-measured grams). Add it only if playtests ask |
 | Hold rates | The §24.2 rates are starting values. T2 tunes them on the iPhone 13 Pro (device) |
 
