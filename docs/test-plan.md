@@ -1,6 +1,8 @@
 # Test plan
 
-Owner: `qa-engineer`. Status: Phase 5 (iOS validation, D-072). Last updated 2026-12-05 (D-082, no background room tone: AC-22.10 removed; AC-22.1, 22.2, 22.7, 22.11 and 22.12 reworded; the new AC-22.13 "idle is silent"; their traceability, MAN-D5, MAN-P5.5 and OD-55; then the sound-designer's overlap numbers in AC-22.11, finding QA-P5-7 (the feed's hooch and settle beats never reach the jar), AC-22.6 and 05.7 to part, MAN-D4, OD-56; then the `no-room-tone` test names with QA's runs and 2 mutants on d4b1f67, QA-P5-7 fixed by D-083 there, a MAN-D4 Skip item, and OD-55 done with R-6; then the OD-56 lint's numbers in AC-22.11, run by QA on d25238b, and QA-P5-8, a rare Skip clip; then the merged tree's strict gate: AC-22.6, 22.13 and 05.7 covered and QA-P5-7 closed, R-6's timeout raised to 1200 s after three gates hit 600 s, LINT-13 (Bus names) and OD-57). Before that, 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
+Owner: `qa-engineer`. Status: Phase 6 (hands-on care, D-085). Last updated 2026-12-06 (the Phase 6 rows, §3C: 6A's info line, feed amounts and B7 in full, with 6B and 6C drafts; D-086 to D-094; BT-17 revised and BT-18 to BT-23 in §4.2; EC-41 to EC-50; MAN-P6A; the Phase 6 definition of done; OD-58 to OD-60). Before that, 2026-12-05 (D-082, no background room tone: AC-22.10 removed; AC-22.1, 22.2, 22.7, 22.11 and 22.12 reworded; the new AC-22.13 "idle is silent"; their traceability, MAN-D5, MAN-P5.5 and OD-55; then the sound-designer's overlap numbers in AC-22.11, finding QA-P5-7 (the feed's hooch and settle beats never reach the jar), AC-22.6 and 05.7 to part, MAN-D4, OD-56; then the `no-room-tone` test names with QA's runs and 2 mutants on d4b1f67, QA-P5-7 fixed by D-083 there, a MAN-D4 Skip item, and OD-55 done with R-6; then the OD-56 lint's numbers in AC-22.11, run by QA on d25238b, and QA-P5-8, a rare Skip clip; then the merged tree's strict gate: AC-22.6, 22.13 and 05.7 covered and QA-P5-7 closed, R-6's timeout raised to 1200 s after three gates hit 600 s, LINT-13 (Bus names) and OD-57). Before that, 2026-12-03 (the Phase 5 rows, §3B; D-081, no in-app sound settings: AC-22, MAN-D5; D-079, views into the jar: AC-08.4, MAN-P5.5).
+
+**Phase 6 additions:** the acceptance criteria AC-38 to AC-42 with findings QA-P6-1 to QA-P6-13 and an opening count (§3C), the headless hint width test and the info line's fit ladder in the layout matrix, BT-17 revised and BT-18 to BT-23 (§4.2), edge cases EC-41 to EC-50 (§5), the iPhone checklist MAN-P6A (§6), the Phase 6 definition of done (§10) and open items OD-58 to OD-60 (§13).
 
 **Phase 5 additions:** the acceptance criteria AC-28 to AC-37 with first findings and an opening count (§3B), SAVE-21 (a real kill mid-save, §2.4), the iPhone checklist MAN-P5.0 to MAN-P5.11 that folds in the open MAN-D items (§6), the battery and thermal method (§7), the Mac window layout matrix for 4 iPhone sizes with verified simulator sizes (§9), new edge cases EC-33 to EC-40 (§5), the Phase 5 definition of done (§10) and open items OD-49 to OD-54 (§13). Gate on QA's branch at 850251d (2026-12-03, about 5.5 min): "RESULT: 600 passed, 0 failed, 0 skipped" and "RUN: PASS (godot 600 passed, 0 failed, 0 skipped; lints 6 passed, 0 failed, 0 skipped)", with 0 "Unicode parsing error" lines in the whole log. The import needed no retry.
 
@@ -36,13 +38,14 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 3. Acceptance criteria for the 12 vertical-slice items (and the Phase 4 re-scope, §3.14)
 3A. Phase 4 acceptance criteria (AC-13 to AC-27)
 3B. Phase 5 acceptance criteria (AC-28 to AC-37)
+3C. Phase 6 acceptance criteria (AC-38 to AC-42)
 4. Sim and time tests tied to the specs
 5. Edge-case catalog
 6. What can't be automated, with manual checklists
 7. Performance
 8. Accessibility checks
 9. Device and screen matrix (the iPhone 13 Pro, and 4 iPhone sizes in a Mac window)
-10. Definition of done (Phases 2 to 5)
+10. Definition of done (Phases 2 to 6)
 11. Bug severity scale
 12. Seams the tests use
 13. Open items
@@ -444,7 +447,7 @@ Input is injected with `InputEventScreenTouch` and `InputEventScreenDrag`. Numbe
 |---|---|---|---|---|
 | AC-08.1 | Each of the 11 state fixtures | The main screen | The pill shows that state's icon shape (UX §11) and its `STATUS_<ID>_WORD`, `STATUS_<ID>_HINT` and `STATUS_<ID>_TAP` keys, all non-empty. `dormant` uses `STATUS_DORMANT_COLD_*` when `ferm(temp_c)` < 0.30, else `STATUS_DORMANT_STARVED_*`. All 11 icons differ. The word renders in ink, and the tone is on the icon and border only. | auto |
 | AC-08.2 | App open | The state changes | The pill updates when `state_changed` fires: a 250 ms crossfade plus a pulse, crossfade only with reduce motion. | auto |
-| AC-08.3 | The main screen, its toasts and cards | All visible text | No `[0-9]` outside the player-typed name (UX §4). | auto |
+| AC-08.3 | The main screen, its toasts and cards | All visible text | No `[0-9]` outside the player-typed name (UX §4). Phase 6: the `InfoLine` node and the readings card are exempt (AC-38.19). | auto |
 | AC-08.4 | Inspect `height`, `bubbles`, `surface` | Each chip | Views that don't open the jar (`height`, `bubbles`): the camera reaches the kind's framing in 500 ms. Views into the jar (D-079: `surface` always, and `top` on a full jar): the lid has lifted clear before the camera passes the rim, and the camera arrives within 0.8 s (D-079 accepted this). By the constants that is 0.75 s: the lid leads by 0.25 s (`LidOpener.MOVE_S` 0.5 × `WorldView.LID_LEAD_K` 0.5), then the camera's 0.5 s glide. T2 measured about 0.73 s. When the view closes, the lid goes back and settles. At mold the jar stays closed (D-079). With reduce motion, the lid and the camera cut together. The card appears within 3 s. The readout keys follow spec §14 at its thresholds. Two taps (UX §7). `consistency` and `development` are absent in the slice. | auto |
 | AC-08.5 | `moldy` | Every action | Inspect and Journal work. Feed, Smell and Place are locked: each shows a 12 pt lock badge (never color alone) and, when tapped, a visible reason: Feed gives the `MOLD_FEED_BLOCKED` toast, Smell the "Best not" card (`SMELL_MOLDY_*`), Place the `REASON_MOLDY_LOCKED` toast. `mold_found` can be closed with "Not yet", and then a non-dismissable discard card stays above the bar. Discarding takes exactly 2 taps: "Discard it", then "Discard" in the confirmation (UX §7). The `surface` inspect and the status explainer say discard. The scientist signs off on every `unhealthy` and `moldy` string. LINT-06 passes. (UX numbers per ux-designer, 2026-11-26. D-043: T3 builds the locks in Phase 3.) | auto + review |
 | AC-08.6 | Grayscale captures of all 11 states, in random order | Reviewed | Every state is named from the icon and word alone. | review |
@@ -796,7 +799,7 @@ Play order (game-design §3): B1, B2, B3, B5, B6, B4, B7, B8. The B6 demo is the
 | AC-13.6 | The demo at `at_peak` | B4: the name is confirmed (`Session.adopt_starter`) | One save write. Its starter is `at_peak` by `rise_phase`, `sim_time_unix` = `grid(now)`, maturity 0.2, at `counter`, with the confirmed name. `meta` shows no time travel. A relaunch 60 s later catches up exactly 1 step and doesn't re-anchor (`meta.clock_reanchors` unchanged). | auto, QA |
 | AC-13.7 | No save | "I've kept a starter before" (the skip path) | B2, B3, B5 and B6 never show. B4 (naming) and the B7 question do. The save comes from the same at-peak `new_game` preset, so the B7 feed's timing class is `on_time`. Every P0 and P1 option is open at once: 4 flours, 3 hydration presets, 5 places, 5 inspect kinds (progression §3). | auto, QA + T3 |
 | AC-13.8 | The tour path, or the skip path | The B7 feed | Exactly one day-one journal entry, with body `JOURNAL_DAY_ONE_BODY` (tour) or `JOURNAL_DAY_ONE_SKIP_BODY` (skip) and the name. A second feed adds none. | auto, QA |
-| AC-13.9 | B7 | The schedule question, then Mix | The 3 answers of game-mechanics §2.2 are offered, and the feed is the starter's first real-time feed. B8 shows the forecast in time-of-day words (no digits, AC-08.3) and the one fridge line. From the feed on, each minute's tick advances exactly 1 step. | auto, T3 |
+| AC-13.9 | B7 (replaced by AC-40 in Phase 6, D-087) | The schedule question, then Mix | The 3 answers of game-mechanics §2.2 are offered, and the feed is the starter's first real-time feed. B8 shows the forecast in time-of-day words (no digits, AC-08.3) and the one fridge line. From the feed on, each minute's tick advances exactly 1 step. | auto, T3 |
 | AC-13.10 | Any beat after B4 (named) | Killed, then relaunched | The named starter is there: never a second starter, never a lost name. If the B7 feed wasn't made, onboarding resumes at B7 only while the starter is still `at_peak`; otherwise normal play starts (ux §14.4). | auto, QA + T3 |
 | AC-13.13 | Tap budgets (ux §7, Phase 4 rows) | Scripted | The tour takes at least 11 taps and no path through it needs more than its budget. The skip path takes 3. A new starter from the empty jar takes 2 (AC-18.6). | auto, T3 |
 | AC-13.11 | A running game | Settings, "Replay tutorial" (ux §14), if it ships in Phase 4 | The coach marks and demo play on a copy. The real starter, journal and save are byte-unchanged apart from `meta`. | **dropped (D-069):** D-062 cut "Replay tutorial" from the MVP |
@@ -1321,6 +1324,191 @@ On the track branches (not merged, so not counted above): 29.3 passes on T1's 39
 
 ---
 
+## 3C. Phase 6 acceptance criteria (AC-38 onward)
+
+Owner: `qa-engineer`. Drafted 2026-12-06 on `phase-6-hands-on` (03796fa, D-091).
+
+**Scope:** D-085 to D-092. 6A ("Always know": the info line and feeding by amounts) is being built, so its rows are written in full (AC-38 to AC-40). 6B ("Hold the jar") and 6C ("Feed by hand") are in design: their rows (AC-41, AC-42) are drafts from game-designer's rules BT-20 to BT-23 (game-mechanics 6acc554, c39fda5) and the scientist's V22 to V25 (spec v1.2, 1a80fd7), and §3C.6 lists what QA still needs.
+
+**Sources for 6A:**
+- Decisions: D-086, D-087, D-090, D-091, D-092.
+- ux-design §22 to §24, committed at 6540198 in ux's worktree (not yet merged), with the QA checks in §23.8 and §24.9. A number not yet in the text is tagged TBD-UX.
+- data-models §8 and architecture §3.3 (tech-architect, b20608c).
+- game-designer: A1 to A7, the windows, and BT-18 and BT-19.
+- t1-core:
+  - snapshot fields: `StarterSnapshot.temperature_c`, `mass_g`, `day_number`, `age_days`, `temperature_trend`, and the helper `StarterSnapshot.trend_of()`
+  - Session calls: `Session.get_feed_amounts()`, `preview_amount()`, `amount_for()`
+  - milestones: `p6a_readings`, `p6a_amounts`
+- t3-ui:
+  - the name block: `Hud.name_block` (VBox "NameBlock", row 1), which holds `Hud.info_line` (Label "InfoLine")
+  - the line's text and fit: `Hud.info_text()`, `Hud.info_ladder()`, `Hud.info_rung()`, `Hud.reading_args()`, `Hud.readings_pressed`
+  - the pre-feed hold: `UiRoot.hud_held`
+  - the readings card: `card.kind == &"readings"`
+  - the feed sheet: `FeedSheet.amount`, `amount_tiles`, `amount_label`
+- narrative (8a70e40, aceb105):
+  - the line: `INFO_LINE`, `_NO_WEIGHT`, `_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING` and `_COOLING` (each with a `_SHORT` form)
+  - the readings card: `READINGS_*`
+  - the feed sheet: `FEED_AMOUNT_<ID>_TITLE`, `FEED_AMOUNT_LINE`, `FEED_ROUTINE_NOTE`, `ONBOARD_FEED_AMOUNT`
+
+**Rules for this section:** as in §3B.
+- Device rows run on the iPhone 13 Pro and are labeled "iPhone 13 Pro (device)". Mac numbers are "Mac estimate".
+- The Check column names who writes the test.
+- A row that needs a track's new API lands with that track's commit, never as a skipped file.
+- The tile ids `light`, `medium` and `hearty` are UI-only (D-090) and never saved.
+
+### AC-38 The info line (D-086, D-090, D-091, D-092, ux §22)
+
+A one-line subtitle under the starter's name, inside the name block: "Counter 22 °C · Day 12 · 148 g". While the starter lags its place, it reads "Counter 22 °C ↑ warming up · Day 12 · 148 g".
+- **Day N** counts local calendar days, Day 1 on the adoption day (D-090).
+- **The temperature** is the place's set temperature, never the starter's `temp_c` (D-091).
+- **The weight** is `mass_g`, with no drift between feeds (D-091; V25).
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-38.1 | A named starter in each of T3's 12 state fixtures, at each of the 5 places (the proofing box at 24, 27 and 30 °C) | The main screen at 390 pt, 100% text | `info_text()` is rung 0, `INFO_LINE` filled from `Session.get_snapshot()`: the place's name (the same word as its place card), `roundi(temperature_c)` °C, "Day" and `day_number`, `roundi(mass_g)` g, and no other digit. The snapshot is checked against the sim's own values (`env.temperature_c`, `state.mass_g`, the Day N formula), never against constants. | auto, QA (integration) + T1 (snapshot unit) |
+| AC-38.2 | The fridge; the proofing box | The main screen; the dial moved 24 to 30 | 4 °C in the fridge, never the kitchen's 22 (D-086). In the box, the dial's value. | auto, QA |
+| AC-38.3 | The counter, the app open | A move to the fridge, sampled every frame from the tap until the plate is back | The line changes at the tap, while the plate is tucked under the place sheet, so the plate comes back already showing the fridge (ux §22.4). No frame shows the new name with the old temperature, or the reverse. A quick move back (inside OD-22's merge window) ends on the last place. | auto, QA + T3 |
+| AC-38.4 | Mass M0, the `light` tile (M1 = 150 g at 100%) | Mix, sampled every frame through the sequence | Every frame shows M0 or M1. The line changes once, at `feed_moment(&"settle")`, on the same frame as the pill's change to `freshly_fed` (`UiRoot.hud_held` keeps the pre-feed snapshot from Mix until then), never ahead of the jar. Skip and reduce motion end on M1. Hooch stirred in adds no mass (spec §6). | auto, QA + T3 |
+| AC-38.5 | Adopted at 21:00 local (FakeClock), the app open | `tick()` through the next 48 h | Day 1 until local midnight, then Day 2 on the first snapshot after it (within 60 s, the tick grid), then Day 3 at the next midnight, with no action from the player. Adopted at 23:59:30: Day 2 at 00:01. Read at once after adoption: Day 1, never 0 (BT-19). | auto, QA (T1 unit-tests the formula) |
+| AC-38.6 | Day N on the sim clock | The clock set back 3 h (held, CLK-03) and 8 h (re-anchored, CLK-16); 30 days away (past the 14-day cap) | Back: the day never drops. Away: the line reads the true calendar day, because the capped catch-up ends with `sim_time_unix` at the target. `age_days` still agrees with the memorial's days together. | auto, QA |
+| AC-38.7 | Day N | The time zone moved from −12 h to +14 h, and a DST change, once at noon and once at 00:30 | At noon, no change. At 00:30, a westward move or the fall-back hour can read one day lower, because both ends of Day N use the current offset (data-models §8). The day moves by at most 1, only when the offset changes, and never through a clock change alone. Whether this is accepted behavior or a bug is OD-58. | auto, QA |
+| AC-38.8 | The trend: `temperature_trend` is `warming`, `cooling` or `steady` (D-091) | V24's moves, sampled every minute: fridge 12 h then the counter, counter 12 h then the fridge, a 4 °C move each way, and the box dial 24 to 26 and 24 to 27 | At every sample, `temperature_trend == StarterSnapshot.trend_of(state.temp_c, env.temperature_c)`, strict at 2.0 °C (exactly 2 is `steady`). Settle times from V24: 3.30 h for the fridge moves and 1.05 h for 4 °C, each ±0.05 h. Dial to 26: never trends. Dial to 27: warming. The flip to steady arrives on a plain `tick()`. The line shows the trend icon and word exactly while the trend isn't steady, keeps the place's number (22 °C), and never shows `temp_c`. | auto, QA (property + integration) + T1 |
+| AC-38.9 | The empty jar; the unnamed plate; `moldy` | The main screen | The unnamed plate: hidden, and `info_text()` is "". The empty jar: only `INFO_PLACE` ("Counter, 22 °C") under `EMPTY_JAR_TITLE`, as a plain `IGNORE` label with never a trend, no day and no weight (ux §22 at 6540198; T3 to confirm, since its first build hid it). After "Start again" and naming, the full line comes back with Day 1. Shown while `moldy`, with the same readings. | auto, QA + T3 |
+| AC-38.10 | The tour and the B6 demo | B1 to B8, with the demo crossing local midnight | Hidden before B4. During the demo, `get_snapshot()` returns the demo's pinned Day 1 (data-models §8). But `UiRoot.apply_snapshot()` skips the HUD while the demo runs, so what the line shows then is TBD-UX (QA-P6-11). After B8 the real starter reads Day 1. | auto, QA + T3 |
+| AC-38.11 | A return after 2 days | The time-lapse | The HUD is hidden throughout. When it comes back, the line shows the final values at once, with no count-up. | auto, T3 |
+| AC-38.12 | The line in every state fixture, in a warm and a cold place, with and without a trend | Its colors | One color for the whole line in every state. No reading is tinted by its value: no warm red, no cold blue, and no warning tone in `unhealthy` or `moldy`. Each number carries its unit or word (°C, Day, g), and the trend is shown with words (an icon too once art's icons land). Rule 7. | auto, QA (font colors compared across fixtures); review, ux |
+| AC-38.13 | The main screen | A tap on the name block; a drag that starts on it; a drag that starts on the plate's IGNORE area | A tap (press and lift within 10 pt) emits `readings_pressed` and opens the readings card. That's 1 tap to read every reading when the line is shortened (ux budget). A drag that starts on the name block, pill or gear neither orbits nor opens anything: all three are STOP (ux §22). A drag that starts on the IGNORE area orbits by ux §6's thresholds, as today. The IGNORE area is the pill row around the pill and gear, the hint row and the padding. | auto, QA (input routing) + T3 |
+| AC-38.14 | The readings card | Open it, then cross local midnight and a trend flip while it's open | It shows every reading with its label (`READINGS_*`) in `card.rows_box`, plus `READINGS_NOTE`, and `READINGS_TREND_NOTE` while trending. It updates live on the same `state_changed` with the same 250 ms crossfade, so it never disagrees with the line (ux). Any action closes it, so it's never open during a feed. It's dismissed like the status explainer. | auto, T3 + QA |
+| AC-38.15 | The fit ladder (ux §22.2) | Every reading combination, at 4 sizes and 3 text sizes | The line never wraps or trims: a Label with autowrap off and no overrun trimming. `info_rung()` is the first entry of `info_ladder()` that fits `name_block.size.x`: 0 is full, 1 drops the weight, 2 keeps temperature (with trend) and day, and 3 (only while trending) uses the `_SHORT` word. `info_ladder()[info_rung()] == info_text()`. Temperature, the trend word and the day never drop. Worst cases: "Proofing box 30 °C ↑ warming up · Day 9999 · 999 g", "Window sill 18 °C · Day 120 · 154 g", and rung 3's "30 °C ↑ warming · Day 9999" (narrative measured 305 of 311 pt on the SE at 150%; ux's margin case "40 °C ↑ warming · Day 9999" is 307 pt). | auto, T3 (headless, injected strings); capture, QA (matrix) |
+| AC-38.16 | Every `STATUS_*_HINT`, and `FORECAST_HINT` with every `WINDOW_*` (D-092) | Measured at 24 pt Figtree Regular (BODY at 150%) | Each is at most 307 pt, so the SE plate never grows a hint row. The layout matrix checks the same strings against the live hint label in all 12 size and text cases. | auto, QA (`layout/hint_one_line`); capture, QA |
+| AC-38.17 | The 4 iPhone sizes at 100, 125 and 150% text (§9.3) | `tools/qa/layout_matrix.sh` | The line shows, sits inside the plate and clear of the safe areas, and overlaps no other HUD text or button. Its numbers are the snapshot's, with the weight optional by rung, and its trend word matches the snapshot. The rung is logged for each case: ux's expected rungs are reported, not enforced. AC-37.2's plate, bar and jar-region rules still hold, with the region at least 55% of H in all 12 cases (ux estimates 57.1% on the SE at 150%). It never covers a sheet's panel. | capture, QA |
+| AC-38.18 | The app open, nothing happening; then a change | 10 min of `tick()`; a place move | A tick that changes no reading changes no text, and the idle cap stays at 30 fps (AC-23.1). A change crossfades in 250 ms (120 ms with reduce motion), with no pulse, haptic or sound. | auto, T3 |
+| AC-38.19 | The main screen, its toasts and cards | The AC-08.3 scan | Digits appear only in the `InfoLine` node and in the readings card (`card.kind == &"readings"`, ux §22.5). | auto, QA (`int/ac08_no_digits`) |
+| AC-38.20 | The iPhone 13 Pro | MAN-P6A.1 | The line is easy to read on the kitchen wall by day and by night. Its numbers match the place sheet and the journal's day. A jar just out of the fridge reads "warming up", never a temperature the room doesn't have. | manual |
+
+### AC-39 The feed sheet without the schedule (D-087, D-090, ux §22.6)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-39.1 | `src/`, `en.csv`, every `pending_*.csv` | LINT-14 (new) | None of the retired keys exists, and no code names one. From 8618ed5: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `_LATER_TITLE`, `_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `_TOO_COOL`, `FEED_STEP_TIMING`, `FEED_EXACT_BTN`, `ONBOARD_FEED_SCHEDULE`. From 8a70e40: `FEED_DISCARD_LINE`, `FEED_DISCARD_NONE`, `INFO_LINE_EMPTY`. No code names a schedule answer: `&"soon"`, `&"tomorrow"`, `ANSWERS`, `ANSWER_RATIO`, `ANSWER_WINDOW_H`, `plan_feed`, `FeedPlanner.plan(`. | auto, QA (lands after T1's removal and T3's sheet) |
+| AC-39.2 | Every key the feed sheet, its footer, its note slot and B7 can show (collected from the code), plus `FEED_FIT_FRIDGE` (ux) | LINT-14 | None tells the player when to feed or check next. Banned phrases: "when will you", "check next", "check back", "come back", "next feed", "feed again", "feed it later", "feed it tomorrow", "later today", "in a few hours", "tomorrow morning", "tonight". Allowed by name: `FORECAST_LINE` and `FORECAST_HINT`, because their `{window}` dates the peak, not a feed, and `FEED_ROUTINE_NOTE`, which is advice about amounts (D-090). | auto, QA; review, narrative |
+| AC-39.3 | The sheet open | Its blocks and tiles | The blocks run in order: header, hooch, amount, flour, water, note, footer. There is one ChoiceTile for each of `get_feed_amounts().ids()`, in order `light`, `medium`, `hearty`. Each is a title (`FEED_AMOUNT_<ID>_TITLE`, never a raw key) plus its ratio value line, and no tile shows a forecast. The pinned 2-line footer is `FEED_AMOUNT_LINE` from `preview_amount()` ("Keep 50 g. Add 50 g flour and 50 g water."), then `FORECAST_LINE`. A tap never changes a tile's size. | auto, T3 |
+| AC-39.4 | Each tile at each flour and hydration (BT-18) | The grams | Each tile's grams are `roundi()` of `from_preset`, and Mix applies exactly those grams. At 100%: 50/50/50, 30/60/60 and 14/70/70 g kept/flour/water (D-090). QA's reference at 60% and 125%: `light` 58/58/35 and 46/46/58, `medium` 36/72/43 and 27/54/68, `hearty` 17/85/50 and 12/60/75. BT-18 is the oracle if they differ. Every action validates on a full starter. `amount_for(action(id, flour, h))` returns `id` for all 36 combinations. | auto, QA (property) + T1 |
+| AC-39.5 | A last feed that matches no tile | The sheet opens | The nearest tile by f = flour ÷ kept, in double precision (t1-core): f < 1.4 `light`, f < 3.2 `medium`, else `hearty`. 1:1.3:1.3 gives `light`, 1:1.4:1.4 and 1:3:3 give `medium`, and 1:3.2:3.2 and 1:50:50 give `hearty`. With no feed yet, `light`. "Same as last time" doesn't show. | auto, QA + T1 |
+| AC-39.6 | The forecast is the result | Each tile at the counter, warm spot, window sill and the box at 24 and 30 °C | The footer's window is the selected preview's `window_key`. After Mix, `get_forecast()` equals the preview's forecast, and the HUD hint shows the same window. At the counter, at maturity 0.2 and 0.6 and every hydration, the `at_peak` start falls inside 4 to 7 h (`light`), 7 to 10 h (`medium`) and 10 to 16 h (`hearty`). In the other places, strictly `light` < `medium` < `hearty` (BT-17, revised in §4.2). The fridge hides the forecast and shows `FEED_FIT_FRIDGE`. | auto, QA (scenario) |
+| AC-39.7 | The first feed ever; a later feed (game-designer A1 to A7) | The sheet opens | The first (and B7): `light`, `white_bread`, 100%. Later: last time's tile, flour, water and hooch choice. | auto, T3 + QA |
+| AC-39.8 | An earlier feed | Feed, Mix | It takes 2 taps, and another amount takes 3. The applied `FeedAction` equals the previous one field by field, except the time (AC-05.3, BT-13). The ✓ caption shows while the tile, flour, water and hooch choice equal last time's (hooch only while its row shows). It comes back when a change is undone. | auto, T3 + QA |
+| AC-39.9 | The routine note (D-090, `FEED_ROUTINE_NOTE`; game-mechanics 6acc554) | The last 3 feeds each at least 20 h apart, then the sheet at the counter | It shows on `light` and `medium` while the once-a-day rule holds, never on `hearty` (`FeedPreview.routine_hint` is false). The 7-day clock (`routine_hint_unix`) starts when a feed applies while the selected tile isn't `hearty`, whether by Mix, "Do it for me" or the lid closing on a hand feed. Picking `hearty` then Mix doesn't start it. Neither does closing the sheet without Mix, or a hand feed cut short. With a 19 h gap, the note never shows. | auto, T1 + T3 + QA |
+| AC-39.10 | A starter lighter than the tile's keep (D-090) | Preview, then Mix | `preview_amount()` keeps the whole mass and discards 0. The footer never reads "Take out 0 g". Nothing is refused, and the fed mass is the starter's mass plus the flour and water. | auto, QA + T1 |
+| AC-39.11 | The golden traces and vectors | Every gate | `sim.py vectors` passes every check (269 today, 1473 with spec v1.2), and lint golden-fresh passes unchanged (D-090: no sim change; the scientist: T01 to T24 byte-identical in v1.2). | auto, QA (`run.sh` lints) |
+| AC-39.12 | `data/feed_amounts.json` | The export lint; a boot with the file missing or broken | The file ships byte for byte in both iOS packs (`check_export_licenses.py` has checked `data/**/*.json` since 5e738e1). Missing or invalid: exactly one `push_error`, the same three tiles from `builtin()`, and no crash. | auto, QA (export lint) + T1 |
+| AC-39.13 | The 4 sizes at 100, 125 and 150% | The layout matrix (feed view), and T3's harness with a Session | AC-37.7's tile rules: equal widths within 1 pt, never 2 + 1, a stacked tile at least 48 pt tall, no cut text, no word broken. The footer and Mix are pinned and fully shown. Which cases scroll comes from ux §22's fit table (TBD-UX). | capture, QA; auto, T3 |
+| AC-39.14 | The iPhone 13 Pro | MAN-P6A.2 | Nothing on the sheet reads as "feed it later", and Feed, Mix still takes 2 taps. | manual |
+
+### AC-40 Onboarding B7 without the question (D-087, D-090, ux §22.7)
+
+AC-40 replaces AC-13.9. AC-13.7, 13.8, 13.10 and 13.13 still apply, reading "the B7 feed" for "the B7 question".
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-40.1 | B7, on the tour and the skip path | The sheet | Amount tiles only, with `light` preselected. The coaches are `ONBOARD_FEED_DISCARD` (ring on the amount line), then `ONBOARD_FEED_AMOUNT` (ring on the tiles). No coach mentions a later check or feed (AC-39.2). The ghost band line follows the selected tile. | auto, T3 |
+| AC-40.2 | B7 | Mix | The feed is `get_feed_amounts().action(&"light", &"white_bread", 100)`, its timing class `on_time` on both paths (AC-13.7), with one day-one entry (AC-13.8). B8 shows the forecast in time-of-day words and the fridge line. | auto, QA |
+| AC-40.3 | Tap budgets | Scripted | B7 takes 2 taps (+1 to change the tile). The tour still takes at least 11 taps and the skip path 3 (AC-13.13). | auto, T3 |
+| AC-40.4 | Killed after B4 | Relaunch while still `at_peak` | Resumes at B7 with the amount sheet (AC-13.10). | auto, QA + T3 |
+
+### AC-41 6B: hold the jar and the screw lid (DRAFT; D-088, D-089, game-mechanics §13)
+
+The numbers wait for ux's and tech-architect's 6B specs (§3C.6).
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-41.1 | Two runs from the same save and FakeClock | 10 min of play, once with lift, turn, zoom and put back, once without (BT-20) | The same starter state, environment, events and journal, byte for byte in the save. | auto, QA |
+| AC-41.2 | Every hold and lid gesture | The hold bar and the lid | Each gesture has a button (the hold bar). A single tap on the lid is its assist. | auto, T3; manual |
+| AC-41.3 | The jar held | An info toast or nudge comes due; an attention event fires; the app goes to the background and back | Info and nudges wait until the jar is back. An attention event puts the jar back by itself, then shows. After a background, the jar is back in place. | auto, QA + T2 |
+| AC-41.4 | The lid on; the lid off | Smell, or a view into the jar | With the lid on: 1 tap, and the lid is back on afterward. With the lid off: they leave it off. | auto, T3 + T2 |
+| AC-41.5 | The lid off | A launch; a return from the background; a place change; the starter turns `moldy`; the empty jar | The lid has no sim effect and isn't saved, so it's on at every launch and every return. The one exception: a hand feed resumed within 10 min keeps the lid off (game-mechanics §15.5). A place change screws it on first. `moldy`: it can't be opened, and turning `moldy` with the lid off puts it back on before the mold sheet. The empty jar can't be opened. | auto, QA + T2 |
+| AC-41.6 | The main screen (ux §23) | Scripted pairs of taps through `parse_input_event`, each varied at its edges | A double tap is two taps, each moving under 10 pt, at most 300 ms from the first release to the second press and at most 24 pt apart. It fires on the second release. It lifts the jar only when both presses land in the hit area: the jar's projected bounding rect (glass, band and lid), padded 8 pt and recomputed every frame. Otherwise it's §6's camera reset. Edge cases: 9.9 and 10 pt of movement, 300 and 301 ms, 24 and 25 pt apart, and one press in the hit area with the other out. If the second touch becomes a drag, there's no double tap: it orbits, or turns the held jar. A tap on any STOP control (name block, pill, gear, bar, hold bar, card, toast) never reaches 3D and breaks a pair. While the jar is held, a double tap anywhere in 3D puts it back. | auto, QA (scripted input) |
+| AC-41.6a | The lid on the counter | One tap; two taps | One tap runs the open or close assist after 300 ms. Two taps lift the jar, and the assist never runs. | auto, QA |
+| AC-41.7 | The jar held, turned and zoomed | A double tap puts it back | It lands where it was, with position and yaw within TBD-UX tolerances. The lift and put-back times are TBD-UX, and shorter with reduce motion. | auto, T2 |
+| AC-41.8 | The iPhone 13 Pro | Held at full zoom for 60 s | Frame times stay within the Phase 5 numbers (§7), labeled "iPhone 13 Pro (device)". The close-up holds up on the device (review, art-director). | capture + manual |
+| AC-41.9 | The hold bar and the lid (ux §23.8) | The 4 sizes at 100, 125 and 150%; scripted drags | Tap budgets: lift 2 (a double tap, or Inspect then "Pick it up"), put back 1 or 2, lid 1. The hold bar's labels fit at 16 pt on the SE. A drag on the lid never orbits, and a drag off the lid never twists it. Reduce motion gives crossfades and no inertia. A background resets the hold and the lid. | auto, T3 + QA; capture, QA |
+
+### AC-42 6C: feed by hand (DRAFT; D-088, game-mechanics §14, §15; spec v1.2 V22, V23)
+
+| ID | Given | When | Then | Check |
+|---|---|---|---|---|
+| AC-42.1 | Each tile × flour × hydration | The hand feed on assists only (BT-21) | Exactly the quick path's `FeedAction` for the same plan: the same grams and the same post-feed state. | auto, QA (property) |
+| AC-42.2 | A hand feed stopped at each step: lid off, hooch, discard, flour, water, stir, band, lid closing (BT-22) | ✕; a background of 10 min or more; a process kill like SAVE-21 (§2.4) | The starter, environment, history, journal and ledger equal a run where the feed never started, and after a kill so do the save bytes. ✕ and the long background show the "nothing changed" toast. A kill shows none. No in-progress feed is ever on disk. | auto, QA (child-process kill) |
+| AC-42.3 | The same steps | A background of under 10 min, then return | The feed resumes at the same step with the same grams, and the lid stays off. The draft was held in memory only. The starter catches up the minutes away and events still wait. Returns at 9:59 and at 10:00 pin the window's edge (the knob's value). | auto, QA |
+| AC-42.4 | Gestures pushed past every bound (BT-23; V22) | Scoop, pour and discard without stopping | Keep 5 g to min(100 g, the weight after pour-off). Flour 10 g up to (200 − kept) ÷ 2 in whole grams, and at least 0.5 × keep. Water 50 to 150% of flour. Total 50 to 200 g. Next waits outside the bounds; pouring and scooping stop at the first cap. Case: keep 5 g, flour stops at 97 g, water stops at 98 g (the 200 g total, 101%). Every applied feed lies inside the bounds, and the assist always gets the player out. Soft notes, not caps, outside 1:1 to 1:10. | auto, QA (property) |
+| AC-42.5 | A hand feed (V23) | The lid closes | The sim gets the scale's whole grams once, at `grid(now)`. The pre-feed starter keeps stepping during the feed. `validate()` checks the §15.4 bounds instead of 150 ± 5 g, so no in-bounds feed is refused. | auto, QA + T1 |
+| AC-42.6 | Hooch present (V25) | Pour-off; Next before any pouring; Next after a partial pour | Pour-off lowers the scale by about 0.3 × hooch × `mass_g` (spec §6). Next before any pouring means stir in, and the prompt says so. Once any hooch is poured, Next finishes the pour-off: poured hooch can't go back (game-mechanics §14, 3508b20). | auto, QA |
+| AC-42.7 | A by-hand last feed matching no tile × hydration within 1 g | Feed | A "Last time" option holds those grams, preselected with "Same as last time", and "Do it for me" applies them exactly. Feed like last time takes 2 taps (Feed, Do it for me). It never shows when the last feed matches a tile. Its keep is capped as in §2.2 when today's jar is lighter. Layout (ux §24): its own full-width row above the three tiles, so the tiles keep equal widths (AC-37.7). | auto, T3 + QA |
+| AC-42.8 | `moldy`; mold arriving mid-feed, or during the catch-up when a feed resumes | Start a hand feed; keep feeding as `mold_risk` crosses | No hand feed can start while `moldy`. Entering `moldy` mid-feed ends it at once: nothing is applied, the lid goes back on, `mold_found` shows, and there's no toast. | auto, QA |
+| AC-42.9 | 14 days in the fridge, then keep 5 g and flour 97 g | The forecast and the peak | The peak takes 23 to 25 h at 100% water and about 30 h at 50% (game-mechanics §15.4). That's expected, not a bug. | auto, QA (scenario) |
+| AC-42.10 | All copy | LINT-15 | No string shows or suggests tasting the starter or licking the spoon (the scientist). | auto, QA |
+| AC-42.11 | Tour B7 | The hand feed | A coach for each step, `light` preselected, the assists visible, played in full. The length target is the director's call. | auto, T3 |
+| AC-42.12 | The step panel (ux §24.9) | The 4 sizes at 100, 125 and 150%, with the longest prompt and a 2-line note | The panel leaves the jar at least 160 pt in all 12 cases. A tap adds exactly 1 g, and "Do it for me" lands exactly on the target. On "Do it for me" for every step, the feed takes 9 taps (10 with hooch). Holds stop at each bound with the right note, and Next waits with the right note. One `FeedAction` applies at Close, and the info line changes at the settle beat (AC-38.4). | auto, T3 + QA; capture, QA |
+| AC-42.13 | The 6B and 6C copy (narrative e9233f6; game-copy §3.8, §7.3) | LINT-15 and the layout harness | No `HAND_NOTE_*` says "wrong", "too much" or "error", and each shows its bound in `{grams}`. `TOTAL_MAX` replaces `WATER_MAX` when the 200 g total stops the water first. `HAND_TOAST_STOPPED` shows after ✕ and after a dropped draft. Prompts (at most 48 characters) and notes (at most 50) fit in 2 lines at 150% on the SE. "Scrape" stays banned, so the stir step says to wipe the glass clean. | auto, QA |
+
+### 3C.5 Findings so far (6A, 2026-12-06)
+
+| ID | Severity | What | Owner | Status |
+|---|---|---|---|---|
+| QA-P6-1 | S3 | **Day N can drop by one on a time zone move.** Both ends of `day_number` use the current offset (data-models §8). A starter adopted at 23:30 reads Day 2 at 00:30, and moving 1 h west (or the DST fall-back) makes it Day 1 again. `age_days` can't drop, but D-090 picked Day N. | ux, game-designer, director | OD-58 |
+| QA-P6-2 | S3 | Narrative's first tile title keys were named by ratio (`FEED_AMOUNT_ONE_TO_ONE_TITLE`). T3 builds each key from the tile id, so the tiles would have shown raw keys. | narrative | Fixed in 05eddc2 |
+| QA-P6-3 | S4 | Five feed keys were unused by any code: `FEED_STEP_TIMING`, `FEED_EXACT_BTN`, `FEED_OPTION_SUB`, `FEED_SUMMARY`, `FEED_MIX_HOLD`. The first three suggest a schedule. | narrative | The first three were retired in 8618ed5 |
+| QA-P6-4 | info | A `.json` file under `data/` ships in both iOS packs with no `include_filter` entry. QA's probe passed the export lint, and a mutant preset that excluded `data/*` failed it ("RESULT: FAIL (3 license files, 1 data files, 2 presets, 2 missing)"). | T1, tech-architect | Told; the lint guards it |
+| QA-P6-5 | S3 | SAVE-11 checks every stored field of the frozen `v1_slice.json`, which holds `history.routine_hint_unix`. Dropping the field would have failed it. | T1 | Resolved: D-090 keeps it (t1-core confirmed) |
+| QA-P6-6 | S2 | **7 hints didn't fit one line on the SE at 150%** (D-092). Measured at 24 pt Figtree Regular against 307 pt: `STATUS_COLLAPSING_HINT` 328.0, `STATUS_HUNGRY_HINT` 317.0, `STATUS_UNHEALTHY_HINT` 328.0, and `FORECAST_HINT` with the 4 "tomorrow" windows, 312.0 to 335.0 (`tests/run.sh --strict -- --filter=hint_one_line`). With narrative's aceb105 catalog in place, all 24 fit. The widest is `STATUS_ACTIVE_HINT` at 306.0 pt, with 1 pt to spare. | narrative | Fixed in aceb105; the test passes once it merges |
+| QA-P6-7 | S3 | **The name block is STOP, so a drag that starts on it no longer orbits.** Before 6A, the whole plate was IGNORE. | ux, T3 | Resolved by ux (§22): STOP like the pill and gear, so a tap there can't also count toward a 3D double tap. AC-03.5 is reworded, and QA's input tests start plate drags on the IGNORE area. |
+| QA-P6-8 | S2 | **The 6C bounds exceeded `validate()`.** Hand feeds total 50 to 200 g, but `validate()` refused any total above 155 g, so a 180 g hand feed would have been refused when the lid closed. | game-designer, T1, scientist, art-director | Resolved in 6acc554: `validate()` moves to the §15.4 bounds, and art confirmed 200 g fits the jar (210 g at a 3.0x rise is the ceiling). The vectors near 50 and 200 g are V22. |
+| QA-P6-9 | S4 | Game-designer's case said water "can reach 97 g" after a 5 g keep and 97 g of flour. The 200 g total actually stops it at 98 g. | game-designer | Resolved in 6acc554 (98 g) |
+| QA-P6-10 | S3 | **A background cancelled a hand feed as written**, so a 10 s phone call lost a two-minute feed. Mold arriving mid-feed had no rule. | game-designer | Resolved in 6acc554: a background under 10 min resumes the feed; mold ends it at once (AC-42.3, AC-42.8) |
+| QA-P6-11 | S4 | **The line during the B6 demo.** ux says it's hidden before B4. But `apply_snapshot()` skips the HUD while the demo runs, so if the line shows at B6, it shows the real starter's readings frozen, not the demo's. | ux, T3 | Asked |
+| QA-P6-12 | S4 | **A 5-digit day overflows the last rung.** The 14-day cap re-anchors a forward clock jump, so a clock set decades ahead reads "Day 27000". ux's worst case is a 4-digit day, and rung 3's "40 °C ↑ warming · Day 9999" is already 307 of 311 pt on the SE at 150%. One more digit (about 14 pt at 24 pt) passes the room, and `clip_text` cuts it. | ux | OD-59 |
+| QA-P6-13 | S3 | **"Last time" can hold grams outside the 6C bounds.** A save from before 6C whose last feed was 1:50:50 kept about 1.5 g. That matches no tile, so "Last time" shows, and "Do it for me" would apply a keep under the 5 g floor (game-mechanics §15.4). | game-designer | OD-60 |
+
+### 3C.6 6B and 6C: what QA still needs from the specs
+
+**6B** (asked of ux and tech-architect):
+- **Double taps:** answered by ux §23 (AC-41.6). Art confirms the hit area's size at the SE home frame (about 200 × 300 pt).
+- **Numbers to measure.** Lift height and time, turn rate in degrees per pt, zoom limits, put-back time, and the landing tolerance, each with its reduce-motion version.
+- **One-handed zoom while held**, and its button.
+- **Seams.** The held and lid states readable on the view (`is_held()`, `is_lid_off()` or `Bus` signals), so tests don't infer them from the camera.
+
+**6C** (asked of game-designer and tech-architect):
+- **One commit point:** one place where the scale's grams become one `FeedAction` at the lid closing.
+- **Named stop points** at each step, like `fault_point`, for the kill test.
+- **Nothing on disk before the lid closes.** This is confirmed for the draft (game-designer: "held in memory, never saved"), so the after-kill check is "save bytes unchanged".
+- **A FakeClock-driven background timer**, so the 10-minute window is tested without waiting.
+
+### 3C.7 Rows Phase 6A changes elsewhere in this plan
+
+| Row | Change |
+|---|---|
+| AC-05.2 | "Last time's ratio" now means last time's tile (AC-39.7). The slice still has no free keep, hydration or ratio input. |
+| AC-08.3 | Exempts the `InfoLine` node and the readings card (AC-38.19). |
+| AC-13.7 | "The B7 question" reads "the B7 feed". |
+| AC-13.9 | Replaced by AC-40. |
+| AC-24.1 to 24.3 | "3 schedule rows" reads "3 amount tiles". The fit table is ux §22's (TBD-UX). |
+| AC-37.7 | The schedule tile row is now the amount tile row; the rules are unchanged. |
+| BT-11 | Loops over the amounts table, not the presets. |
+| BT-17 | Revised in §4.2: per-tile windows 4 to 7, 7 to 10 and 10 to 16 h at the counter. |
+
+### 3C.8 Traceability (Phase 6, opening count)
+
+Counted 2026-12-06 on QA's branch, before any 6A track commit merged.
+
+| Group | Rows | Covered | Part | Manual | Open |
+|---|---|---|---|---|---|
+| AC-38 The info line | 20 | 0 | 3 (38.16: the hint test is in and fails until aceb105 merges; 38.17: the matrix check is in and needs T3's line; 38.19: the line's exemption is in) | 1 | 16 |
+| AC-39 Feed amounts | 14 | 1 (39.11: the run.sh lints) | 1 (39.12: the export lint checks `data/`; the fallback test is T1's) | 1 | 11 |
+| AC-40 B7 | 4 | 0 | 0 | 0 | 4 |
+| AC-41, AC-42 (drafts) | 23 | 0 | 0 | 0 | 23 |
+
+---
+
 ## 4. Sim and time tests tied to the specs
 
 ### 4.1 Sim spec v1
@@ -1374,7 +1562,13 @@ Defaults: `white_bread`, 100%, `loose_lid`, `counter` 22 °C. Steady state means
 | BT-14b | Pacing, once daily | Each stage within 1.5× its BT-14 day (v1: 8, 21, 69). |
 | BT-15 | Return flow | AC-09.3 |
 | BT-16 | No dead ends (L-11) | For each non-`moldy` state fixture, apply the corrective action (a feed, or a move to `counter` for a cold `dormant`). Within 6 h, the state is equal or lower in precedence and `mold_risk` hasn't risen. |
-| BT-17 | Schedule question | Mature starter, `counter`, defaults. The forecast `at_peak` start falls in 4 to 7 h for 1:1:1, 7 to 10 h for 1:2:2 and 10 to 16 h for 1:5:5. Each answer suggests exactly its preset. v1 `at_peak` starts: 6.1 h, 8.0 to 8.4 h (V18), 10.75 to 11.4 h (V19). |
+| BT-17 | Feed amounts (revised for D-087, D-090) | Mature starter at `counter`, maturity 0.2 and 0.6, every hydration. The forecast `at_peak` start falls in 4 to 7 h for `light`, 7 to 10 h for `medium` and 10 to 16 h for `hearty`. At the other places the order is strictly `light` < `medium` < `hearty`. (Phase 3 wording: "Each answer suggests exactly its preset"; the schedule question is gone.) t1-core's `test_phase6_sim.gd` runs it (5ba5e96). |
+| BT-18 | Tile grams | For every tile × hydration preset, the grams are `roundi()` of `from_preset`, and Mix applies exactly those grams (AC-39.4). |
+| BT-19 | Day N | Day 1 on the adoption day, Day 2 on the first snapshot after local midnight, Day 1 when read at once after adoption, and never 0 for a living starter (AC-38.5). |
+| BT-20 | Holding has no sim effect | 10 min of lift, turn, zoom and put back gives the same starter, environment, events and journal as the same play without holding (AC-41.1). |
+| BT-21 | Assists equal the quick path | Every hand-feed step on its assist gives exactly the quick path's action for the same plan (AC-42.1). |
+| BT-22 | A feed cut short applies nothing | ✕, a background of 10 min or more, or a kill at every step before the lid is back on: everything equals a run where the feed never started (AC-42.2). Under 10 min resumes (AC-42.3). |
+| BT-23 | Bounds | Gestures pushed past every bound: every applied feed lies inside game-mechanics §15.4's bounds, and the assist always gets the player out (AC-42.4). Spec v1.2's V22 and V26 cover the sim side. |
 
 | ID | Leniency floor (game-mechanics §9) | Test |
 |---|---|---|
@@ -1481,6 +1675,16 @@ Each check time below sits at least 0.3 h inside its window, to absorb jitter an
 | EC-38 | Sets the clock a month ahead to "skip" the wait, then back | MAN-P5.8 with +30 d | The 14-day cap applies once. Going back re-anchors with the state unchanged. With free provisioning the app may not open while the clock is past the profile's date (AC-33.5). | manual + auto (CLK-02, CLK-05) |
 | EC-39 | Opens every license at 150% text on the SE and closes each at once | The longest pages | No stall over 33 ms while opening, nothing saved or lost, and closing mid-layout leaves no orphaned page or leak (AC-29.6). | auto (T3) + manual |
 | EC-40 | Reaches `mature` on a day whose 4 info toasts are used, then neglects it into `unhealthy` | SM-5, then no feed for days | The `stage_mature` line is in the journal from the crossing. The toast never shows next to warning signs: it waits for the next clean feed (AC-32.4, AC-32.7). | auto |
+| EC-41 | Adopts at 23:59, looks again at 00:01 | FakeClock, the app open | "Day 2" after 2 minutes. That's D-090's calendar day, not a bug. The memorial still counts 0 days together (D-093). |
+| EC-42 | Moves the jar fridge, counter, fridge every 5 minutes for an hour | Scripted moves on a FakeClock | The trend flips between `warming` and `cooling` and matches `trend_of()` at every snapshot. The line never shows a stale word. The journal merges the moves (OD-22), and no event fires from the moves alone. |
+| EC-43 | Sets the clock decades ahead | The clock moved +30 years (CLK-16 re-anchors) | The line reads a 5-digit day. Whether it fits is OD-59 (QA-P6-12). Nothing crashes, and the save loads again. |
+| EC-44 | Feeds `medium` every 10 minutes for a day | 144 feeds on a FakeClock | Each feed shows 150 g after the settle, and the line never shows a weight between two feeds. The routine note never shows (gaps under 20 h). `validate()` accepts every feed. |
+| EC-45 | Discards everything, then starts again | The empty jar, then "Start again" and naming | The empty jar shows only the place and temperature (AC-38.9). The full line comes back at naming, with Day 1 and the new weight. The readings card can't open on the empty jar, because the label isn't a button. |
+| EC-46 | Kept 1:50:50 before 6A, then updates the app | Load a save whose last feed is 1:50:50 | The sheet opens on `hearty`, without "Same as last time", and Mix applies 14/70/70. In 6C, "Last time" offers grams under the 5 g keep floor (OD-60, QA-P6-13). |
+| EC-47 | Gets mold, then keeps tapping around | `moldy`, then tap the name block, Feed and the lid | The line still shows, and the readings card opens. Feed and the hand feed can't start (AC-42.8), and the lid can't open (AC-41.5). |
+| EC-48 | Leaves for a month at the warm spot | +30 d past the 14-day cap | On return the trend is `steady`, the day reads the true calendar day, and the weight is unchanged (V25, no drift). |
+| EC-49 | Takes a phone call mid hand feed | Backgrounds at the flour step for 9 min, then for 10 min, then kills it | 9 min: it resumes at the flour step with the same grams and the lid off. 10 min: it's dropped, with the toast. Kill: it's dropped, with no toast. Each matches a run where the feed never started, apart from the resumed one. |
+| EC-50 | Double taps the jar 20 times as fast as allowed | Scripted pairs 301 ms apart | It alternates between lift and put-back and never sticks mid-animation. The held state read on the view matches every pair, and the sim state is unchanged (BT-20). |
 
 ---
 
@@ -1882,6 +2086,40 @@ Send back: this table, filled in.
 
 QA fills §3B.12 from your answers, labels every number "iPhone 13 Pro (device)" with the commit, and turns each "no" into a bug with a severity (§11) and an owner. A step you couldn't do is fine: say which one and why.
 
+### iPhone checklist (Phase 6A): MAN-P6A.0 to MAN-P6A.4
+
+The director builds and installs. You look, about 15 minutes. Answer each item yes or no, and send a photo of anything odd.
+
+#### MAN-P6A.0 Before you start
+
+- The director runs `tools/build/export_ios_device.sh --run` on the merged 6A commit and notes its hash.
+- The phone is unlocked, at Standard text (Settings, Text size).
+
+#### MAN-P6A.1 The info line (AC-38.20)
+
+1. Under the starter's name, is there one line with the place, its temperature, "Day" and the weight in grams?
+2. Is it easy to read on the kitchen wall by day? Check again after 21:00 (the night palette).
+3. Open the place sheet. Do its place and temperature match the line?
+4. Move the jar to the fridge, then back to the counter. Does the line say "warming up" with the counter's 22 °C? It should go away after about 3 hours.
+5. Tap the name. Does a card open with every reading and its label?
+6. Set the text size to Largest. Does the line stay on one line, shortening rather than wrapping or cutting off? Does the jar still fill the middle of the screen?
+7. Does the Day number match the journal's day for today?
+
+#### MAN-P6A.2 The feed sheet (AC-39.14)
+
+1. Are there three amount choices and no question about when you'll check next?
+2. Does anything on the sheet tell you to feed later or come back at a time? (It should only say when the starter will be at its best.)
+3. Feed, then Mix: is that 2 taps?
+4. Pick the biggest amount. Does the footer say "Keep 14 g. Add 70 g flour and 70 g water."? Does the line under it change?
+
+#### MAN-P6A.3 Onboarding B7 (AC-40)
+
+Only if the director asks, because it erases the starter: Settings, Erase all data, then the tour to B7. Is the smallest amount picked already? Do the two tips point at the amount line, then at the choices?
+
+#### MAN-P6A.4 What QA does with it
+
+QA fills §3C.8 from your answers, labels every observation "iPhone 13 Pro (device)" with the commit, and turns each "no" into a bug with a severity (§11) and an owner.
+
 ---
 
 ## 7. Performance
@@ -2016,7 +2254,7 @@ Every number from this matrix is an estimate until a device exists.
 
 ---
 
-## 10. Definition of done (Phases 2 to 5)
+## 10. Definition of done (Phases 2 to 6)
 
 A feature is done when:
 
@@ -2072,6 +2310,20 @@ A feature is done when:
 - `tests/run.sh --strict` is green on a fresh clone, with the R-0 import note quoted if a retry happened.
 - The user has run MAN-P5.0 to MAN-P5.11 on the iPhone 13 Pro, and every number is labeled "iPhone 13 Pro (device)".
 - No open S0 or S1 bug, and every S2 is fixed or waived in writing.
+
+**Phase 6 features** are also done only when:
+- every AC-38 to AC-42 row the feature touches is covered or manual in §3C.8, updated in the same commit
+- a screen change passes `tools/qa/layout_matrix.sh` on all 4 sizes at 100, 125 and 150% (12 cases), with the info line's rung logged, or the report names the failing rows
+- a copy change passes `layout/hint_one_line` (D-092) and LINT-14 (D-087)
+- a sim-facing change keeps `sim.py vectors` and golden-fresh green, and a new number comes with the scientist's vector
+- a gesture has a scripted input path (`Input.parse_input_event()`), a button alternative, and a readable state on the view (held, lid)
+- a hand-feed step has a named stop point and a kill test (AC-42.2)
+
+**6A exit (roadmap):**
+- Every AC-38 to AC-40 row is covered or manual, or has a written waiver from the director.
+- `tests/run.sh --strict` is green on a fresh clone, with the R-0 import note quoted if a retry happened.
+- The layout matrix passes all 12 cases (Mac estimate).
+- The user has seen the line on the iPhone 13 Pro (MAN-P6A).
 
 ---
 
@@ -2175,3 +2427,6 @@ All of these were accepted by tech-architect. The names are from `architecture.m
 | OD-55 | **`run.sh` required `ffmpeg` after D-082.** `lint_audio` failed when `ffmpeg` was missing from PATH ("it decodes the Ogg loops"), but once `no-room-tone` merges there is no Ogg left, so nothing decodes or encodes with it. The sound-designer confirms nothing in audio needs `ffmpeg` after the merge (98da89c). | director, QA | **Done on QA's branch** (the director accepted it if the lint passes with `ffmpeg` hidden). `run.sh` no longer checks for `ffmpeg`. With it hidden, `verify_audio.py` on d4b1f67 gives "RESULT: PASS", exit 0, and on 7dd2b35 (Oggs still there) the lint still fails through the script, so the merge order doesn't matter (R-6). Left for the director: CLAUDE.md marks ffmpeg optional. |
 | OD-56 | **AC-22.11 was only checked by ear.** The sound-designer's offline sum found the one case over 0 dBFS: Skip on the discard plop with `band_snap` at the tap. | sound-designer, director | **Built on `sound-od56-overlap-lint` d25238b** (not merged; it doesn't touch `run.sh`). QA ran it on 2026-12-05: `RESULT: PASS`, exit 0, also with `PATH=/usr/bin:/bin` (no ffmpeg); `--mutant snap-at-tap` gives `RESULT: FAIL (2)`, exit 1, at +1.64 dBFS. Numbers in AC-22.11. On d25238b alone, with ffmpeg hidden, the lint still fails through `run.sh`'s old pre-check (`FAIL lint audio: ffmpeg not found on PATH`); QA's OD-55 change removes that, and the two branches don't touch the same file. |
 | OD-57 | **The suite's runtime nearly doubled in Phase 5** (598 tests in 322 s on 2026-12-03 to 703 tests in 611 s on 2026-12-05, Mac), which pushed the gate past its old 600 s timeout (R-6, now 1200). Six files take 298 s, about half: T3's sheet matrices (`test_phase5_band.gd` 63 s for 1 test, `test_sheets.gd` 60 s, `test_phase5_layout.gd` 51 s, `test_backfill.gd` 47 s, `test_phase5_sheet_edges.gd` 39 s for 1 test, `test_phase5_place_loop.gd` 38 s). They boot the UI per device and text scale, which is real coverage. | T3, director | QA recommends T3 reuse one boot per device across sheets and scales where the test allows, aiming at under 400 s for the whole runner, and keep every device and scale. No coverage is cut without the director's call. QA can add per-file timings to `run_tests.gd` if wanted. Until then, 1200 s holds. |
+| OD-58 | **Day N can drop by one on a time zone or DST change** (QA-P6-1, AC-38.7). | ux, game-designer, director | Options: A, accept and document it (the day moves by at most 1, only on an offset change); B, never show a lower day than last shown (a new save field); C, show `age_days` + 1 instead. QA recommends A: it's rare, honest to the local calendar, and needs no state. |
+| OD-59 | **A 5-digit day overflows the last rung** (QA-P6-12, EC-43). It only happens with a clock set decades ahead. | ux | Options: A, accept the clip; B, cap the shown day at 9999; C, a fifth rung without the trend word. QA recommends A, since it's an absurd clock and nothing is lost but the text's end. |
+| OD-60 | **"Last time" grams outside the 6C bounds** (QA-P6-13, EC-46). | game-designer | Options: A, clamp "Last time" into the §15.4 bounds before showing it; B, hide "Last time" when its grams are out of bounds and select the nearest tile. QA recommends B: "Last time" then always repeats exactly, or doesn't appear. |

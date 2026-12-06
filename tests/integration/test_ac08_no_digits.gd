@@ -4,9 +4,11 @@ extends SliceCase
 ## T3's 12 state fixtures, then scanned. One fixture is also fed and played through its first rise, so the
 ## forecast hint and an info toast are on screen for the scan. Sheets that legitimately show numbers
 ## (the place cards' °C, the feed grams) are not part of the main screen.
-## Phase 6A (D-086): the info line (T3's `Hud.info_line`, node "InfoLine") shows the three real readings, so
-## it alone is exempt. Its numbers are checked against the snapshot in test_ac38_info_line.gd. Read through
-## get(), so this file runs the same before and after the line lands.
+## Phase 6A (D-086, ux §22.5, test-plan AC-38.19): the info line (T3's `Hud.info_line`, node "InfoLine")
+## and the readings card (`card.kind == &"readings"`) show the real readings, so they alone are exempt. The
+## at_peak fixture is also scanned with the readings card open, so nothing else gains digits beside it. The
+## line's numbers are checked against the snapshot in test_ac38_info_line.gd. Read through get() and
+## has_signal(), so this file runs the same before and after the line lands.
 
 const H := preload("res://tests/unit/ui/ui_harness.gd")
 const FIXTURES: String = "res://tests/unit/ui/fixtures"
@@ -49,6 +51,11 @@ func test_ac_08_3_no_digits_on_the_main_screen_toasts_or_cards() -> void:
 			h.play(2 * HOUR)
 			await H.settle(tree)
 			scanned += _scan(file + " at the first rise", found)
+			if _ui.hud.has_signal(&"readings_pressed"):
+				_ui.hud.emit_signal(&"readings_pressed")
+				await H.settle(tree)
+				check(_readings_open(), "the name block's tap opens the readings card")
+				scanned += _scan(file + " with the readings card open", found)
 		_ui.get_parent().free()
 		_ui = null
 		h.dispose()
@@ -69,8 +76,11 @@ func _scan(where: String, found: PackedStringArray) -> int:
 	var digit := RegEx.create_from_string("[0-9]")
 	var n: int = 0
 	var line: Control = _ui.hud.get(&"info_line") as Control
+	var card: Control = _ui.card if _readings_open() else null
 	for c: Control in H.visible_controls(_ui):
 		if line != null and (c == line or line.is_ancestor_of(c)):
+			continue
+		if card != null and (c == card or card.is_ancestor_of(c)):
 			continue
 		var text: String = ""
 		if c is Label:
@@ -85,3 +95,8 @@ func _scan(where: String, found: PackedStringArray) -> int:
 		if digit.search(text.replace(NAME, "")) != null:
 			found.append("%s: %s \"%s\"" % [where, c.name, text])
 	return n
+
+
+## ux §22.5: the readings card is the one card allowed digits.
+func _readings_open() -> bool:
+	return _ui.card != null and _ui.card.is_shown() and StringName(str(_ui.card.get(&"kind"))) == &"readings"

@@ -66,7 +66,7 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 		check(views.has(v), "driver checks the %s view" % v)
 
 
-## Phase 6A (D-086, AC-38.10): the driver checks T3's info line by the agreed hook names, and the matrix runs
+## Phase 6A (D-086, AC-38.15, AC-38.17): the driver checks T3's info line by the agreed hook names, and the matrix runs
 ## the 6A exit's three text sizes by default (roadmap: 100, 125 and 150%).
 func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
 	var script: GDScript = load(DRIVER) as GDScript

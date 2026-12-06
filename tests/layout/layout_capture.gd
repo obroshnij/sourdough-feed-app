@@ -20,7 +20,7 @@ extends Node
 ##   a sheet:   band above a non-full sheet >= 160 pt (Sheet.JAR_BAND) and the jar inside it.
 ##   both:      every fully shown button >= 44 x 44, on screen, clear of the safe areas, hit areas apart;
 ##              every label's text fits (one-line width, or all wrapped lines shown).
-##   info line (Phase 6A, D-086, D-091, D-092, ux §22, test-plan AC-38.10): on the main screen T3's
+##   info line (Phase 6A, D-086, D-091, D-092, ux §22, test-plan AC-38.15, AC-38.17): on the main screen T3's
 ##              `Hud.info_line` is shown, on screen and clear of the safe areas, inside the top plate, overlaps
 ##              no other HUD text or button, never wraps or trims, and its numbers are exactly the snapshot's
 ##              rounded place temperature and day_number, plus its weight unless the fit ladder dropped it.
@@ -446,7 +446,7 @@ func _info_text(ui: UiRoot, line: Control) -> String:
 	return label.text if label != null else ""
 
 
-## Phase 6A (D-086, AC-38.10): the info line on the main screen. Returns the LAYOUT line's fragment.
+## Phase 6A (D-086, AC-38.17): the info line on the main screen. Returns the LAYOUT line's fragment.
 func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> String:
 	var line: Control = _info_line(ui)
 	if line == null:
