@@ -52,7 +52,7 @@ These are agreed with `narrative-designer` (2026-11-26). Beat ids are theirs. Na
 
 **Skip path:** "I've kept a starter before" skips B2, B3, B5 and B6. It keeps B4 and the B7 feed sheet with no coaches, and unlocks every P0 and P1 option at once (see [`progression.md`](progression.md) §3).
 
-**Length:** the tour's target is under 7 minutes. The 6C hand feed adds about a minute to B7, so I propose 8 minutes from 6C (open decision OD-12). Holding the jar is taught after the tour, not in it (mechanics §13).
+**Length:** the tour's target is under 7 minutes. The 6C hand feed adds about a minute to B7, so the target is 8 minutes from 6C (D-093). Holding the jar is taught after the tour, not in it (mechanics §13).
 
 **Why a gifted young starter and not day 0:**
 - A real from-scratch starter takes days to become reliable, and a beginner can't tell its early false rise from real activity.
@@ -206,7 +206,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | OD-9 | A rubber band on the jar marks the start level after each feed. It's a real baker's trick and makes height readable without numbers. Art-director has already added `Rubber_Band` to `jar_v0.glb`, and it snaps to `VisualParams.band_height_m`. | Yes |
 | OD-10 | Move `cover` (`cloth`, `tight_lid`) from P1 to P2, as cosmetic or cut. The MVP has a fixed `loose_lid`. | Yes |
 | OD-11 | **Resolved with the scientist.** Maturity gain is weighted by generations per feed (sim spec §6 and §9). A once-daily player on 1:5:5 now takes 1.31× to 1.34× as long as twice daily, within the 1.5× target. A mismatched routine (once daily at 1:1:1) stays slow as a gentle lesson, explained by the feed-sheet routine hint (mechanics §2.2, kept by D-090). | No decision needed |
-| OD-12 | Phase 6C: the tour's length target goes from 7 to 8 minutes, because B7 becomes the coached hand feed (mechanics §15.8). | Yes. The alternative, a quick B7 and the hand feed taught later, would make the first feed the one feed that isn't hands-on. |
+| OD-12 | Phase 6C: the tour's length target goes from 7 to 8 minutes, because B7 becomes the coached hand feed (mechanics §15.8). **Accepted, D-093.** | Yes. The alternative, a quick B7 and the hand feed taught later, would make the first feed the one feed that isn't hands-on. |
 | OD-13 | New UI-only ids for the amount tiles: `light`, `medium`, `hearty` (mechanics §2.2). Never saved. | Approve. Accepted in D-090. |
 
 ## 11. Phase 6: hands-on care, the design intent

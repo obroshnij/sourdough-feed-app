@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11).
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them.
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -167,12 +167,13 @@ Shown on a 375 × 667 iPhone SE at 100% text. On larger phones the same structur
     - Smell shows the "Best not" card (`SMELL_MOLDY_*`). The smell moment doesn't play: not sniffing mold matches real-world advice (D-043).
     - Place shows a toast, `REASON_MOLDY_LOCKED`.
   - After "Not yet", a discard card sits above the bar and can't be dismissed while the state is `moldy`. It shows the `moldy` hint ("Mold. Please discard it.") and a "Discard it" button (`MOLD_BTN_DISCARD`), so it needs no new copy (§12).
-- **No digits rule.** The main screen and its toasts and cards show no digits, except in a name the player typed. Times are fuzzy words ("in a few hours", "around lunchtime"). QA can test this by scanning visible strings.
+- **No digits rule.** The main screen and its toasts and cards show no digits, except in a name the player typed. Times are fuzzy words ("in a few hours", "around lunchtime"). QA can test this by scanning visible strings. **Phase 6A exception (D-086, §22.1):** the info line under the name and the readings card show a baker's three readings, the place's temperature, the day count and the weight, each with its unit. Nothing else on the main screen gains a digit.
+- **Phase 6A (§22.1, D-092):** in the normal variant, row 1 becomes the name block (the name over the one-line info line), and ⚙ moves to the right end of the pill row, as in the unnamed variant. The hint is always 1 line.
 - **HUD variants (Phase 4).**
 
 | Variant | Row 1 | Row 2 (pill) | Row 3 (hint) | Plate height at 100% |
 |---|---|---|---|---|
-| Normal | Name + ⚙ | Status pill | Hint, or the forecast hint (§11.1) | about 144 |
+| Normal | Name + ⚙. **6A:** name block (name over the info line); ⚙ in the pill row | Status pill | Hint, or the forecast hint (§11.1) | about 144. **6A:** about 147 |
 | Unnamed (onboarding, before B4) | Hidden. ⚙ moves to the right end of the pill row | Status pill, inert, no "new" dot | Hint | about 104 |
 | Empty jar (§14.5) | `EMPTY_JAR_TITLE` in the name style + ⚙ | Hidden | Hidden | about 72 |
 
@@ -232,7 +233,7 @@ On the Pro Max, the far-left bar slot (Feed) falls in S for a right thumb. That'
 | Double-tap window | 300 ms between taps, at most 24 pt apart |
 | Long-press | 500 ms, within the 10 pt slop |
 | Orbit yaw | ±70° from the front, with an 8° rubber band. Revisited when the set works all the way round (D-023, D-036). The spike benchmark orbits 360°, so the frame budget already covers unlimited yaw |
-| Orbit pitch (free orbit) | −5° to +35°, with a 5° rubber band. At −10° the zoomed-out camera sat at counter height (spike). Inspection presets may go past this: `surface` uses 76° |
+| Orbit pitch (free orbit) | −5° to +35°, with a 5° rubber band. At −10° the zoomed-out camera sat at counter height (spike). Inspection presets may go past this: `surface` uses 76°, and 78° from Phase 6C (§10) |
 | Zoom | 1.0× (home distance) to 2.2× (home distance ÷ 2.2), with an 8% rubber band |
 | Orbit inertia | exponential decay, τ = 250 ms. Off with reduce motion |
 | Idle return | after 20 s with no touch, the camera eases home over 1,500 ms. Off with reduce motion |
@@ -316,6 +317,8 @@ The rules follow game-designer:
 - The first feed happens in onboarding (§14.4).
 
 ### 8.1 The compact feed sheet (Phase 4)
+
+**Phase 6A (D-087, §22.2):** block 2 asks "How much to feed?" with three amount tiles instead of the schedule question, and the footer's first line is the amount line. Everything else here holds.
 
 T3 found the Phase 3 sheet put the flour chips, discard line and forecast below the fold on 390 × 844 with only 2 flours: its 64 pt ratio rows alone took 230 pt. The compact sheet keeps every choice visible at 100% text by using equal-width **ChoiceTiles** (§17) in rows, two inline rows, a pinned result block, and the HUD tuck (§3). It opens with last time's choices selected.
 
@@ -522,7 +525,7 @@ Tapping a chip moves the camera (500 ms, ease-in-out cubic). The camera then hol
 | `bubbles` | Glass wall, the side facing the light. Fixed distance 0.36 m and a fixed direction (yaw −28°, pitch 4.4°), so bubbles appear at the same scale in every state, because bubble size is one of the cues the player reads. Target y = max(floor + 0.55 × level × rise, starter_top_y − 0.028). It stays at mid-paste until the paste gets tall, then rises so the cap stays in view (art-direction §18.7) | Close-up, glass about 70% of the width, fitted to the visible band between the HUD plate and the inspect sheet (195 to 340 pt tall, 31 to 36% of the screen). The frustum shift centers the target in the band. art-director checked it with a masked SE render at `freshly_fed`, `at_peak` and maximum rise: the whole cap stays inside the band | Glass focus pull, bubbles in sharp focus |
 | `consistency` | Jar mouth, from 50° above (the `top` preset) | Medium | The spoon lifts the lid aside, then lifts a strand and lets it fall. On a full jar the lid goes aside before the camera moves (D-079, above). No spoon at mold |
 | `height` | Side view at the band | Medium, band and top both in frame | Band glints, a faint guide line rises from band to top |
-| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87 | Close-up | The lid lifts and slides aside before the camera rises, and goes back on when the inspection closes (D-079, above). At mold the jar stays closed and the camera takes the mold close-up through the glass |
+| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87. **Phase 6C: 78°.** Hand feeds can total as little as 50 g, and art-director measured that 76° passes through the shoulder glass below about 128 g just fed, while 78° clears down to 50 g (art-direction §24) | Close-up | The lid lifts and slides aside before the camera rises, and goes back on when the inspection closes (D-079, above). At mold the jar stays closed and the camera takes the mold close-up through the glass |
 | `development` | Slow orbit, 40° over 3 s, at home distance × 1.2 | Wide | None. Reduce motion: a static wide 3/4 view |
 
 - Results come from the sim state only (CLAUDE.md hard rule 2). The observation describes what the jar shows. The meaning connects it to the state, in plain words.
@@ -554,6 +557,8 @@ Three layers, always in agreement because all three read the same sim state:
 | `unhealthy` | wilted sprout | care (deep honey, 3 pt border, filled icon) | dull dry skin, thick dark hooch, flat, almost no bubbles | Warning signs. Look, then feed |
 | `moldy` | octagon with ! | stop (filled pill, cream word) | fuzzy spots. No pink or orange tint in the MVP (D-026) | Mold. Please discard it. |
 
+The hint column shows early examples. The shipped hints live in `src/i18n/` (narrative). Phase 6A trims the longer ones to one line (§22.1, D-092). For example, `unhealthy` becomes "Check for mold, then feed" (narrative, 8a70e40). The scientist signed it off and turned down "Look closely, then feed", because it dropped the word mold: any trimmed line about mold, hooch or warning signs must not say less about safety.
+
 **Red belongs to mold only.** Inside the jar, pink, orange and red mean discard, so the UI uses no red-family tone for anything recoverable (art-director). `unhealthy` is a deeper honey than `hungry`. It's told apart from hungry by its icon, its word and a heavier border, not by hue.
 
 **Status explainer card** (tap the pill):
@@ -584,6 +589,8 @@ Three layers, always in agreement because all three read the same sim state:
 | Copy | A new short key, `FORECAST_HINT`: "At its best {window}" (Max 34; worst case "At its best tomorrow afternoon", 30). No trailing period, like the other hints. Added by narrative (§18.1). The long `FORECAST_LINE` never goes in the hint slot |
 
 **Hint slot rule (all keys).** The hint never wraps at 100% text, and takes at most 2 lines at 125% and 150% (§18). The copy checker's Max 34 is the guard, so every key that can fill the slot, including `FORECAST_HINT` with every `WINDOW_*`, has Max 34. QA's layout test renders each one at 360 pt width and 100% text and asserts 1 line.
+
+**Replaced in Phase 6A (D-092, §22.1):** every hint, and `FORECAST_HINT` with every `WINDOW_*`, fits **1 line at every text size on the SE**, measured at most 307 pt at 24 pt Figtree Regular. The checker's Max for hint keys becomes 28. Narrative's new `FORECAST_HINT` is "Peaks {window}".
 
 ---
 
@@ -782,7 +789,7 @@ The beats, their order and the words are game-designer's and narrative's (game-d
 | **B5 Inspect** (1:20) | Do coach `ONBOARD_INSPECT_COACH` on Inspect. In the sheet, the spotlight moves to Bubbles; other chips are dimmed and inert | The `bubbles` close-up (§10): a few small bubbles | The result shows (observation + meaning). Done, ‹ then Done, or a tap above | 3 |
 | **B6 Time-lapse** (1:50) | Page: `ONBOARD_TIMELAPSE_TITLE`, `_BODY`, primary `_BTN` ("Watch"), tertiary "Skip tour". Then the demo: the HUD shows each frame's status (pill and hint change with the status animation and a light haptic); a `ONBOARD_TIMELAPSE_BADGE` ink plate centered under the HUD; a Skip pill (`FEED_SKIP_ANIM_BTN`) in the card slot; the bar is dimmed | Demo frames from the band to the peak: bubbles grow, a dome forms, the band stays put, the light follows the demo's clock. 90 to 120 s (BT-12). **Orbit and pinch stay on** (unlike the return time-lapse; T2). At `at_peak` it stops, idles, and the camera eases to the `height` framing (500 ms). Skip: a 400 ms crossfade to the peak frame | The read coach `ONBOARD_TIMELAPSE_PEAK`, pointing at the dome. The demo marks no state as seen | 1 (+1 to skip) |
 | **B4 Name** (3:50) | Page: `NAME_TITLE`, `NAME_BODY`, the field prefilled with the first suggestion. The keyboard does **not** open by itself, so the peak stays in view and 1 tap accepts. Tapping the field opens it with the text selected. Primary `NAME_BTN_CONFIRM`, TextButton `NAME_BTN_SUGGEST`. ("Pick for me" is only after a discard, D-047) | Holding at the peak | Confirm: `Session.adopt_starter(state, name)`, the save is made. The HUD's name row grows in (280 ms) with the name. `NAME_DONE_TOAST`, medium haptic | 1 |
-| **B7 First feed** (4:30) | Do coach `ONBOARD_FEED_COACH` on Feed (only while `at_peak`). The tour feed sheet: schedule tiles only, "In a few hours" preselected (336 pt on the 17e, §8.1). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` (ring on the discard line), then `ONBOARD_FEED_SCHEDULE` (ring on the tiles). They never block Mix | Ghost band line on the jar for the chosen answer. After Mix, the full first-feed sequence (about 6 s, no Skip, §8). During the settle beat the camera holds the `height` framing | The read coach `ONBOARD_FEED_DONE`, pointing at the band | 2 (+1 to change the answer) |
+| **B7 First feed** (4:30) | Do coach `ONBOARD_FEED_COACH` on Feed (only while `at_peak`). The tour feed sheet (**6A, §22.2**): amount tiles only, `light` preselected (about 318 pt on the 17e). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` (ring on the amount line), then `ONBOARD_FEED_AMOUNT` (ring on the tiles). They never block Mix | Ghost band line on the jar for the chosen answer. After Mix, the full first-feed sequence (about 6 s, no Skip, §8). During the settle beat the camera holds the `height` framing | The read coach `ONBOARD_FEED_DONE`, pointing at the band | 2 (+1 to change the amount) |
 | **B8 Handoff** (6:00) | Page: `ONBOARD_HANDOFF_TITLE`, `_BODY` (with the forecast's `{window}`), primary `_BTN`. Then read coaches `ONBOARD_HANDOFF_FRIDGE` (spotlight on Place) and `ONBOARD_HANDOFF_JOURNAL` (spotlight on Journal). The bar goes fully active with the second | Freshly fed at the new band. The hint shows the forecast (§11.1) | The last coach. The tour ends: events are released and "new" dots begin. T1 writes the Day one page | 1 |
 
 **Skip paths.**
@@ -1099,6 +1106,7 @@ Reused, no new copy: `SMELL_MEANING_BTN` on inspect results (§10), `FEED_SKIP_A
 | A credits and licenses page (Figtree's OFL text must ship) and "Erase all data" | Specified in Phase 5: §21.2 and §21.4 |
 | Inspect's "Smell it" button: dropped, as the scientist recommends (sim spec §14, "Inspect to smell") | Decided here |
 | **Phase 5** | See §21.9 |
+| **Phase 6** | See §24.12. The 6A, 6B and 6C copy is narrative's (e9233f6 and earlier), signed off by the scientist |
 
 ---
 
@@ -1515,6 +1523,610 @@ Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to th
 | Sound | Nothing plays. There is no room tone (D-082): the game is silent until something happens |
 | Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
 | QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
+
+---
+
+## 22. Phase 6A: "Always know" (D-086, D-087, D-090 to D-092)
+
+Added 2026-12-06. The user asked to always see the temperature and the starter's age, to be able to know its weight (D-086), and to stop being asked when to feed (D-087). The scientist and the director added one honest word while the jar catches up to a new place's temperature (D-091). The director accepted the layout, the fit ladder, the readings card, the footer line and the one-line hint rule (D-092), and kept the routine hint (D-090). Sent to `t3-ui`, `narrative-designer`, `qa-engineer` and `t1-core` on 2026-12-06.
+
+**Measurements in this section.** String widths are measured in Godot 4.7.2's TextServer with `assets/fonts/figtree/Figtree-Variable.ttf` at wght 400 (Regular) and 600 (SemiBold), on the Mac. They're estimates until T3's layout tests and QA's matrix measure the real scene. The plate's inner width is the screen width − 64 (16 pt gutters and 16 pt plate padding on each side): SE 311, 17e 326, 17 Pro 338, Pro Max 376.
+
+### 22.1 The info line (D-086, D-091)
+
+**Where it sits: a subtitle under the starter's name, not a new row.** A 4th plate row would cost about 26 pt at 100% and 35 pt at 150% (T3, measured on 023e630). At 150%, 7 of today's hint strings also wrap on the SE. Together, those put the SE at about 53%, under the 55% floor (§1, D-043). A subtitle under the name is nearly free at 100%, because today's name row is 48 tall only for the gear.
+
+```
+ 375 × 667 (SE), 100% text, normal variant
+ 0 ┌─────────────────────────────────────┐
+   │ 9:41                        ▮▮▮ ◔   │  safe top 20
+28 │ ╭─────────────────────────────────╮ │  HUD plate, padding 16 / 12
+   │ │ Bramble                         │ │  name block, line 1: the name (title style, Fraunces)
+   │ │ Counter 22 °C · Day 12 · 148 g  │ │  name block, line 2: the info line (body, Regular, ink_muted)
+   │ │ ╭─────────────╮            (⚙)  │ │  pill row: status pill left, settings right (48)
+   │ │ │ ◠⋆ At its peak │              │ │
+   │ │ ╰─────────────╯                 │ │
+   │ │ Tall, domed, at its best        │ │  hint, always 1 line (§22.1 hint rule)
+175│ ╰─────────────────────────────────╯ │  about 147 tall (was 144)
+   │              (toast slot)           │
+   │               THE JAR               │  jar region about 412 pt (61.8%)
+```
+
+**Layout.**
+
+| Item | Spec |
+|---|---|
+| Plate rows (normal variant) | Name block / 4 / pill row / 4 / hint. Padding 16 sides, 12 top and bottom, as today |
+| Name block | Line 1: the name (title role, Fraunces, auto-fit as today). 2 pt gap. Line 2: the info line. Spans the plate's full inner width |
+| The gear | Moves to the right end of the pill row, as in today's unnamed variant (§4). So the name block gets the full width, and the gear no longer changes rows at B4 (§21.6). The pill row is 48 tall, the gear's height |
+| Info line style | Body role (16 / 20 / 24 pt), Figtree Regular, ink_muted (6.58:1 on surface, 5.09 at worst on the night plate, §16.1), left-aligned, one line |
+| Wrapping | Never. Never ellipsized. The fit ladder below picks what fits |
+
+**Content and format.** Every reading carries its unit or label, so nothing depends on color (rule 7). The line has no color meaning at all.
+
+| Part | Source (StarterSnapshot, rule 2) | Shown as | Key |
+|---|---|---|---|
+| Place | `location` | The place's name | `LOC_*` (14) |
+| Temperature | `temperature_c`, the place's **set** temperature (the proofing box's dial value), `roundi` | "22 °C" | `PLACE_TEMP_C` "{temp} °C" (12) |
+| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `assets/icons/info_warming.svg` and `info_cooling.svg` (art, committed at faec7a5, waiting for the director's merge): a thermometer with a solid bulb and an up or down arrow beside it, so the shape carries it, checked at 16, 20 and 24 pt in ink_muted on the plate. Until they land, the word shows alone and the ladder measures only the text (T3). Once drawn, the icon box is the text size plus a 4 pt gap, and the ladder adds it to the measure | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
+| Age | `day_number`: game-designer's "Day N", local calendar days in the player's care, Day 1 on the adoption day, computed in core (D-090) | "Day 12" | `INFO_AGE` (12) |
+| Weight | `mass_g`, the starter alone without the jar, `roundi`. It changes only at feeds (D-091). Hooch counts, because it's in the jar | "148 g" | `INFO_WEIGHT` (12) |
+| The line | Parts joined in this order: place and temperature (with any trend), age, weight. Narrative's templates take `{temp_text}`, which is `PLACE_TEMP_C` or, while trending, `INFO_TEMP_TREND` | "Counter 22 °C · Day 12 · 148 g" | `INFO_LINE` "{place} {temp_text} · Day {day} · {grams} g" |
+
+**The fit ladder.** It's measured with the TextServer at the current text size against the name block's width, icon included, and re-run when a value, the text size or the screen size changes. The first rendering that fits wins.
+
+| Rung | Renders | Key |
+|---|---|---|
+| 1 | Place temperature (trend) · age · weight | `INFO_LINE` |
+| 2 | Place temperature (trend) · age. The weight is one tap away (readings card) | `INFO_LINE_NO_WEIGHT` |
+| 3 | Temperature (trend) · age. The place is one tap away | `INFO_LINE_SHORT` "{temp_text} · Day {day}" |
+| 4 | As 3, with the short trend word: "30 °C ↑ warming · Day 9999". Only reached while trending | `INFO_LINE_SHORT` with `INFO_TREND_WARMING_SHORT` / `_COOLING_SHORT` (8 each, **new**, narrative) |
+| 5 | As 3, with the trend icon and no word: "40 °C ↑ · Day 27000". Only reached with a 5-digit day while trending, which takes a clock set decades ahead (QA's OD-59). The icon's shape still carries the trend (rule 7), and the full form stays in `INFO_LINE_A11Y` and the readings card. It's honest where clipping would show a wrong number and capping would show a false one | `INFO_LINE_SHORT` with the icon only |
+
+Temperature, the trend (icon and word) and age never drop on any real save, as D-092 says. Rung 5 is the one exception, for an absurd clock. That's the user's "always" for temperature and age. The weight is "able to know": in the line whenever it fits, and always one tap away. Rung 4 shortens the trend word, it doesn't drop it: "cooling down" didn't fit on the SE at 150% even with the icon gone ("18 °C cooling down · Day 120" is 312 pt against 311). Rung 4's worst case, icon included, is 307 pt there (narrative's 40 °C and Day 9999), inside the 311, so the ladder always lands on the smallest phone at the largest text.
+
+**Measured widths (pt, Figtree Regular, Mac; trend rows include the icon at 20 / 24 / 28).**
+
+| String | 100% | 125% | 150% |
+|---|---|---|---|
+| "Counter 22 °C · Day 12 · 148 g" | 212 | 266 | 318 |
+| "Fridge 4 °C · Day 30 · 154 g" | 193 | 242 | 291 |
+| "Window sill 18 °C · Day 120 · 154 g" | 242 | 304 | 365 |
+| "Proofing box 28 °C · Day 365 · 150 g" | 256 | 322 | 385 |
+| "Proofing box 30 °C · Day 9999 · 999 g" (worst, steady) | 266 | 335 | 401 |
+| "Proofing box 30 °C · Day 9999" (rung 2) | 214 | 269 | 322 |
+| "30 °C · Day 9999" (rung 3) | 119 | 150 | 179 |
+| "Counter 22 °C ↑ warming up · Day 12 · 148 g" (rung 1) | 320 | 400 | 478 |
+| "Window sill 18 °C ↓ cooling down · Day 120 · 154 g" (rung 1) | 363 | 454 | 544 |
+| "Proofing box 40 °C ↓ cooling down · Day 9999 · 999 g" (rung 1, worst) | 388 | 486 | 582 |
+| "Counter 22 °C ↑ warming up · Day 12" (rung 2) | 269 | 335 | 401 |
+| "Window sill 18 °C ↓ cooling down · Day 120" (rung 2) | 312 | 390 | 467 |
+| "Proofing box 40 °C ↓ cooling down · Day 9999" (rung 2, worst) | 336 | 420 | 503 |
+| "18 °C ↓ cooling down · Day 120" (rung 3) | 227 | 284 | 340 |
+| "40 °C ↓ cooling down · Day 9999" (rung 3, worst) | 241 | 301 | 360 |
+| "40 °C ↑ warming · Day 9999" (rung 4, worst) | 206 | 257 | 307 |
+
+So, when steady: at 100%, rung 1 on every phone. At 125%, the SE drops the weight for the longest places. At 150%, the SE and 17e show rung 2, and the 17 Pro and Pro Max show rung 1 for the shorter places. While trending (about 1 to 3.3 h after a move, D-091): at 100%, rung 2 on most phones and rung 1 for short places on the 17e and up. At 125%, rung 3 on most. At 150%, rung 3 or 4 on every phone, depending on the word and the day count. Losing the place name for a few hours is the trade for keeping the word that explains the pill. It's temporary, and the place is one tap away.
+
+**Variants and states.**
+
+| State | The line |
+|---|---|
+| Normal | Shown |
+| Unnamed (the tour from B1 through B6; the beats run B1, B2, B3, B5, B6, then B4) | Hidden. There's no name block, and during B6's demo `apply_snapshot()` is paused, so the line could only show the real starter frozen. It grows in with the name at B4 (§21.6's row grow), showing the real starter's values |
+| Empty jar (§14.5) | Only the place and its temperature, under `EMPTY_JAR_TITLE`: `INFO_PLACE` ("Counter, 22 °C"), body Regular ink_muted, never a trend, no age or weight. It's a plain label (`IGNORE`), not a button. This keeps the user's "always" for temperature (t3-ui and narrative asked). The variant keeps the gear in its name row and grows by one body line (about 22 / 27 / 32 pt) |
+| Moldy | Shown, as normal |
+| Return time-lapse (§12) | The HUD is hidden. It comes back showing the final values at once, with no count-up |
+| A sheet open | Tucks away with the plate (§3). The feed and place sheets show their own numbers |
+| The smell moment | Dims with the HUD (§9) |
+| Toast or card showing | Unchanged |
+
+**When it updates.** It always shows the snapshot's values (rule 2).
+
+| Change | When the line changes |
+|---|---|
+| A place change, the proofing-box dial | At the tap. The plate is tucked behind the place sheet, so it comes back already showing the new place, and the trend if one starts |
+| A feed | At the settle beat, with the pill's change to `freshly_fed`, never ahead of the jar. T1 sends `state_changed` at Mix, so T3 keeps the last shown reading until `feed_moment(&"settle")` |
+| A new day | On the first snapshot after local midnight. T1 ticks every 60 s on the grid |
+| The trend starting or ending | On the snapshot where it crosses the 2 °C threshold |
+| Motion | A 250 ms crossfade of the whole line. No pulse, haptic or sound: it's a reading, not news. Reduce motion: a 120 ms crossfade |
+| A rung change | Rides on the same crossfade |
+
+**Touch.** The whole name block is one button (`STOP`). It's at least 44 tall at every text size (about 47 at 100%). A tap (press and lift within 10 pt) opens the readings card, and a second tap closes it, like the pill. The rest of the plate stays `IGNORE`, so a drag that starts there still orbits (§6). A drag that starts on the name block doesn't orbit, the same as the pill and the gear. QA rewords AC-03's plate row to match. Why not `PASS`: the camera would claim the same finger, and taps on the block would count toward a 3D double tap (§23). Pressed: surface_alt fill behind the block, radius 12, 80 / 120 ms. Its `accessibility_name` is `INFO_LINE_A11Y` (120), always the full form (D-055: no new screen-reader work beyond that).
+
+**The readings card.** It sits in the card slot above the bar and is styled and dismissed like the status explainer (§11): a tap anywhere, a swipe down, or any action. There's no auto-hide.
+
+| Row | Content |
+|---|---|
+| Title | The starter's name (player-typed, no key) |
+| Place | `READINGS_PLACE_LABEL` "Where" (14, ink_muted, body), then `INFO_PLACE` "{place}, {temp_text}" (40, ink, body semibold), with the trend icon and the full word while trending |
+| Age | `READINGS_AGE_LABEL` "In your care" (14), then `INFO_AGE`. The label keeps "Day 12" from reading as a date |
+| Weight | `READINGS_WEIGHT_LABEL` "Weight" (14), then `INFO_WEIGHT` |
+| Note | `READINGS_NOTE` (90, ink_muted, body): what the three numbers are (the place's set temperature, days in your care, the starter alone without the jar). Plus `READINGS_TREND_NOTE` (90), only while trending: after a move, it takes up to a few hours to reach the place's temperature |
+
+The card updates live on `state_changed`, with the same 250 ms crossfade, so it never disagrees with the line. Each label sits above its value, so the card never needs a label column. A value can wrap to 2 lines: "Proofing box, 30 °C ↓ cooling down" is 365 pt at 150% SemiBold plus the icon, against the card's 311 inside on the SE. The card grows with its text, which is fine: it sits over the jar for a moment, not in the plate.
+
+Taps: reading all three when the line is shortened takes 1 tap.
+
+**The hint rule, new.** With the info line in the plate, the plate can't also grow from a wrapping hint. So **every hint fits one line at every text size on every iPhone**: measured at most 307 pt at 24 pt Figtree Regular, the SE's 311 minus a 4 pt margin. That replaces §11.1's "at most 2 lines at 125% and 150%". It also means the plate's height no longer changes with the status at larger text (§21.6, row 2 of "When the plate changes height").
+
+| Over 307 pt at 24 pt today | Width |
+|---|---|
+| `STATUS_COLLAPSING_HINT` "Dome falling, food running low" | 328 |
+| `STATUS_UNHEALTHY_HINT` "Warning signs. Look, then feed" | 328 |
+| `STATUS_HUNGRY_HINT` "Food's gone. Ready for a feed" | 317 |
+| `FORECAST_HINT` with "tomorrow afternoon" / "lunchtime" / "morning" / "evening" | 334 / 335 / 317 / 312 |
+
+Every other hint and window passes. The longest is "Bubbly and climbing steadily" at 306. A shorter fixed part in `FORECAST_HINT` fixes all four forecast forms. Narrative rewords them, and the checker's Max for hint keys becomes 28.
+
+**Accepted as D-092, with one condition:** any trimmed line about mold, hooch or warning signs needs the scientist's sign-off, so a shorter line never says less about safety (rule 5). Narrative's final lines (8a70e40, signed off by the scientist), measured at 24 pt: "Dome falling, nearly hungry" 292, "All eaten. Ready for a feed" 282, "Check for mold, then feed" 280 (`unhealthy`; the scientist turned down "Look closely", which dropped the word mold), "Peaks tomorrow afternoon" 286, "Peaks tomorrow lunchtime" 287. All fit.
+
+**Jar region, measured in the real scene by T3** (Mac estimate, headless layout, `test_phase6_info_line.gd`, 0eb9683 and a753e3b). Plate heights: 148, 162 and 178 pt at 100, 125 and 150%, against 144, 148 and 153 before 6A. My estimates were within 1 pt. The pill row has a fixed 48 pt minimum, so the gear leaving it never moves the plate twice.
+
+| Device | 100% | 125% | 150% | Floor (55%) |
+|---|---|---|---|---|
+| SE 375 × 667 | 411 (61.6%) | 397 (59.5%) | 381 (57.1%) | 367 |
+| 17e 390 × 844 | 527 | 513 | 497 | 464 |
+| 17 Pro 402 × 874 | 542 | 528 | 512 | 481 |
+| 17 Pro Max 440 × 956 | 624 | 610 | 594 | 526 |
+| Android 360 × 640 (printed, not asserted, D-054) | | 49.7% | 42.2% | under the floor |
+
+**Android flag for its phase.** The 360 × 640 phone falls under the 55% floor at 125% and 150% (T3). Android is deferred (D-054), so this is printed, not asserted. The Android phase needs its own answer: a smaller plate at large text, or a lower floor for that size.
+
+**Rungs shown by T3** for [Counter 22 steady, Proofing box 30 Day 9999 steady, Counter warming, Window sill 18 cooling Day 120, Proofing box 40 cooling Day 9999]: SE at 150% [2, 3, 3, 4, 4]; 17e at 150% [1, 2, 3, 3, 4]; Pro Max at 100% all rung 1. The example line is rung 1 at 100% on every iPhone.
+
+**QA checks.** At 4 sizes and 3 text sizes, with the worst strings (a 16-character name, the widest status word, the widest hint, the longest line):
+- The jar region is at least 55%.
+- The line is 1 line. Its rung is logged per case and reported, not enforced. A case fails only if it skips a rung while an earlier one fits, or if the shown rung doesn't fit.
+- On the 360 pt Android phone, the block is 296 pt, under rung 4's worst case. Android is deferred (D-054): it's printed, not asserted, and the clip keeps the plate from widening.
+- Each hint key, and `FORECAST_HINT` with every `WINDOW_*`, renders 1 line in the SE plate at 150%.
+- The name block is at least 44 tall.
+- §4's no-digits rule exempts only the info line and the readings card (their numbers and units).
+- After a feed, the line changes at the settle beat, not at Mix.
+
+### 22.2 The feed sheet: "How much to feed?" (D-087)
+
+The schedule question and its 3 tiles go. In their place, the same 3 ratios become amounts. The ids are game-designer's: `light` 1:1:1, `medium` 1:2:2 and `hearty` 1:5:5, UI-only and never saved. The sim, `FeedAction.from_preset` and the calibration don't change. This replaces §8.1's block 2 and the footer's first line. Everything else in §8.1 and §8.2 holds, including the Phase 5 tile-fit rules (QA-P5-1, QA-P5-3).
+
+```
+ 390 × 844, 100% text, everything unlocked, hooch visible (about 540 pt, 64%)
+ 286 ╭─────────────────────────────────╮
+     │              ▬▬                 │  grabber zone 8
+     │ Feed  ✓ Same as last time   (✕) │  title row 48
+     │ Hooch     [✓Pour off][ Stir in ]│  inline row 44, only when hooch is visible
+     │ How much to feed?               │  FEED_AMOUNT_QUESTION, label 22, gap 8
+     │ [✓ Light ][ Medium ][ Hearty ]  │  3 tiles, about 60 tall: title, then the ratio
+     │ [  1:1:1 ][ 1:2:2  ][ 1:5:5  ]  │
+     │ Flour                           │
+     │ [✓Bread][Whole][ Rye ][Spelt]   │
+     │ Water   [Stiff][✓Standard][Loose]│
+     ├─────────────────────────────────┤  footer pinned
+     │ Keep 50 g. Add 50 g flour and   │  FEED_AMOUNT_LINE, ink 16 (1 line at 100% on every iPhone)
+     │ 50 g water. / It should be at…  │  FORECAST_LINE, ink 16
+     │ [            Mix              ] │  primary 56
+ 802 ╰─────────────────────────────────╯
+```
+
+**What changes in §8.1.**
+
+| # | Block | Phase 6A |
+|---|---|---|
+| 2 | Amount (was Schedule) | `FEED_AMOUNT_QUESTION` above (22 + gap 8), then 3 ChoiceTiles in this order: `FEED_AMOUNT_LIGHT_TITLE`, `_MEDIUM_`, `_HEARTY_` (centered, one word), over the ratio as the value line (no key, as before). All 3 share the tallest height, about 60 at 100%. The measured stack rule holds unchanged. "Medium" is 88 pt at 24 pt SemiBold, inside the SE's 92 pt tile at 150%, so it shouldn't stack on any iPhone |
+| 5 | Note | Priority: refusal reason, then `FEED_FIT_FRIDGE` (the fridge: no forecast), the early or rescue note, the routine hint (D-090: `FEED_ROUTINE_NOTE`, on the existing once-a-day condition, and only while the selected tile isn't `hearty`), then `FEED_HOOCH_NOTE`. `FEED_ROUTINE_HINT` and `FEED_FIT_TOO_COOL` / `_TOO_WARM` are gone |
+| 6 | Footer | Two lines: `FEED_AMOUNT_LINE` ("Keep 50 g. Add 50 g flour and 50 g water.", 60), then `FORECAST_LINE`. `FEED_DISCARD_LINE` leaves the sheet: "Keep 50 g" says the same thing, and it's the number a baker weighs to (6C). The amount line follows the selected tile, flour and water on every tap (`Session.preview_amount`). The forecast hides in the fridge, as before |
+
+**Why the grams aren't on the tiles** (game-designer preferred them there): "50 · 50 · 50 g" measures 94 pt at 100% and 143 at 150%, and the SE's tile is 92 inside. Every tile would stack at every size. One footer line spells out the selected amount, and comparing tiles takes a tap each, which is cheap and reversible.
+
+**Fit (estimates).** Block 2 drops from 108 to about 90 at 100%, so every §8.1 fit case is about 18 pt shorter. At 100% the footer is unchanged: the amount line is 1 line (302 pt worst, inside 335 on the SE). At 125% and 150% the amount line takes 2 lines (377 and 455 pt), about +27 and +32. The shorter tiles nearly cancel that.
+
+| Case | 17e at 100% | SE at 100% |
+|---|---|---|
+| Tour and first days: 1 flour, no water | about 318 (38%) | about 284 (43%) |
+| Everything unlocked | about 480 (57%) | about 446 (67%) |
+| Everything + hooch + a 2-line note (worst) | about 596 (71%), fits | about 562, scrolls about 83 |
+
+At 150% the sheet is full (§8.1), and no tile row stacks. T3's and QA's measured heights replace these.
+
+**Behavior.**
+
+| Rule | Spec |
+|---|---|
+| Default | Every control opens on last time's value. The first feed ever (B7, tour and skip path) is `light`, `white_bread`, 100% (game-designer) |
+| "Same as last time" | Shows while amount + flour + water + hooch equal last time's (hooch only while its row shows). Recomputed on every change |
+| An old save | Its last feed maps to a tile with game-designer's rule (f = flour ÷ kept: under 1.4 light, under 3.2 medium, else hearty), with no caption (`Session.amount_for`) |
+| Mix | Unchanged: a plain tap, then the tactile sequence (§8.2) |
+| Words | Nothing on the sheet suggests a later feed. QA lints the feed keys for "later", "tomorrow", "next", "check", "morning", "tonight" and "in a few hours". The forecast line is exempt, because its window describes the peak |
+| Taps | Feed → Mix = 2. Another amount = 3. Amount + flour + water = 5 (§7, unchanged) |
+
+**B7 (§14.4).** The tour feed sheet shows the amount tiles only, with `light` preselected (about 318 pt on the 17e). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` with the ring on the amount line, then `ONBOARD_FEED_AMOUNT` with the ring on the 3 tiles. The ghost band line follows the chosen amount. Taps: 2 (+1 to change the amount). The feed is still `on_time` (fed at the peak, AC-13.7).
+
+### 22.3 Copy for 6A (narrative's keys, slots set here)
+
+| Key | Max | Slot |
+|---|---|---|
+| `INFO_LINE`, `INFO_LINE_NO_WEIGHT` | 60 each | The info line, rungs 1 and 2. Narrative's guard; the real fit is the measured ladder |
+| `INFO_LINE_SHORT` | 34 | Rungs 3 and 4 |
+| `INFO_TEMP_TREND` | 34 | "{temp} °C {trend}", the `{temp_text}` while trending |
+| `INFO_PLACE` | 40 | Readings card: "{place}, {temp_text}" |
+| `INFO_AGE` | 12 | "Day {day}", up to 4 digits, no plural |
+| `INFO_WEIGHT` | 12 | "{grams} g" |
+| `INFO_TREND_WARMING`, `_COOLING` | 14 each | After the temperature (D-091) |
+| `INFO_TREND_WARMING_SHORT`, `_COOLING_SHORT` | 8 each | **New:** rung 4 only, "warming" / "cooling" |
+| `INFO_LINE_A11Y` | 120 | The name block's accessibility name |
+| `READINGS_PLACE_LABEL`, `_AGE_LABEL`, `_WEIGHT_LABEL` | 14 each | Readings card labels |
+| `READINGS_NOTE`, `READINGS_TREND_NOTE` | 90 each | Readings card notes |
+| `FEED_AMOUNT_QUESTION` | 26 | Feed block 2 label |
+| `FEED_AMOUNT_LIGHT_TITLE`, `_MEDIUM_`, `_HEARTY_` | 14 each | Amount tiles. One word keeps the row from stacking |
+| `FEED_AMOUNT_LINE` | 60 | Footer line 1. 1 line at 100%, 2 at 125% and 150% |
+| `ONBOARD_FEED_AMOUNT` | 60 | B7 read coach, ring on the tiles |
+| Status hints and `FORECAST_HINT` | 28 | Was 34. Measured at most 307 pt at 24 pt (§22.1) |
+
+Retired (narrative): `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_*_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `ONBOARD_FEED_SCHEDULE`, `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE`. `ONBOARD_FEED_DISCARD` is reworded to match the amount line. The routine hint returns under narrative's new key (D-090).
+
+### 22.4 What this changes elsewhere in this doc
+
+| Section | Change |
+|---|---|
+| §1 principle 2, §4 "No digits rule" | The info line and the readings card are the only exceptions: a baker's three readings (D-086). No digits anywhere else on the main screen |
+| §4 HUD variants | Normal: row 1 is the name block (name + info line), row 2 the pill with the gear. Unnamed: unchanged. Empty: unchanged |
+| §7 | New rows: read the readings when the line is shortened = 1 (the name block). "Feed with a different ratio" now reads "a different amount" |
+| §8.1 | Block 2 and the footer as §22.2. The §8.1 wireframe and fit table are Phase 4's, kept for the history |
+| §11.1, §18 | The hint slot is 1 line at every size, Max 28 |
+| §14.4 B7 | As §22.2 |
+| §21.6 | The gear changes rows only between normal and empty. The hint no longer changes the plate's height |
+
+---
+
+## 23. Phase 6B: "Hold the jar" (D-088, D-089, D-093)
+
+Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the jar, the sheets and the inspection presets (D-089). Holding is a separate mode for close looking. Rules and the "no readings while held" line are game-designer's (mechanics §13, §14). Gestures, layout and motion are set here. Measured widths use the method in §22.
+
+### 23.1 Modes
+
+| Mode | Reached by | The 3D view | The bar | The top plate |
+|---|---|---|---|---|
+| Counter (today) | Default | Orbit, pinch, inspection presets (§6) | Action bar | Shown |
+| Held | A double tap on the jar, or Inspect → "Pick it up" | Turn, look, zoom anywhere (§23.3) | Hold bar (§23.4) | Tucked, as for a sheet |
+| Hand feed (6C) | Feed → "By hand" | Step framings, no orbit (§24) | Step panel | Tucked |
+
+### 23.2 Lift and put back
+
+**Double tap rules (QA).** A double tap is two taps, each moving less than 10 pt, at most 300 ms from the first release to the second press, and at most 24 pt apart. It fires on the second release.
+
+| Case | Result |
+|---|---|
+| Both presses inside the jar's hit area, on the counter | **Lift.** The first tap's poke or tink has already played (no delay on single taps, as today) |
+| Either press outside the hit area, on the counter | Today's camera reset (§6) |
+| While held, anywhere in 3D, on the jar or off it | **Put back** |
+| The second touch turns into a drag | No double tap. It's an orbit (counter) or a turn (held) |
+| A tap on any `STOP` control (name block, pill, gear, bar or hold-bar buttons, cards, toasts, the lid pill) | Never reaches 3D, never counts, and breaks a pair in progress |
+| Two taps on the lid (counter) | Lift. The lid's single-tap assist waits 300 ms for that second tap (§23.6) |
+
+**The jar's hit area** is its screen-projected bounding rect (glass, band and the lid while it's on the jar; not a lid resting on the counter, not the shadow), padded by 8 pt on each side and recomputed each frame. At the SE home frame it's about 200 × 300 pt (estimate; art and T2 measure).
+
+**When lifting is off.** During the tour (until B8 ends), and while a sheet, the smell moment, an inspection framing, the feed sequence, the hand feed or the return time-lapse owns the screen. A double tap there does what it does today. A moldy jar and an empty jar can be held (mechanics §13).
+
+**The button way in.** Inspect's grid has 5 chips in 6 slots. The 6th becomes a "Pick it up" chip (`INSPECT_CHIP_HOLD`), styled like the others with a hand icon. It closes the sheet and lifts. That's 2 taps, for players who can't double tap. It's a UI action, not an inspection kind.
+
+| Motion | Spec |
+|---|---|
+| Lift | 500 ms, `CUBIC` `EASE_OUT`. In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
+| Plate and bar | The top plate tucks (§3's tuck, 280 ms). The action bar crossfades to the hold bar on the same 72 pt plate (200 ms) |
+| Contact ring and shadow | Fade out over the lift and back in over the put back. At +60° pitch the ring would sit right behind the held jar (art-director) |
+| Put back | 450 ms, `CUBIC` `EASE_IN_OUT`. The jar returns to its spot with its original rotation, the camera resumes from home, the hold bar crossfades back, the plate untucks |
+| Haptics | Lift: medium. Put back: light. Each can be turned off with Haptics (§14.3) |
+| Sound | Lift: glass leaving wood. Put back: a soft set-down (sound-designer) |
+| Reduce motion | Lift and put back are 200 ms crossfades to the end pose. No inertia anywhere |
+
+### 23.3 While held
+
+| Gesture | Result | Haptic |
+|---|---|---|
+| One-finger drag, horizontal part | Turns the jar on its own axis, unbounded, 0.5° per pt (a full turn is about 2 swipes on the SE). Inertia τ 250 ms, off with reduce motion | none |
+| One-finger drag, vertical part | The camera pitches around the held jar: −5° to +35° with the lid on, up to +60° with the lid off (a look down into the mouth). 5° rubber band. The jar never tilts, so nothing sloshes (D-088) | none |
+| Two-finger pinch | Zoom toward the fingers' midpoint (the point under the fingers stays under them), 1× to 3×, 8% rubber band. Art sets the top from the texture detail | light tick at each limit |
+| Two-finger drag | Pans, clamped so the jar's rect still covers the screen center | none |
+| Single tap | Pokes or tinks, as today, and sets the **look point**. When zoomed past 1×, the view recenters on it over 300 ms | light |
+| Double tap | Put back (§23.2) | light |
+
+Both parts of a one-finger drag apply at once, like today's orbit. Art measured the held sweep (pitch −10° to +65°, 0.15 to 0.70 m): 0 wall misses, and 3× zoom stays outside art's 0.12 m limit from the glass. Art found the side bubble mask repeats every 90° of turn and is proposing a fix to tech-architect, needed before 6B ships. Holding never makes a reading, card, journal line or sim change (mechanics §13). The jar draws only `VisualMapper` output, so zoom shows the same signs bigger, never extra ones (rule 2).
+
+### 23.4 The hold bar
+
+```
+ SE, 335 pt bar plate, 72 tall (same plate as the action bar)
+ ╭───────────────────────────────────────────╮
+ │  ⟲      ⊖       ⤓          ⊕       ⟳     │  icons 28
+ │ Turn  Farther  Put back  Closer  Turn     │  bar label role, 14 / 16 / 16
+ ╰───────────────────────────────────────────╯
+   63      63        83        63      63      slot widths (pt)
+```
+
+| Button | Action | Notes |
+|---|---|---|
+| Turn (left) | Turns the jar 45° to the left, 300 ms `CUBIC` `EASE_OUT` | Mirrored arrow icons tell the two Turn buttons apart. Their `accessibility_name`s differ |
+| Farther | Zoom ÷ 1.5 toward 1×, 300 ms | Dims at 1× (the disabled style plus a light tick on tap, never color alone) |
+| Put back | Put back (§23.2) | The center slot, the easiest reach, and wider, because "Put back" is 64 pt at 16 pt |
+| Closer | Zoom × 1.5 toward the look point, up to 3×, 300 ms | The one-handed zoom D-089 asks for: tap a spot, then Closer. Dims at the top |
+| Turn (right) | Turns 45° to the right | |
+
+Every hold gesture has a button here (mechanics §13). Long-press shows the large label popup (§6). Reduce motion: the steps are cuts. Labels are measured at 16 pt SemiBold: "Farther" 53, "Closer" 47, "Turn" 32, "Put back" 64. Two-word labels don't fit: "Turn right" is 71 against 63.
+
+### 23.5 Events, background and edge cases
+
+| Case | Held jar |
+|---|---|
+| `info`, `nudge` | Wait, as for an open sheet (mechanics §7.3) |
+| `attention` | The jar is put back (450 ms), then its sheet shows. No idle timer (mechanics §13, agreed) |
+| Background, relaunch | Back in its place at resume, with no animation |
+| Idle camera return (§6, 20 s) | Off while held |
+| The lid | Stays as it was. It can't be unscrewed in the hand. The lid pill (§23.6) hides while held |
+| Moldy | Can be held. The lid stays on, and the mold shows through the glass as today |
+
+### 23.6 The screw lid (counter only)
+
+| Interaction | Spec |
+|---|---|
+| Twist off | A one-finger drag that **starts on the lid** twists it and never orbits. The horizontal part turns it, 1.5° per pt. Rightward unscrews, which matches the real direction when the finger is on the front of the lid. One full turn (art: the neck has 1.25 turns, and the closed lid stops a quarter turn short of snug, so it never seals) is about 240 pt of drag. A light tick and a thread click every 45°. At one turn it comes free (medium haptic, a soft pop). On release it arcs to its resting spot beside the jar, 0.6 s. Released before a full turn, it stays at that angle |
+| Carry and seat | A drag that starts on the resting lid carries it over the counter. Dropped within 30 pt of the rim, it seats on the mouth. Dropped anywhere else, it returns to its spot (300 ms) |
+| Twist on | On a seated lid, a leftward twist screws it on, with ticks, ending in a firm snug (medium haptic) at one turn. "Closed" is always loose enough for gas to escape. There's no tightening and no airtight state (mechanics §14). If no twist comes within 1.0 s of seating, it screws itself on (0.5 s) |
+| One-tap assist | A single tap on the lid opens it (unscrews and sets it aside, 0.8 s) or closes it (lifts, seats and screws, 0.8 s). It waits 300 ms for a possible double tap (§23.2) |
+| "Put lid on" pill | While the lid is off on the counter: a pill button (`LID_BTN_CLOSE`, "Put lid on", 44 tall; narrative avoided "Close" so nothing reads as sealing) at the bottom right of the jar region, 12 pt above the bar, near the resting lid. One tap closes. It hides while a card shows or the jar is held, and comes back after |
+| Size | Hit rects are the lid's projected rect padded by 8 pt, as for the jar, and clear 60 × 60 pt (art-director, measured). Seated on the SE home frame the lid is 146 × 62 pt, or 146 × 57 with the 6A info line. Resting, it sits behind and right of the jar, 61 pt clear of the glass on the SE (58 with the info line), fully on screen. On the 13 Pro its right edge trims 18 pt |
+| Smell, views into the jar | Lid on: they open and close it themselves with a quick unscrew, still 1 tap (D-079). Lid off: they use the open jar and leave it off |
+| Place | Screws the lid on before the jar moves |
+| Not saved | On at every launch and every return from the background. Exception: a hand feed resumed within 10 minutes keeps it off (§24.6) |
+| Moldy, empty jar | Can't be opened. A tap or twist rattles it (3° and back, 200 ms, two light haptics). Moldy adds the existing `REASON_MOLDY_LOCKED` toast. If `moldy` begins while the lid is off, it goes back on before the `mold_found` sheet |
+| Tour | Lid gestures are off outside B7's hand feed. A tap on the lid tinks, like the glass |
+| Reduce motion | The twist still follows the finger. The arc, seat and assist become 200 ms crossfades |
+
+**Routing.** On press, the rig ray-picks the lid's collider first. If the lid is hit, the lid owns that finger until release, the same claim rule as the camera (§6 rule 1). Otherwise the press goes to the jar and orbit as today.
+
+### 23.7 Teaching
+
+| Coach | Trigger (mechanics §13) | Placement | Dismissed by |
+|---|---|---|---|
+| `HOLD_COACH_INVITE` (read) | Once, after the tour: the first time the main screen is idle for 3 s with the starter `active`, `near_peak` or `at_peak` | In the jar band, with a soft ring around the jar | Any touch. A double tap also lifts. Never auto-hides |
+| `HOLD_COACH_HELD` (read) | The first time the jar is held | Above the hold bar, with a ring on the bar | Any touch |
+
+Neither ever shows again (stored with the other first-time flags).
+
+### 23.8 Tap budgets and QA
+
+| Path | Taps |
+|---|---|
+| Lift | 2 (a double tap), or 2 (Inspect → Pick it up) |
+| Put back | 1 (Put back) or 2 (a double tap) |
+| Open or close the lid | 1 (a tap on the lid, or the "Put lid on" pill) |
+
+**QA checks:** the double tap table (§23.2) at the hit area's edges; taps on every `STOP` control never lift; the hold bar's labels fit at 16 pt on the SE; an `attention` event puts the jar back first; background resets the hold and the lid; reduce motion gives crossfades and no inertia; a lid drag never orbits and an off-lid drag never twists; the moldy lid never opens.
+
+---
+
+## 24. Phase 6C: "Feed by hand" (D-088, D-093)
+
+Added 2026-12-06. The steps, bounds and rules are game-designer's (mechanics §15) and the scientist's (§15.4). The flow, the screen, the gestures and the feel are set here. Nothing can fail, every step has a one-tap "Do it for me", and the quick path stays 2 taps.
+
+### 24.1 The feed sheet's two finishes
+
+The sheet (§22.2) is the plan: amount, flour, water, hooch. Its footer ends with two buttons instead of Mix.
+
+| Item | Spec |
+|---|---|
+| "Do it for me" (`FEED_BTN_DO_IT`) | Secondary. Today's Mix and its tactile sequence (§8.2). With the lid on, the sequence unscrews and screws it back. With the lid off, it leaves it off |
+| "By hand" (`FEED_BTN_BY_HAND`) | Primary. Starts the steps (§24.2) |
+| Layout | Side by side when both labels fit half the width, "Do it for me" on the left. Stacked otherwise, "Do it for me" above and "By hand" at the bottom. Measured on the SE (half width 151, padding 32): "Do it for me" is 124 at 100% and 146 at 125%, so side by side; 172 at 150%, so stacked (+64 pt on the pinned footer) |
+| "Last time" row | When the last feed matched no tile at any water preset (within 1 g each for keep, flour and water, mechanics §15.6), a full-width option sits above the 3 tiles: `FEED_LAST_TIME_TITLE` over `FEED_LAST_TIME_VALUE` ("20 · 90 · 90 g"). It's preselected, with "Same as last time". The row and the 3 tiles are one single-choice group. While it's selected, the water row hides (200 ms collapse, instant with reduce motion), because its water is part of the recipe. Picking a tile brings the water row back. It adds about 68 pt |
+| Tour and skip path | B7 runs by hand with coaches (§24.7). The skip path shows both buttons, no coaches |
+
+### 24.2 The steps
+
+The jar sits on the kitchen scale for the whole feed (mechanics §15.2). Steps that don't apply don't show: Open only with the lid on, and Hooch only when there's hooch.
+
+| # | Step | Camera (T2 and art tune) | On the jar | Action button | "Do it for me" | Next |
+|---|---|---|---|---|---|---|
+| 1 | Open | Home, lid in view | Twist the lid off, or tap it (§23.6) | none | Unscrews it, 0.8 s | none: goes on when the lid is off |
+| 2 | Hooch | A little higher, on the liquid layer | Press and hold | "Pour it off" (hold): the jar tips over the bowl while held, at most 35° (the starter is drawn level in jar space, so a deeper tip would tilt its line), and the hooch band thins as it pours, about 1.5 s of holding for all of it. The scale drops by about 0.3 × `hooch` × `mass_g` in total (scientist). Let go and the jar tips back | The plan's choice | Before any pouring: stir it in, and the prompt says so. Once any hooch has poured: Next finishes the pour-off, and the rest pours on its own (0.6 s, a cut with reduce motion), because the sim's choice is all or nothing (mechanics §15.2, 3508b20). The prompt switches to `HAND_STEP_HOOCH_POURING_PROMPT` |
+| 3 | Discard | The mouth, the bowl and the scale's display | Press and hold | "Spoon out" (hold) | Leaves exactly the target | Keeps what's there |
+| 4 | Flour | Above the mouth, pitch about 25° | Press and hold | "Add flour" (hold) | Adds exactly the target | Accepts at or above the minimum |
+| 5 | Water | The same | Press and hold | "Pour water" (hold) | Adds exactly the target | Accepts at or above the minimum and a 50 g total |
+| 6 | Stir | From above, about 45°, into the mouth | Circles on the jar, either way | "Stir" (hold): fills a ring over 3 s | Stirs and scrapes down the glass, 2.5 s | none: goes on when the ring is full and the scrape-down plays (1 s) |
+| 7 | Band | Side, at the band (the `height` framing) | Drag the band up or down | none | Slides it to the surface, 0.6 s | Skips. The band moves itself when the lid closes |
+| 8 | Close | Home | Carry the lid on and twist it, or tap it | none | Screws it on, 0.8 s. **This applies the feed** | none |
+
+- "Do it for me" lands exactly on the target, holds the result for 500 ms (300 with reduce motion), then goes to the next step.
+- Past the target, "Do it for me" dims for that step, because nothing can be taken back out (mechanics §15.3). Next still accepts.
+- The jar sits 20 mm higher on the scale (art's round scale, 150 mm across, its display on the front of the top face), so every step framing's target moves up 20 mm.
+- Camera moves between steps take 400 ms, `CUBIC` `EASE_IN_OUT`. Orbit, pinch and the double tap are off during the hand feed: a touch on the jar is the step's action.
+- Wherever the band is released, it eases to the true surface level, because it must mark where this feed started (mechanics §15.3, rule 2).
+
+**The hold.** It's the same on the action button and on the jar. The rates are tuning knobs for T2 on the iPhone. Hooch has no grams to aim for, so its hold is the 1.5 s pour above.
+
+| Phase | Rate |
+|---|---|
+| A press under 250 ms (a tap) | Exactly 1 g, for fine tuning. A selection tick |
+| Held, first second | 10 g/s |
+| After 1 s | 30 g/s |
+| Within 10 g of the target | 5 g/s |
+| At the target | Stops there for 400 ms (a catch) with a medium haptic. Still held, it goes on at 5 g/s |
+| At a bound | Stops, with the bound's note and two light haptics |
+
+So 100 g takes about 5 s, and landing on the target by hand is easy.
+
+### 24.3 The step panel
+
+The HUD plate tucks, as for a sheet. The panel replaces the action bar and sits in the thumb zone. It has no grabber and no swipe-down, because ✕ is the only way out.
+
+```
+ 375 × 667 (SE), 100% text, Discard step
+ 0 ┌─────────────────────────────────────┐
+   │ 9:41                        ▮▮▮ ◔   │  plate tucked
+   │     bowl      ╭─────╮               │
+   │      ◡       │ jar │                │  3D: the jar on the scale, step framing
+   │              ╰─────╯                │  jar region about 327 pt (49%)
+   │           [ 148 g ]                 │  the 3D scale's display mirrors the readout
+347│ ╭─────────────────────────────────╮ │  step panel: surface, top radius 24
+   │ │          ● ● ◉ ○ ○ ○            │ │  step dots, 16
+   │ │ ‹      Discard              (✕) │ │  header 48: back, title, close
+   │ │ Spoon out starter until the     │ │  prompt, body, up to 2 lines
+   │ │ scale reads 50 g.               │ │
+   │ │ 148 g                Keep 50 g  │ │  readout: display 34 SemiBold, target 17 SemiBold
+   │ │ ├──────────▲────────────────────┤ │  scale bar 8 tall, target marker
+   │ │ (note slot, 0 to 2 lines)       │ │
+   │ │ [          Spoon out          ] │ │  action button 56: hold, or tap for 1 g
+   │ │ [ Do it for me ] [    Next    ] │ │  56, side by side or stacked (§24.1 rule)
+667└─────────────────────────────────────┘
+```
+
+| Part | Spec |
+|---|---|
+| Step dots | Done is filled, current is ringed, to come is hollow: three shapes, not colors. Only the steps that will show. `accessibility_name`: `HAND_A11Y_PROGRESS` ("Step 3 of 6") |
+| Header | ‹ back (44 × 44, only where going back is allowed, §24.5), the title (`HAND_STEP_*_TITLE`, title role), ✕ (44 × 44, `HAND_A11Y_CLOSE`). A 14-character title at 30 pt fits between them on the SE |
+| Prompt | `HAND_STEP_*_PROMPT`, body ink, at most 2 lines at 150% on the SE (Max 48) |
+| Readout | The number reuses `INFO_WEIGHT` ("148 g") in the display role, 34 / 40 / 44 pt SemiBold, with tabular figures so it doesn't jitter: `opentype_features = {"tnum": 1}` on the readout's FontVariation. Figtree has `tnum` (art-director read the GSUB list; I checked in Godot 4.7.2: at 34 pt SemiBold, "111 g", "148 g" and "000 g" all measure 92.0 pt with it on, against 71 to 94 pt with it off). The target (`HAND_TARGET_KEEP` or `_ADD`) is right-aligned on the same line in the button role. At 150%: 110 + 120 pt, inside 311 |
+| Scale bar | 8 pt track, full width. The fill shows the reading. The target is a 2 × 16 pt notch with a triangle marker above it. On target, the marker becomes a check (a shape). Past it, the fill just continues: no red, no word, no grade (mechanics §15.3). Non-text contrast at least 3:1 |
+| Note slot | One note at a time, body ink_muted, at most 2 lines (Max 50). Priority: why Next is waiting, then a bound just reached, then a soft note, then `HAND_ON_TARGET` |
+| Action button | 56 tall, full width, primary style, with a fill that tracks the hold. Hidden on Open, Band and Close. `accessibility_name` is its label |
+| Bottom row | "Do it for me" (secondary) and Next (primary). Side by side or stacked, by the §24.1 rule. Next is hidden on Open, Stir and Close |
+| Height | SE at 100%: about 320 pt, or 364 with a 2-line note. At 150%: about 413 to 477. The jar keeps at least the 160 pt band (§3). If the content would pass that, the prompt and note scroll, and the controls never do |
+
+**What the scale reads** (mechanics §15.2): each step's own ingredient, so going back never confuses the number.
+
+| Step | Readout | Target |
+|---|---|---|
+| Open, Hooch | The starter in the jar (the jar is tared) | none |
+| Discard | The starter left in the jar | `HAND_TARGET_KEEP`: the plan's keep, or all of it if the jar holds less |
+| Flour | Flour added so far. The scale tares itself as the step starts: its button presses and the display zeroes, with a soft beep, so the habit shows without a tap | `HAND_TARGET_ADD`: the plan's flour |
+| Water | Water added so far (tared) | `HAND_TARGET_ADD`: the plan's water |
+| Stir, Band, Close | The total in the jar | none |
+
+### 24.4 Bounds and notes
+
+The numbers are mechanics §15.4 (D-093). Reaching a bound is never a failure.
+
+| Bound | What happens | Note |
+|---|---|---|
+| Keep, 5 g minimum | The spoon comes up empty at 5 g | `HAND_NOTE_KEEP_MIN` |
+| Keep, 100 g maximum (or the weight after any pour-off) | Next waits | `HAND_NOTE_KEEP_MAX` |
+| Flour minimum: 10 g and half the kept grams | Next waits | `HAND_NOTE_FLOUR_MIN` |
+| Flour maximum: (200 − kept) ÷ 2, whole grams | Adding stops | `HAND_NOTE_FLOUR_MAX` |
+| Water minimum: 50% of the flour | Next waits | `HAND_NOTE_WATER_MIN` |
+| Water maximum: 150% of the flour | Pouring stops | `HAND_NOTE_WATER_MAX`. If the 200 g total stops the water first (with flour at its cap, water stops at 100%), `HAND_NOTE_TOTAL_MAX` shows instead |
+| Total over 200 g | Adding and pouring stop | `HAND_NOTE_TOTAL_MAX` (the 200 g cap waits on art's headroom check, D-093) |
+| Total under 50 g at Water | Next waits | `HAND_NOTE_TOTAL_MIN`, with an inline `HAND_BTN_MORE_FLOUR` button that goes back to Flour |
+| Soft: less flour than kept (thinner than 1:1) | Nothing stops | `HAND_NOTE_THIN`, from Water on |
+| Soft: flour over 10 × kept (a bigger feed than 1:10) | Nothing stops | `HAND_NOTE_BIG`, from Water on (the scientist renamed it: "thick" means stiff in baking) |
+
+- Soft notes start at Water. A reading on its way up during Flour isn't the feed yet, so it never flashes a note.
+- A waiting Next stays tappable. It shows the disabled style, and a tap pulses the note once with two light haptics. The note always says why, so the state isn't shown by color alone.
+
+### 24.5 Going back and leaving
+
+| Case | Rule |
+|---|---|
+| ‹ on Flour | Back to Discard, only while no flour has gone in (starter can't be put back, mechanics §15.5) |
+| ‹ on Water | Back to Flour to add more. Next returns to Water with the water already added. Allowed until stirring starts |
+| After Stir starts | No ‹. The grams are locked |
+| ✕ | Ends the feed at any step, with no confirm. The props retract, the jar crossfades (300 ms) back to how it was, the plate and bar return, and a toast (`HAND_TOAST_STOPPED`) says nothing changed |
+| Background, back within 10 minutes | Resumes at the same step, with the readout and the lid as they were (game-designer, 6acc554) |
+| Background, back after 10 minutes or more | The draft is dropped. The toast shows after the return flow |
+| The app is killed | Dropped, with no toast |
+| `moldy` begins mid-feed | The feed ends at once: the props retract, the lid goes back on (0.8 s, a cut with reduce motion), then `mold_found`. No toast |
+| Events | Wait until the lid closes, as for an open sheet (mechanics §15.7) |
+
+### 24.6 Applying the feed
+
+At Close, one `FeedAction` with the measured grams applies (mechanics §15.7). Then the settle beat runs as for any feed (§8.2): the camera eases home (600 ms), the props retract, the pill and the info line change at `feed_moment(&"settle")` (§22.1), and the result card shows the forecast for those grams. The success haptic plays as the lid snugs.
+
+**Mid-feed visuals.** The jar shows the step in progress from the hand-feed draft: a lower level after spooning, flour on top, water, then mixing (D-088). The sim's look returns when the lid closes. The status pill and info line are tucked away the whole time, so they never show a draft.
+
+### 24.7 The tour (B7)
+
+| Item | Spec |
+|---|---|
+| Flow | The feed sheet with `light` preselected, then "By hand". The B7 read coaches (§22.2) come first, then the do-coach `ONBOARD_FEED_BY_HAND` rings "By hand" |
+| Steps | One do-coach per step (`ONBOARD_HAND_*`) in the jar band, with a ring on the step's action: the lid, the action button or the band. "Do it for me" is always visible, so tapping straight through is fine. Coaches never block |
+| Length | The tour target goes to 8 minutes (D-093). "Skip tour" stays at every beat |
+| Taps | Feed, By hand, then "Do it for me" on each step: 9 (the tour starter has no hooch) |
+
+### 24.8 Motion, haptics and sound
+
+| Moment | Motion | Reduce motion | Haptic |
+|---|---|---|---|
+| Entry (By hand) | Sheet down, props in, camera to step 1, 600 ms | 200 ms crossfade | none |
+| Step change | Camera 400 ms `CUBIC` `EASE_IN_OUT` | Cut under a 150 ms crossfade | none |
+| Hold starts / each 5 g / a 1 g tap | The spoon, scoop or jug moves | The level steps with the reading | light / selection / selection |
+| Target reached | The marker turns to a check | Same | medium |
+| A bound, or a tap on a waiting Next | The motion stops | Same | two light |
+| Stir | The spoon circles; the ring fills | The spoon stays still and the surface crossfades from lumpy to smooth as the ring fills | light per circle, medium at the end |
+| "Do it for me" | 0.6 to 2.5 s per step (above) | 300 ms | as the step |
+| Feed applied | The lid snugs, then the settle beat | Crossfades | success |
+
+Every haptic follows the Haptics setting. Sounds are sound-designer's: the spoon, the flour, the water, the stir and scrape, the scale's beep, the lid threads.
+
+### 24.9 Tap budgets and QA
+
+| Path | Taps |
+|---|---|
+| Feed like last time, quick | 2: Feed, Do it for me (BT-13; the "Last time" row is preselected when it shows) |
+| By hand, "Do it for me" on every step | 9, or 10 with hooch |
+| By hand with gestures | No budget. It's the deliberate path |
+
+**QA checks:**
+- At the 4 iPhones × 3 text sizes, with the longest prompt and a 2-line note, the panel leaves the jar at least 160 pt.
+- A tap adds exactly 1 g, and "Do it for me" lands exactly on the target.
+- Holds stop at each bound with the right note. Next waits with the right note.
+- ✕ applies nothing and shows the toast.
+- Background under 10 minutes resumes; 10 minutes or more drops, with the toast. A kill drops, with no toast.
+- `moldy` mid-feed ends it.
+- One `FeedAction` with the measured grams applies at Close, and the info line changes at the settle beat.
+- No step, coach or note shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
+
+### 24.10 What 6B and 6C change elsewhere in this doc
+
+| Section | Change |
+|---|---|
+| §6 Gesture map | Double tap: on the jar lifts it, off the jar resets the camera (§23.2). A drag that starts on the lid twists or carries it (§23.6) |
+| §7 | New rows from §23.8 and §24.9 |
+| §8.2 | Mix becomes "Do it for me". "By hand" is the primary finish (§24.1) |
+| §10 | Inspect's 6th slot holds "Pick it up" (§23.2) |
+| §15, §17 | New motion rows (§23.2, §24.8). New components: the hold bar and its buttons, the lid pill, the step panel, the hold action button (with its fill), the scale readout and bar, the step dots. Each has normal, pressed and disabled states, and the action button adds "holding" |
+| §18 | The copy slots in §24.11 |
+
+### 24.11 Copy slots for 6B and 6C (narrative writes them)
+
+| Key | Max | Slot |
+|---|---|---|
+| `HOLD_COACH_INVITE`, `HOLD_COACH_HELD` | 60 each | Read coaches (§23.7) |
+| `HOLD_BAR_TURN`, `HOLD_BAR_CLOSER`, `HOLD_BAR_FARTHER` | 7 each | Hold-bar labels. `HOLD_BAR_TURN` is under both turn buttons |
+| `HOLD_BAR_PUT_BACK` | 8 | The wider center slot |
+| `HOLD_A11Y_TURN_LEFT`, `_TURN_RIGHT`, `_CLOSER`, `_FARTHER`, `_PUT_BACK` | 40 each | Accessibility names |
+| `INSPECT_CHIP_HOLD` | 11 | Inspect's "Pick it up" chip |
+| `LID_BTN_CLOSE` | 12 | The lid pill |
+| `FEED_BTN_BY_HAND`, `FEED_BTN_DO_IT` | 18 each | The sheet's finishes. "Do it for me" is reused on every step |
+| `FEED_LAST_TIME_TITLE` / `FEED_LAST_TIME_VALUE` | 14 / 24 | The "Last time" row. The value is "{keep_g} · {flour_g} · {water_g} g" ({flour} is the flour's name elsewhere) |
+| `HAND_STEP_{OPEN,HOOCH,DISCARD,FLOUR,WATER,STIR,BAND,CLOSE}_TITLE` | 14 each | Step titles |
+| `HAND_STEP_*_PROMPT` | 48 each | 2 lines at 150% on the SE |
+| `HAND_STEP_DISCARD_ALL_PROMPT` | 48 | Narrative's addition: Discard when the jar holds less than the keep |
+| `HAND_STEP_HOOCH_POURING_PROMPT` | 48 | **New:** Hooch once pouring has started, when Next finishes the pour-off |
+| `HAND_ACTION_{HOOCH,DISCARD,FLOUR,WATER,STIR}` | 18 each | Action buttons |
+| `HAND_BTN_NEXT` | 12 | |
+| `HAND_TARGET_KEEP`, `HAND_TARGET_ADD` | 14 each | "Keep {grams} g", "Add {grams} g" |
+| `HAND_ON_TARGET` | 12 | Note slot, last priority |
+| `HAND_NOTE_*` (8 bounds, plus `_THIN` and `_BIG`) | 50 each | Never "wrong" |
+| `HAND_BTN_MORE_FLOUR` | 18 | Inline in `HAND_NOTE_TOTAL_MIN` |
+| `HAND_TOAST_STOPPED` | 60 | After ✕ or a dropped draft |
+| `ONBOARD_FEED_BY_HAND` | 60 | Narrative's addition: B7 do-coach ringing "By hand" |
+| `ONBOARD_HAND_*` | 60 each | B7 do-coaches, one per step |
+| `HAND_A11Y_CLOSE`, `HAND_A11Y_BACK`, `HAND_A11Y_PROGRESS` | 40 each | Accessibility names |
+
+### 24.12 Open items
+
+| Item | Proposal |
+|---|---|
+| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11) and so does art-director: the jar never moves between places (art §19.1), so the one lid spot and the counter scale work for all of them. **Decided** (D-095, D-096) |
+| "Do the rest" | Not specced. Today, finishing quickly means "Do it for me" once per step (up to 7 taps), or ✕ then Feed → Do it for me (3 taps, losing the hand-measured grams). Add it only if playtests ask |
+| Hold rates | The §24.2 rates are starting values. T2 tunes them on the iPhone 13 Pro (device) |
 
 ## Sources
 

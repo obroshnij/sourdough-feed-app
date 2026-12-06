@@ -42,8 +42,8 @@ Only commands that have actually been run go here.
 /Applications/Godot.app/Contents/MacOS/Godot --version      # 4.7.2.stable.official.ed1daf0bf
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
-# Reference simulation: checks test vectors V1 to V25 against the spec (about 8 s)
-python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1473 run, 0 failed", exit 0; exit 1 on any miss (spec v1.2)
+# Reference simulation: checks test vectors V1 to V26 against the spec (about 8 s)
+python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1569 run, 0 failed", exit 0; exit 1 on any miss (spec v1.2)
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 24 traces, 3988 rows"; diff -rq OUTDIR tests/golden/reference_traces is empty
 
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
