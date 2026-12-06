@@ -7,9 +7,15 @@ extends Control
 ## bar (`card`) carries the explainer, smell, feed result, nudge, away summary and discard cards.
 ## Tests drive it without a Session: apply_snapshot(), set_insets_override(), set_text_scale(),
 ## set_night_blend(); with one, bind_session().
+## 6B, hold the jar (ux §23, architecture §15.6 and §15.8): the view owns the jar and the lid and reports their
+## states on the Bus. This layer swaps the hold bar in, sends the hold region, says when holding is allowed,
+## shows the "Put lid on" pill, keeps events waiting while the jar is held, holds the mold sheet until the lid
+## is on, and runs the two hold coach marks (HoldCoach).
 
 signal smell_finished(card: SmellCardText)
 signal feed_sequence_finished()
+## 6B: the view's Bus.jar_hold_changed, after this layer has applied it (the hold coach listens).
+signal hold_changed(state: StringName)
 
 const SHEET_FOR_ACTION: Dictionary[StringName, StringName] = {
 	&"feed": &"feed", &"inspect": &"inspect", &"environment": &"environment", &"journal": &"journal",
@@ -61,6 +67,8 @@ var _held_snapshot: StarterSnapshot = null
 var presenter: EventPresenter = null
 ## The onboarding tour (ux §14.4). Drawn above the sheets, so its coach marks can sit in the jar band.
 var onboarding: Onboarding = null
+## 6B's two one-time coach marks (ux §23.7), drawn above the tour's.
+var hold_coach: HoldCoach = null
 ## ux §14.5: the empty-jar card rises this long after the restart page closes.
 const EMPTY_CARD_DELAY_S: float = 0.6
 ## Safety net if the view never reports the time-lapse's end (T2 owns playback).
@@ -118,6 +126,24 @@ var _busy_ping: float = 0.0
 ## True while UiRoot itself sends interaction_started or _ended, so listeners can tell it from the view's.
 var reporting_busy: bool = false
 
+## 6B (architecture §15.8): the jar's last Bus.jar_hold_changed state and the lid's last Bus.lid_changed state.
+## Nothing is saved: the jar starts on the counter and the lid on, at every launch.
+var jar_state: StringName = &"on_counter"
+var lid_state: StringName = &"on"
+## ux §23.6: if the lid never comes back on, the mold sheet shows anyway after this long, so the loss sheet is
+## never stuck. The view closes the lid at once on mold (about 0.8 s), so this should never fire.
+const MOLD_LID_WAIT_MAX_S: float = 3.0
+## The jar region is the hold region (safe top + 8 to the hold bar's top) from the lift to the set-down.
+var _hold_region_on: bool = false
+## The last Bus.jar_hold_allowed sent: -1 none yet, 0 false, 1 true.
+var _hold_allowed_sent: int = -1
+## Bus.jar_hold_requested(false) went out for a queued attention event. Cleared when the jar is back.
+var _hold_release_sent: bool = false
+## The explainer card's "Show me" moved the camera to a preset (a card moment: no lift until it's dismissed).
+var _explainer_focus: bool = false
+## When a mold_found sheet started waiting for the lid (ms), or -1.
+var _mold_wait_ms: int = -1
+
 
 func _ready() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -145,6 +171,10 @@ func _ready() -> void:
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
 	inspect_sheet.feed_requested.connect(func() -> void: open_sheet(&"feed"))
+	inspect_sheet.hold_requested.connect(_on_pick_it_up)
+	hud.hold_bar.nudge_requested.connect(func(a: StringName) -> void: _bus_emit(&"jar_hold_nudge", a))
+	hud.hold_bar.put_back_requested.connect(func() -> void: _bus_emit(&"jar_hold_requested", false))
+	hud.lid_pill.pressed.connect(func() -> void: _bus_emit(&"lid_requested", false))
 	place_sheet.refused.connect(func(k: StringName) -> void: toast.show_key(k))
 	card.dismissed.connect(_on_card_dismissed)
 	flow_sheet.look_first.connect(func() -> void: inspect_sheet.open_to(&"surface", true))
@@ -164,6 +194,9 @@ func _ready() -> void:
 	presenter.withdraw_shown.connect(_on_event_withdrawn)
 	presenter.offer_pending = func() -> StringName: return SessionSeam.offer_pending(session) if session != null else &""
 	presenter.present_offer.connect(_present_offer)
+	presenter.jar_away = func() -> bool: return jar_state != &"on_counter"
+	presenter.waits = _event_waits
+	presenter.hold_release_needed.connect(_on_hold_release_needed)
 	add_child(presenter)
 	_ready_poll = Timer.new()
 	_ready_poll.wait_time = READY_POLL_S
@@ -175,6 +208,10 @@ func _ready() -> void:
 	onboarding.name = "Onboarding"
 	add_child(onboarding)
 	onboarding.setup(self)
+	hold_coach = HoldCoach.new()
+	hold_coach.name = "HoldCoach"
+	add_child(hold_coach)
+	hold_coach.setup(self)
 	toast.link_opened.connect(func() -> void: open_sheet(&"journal"))
 	_tap_catcher = Control.new()
 	_tap_catcher.name = "TimeLapseTapCatcher"
@@ -199,6 +236,12 @@ func _ready() -> void:
 		bus.connect(&"starter_tapped", func(_where: StringName) -> void: _dismiss_card_on_action())
 	if bus != null and bus.has_signal(&"time_lapse_finished"):
 		bus.connect(&"time_lapse_finished", func() -> void: _time_lapse_done = true)
+	if bus != null and bus.has_signal(&"jar_hold_changed"):
+		bus.connect(&"jar_hold_changed", _on_jar_hold_changed)
+		bus.connect(&"lid_changed", _on_lid_changed)
+	# D-099: the hold bar's Closer and Farther follow the view's zoom limits.
+	if bus != null and bus.has_signal(&"jar_hold_zoom_changed"):
+		bus.connect(&"jar_hold_zoom_changed", _on_hold_zoom_changed)
 	settings_sheet.erase_confirmed.connect(_on_erase_confirmed)
 	_setup_cover()
 	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
@@ -209,6 +252,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_report_busy(delta)
+	_sync_hold_allowed()
+	_refresh_lid_pill()
 	if DisplayServer.get_name() == "headless":
 		_draws += 1
 
@@ -218,6 +263,8 @@ func is_animating() -> bool:
 	if feed_running or smell_running or card.is_animating() or toast.is_animating() or hud.is_animating():
 		return true
 	if onboarding != null and onboarding.coach.is_animating():
+		return true
+	if hold_coach != null and hold_coach.is_animating():
 		return true
 	for s: Sheet in sheets.sheets():
 		if s.is_animating():
@@ -284,6 +331,9 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	_refresh_night()
 	_refresh_ready()
 	_clock.start()
+	# The view hears where holding stands on the next frame (after the tour or the return flow has started
+	# below), then on every change. A resume sends it again.
+	_hold_allowed_sent = -1
 	if launch_holding:
 		# ux §21.11: the jar drawn under the cover is the caught-up one (B1's on a first run); the launch path
 		# starts when the cover starts to lift.
@@ -756,10 +806,31 @@ func _place_overlays() -> void:
 	skip_pill.offset_top = skip_pill.offset_bottom - skip_pill.custom_minimum_size.y
 	skip_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_base_region = Rect2(Vector2(0.0, top), Vector2(size.x, maxf(bottom - top, 0.0)))
-	if not sheets.has_open_sheet():
-		_emit_region(_base_region)
-	else:
+	_emit_main_region()
+
+
+## The region the camera frames to now: the open sheet's band, else the hold region while the jar is lifted,
+## else the main screen's band between the plate and the bar.
+func _emit_main_region() -> void:
+	if sheets.has_open_sheet():
 		_emit_sheet_region(sheets.current_id())
+	elif _hold_region_on:
+		_emit_region(hold_region())
+	else:
+		_emit_region(_base_region)
+
+
+## The main screen's jar region, between the plate and the bar: the one sent with no sheet open and the jar on
+## the counter.
+func main_region() -> Rect2:
+	return _base_region
+
+
+## ux §23.2 and architecture §15.5: from safe top + 8 (the plate is tucked) down to the hold bar's top, which
+## is the action bar's plate.
+func hold_region() -> Rect2:
+	var top: float = _insets.hud_top()
+	return Rect2(Vector2(0.0, top), Vector2(size.x, maxf(hud.bar_top() - top, 0.0)))
 
 
 func _emit_region(region: Rect2) -> void:
@@ -816,6 +887,7 @@ func _dismiss_card_on_action() -> void:
 
 func _on_card_dismissed(kind: StringName) -> void:
 	if kind == &"explainer":
+		_explainer_focus = false
 		_bus_emit(&"camera_focus_released")
 	elif kind == &"nudge":
 		# A swipe or tap away counts as "Later" (ux §12).
@@ -829,14 +901,18 @@ func _on_sheet_opened(sheet_id: StringName) -> void:
 	hud.set_tucked(true)
 	_bus_emit(&"sheet_opened", sheet_id)
 	_emit_sheet_region(sheet_id)
+	_sync_hold_allowed()
 
 
 func _on_sheet_closed(sheet_id: StringName) -> void:
 	if not sheets.has_open_sheet():
 		hud.set_open_action(&"")
-		hud.set_tucked(false)
-		_emit_region(_base_region)
+		# A held jar keeps the plate tucked (ux §23.2). Normally no sheet can open while it's held.
+		if jar_state == &"on_counter":
+			hud.set_tucked(false)
+		_emit_main_region()
 	_bus_emit(&"sheet_closed", sheet_id)
+	_sync_hold_allowed()
 
 
 func _on_sheet_height_changed(sheet_id: StringName) -> void:
@@ -893,6 +969,7 @@ func _show_explainer() -> void:
 	var show_me := SdButton.new(&"STATUS_SHOW_ME_BTN", SdButton.Variant.TEXT)
 	show_me.name = "ShowMe"
 	show_me.pressed.connect(func() -> void:
+		_explainer_focus = true
 		_bus_emit(&"camera_focus_requested", StatusStyle.show_me_target(snap.state)))
 	var body: String = tr(Keys.status_tap(snap.state, snap.dormant_cause))
 	var forecast: String = ""
@@ -1107,6 +1184,11 @@ func _on_setting_toggled(setting: StringName, on: bool) -> void:
 	_save_settings()
 
 
+## Saves the first-time flags the overlays set (the hold coach's), the same way the settings sheet does.
+func save_settings() -> void:
+	_save_settings()
+
+
 ## Through Session.save_settings(), which also emits Bus.settings_changed for the view.
 func _save_settings() -> void:
 	if session != null and session.get_settings() == settings:
@@ -1129,3 +1211,107 @@ func _bus_emit(signal_name: StringName, arg: Variant = null) -> void:
 		bus.emit_signal(signal_name)
 	else:
 		bus.emit_signal(signal_name, arg)
+
+
+# ------------------------------------------------------------------ 6B: hold the jar (ux §23, architecture §15)
+## True when the jar may be lifted (Bus.jar_hold_allowed; D-099: the lid gestures follow it too). False before
+## the Session is ready, and while the tour, a sheet, the smell moment, the feed sequence (from Mix to the
+## settle), the return flow, the launch or erase cover, or the explainer's "Show me" camera preset owns the
+## screen. Other cards don't block: a dismissable one goes on the first tap, and a moldy or empty jar can be
+## held with its card up (mechanics §13).
+func hold_allowed() -> bool:
+	if session == null or not session.is_booted() or session.is_catching_up():
+		return false
+	if not is_idle() or erase_running or launch_holding or hud_held:
+		return false
+	return not (_explainer_focus and card.is_shown() and card.kind == &"explainer")
+
+
+## Sends Bus.jar_hold_allowed when the answer changes. Checked every frame, and at once where order matters.
+func _sync_hold_allowed() -> void:
+	var now: int = 1 if hold_allowed() else 0
+	if now == _hold_allowed_sent:
+		return
+	_hold_allowed_sent = now
+	_bus_emit(&"jar_hold_allowed", now == 1)
+
+
+## The view's jar state (ux §23.2 and §23.4). Lifting or held: the hold bar crossfades in on the bar's plate,
+## the plate tucks, the region becomes the hold region and the card waits out of sight. Setting down: the
+## buttons go inert and the camera gets the main screen's region back, so it eases home during the set-down.
+## On the counter: the action bar, the plate and the card come back.
+func _on_jar_hold_changed(state: StringName) -> void:
+	var was: StringName = jar_state
+	jar_state = state
+	match state:
+		&"on_counter":
+			_hold_release_sent = false
+			hud.hold_bar.active = true
+			hud.set_holding(false)
+			card_slot.visible = true
+			if not sheets.has_open_sheet():
+				hud.set_tucked(false)
+			_hold_region_on = false
+			_emit_main_region()
+		&"setting_down":
+			hud.hold_bar.active = false
+			_hold_region_on = false
+			_emit_main_region()
+		_:
+			if was == &"on_counter":
+				hud.hold_bar.reset_zoom()
+			hud.hold_bar.active = true
+			hud.set_holding(true)
+			hud.set_tucked(true)
+			card_slot.visible = false
+			_hold_region_on = true
+			_emit_main_region()
+	_refresh_lid_pill()
+	hold_changed.emit(state)
+
+
+func _on_hold_zoom_changed(can_zoom_in: bool, can_zoom_out: bool) -> void:
+	hud.hold_bar.set_zoom_limits(can_zoom_in, can_zoom_out)
+
+
+func _on_lid_changed(state: StringName, _cause: StringName) -> void:
+	lid_state = state
+	_refresh_lid_pill()
+
+
+## ux §23.6: "Put lid on" shows while the lid isn't on, with the jar on the counter, no card up and the main
+## screen free (the same rule as holding), so it never offers a close the view would refuse mid-moment.
+func _refresh_lid_pill() -> void:
+	var show: bool = lid_state != &"on" and jar_state == &"on_counter" and not card.is_shown() and hold_allowed()
+	if hud.lid_pill.visible != show:
+		hud.lid_pill.visible = show
+
+
+## Inspect's "Pick it up" (ux §23.2, architecture §15.6): the sheet closes (Bus.sheet_closed), holding is
+## allowed again, then the lift is asked for, all in this frame.
+func _on_pick_it_up() -> void:
+	if sheets.current_id() == &"inspect":
+		inspect_sheet.close()
+	_sync_hold_allowed()
+	if hold_allowed():
+		_bus_emit(&"jar_hold_requested", true)
+
+
+## ux §23.5: an attention event waits for the jar. Ask once for the put back.
+func _on_hold_release_needed() -> void:
+	if _hold_release_sent:
+		return
+	_hold_release_sent = true
+	_bus_emit(&"jar_hold_requested", false)
+
+
+## ux §23.6 and mechanics §14: when moldy begins with the lid off, the view closes it first, and mold_found
+## waits for lid_changed(&"on"), at most MOLD_LID_WAIT_MAX_S. With the lid on it shows at once, as before.
+func _event_waits(e: SimEvent) -> bool:
+	if e.id != &"mold_found" or lid_state == &"on":
+		_mold_wait_ms = -1
+		return false
+	var now: int = Time.get_ticks_msec()
+	if _mold_wait_ms < 0:
+		_mold_wait_ms = now
+	return now - _mold_wait_ms < int(MOLD_LID_WAIT_MAX_S * 1000.0 * UiMotion.time_scale)
