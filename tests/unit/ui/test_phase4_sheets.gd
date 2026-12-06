@@ -69,7 +69,8 @@ func test_compact_feed_sheet_everything_unlocked() -> void:
 	# Water: Stiff plans a 60% feed through Session.preview_amount (OD-25).
 	sheet.water_tiles[&"stiff"].button_pressed = true
 	await H.settle(tree, 2)
-	check_close(sheet.preview.action.hydration_pct(), 60.0, 0.0, 0.6, "Stiff plans 60% hydration")
+	# D-090's whole grams: Hearty at 60% is 17/85/50, which is 58.8%.
+	check_close(sheet.preview.action.hydration_pct(), 60.0, 0.0, 1.5, "Stiff plans about 60% hydration")
 	check_eq(sheet.preview.reason_key, &"", "and the 60% feed is not refused")
 	sheet.done_button.pressed.emit()
 	await wait(0.5)

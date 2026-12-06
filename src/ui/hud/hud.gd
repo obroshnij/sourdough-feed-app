@@ -545,6 +545,9 @@ func _build_status_row() -> void:
 	status_row = HBoxContainer.new()
 	status_row.name = "StatusRow"
 	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# ux §22.1: the pill row is the gear's height, with or without the gear, so the gear leaving it for the
+	# empty jar's name row never changes the plate's height a second time.
+	status_row.custom_minimum_size = Vector2(0.0, settings_button.get_combined_minimum_size().y)
 	rows.add_child(status_row)
 	rows.move_child(status_row, status_pill.get_index())
 	status_pill.reparent(status_row, false)

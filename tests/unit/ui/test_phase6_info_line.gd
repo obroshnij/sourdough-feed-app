@@ -148,6 +148,7 @@ func test_a_resize_or_text_size_runs_the_ladder_again_without_a_fade() -> void:
 
 func test_a_new_reading_crossfades_in_250_ms() -> void:
 	UiMotion.reduce = false
+	UiMotion.time_scale = 1.0
 	await _mount()
 	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0))
 	await wait(0.4)
@@ -267,6 +268,7 @@ func test_a_move_updates_the_line_through_state_changed() -> void:
 
 func test_an_open_readings_card_follows_state_changed() -> void:
 	UiMotion.reduce = false
+	UiMotion.time_scale = 1.0
 	await _mount()
 	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"warming"))
 	await wait(0.4)
