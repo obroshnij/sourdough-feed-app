@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11).
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them.
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -167,12 +167,13 @@ Shown on a 375 × 667 iPhone SE at 100% text. On larger phones the same structur
     - Smell shows the "Best not" card (`SMELL_MOLDY_*`). The smell moment doesn't play: not sniffing mold matches real-world advice (D-043).
     - Place shows a toast, `REASON_MOLDY_LOCKED`.
   - After "Not yet", a discard card sits above the bar and can't be dismissed while the state is `moldy`. It shows the `moldy` hint ("Mold. Please discard it.") and a "Discard it" button (`MOLD_BTN_DISCARD`), so it needs no new copy (§12).
-- **No digits rule.** The main screen and its toasts and cards show no digits, except in a name the player typed. Times are fuzzy words ("in a few hours", "around lunchtime"). QA can test this by scanning visible strings.
+- **No digits rule.** The main screen and its toasts and cards show no digits, except in a name the player typed. Times are fuzzy words ("in a few hours", "around lunchtime"). QA can test this by scanning visible strings. **Phase 6A exception (D-086, §22.1):** the info line under the name and the readings card show a baker's three readings, the place's temperature, the day count and the weight, each with its unit. Nothing else on the main screen gains a digit.
+- **Phase 6A (§22.1, D-092):** in the normal variant, row 1 becomes the name block (the name over the one-line info line), and ⚙ moves to the right end of the pill row, as in the unnamed variant. The hint is always 1 line.
 - **HUD variants (Phase 4).**
 
 | Variant | Row 1 | Row 2 (pill) | Row 3 (hint) | Plate height at 100% |
 |---|---|---|---|---|
-| Normal | Name + ⚙ | Status pill | Hint, or the forecast hint (§11.1) | about 144 |
+| Normal | Name + ⚙. **6A:** name block (name over the info line); ⚙ in the pill row | Status pill | Hint, or the forecast hint (§11.1) | about 144. **6A:** about 147 |
 | Unnamed (onboarding, before B4) | Hidden. ⚙ moves to the right end of the pill row | Status pill, inert, no "new" dot | Hint | about 104 |
 | Empty jar (§14.5) | `EMPTY_JAR_TITLE` in the name style + ⚙ | Hidden | Hidden | about 72 |
 
@@ -316,6 +317,8 @@ The rules follow game-designer:
 - The first feed happens in onboarding (§14.4).
 
 ### 8.1 The compact feed sheet (Phase 4)
+
+**Phase 6A (D-087, §22.2):** block 2 asks "How much to feed?" with three amount tiles instead of the schedule question, and the footer's first line is the amount line. Everything else here holds.
 
 T3 found the Phase 3 sheet put the flour chips, discard line and forecast below the fold on 390 × 844 with only 2 flours: its 64 pt ratio rows alone took 230 pt. The compact sheet keeps every choice visible at 100% text by using equal-width **ChoiceTiles** (§17) in rows, two inline rows, a pinned result block, and the HUD tuck (§3). It opens with last time's choices selected.
 
@@ -554,6 +557,8 @@ Three layers, always in agreement because all three read the same sim state:
 | `unhealthy` | wilted sprout | care (deep honey, 3 pt border, filled icon) | dull dry skin, thick dark hooch, flat, almost no bubbles | Warning signs. Look, then feed |
 | `moldy` | octagon with ! | stop (filled pill, cream word) | fuzzy spots. No pink or orange tint in the MVP (D-026) | Mold. Please discard it. |
 
+The hint column shows early examples. The shipped hints live in `src/i18n/` (narrative). Phase 6A trims the longer ones to one line (§22.1, D-092). For example, `unhealthy` becomes "Check for mold, then feed" (narrative, 8a70e40). The scientist signed it off and turned down "Look closely, then feed", because it dropped the word mold: any trimmed line about mold, hooch or warning signs must not say less about safety.
+
 **Red belongs to mold only.** Inside the jar, pink, orange and red mean discard, so the UI uses no red-family tone for anything recoverable (art-director). `unhealthy` is a deeper honey than `hungry`. It's told apart from hungry by its icon, its word and a heavier border, not by hue.
 
 **Status explainer card** (tap the pill):
@@ -584,6 +589,8 @@ Three layers, always in agreement because all three read the same sim state:
 | Copy | A new short key, `FORECAST_HINT`: "At its best {window}" (Max 34; worst case "At its best tomorrow afternoon", 30). No trailing period, like the other hints. Added by narrative (§18.1). The long `FORECAST_LINE` never goes in the hint slot |
 
 **Hint slot rule (all keys).** The hint never wraps at 100% text, and takes at most 2 lines at 125% and 150% (§18). The copy checker's Max 34 is the guard, so every key that can fill the slot, including `FORECAST_HINT` with every `WINDOW_*`, has Max 34. QA's layout test renders each one at 360 pt width and 100% text and asserts 1 line.
+
+**Replaced in Phase 6A (D-092, §22.1):** every hint, and `FORECAST_HINT` with every `WINDOW_*`, fits **1 line at every text size on the SE**, measured at most 307 pt at 24 pt Figtree Regular. The checker's Max for hint keys becomes 28. Narrative's new `FORECAST_HINT` is "Peaks {window}".
 
 ---
 
@@ -782,7 +789,7 @@ The beats, their order and the words are game-designer's and narrative's (game-d
 | **B5 Inspect** (1:20) | Do coach `ONBOARD_INSPECT_COACH` on Inspect. In the sheet, the spotlight moves to Bubbles; other chips are dimmed and inert | The `bubbles` close-up (§10): a few small bubbles | The result shows (observation + meaning). Done, ‹ then Done, or a tap above | 3 |
 | **B6 Time-lapse** (1:50) | Page: `ONBOARD_TIMELAPSE_TITLE`, `_BODY`, primary `_BTN` ("Watch"), tertiary "Skip tour". Then the demo: the HUD shows each frame's status (pill and hint change with the status animation and a light haptic); a `ONBOARD_TIMELAPSE_BADGE` ink plate centered under the HUD; a Skip pill (`FEED_SKIP_ANIM_BTN`) in the card slot; the bar is dimmed | Demo frames from the band to the peak: bubbles grow, a dome forms, the band stays put, the light follows the demo's clock. 90 to 120 s (BT-12). **Orbit and pinch stay on** (unlike the return time-lapse; T2). At `at_peak` it stops, idles, and the camera eases to the `height` framing (500 ms). Skip: a 400 ms crossfade to the peak frame | The read coach `ONBOARD_TIMELAPSE_PEAK`, pointing at the dome. The demo marks no state as seen | 1 (+1 to skip) |
 | **B4 Name** (3:50) | Page: `NAME_TITLE`, `NAME_BODY`, the field prefilled with the first suggestion. The keyboard does **not** open by itself, so the peak stays in view and 1 tap accepts. Tapping the field opens it with the text selected. Primary `NAME_BTN_CONFIRM`, TextButton `NAME_BTN_SUGGEST`. ("Pick for me" is only after a discard, D-047) | Holding at the peak | Confirm: `Session.adopt_starter(state, name)`, the save is made. The HUD's name row grows in (280 ms) with the name. `NAME_DONE_TOAST`, medium haptic | 1 |
-| **B7 First feed** (4:30) | Do coach `ONBOARD_FEED_COACH` on Feed (only while `at_peak`). The tour feed sheet: schedule tiles only, "In a few hours" preselected (336 pt on the 17e, §8.1). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` (ring on the discard line), then `ONBOARD_FEED_SCHEDULE` (ring on the tiles). They never block Mix | Ghost band line on the jar for the chosen answer. After Mix, the full first-feed sequence (about 6 s, no Skip, §8). During the settle beat the camera holds the `height` framing | The read coach `ONBOARD_FEED_DONE`, pointing at the band | 2 (+1 to change the answer) |
+| **B7 First feed** (4:30) | Do coach `ONBOARD_FEED_COACH` on Feed (only while `at_peak`). The tour feed sheet (**6A, §22.2**): amount tiles only, `light` preselected (about 318 pt on the 17e). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` (ring on the amount line), then `ONBOARD_FEED_AMOUNT` (ring on the tiles). They never block Mix | Ghost band line on the jar for the chosen answer. After Mix, the full first-feed sequence (about 6 s, no Skip, §8). During the settle beat the camera holds the `height` framing | The read coach `ONBOARD_FEED_DONE`, pointing at the band | 2 (+1 to change the amount) |
 | **B8 Handoff** (6:00) | Page: `ONBOARD_HANDOFF_TITLE`, `_BODY` (with the forecast's `{window}`), primary `_BTN`. Then read coaches `ONBOARD_HANDOFF_FRIDGE` (spotlight on Place) and `ONBOARD_HANDOFF_JOURNAL` (spotlight on Journal). The bar goes fully active with the second | Freshly fed at the new band. The hint shows the forecast (§11.1) | The last coach. The tour ends: events are released and "new" dots begin. T1 writes the Day one page | 1 |
 
 **Skip paths.**
@@ -1515,6 +1522,250 @@ Today a cold launch goes from iOS's launch screen, to Godot's boot splash, to th
 | Sound | Nothing plays. There is no room tone (D-082): the game is silent until something happens |
 | Build | T3 owns the cover: a top-most layer above the UI, with no text, so no contrast needs. T1 has the matching boot splash and default clear color from art |
 | QA | AC-09.7 ("first jar frame") measures the first frame the jar **draws** under the cover, not the end of the reveal. Check on the iPhone 13 Pro (device): no visible flash between the launch screen and the cover, a night start that fades in from oat with no hard step, and the 3 s cap |
+
+---
+
+## 22. Phase 6A: "Always know" (D-086, D-087, D-090 to D-092)
+
+Added 2026-12-06. The user asked to always see the temperature and the starter's age, to be able to know its weight (D-086), and to stop being asked when to feed (D-087). The scientist and the director added one honest word while the jar catches up to a new place's temperature (D-091). The director accepted the layout, the fit ladder, the readings card, the footer line and the one-line hint rule (D-092), and kept the routine hint (D-090). Sent to `t3-ui`, `narrative-designer`, `qa-engineer` and `t1-core` on 2026-12-06.
+
+**Measurements in this section.** String widths are measured in Godot 4.7.2's TextServer with `assets/fonts/figtree/Figtree-Variable.ttf` at wght 400 (Regular) and 600 (SemiBold), on the Mac. They're estimates until T3's layout tests and QA's matrix measure the real scene. The plate's inner width is the screen width − 64 (16 pt gutters and 16 pt plate padding on each side): SE 311, 17e 326, 17 Pro 338, Pro Max 376.
+
+### 22.1 The info line (D-086, D-091)
+
+**Where it sits: a subtitle under the starter's name, not a new row.** A 4th plate row would cost about 26 pt at 100% and 35 pt at 150% (T3, measured on 023e630). At 150%, 7 of today's hint strings also wrap on the SE. Together, those put the SE at about 53%, under the 55% floor (§1, D-043). A subtitle under the name is nearly free at 100%, because today's name row is 48 tall only for the gear.
+
+```
+ 375 × 667 (SE), 100% text, normal variant
+ 0 ┌─────────────────────────────────────┐
+   │ 9:41                        ▮▮▮ ◔   │  safe top 20
+28 │ ╭─────────────────────────────────╮ │  HUD plate, padding 16 / 12
+   │ │ Bramble                         │ │  name block, line 1: the name (title style, Fraunces)
+   │ │ Counter 22 °C · Day 12 · 148 g  │ │  name block, line 2: the info line (body, Regular, ink_muted)
+   │ │ ╭─────────────╮            (⚙)  │ │  pill row: status pill left, settings right (48)
+   │ │ │ ◠⋆ At its peak │              │ │
+   │ │ ╰─────────────╯                 │ │
+   │ │ Tall, domed, at its best        │ │  hint, always 1 line (§22.1 hint rule)
+175│ ╰─────────────────────────────────╯ │  about 147 tall (was 144)
+   │              (toast slot)           │
+   │               THE JAR               │  jar region about 412 pt (61.8%)
+```
+
+**Layout.**
+
+| Item | Spec |
+|---|---|
+| Plate rows (normal variant) | Name block / 4 / pill row / 4 / hint. Padding 16 sides, 12 top and bottom, as today |
+| Name block | Line 1: the name (title role, Fraunces, auto-fit as today). 2 pt gap. Line 2: the info line. Spans the plate's full inner width |
+| The gear | Moves to the right end of the pill row, as in today's unnamed variant (§4). So the name block gets the full width, and the gear no longer changes rows at B4 (§21.6). The pill row is 48 tall, the gear's height |
+| Info line style | Body role (16 / 20 / 24 pt), Figtree Regular, ink_muted (6.58:1 on surface, 5.09 at worst on the night plate, §16.1), left-aligned, one line |
+| Wrapping | Never. Never ellipsized. The fit ladder below picks what fits |
+
+**Content and format.** Every reading carries its unit or label, so nothing depends on color (rule 7). The line has no color meaning at all.
+
+| Part | Source (StarterSnapshot, rule 2) | Shown as | Key |
+|---|---|---|---|
+| Place | `location` | The place's name | `LOC_*` (14) |
+| Temperature | `temperature_c`, the place's **set** temperature (the proofing box's dial value), `roundi` | "22 °C" | `PLACE_TEMP_C` "{temp} °C" (12) |
+| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `info_warming` and `info_cooling` (art): a thermometer with an up or down arrow, so the shape carries it. The icon box is the text size (16 / 20 / 24) plus a 4 pt gap. Word only until the icons land | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
+| Age | `day_number`: game-designer's "Day N", local calendar days in the player's care, Day 1 on the adoption day, computed in core (D-090) | "Day 12" | `INFO_AGE` (12) |
+| Weight | `mass_g`, the starter alone without the jar, `roundi`. It changes only at feeds (D-091). Hooch counts, because it's in the jar | "148 g" | `INFO_WEIGHT` (12) |
+| The line | Parts joined in this order: place and temperature (with any trend), age, weight. Narrative's templates take `{temp_text}`, which is `PLACE_TEMP_C` or, while trending, `INFO_TEMP_TREND` | "Counter 22 °C · Day 12 · 148 g" | `INFO_LINE` "{place} {temp_text} · Day {day} · {grams} g" |
+
+**The fit ladder.** It's measured with the TextServer at the current text size against the name block's width, icon included, and re-run when a value, the text size or the screen size changes. The first rendering that fits wins.
+
+| Rung | Renders | Key |
+|---|---|---|
+| 1 | Place temperature (trend) · age · weight | `INFO_LINE` |
+| 2 | Place temperature (trend) · age. The weight is one tap away (readings card) | `INFO_LINE_NO_WEIGHT` |
+| 3 | Temperature (trend) · age. The place is one tap away | `INFO_LINE_SHORT` "{temp_text} · Day {day}" |
+| 4 | As 3, with the short trend word: "30 °C ↑ warming · Day 9999". Only reached while trending | `INFO_LINE_SHORT` with `INFO_TREND_WARMING_SHORT` / `_COOLING_SHORT` (8 each, **new**, narrative) |
+
+Temperature, the trend (icon and word) and age never drop, as D-092 says. That's the user's "always" for temperature and age. The weight is "able to know": in the line whenever it fits, and always one tap away. Rung 4 shortens the trend word, it doesn't drop it: "cooling down" didn't fit on the SE at 150% even with the icon gone ("18 °C cooling down · Day 120" is 312 pt against 311). Rung 4's worst case, icon included, is 307 pt there (narrative's 40 °C and Day 9999), inside the 311, so the ladder always lands on the smallest phone at the largest text.
+
+**Measured widths (pt, Figtree Regular, Mac; trend rows include the icon at 20 / 24 / 28).**
+
+| String | 100% | 125% | 150% |
+|---|---|---|---|
+| "Counter 22 °C · Day 12 · 148 g" | 212 | 266 | 318 |
+| "Fridge 4 °C · Day 30 · 154 g" | 193 | 242 | 291 |
+| "Window sill 18 °C · Day 120 · 154 g" | 242 | 304 | 365 |
+| "Proofing box 28 °C · Day 365 · 150 g" | 256 | 322 | 385 |
+| "Proofing box 30 °C · Day 9999 · 999 g" (worst, steady) | 266 | 335 | 401 |
+| "Proofing box 30 °C · Day 9999" (rung 2) | 214 | 269 | 322 |
+| "30 °C · Day 9999" (rung 3) | 119 | 150 | 179 |
+| "Counter 22 °C ↑ warming up · Day 12 · 148 g" (rung 1) | 320 | 400 | 478 |
+| "Window sill 18 °C ↓ cooling down · Day 120 · 154 g" (rung 1) | 363 | 454 | 544 |
+| "Proofing box 40 °C ↓ cooling down · Day 9999 · 999 g" (rung 1, worst) | 388 | 486 | 582 |
+| "Counter 22 °C ↑ warming up · Day 12" (rung 2) | 269 | 335 | 401 |
+| "Window sill 18 °C ↓ cooling down · Day 120" (rung 2) | 312 | 390 | 467 |
+| "Proofing box 40 °C ↓ cooling down · Day 9999" (rung 2, worst) | 336 | 420 | 503 |
+| "18 °C ↓ cooling down · Day 120" (rung 3) | 227 | 284 | 340 |
+| "40 °C ↓ cooling down · Day 9999" (rung 3, worst) | 241 | 301 | 360 |
+| "40 °C ↑ warming · Day 9999" (rung 4, worst) | 206 | 257 | 307 |
+
+So, when steady: at 100%, rung 1 on every phone. At 125%, the SE drops the weight for the longest places. At 150%, the SE and 17e show rung 2, and the 17 Pro and Pro Max show rung 1 for the shorter places. While trending (about 1 to 3.3 h after a move, D-091): at 100%, rung 2 on most phones and rung 1 for short places on the 17e and up. At 125%, rung 3 on most. At 150%, rung 3 or 4 on every phone, depending on the word and the day count. Losing the place name for a few hours is the trade for keeping the word that explains the pill. It's temporary, and the place is one tap away.
+
+**Variants and states.**
+
+| State | The line |
+|---|---|
+| Normal | Shown |
+| Unnamed (the tour before B4, including B6's demo) | Hidden. There's no name block. It grows in with the name at B4 (§21.6's row grow) |
+| Empty jar (§14.5) | Hidden. There's no starter to read. That variant keeps the gear in its name row and stays about 72 tall |
+| Moldy | Shown, as normal |
+| Return time-lapse (§12) | The HUD is hidden. It comes back showing the final values at once, with no count-up |
+| A sheet open | Tucks away with the plate (§3). The feed and place sheets show their own numbers |
+| The smell moment | Dims with the HUD (§9) |
+| Toast or card showing | Unchanged |
+
+**When it updates.** It always shows the snapshot's values (rule 2).
+
+| Change | When the line changes |
+|---|---|
+| A place change, the proofing-box dial | At the tap. The plate is tucked behind the place sheet, so it comes back already showing the new place, and the trend if one starts |
+| A feed | At the settle beat, with the pill's change to `freshly_fed`, never ahead of the jar. T1 sends `state_changed` at Mix, so T3 keeps the last shown reading until `feed_moment(&"settle")` |
+| A new day | On the first snapshot after local midnight. T1 ticks every 60 s on the grid |
+| The trend starting or ending | On the snapshot where it crosses the 2 °C threshold |
+| Motion | A 250 ms crossfade of the whole line. No pulse, haptic or sound: it's a reading, not news. Reduce motion: a 120 ms crossfade |
+| A rung change | Rides on the same crossfade |
+
+**Touch.** The whole name block is one button (`STOP`). It's at least 44 tall at every text size (about 47 at 100%). A tap opens the readings card. The rest of the plate stays `IGNORE`, so a drag that starts there still orbits (§6). A drag that starts on the name block doesn't orbit, the same as the pill. Pressed: surface_alt fill behind the block, radius 12, 80 / 120 ms. Its `accessibility_name` is `INFO_LINE_A11Y` (120), always the full form (D-055: no new screen-reader work beyond that).
+
+**The readings card.** It sits in the card slot above the bar and is styled and dismissed like the status explainer (§11): a tap anywhere, a swipe down, or any action. There's no auto-hide.
+
+| Row | Content |
+|---|---|
+| Title | The starter's name (player-typed, no key) |
+| Place | `READINGS_PLACE_LABEL` "Where" (14, ink_muted, body), then `INFO_PLACE` "{place}, {temp_text}" (40, ink, body semibold), with the trend icon and the full word while trending |
+| Age | `READINGS_AGE_LABEL` "In your care" (14), then `INFO_AGE`. The label keeps "Day 12" from reading as a date |
+| Weight | `READINGS_WEIGHT_LABEL` "Weight" (14), then `INFO_WEIGHT` |
+| Note | `READINGS_NOTE` (90, ink_muted, body): what the three numbers are (the place's set temperature, days in your care, the starter alone without the jar). Plus `READINGS_TREND_NOTE` (90), only while trending: after a move, it takes up to a few hours to reach the place's temperature |
+
+Each label sits above its value, so the card never needs a label column. A value can wrap to 2 lines: "Proofing box, 30 °C ↓ cooling down" is 365 pt at 150% SemiBold plus the icon, against the card's 311 inside on the SE. The card grows with its text, which is fine: it sits over the jar for a moment, not in the plate.
+
+Taps: reading all three when the line is shortened takes 1 tap.
+
+**The hint rule, new.** With the info line in the plate, the plate can't also grow from a wrapping hint. So **every hint fits one line at every text size on every iPhone**: measured at most 307 pt at 24 pt Figtree Regular, the SE's 311 minus a 4 pt margin. That replaces §11.1's "at most 2 lines at 125% and 150%". It also means the plate's height no longer changes with the status at larger text (§21.6, row 2 of "When the plate changes height").
+
+| Over 307 pt at 24 pt today | Width |
+|---|---|
+| `STATUS_COLLAPSING_HINT` "Dome falling, food running low" | 328 |
+| `STATUS_UNHEALTHY_HINT` "Warning signs. Look, then feed" | 328 |
+| `STATUS_HUNGRY_HINT` "Food's gone. Ready for a feed" | 317 |
+| `FORECAST_HINT` with "tomorrow afternoon" / "lunchtime" / "morning" / "evening" | 334 / 335 / 317 / 312 |
+
+Every other hint and window passes. The longest is "Bubbly and climbing steadily" at 306. A shorter fixed part in `FORECAST_HINT` fixes all four forecast forms. Narrative rewords them, and the checker's Max for hint keys becomes 28.
+
+**Accepted as D-092, with one condition:** any trimmed line about mold, hooch or warning signs needs the scientist's sign-off, so a shorter line never says less about safety (rule 5). Narrative's final lines (8a70e40, signed off by the scientist), measured at 24 pt: "Dome falling, nearly hungry" 292, "All eaten. Ready for a feed" 282, "Check for mold, then feed" 280 (`unhealthy`; the scientist turned down "Look closely", which dropped the word mold), "Peaks tomorrow afternoon" 286, "Peaks tomorrow lunchtime" 287. All fit.
+
+**Jar region (estimates; T3's measured numbers replace them).** Plate heights: about 147, 163 and 178 pt at 100, 125 and 150%, against 144, 148 and 153 today (name block 47 / 58 / 69, pill row 48, hint 20 / 25 / 29).
+
+| Device | 100% | 125% | 150% | Floor (55%) |
+|---|---|---|---|---|
+| SE 375 × 667 | 412 (61.8%) | 396 (59.4%) | 381 (57.1%) | 367 |
+| 17e 390 × 844 | 528 (62.6%) | 512 (60.7%) | 497 (58.9%) | 464 |
+| 17 Pro 402 × 874 | 543 (62.1%) | 527 (60.3%) | 512 (58.6%) | 481 |
+| 17 Pro Max 440 × 956 | 625 (65.4%) | 609 (63.7%) | 594 (62.1%) | 526 |
+
+**QA checks.** At 4 sizes and 3 text sizes, with the worst strings (a 16-character name, the widest status word, the widest hint, the longest line):
+- The jar region is at least 55%.
+- The line is 1 line and its rung matches the table.
+- Each hint key, and `FORECAST_HINT` with every `WINDOW_*`, renders 1 line in the SE plate at 150%.
+- The name block is at least 44 tall.
+- §4's no-digits rule exempts only the info line and the readings card (their numbers and units).
+- After a feed, the line changes at the settle beat, not at Mix.
+
+### 22.2 The feed sheet: "How much to feed?" (D-087)
+
+The schedule question and its 3 tiles go. In their place, the same 3 ratios become amounts. The ids are game-designer's: `light` 1:1:1, `medium` 1:2:2 and `hearty` 1:5:5, UI-only and never saved. The sim, `FeedAction.from_preset` and the calibration don't change. This replaces §8.1's block 2 and the footer's first line. Everything else in §8.1 and §8.2 holds, including the Phase 5 tile-fit rules (QA-P5-1, QA-P5-3).
+
+```
+ 390 × 844, 100% text, everything unlocked, hooch visible (about 540 pt, 64%)
+ 286 ╭─────────────────────────────────╮
+     │              ▬▬                 │  grabber zone 8
+     │ Feed  ✓ Same as last time   (✕) │  title row 48
+     │ Hooch     [✓Pour off][ Stir in ]│  inline row 44, only when hooch is visible
+     │ How much to feed?               │  FEED_AMOUNT_QUESTION, label 22, gap 8
+     │ [✓ Light ][ Medium ][ Hearty ]  │  3 tiles, about 60 tall: title, then the ratio
+     │ [  1:1:1 ][ 1:2:2  ][ 1:5:5  ]  │
+     │ Flour                           │
+     │ [✓Bread][Whole][ Rye ][Spelt]   │
+     │ Water   [Stiff][✓Standard][Loose]│
+     ├─────────────────────────────────┤  footer pinned
+     │ Keep 50 g. Add 50 g flour and   │  FEED_AMOUNT_LINE, ink 16 (1 line at 100% on every iPhone)
+     │ 50 g water. / It should be at…  │  FORECAST_LINE, ink 16
+     │ [            Mix              ] │  primary 56
+ 802 ╰─────────────────────────────────╯
+```
+
+**What changes in §8.1.**
+
+| # | Block | Phase 6A |
+|---|---|---|
+| 2 | Amount (was Schedule) | `FEED_AMOUNT_QUESTION` above (22 + gap 8), then 3 ChoiceTiles in this order: `FEED_AMOUNT_LIGHT_TITLE`, `_MEDIUM_`, `_HEARTY_` (centered, one word), over the ratio as the value line (no key, as before). All 3 share the tallest height, about 60 at 100%. The measured stack rule holds unchanged. "Medium" is 88 pt at 24 pt SemiBold, inside the SE's 92 pt tile at 150%, so it shouldn't stack on any iPhone |
+| 5 | Note | Priority: refusal reason, then `FEED_FIT_FRIDGE` (the fridge: no forecast), the early or rescue note, the routine hint (D-090: narrative's new key, on the existing once-a-day condition, and only while the selected tile isn't `hearty`), then `FEED_HOOCH_NOTE`. `FEED_ROUTINE_HINT` and `FEED_FIT_TOO_COOL` / `_TOO_WARM` are gone |
+| 6 | Footer | Two lines: `FEED_AMOUNT_LINE` ("Keep 50 g. Add 50 g flour and 50 g water.", 60), then `FORECAST_LINE`. `FEED_DISCARD_LINE` leaves the sheet: "Keep 50 g" says the same thing, and it's the number a baker weighs to (6C). The amount line follows the selected tile, flour and water on every tap (`Session.preview_amount`). The forecast hides in the fridge, as before |
+
+**Why the grams aren't on the tiles** (game-designer preferred them there): "50 · 50 · 50 g" measures 94 pt at 100% and 143 at 150%, and the SE's tile is 92 inside. Every tile would stack at every size. One footer line spells out the selected amount, and comparing tiles takes a tap each, which is cheap and reversible.
+
+**Fit (estimates).** Block 2 drops from 108 to about 90 at 100%, so every §8.1 fit case is about 18 pt shorter. At 100% the footer is unchanged: the amount line is 1 line (302 pt worst, inside 335 on the SE). At 125% and 150% the amount line takes 2 lines (377 and 455 pt), about +27 and +32. The shorter tiles nearly cancel that.
+
+| Case | 17e at 100% | SE at 100% |
+|---|---|---|
+| Tour and first days: 1 flour, no water | about 318 (38%) | about 284 (43%) |
+| Everything unlocked | about 480 (57%) | about 446 (67%) |
+| Everything + hooch + a 2-line note (worst) | about 596 (71%), fits | about 562, scrolls about 83 |
+
+At 150% the sheet is full (§8.1), and no tile row stacks. T3's and QA's measured heights replace these.
+
+**Behavior.**
+
+| Rule | Spec |
+|---|---|
+| Default | Every control opens on last time's value. The first feed ever (B7, tour and skip path) is `light`, `white_bread`, 100% (game-designer) |
+| "Same as last time" | Shows while amount + flour + water + hooch equal last time's (hooch only while its row shows). Recomputed on every change |
+| An old save | Its last feed maps to a tile with game-designer's rule (f = flour ÷ kept: under 1.4 light, under 3.2 medium, else hearty), with no caption (`Session.amount_for`) |
+| Mix | Unchanged: a plain tap, then the tactile sequence (§8.2) |
+| Words | Nothing on the sheet suggests a later feed. QA lints the feed keys for "later", "tomorrow", "next", "check", "morning", "tonight" and "in a few hours". The forecast line is exempt, because its window describes the peak |
+| Taps | Feed → Mix = 2. Another amount = 3. Amount + flour + water = 5 (§7, unchanged) |
+
+**B7 (§14.4).** The tour feed sheet shows the amount tiles only, with `light` preselected (about 318 pt on the 17e). Read coaches in the jar band: `ONBOARD_FEED_DISCARD` with the ring on the amount line, then `ONBOARD_FEED_AMOUNT` with the ring on the 3 tiles. The ghost band line follows the chosen amount. Taps: 2 (+1 to change the amount). The feed is still `on_time` (fed at the peak, AC-13.7).
+
+### 22.3 Copy for 6A (narrative's keys, slots set here)
+
+| Key | Max | Slot |
+|---|---|---|
+| `INFO_LINE`, `INFO_LINE_NO_WEIGHT` | 60 each | The info line, rungs 1 and 2. Narrative's guard; the real fit is the measured ladder |
+| `INFO_LINE_SHORT` | 34 | Rungs 3 and 4 |
+| `INFO_TEMP_TREND` | 34 | "{temp} °C {trend}", the `{temp_text}` while trending |
+| `INFO_PLACE` | 40 | Readings card: "{place}, {temp_text}" |
+| `INFO_AGE` | 12 | "Day {day}", up to 4 digits, no plural |
+| `INFO_WEIGHT` | 12 | "{grams} g" |
+| `INFO_TREND_WARMING`, `_COOLING` | 14 each | After the temperature (D-091) |
+| `INFO_TREND_WARMING_SHORT`, `_COOLING_SHORT` | 8 each | **New:** rung 4 only, "warming" / "cooling" |
+| `INFO_LINE_A11Y` | 120 | The name block's accessibility name |
+| `READINGS_PLACE_LABEL`, `_AGE_LABEL`, `_WEIGHT_LABEL` | 14 each | Readings card labels |
+| `READINGS_NOTE`, `READINGS_TREND_NOTE` | 90 each | Readings card notes |
+| `FEED_AMOUNT_QUESTION` | 26 | Feed block 2 label |
+| `FEED_AMOUNT_LIGHT_TITLE`, `_MEDIUM_`, `_HEARTY_` | 14 each | Amount tiles. One word keeps the row from stacking |
+| `FEED_AMOUNT_LINE` | 60 | Footer line 1. 1 line at 100%, 2 at 125% and 150% |
+| `ONBOARD_FEED_AMOUNT` | 60 | B7 read coach, ring on the tiles |
+| Status hints and `FORECAST_HINT` | 28 | Was 34. Measured at most 307 pt at 24 pt (§22.1) |
+
+Retired (narrative): `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_*_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `ONBOARD_FEED_SCHEDULE`, `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE`. `ONBOARD_FEED_DISCARD` is reworded to match the amount line. The routine hint returns under narrative's new key (D-090).
+
+### 22.4 What this changes elsewhere in this doc
+
+| Section | Change |
+|---|---|
+| §1 principle 2, §4 "No digits rule" | The info line and the readings card are the only exceptions: a baker's three readings (D-086). No digits anywhere else on the main screen |
+| §4 HUD variants | Normal: row 1 is the name block (name + info line), row 2 the pill with the gear. Unnamed: unchanged. Empty: unchanged |
+| §7 | New rows: read the readings when the line is shortened = 1 (the name block). "Feed with a different ratio" now reads "a different amount" |
+| §8.1 | Block 2 and the footer as §22.2. The §8.1 wireframe and fit table are Phase 4's, kept for the history |
+| §11.1, §18 | The hint slot is 1 line at every size, Max 28 |
+| §14.4 B7 | As §22.2 |
+| §21.6 | The gear changes rows only between normal and empty. The hint no longer changes the plate's height |
 
 ## Sources
 
