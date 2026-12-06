@@ -104,7 +104,7 @@ func test_feed_like_last_time_and_hooch_entries() -> void:
 		"before any feed: 1:1:1 white, pour off")
 	check(s.apply(first).ok, "the first feed (writes Day one)")
 	var m: GameSession = _from_fixture(s, "hooch", clock, {"hooch": 0.3})
-	var preview: FeedPreview = m.plan_feed(&"later", &"whole_wheat", &"stir_in")
+	var preview: FeedPreview = m.preview_amount(&"medium", &"whole_wheat", &"stir_in")
 	check(preview.hooch_step and preview.action.hooch_choice == &"stir_in", "the hooch step, with the choice")
 	check_eq(preview.discard_g, roundi(m.get_starter().mass_g - preview.action.kept_g), "discard in grams")
 	var r: ActionResult = m.apply(preview.action)

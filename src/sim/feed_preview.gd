@@ -8,9 +8,6 @@ var action: FeedAction = null
 ## Phase 6 (D-087): the FeedAmounts id this preview is for (Session.preview_amount()), or &"" for any other
 ## feed (preview_feed(), such as last time's exact feed).
 var amount_id: StringName = &""
-## Deprecated by D-087, goes with plan(): the schedule answer it was planned for (&"soon", &"later",
-## &"tomorrow"), or &"" for an exact preset.
-var answer: StringName = &""
 ## Grams to scrape out before feeding: the jar's mass now minus kept_g, rounded (always shown in grams).
 var discard_g: int = 0
 var kept_g: int = 0
@@ -22,10 +19,8 @@ var ratio_text: String = ""
 var forecast: PeakForecast = null
 ## WINDOW_* for FORECAST_LINE ({window}), or &"" when the forecast has no window.
 var window_key: StringName = &""
-## Deprecated by D-087, goes with plan(): the forecast at_peak start lands inside the schedule answer's window
-## (always true for an exact preset).
-var fits_window: bool = true
-## &"", or FEED_FIT_TOO_WARM, FEED_FIT_TOO_COOL or FEED_FIT_FRIDGE (non-blocking line, game-copy §7).
+## &"", or FEED_FIT_FRIDGE in the fridge, where the note slot replaces the forecast line (non-blocking,
+## game-mechanics §2.2).
 var fit_key: StringName = &""
 ## The timing class this feed would get: early, on_time, late, very_late, rescue (game-mechanics §2.4).
 var timing: StringName = &""

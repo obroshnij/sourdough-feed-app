@@ -175,6 +175,54 @@ func test_the_trend_flips_to_steady_on_a_tick_after_the_fridge() -> void:
 	s.free()
 
 
+func test_day_n_is_the_real_age_after_a_capped_catch_up() -> void:
+	if not require(&"p6a_readings"):
+		return
+	# The director's question: the catch-up steps at most 14 days, then moves sim_time_unix to grid(now)
+	# (CatchUp.run_with_rules), so Day N counts calendar days, not simulated ones. UTC+2: adopted at local 02:00
+	# on day 0, back 30 d 23 h later at local 01:00 on day 31, so Day 32 and age 30. The four ways back: a
+	# launch and a resume, each on the main thread and on a worker thread.
+	var offset: int = 2 * H
+	var back: int = T0 + 30 * DAY + 23 * H
+	for way: String in ["boot", "boot_async", "on_resume", "resume_async"]:
+		var dir: String = fresh_dir("absent_" + way)
+		var clock := FakeClock.new(T0, offset)
+		var first := GameSession.new()
+		first.setup(clock, SaveStore.new(dir))
+		first.boot()
+		check(first.apply(AdoptStarterAction.new("Bramble", &"skip")).ok, way + ": adopt")
+		var born: int = first.get_starter().born_unix
+		first.on_background()
+		clock.advance(back - clock.now_unix())
+		var s: GameSession = first
+		if way.begins_with("boot"):
+			first.free()
+			s = GameSession.new()
+			s.setup(clock, SaveStore.new(dir))
+		var got: Array[StarterSnapshot] = _listen(s)
+		match way:
+			"boot":
+				s.boot()
+			"boot_async":
+				s.boot_async()
+			"on_resume":
+				s.on_resume()
+			"resume_async":
+				s.resume_async()
+		if way.ends_with("_async"):
+			check(s.is_catching_up(), way + ": the 30 days run on a worker thread")
+			s.wait_for_catch_up()
+		var res: CatchUpResult = s.get_last_catch_up()
+		check(res.capped and res.steps == SimConstants.CATCH_UP_CAP_STEPS, way + ": the catch-up stopped at 14 days")
+		check_eq(s.get_starter().sim_time_unix, Sim.grid(back), way + ": but the sim clock is now")
+		var snap: StarterSnapshot = s.get_snapshot()
+		check_eq([snap.day_number, snap.age_days], [32, 30], way + ": Day 32, age 30, the real calendar")
+		check_eq(snap.day_number, LocalDay.day_index(back, offset) - LocalDay.day_index(born, offset) + 1,
+			way + ": the mechanics §1 formula")
+		check(not got.is_empty() and got.back().day_number == 32, way + ": and the HUD got it")
+		s.free()
+
+
 # ------------------------------------------------------------------ feeding by amounts (D-087, D-090)
 func test_the_shipped_amounts_file_equals_builtin() -> void:
 	if not require(&"p6a_amounts"):

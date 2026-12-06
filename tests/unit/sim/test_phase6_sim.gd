@@ -335,7 +335,7 @@ func test_the_routine_note_rule_is_unchanged() -> void:
 	s.sim_time_unix = T0
 	s = Demo.run_to_peak(s, _counter())
 	var p: FeedPreview = FeedPlanner.preview(s, _counter(), h, FeedAmounts.builtin().action(&"light",
-		&"white_bread"), &"", T0, 0)
+		&"white_bread"), T0, 0)
 	check(p.routine_hint, "light after a once-a-day rhythm: the note's conditions hold")
 
 
