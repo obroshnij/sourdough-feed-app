@@ -20,12 +20,16 @@ extends Node
 ##   a sheet:   band above a non-full sheet >= 160 pt (Sheet.JAR_BAND) and the jar inside it.
 ##   both:      every fully shown button >= 44 x 44, on screen, clear of the safe areas, hit areas apart;
 ##              every label's text fits (one-line width, or all wrapped lines shown).
-##   info line (Phase 6A, D-086, test-plan AC-38.10): on the main screen T3's `Hud.info_line` is shown,
-##              on screen and clear of the safe areas, inside the top plate when it sits in it, overlaps no
-##              other HUD text or button, is not squeezed below its minimum width, and its numbers are
-##              exactly the snapshot's rounded temperature, age (age_days or day_number) and weight. Over a
+##   info line (Phase 6A, D-086, D-091, D-092, ux §22, test-plan AC-38.10): on the main screen T3's
+##              `Hud.info_line` is shown, on screen and clear of the safe areas, inside the top plate, overlaps
+##              no other HUD text or button, never wraps or trims, and its numbers are exactly the snapshot's
+##              rounded place temperature and day_number, plus its weight unless the fit ladder dropped it.
+##              The trend word shows exactly while the snapshot's temperature_trend isn't steady. When T3
+##              exposes the ladder (info_ladder(), info_rung()), the shown rung is the first that fits. Over a
 ##              sheet it never covers the sheet's panel. Read through get() and call(), so the driver still
 ##              parses on a tree without the line, and a missing line fails the matrix, not the gate.
+##   hints (D-092, AC-38.16): every STATUS_*_HINT and FORECAST_HINT with every WINDOW_* fits one line in
+##              the live hint label's width, at every size and text size.
 
 const MAIN_SCENE: String = "res://src/main/main.tscn"
 const SAVE_DIR: String = "user://qa_layout_saves"
@@ -54,6 +58,15 @@ const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "setting
 ## `Hud.info_text()`, the line's shown text as one string.
 const INFO_LINE_PROP: StringName = &"info_line"
 const INFO_TEXT_METHOD: StringName = &"info_text"
+## ux §22 fit ladder (asked of T3): every rung's text at the current snapshot, full first, and the index shown.
+const INFO_LADDER_METHOD: StringName = &"info_ladder"
+const INFO_RUNG_METHOD: StringName = &"info_rung"
+## D-091 (t1-core): StarterSnapshot.temperature_trend is &"warming", &"cooling" or &"steady".
+const TREND_KEYS: Dictionary[StringName, StringName] = {
+	&"warming": &"INFO_TREND_WARMING", &"cooling": &"INFO_TREND_COOLING",
+}
+const CSVS: Array[String] = ["res://src/i18n/en.csv", "res://src/i18n/pending_core.csv",
+	"res://src/i18n/pending_view.csv", "res://src/i18n/pending_ui.csv"]
 
 var args: Dictionary[String, String] = {}
 var failures: int = 0
@@ -208,6 +221,7 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 			plate.position.y, plate.end.y, bar.position.y, bar.end.y, region.position.y, region.end.y,
 			region.size.y, share * 100.0, ux, jar.x, jar.y, (jar.x + jar.y) * 0.5 - region.get_center().y]
 		detail += " " + _check_info_line(tag, ui, Rect2(Vector2.ZERO, Vector2(w, h)), safe)
+		detail += " " + _check_hints(tag, ui)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -461,43 +475,155 @@ func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> 
 		var cr: Rect2 = c.get_global_rect()
 		if cr.size.x > 0.0 and cr.size.y > 0.0 and cr.grow(-EPS).intersects(r.grow(-EPS)):
 			_fail(tag, "the info line %s overlaps %s %s" % [_rect(r), _name(c), _rect(cr)])
+	var label: Label = line as Label
+	if label != null and (label.autowrap_mode != TextServer.AUTOWRAP_OFF
+			or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
+		_fail(tag, "the info line may wrap or trim (autowrap %d, overrun %d): ux §22 says never" % [
+			label.autowrap_mode, label.text_overrun_behavior])
 	var text: String = _info_text(ui, line)
-	_check_info_numbers(tag, text)
-	return "info=[%.1f..%.1f] %.1fx%.1fpt \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, text.replace("\n", " / ")]
+	var weight_shown: bool = _check_info_numbers(tag, text)
+	var rung: String = _check_info_rung(tag, ui, line, text, weight_shown)
+	return "info=[%.1f..%.1f] %.1fx%.1fpt rung=%s \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, rung,
+		text.replace("\n", " / ")]
 
 
-## The line's numbers are exactly the snapshot's rounded temperature and weight plus one age reading
-## (age_days or day_number, whichever ux and narrative pick), and the temperature carries its degree sign.
-## Read through get(), so the driver parses on a tree without T1's p6a_readings.
-func _check_info_numbers(tag: String, text: String) -> void:
+## The line's numbers are exactly the snapshot's rounded place temperature and day_number (D-090), plus
+## its rounded weight unless the ladder dropped it (ux §22). The temperature carries its degree sign, and
+## the trend word shows exactly while temperature_trend isn't steady (D-091). Returns whether the weight
+## shows. Read through get(), so the driver parses on a tree without T1's p6a_readings.
+func _check_info_numbers(tag: String, text: String) -> bool:
 	var snap: StarterSnapshot = session.get_snapshot()
 	var temp: Variant = snap.get(&"temperature_c")
 	var mass: Variant = snap.get(&"mass_g")
-	var age: Variant = snap.get(&"age_days")
 	var day: Variant = snap.get(&"day_number")
-	if temp == null or mass == null or (age == null and day == null):
-		_fail(tag, "the snapshot has no info line readings (T1 p6a_readings: temperature_c, mass_g, age_days)")
-		return
+	var trend: Variant = snap.get(&"temperature_trend")
+	if temp == null or mass == null or day == null:
+		_fail(tag, "the snapshot has no info line readings (T1 p6a_readings: temperature_c, mass_g, day_number)")
+		return false
 	if not text.contains("°"):
 		_fail(tag, "the info line '%s' shows no degree sign: the temperature needs its unit, not a color" % _short(text))
 	var got: Array[int] = []
 	for m: RegExMatch in RegEx.create_from_string("[0-9]+").search_all(text):
 		got.append(m.get_string().to_int())
 	var left: Array[int] = got.duplicate()
-	for want: int in [roundi(float(temp)), roundi(float(mass))]:
+	for want: int in [roundi(float(temp)), int(day)]:
 		if left.has(want):
 			left.erase(want)
 		else:
-			_fail(tag, "the info line '%s' lacks %d (numbers %s; temperature_c %.2f, mass_g %.2f)" % [_short(text),
-				want, str(got), float(temp), float(mass)])
-	var ages: Array[int] = []
-	if age != null:
-		ages.append(int(age))
-	if day != null:
-		ages.append(int(day))
-	if left.size() != 1 or not ages.has(left[0]):
-		_fail(tag, "the info line '%s' should add exactly one age reading %s, has %s left over" % [_short(text),
-			str(ages), str(left)])
+			_fail(tag, "the info line '%s' lacks %d (numbers %s; temperature_c %.2f, day_number %d)" % [
+				_short(text), want, str(got), float(temp), int(day)])
+	var weight_shown: bool = left.has(roundi(float(mass)))
+	if weight_shown:
+		left.erase(roundi(float(mass)))
+	if not left.is_empty():
+		_fail(tag, "the info line '%s' shows numbers the snapshot doesn't explain: %s (mass_g %.2f; never temp_c)" % [
+			_short(text), str(left), float(mass)])
+	if trend == null:
+		_fail(tag, "the snapshot has no temperature_trend (D-091, T1)")
+	else:
+		for t: StringName in TREND_KEYS:
+			# Rung 4 uses the short word (INFO_TREND_*_SHORT, narrative aceb105); either form counts.
+			var words: Array[String] = []
+			for key: StringName in [TREND_KEYS[t], StringName(String(TREND_KEYS[t]) + "_SHORT")]:
+				var word: String = String(TranslationServer.translate(key))
+				if word != String(key):
+					words.append(word)
+			if words.is_empty():
+				continue
+			var shown: bool = false
+			for word: String in words:
+				shown = shown or text.contains(word)
+			var want_shown: bool = StringName(str(trend)) == t
+			if shown != want_shown:
+				_fail(tag, "the info line '%s' %s the trend word %s while temperature_trend is %s (D-091)" % [
+					_short(text), "lacks" if want_shown else "shows", str(words), str(trend)])
+	return weight_shown
+
+
+## ux §22's fit ladder: full, then without the weight, then temperature (with trend) and day, then the same
+## without the trend icon. With T3's info_ladder() and info_rung(), the shown rung is the first whose text
+## fits the line's room, and every earlier rung doesn't fit. Without them, only the weight drop is logged.
+func _check_info_rung(tag: String, ui: UiRoot, line: Control, text: String, weight_shown: bool) -> String:
+	if not (ui.hud.has_method(INFO_LADDER_METHOD) and ui.hud.has_method(INFO_RUNG_METHOD)):
+		return "?(weight %s)" % ("shown" if weight_shown else "dropped")
+	var ladder: PackedStringArray = ui.hud.call(INFO_LADDER_METHOD)
+	var rung: int = int(ui.hud.call(INFO_RUNG_METHOD))
+	if rung < 0 or rung >= ladder.size():
+		_fail(tag, "info_rung() %d is outside info_ladder()'s %d rungs" % [rung, ladder.size()])
+		return str(rung)
+	if ladder[rung] != text:
+		_fail(tag, "info_text() '%s' isn't rung %d of info_ladder() '%s'" % [_short(text), rung, _short(ladder[rung])])
+	var label: Label = line as Label
+	if label == null:
+		return str(rung)
+	var font: Font = label.get_theme_font(&"font")
+	var fsize: int = label.get_theme_font_size(&"font_size")
+	var room: float = _room(label)
+	for i: int in rung + 1:
+		var w: float = font.get_string_size(ladder[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		if i < rung and w <= room + EPS:
+			_fail(tag, "the info line dropped to rung %d, but rung %d '%s' fits (%.1f of %.1f pt)" % [rung, i,
+				_short(ladder[i]), w, room])
+		if i == rung and w > room + EPS:
+			_fail(tag, "the info line's rung %d '%s' doesn't fit (%.1f of %.1f pt)" % [rung, _short(ladder[i]), w, room])
+	return str(rung)
+
+
+## D-092: every hint the plate can show fits one line in the live hint label, so the plate never grows a
+## row and the jar region keeps its 55% floor. Returns the LAYOUT line's fragment.
+func _check_hints(tag: String, ui: UiRoot) -> String:
+	var hint: Label = ui.hud.hint_label
+	if hint == null:
+		return "hints=n/a"
+	var font: Font = hint.get_theme_font(&"font")
+	var fsize: int = hint.get_theme_font_size(&"font_size")
+	var room: float = _room(hint)
+	var texts: Dictionary[String, String] = {}
+	for k: String in _catalog_keys():
+		if k.begins_with("STATUS_") and k.ends_with("_HINT"):
+			texts[k] = String(TranslationServer.translate(StringName(k)))
+		elif k.begins_with("WINDOW_"):
+			texts["FORECAST_HINT+" + k] = session.format_text(&"FORECAST_HINT", {"window": k})
+	var widest: float = 0.0
+	var over: int = 0
+	for id: String in texts:
+		var w: float = font.get_string_size(texts[id], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		widest = maxf(widest, w)
+		if w > room + EPS:
+			over += 1
+			_fail(tag, "hint %s '%s' needs %.1f pt, the hint row has %.1f: it would wrap (D-092)" % [id,
+				_short(texts[id]), w, room])
+	return "hints=%d widest=%.1f/%.1fpt over=%d" % [texts.size(), widest, room, over]
+
+
+## The width a one-line label can use: its own when it fills its row, else its parent's (a label sized to
+## its text says nothing about the room a longer text would get).
+func _room(label: Label) -> float:
+	var holder: Control = label.get_parent_control()
+	if holder != null and (label.size_flags_horizontal & Control.SIZE_FILL) == 0:
+		return holder.size.x
+	return label.size.x
+
+
+## Every key in the catalog and the pending CSVs, once each.
+func _catalog_keys() -> PackedStringArray:
+	var out := PackedStringArray()
+	for path: String in CSVS:
+		if not FileAccess.file_exists(path):
+			continue
+		var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+		if f == null:
+			continue
+		var header: bool = true
+		while not f.eof_reached():
+			var row: PackedStringArray = f.get_csv_line()
+			if header:
+				header = false
+				continue
+			var key: String = row[0].strip_edges() if row.size() > 0 else ""
+			if key != "" and not out.has(key):
+				out.append(key)
+	return out
 
 
 ## Top and bottom of the jar on screen in pt: the glass rims plus any visible cover.

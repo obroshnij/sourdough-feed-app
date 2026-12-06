@@ -78,8 +78,14 @@ func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
 	var names: Array[String] = []
 	for m: Dictionary in script.get_script_method_list():
 		names.append(str(m.get("name", "")))
-	for want: String in ["_check_info_line", "_check_info_numbers"]:
+	for want: String in ["_check_info_line", "_check_info_numbers", "_check_info_rung", "_check_hints"]:
 		check(names.has(want), "the driver has %s" % want)
+	# ux §22 ladder hooks (asked of T3) and t1-core's trend values (D-091).
+	check_eq(consts.get("INFO_LADDER_METHOD", &""), &"info_ladder", "the driver reads Hud.info_ladder()")
+	check_eq(consts.get("INFO_RUNG_METHOD", &""), &"info_rung", "and Hud.info_rung()")
+	var trends: Dictionary = consts.get("TREND_KEYS", {})
+	check_eq(trends.get(&"warming", &""), &"INFO_TREND_WARMING", "warming shows INFO_TREND_WARMING")
+	check_eq(trends.get(&"cooling", &""), &"INFO_TREND_COOLING", "cooling shows INFO_TREND_COOLING")
 	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
 	check(sh.contains("TEXTS=\"1.0,1.25,1.5\""), "layout_matrix.sh defaults to 100, 125 and 150% text")
 	# The hooks the driver reads, once T3's line exists (it reads them through get(), so a rename would
