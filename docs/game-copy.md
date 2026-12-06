@@ -690,7 +690,7 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_AMOUNT_MEDIUM_TITLE` | Medium | 20 |
 | `FEED_AMOUNT_HEARTY_TITLE` | Hearty | 20 |
 | `FEED_AMOUNT_LINE` | Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water. | 60 |
-| `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It gets going once it's out. | 60 |
+| `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It picks up once it warms up. | 60 |
 | `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
 | `FEED_DISCARD_NONE` | Nothing to take out this time. | 60 |
 | `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
@@ -719,10 +719,12 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 - **The grams** show in the pinned footer: `FEED_DISCARD_LINE`, then `FEED_AMOUNT_LINE`, then `FORECAST_LINE`. `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams, so a stiff light feed reads "Keep 58 g. Add 58 g flour, 35 g water."
 - **`FEED_DISCARD_NONE`** replaces `FEED_DISCARD_LINE` when `discard_g` is 0: the starter weighs no more than the amount to keep, so it keeps all of it and the feed goes ahead (D-090). `FEED_AMOUNT_LINE` then shows what it really keeps. Never "Take out 0 g".
 - **`FEED_ROUTINE_NOTE`** (D-090) takes the old routine hint's place and condition (mechanics §2.2: the last 3 feeds each at least 20 h apart, this feed's peak under 10 h, at most once a week), and shows only when the selected tile isn't `hearty`. It is advice about amounts, never about when to feed, and it never counts time away. "Hearty" in the line is the tile's word, so the two change together.
-- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix.
+- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix. Scientist-checked 2026-12-06 against the reference model: fed and chilled, it still has about half its fresh food after a day, and a fridge-cold jar takes about 3 h to warm to the counter. After about a week the food is gone, and the status says so.
 - `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired with no replacement (D-090): they said a ratio missed a schedule window, and with no window there is nothing to miss.
 
 **Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2).
+
+Scientist (2026-12-06): `ONBOARD_FEED_AMOUNT` holds (King Arthur's ratio test, science §3; sim at 22 °C: 1:1:1 peaks at 6.2 h, 1:2:2 at 8.3 h, 1:5:5 at 11.2 h). The info line's weight is the starter's mass after the last feed, so no copy calls it exact or says it changes on its own.
 
 Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
 
