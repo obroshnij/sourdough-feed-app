@@ -1,5 +1,5 @@
 extends TestCase
-## DIFF-01 (test-plan §2.2): the GDScript sim replays the 24 golden schedules written by
+## DIFF-01 (test-plan §2.2): the GDScript sim replays the 26 golden schedules written by
 ## `python3 -I tools/sim-reference/sim.py trace tests/golden/reference_traces` and matches
 ## every stored field at every hourly row within |a - b| <= 1e-9 * max(|a|, |b|) + 1e-12.
 ## Labels (state, rise_phase, dormant_cause) must match too, except within one 60 s step of
@@ -13,12 +13,13 @@ extends TestCase
 ##   Sim.step(s, env, 60.0)               (both mutate s in place)
 ##   StateDeriver.derive(s, env) -> DerivedState (.state, .rise_phase, .dormant_cause; null = &"")
 ##   s.to_dict() keys = the trace row names
-## Only sourdough-scientist regenerates the traces. run.sh's golden-fresh lint fails if they
-## drift from sim.py.
+## Only sourdough-scientist changes what sim.py writes; QA copies the output in when asked. T25 and T26
+## (f1b0026, spec v1.2 §21.4) are hand feeds at the 200 g and 50 g totals. run.sh's golden-fresh lint
+## fails if the traces drift from sim.py.
 
 const TRACE_DIR := "res://tests/golden/reference_traces"
-const EXPECTED_TRACES := 24
-const EXPECTED_ROWS := 3988
+const EXPECTED_TRACES := 26
+const EXPECTED_ROWS := 4086
 const REL_TOL := 1e-9
 const ABS_TOL := 1e-12
 const LABELS: PackedStringArray = ["state", "rise_phase", "dormant_cause"]

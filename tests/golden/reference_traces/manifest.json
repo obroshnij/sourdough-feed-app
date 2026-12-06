@@ -1,5 +1,5 @@
 {
- "spec": "starter-simulation-spec.md v1",
+ "spec": "starter-simulation-spec.md v1.2",
  "dt_s": 60.0,
  "row_rule": "every whole hour, after that minute's events, before that minute's step",
  "start_states": {
@@ -263,6 +263,20 @@
    "description": "Domain edge: 0 C, 80% RH, fed, 5 d",
    "rows": 121,
    "final_state": "dormant"
+  },
+  {
+   "id": "T25",
+   "file": "T25.json",
+   "description": "Hand feed at the 200 g total (spec \u00a721.4): keep 5 g + 97 g + 98 g (flour at its cap), then at 24 h keep 100 g + 50 g + 50 g (keep at its max, flour at its min), 48 h",
+   "rows": 49,
+   "final_state": "hungry"
+  },
+  {
+   "id": "T26",
+   "file": "T26.json",
+   "description": "Hand feed at the 50 g total (spec \u00a721.4): keep 25 g + 13 g + 12 g (flour near its min), then at 24 h keep 10 g + 20 g + 20 g, 48 h",
+   "rows": 49,
+   "final_state": "hungry"
   }
  ]
 }
