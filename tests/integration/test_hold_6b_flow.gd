@@ -223,6 +223,51 @@ func test_hold_06_background_snaps_the_jar_and_the_lid() -> void:
 	check(lid_changes(l1).is_empty() and lid_state() == &"off", "focus out: the lid stays off: %s" % str(lid_changes(l1)))
 
 
+## AC-41.11 and D-106 (a 6C contract): the player carries the resting lid to the mouth by a real drag and lets
+## go 3% short of it, inside the 30 pt seat. It seats, waits for a twist, and with none screws itself on, which
+## counts as the player's. 6C commits a feed on lid_changed(on) with cause player or assist, so this screw-on
+## must never report auto.
+func test_ac41_11_a_carried_lid_that_screws_itself_on_is_the_players() -> void:
+	await _carry_seats_and_screws_on(0.97, "3% short of the mouth")
+
+
+## Drags the resting lid along World's own carry path (spot to mouth on screen) by `fraction` of it, a frame per
+## step so the lid's pose follows the finger, lets go, and checks the seat, the wait and the self screw-on.
+func _carry_seats_and_screws_on(fraction: float, tag: String) -> void:
+	if not await mount("at_peak", false):
+		return
+	if not check(await open_lid(), "%s: the lid is off" % tag):
+		return
+	await seconds(0.2)
+	if not check(world.has_method(&"_carry_path"), "%s: World._carry_path() gives the carry's screen path" % tag):
+		return
+	var path: PackedVector2Array = world.call(&"_carry_path")
+	var rest: Vector2 = lid_rest_rect().get_center()
+	if not check(rest.is_finite() and not jar_rect().has_point(rest), "%s: the resting lid's center is off the jar %s" % [tag, str(rest)]):
+		return
+	var before: Vector3 = pose()
+	var l0: int = lid_log.size()
+	var by: Vector2 = (path[1] - path[0]) * fraction
+	touch(0, rest, true, ms + 1000)
+	for i: int in 12:
+		drag(0, rest + by * float(i + 1) / 12.0, ms + 16)
+		await frames(1)
+	await frames(2)
+	var lid: Object = world.get(&"lid") as Object
+	var t_let_go: float = float(lid.get(&"t"))
+	touch(0, rest + by, false, ms + 16)
+	check(await until(func() -> bool: return is_equal_approx(float(lid.get(&"t")), 1.0), 1.0),
+		"%s: let go at t %.3f, it seats (t %.3f)" % [tag, t_let_go, float(lid.get(&"t"))])
+	check(lid_state() != &"on", "%s: seated, it waits for a twist: %s" % [tag, lid_state()])
+	check(await until(func() -> bool: return lid_state() == &"on", JarLid.AUTO_SCREW_WAIT_S + JarLid.AUTO_SCREW_S + 1.5),
+		"%s: with no twist it screws itself on (let go at t %.3f): %s" % [tag, t_let_go, str(lid_changes(l0))])
+	var seen: PackedStringArray = lid_changes(l0)
+	check(not seen.is_empty() and seen[seen.size() - 1] == "on/player", "%s: on, and the player's (D-106): %s" % [tag, str(seen)])
+	for row: String in seen:
+		check(not row.ends_with("/auto"), "%s: no auto cause anywhere in the trip: %s" % [tag, str(seen)])
+	check_eq(pose(), before, "%s: a carry never orbits" % tag)
+
+
 ## AC-41.7: turned and zoomed, then put back, the jar lands where it was, facing the way art composed it
 ## (the turn eases the short way to a whole turn), and the camera ends at home. With full motion and with
 ## reduce motion.
