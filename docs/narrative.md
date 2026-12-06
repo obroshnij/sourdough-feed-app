@@ -85,7 +85,7 @@ Every starter has these. Traits (§7) color them but never change them.
 | Hunger, hooch, acetone (`hungry`, `collapsing`) | reassuring, practical | "That's hunger, not trouble. A feed fixes it." |
 | Cold (`dormant` in the fridge) | gentle, unbothered | "Cold and quiet. It can wait." |
 | Run down (`dormant` from neglect, `recovering`) | kind, practical | "Run down. Feed it today." |
-| Warning (`unhealthy`) | serious, kind, clear | "Warning signs. Look, then feed." |
+| Warning (`unhealthy`) | serious, kind, clear | "At risk. Check for mold, then feed." |
 | Loss (`moldy`) | plain, kind, final | "This is mold. Please discard it." |
 | Milestones | fond, one flourish | "First peak. Domed and very pleased with itself." |
 
@@ -308,7 +308,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_TIMELAPSE_BADGE` | Time-lapse | 12 |
 | `ONBOARD_TIMELAPSE_PEAK` | That's its peak: as tall as it gets. Time to feed it. | 60 |
 | `ONBOARD_FEED_COACH` | It's at its peak, so it's ready for a feed. Tap Feed. | 60 |
-| `ONBOARD_FEED_DISCARD` | First, the discard: take some out so it won't overflow. | 60 |
+| `ONBOARD_FEED_DISCARD` | Keep this much and take out the rest. That's the discard. | 60 |
 | `ONBOARD_FEED_AMOUNT` | Keep less, feed more, and the peak comes later. | 60 |
 | `ONBOARD_FEED_DONE` | Fed. The rubber band marks its new starting line. | 60 |
 | `ONBOARD_HANDOFF_TITLE` | Now, the real clock | 26 |
@@ -323,7 +323,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 
 `{window}` comes from the sim's forecast peak time, mapped to the `WINDOW_*` phrases in [`game-copy.md`](game-copy.md) §9.
 
-Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retired with the "When will you check next?" question (game-copy §7). The tour sheet shows the amount tiles with the designer's default preselected, and `ONBOARD_FEED_AMOUNT` rings them. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
+Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retired with the "When will you check next?" question (game-copy §7). The tour sheet shows the amount tiles with `light` preselected (D-090). `ONBOARD_FEED_DISCARD` rings the amount line ("Keep 50 g. Add ..."), then `ONBOARD_FEED_AMOUNT` rings the tiles. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
 
 ## 9. The memorial moment
 
