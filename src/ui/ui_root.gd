@@ -54,6 +54,10 @@ var smell_running: bool = false
 var feed_running: bool = false
 ## The return flow (time-lapse, then the away card) holds events until it's done (ux §12).
 var return_running: bool = false
+## ux §22.1: from Mix to the feed's settle beat the HUD keeps showing the reading from before the feed (the
+## sim applied it at Mix, before the jar shows it). The latest snapshot waits here, then lands at the settle.
+var hud_held: bool = false
+var _held_snapshot: StarterSnapshot = null
 var presenter: EventPresenter = null
 ## The onboarding tour (ux §14.4). Drawn above the sheets, so its coach marks can sit in the jar band.
 var onboarding: Onboarding = null
@@ -122,6 +126,7 @@ func _ready() -> void:
 	hud.action_requested.connect(_on_action)
 	hud.locked_pressed.connect(_on_locked)
 	hud.status_pressed.connect(_on_status_pressed)
+	hud.readings_pressed.connect(_on_readings_pressed)
 	hud.settings_pressed.connect(func() -> void: open_sheet(&"settings"))
 	hud.layout_changed.connect(_place_overlays)
 	sheets.sheet_opened.connect(_on_sheet_opened)
@@ -132,6 +137,9 @@ func _ready() -> void:
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
 	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
+	# D-086: the sim applies the feed at Mix; the info line keeps the old weight until the jar settles.
+	feed_sheet.mix_started.connect(func() -> void: hold_hud(true))
+	feed_sheet.mix_refused.connect(func() -> void: hold_hud(false))
 	# AC-35.4: the feed preview's forecast is computed on touch-down, not in the sheet's opening frame.
 	hud.bar_button(&"feed").button_down.connect(feed_sheet.prewarm)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
@@ -641,6 +649,9 @@ func _log_layout() -> void:
 func apply_snapshot(snapshot: StarterSnapshot) -> void:
 	if onboarding != null and onboarding.demo_running:
 		return
+	if hud_held:
+		_held_snapshot = snapshot
+		return
 	hud.set_snapshot(snapshot)
 	hud.set_hint_override(_forecast_hint(snapshot))
 	# No "new" dots during the tour or in the unnamed and empty variants (ux §4, §14.4).
@@ -648,6 +659,19 @@ func apply_snapshot(snapshot: StarterSnapshot) -> void:
 	hud.status_pill.show_new_dot = _is_state_new(snapshot.state) and not touring and hud.variant == &"normal"
 	if card.is_shown() and card.kind == &"explainer":
 		_show_explainer()
+	elif card.is_shown() and card.kind == &"readings":
+		_show_readings()
+
+
+## Holds the HUD's name, pill, hint and info line at what they show now (true), or lands the latest snapshot
+## that waited (false). The pill turns freshly_fed and the weight changes together, at the settle (ux §22.1).
+func hold_hud(on: bool) -> void:
+	hud_held = on
+	if on or _held_snapshot == null:
+		return
+	var snap: StarterSnapshot = _held_snapshot
+	_held_snapshot = null
+	apply_snapshot(snap)
 
 
 func set_insets_override(insets: SafeInsets) -> void:
@@ -879,6 +903,41 @@ func _show_explainer() -> void:
 	card.present(&"explainer", tr(Keys.status_word(snap.state, snap.dormant_cause)), body, forecast, [show_me])
 
 
+# ------------------------------------------------------------------ readings card (ux 6A, D-092)
+## The labels of the readings card's three rows, in order: place, age, weight.
+const READINGS_LABELS: Array[StringName] = [&"READINGS_PLACE_LABEL", &"READINGS_AGE_LABEL", &"READINGS_WEIGHT_LABEL"]
+
+
+## A tap on the name block opens the readings card, a second tap closes it, like the pill's explainer.
+func _on_readings_pressed() -> void:
+	if card.is_shown() and card.kind == &"readings":
+		card.dismiss()
+		return
+	_show_readings()
+
+
+## The starter's name over the three readings in full (the line may have dropped the weight to fit), then
+## the note. The same values the line shows, held during a feed like the line (rule 2).
+func _show_readings() -> void:
+	var snap: StarterSnapshot = hud.snapshot
+	if snap == null or hud.variant != &"normal":
+		if card.is_shown() and card.kind == &"readings":
+			card.dismiss()
+		return
+	var args: Dictionary = hud.reading_args()
+	var values: Array[String] = [Keys.format(&"INFO_PLACE", args), Keys.format(&"INFO_AGE", args),
+		Keys.format(&"INFO_WEIGHT", args)]
+	var rows: Array[PackedStringArray] = []
+	for i: int in READINGS_LABELS.size():
+		rows.append(PackedStringArray([tr(READINGS_LABELS[i]), values[i]]))
+	# game-copy §3.7: the trend note joins only while the starter catches up with its place (D-091).
+	var note: String = tr(&"READINGS_NOTE")
+	if not String(args.get("trend", "")).is_empty():
+		note += "\n" + tr(&"READINGS_TREND_NOTE")
+	card.present(&"readings", snap.name, "", note)
+	card.set_rows(rows)
+
+
 # ------------------------------------------------------------------ smell moment (ux §9)
 ## The smell moment, then the card. The card's text comes from the sim's readout (CLAUDE.md rule 2).
 func start_smell() -> void:
@@ -998,6 +1057,7 @@ func _settle_feed() -> void:
 	_feed_settled = true
 	_bus_emit(&"feed_moment", &"settle")
 	_bus_emit(&"feedback", &"settle")
+	hold_hud(false)
 
 
 ## Skip ends the feed sequence, or asks the view to end the time-lapse (it then sends time_lapse_finished).

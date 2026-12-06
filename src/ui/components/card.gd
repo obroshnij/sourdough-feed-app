@@ -13,6 +13,8 @@ signal dismissed(kind: StringName)
 var title_label: Label = null
 var body_label: Label = null
 var extra_label: Label = null
+## The readings card's rows (ux 6A): each a label (ink_muted) then its value (ink, semibold), under the body.
+var rows_box: VBoxContainer = null
 var ribbon_label: Label = null
 ## A row, or a column when `stacked` (a plain BoxContainer, so its orientation can change).
 var buttons: BoxContainer = null
@@ -52,6 +54,11 @@ func _ready() -> void:
 	box.add_child(title_label)
 	body_label = _label(&"BodyLabel", "Body")
 	box.add_child(body_label)
+	rows_box = VBoxContainer.new()
+	rows_box.name = "Readings"
+	rows_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows_box.visible = false
+	box.add_child(rows_box)
 	extra_label = _label(&"HintLabel", "Extra")
 	extra_label.visible = false
 	box.add_child(extra_label)
@@ -94,6 +101,7 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	extra_label.visible = extra != ""
 	ribbon_label.text = ribbon
 	ribbon_label.visible = ribbon != ""
+	set_rows([])
 	for child: Node in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
@@ -117,6 +125,29 @@ func present(card_kind: StringName, title: String, body: String, extra: String =
 	_shown = true
 	visible = true
 	_animate(true)
+
+
+## Replaces the label and value rows under the body (the readings card). present() clears them. A value
+## wraps at words beside its label when the two don't fit on one line.
+func set_rows(pairs: Array[PackedStringArray]) -> void:
+	for child: Node in rows_box.get_children():
+		rows_box.remove_child(child)
+		child.queue_free()
+	for i: int in pairs.size():
+		var row := HBoxContainer.new()
+		row.name = "Row%d" % i
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override(&"separation", 8)
+		var label: Label = _label(&"HintLabel", "Label")
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.text = pairs[i][0]
+		row.add_child(label)
+		var value: Label = _label(&"SectionLabel", "Value")
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.text = pairs[i][1]
+		row.add_child(value)
+		rows_box.add_child(row)
+	rows_box.visible = not pairs.is_empty()
 
 
 ## Swaps the body text with a crossfade over `secs` (reduce motion: at once).

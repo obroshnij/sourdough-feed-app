@@ -106,10 +106,12 @@ func test_entering_row_fades_in_late_and_leaving_row_fades_out_early() -> void:
 	await tree.create_timer(0.11).timeout
 	check(name_row.modulate.a < 0.05, "a leaving row has faded out by 100 ms (%.2f)" % name_row.modulate.a)
 	check(ui.hud.name_slot.visible, "but its slot is still closing")
-	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the gear isn't tappable mid-change")
+	# ux 6A: the gear sits at the end of the pill row in both variants, so it never changes rows at B4.
+	check(ui.hud.settings_button.get_parent() == ui.hud.status_row, "the gear stays in the pill row")
+	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_STOP, "and stays tappable mid-change")
 	await _sample()
 	check(not ui.hud.name_slot.visible, "the name row's slot closed")
-	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_STOP, "the gear is tappable in its new row")
+	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_STOP, "the gear is tappable at the end")
 	ui.hud.set_variant(&"normal")
 	await tree.process_frame
 	await tree.create_timer(0.08).timeout
