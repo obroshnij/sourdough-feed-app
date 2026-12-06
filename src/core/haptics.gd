@@ -24,6 +24,11 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	# iPhone 13 Pro with the lid in hand. Their sounds come from the lid's state change, not from Bus.feedback.
 	&"lid_free": Vector2(18.0, 0.35),
 	&"lid_snug": Vector2(18.0, 0.35),
+	# Phase 6B (D-104, ux §23.2): T2's JarHold sends these when the lift starts and when the jar lands. The lift is
+	# medium (lid_free's pulse), the set down light (tap's). Placeholders to judge on the iPhone 13 Pro. Their
+	# sounds come from JarHold's state change, not from Bus.feedback.
+	&"jar_lift": Vector2(18.0, 0.35),
+	&"jar_set_down": Vector2(10.0, 0.25),
 }
 
 var backend: HapticsBackend = null
