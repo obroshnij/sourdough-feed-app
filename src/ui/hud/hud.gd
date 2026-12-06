@@ -65,6 +65,10 @@ const TEMP_TREND_KEY: StringName = &"INFO_TEMP_TREND"
 const TREND_KEYS: Dictionary[StringName, StringName] = {
 	&"warming": &"INFO_TREND_WARMING", &"cooling": &"INFO_TREND_COOLING",
 }
+## ux §22.1: art's trend icons (a thermometer with an arrow), drawn before the word.
+const TREND_ICONS: Dictionary[StringName, StringName] = {&"warming": &"info_warming", &"cooling": &"info_cooling"}
+## Where the trend icon sits in a laid-out line (U+FFFC, the object replacement character).
+const ICON_MARK: String = "\uFFFC"
 ## ux §22.1 rung 4: the short trend words.
 const TREND_SHORT_KEYS: Dictionary[StringName, StringName] = {
 	&"warming": &"INFO_TREND_WARMING_SHORT", &"cooling": &"INFO_TREND_COOLING_SHORT",
@@ -97,8 +101,15 @@ var status_slot: ClipSlot = null
 var hint_slot: ClipSlot = null
 ## ux 6A: row 1, the name over the info line. One button: a tap opens the readings card.
 var name_block: VBoxContainer = null
-## D-086: one quiet line of real readings, one line at every text size (the fit ladder picks the form).
+## D-086: one quiet line of real readings, one line at every text size (the fit ladder picks the form). The
+## row "InfoLine" holds InfoText (`info_line`, the whole line, or the part before the trend icon), the
+## TrendIcon and InfoTail (the rest after the icon).
+var info_row: HBoxContainer = null
 var info_line: Label = null
+var info_icon: TrendIcon = null
+var info_tail: Label = null
+## The text size the line was last laid out at (the icon box follows it).
+var _info_size: int = 0
 ## The ladder rung on show: 0 everything, 1 without the weight, 2 the temperature and the day, 3 that with
 ## the short trend word.
 var _info_rung: int = 0
@@ -290,7 +301,7 @@ func _show_variant(v: StringName) -> void:
 	hint_slot.present = v != &"empty"
 	# ux §22.1: the info line shows in the normal variant (moldy included), and on the empty jar as the place
 	# and its temperature under EMPTY_JAR_TITLE (that row keeps the gear). Not before the name.
-	info_line.visible = v != &"unnamed"
+	info_row.visible = v != &"unnamed"
 	# The first row carries no gap above it.
 	status_slot.gap = 0.0 if v == &"unnamed" else ROW_GAP
 	_batching = false
@@ -398,6 +409,8 @@ func is_tour_allowed(action_id: StringName) -> bool:
 ## the plate's full inner width. The whole block is one button (STOP, at least 44 tall) for the readings card.
 ## The info line: body role, ink_muted, one line, left-aligned. It never wraps and never ellipsizes: the fit
 ## ladder picks a form that fits. It clips, so a long line can never widen the plate.
+## The line is a row: InfoText holds the whole line, or while trending the part before the trend icon;
+## TrendIcon is art's icon in a box of the text size plus a 4 pt gap (ux §22.1); InfoTail holds the rest.
 func _build_name_block() -> void:
 	name_block = VBoxContainer.new()
 	name_block.name = "NameBlock"
@@ -410,19 +423,39 @@ func _build_name_block() -> void:
 	_name_row.move_child(name_block, name_label.get_index())
 	name_label.reparent(name_block, false)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_line = Label.new()
-	info_line.name = "InfoLine"
-	info_line.theme_type_variation = &"HintLabel"
-	info_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	info_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_line.autowrap_mode = TextServer.AUTOWRAP_OFF
-	info_line.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	info_line.clip_text = true
-	name_block.add_child(info_line)
+	info_row = HBoxContainer.new()
+	info_row.name = "InfoLine"
+	info_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_row.clip_contents = true
+	info_row.add_theme_constant_override(&"separation", 0)
+	name_block.add_child(info_row)
+	info_line = _info_label("InfoText")
+	info_row.add_child(info_line)
+	info_icon = TrendIcon.new()
+	info_icon.name = "TrendIcon"
+	info_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_icon.visible = false
+	info_row.add_child(info_icon)
+	info_tail = _info_label("InfoTail")
+	info_tail.visible = false
+	info_row.add_child(info_tail)
 	name_block.gui_input.connect(_on_name_block_input)
 	# The ladder runs again on a resize and a text size change (ux 6A), with no crossfade.
 	name_block.resized.connect(func() -> void: _apply_info(false))
 	info_line.theme_changed.connect(func() -> void: _apply_info(false))
+
+
+func _info_label(label_name: String) -> Label:
+	var l := Label.new()
+	l.name = label_name
+	l.theme_type_variation = &"HintLabel"
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	l.clip_text = true
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
 
 
 ## A tap on the name block (a press that lifts within TAP_SLOP of where it started) opens the readings card.
@@ -440,23 +473,45 @@ func _on_name_block_input(event: InputEvent) -> void:
 
 
 ## The info line's text (QA's hook), or "" when it isn't on the plate. During a crossfade, the text it is
-## fading to.
+## fading to. The trend icon is not in the text: the word after it is.
 func info_text() -> String:
-	if info_line == null or not info_line.visible or shown_variant == &"unnamed":
+	if info_row == null or not info_row.visible or shown_variant == &"unnamed":
 		return ""
-	return _info_target
+	return _info_target.replace(ICON_MARK, "")
 
 
 ## The readings the line shows now, as Keys.format() args: place (a LOC_ key), temp, day, grams, trend (an
-## INFO_TREND_ key or ""), temp_text (the temperature as shown, with its trend word) and temp_text_short (with
-## the short trend word). The readings card shows the same values.
+## INFO_TREND_ key or ""), temp_text (the temperature with its trend word, no icon), temp_text_short (with the
+## short word) and temp_text_steady (no trend). The readings card shows the same values.
 func reading_args() -> Dictionary:
 	return _info_args.duplicate()
 
 
-## QA's hook: every rung's text at the current snapshot, the full line first. Rung 4 (the short trend word)
-## is there only while trending.
+## QA's hook: every rung's text at the current snapshot, the full line first, without the icon. Rung 4 (the
+## short trend word) is there only while trending.
 func info_ladder() -> PackedStringArray:
+	var out := PackedStringArray()
+	for raw: String in _ladder_raw():
+		out.append(raw.replace(ICON_MARK, ""))
+	return out
+
+
+## QA's hook: the width each rung of info_ladder() takes on screen in pt, the trend icon's box included. A
+## rung is shown when it's the first whose width is within name_block's width.
+func info_widths() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for raw: String in _ladder_raw():
+		out.append(_line_width(raw))
+	return out
+
+
+## QA's hook: the index in info_ladder() of the rung on show.
+func info_rung() -> int:
+	return _info_rung
+
+
+## The ladder with ICON_MARK where the trend icon goes.
+func _ladder_raw() -> PackedStringArray:
 	var out := PackedStringArray()
 	if _info_args.is_empty():
 		return out
@@ -467,63 +522,99 @@ func info_ladder() -> PackedStringArray:
 		out.append(Keys.format(EMPTY_KEY, steady))
 		return out
 	var trending: bool = not String(_info_args["trend"]).is_empty()
-	var short_args: Dictionary = _info_args.duplicate()
-	short_args["temp_text"] = _info_args["temp_text_short"]
 	for rung: Array in INFO_LADDER:
 		var short: bool = rung[1]
 		if short and not trending:
 			break
-		out.append(Keys.format(rung[0], short_args if short else _info_args))
+		var args: Dictionary = _info_args.duplicate()
+		args["temp_text"] = _info_args["icon_text_short" if short else "icon_text"]
+		out.append(Keys.format(rung[0], args))
 	return out
 
 
-## QA's hook: the index in info_ladder() of the rung on show.
-func info_rung() -> int:
-	return _info_rung
+## A line's width on screen: its text, plus the icon's box in place of ICON_MARK (ux §22.1).
+func _line_width(raw: String) -> float:
+	var font: Font = info_line.get_theme_font(&"font")
+	var font_size: int = info_line.get_theme_font_size(&"font_size")
+	if font == null:
+		return 0.0
+	var parts: PackedStringArray = raw.split(ICON_MARK, true, 1)
+	var w: float = font.get_string_size(parts[0], HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	if parts.size() > 1:
+		w += TrendIcon.box_width(font_size) + font.get_string_size(parts[1], HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			font_size).x
+	return w
 
 
-## D-086, D-091: the place and its set temperature (whole °C) with the trend word while the starter catches
-## up, the calendar day in the player's care and the weight in whole grams, all from the snapshot (rule 2).
-## Raw numbers: units and separators live in the copy. `fade`: a value change crossfades (ux 6A); a resize
-## or a text size change doesn't. The room is the label's own width, which is the name block's (it fills it).
+## D-086, D-091: the place and its set temperature (whole °C) with the trend icon and word while the starter
+## catches up, the calendar day in the player's care and the weight in whole grams, all from the snapshot
+## (rule 2). Raw numbers: units and separators live in the copy. `fade`: a value change crossfades (ux 6A); a
+## resize or a text size change doesn't. The room is the name block's width.
 func _apply_info(fade: bool) -> void:
 	if snapshot == null or info_line == null or name_block == null:
 		return
 	_info_args = _reading_args(snapshot)
 	var width: float = name_block.size.x
-	var font: Font = info_line.get_theme_font(&"font")
-	var font_size: int = info_line.get_theme_font_size(&"font_size")
-	var ladder: PackedStringArray = info_ladder()
-	var text: String = ""
+	var ladder: PackedStringArray = _ladder_raw()
+	var raw: String = ""
 	for i: int in ladder.size():
 		_info_rung = i
-		text = ladder[i]
+		raw = ladder[i]
 		# Before the first layout (width 0) the full form stands; the resize runs the ladder again.
-		if width <= 0.0 or font == null or font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
-				font_size).x <= width:
+		if width <= 0.0 or _line_width(raw) <= width:
 			break
-	name_block.accessibility_name = text if snapshot.empty_jar else Keys.format(INFO_A11Y_KEY, _info_args)
-	if text == _info_target:
+	name_block.accessibility_name = raw if snapshot.empty_jar else Keys.format(INFO_A11Y_KEY, _info_args)
+	var font_size: int = info_line.get_theme_font_size(&"font_size")
+	if raw == _info_target and font_size == _info_size:
 		return
-	_info_target = text
+	_info_target = raw
 	if _info_tween != null and _info_tween.is_valid():
 		_info_tween.kill()
 	if not fade or not _can_fade_info():
-		info_line.text = text
-		info_line.modulate.a = 1.0
+		_show_info(raw)
+		info_row.modulate.a = 1.0
 		return
 	var half: float = (INFO_FADE_REDUCED_S if UiMotion.reduce else INFO_FADE_S) * 0.5 * UiMotion.time_scale
 	_info_tween = create_tween()
-	_info_tween.tween_property(info_line, "modulate:a", 0.0, half)
-	_info_tween.tween_callback(func() -> void: info_line.text = text)
-	_info_tween.tween_property(info_line, "modulate:a", 1.0, half)
+	_info_tween.tween_property(info_row, "modulate:a", 0.0, half)
+	_info_tween.tween_callback(func() -> void: _show_info(raw))
+	_info_tween.tween_property(info_row, "modulate:a", 1.0, half)
+
+
+## Lays a line out in the row: all of it in InfoText, or, with a trend icon, the part before it (its
+## trailing space becomes the icon box's lead), the icon, and the rest in InfoTail.
+func _show_info(raw: String) -> void:
+	var parts: PackedStringArray = raw.split(ICON_MARK, true, 1)
+	var font: Font = info_line.get_theme_font(&"font")
+	var font_size: int = info_line.get_theme_font_size(&"font_size")
+	var iconed: bool = parts.size() > 1
+	_info_size = font_size
+	info_icon.visible = iconed
+	info_tail.visible = iconed
+	if not iconed:
+		info_line.visible = true
+		info_line.clip_text = true
+		info_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_line.text = raw
+		return
+	var head: String = parts[0]
+	var lead: float = 0.0
+	if head.ends_with(" ") and font != null:
+		lead = font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+		head = head.left(head.length() - 1)
+	info_line.clip_text = false
+	info_line.size_flags_horizontal = Control.SIZE_FILL
+	info_line.visible = not head.is_empty()
+	info_line.text = head
+	info_icon.set_icon(_info_args["trend_icon"], font_size, lead, info_line.get_theme_color(&"font_color"))
+	info_tail.text = parts[1]
 
 
 ## Crossfades only on a plate that's on screen and laid out. Behind a sheet the plate comes back already
 ## showing the new reading (ux 6A: a place change happens behind the place sheet).
 func _can_fade_info() -> bool:
 	return is_node_ready() and _laid_out and is_visible_in_tree() and top_plate.visible and not is_tucked() \
-		and info_line.is_visible_in_tree()
+		and info_row.is_visible_in_tree()
 
 
 static func _reading_args(snap: StarterSnapshot) -> Dictionary:
@@ -531,11 +622,47 @@ static func _reading_args(snap: StarterSnapshot) -> Dictionary:
 	var short_key: StringName = TREND_SHORT_KEYS.get(snap.temperature_trend, &"")
 	var temp: int = roundi(snap.temperature_c)
 	var temp_key: StringName = TEMP_KEY if trend_key == &"" else TEMP_TREND_KEY
+	var word: String = String(TranslationServer.translate(trend_key)) if trend_key != &"" else ""
+	var short_word: String = String(TranslationServer.translate(short_key)) if short_key != &"" else ""
+	var mark: String = ICON_MARK if trend_key != &"" else ""
 	return {"place": String(Keys.location(snap.location)), "temp": temp,
-		"temp_text": Keys.format(temp_key, {"temp": temp, "trend": String(trend_key)}),
-		"temp_text_short": Keys.format(temp_key, {"temp": temp, "trend": String(short_key)}),
+		"temp_text": Keys.format(temp_key, {"temp": temp, "trend": word}),
+		"temp_text_short": Keys.format(temp_key, {"temp": temp, "trend": short_word}),
 		"temp_text_steady": Keys.format(TEMP_KEY, {"temp": temp}),
+		"icon_text": Keys.format(temp_key, {"temp": temp, "trend": mark + word}),
+		"icon_text_short": Keys.format(temp_key, {"temp": temp, "trend": mark + short_word}),
+		"trend_icon": TREND_ICONS.get(snap.temperature_trend, &""),
 		"day": snap.day_number, "grams": roundi(snap.mass_g), "trend": String(trend_key)}
+
+
+## ux §22.1: art's trend icon in a box of the text size plus a 4 pt gap before the word, after `lead` (the
+## space the template puts before the trend). Tinted like the text (ink_muted), vertically centered.
+class TrendIcon:
+	extends Control
+
+	const GAP: float = 4.0
+
+	var font_size: int = 0
+	var _texture: Texture2D = null
+	var _lead: float = 0.0
+	var _color: Color = Color.WHITE
+
+	static func box_width(size_pt: int) -> float:
+		return float(size_pt) + GAP
+
+	func set_icon(icon_id: StringName, size_pt: int, lead: float, color: Color) -> void:
+		_texture = UiIcon.texture(icon_id) if icon_id != &"" else null
+		font_size = size_pt
+		_lead = lead
+		_color = color
+		custom_minimum_size = Vector2(lead + box_width(size_pt), float(size_pt))
+		queue_redraw()
+
+	func _draw() -> void:
+		if _texture == null:
+			return
+		var s: float = float(font_size)
+		draw_texture_rect(_texture, Rect2(Vector2(_lead, (size.y - s) * 0.5), Vector2(s, s)), false, _color)
 
 
 ## The pill sits in its own row so the gear can join it in the unnamed variant (ux §4).

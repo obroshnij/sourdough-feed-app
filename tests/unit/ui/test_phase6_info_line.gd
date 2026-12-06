@@ -62,8 +62,9 @@ func test_the_line_reads_the_snapshot_in_whole_numbers() -> void:
 	await H.settle(tree)
 	var line: Label = ui.hud.info_line
 	check(line.is_visible_in_tree(), "the info line is on the main screen")
-	check_eq(line.name, &"InfoLine", "QA's hook name")
-	check(line.get_parent() == ui.hud.name_block and line.get_index() == ui.hud.name_label.get_index() + 1,
+	check_eq(ui.hud.info_row.name, &"InfoLine", "QA's hook name, on the row")
+	check(ui.hud.info_row.get_parent() == ui.hud.name_block
+		and ui.hud.info_row.get_index() == ui.hud.name_label.get_index() + 1,
 		"a subtitle right under the name, inside the name block (ux §22.1)")
 	check_eq(ui.hud.info_rung(), 0, "100% on the 17e: everything fits")
 	check_eq(ui.hud.info_text(), _expected(0, &"counter", 22, 3, 148), "whole °C, Day N, whole grams")
@@ -89,6 +90,26 @@ func test_the_trend_word_follows_the_temperature() -> void:
 	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0))
 	await wait(0.4)
 	check_eq(ui.hud.info_text(), _expected(0, &"counter", 22, 12, 148), "steady adds nothing")
+	check(not ui.hud.info_icon.visible and not ui.hud.info_tail.visible, "and no icon")
+
+
+func test_the_trend_icon_sits_before_the_word_in_a_box_of_the_text_size_plus_4() -> void:
+	for sc: float in TypeScale.SCALES:
+		await _mount("iphone_17_pro_max_440x956", sc)
+		ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"cooling"))
+		await H.settle(tree, 4)
+		var tag: String = "@%d%%" % roundi(sc * 100.0)
+		var icon: Control = ui.hud.info_icon
+		var size_pt: int = ui.hud.info_line.get_theme_font_size(&"font_size")
+		check(icon.visible and icon.get(&"_texture") != null, tag + ": art's cooling icon shows (ux §22.1)")
+		var space: float = ui.hud.info_line.get_theme_font(&"font").get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0, size_pt).x
+		check_close(icon.size.x, space + size_pt + 4.0, 0.0, 0.5, tag + ": the template's space, the icon, 4 pt")
+		check(ui.hud.info_tail.text.begins_with(tr(&"INFO_TREND_COOLING")) or ui.hud.info_rung() == 3,
+			tag + ": the word follows the icon: " + ui.hud.info_tail.text)
+		check(ui.hud.info_line.position.x + ui.hud.info_line.size.x <= icon.position.x + 0.5
+			and icon.position.x + icon.size.x <= ui.hud.info_tail.position.x + 0.5, tag + ": in that order")
+		await _unmount()
 
 
 func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
@@ -110,10 +131,11 @@ func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
 				ui.apply_snapshot(_snap(c[0], c[1], c[2], c[3], c[4]))
 				await H.settle(tree)
 				var line: Label = ui.hud.info_line
-				var font: Font = line.get_theme_font(&"font")
-				var w: float = font.get_string_size(ui.hud.info_text(), HORIZONTAL_ALIGNMENT_LEFT, -1.0,
-					line.get_theme_font_size(&"font_size")).x
+				var widths: PackedFloat32Array = ui.hud.info_widths()
+				var w: float = widths[ui.hud.info_rung()]
 				var block: float = ui.hud.name_block.size.x
+				for j: int in ui.hud.info_rung():
+					check(widths[j] > block, "%s %s: rung %d before it doesn't fit" % [tag, c[0], j + 1])
 				if ios:
 					check(w <= block + 0.5, "%s %s: the line fits (%.0f of %.0f pt)" % [tag, c[0], w, block])
 				elif w > block + 0.5:
