@@ -299,16 +299,19 @@ func test_lid_02_the_resting_lid_never_takes_a_press_on_the_glass() -> void:
 	check(absf(pose().x - before.x) > 5.0, "the drag orbits: yaw %.1f to %.1f" % [before.x, pose().x])
 
 
-## The point of `r` nearest its center where a camera ray meets the jar's glass or starter first, or INF.
+## The point of `r` nearest its center where the screen ray meets the jar's glass or starter first, or INF.
+## The ray is the rig's (OrbitCamera.ray_origin() and ray_normal(), D-102), the one World's taps use:
+## Camera3D's own ray ignores the frame shift and lands about 34.5 pt off on the 17e.
 func _glass_point_in(r: Rect2) -> Vector2:
-	var cam: Camera3D = world.rig.camera
 	var best: Vector2 = Vector2.INF
 	var y: float = r.position.y + 4.0
 	while y < r.end.y - 4.0:
 		var x: float = r.position.x + 4.0
 		while x < r.end.x - 4.0:
 			var pt := Vector2(x, y)
-			var hit: StringName = world.call(&"hit_test", cam.project_ray_origin(pt), cam.project_ray_normal(pt))
+			var origin: Vector3 = world.rig.call(&"ray_origin", pt)
+			var dir: Vector3 = world.rig.call(&"ray_normal", pt)
+			var hit: StringName = world.call(&"hit_test", origin, dir)
 			if (hit == &"glass" or hit == &"starter") \
 					and (not best.is_finite() or pt.distance_to(r.get_center()) < best.distance_to(r.get_center())):
 				best = pt

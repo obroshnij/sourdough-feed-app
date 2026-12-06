@@ -98,7 +98,7 @@ Numbers taken from a draft are tagged, and they move when the owning spec moves.
 
 | Layer | What it proves | How | Runs | When |
 |---|---|---|---|---|
-| L1 Lint and static | `CLAUDE.md` hard rules, the Bus contract | LINT-01 to LINT-11, LINT-13 | headless | every commit |
+| L1 Lint and static | `CLAUDE.md` hard rules, the Bus contract, D-102 | LINT-01 to LINT-11, LINT-13, LINT-14, LINT-16 | headless | every commit |
 | L2 Pure sim unit | Equations, derivation, readouts, `VisualMapper`, `Forecast` | runner | headless | every commit |
 | L3 Golden scenarios | Scientist vectors, designer BT targets | runner, 100 seeds (1,000 nightly) | headless | every commit |
 | L4 Property | Invariants over random schedules | seeded generators | headless | fast set every commit, long set nightly |
@@ -330,6 +330,7 @@ Rules: synthetic data only (the starter is "Bramble", id `0123456789abcdef`). In
 | LINT-11 | No key is duplicated across `en.csv` and the three `pending_*.csv` files. On 2026-11-27 (after T1's contracts) all three pending files are header-only, and `en.csv` has 657 strings. | Track separation (ADR-014) |
 | LINT-12 | At the Phase 3 exit and before any release, all `pending_*.csv` files are empty, so no placeholder copy ships | Hard rule 3 |
 | LINT-13 | Every Bus signal named in `src/**` (`bus.connect`, `bus.emit_signal` and `bus.has_signal` with a `&"name"`, and the `_bus_emit` and `_bus_emit2` helpers) is declared in `src/core/bus.gd`, and every emit passes the declared number of arguments. The code reaches the Bus by name, mostly behind `has_signal`, so a typo or a one-sided rename fails silently (QA-P5-7 was a break at this seam). `tests/lint/test_lint_bus_names.gd`, added 2026-12-05, with a self-check that feeds it 5 mutants (a misspelled name, a wrong arg count on each emit form, an undeclared name behind `has_signal`) and a non-Bus `connect` that must stay quiet. QA's runs on 14d58c6: "67 Bus uses by name in 172 files, 19 signals declared", "RESULT: 2 passed, 0 failed, 0 skipped" (2.2 s). Two real mutants, `world.gd` connecting `&"feed_skip"` and `ui_root.gd` emitting `feed_skipped` with an argument, fail it with "res://src/ui/ui_root.gd:1010 _bus_emit(&"feed_skipped"): passes 1 args, the Bus declares 0" and "res://src/view/world.gd:125 bus.connect(&"feed_skip"): no signal "feed_skip" on the Bus", then "RESULT: 0 passed, 1 failed, 0 skipped" | The Bus contract (architecture §3) |
+| LINT-16 | No `src/**` code outside `src/view/orbit_camera.gd` calls `project_ray_normal(` or `project_local_ray_normal(` (comments and strings skipped). The failure names `OrbitCamera.ray_normal()` and D-102. A second test proves the scan catches a call and skips comments and strings. `tests/lint/test_lint_16_screen_rays.gd` | D-102: in Godot 4.7.2 Camera3D's own ray ignores the frame shift's frustum offset, so taps landed about 34.5 pt above the finger from Phase 3 to T2's 274e3f6 |
 
 ---
 
@@ -1561,9 +1562,15 @@ Counted 2026-12-06 on QA's local scratch merge, never pushed: QA's branch with T
 
 ### 3C.9 Traceability (Phase 6B)
 
-Every AC-41 row names its test. QA's integration tests are written (`tests/integration/hold_case.gd` and three test files, 21 tests) and parse in the gate. Until t2-view's and t3-ui's code lands, each skips with the names it waits for: the runner alone (`Godot --headless --path . -s res://tests/run_tests.gd -- --filter=test_hold`) gave "RESULT: 0 passed, 0 failed, 21 skipped" on QA's branch (2026-12-06), so nothing below is counted as covered yet. The count is taken on QA's scratch merge with T2 and T3, then on `phase-6-hands-on` once both merge.
+Every AC-41 row names its test. QA's integration tests are `tests/integration/hold_case.gd` and three test files, 22 tests (11 flow, 10 input, HOLD-08). Until T2's code is on the phase branch they skip there with the names they wait for, so `--strict` on QA's branch alone fails, and they merge after T2. All counts below are from QA's scratch merges (`git merge --no-commit`, aborted afterward, never committed). The commands are the runner alone (`Godot --headless --path . -s res://tests/run_tests.gd -- --filter=...`) or `tests/run.sh --strict`.
 
-**T3 alone (scratch merge of f1224fe on QA's 19b14c6, not committed, 2026-12-06).** `--filter=phase6b`: "RESULT: 31 passed, 0 failed, 0 skipped" (T1's 8 contracts, T3's 15 hold tests and 8 coach tests). `--filter=test_hold`: "RESULT: 2 passed, 0 failed, 21 skipped" (the 2 are T3's `test_holding_*` tests, which match the filter). Every skip now names only T2's seams (`WorldView.hold`, `.lid`, `jar_hit_rect()`, `lid_hit_rect()`, `lid_rest_hit_rect()`, `OrbitCamera.now_ms`), so T3's side of the contract is met. The layout and PERF-6B-mac drivers parse there ("2 passed" and "1 passed"); their windowed runs wait for T2's held camera.
+| Merge (2026-12-06) | Run | Result |
+|---|---|---|
+| T3 f1224fe, before T2 | `--filter=phase6b`; `--filter=test_hold` | "RESULT: 31 passed, 0 failed, 0 skipped"; "RESULT: 2 passed, 0 failed, 21 skipped", every skip naming only T2's seams |
+| T2 4889ace + T3 2d16c26 | `--filter=test_hold` | "RESULT: 21 passed, 2 failed, 0 skipped" (QA's 21 and T3's 2 `test_holding_*`). HOLD-04 failed on QA's own order (Put back pressed mid-loop), now fixed. AC-41.6a's rect check led to QA-P6-23 |
+| the same | `tests/run.sh --strict` | "RESULT: 821 passed, 1 failed, 0 skipped" (QA-P6-23), lints 7 passed |
+| T2 bc59be7 on 116dbb0 | `tests/run.sh --strict` | "RESULT: 835 passed, 0 failed, 0 skipped" / "RUN: PASS (godot 835 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)" |
+| T2 274e3f6 on c8e3e90 (D-102) | `--filter=tests/integration`, QA's tests unchanged | "RESULT: 134 passed, 0 failed, 0 skipped". No QA tap test changed its answer with the corrected ray |
 
 | Group | Rows | QA auto | Track auto | Capture | Manual |
 |---|---|---|---|---|---|

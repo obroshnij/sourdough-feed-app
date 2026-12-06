@@ -142,11 +142,14 @@ func ready_6b(need_ui: bool) -> bool:
 	for prop: StringName in [&"hold", &"lid"]:
 		if world.get(prop) == null:
 			missing.append("WorldView." + prop)
-	for method: StringName in [&"jar_hit_rect", &"lid_hit_rect", &"lid_rest_hit_rect"]:
+	for method: StringName in [&"jar_hit_rect", &"lid_hit_rect", &"lid_rest_hit_rect", &"hit_test"]:
 		if not world.has_method(method):
 			missing.append("WorldView.%s()" % method)
 	if not (&"now_ms" in world.rig):
 		missing.append("OrbitCamera.now_ms")
+	for method: StringName in [&"ray_origin", &"ray_normal"]:
+		if not world.rig.has_method(method):
+			missing.append("OrbitCamera.%s() (D-102)" % method)
 	if need_ui and ui != null:
 		if ui.hud.get(&"hold_bar") == null:
 			missing.append("Hud.hold_bar")
