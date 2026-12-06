@@ -152,12 +152,13 @@ EVENT_WARNING_SIGNS_JOURNAL_BODY,"Warning signs showed up: a musty smell and a t
 EVENT_WARNING_SIGNS_JOURNAL_TITLE,Warning signs
 EVENT_WARNING_SIGNS_OUTCOME_FED,Fed through the warning signs. Look in again tomorrow.
 EVENT_WARNING_SIGNS_TITLE,Warning signs
+FEED_AMOUNT_HEARTY_TITLE,Hearty
+FEED_AMOUNT_LIGHT_TITLE,Light
 FEED_AMOUNT_LINE,"Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water."
-FEED_AMOUNT_ONE_TO_FIVE_TITLE,Hearty
-FEED_AMOUNT_ONE_TO_ONE_TITLE,Light
-FEED_AMOUNT_ONE_TO_TWO_TITLE,Medium
+FEED_AMOUNT_MEDIUM_TITLE,Medium
 FEED_AMOUNT_QUESTION,How much to feed?
 FEED_DISCARD_LINE,Take out {grams} g first.
+FEED_DISCARD_NONE,Nothing to take out this time.
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
 FEED_FIT_FRIDGE,It’ll barely rise in the cold. It gets going once it’s out.
@@ -168,6 +169,7 @@ FEED_HOOCH_STIR,Stir in
 FEED_MIX_BTN,Mix
 FEED_MIX_HOLD,Hold to mix.
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
+FEED_ROUTINE_NOTE,Feeding about once a day? A hearty feed lasts longest.
 FEED_SAME_AS_LAST,Same as last time
 FEED_SHEET_TITLE,Feed
 FEED_SKIP_ANIM_BTN,Skip

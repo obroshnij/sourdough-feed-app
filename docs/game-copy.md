@@ -686,14 +686,16 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_SAME_AS_LAST` | Same as last time | 18 |
 | `FEED_SUMMARY` | Keep {grams} g · {ratio} · {flour} | 34 |
 | `FEED_AMOUNT_QUESTION` | How much to feed? | 26 |
-| `FEED_AMOUNT_ONE_TO_ONE_TITLE` | Light | 20 |
-| `FEED_AMOUNT_ONE_TO_TWO_TITLE` | Medium | 20 |
-| `FEED_AMOUNT_ONE_TO_FIVE_TITLE` | Hearty | 20 |
+| `FEED_AMOUNT_LIGHT_TITLE` | Light | 20 |
+| `FEED_AMOUNT_MEDIUM_TITLE` | Medium | 20 |
+| `FEED_AMOUNT_HEARTY_TITLE` | Hearty | 20 |
 | `FEED_AMOUNT_LINE` | Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water. | 60 |
 | `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It gets going once it's out. | 60 |
 | `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
+| `FEED_DISCARD_NONE` | Nothing to take out this time. | 60 |
 | `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
 | `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
+| `FEED_ROUTINE_NOTE` | Feeding about once a day? A hearty feed lasts longest. | 60 |
 | `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
 | `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
 | `FEED_HOOCH_POUR` | Pour off | 18 |
@@ -706,11 +708,19 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
 
-**Amount tiles (Phase 6, D-087).** Three tiles in the order of `data/feed_amounts.json` (data-models §4.1), smallest feed first: `one_to_one` "Light" (keep 50 g, add 50 g flour and 50 g water), `one_to_two` "Medium" (keep 30 g, add 60 g and 60 g) and `one_to_five` "Hearty" (keep 14 g, add 70 g and 70 g), about 150 g in all (mechanics §2.3). The key is `FEED_AMOUNT_<ID>_TITLE` with the amount's id in capitals, so the ids describe the data and the words can change without touching it. A new id in the file needs a new title row here. Each tile shows its title over the ratio, a value with no key, as the schedule tiles did. The grams show once, in the pinned footer, in `FEED_AMOUNT_LINE`, under `FEED_DISCARD_LINE` and above `FORECAST_LINE`. The words name the size of the meal next to the starter, so "Hearty" (keep less, feed more) is the one that takes longest to peak. They make no claim about speed, flavor or strength, which the forecast line covers.
+**Amount tiles (Phase 6, D-087, D-090).** Three tiles, left to right: `light` "Light" (1:1:1), `medium` "Medium" (1:2:2) and `hearty` "Hearty" (1:5:5), about 150 g in all. The ids are UI-only and never saved (game-designer). The key is `FEED_AMOUNT_<ID>_TITLE`, so a new id needs a new title row here. Each tile shows its title over the ratio, a value with no key. The words name the size of the meal next to the starter, so "Hearty" (keep less, feed more) is the one that takes longest to peak. They make no claim about speed, flavor or strength, which the forecast line covers. No tile ever shows a forecast: a time on a tile is the misreading D-087 removes.
 
-- `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams. Water follows the hydration choice, so a stiff feed reads "Add 50 g flour, 30 g water."
+| id | Kept / flour / water at 60% | at 100% | at 125% |
+|---|---|---|---|
+| `light` | 58 / 58 / 35 g | 50 / 50 / 50 g | 46 / 46 / 58 g |
+| `medium` | 36 / 72 / 43 g | 30 / 60 / 60 g | 27 / 54 / 68 g |
+| `hearty` | 17 / 85 / 50 g | 14 / 70 / 70 g | 12 / 60 / 75 g |
+
+- **The grams** show in the pinned footer: `FEED_DISCARD_LINE`, then `FEED_AMOUNT_LINE`, then `FORECAST_LINE`. `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams, so a stiff light feed reads "Keep 58 g. Add 58 g flour, 35 g water."
+- **`FEED_DISCARD_NONE`** replaces `FEED_DISCARD_LINE` when `discard_g` is 0: the starter weighs no more than the amount to keep, so it keeps all of it and the feed goes ahead (D-090). `FEED_AMOUNT_LINE` then shows what it really keeps. Never "Take out 0 g".
+- **`FEED_ROUTINE_NOTE`** (D-090) takes the old routine hint's place and condition (mechanics §2.2: the last 3 feeds each at least 20 h apart, this feed's peak under 10 h, at most once a week), and shows only when the selected tile isn't `hearty`. It is advice about amounts, never about when to feed, and it never counts time away. "Hearty" in the line is the tile's word, so the two change together.
 - `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix.
-- `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired: they said a ratio missed a schedule window, and with no window there is nothing to miss. The forecast line already says when the peak comes, wherever the jar is.
+- `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired with no replacement (D-090): they said a ratio missed a schedule window, and with no window there is nothing to miss.
 
 **Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2).
 
