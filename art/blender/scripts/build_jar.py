@@ -1789,7 +1789,6 @@ HOME_YAW_DEG, HOME_PITCH_DEG = -12.0, 15.0
 JAR_CENTER_Y = 0.1018           # OrbitCamera.JAR_CENTER
 JAR_EXTENT_M = 0.22             # OrbitCamera.JAR_EXTENT_M
 FRAME_MARGIN = 0.06
-SPOT_LID_YAW_DEG = 25.0         # any yaw reads; this one puts the grain's arch at 3/4
 
 
 def godot_to_blender(p):
@@ -1826,9 +1825,10 @@ def lid_pose(objs, turn=0.0, lift=0.0, spot=False):
     """turn: turns unscrewed (CCW from above), lift: extra rise above the thread's."""
     lid = objs["Jar_Lid_Loose"]
     if spot:
+        # Exactly the Empty the game reads, rotation included (no yaw since D-104, art §24.1).
         e = objs["Spot_Lid"]
         lid.location = e.location
-        lid.rotation_euler = (0.0, 0.0, math.radians(SPOT_LID_YAW_DEG))
+        lid.rotation_euler = e.rotation_euler
         return
     lid.location = (0.0, 0.0, JAR_H + THREAD_PITCH * turn + lift)
     lid.rotation_euler = (0.0, 0.0, 2.0 * math.pi * turn)
