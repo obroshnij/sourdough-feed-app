@@ -178,7 +178,6 @@ FEED_SKIP_ANIM_BTN,Skip
 FEED_STEP_FLOUR,Flour
 FEED_STEP_HOOCH,Hooch
 FEED_STEP_HYDRATION,Water
-FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
 FLOUR_RYE_NOTE,The sourest. A lower rise and a cracked top.
 FLOUR_SPELT,Spelt

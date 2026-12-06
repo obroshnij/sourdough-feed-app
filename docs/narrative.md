@@ -269,7 +269,7 @@ Synced with `game-designer` ([`game-design.md`](game-design.md) §3). Beat ids a
 
 **Setup:** a gifted starter, young but established, fed by M. shortly before. It starts at `freshly_fed` or early `developing` on the `counter`. The tutorial time scale runs **only** during B6, and the jar shows a "Time-lapse" badge while it does. Everything else is real time.
 
-**Targets:** under 7 minutes, no more than one thing to do at a time, nothing to read longer than 120 characters. Phase 6C: the hand feed adds about a minute to B7, and `game-designer` proposes 8 minutes (mechanics §15.8, open decision).
+**Targets:** under 7 minutes, no more than one thing to do at a time, nothing to read longer than 120 characters. Phase 6C: the hand feed adds about a minute to B7, so the target is now 8 minutes (D-093). "Skip tour" stays available at every beat.
 
 ### 8.1 Beats in play order
 
