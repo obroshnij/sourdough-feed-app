@@ -1,8 +1,8 @@
 extends TestCase
 ## LINT-14 (test-plan AC-39.1, AC-39.2; D-087): the feed sheet no longer asks "When will you check next?".
 ## - AC-39.1: none of the retired keys is in en.csv or a pending CSV, and no code names one. No code names a
-##   schedule answer. The deprecated planner in src/core and src/sim is allowed by name until t1-core removes
-##   it (DEPRECATED_PLANNER); everywhere else (src/ui, src/main, src/view...) a hit fails.
+##   schedule answer anywhere in src/. t1-core removed the deprecated planner (790aa82), so nothing is
+##   allowed by name any more: any hit fails.
 ## - AC-39.2: no key the feed sheet or B7 can show tells the player when to feed or check next.
 ## Comments are skipped: they may name the history.
 
@@ -19,15 +19,6 @@ const RETIRED_KEYS: PackedStringArray = [
 ]
 const SCHEDULE_TOKENS: PackedStringArray = [
 	"&\"soon\"", "&\"tomorrow\"", "ANSWERS", "ANSWER_RATIO", "ANSWER_WINDOW_H", "plan_feed", "FeedPlanner.plan(",
-]
-## t1-core's deprecated planner (game_session.gd plan_feed, feed_planner.gd plan): allowed until it goes. Each
-## entry is "file::token". Shrink this list when t1-core removes it; nothing else may join it.
-const DEPRECATED_PLANNER: PackedStringArray = [
-	"res://src/core/game_session.gd::plan_feed", "res://src/core/game_session.gd::FeedPlanner.plan(",
-	"res://src/sim/feed_planner.gd::ANSWERS", "res://src/sim/feed_planner.gd::ANSWER_RATIO",
-	"res://src/sim/feed_planner.gd::ANSWER_WINDOW_H", "res://src/sim/feed_planner.gd::&\"soon\"",
-	"res://src/sim/feed_planner.gd::&\"tomorrow\"", "res://src/sim/feed_planner.gd::FEED_FIT_TOO_WARM",
-	"res://src/sim/feed_planner.gd::FEED_FIT_TOO_COOL",
 ]
 const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
 const ONBOARDING: String = "res://src/ui/overlays/onboarding.gd"
@@ -51,7 +42,6 @@ func test_lint_14a_retired_keys_are_gone() -> void:
 			in_csv.append(key)
 	check(in_csv.is_empty(), "retired keys still in the CSVs: " + ", ".join(in_csv))
 	var hits: PackedStringArray = PackedStringArray()
-	var allowed: PackedStringArray = PackedStringArray()
 	var files: PackedStringArray = QaFiles.find(SRC_DIR, ".gd")
 	files.append_array(QaFiles.find(SRC_DIR, ".tscn"))
 	check(files.size() > 50, "src scanned (%d files)" % files.size())
@@ -69,12 +59,8 @@ func test_lint_14a_retired_keys_are_gone() -> void:
 					continue
 				if token in RETIRED_KEYS and not _names_key(code, token):
 					continue
-				if DEPRECATED_PLANNER.has("%s::%s" % [path, token]):
-					allowed.append("%s:%d %s" % [path.get_file(), n, token])
-				else:
-					hits.append("%s:%d names %s" % [path, n, token])
+				hits.append("%s:%d names %s" % [path, n, token])
 	check(hits.is_empty(), "schedule ids or retired keys in code:\n    " + "\n    ".join(hits))
-	print("[lint-14] deprecated planner lines still allowed (t1-core removes them): %d" % allowed.size())
 
 
 func test_lint_14b_feed_copy_never_says_when_to_feed() -> void:
