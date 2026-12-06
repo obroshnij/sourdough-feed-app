@@ -1,7 +1,7 @@
 extends CoreCase
-## Phase 6B contracts (D-088, D-089, D-096, D-099; architecture §14.4, §15.8): the seven hold and lid Bus
+## Phase 6B contracts (D-088, D-089, D-096, D-099, D-104; architecture §14.4, §15.8): the seven hold and lid Bus
 ## signals, the trend threshold in SimConstants next to the reference model's, the two hold coach "seen" flags in
-## settings, and the lid's two haptic moments. Owner: T1. T2 and T3 build on these.
+## settings, and the four lid and hold haptic moments. Owner: T1. T2 and T3 build on these.
 
 const BUS_SCRIPT: String = "res://src/core/bus.gd"
 const SIM_PY: String = "res://tools/sim-reference/sim.py"
@@ -16,9 +16,14 @@ const SIGNALS_6B: Dictionary[String, Array] = {
 	# D-099: view to ui, so the hold bar dims Closer and Farther (ux §23.4).
 	"jar_hold_zoom_changed": [["can_zoom_in", TYPE_BOOL], ["can_zoom_out", TYPE_BOOL]],
 }
-## D-099: the lid's moments, medium, started at mix's pulse until judged on the iPhone.
-const LID_MOMENTS: Array[StringName] = [&"lid_free", &"lid_snug"]
-const LID_PULSE: Vector2 = Vector2(18.0, 0.35)
+## The 6B haptic moments: moment -> [its pulse, the existing moment it starts from]. Placeholders until judged on
+## the iPhone. D-099: the lid's two, medium (mix). D-104: the lift, medium (lid_free), and the set down, light (tap).
+const HAPTICS_6B: Dictionary[StringName, Array] = {
+	&"lid_free": [Vector2(18.0, 0.35), &"mix"],
+	&"lid_snug": [Vector2(18.0, 0.35), &"mix"],
+	&"jar_lift": [Vector2(18.0, 0.35), &"lid_free"],
+	&"jar_set_down": [Vector2(10.0, 0.25), &"tap"],
+}
 
 
 func test_the_hold_and_lid_signals_are_declared_as_the_contract_says() -> void:
@@ -233,30 +238,35 @@ func test_the_hold_invite_flag_goes_through_session_and_never_into_the_save() ->
 	again.free()
 
 
-func test_the_lid_moments_are_medium_pulses_through_the_feedback_path() -> void:
+func test_the_lid_and_hold_moments_pulse_through_the_feedback_path() -> void:
 	if not require(&"p6b_contracts"):
 		return
-	for m: StringName in LID_MOMENTS:
+	var moments: Array[StringName] = []
+	moments.assign(HAPTICS_6B.keys())
+	for m: StringName in moments:
 		if not check(Haptics.PATTERNS.has(m), "Haptics.PATTERNS has %s" % m):
 			continue
-		check_eq(Haptics.PATTERNS[m], LID_PULSE, "%s is 18 ms at 0.35" % m)
-		check_eq(Haptics.PATTERNS[m], Haptics.PATTERNS[&"mix"], "%s starts at mix's pulse (medium)" % m)
+		var want: Vector2 = HAPTICS_6B[m][0]
+		var like: StringName = HAPTICS_6B[m][1]
+		check_eq(Haptics.PATTERNS[m], want, "%s is %d ms at %.2f" % [m, roundi(want.x), want.y])
+		check_eq(Haptics.PATTERNS[m], Haptics.PATTERNS[like], "%s starts at %s's pulse" % [m, like])
 	# What Bus.feedback reaches: Session.on_feedback, a pulse with the table's values when haptics are on.
 	var buzz := HapticsBackend.new()
-	var dir: String = fresh_dir("lid_haptics")
+	var dir: String = fresh_dir("haptics_6b")
 	var s := GameSession.new()
 	s.setup(FakeClock.new(T0), SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"), null, buzz)
 	s.boot()
-	for m: StringName in LID_MOMENTS:
+	for m: StringName in moments:
 		check(s.on_feedback(m), "%s pulses" % m)
-	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "one pulse each")
-	for i: int in mini(buzz.pulses.size(), LID_MOMENTS.size()):
+	check_eq(buzz.pulses.size(), moments.size(), "one pulse each")
+	for i: int in mini(buzz.pulses.size(), moments.size()):
 		var p: Dictionary = buzz.pulses[i]
-		check_eq([p["moment"], int(p["duration_ms"]), float(p["amplitude"])], [LID_MOMENTS[i], 18, LID_PULSE.y],
+		var want: Vector2 = HAPTICS_6B[moments[i]][0]
+		check_eq([p["moment"], int(p["duration_ms"]), float(p["amplitude"])], [moments[i], roundi(want.x), want.y],
 			"pulse %d" % i)
-	# Haptics off: neither reaches the backend.
+	# Haptics off: none reaches the backend.
 	s.get_settings().haptics = false
-	for m: StringName in LID_MOMENTS:
+	for m: StringName in moments:
 		check(not s.on_feedback(m), "%s is quiet with haptics off" % m)
-	check_eq(buzz.pulses.size(), LID_MOMENTS.size(), "still one pulse each")
+	check_eq(buzz.pulses.size(), moments.size(), "still one pulse each")
 	s.free()

@@ -29,7 +29,7 @@ extends RefCounted
 ##                 jar_hold_nudge, jar_hold_changed, jar_hold_allowed, lid_requested and lid_changed;
 ##                 SimConstants.TEMP_TREND_C (moved from StarterSnapshot); SettingsStore.hold_coach_seen
 ##                 D-099: SettingsStore.hold_invite_seen, Bus.jar_hold_zoom_changed, the lid_free and lid_snug
-##                 moments in Haptics.PATTERNS
+##                 moments in Haptics.PATTERNS; D-104: the jar_lift and jar_set_down moments
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",

@@ -43,9 +43,10 @@ signal feed_skipped()
 ## per feed, D-083; no sound here, band_snap comes from feed_moment(&"settle")). T2 plays its sound (whatever the
 ## haptics setting says); Session plays its pulse through Haptics (Haptics.PATTERNS, only when
 ## SettingsStore.haptics is on). Nothing else vibrates.
-## Phase 6B (D-099): T2's JarLid sends &"tick" for each 45° thread click and for the locked rattle (twice), plus
-## &"lid_free" (the lid comes free at one turn) and &"lid_snug" (screwed on). Those two are pulse only here: T2
-## plays the lid_free and lid_snug sounds from the lid's own state change, not from this signal.
+## Phase 6B (D-099, D-104): T2's JarLid sends &"tick" for each 45° thread click and for the locked rattle
+## (twice), plus &"lid_free" (the lid comes free at one turn) and &"lid_snug" (screwed on). T2's JarHold sends
+## &"jar_lift" (the lift starts) and &"jar_set_down" (the jar lands). Those four are pulse only here: T2 plays
+## their sounds from the lid's and the hold's own state changes, not from this signal.
 @warning_ignore("unused_signal")
 signal feedback(moment: StringName)
 
