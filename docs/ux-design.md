@@ -1661,14 +1661,19 @@ Every other hint and window passes. The longest is "Bubbly and climbing steadily
 
 **Accepted as D-092, with one condition:** any trimmed line about mold, hooch or warning signs needs the scientist's sign-off, so a shorter line never says less about safety (rule 5). Narrative's final lines (8a70e40, signed off by the scientist), measured at 24 pt: "Dome falling, nearly hungry" 292, "All eaten. Ready for a feed" 282, "Check for mold, then feed" 280 (`unhealthy`; the scientist turned down "Look closely", which dropped the word mold), "Peaks tomorrow afternoon" 286, "Peaks tomorrow lunchtime" 287. All fit.
 
-**Jar region (estimates; T3's measured numbers replace them).** Plate heights: about 147, 163 and 178 pt at 100, 125 and 150%, against 144, 148 and 153 today (name block 47 / 58 / 69, pill row 48, hint 20 / 25 / 29).
+**Jar region, measured in the real scene by T3** (Mac estimate, headless layout, `test_phase6_info_line.gd`, 0eb9683 and a753e3b). Plate heights: 148, 162 and 178 pt at 100, 125 and 150%, against 144, 148 and 153 before 6A. My estimates were within 1 pt. The pill row has a fixed 48 pt minimum, so the gear leaving it never moves the plate twice.
 
 | Device | 100% | 125% | 150% | Floor (55%) |
 |---|---|---|---|---|
-| SE 375 × 667 | 412 (61.8%) | 396 (59.4%) | 381 (57.1%) | 367 |
-| 17e 390 × 844 | 528 (62.6%) | 512 (60.7%) | 497 (58.9%) | 464 |
-| 17 Pro 402 × 874 | 543 (62.1%) | 527 (60.3%) | 512 (58.6%) | 481 |
-| 17 Pro Max 440 × 956 | 625 (65.4%) | 609 (63.7%) | 594 (62.1%) | 526 |
+| SE 375 × 667 | 411 (61.6%) | 397 (59.5%) | 381 (57.1%) | 367 |
+| 17e 390 × 844 | 527 | 513 | 497 | 464 |
+| 17 Pro 402 × 874 | 542 | 528 | 512 | 481 |
+| 17 Pro Max 440 × 956 | 624 | 610 | 594 | 526 |
+| Android 360 × 640 (printed, not asserted, D-054) | | 49.7% | 42.2% | under the floor |
+
+**Android flag for its phase.** The 360 × 640 phone falls under the 55% floor at 125% and 150% (T3). Android is deferred (D-054), so this is printed, not asserted. The Android phase needs its own answer: a smaller plate at large text, or a lower floor for that size.
+
+**Rungs shown by T3** for [Counter 22 steady, Proofing box 30 Day 9999 steady, Counter warming, Window sill 18 cooling Day 120, Proofing box 40 cooling Day 9999]: SE at 150% [2, 3, 3, 4, 4]; 17e at 150% [1, 2, 3, 3, 4]; Pro Max at 100% all rung 1. The example line is rung 1 at 100% on every iPhone.
 
 **QA checks.** At 4 sizes and 3 text sizes, with the worst strings (a 16-character name, the widest status word, the widest hint, the longest line):
 - The jar region is at least 55%.
