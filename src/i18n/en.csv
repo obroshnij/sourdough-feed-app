@@ -227,6 +227,7 @@ HAND_STEP_DISCARD_PROMPT,Spoon starter into the bowl until {keep_g} g is left.
 HAND_STEP_DISCARD_TITLE,Discard
 HAND_STEP_FLOUR_PROMPT,Scoop in flour until the scale shows {flour_g} g.
 HAND_STEP_FLOUR_TITLE,Flour
+HAND_STEP_HOOCH_POURING_PROMPT,"Keep pouring, or tap Next to pour off the rest."
 HAND_STEP_HOOCH_PROMPT,"Pour off the hooch, or tap Next to stir it in."
 HAND_STEP_HOOCH_TITLE,Hooch
 HAND_STEP_OPEN_PROMPT,"Twist the lid off, or tap it."
