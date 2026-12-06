@@ -834,7 +834,7 @@ func _apply_lid_pose() -> void:
 	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown)
 	_lid_t_shown = lid.t
 	_lid_jar_shown = j
-	# Spot_Lid whole, so a yaw art gives it (art §24.1 says 25 degrees; the GLB's Empty has none yet) shows.
+	# Spot_Lid whole (art §24.1: no yaw today; a yaw on the Empty would show).
 	var rest: Transform3D = jar.lid_spot
 	var poses: Dictionary[StringName, Transform3D] = {}
 	for cover: StringName in JarView.LID_COVERS:
