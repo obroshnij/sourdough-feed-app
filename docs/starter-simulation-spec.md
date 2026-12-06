@@ -7,7 +7,7 @@ Owner: `sourdough-scientist`. This is the authority for every starter number. Sc
 **v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so the golden traces (DIFF-01) are byte-identical (checked).
 - §21 (new): the info line's weight and temperature, the `temp_trend` readout, `hooch_g`, the hand-feed bounds and the cap rule, the screw lid and the open jar, a feed in real time, and the hand-feed safety rules.
 - §1, §2.1, §2.2, §6: pointers to §21.
-- §18: vectors V22 to V25. §19: three knobs. §20: three simplifications.
+- §18: vectors V22 to V26 (V26: hand feeds at the 50 g and 200 g totals, for QA). §19: three knobs. §20: three simplifications.
 
 **v1.1 changes (2026-11-27).** No change to any stored variable, rate or state rule, so the golden traces (DIFF-01) are unchanged.
 - §13: the `pleasantly_tangy` curve now falls to 0 at acid 0.80 (was 0.72).
@@ -499,6 +499,7 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | V23 | Measured grams, 22 °C from `MATURE`: 37 g + 63 g white + 58 g water (92%); 20 g + 40 g white + 20 g rye + 60 g water. Batch size: 5/25/25 vs 40/200/200. | 37/63/58: at_peak 7.55 to 7.9 h, peak 7.65 to 8.05 h at 2.34 to 2.37x, between V2 at 22 °C and V18. Two flours: at_peak 8.55 to 9.05 h, peak 8.65 to 9.15 h at 2.21 to 2.24x. Batch size: every variable identical (difference 0.0), peak 11.15 h for both. Only the ratios matter; mass is display. |
 | V24 | `temp_trend` (§21.2): `MATURE` with temp_c set to the old place, moved at t = 0. | Fridge to counter +1, settles (0) at 3.30 h. Counter to fridge −1, 3.30 h. Counter to warm_spot +1, 1.05 h. Counter to window_sill −1, 1.05 h. Counter to proofing_box at 30 °C +1, 2.08 h. Each ±0.05 h, and once 0 it stays 0. After 200 h at the counter: 0, though temp_c is still not exactly 22. |
 | V25 | `hooch_g` and weight (§21.1, §21.3): 1:1:1 at 22 °C, 36 h unfed (feed_u 0, 0.5, 1); then a feed with pour-off as the sim does it vs with the hooch water also taken from the kept culture. | mass_g stays 150.0 between feeds. hooch_g 20.4 to 21.0 g at 36 h. The two pour-offs give next peaks within 0.05 h and 0.01x (measured 7.37 h both, 2.066x vs 2.062x). At 120 h unfed (hooch 1.0), hooch_g = 45.0 g. |
+| V26 | Hand feeds at the 50 g and 200 g totals (§21.4), white_bread, 22 °C from `MATURE`, 48 h at the counter, unfed. (a) 5 + 97 + 98 g (200 g, flour at its cap). (b) 25 + 13 + 12 g (50 g, flour near its minimum). (c) 66 + 67 + 67 g (200 g, about 1:1:1). (d) 16 + 17 + 17 g (50 g, about 1:1:1). Level in classic_jar at 0.2 mm per g (the view's scale). | Each: inside the hard bounds (`cap_hand_feed` leaves it unchanged), `mass_g` = the total, not `hungry` 1 h after, hooch visible by 36 h, every variable in range and never moldy at 48 h. (a) `big_feed`; at_peak 14.75 to 15.85 h, peak 14.85 to 15.95 h at 2.53 to 2.57x; level 40 mm, peak 101 to 103 mm; `hungry` from 21.35 to 22.45 h; hooch_g at 48 h 30.8 to 32.1 g. (b) `thin_feed`; at_peak 4.25 to 4.4 h, peak 4.35 to 4.5 h at 1.96 to 1.97x; level 10 mm, peak 19.6 to 19.7 mm; `hungry` from 10.9 to 11.05 h; hooch_g 9.95 to 10.05 g. (c) no note; at_peak 6.05 to 6.3 h, peak 6.15 to 6.4 h at 2.17 to 2.19x (matches V2 at 22 °C); level 40 mm, peak 86.9 to 87.5 mm; `hungry` from 12.65 to 12.95 h; hooch_g 41.4 to 41.75 g. (d) no note; at_peak 6.15 to 6.4 h, peak 6.25 to 6.55 h at 2.18 to 2.21x; level 10 mm, peak 21.85 to 22.05 mm; `hungry` from 12.8 to 13.1 h; hooch_g 10.3 to 10.4 g. Peak mm allowance: ±0.05x × the fill. |
 
 ## 19. Tuning knobs (for game-designer)
 
@@ -590,7 +591,7 @@ water = clamp(water, 0.5 × flour, min(1.5 × flour, 200 − kept − flour))
 ```
 These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open.
 
-What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws gave no NaN and nothing out of range. Culture hydration stayed 50 to 150%, food right after the feed ≥ 0.44, and no feed was `hungry` 1 h later. Only the ratios matter to the sim. A 5/25/25 feed and a 40/200/200 feed give identical states (V23), so a hand feed of any size inside the bounds behaves like its ratio in §15. The 6A tiles (D-090) all sit inside the hard bounds.
+What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws gave no NaN and nothing out of range. Culture hydration stayed 50 to 150%, food right after the feed ≥ 0.44, and no feed was `hungry` 1 h later. Only the ratios matter to the sim. A 5/25/25 feed and a 40/200/200 feed give identical states (V23), so a hand feed of any size inside the bounds behaves like its ratio in §15. The 6A tiles (D-090) all sit inside the hard bounds. V26 pins exact outcomes at the 50 g and 200 g totals, so a port is tested away from 150 g.
 
 ### 21.5 The screw lid and the open jar (6B)
 - A screw lid closed short of snug is `loose_lid` (cover_dry 0.35). Bakers close a screw-top jar loosely so gas can escape, and a tight lid can pop off (SCI §12.2). The game has no "tighten" step, and the jar never shows a domed or bulging lid.
