@@ -4,13 +4,12 @@ Run from the repo root:
     python3 -I art/textures/make_starter_masks.py
 
 Writes 8-bit PNGs (gray + alpha, linear data, never color-managed):
-    assets/textures/starter_side_bubbles.png   512 x 512, tiles in u and v
     assets/textures/starter_top_pits.png       512 x 512, tiles in u and v
     assets/textures/starter_liner_streaks.png  512 x 256, tiles in u; v is clamped
     assets/textures/starter_side_bubbles_wrap.png  2048 x 512, once around the jar, tiles in
-                    u and v. The 6B replacement for starter_side_bubbles.png (art-direction
-                    §24.2). Drawn last from the same generator, so the three files above
-                    stay byte-identical.
+                    u and v (6B, art-direction §24.2). Drawn last from the same generator.
+The old 512 x 512 starter_side_bubbles.png is retired in 6B. Its features are still drawn
+first, without writing the file, so the masks above stay byte-identical.
 
 Channel meaning (docs/art-direction.md §16.3 and §16.4 have the UV mapping and shader math):
     side, top   L = feature field F: 1 - rho inside a bubble or pit (rho = 0 at its
@@ -454,13 +453,13 @@ def main():
     rng = np.random.default_rng(SEED)
     os.makedirs(OUT_DIR, exist_ok=True)
 
+    # The old 512 tile is still drawn, so the generator reaches the top and liner masks in the same
+    # state and they stay byte-identical. It is no longer written: the game and the Blender reference
+    # renders use the wrap tile below (6B, art-direction §24.2).
     F, P, feats, mmpp = feature_mask(rng, SIDE_PX, SIDE_TILE_M, SIDE_CLASSES,
                                      n_clusters=12, cluster_sd_mm=(3.0, 8.0))
-    path = os.path.join(OUT_DIR, "starter_side_bubbles.png")
-    write_png_la(path, F, P)
-    print("WROTE %s  %dx%d  %d features  %.4f mm/px  tile %.2f mm  coverage %.1f%%"
-          % (path, SIDE_PX, SIDE_PX, len(feats), mmpp, SIDE_TILE_M * 1000,
-             100.0 * np.mean(F > 0)))
+    print("SKIPPED starter_side_bubbles.png (retired in 6B), %d features drawn to keep the sequence"
+          % len(feats))
 
     F, P, feats, mmpp = feature_mask(rng, TOP_PX, TOP_TILE_M, TOP_CLASSES,
                                      n_clusters=9, cluster_sd_mm=(2.5, 6.0))

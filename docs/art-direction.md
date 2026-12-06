@@ -436,7 +436,7 @@ Generator: `python3 -I art/textures/make_starter_masks.py` (numpy only, about 1.
 
 | File | Size | Channels | Tiles | Texel | Covers |
 |---|---|---|---|---|---|
-| `assets/textures/starter_side_bubbles.png` | 512 x 512 | L = F, A = P | u and v | 0.117 mm | 59.7 mm square, 4 tiles around the starter |
+| `assets/textures/starter_side_bubbles_wrap.png` (6B, §24.2) | 2048 x 512 | L = F, A = P | u and v | 0.117 mm | 238.8 x 59.7 mm, once around the starter. It replaces the 512 x 512 `starter_side_bubbles.png` (4 tiles around), retired in 6B. The generator still draws the old tile, without writing it, so the other two masks stay byte-identical |
 | `assets/textures/starter_top_pits.png` | 512 x 512 | L = F, A = P | u and v | 0.094 mm | 48 mm square, planar on the cap |
 | `assets/textures/starter_liner_streaks.png` | 512 x 256 | L = E, A = D | u only | 0.235 mm | 120.5 x 60.2 mm, 2 tiles around the liner |
 
@@ -446,14 +446,14 @@ Generator: `python3 -I art/textures/make_starter_masks.py` (numpy only, about 1.
 - **D, drying breakup:** dried residue is removed where D < 0.55 x age. Fine cells (about 2 x 3 mm) crack at their edges first, so old film breaks into flecks, never strips.
 - **Why two channels:** `bubble_density` and `bubble_size` are separate VisualParams. One channel can't give both "few and big" and "many and small".
 
-**Import:** these are data, not color. Sampler uniforms without `source_color`, with `filter_linear_mipmap, repeat_enable` (the liner too: its first and last rows are zero, and v is clamped in code). **Use VRAM Uncompressed** (`compress/mode=3`). T2 measured that VRAM Compressed stores gray + alpha as DXT5, which puts F in 5:6:5 color endpoints: max error 0.20, and feathery pocket edges. P in alpha stayed exact. Uncompressed is 0.7 MB per 512 x 512 mask with mips, 1.75 MB for all three, inside the 8 MB scene budget. A gray + alpha PNG should sample as (L, L, L, A): read `.r` and `.a`, and confirm it on first import (§15). The settled `.import` files (mode 3, mipmaps on) come from T2's Godot import. Art runs no Godot.
+**Import:** these are data, not color. Sampler uniforms without `source_color`, with `filter_linear_mipmap, repeat_enable` (the liner too: its first and last rows are zero, and v is clamped in code). **Use VRAM Uncompressed** (`compress/mode=3`). T2 measured that VRAM Compressed stores gray + alpha as DXT5, which puts F in 5:6:5 color endpoints: max error 0.20, and feathery pocket edges. P in alpha stayed exact. Uncompressed is 0.7 MB per 512 x 512 mask with mips. Since 6B the side mask is the 2048 x 512 wrap (2.67 MiB with mips), so the three masks come to about 3.75 MB, inside the 8 MB scene budget (§24.2). A gray + alpha PNG should sample as (L, L, L, A): read `.r` and `.a`, and confirm it on first import (§15). The settled `.import` files (mode 3, mipmaps on) come from T2's Godot import. Art runs no Godot.
 
 **Mapping.** `v_pos` is the object-space `VERTEX` after displacement. Both meshes have their origin on the inner floor, so `v_pos.y` is the height above the floor. Side and liner use UV0.x, the lathe angle, which has no derivative seam. Godot v grows down the image, so the minus signs keep image-up = world-up, as in the reference renders.
 
 ```glsl
 // Mirror art/textures/make_starter_masks.py.
-const float SIDE_REPEATS  = 4.0;
-const float SIDE_TILE_M   = 0.059690;   // 2 pi 0.038 / 4, square texels
+const float SIDE_REPEATS  = 1.0;        // 4.0 before 6B, with the 512 tile
+const float SIDE_TILE_M   = 0.059690;   // the tile's height in v: 2 pi 0.038 / 4, square texels
 const float TOP_TILE_M    = 0.048;
 const float TOP_ROT       = 0.6;        // radians, hides the axis-aligned repeat on the cap
 const float LINER_REPEATS = 2.0;
