@@ -233,7 +233,7 @@ On the Pro Max, the far-left bar slot (Feed) falls in S for a right thumb. That'
 | Double-tap window | 300 ms between taps, at most 24 pt apart |
 | Long-press | 500 ms, within the 10 pt slop |
 | Orbit yaw | ±70° from the front, with an 8° rubber band. Revisited when the set works all the way round (D-023, D-036). The spike benchmark orbits 360°, so the frame budget already covers unlimited yaw |
-| Orbit pitch (free orbit) | −5° to +35°, with a 5° rubber band. At −10° the zoomed-out camera sat at counter height (spike). Inspection presets may go past this: `surface` uses 76° |
+| Orbit pitch (free orbit) | −5° to +35°, with a 5° rubber band. At −10° the zoomed-out camera sat at counter height (spike). Inspection presets may go past this: `surface` uses 76°, and 78° from Phase 6C (§10) |
 | Zoom | 1.0× (home distance) to 2.2× (home distance ÷ 2.2), with an 8% rubber band |
 | Orbit inertia | exponential decay, τ = 250 ms. Off with reduce motion |
 | Idle return | after 20 s with no touch, the camera eases home over 1,500 ms. Off with reduce motion |
@@ -525,7 +525,7 @@ Tapping a chip moves the camera (500 ms, ease-in-out cubic). The camera then hol
 | `bubbles` | Glass wall, the side facing the light. Fixed distance 0.36 m and a fixed direction (yaw −28°, pitch 4.4°), so bubbles appear at the same scale in every state, because bubble size is one of the cues the player reads. Target y = max(floor + 0.55 × level × rise, starter_top_y − 0.028). It stays at mid-paste until the paste gets tall, then rises so the cap stays in view (art-direction §18.7) | Close-up, glass about 70% of the width, fitted to the visible band between the HUD plate and the inspect sheet (195 to 340 pt tall, 31 to 36% of the screen). The frustum shift centers the target in the band. art-director checked it with a masked SE render at `freshly_fed`, `at_peak` and maximum rise: the whole cap stays inside the band | Glass focus pull, bubbles in sharp focus |
 | `consistency` | Jar mouth, from 50° above (the `top` preset) | Medium | The spoon lifts the lid aside, then lifts a strand and lets it fall. On a full jar the lid goes aside before the camera moves (D-079, above). No spoon at mold |
 | `height` | Side view at the band | Medium, band and top both in frame | Band glints, a faint guide line rises from band to top |
-| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87 | Close-up | The lid lifts and slides aside before the camera rises, and goes back on when the inspection closes (D-079, above). At mold the jar stays closed and the camera takes the mold close-up through the glass |
+| `surface` | Into the mouth from **76°** pitch, a preset beyond the free-orbit cap (art-director's proposal, art-direction §15). The sight line clears the lip when tan θ ≥ (170 − h) / 34 mm, where h is the cap height. At 60° that needs h ≥ 111 mm, which no state reaches, so the view went through two layers of glass. At 76° it needs h ≥ 33.6 mm, so the top is visible at every level above that. art-director confirmed the lowest cap is about 36 mm (`unhealthy` and `moldy`, rise 0.95), with freshly_fed at 39 mm, so 76° holds at every level. Fall back to 78° (h ≥ 10 mm) only if the sim ever drops rise below about 0.87. **Phase 6C: 78°.** Hand feeds can total as little as 50 g, and art-director measured that 76° passes through the shoulder glass below about 128 g just fed, while 78° clears down to 50 g (art-direction §24) | Close-up | The lid lifts and slides aside before the camera rises, and goes back on when the inspection closes (D-079, above). At mold the jar stays closed and the camera takes the mold close-up through the glass |
 | `development` | Slow orbit, 40° over 3 s, at home distance × 1.2 | Wide | None. Reduce motion: a static wide 3/4 view |
 
 - Results come from the sim state only (CLAUDE.md hard rule 2). The observation describes what the jar shows. The meaning connects it to the state, in plain words.
@@ -1568,7 +1568,7 @@ Added 2026-12-06. The user asked to always see the temperature and the starter's
 |---|---|---|---|
 | Place | `location` | The place's name | `LOC_*` (14) |
 | Temperature | `temperature_c`, the place's **set** temperature (the proofing box's dial value), `roundi` | "22 °C" | `PLACE_TEMP_C` "{temp} °C" (12) |
-| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `info_warming` and `info_cooling` (art): a thermometer with an up or down arrow, so the shape carries it. The icon box is the text size (16 / 20 / 24) plus a 4 pt gap. Word only until the icons land | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
+| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `assets/icons/info_warming.svg` and `info_cooling.svg` (art, done): a thermometer with a solid bulb and an up or down arrow beside it, so the shape carries it, checked at 16, 20 and 24 pt in ink_muted on the plate. The icon box is the text size plus a 4 pt gap | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
 | Age | `day_number`: game-designer's "Day N", local calendar days in the player's care, Day 1 on the adoption day, computed in core (D-090) | "Day 12" | `INFO_AGE` (12) |
 | Weight | `mass_g`, the starter alone without the jar, `roundi`. It changes only at feeds (D-091). Hooch counts, because it's in the jar | "148 g" | `INFO_WEIGHT` (12) |
 | The line | Parts joined in this order: place and temperature (with any trend), age, weight. Narrative's templates take `{temp_text}`, which is `PLACE_TEMP_C` or, while trending, `INFO_TEMP_TREND` | "Counter 22 °C · Day 12 · 148 g" | `INFO_LINE` "{place} {temp_text} · Day {day} · {grams} g" |
@@ -1807,6 +1807,7 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 |---|---|
 | Lift | 500 ms, `CUBIC` `EASE_OUT`. In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
 | Plate and bar | The top plate tucks (§3's tuck, 280 ms). The action bar crossfades to the hold bar on the same 72 pt plate (200 ms) |
+| Contact ring and shadow | Fade out over the lift and back in over the put back. At +60° pitch the ring would sit right behind the held jar (art-director) |
 | Put back | 450 ms, `CUBIC` `EASE_IN_OUT`. The jar returns to its spot with its original rotation, the camera resumes from home, the hold bar crossfades back, the plate untucks |
 | Haptics | Lift: medium. Put back: light. Each can be turned off with Haptics (§14.3) |
 | Sound | Lift: glass leaving wood. Put back: a soft set-down (sound-designer) |
@@ -1823,7 +1824,7 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 | Single tap | Pokes or tinks, as today, and sets the **look point**. When zoomed past 1×, the view recenters on it over 300 ms | light |
 | Double tap | Put back (§23.2) | light |
 
-Both parts of a one-finger drag apply at once, like today's orbit. Holding never makes a reading, card, journal line or sim change (mechanics §13). The jar draws only `VisualMapper` output, so zoom shows the same signs bigger, never extra ones (rule 2).
+Both parts of a one-finger drag apply at once, like today's orbit. Art measured the held sweep (pitch −10° to +65°, 0.15 to 0.70 m): 0 wall misses, and 3× zoom stays outside art's 0.12 m limit from the glass. Art found the side bubble mask repeats every 90° of turn and is proposing a fix to tech-architect, needed before 6B ships. Holding never makes a reading, card, journal line or sim change (mechanics §13). The jar draws only `VisualMapper` output, so zoom shows the same signs bigger, never extra ones (rule 2).
 
 ### 23.4 The hold bar
 
@@ -1861,12 +1862,12 @@ Every hold gesture has a button here (mechanics §13). Long-press shows the larg
 
 | Interaction | Spec |
 |---|---|
-| Twist off | A one-finger drag that **starts on the lid** twists it and never orbits. The horizontal part turns it, 1.5° per pt. Rightward unscrews, which matches the real direction when the finger is on the front of the lid. One full turn (art sets the thread) is about 240 pt of drag. A light tick and a thread click every 45°. At one turn it comes free (medium haptic, a soft pop). On release it arcs to its resting spot beside the jar, 0.6 s. Released before a full turn, it stays at that angle |
+| Twist off | A one-finger drag that **starts on the lid** twists it and never orbits. The horizontal part turns it, 1.5° per pt. Rightward unscrews, which matches the real direction when the finger is on the front of the lid. One full turn (art: the neck has 1.25 turns, and the closed lid stops a quarter turn short of snug, so it never seals) is about 240 pt of drag. A light tick and a thread click every 45°. At one turn it comes free (medium haptic, a soft pop). On release it arcs to its resting spot beside the jar, 0.6 s. Released before a full turn, it stays at that angle |
 | Carry and seat | A drag that starts on the resting lid carries it over the counter. Dropped within 30 pt of the rim, it seats on the mouth. Dropped anywhere else, it returns to its spot (300 ms) |
 | Twist on | On a seated lid, a leftward twist screws it on, with ticks, ending in a firm snug (medium haptic) at one turn. "Closed" is always loose enough for gas to escape. There's no tightening and no airtight state (mechanics §14). If no twist comes within 1.0 s of seating, it screws itself on (0.5 s) |
 | One-tap assist | A single tap on the lid opens it (unscrews and sets it aside, 0.8 s) or closes it (lifts, seats and screws, 0.8 s). It waits 300 ms for a possible double tap (§23.2) |
 | "Put lid on" pill | While the lid is off on the counter: a pill button (`LID_BTN_CLOSE`, "Put lid on", 44 tall; narrative avoided "Close" so nothing reads as sealing) at the bottom right of the jar region, 12 pt above the bar, near the resting lid. One tap closes. It hides while a card shows or the jar is held, and comes back after |
-| Size | The resting lid, and the lid on the jar, need at least 60 × 60 pt on screen at the SE home frame (asked of art) |
+| Size | Hit rects are the lid's projected rect padded by 8 pt, as for the jar, and clear 60 × 60 pt (art-director, measured). Seated on the SE home frame the lid is 146 × 62 pt, or 146 × 57 with the 6A info line. Resting, it sits behind and right of the jar, 61 pt clear of the glass on the SE (58 with the info line), fully on screen. On the 13 Pro its right edge trims 18 pt |
 | Smell, views into the jar | Lid on: they open and close it themselves with a quick unscrew, still 1 tap (D-079). Lid off: they use the open jar and leave it off |
 | Place | Screws the lid on before the jar moves |
 | Not saved | On at every launch and every return from the background. Exception: a hand feed resumed within 10 minutes keeps it off (§24.6) |
@@ -1920,7 +1921,7 @@ The jar sits on the kitchen scale for the whole feed (mechanics §15.2). Steps t
 | # | Step | Camera (T2 and art tune) | On the jar | Action button | "Do it for me" | Next |
 |---|---|---|---|---|---|---|
 | 1 | Open | Home, lid in view | Twist the lid off, or tap it (§23.6) | none | Unscrews it, 0.8 s | none: goes on when the lid is off |
-| 2 | Hooch | A little higher, on the liquid layer | Press and hold | "Pour it off" (hold): the jar tips over the bowl while held, about 1.5 s of holding for all of it. The scale drops by about 0.3 × `hooch` × `mass_g` in total (scientist). Let go and the jar tips back | The plan's choice | Before any pouring: stir it in, and the prompt says so. Once any hooch has poured: Next finishes the pour-off, and the rest pours on its own (0.6 s, a cut with reduce motion), because the sim's choice is all or nothing (mechanics §15.2, 3508b20). The prompt switches to `HAND_STEP_HOOCH_POURING_PROMPT` |
+| 2 | Hooch | A little higher, on the liquid layer | Press and hold | "Pour it off" (hold): the jar tips over the bowl while held, at most 35° (the starter is drawn level in jar space, so a deeper tip would tilt its line), and the hooch band thins as it pours, about 1.5 s of holding for all of it. The scale drops by about 0.3 × `hooch` × `mass_g` in total (scientist). Let go and the jar tips back | The plan's choice | Before any pouring: stir it in, and the prompt says so. Once any hooch has poured: Next finishes the pour-off, and the rest pours on its own (0.6 s, a cut with reduce motion), because the sim's choice is all or nothing (mechanics §15.2, 3508b20). The prompt switches to `HAND_STEP_HOOCH_POURING_PROMPT` |
 | 3 | Discard | The mouth, the bowl and the scale's display | Press and hold | "Spoon out" (hold) | Leaves exactly the target | Keeps what's there |
 | 4 | Flour | Above the mouth, pitch about 25° | Press and hold | "Add flour" (hold) | Adds exactly the target | Accepts at or above the minimum |
 | 5 | Water | The same | Press and hold | "Pour water" (hold) | Adds exactly the target | Accepts at or above the minimum and a 50 g total |
@@ -1930,6 +1931,7 @@ The jar sits on the kitchen scale for the whole feed (mechanics §15.2). Steps t
 
 - "Do it for me" lands exactly on the target, holds the result for 500 ms (300 with reduce motion), then goes to the next step.
 - Past the target, "Do it for me" dims for that step, because nothing can be taken back out (mechanics §15.3). Next still accepts.
+- The jar sits 20 mm higher on the scale (art's round scale, 150 mm across, its display on the front of the top face), so every step framing's target moves up 20 mm.
 - Camera moves between steps take 400 ms, `CUBIC` `EASE_IN_OUT`. Orbit, pinch and the double tap are off during the hand feed: a touch on the jar is the step's action.
 - Wherever the band is released, it eases to the true surface level, because it must mark where this feed started (mechanics §15.3, rule 2).
 
@@ -2117,7 +2119,7 @@ Every haptic follows the Haptics setting. Sounds are sound-designer's: the spoon
 
 | Item | Proposal |
 |---|---|
-| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11). Waiting on the director's confirmation and art's staging |
+| Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11) and so does art-director: the jar never moves between places (art §19.1), so the one lid spot and the counter scale work for all of them. Waiting on the director's confirmation |
 | "Do the rest" | Not specced. Today, finishing quickly means "Do it for me" once per step (up to 7 taps), or ✕ then Feed → Do it for me (3 taps, losing the hand-measured grams). Add it only if playtests ask |
 | Hold rates | The §24.2 rates are starting values. T2 tunes them on the iPhone 13 Pro (device) |
 
