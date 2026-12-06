@@ -484,23 +484,24 @@ Same tracks as Phase 5: `t1-core` (T1), `t2-view` (T2), `t3-ui` (T3). T4 isn't r
 | `src/core/bus.gd` | T1 | the 6 signals in §15.8 | the 3 signals in §16.6 |
 | `src/core/game_session.gd` | T1 | nothing (6B has no game state) | `begin_hand_feed()`, `feed_draft_visuals()` (§16.6) |
 | `src/sim/feed_draft.gd`, `src/sim/feed_bounds.gd` (new) | T1 | | §16.2 |
-| `src/sim/feed_action.gd` (`validate()` through `FeedBounds`), `src/sim/sim_constants.gd` (the spec's `HAND` knobs, `HOOCH_MASS_FRAC`), `src/sim/feed_amounts.gd` (`matches_any()`) | T1 | | §16.2, §16.6 |
+| `src/sim/feed_action.gd` (`validate()` through `FeedBounds`), `src/sim/sim_constants.gd` (the spec's `HAND` knobs, `HOOCH_MASS_FRAC`), `src/sim/feed_amounts.gd` (`matches_any()`) | T1 | `sim_constants.gd`: the 2 °C trend threshold, moved from `StarterSnapshot` (D-096) | §16.2, §16.6 |
 | `src/sim/visual_params.gd`, `src/sim/visual_mapper.gd` (`during_feed()`) | T1 | | §16.3 |
-| `src/core/settings_store.gd` | T1 | only if ux's coach mark needs a "seen" flag (open) | |
+| `src/core/settings_store.gd` | T1 | the hold coach mark's "seen" flag, optional on load, no save version bump (D-096) | |
+| `src/core/dev/dev_flags.gd`, the save folder pick in `Session.start()` | T1 | | `--qa-hand-feed=<step>`: debug only, saves to its own folder like `--qa-save-loop` (HF-07b) |
 | `src/view/jar_hold.gd`, `src/view/jar_lid.gd` (new; `lid_opener.gd` is deleted) | T2 | §15.3, §15.7 | |
 | `src/view/world.gd`, `world.tscn` (the `Set` node, the props) | T2 | §15.4 to §15.7 | the props, the step gestures |
 | `src/view/orbit_camera.gd`, `src/view/touch_gestures.gd` | T2 | the held mode, the press router, the tap rules (§15.2, §15.5) | |
 | `src/view/jar_view.gd`, `inspect_spoon.gd`, `feed_moment.gd`, `smell_wisps.gd`, `jar_audio.gd` | T2 | the lid with one owner; holders wait for `off` | the mid-feed look |
-| `src/view/shaders/counter.gdshader`, `starter.gdshader` | T2 | `jar_xz`, `jar_lift_m`, the resting lid's blob | the feed layers (`feed_*` fields) |
+| `src/view/shaders/counter.gdshader`, `starter.gdshader`, `starter_common.gdshaderinc` | T2 | `jar_xz`, `jar_lift_m`, the resting lid's blob; `SIDE_REPEATS` 1 and `SIDE_TILE_M` for the wrap-around side mask (§15.4) | the feed layers (`feed_*` fields); the hooch band by fill (`data-models.md` §7) |
 | `src/view/hand_feed_view.gd` (new) | T2 | | the 3D side of each step (§16.1) |
 | `src/ui/hud/hold_bar.gd` (new), the Inspect sheet's "Pick it up" chip, the coach mark, the event display rule for a held jar | T3 | §15.6 | |
-| `src/ui/feed/hand_feed_flow.gd` (new), the step panel, the compact sheet's "Do it for me", "By hand" and "Last time" | T3 | | §16.1, §16.5 |
+| `src/ui/feed/hand_feed_flow.gd` (new), the step panel, the compact sheet's "Do it for me", "By hand" and "Last time" | T3 | | §16.1, §16.5; the debug driver behind `--qa-hand-feed` |
 | `src/i18n/pending_{core,view,ui}.csv` | each track its own | | |
 | `tests/unit/{sim,core,view,ui}/**` | each track its own | | |
 | `tests/integration/**`, `tests/perf/**`, `tests/lint/**` | QA | §15.10 | §16.7 |
-| `assets/3d/**`, `art/**` (`kitchen_props.glb`, the `Spot_*` Empties, `jar_v0.glb.import` with `generate_lods=false`, the held targets in the wall ray sweep) | art | §15.4, §15.5 | art §24 |
+| `assets/3d/**`, `art/**` (`kitchen_props.glb`, the `Spot_*` Empties, `jar_v0.glb.import` with `generate_lods=false`, the held targets in the wall ray sweep, the wrap-around side mask from `make_starter_masks.py`) | art | §15.4, §15.5 | art §24 |
 | `assets/audio/**` and the sound scripts | sound | the lid's unscrew, screw and set sounds | scale, pour, scoop, stir |
-| `tools/sim-reference/sim.py`, `docs/starter-simulation-spec.md` | scientist | | `cap_hand_feed()`, `hooch_g()`, V22 to V25 |
+| `tools/sim-reference/sim.py`, `docs/starter-simulation-spec.md` | scientist | | `cap_hand_feed()`, `hooch_g()`, V22 to V26, `sim.py caps` (085c321), golden traces T25 and T26 |
 
 ## 15. 6B: Hold the jar (D-088, D-089)
 
@@ -531,7 +532,7 @@ Three modes, one at a time: **counter** (today), **held**, and **hand feed** (6C
 | Pokes and tinks | Fire on the first tap with no delay, as today (`starter_tapped`) |
 | A single tap on the lid | Its assist (§15.7). It waits out the 300 ms window, because a double tap there lifts the jar instead. `World` holds the pending assist, and a `double_tapped` cancels it |
 
-What a double tap does is decided by `World` when the second tap is released. "On the jar" means **both** presses land inside the jar's projected screen rect plus 8 pt (ux §23): `World` projects the jar's box (glass, lid on, at its current lift and turn) with `Camera3D.unproject_position()` and takes the bounding rect. That's more forgiving than a ray hit on a thin glass edge. `OrbitCamera` no longer goes home by itself: it forwards `double_tapped(first_pt, second_pt)` to `World`.
+What a double tap does is decided by `World` when the second tap is released. "On the jar" means **both** presses land inside the jar's projected screen rect plus 8 pt (ux §23): `World` projects the jar's box (glass, lid on, at its current lift and turn) with `Camera3D.unproject_position()` and takes the bounding rect. That's more forgiving than a ray hit on a thin glass edge. Each press is judged once, at its own press, against that frame's rect: `press_router` already runs on every press, so `World` records the answer there and reads both answers at the second release, never a rect recomputed later. The first press also stops the orbit's inertia and the idle return at once (`OrbitCamera._on_began()`, as today), so the jar can't drift between the two presses, and a double tap on a jar that was still turning lifts it. `OrbitCamera` no longer goes home by itself: it forwards `double_tapped(first_pt, second_pt)` to `World`.
 
 | Mode | The second tap hits | Result |
 |---|---|---|
@@ -576,27 +577,27 @@ The jar moves at most 35 mm up and 80 mm forward, and turns about its own axis.
 |---|---|---|
 | `Jar` transform | The place move writes `jar.position.y` | `World._apply_jar_transform()` is the only writer: `Transform3D(hold.basis(), Vector3(0, place_y, 0) + hold.offset())`, on each frame where the hold or a move is active, otherwise never |
 | `Counter` mesh | Inside `jar_v0.glb` under the jar, so it would move with it | T2 reparents it at bind to a fixed `Set` node, keeping its global transform. No GLB change (art agreed) |
-| Starter and liner shaders | Object space, lit through `MODEL_NORMAL_MATRIX` | No change: correct for any transform. `LIGHT_UV` is a tangent-space cavity cue applied the same all around the jar, so a turn changes nothing |
+| Starter and liner shaders | Object space, lit through `MODEL_NORMAL_MATRIX` | Shading: no change, correct for any transform. `LIGHT_UV` is a tangent-space cavity cue applied the same all around the jar. **The side mask** repeats 4 times around (`SIDE_REPEATS` 4), so a turn shows the same bubbles every 90° (art's lifted captures). Art makes one wrap-around mask, art's option (a): 2048 × 512 LA8 at the same 0.117 mm texels, `SIDE_REPEATS` 1, `SIDE_TILE_M` 0.23876. It costs about 2.0 MB more VRAM (2.7 MB with mips, up from 0.67), so the scene goes from about 4 to about 6 MB of art's 8 MB budget. 2048 px is OpenGL ES 3.0's minimum for the largest texture size, so the Compatibility tier can load it **[from the spec, not run]**. Art's free option (b), a shifted sample, slants the bubbles 14° |
 | Glass, Tier A and B | World normals, the static 64 px cubemap | No change to the shading. Tier B's `jar_axis` (world xz), today set once at bind, is set again whenever the jar's xz changes |
-| Reflection cubemap | Static, centered on the counter jar | No change. An 80 mm offset shouldn't show in a 64 px reflection **[unverified; art checks it in the 6B review]** |
-| Counter shadow and contact ring | Analytic at the world origin | New uniforms `jar_xz` and `jar_lift_m`, with art's formulas: contact ring × (1 − smoothstep(0, 0.006, lift)); the drop cylinders follow `jar_xz` and rise by the lift; penumbra + 0.5 × lift; strength × (1 − 0.5 × smoothstep(0, 0.08, lift)); ambient blob radius 0.042 + 0.8 × lift and strength 0.30 × (1 − smoothstep(0, 0.12, lift)). The resting lid gets its own small blob (`lid_rest_xz`, `lid_rest_k`, art's numbers) |
+| Reflection cubemap | Static, centered on the counter jar | No change. Art's lifted captures, 112 mm off center (50 mm up, 100 mm forward), still read right (art §24) |
+| Counter shadow and contact ring | Analytic at the world origin | New uniforms `jar_xz` and `jar_lift_m`, with art's formulas (art §24): the contact ring × (1 − smoothstep(0, 0.004, lift)); the drop shadow follows `jar_xz`, its softness × (1 + lift ÷ 0.05) and its strength × 1 ÷ (1 + lift ÷ 0.03)², gone by 0.15 m. The resting lid gets its own small blob: `lid_rest_xz` (0.095, -0.085), a foot ring of radius 0.0425 m at strength 0.45, and `lid_rest_k` easing 0 to 1 over the last 4 mm of the set-down |
 | Lights | Directional key and rim | No change |
 | `hit_test()` | Analytic cylinders around the world origin | The ray moves into jar space first (`jar.global_transform.affine_inverse()`), so the same cylinders work at any lift and turn. New results `lid` (the lid on the jar, including the unscrew rise) and `lid_rest` (the lid at its spot, in world space). A new `hit_point()` returns the world point for the zoom focus. `starter_tapped` still sends only `starter` and `glass` |
 | Inspect spoon | A child of the jar | No change: inspect puts the jar back first, and the turn is 0 on the counter |
 | Smell wisps, flour dust | World space under `Vfx` | No change: they only play on the counter |
-| LODs | `generate_lods=true` in `jar_v0.glb.import` | Art sets it false. 9,856 triangles need no LODs, and a LOD switch would pop during the lift and the zoom |
+| LODs | `generate_lods=true` in `jar_v0.glb.import` | False on art's branch. 9,856 triangles need no LODs, and a LOD switch would pop during the lift and the zoom |
 | Near plane | `NEAR` 0.01 m | No change: the closest approach is 0.12 m (§15.5) |
 
 ### 15.5 The camera while held (`OrbitCamera`)
 
-- **Into the hold.** Over the lift, the camera eases to the held framing: yaw at the home yaw (-12°), pitch to the home pitch (15°), the target on the held jar's center (`JAR_CENTER + hold.offset()`), and the distance that fits the whole jar in the hold region. T3 sends that region with `jar_region_changed` when the hold bar replaces the action bar: from safe top + 8 down to the hold bar's top. ux's message said the yaw "stays 0". I read that as "doesn't change" and keep -12°, the yaw the wall coverage was composed at. ux to confirm.
+- **Into the hold.** Over the lift, the camera eases to the held framing: yaw at the home yaw (-12°), pitch to the home pitch (15°), the target on the held jar's center (`JAR_CENTER + hold.offset()`), and the distance that fits the whole jar in the hold region. T3 sends that region with `jar_region_changed` when the hold bar replaces the action bar: from safe top + 8 down to the hold bar's top. The yaw stays -12°, the yaw the wall coverage was composed at (ux §23.2 confirmed).
 - **While held.** The yaw doesn't change. One finger's vertical movement pitches the camera around the held jar at today's 0.20° per pt, within -5 to +35°, or up to +60° while the lid is off so the player can look into the mouth (ux §23). The 5° band applies at both tops. The orbit's inertia, the 20 s idle return and the nudge are off.
-- **Zoom range.** 1× (the held framing) to 3× (ux), and never closer than `CLOSE_M` = **0.12 m** from the camera to the focus point (art's working limit; the audit may change it). With `FIT_DIST_MIN` 0.35 m, 3× would reach 0.117 m, so on a small region the 0.12 m floor is what stops the pinch.
+- **Zoom range.** 1× (the held framing) to 3× (ux), and the camera never closer than `CLOSE_M` = **0.12 m** to the jar's outside: the glass cylinder with the lid on, tested analytically, so at least 0.162 m from the axis at the side. The limit is to the jar, not to the focus point, because a pinch that misses the jar zooms toward the target on the axis. ux's 3× at the 0.56 m held fit is 0.187 m, so the limit only stops a pinch on a small region (`FIT_DIST_MIN` 0.35 m, where 3× would be 0.117 m) or one toward a point on the near glass.
 - **Zoom to a point.** P is `hit_point()` under the pinch midpoint, or the current target when the midpoint misses the jar. For a pinch step from distance d to d′ (clamped as above), the target moves to T′ = P + (T − P) × d′/d. The camera then moves along the line through P with its orientation fixed, so P stays under the fingers. **[ran]**: in a scratch project, at 1.3×, 1.7×, 2.2× and 3× with a perspective camera and with an off-axis frustum like ours, P's screen position moved at most 0.00017 px (verification log).
 - **The one-handed zoom (ux).** A single tap on the jar sets the focus F at its hit point, and still pokes or tinks. When zoomed past 1.05×, the view eases to center F over 300 ms at the same distance. The hold bar's zoom buttons step ×1.5 toward F with the same formula, eased over 200 ms.
 - **Pan.** The two-finger midpoint moves the target in the camera's plane, at d × 2 tan(FOV/2) ÷ (region height in pt) meters per pt, times `frame_scale`. The target is clamped to the held jar's box (glass radius and height, lid included), so the jar can't be panned off the screen.
-- **Wall coverage.** The wall was ray-checked over the counter orbit around the counter target (D-078). Art adds the held targets (lifted 35 mm, 80 mm forward), pitch -5 to +60°, and distances from `CLOSE_M` to the held fit to `bake_kitchen_wall.py`'s sweep. Gate: 0 misses, before T2 builds the held camera. **Pending art.**
-- **Close-up texture limits.** At 0.12 m the screen shows about 72 mm of jar height over about 1,900 rendered px (iPhone 13 Pro at 0.75 3D scale), about 26 px per mm. The starter's 512 px side tiles give a few px per mm, so they're magnified several times at the closest zoom. Art's audit decides whether 0.12 m holds or the textures change. In code it's one constant.
+- **Wall coverage: passed (art's run, art §24 on art's branch).** `bake_kitchen_wall.py` now runs `held_coverage_check` by default: the jar lifted 35, 50 and 80 mm and moved 0 to 100 mm forward, yaw -12° and 0°, pitch -10 to +65°, camera distance 0.15 to 0.70 m, the target panned over the jar, three aspects, a 5% frame shift, and rays down to the hold bar. Result: 112,814,208 rays from 361,584 poses, **0 misses** within the limits, the highest wall point seen 0.791 m against the 0.807 m top. A zoom moves the camera toward a point on screen with its orientation fixed, so the new view lies inside the old one, and a pose closer than 0.15 m is covered by the pose it came from. The gate before T2 builds the held camera is met once art's branch merges.
+- **Close-up texture limits: 0.12 m holds (art's audit, `art/godot/closeup_audit.gd`).** Captured at 1170 × 2532 with the 0.75 3D scale and MSAA: at 0.12 m from the glass the side bubbles, liner streaks, band, lid oak and neck thread all hold, at about 26 px per mm, 3 rendered px per mask texel. At 0.08 m the bubble cavities show bilinear creases. In code it's one constant.
 - **Putting back.** The zoom eases to 1× during the set-down. On the counter the camera is at the home pose and the orbit resumes from there; the old orbit pose isn't restored (ux).
 
 ### 15.6 How a held jar meets everything else
@@ -618,7 +619,7 @@ The jar moves at most 35 mm up and 80 mm forward, and turns about its own axis.
 
 | Item | Rule |
 |---|---|
-| The trip, t from 0 to 2 | 0: on and screwed. 0 to 1: unscrewing, one turn counterclockwise seen from above, rising one thread pitch (4.2 mm). 1 to 2: lifted and carried to the place's `Spot_Lid` (kitchen (0.105, 0.0105, -0.090), from art's Empties, art §24), set down upright |
+| The trip, t from 0 to 2 | 0: on and screwed. 0 to 1: unscrewing, one turn counterclockwise seen from above, rising one thread pitch (4.2 mm). 1 to 2: lifted `lift_clear_m` (8.75 mm) more so the skirt clears the neck, carried to the counter's `Spot_Lid` (xz (0.095, -0.085), art's Empty), and set down upright. The lid comes off on the counter only (D-093, D-096). `JarLid` reads `unscrew_turns` (1.0), `seat_gap_m` and `lift_clear_m` from the lid's GLB extras, the way `JarView` already reads `extras` metadata, so art can retune them with no code change. Today's `LidOpener` lifts 8 mm with no turn, which drags the 10.95 mm skirt through the neck: it needs 13 mm or more until `JarLid` replaces it (art) |
 | States | `on` (t = 0), `opening`, `off` (t = 2), `closing`. `World` emits `Bus.lid_changed(state, cause)` on each change. `cause` is `player` (a twist or a carry), `assist` (a tap or `lid_requested`), `auto` (a holder's trip, the mold close, the place close, a canceled feed) or `snap` (the background, a dropped feed) |
 | Holders | `player` (until the player closes it), `view` (a camera preset that looks in from above, D-079, today's `LidOpener`), `spoon`, `smell`, `feed_moment`. The lid goes off when any holder asks, and comes back on when the last one lets go. A holder's own animation (the spoon's dip, the wisps, the flour dust) waits for `off`. Smell and surface use a lid that's already off and leave it off, because the player still holds it |
 | The player's twist | A horizontal drag on the lid, like a real screw lid: the front edge moving right opens it. It scrubs 0 to 1 and stays where it's let go. At 1 the lid lifts and carries itself to its spot |
@@ -652,12 +653,14 @@ T1 adds these to `bus.gd` in the 6B contracts commit. LINT-13 checks the names a
 | Held, zoomed to 3×, turning | 60 fps: max frame 16.7 ms over 2 s, at most 1 frame over 20 ms, at `scaling_3d_scale` 0.75 | The interacting target (§11) |
 | Held, idle | 30 fps after 3 s, as on the counter | D-084 measured 30.3 to 30.5 fps idle on the counter |
 | Draw calls | No new 3D draw calls in 6B (the same meshes; `Counter` changes parent, not mesh). 30 in total | 8 3D draw calls measured idle |
+| Triangles | Under 16k visible | Art's 6B jar: `Jar_Glass` 4,728 (the thread adds 696), the lid 3,072, `Starter_Liner` cut from 2,304 to 384 (art §24) |
+| Texture memory | Art's 8 MB for the scene | About 6 MB with the wrap-around side mask (§15.4) |
 | CPU | Only while lifting, held or moving: one `JarHold.step`, one `Transform3D`, 2 to 4 uniform sets. Nothing runs when the jar is on the counter and still | |
 | Battery | Held idle counts as idle. Target unchanged: at most 3% in 15 min (OD-52) | |
 
 - **The risk is fill rate when zoomed.** At 3× the glass front, glass back, liner and starter each cover most of the screen, about 4 full-screen layers, and Tier B's front pass is the costliest (4.76 ms p50 at the home framing on the Mac, Mac estimate). If the 13 Pro misses the target, the first fallback is Tier A glass past 2× zoom (T2, art signs off the look), not a lower 3D scale.
 - The lift, set-down, turn and zoom send `interaction_started` and `interaction_ended` like the orbit, so the frame cap rises while they run.
-- Measured on the phone with the dev overlay's frame line at the end of 6B, labeled "iPhone 13 Pro (device)".
+- Measured on the phone with the dev overlay's frame line at the end of 6B, labeled "iPhone 13 Pro (device)". A Mac `--perf-log` capture comes first (PERF-6B-mac), labeled "Mac estimate", so a regression shows before the phone run.
 
 ### 15.10 Tests (6B)
 
@@ -665,15 +668,17 @@ T1 adds these to `bus.gd` in the 6B contracts commit. LINT-13 checks the names a
 |---|---|---|
 | HOLD-01 | `JarHold`: the four states, `k` easing, an unbounded turn, the set-down's short way to 0, `snap_down()`, the reduce motion jumps | T2 unit |
 | HOLD-02 | `hit_test()` in jar space: a ray at the lifted and turned jar hits; the same ray at the old place misses. The `lid` and `lid_rest` results | T2 unit |
-| HOLD-03 | Double tap routing: both presses in the jar's rect + 8 pt lift it, one press outside goes home, held it puts back anywhere, a hand feed ignores it; the first tap pokes once and the second sends no `tapped` | T2 unit |
+| HOLD-03 | Double tap routing: both presses in the jar's rect + 8 pt lift it, one press outside goes home, held it puts back anywhere, a hand feed ignores it; the first tap pokes once and the second sends no `tapped`; a first press on the jar during orbit inertia stops the camera, and a second press on the stopped jar lifts it, each press judged by the rect at its own press | T2 unit |
 | HOLD-04 | A tap then a drag within 300 ms is never a double tap; a press on a `STOP` button never reaches the gestures | QA integration |
-| HOLD-05 | Every trigger in §15.6 while held: put back first, then the request; `attention` waits for `on_counter` and 600 ms | QA integration |
+| HOLD-05 | Every trigger in §15.6 while held: put back first, then the request; `attention` waits for `on_counter` and 600 ms. Also the two-tap path, Inspect then "Pick it up" (ux §23.8): one lift, after `sheet_closed` | QA integration |
 | HOLD-06 | `APPLICATION_PAUSED` snaps the jar back and the lid on; `FOCUS_OUT` changes nothing | T2 unit, QA integration |
-| HOLD-07 | Zoom to a point: P's screen position moves under 0.5 px over a pinch; the camera never gets closer than `CLOSE_M` to P; the target stays in the jar's box | T2 unit |
+| HOLD-07 | Zoom to a point: P's screen position moves under 0.5 px over a pinch; the camera never gets closer than `CLOSE_M` to the jar's outside, also when the pinch misses the jar; the target stays in the jar's box | T2 unit |
+| HOLD-08 | Holding changes nothing in the sim: 10 minutes under `FakeClock` with lifts, turns, zooms and put-backs, against 10 minutes untouched, give byte-equal saves (BT-20's method) | QA integration |
 | LID-01 | `JarLid`: holders, the trip, the states, the assist from each state, the refusals (mold, holders, held, sheets) | T2 unit |
 | LID-02 | A drag that starts on the lid never orbits, even after leaving it | QA integration |
-| VIS-6B | Captures: lifted, turned 90° and 180°, zoomed 3× on the band, the resting lid; the wall sweep for held targets with 0 misses | art, T2 |
+| VIS-6B | Captures: lifted, turned 90° and 180°, zoomed 3× on the band, the resting lid; the wall sweep for held targets with 0 misses (art's run: 0 misses, §15.5) | art, T2 |
 | PERF-6B | §15.9 on the phone | QA, manual |
+| PERF-6B-mac | A `--perf-log` capture on the Mac, held at 3× while turning, labeled "Mac estimate", before the phone run | QA |
 
 ## 16. 6C: Feed by hand (D-088)
 
@@ -693,7 +698,7 @@ The player opens the lid, deals with any hooch, discards down to what they keep,
 
 **Why the step machine is in the UI and not in `Session`:** it holds nothing that should survive. With the draft only in a UI node's memory, a kill can't apply half a feed, because there's nothing to apply: no save field, no recovery code, no version bump. `Session` stays the only mutator, and the commit is an ordinary `apply()`.
 
-**Away from the counter (ux §24.12, proposed by ux; architecturally fine).** When the jar is on the window sill, in the proofing box or in the fridge, `World` stages the hand feed on the counter set: a crossfade to the counter with the scale, and back at the end. It's view-only, like the time-lapse: no `SetEnvironmentAction`, so the sim's place, temperature and the info line stay the real ones. It reuses the place move's set switch with the cut instead of the lift. Director and ux to confirm.
+**Away from the counter (ux §24.12, D-095).** When the jar is on the window sill, in the proofing box or in the fridge, `World` stages the hand feed on the counter set: a crossfade to the counter with the scale, and back at the end. It's view-only, like the time-lapse: no `SetEnvironmentAction`, so the sim's place, temperature and the info line stay the real ones. It reuses the place move's set switch with the cut instead of the lift.
 
 The steps (game-mechanics §15): `open_lid` (skipped when the lid is already off), `hooch` (only when `FeedPreview.hooch_step`), `discard`, `flour`, `water`, `stir` (with the scrape-down), `band` (optional), `close_lid`. The jar stays on the scale for the whole feed. The back rules are the designer's: discard stays open until flour goes in; flour and water are add-only, and the player can move between them until stir; everything locks after stir; ✕ cancels with no confirm.
 
@@ -714,7 +719,7 @@ The steps (game-mechanics §15): `open_lid` (skipped when the lid is already off
 
 Methods, all pure: `available_g()` (`jar_g`, less `hooch_g` after a pour-off), `set_kept(g)`, `add_flour(g)`, `add_water(g)` (each clamps through `FeedBounds` and returns the grams accepted), `can_advance() -> StringName` (`&""`, or the key of what Next waits for), `notes() -> Array[StringName]` (the soft notes), `to_action() -> FeedAction`, `copy()`.
 
-The bounds (spec §21.4, game-mechanics §15.4). `FeedBounds` mirrors `cap_hand_feed(jar_g, kept, flour, water)` exactly, applying the caps in the order keep, flour, water. DIFF-01 checks V22 to V25.
+The bounds (spec §21.4, game-mechanics §15.4). `FeedBounds` mirrors `cap_hand_feed(jar_g, kept, flour, water)` exactly: the caps in the order keep, flour, water, and the same float operations in the same order (`f * hyd_min / 100.0`, never `f * 0.5`), so a seeded sweep can compare the results exactly (the scientist). DIFF-01 checks V22 to V26.
 
 | Amount | Bound |
 |---|---|
@@ -725,7 +730,7 @@ The bounds (spec §21.4, game-mechanics §15.4). `FeedBounds` mirrors `cap_hand_
 | Soft note, never a block | A ratio outside 1:1 to 1:10 |
 | Next waits (UI) | Discard: above 100 g kept. Water: under 50%, or a total under 50 g |
 
-`FeedAction.validate()` moves to these bounds in 6C (D-094) through `FeedBounds.check()` (`data-models.md` §4.2), so no feed inside them is refused at the lid. Its keep top is min(100 g, `mass_g`), the sim's own limit, so 6A's keep-all of the whole jar (D-090) still passes. The 6A amounts at 60%, 100% and 125% all fit: the most flour is 85 g at a 17 g keep (1:5:5 at 60%), under its 91 g cap. The 155 g cap goes. The golden traces and V1 to V25 must not change; T1 shows they don't.
+`FeedAction.validate()` moves to these bounds in 6C (D-094) through `FeedBounds.check()` (`data-models.md` §4.2), so no feed inside them is refused at the lid. Its keep top is min(100 g, `mass_g`), the sim's own limit, so 6A's keep-all of the whole jar (D-090) still passes. The 6A amounts at 60%, 100% and 125% all fit: the most flour is 85 g at a 17 g keep (1:5:5 at 60%), under its 91 g cap. The 155 g cap goes. The golden traces (26 once the scientist's T25 and T26 merge with QA's regenerated set) and V1 to V26 must not change; T1 shows they don't.
 
 ### 16.3 What the jar shows mid-feed (rule 2)
 
@@ -758,7 +763,7 @@ Rule 2 holds: everything the jar shows mid-feed is a pure sim function of the re
 **How the 10 minutes are measured across a suspend.** By `Session`'s own clock rules (§5.3), never by T2 or T3 reading a clock (hard rule 1). On return, `Session.resumed(summary)` carries the catch-up span, and one pure helper decides, so the UI and the view always agree:
 
 `FeedDraft.survives_resume(summary: CatchUpResult) -> bool` (T1) is true when `summary.reanchored` is false and `summary.to_unix - summary.from_unix < FeedDraft.RESUME_MAX_S` (600).
-- `from_unix` is the sim time `on_background()` saved (the grid point at the background, up to 59 s before the real moment), and `to_unix` is the time caught up to. So the span can read up to 59 s long, and a 9 min 10 s absence may count as 10 minutes. The 10 minutes is a comfort window, so this is accepted rather than adding a second clock.
+- `from_unix` is the sim time `on_background()` saved: the grid point at or before the background, 0 to 59 s earlier. `to_unix` is the real time of the return (`TimePolicy` catches up to `now`, not to the grid). So the span is the real absence plus those 0 to 59 s. It reads long, which makes the window shorter, never longer: **an absence of 9:00 or less always resumes, and 10:00 or more always drops.** From 9:01 to 9:59 it depends on the second the app went away. The 10 minutes is a comfort window, so this is accepted rather than adding a second clock.
 - A clock that went backwards gives a `hold`, an empty span, so the feed resumes. A reanchored clock (a large jump, §5.3) drops the feed, because the time away is unknown.
 - 10 minutes is far under the 2 h worker-thread catch-up (§11), so a feed that survives always resumes on the synchronous path, and a worker-thread resume always drops it.
 
@@ -775,7 +780,7 @@ Rule 2 holds: everything the jar shows mid-feed is a pure sim function of the re
 
 Why both sides run the helper: `World` and T3 both listen to `resumed`, in an order nothing guarantees. With the same pure function on the same `summary`, the order doesn't matter, and the jar never shows a half-done feed under the time-lapse.
 
-**The lid exception, and why it's safe.** It needs the scientist's and the designer's wording in spec §21.5 and mechanics §14, which say the lid goes back on at every background. During a hand feed, `World` defers that to the moment the feed is dropped. A resumed feed then finds the lid where the player left it, which is what "resumes at the same step" needs. Putting it on and reopening it would add a trip, and at `close_lid` it would be ambiguous. On the science: uncovered, `dryness` grows about 0.003 per 10 minutes (spec §21.5), the commit resets it to 0, and a dropped feed snaps the lid on before the player sees the jar. No save ever holds the lid off. If they'd rather keep the literal rule, the fallback is to snap it on at the background, and on a resume the flow reopens it with an `auto` trip before the step takes input.
+**The lid exception, and why it's safe.** Spec §21.5 and mechanics §14 and §15.5 now carry it (D-096). During a hand feed, `World` defers that to the moment the feed is dropped. A resumed feed then finds the lid where the player left it, which is what "resumes at the same step" needs. Putting it on and reopening it would add a trip, and at `close_lid` it would be ambiguous. On the science: uncovered, `dryness` grows about 0.003 per 10 minutes (spec §21.5), the commit resets it to 0, and a dropped feed snaps the lid on before the player sees the jar. No save ever holds the lid off. The sim keeps the place's cover (`loose_lid`) the whole time, and never switches to `cloth` while the lid is off (the scientist).
 
 **Every ending:**
 
@@ -791,6 +796,7 @@ Why both sides run the helper: `World` and T3 both listen to `resumed`, in an or
 - **No double apply.** The flow leaves `close_lid` for `done` before it calls `apply()`, so a second `lid_changed(&"on", ...)` finds no open draft.
 - **Determinism.** The feed's one random draw (`feed_u`) happens inside `apply()` from `sim_rng`, as for every feed. Same save, same measured grams, same commit time: same result.
 - **Save and resume.** No new save field and no version bump. A kill restores the last autosave and catches up.
+- **The commit is all or none on disk.** `apply()` saves synchronously before it returns or emits anything, and the state, the journal and the history are one payload in one file, written to `save.tmp` and renamed over `save.json` (`SaveStore`, tested against real kills by SAVE-21). A kill during or after the commit leaves the whole feed or none of it (HF-07c).
 
 ### 16.6 Bus and Session additions (6C)
 
@@ -807,7 +813,7 @@ Why both sides run the helper: `World` and T3 both listen to `resumed`, in an or
 | `FeedDraft.survives_resume(summary) -> bool` (pure, not a Session call) | §16.5. T2 and T3 both call it on `resumed` |
 | `preview_feed(draft.to_action())` | Exists already. The forecast for the result line |
 
-**The journal line (narrative).** A feed whose grams match no amount at any hydration preset (within 1 g each) logs `JOURNAL_LOG_FEED_GRAMS` (or `_GRAMS_AT_PEAK`) with `keep_g`, `flour_g` and `water_g` in whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. T1 picks the key in `Session._feed_entry()` with one helper, `FeedAmounts.matches_any(feed)`, the same test as the sheet's "Last time" option. The entry's `data` already stores the grams (`data-models.md` §6).
+**The journal line (narrative).** A feed whose grams match no amount at any hydration preset (within 1 g each) logs `JOURNAL_LOG_FEED_GRAMS` (or `_GRAMS_AT_PEAK`) with `keep_g`, `flour_g` and `water_g` in whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. T1 picks the key in `Session._feed_entry()` with one helper, `FeedAmounts.matches_any(feed)`, the same test as the sheet's "Last time" option. The entry's `data` already stores the grams (`data-models.md` §6). A rescue feed keeps `JOURNAL_LOG_FEED_RESCUE` whatever its grams: that line has no placeholders, so it reads right for any amount and ignores its args (game-copy §11). There's no `_GRAMS_RESCUE` key. So `_feed_entry()` checks rescue first, then `matches_any()`, then picks between today's keys.
 
 No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amounts: "Mix" becomes "Do it for me" (today's `FeedMoment` sequence, unchanged), "By hand" starts the flow, and game-designer's "Last time" option previews `last_feed_action()` through `preview_feed()`, so it needs no new call.
 
@@ -815,16 +821,18 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 
 | Id | What | Where |
 |---|---|---|
-| HF-01 | `FeedBounds` equals `cap_hand_feed()` on V22 to V26 (V26: exact outcomes at the 50 g and 200 g totals, the scientist's e3f4e8b) and on a seeded sweep of 10,000 random inputs (DIFF-01 style) | T1 unit, QA lint |
+| HF-01 | `FeedBounds` equals `cap_hand_feed()` on V22 to V26 (V26: exact outcomes at the 50 g and 200 g totals, the scientist's e3f4e8b) and on a seeded sweep of 10,000 random inputs (DIFF-01 style), whose reference values come from `sim.py caps --seed N --count M` or `caps --in FILE` (JSON, the scientist's 085c321) | T1 unit, QA lint |
 | HF-02 | `FeedDraft`: each setter clamps, the `can_advance()` keys, `notes()`, `to_action()` in whole grams, the back rules | T1 unit, T3 unit for the flow |
-| HF-03 | `validate()` accepts every `FeedBounds` output and every 6A amount; the golden traces and V1 to V21 are byte-equal | T1 unit, QA |
+| HF-03 | `validate()` accepts every `FeedBounds` output and every 6A amount; the golden traces (T1 to T26) stay byte-equal and V1 to V26 pass | T1 unit, QA |
 | HF-04 | No pop: `during_feed()` at `feed_mix` 1 equals `from_state()` after the feed within 0.001 per field | T1 unit |
 | HF-05 | The draft is never saved: begin, measure, force `on_background()`, and the save file is byte-equal to a control run with no feed at the same `FakeClock` times | QA integration |
-| HF-06 | A background mid-feed at every step, back after 9 minutes (`FakeClock`): the same step, the same grams, the lid as left, events and the return summary still waiting; then the commit applies the draft's grams | QA integration |
-| HF-06b | The same, back after 10 minutes, after a reanchor, and after a 3 h worker-thread resume: `expired`, nothing applied, `last_feed` and the journal unchanged, the lid on, the toast; no frame of the half-done feed under the time-lapse | QA integration |
+| HF-06 | A background mid-feed at every step, at grid + 59 s, back after exactly 9:00 (`FakeClock`; a 599 s span, the longest that must resume): the same step, the same grams, the lid as left, events and the return summary still waiting; then the commit applies the draft's grams | QA integration |
+| HF-06b | The same, but at grid + 0 and back after exactly 10:00 (a 600 s span, the shortest that must drop), after a reanchor, and after a 3 h worker-thread resume: `expired`, nothing applied, `last_feed` and the journal unchanged, the lid on, the toast; no frame of the half-done feed under the time-lapse | QA integration |
 | HF-06c | `survives_resume()` for spans of 0, 540, 599, 600 and 601 s, a `hold`, and a reanchor | T1 unit |
 | HF-06d | Mold during a resume's catch-up: `mold`, nothing applied, `mold_found` after the lid is on, no toast | QA integration |
 | HF-07 | A kill mid-feed (drop the session with no `on_background()`, then boot from disk): the state equals the control run | QA integration |
+| HF-07b | A real kill at each step: a child Godot process (SAVE-21's `QaChild`) started with the debug-only `--qa-hand-feed=<step>` drives a hand feed to that step with the assists, prints `QA_HAND_FEED at <step>` and idles. The test SIGKILLs it and boots its save folder: the state equals the save from before the feed, and no file holds the draft | QA integration (the flag T1, the driver T3) |
+| HF-07c | A kill at the commit: the same child with `--qa-hand-feed=commit` prints `QA_HAND_FEED commit` just before `apply()`, and the test SIGKILLs it 0 to 6 ms later. Every load is the whole feed (`last_feed` equals the draft's grams, one journal entry) or none of it, with 0 quarantined | QA integration |
 | HF-08 | `FOCUS_OUT` alone mid-feed: the flow and the draft survive, a save is written, and the feed still commits | QA integration |
 | HF-15 | A `snap` or `auto` `lid_changed(&"on", ...)` at `close_lid` never applies a feed | T3 unit |
 | HF-09 | The commit: exactly one `FeedAction`, its grams equal the draft's, at `grid(now)`, one journal entry; a second `lid_changed(&"on")` applies nothing | QA integration |
@@ -833,4 +841,4 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 | HF-12 | ✕ at every step: nothing applied, and the jar's visuals equal the stored ones | T3 unit, QA |
 | HF-13 | `begin_hand_feed()` refuses when not ready, in the demo, moldy, or on the empty jar | T1 unit |
 | HF-14 | Every step's "do it for me" lands exactly on the target grams | T3 unit |
-| PERF-6C | The props stay within 30 draw calls and the 16k triangle budget; a whole hand feed holds 60 fps on the phone | QA, manual |
+| PERF-6C | The props stay within art's 2,600 triangles and 6 draw calls (art §24.4), about 14 of the 30 3D draw calls in all; a whole hand feed holds 60 fps on the phone | QA, manual |

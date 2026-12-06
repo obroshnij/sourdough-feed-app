@@ -23,9 +23,9 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 013 | Events: pure scheduler, no RNG in events | D-030, D-048 | accepted (agreed with `game-designer` and the scientist); Phase 3: stateless shared registry, tie order |
 | 014 | Localization: generated `en.csv` plus per-track pending CSVs | D-003 | **accepted** (confirmed by `narrative-designer`) |
 | 015 | UI scale: 1 unit = 1 pt or dp | | proposed (Mac value in; simulator check in Phase 2) |
-| 016 | 6B: the held jar moves and turns, the camera's yaw stays; zoom to a point | D-088, D-089 | proposed (zoom math **[ran]**; the wall sweep for held targets and the phone frame time pending) |
-| 017 | 6B: one owner for the lid, with holders and causes | D-079, D-088 | proposed |
-| 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094 | proposed (agreed with game-designer and the scientist; lid exception pending their wording) |
+| 016 | 6B: the held jar moves and turns, the camera's yaw stays; zoom to a point | D-088, D-089, D-096 | **accepted** (zoom math **[ran]**; art's held wall sweep and close-up audit run; the phone frame time pending) |
+| 017 | 6B: one owner for the lid, with holders and causes | D-079, D-088, D-096 | **accepted** |
+| 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094, D-096 | **accepted** (the lid exception is in spec §21.5 and mechanics §14) |
 
 ---
 
@@ -239,11 +239,11 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 ## ADR-016 6B: the held jar moves, the camera's yaw stays (D-088, D-089)
 - **Context.** D-088 asks that turning moves the jar, not the camera, so the baked kitchen wall (D-078) still covers the view. D-089 keeps today's orbit and makes holding a mode entered by a double tap. Zoom must reach "any part" of the jar.
 - **Options.** (a) Orbit the camera all the way around a lifted jar: the wall is wrapped to ±82° only, so the back of the room would show. (b) Turn the jar about its own axis with the camera's yaw fixed, pitch kept to today's -5 to +35°. (c) A separate close-up scene: a second set, a second lighting setup, and a cut in and out.
-- **Decision.** (b). A pure `JarHold` (T2) owns the lift and the turn; `World` is the only writer of the jar's transform; the `Counter` mesh moves to a fixed `Set` node; the counter shader gets `jar_xz` and `jar_lift_m`; `hit_test()` works in jar space. Zoom moves the target toward the point under the fingers, T′ = P + (T − P) × d′/d, with the camera's orientation fixed, down to 0.12 m from that point. The turn eases back to a whole turn on put back. Details: `architecture.md` §15.
-- **Evidence.** The zoom formula keeps the point still on screen within 0.00017 px at 1.3× to 3×, with a perspective camera and with an off-axis frustum like ours **[ran]**. Glass and starter shading are already correct for any transform (world normals; object space with `MODEL_NORMAL_MATRIX`), read in our shaders. iPhone 13 Pro idle numbers: D-084.
-- **Consequences.** No new draw calls. Two to four uniform sets per frame, only while the jar is off the counter or moving. The spoon, the wisps and the visual goldens don't change, because the jar is back at turn 0 on the counter.
-- **Status.** Proposed. Pending: art's wall sweep over the held targets (gate: 0 misses), art's close-up audit of the 0.12 m floor, and the 60 fps check at 3× on the phone.
-- **Revisit if** the phone misses 60 fps at 3× (first fallback: Tier A glass past 2×), the audit needs more than 0.12 m, or the user wants the turn to stay after putting the jar back.
+- **Decision.** (b). A pure `JarHold` (T2) owns the lift and the turn; `World` is the only writer of the jar's transform; the `Counter` mesh moves to a fixed `Set` node; the counter shader gets `jar_xz` and `jar_lift_m`; `hit_test()` works in jar space. Zoom moves the target toward the point under the fingers, T′ = P + (T − P) × d′/d, with the camera's orientation fixed, never closer than 0.12 m to the jar's outside. The turn eases back to a whole turn on put back. Details: `architecture.md` §15.
+- **Evidence.** The zoom formula keeps the point still on screen within 0.00017 px at 1.3× to 3×, with a perspective camera and with an off-axis frustum like ours **[ran]**. Glass and starter shading are already correct for any transform (world normals; object space with `MODEL_NORMAL_MATRIX`), read in our shaders. iPhone 13 Pro idle numbers: D-084. Art's held wall sweep: 112,814,208 rays from 361,584 poses, 0 misses within the limits. Art's close-up audit at 1170 × 2532: the textures hold at 0.12 m from the glass and crease at 0.08 m (art §24, art's runs).
+- **Consequences.** No new draw calls. Two to four uniform sets per frame, only while the jar is off the counter or moving. The spoon, the wisps and the visual goldens don't change, because the jar is back at turn 0 on the counter. The starter's side mask becomes one wrap-around map, so a turn doesn't repeat the bubbles every 90°: about 2.0 MB more VRAM, the scene about 6 of art's 8 MB.
+- **Status.** Accepted (D-096). Art's wall sweep (0 misses) and close-up audit (0.12 m holds) are done on art's branch. Left: the 60 fps check at 3× on the phone.
+- **Revisit if** the phone misses 60 fps at 3× (first fallback: Tier A glass past 2×), VRAM gets tight (art's shifted-sample option gives the 2.0 MB back, with bubbles slanted 14°), or the user wants the turn to stay after putting the jar back.
 
 ## ADR-017 6B: one owner for the lid (D-079, D-088)
 - **Context.** Today `World` shows the highest of four lifts (`LidOpener`, the spoon, the smell moment, the feed moment). A screw lid the player twists and leaves off has state that persists between gestures, and 6C must apply a feed when the player closes it, never when something else does.
@@ -251,6 +251,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Decision.** (b). The lid is off while any holder holds it. `Bus.lid_changed(state, cause)` says why (`player`, `assist`, `auto`, `snap`), and a hand feed commits only on `on` from `player` or `assist`. Details: `architecture.md` §15.7.
 - **Why the cause.** At `APPLICATION_PAUSED` several nodes react, and their order follows the main scene's child order: a rule that depends on it breaks when someone reorders `main.tscn`. With a cause, a background snap can never apply a feed, whatever the order.
 - **Consequences.** `LidOpener` is deleted. Smell and inspect take about 0.2 s longer while the automatic trip unscrews (until ux and art time it). The sim's `cover` stays `loose_lid` (scientist).
+- **Status.** Accepted (D-096).
 - **Revisit if** a feature needs the lid partly open as a held pose (none does today).
 
 ## ADR-018 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` (D-088, D-094)
@@ -259,7 +260,8 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Decision.** (b). Nothing is saved, so a kill can't apply half a feed, and the save schema doesn't change. The 10 minutes come from `Session`'s own catch-up span on `resumed`, through one pure helper, `FeedDraft.survives_resume()`, that T2 and T3 both call, so their listening order doesn't matter. `FeedAction.validate()` moves to the spec v1.2 §21.4 bounds through `FeedBounds`, which mirrors the reference model's `cap_hand_feed()`. Details: `architecture.md` §16, `data-models.md` §4.2.
 - **Why not (a):** the designer wants a kill to drop the feed, so recovery would be code for an outcome nobody wants, plus a save field to migrate. **Why not (c):** it applies the feed in parts, which D-088 rules out, and a cut-short feed would leave a discarded but unfed starter.
 - **Evidence.** A nested node receives `NOTIFICATION_APPLICATION_PAUSED`, `RESUMED`, `FOCUS_OUT` and `FOCUS_IN` (2015, 2014, 2017, 2016) **[ran]**, so `HandFeedFlow` and `World` can each handle the background themselves. A clock `hold` gives an empty span (`CatchUpResult.empty()`, read in the code), so a clock that went backwards resumes the feed. Spec v1.2: 1,473 checks, 0 failed (D-094, the director's run).
-- **Consequences.** The span is measured on the 60 s grid, so it can read up to 59 s long (accepted). During a hand feed the lid's put-back at the background is deferred to the moment the feed is dropped, an exception to spec §21.5 and mechanics §14 that the scientist and the designer need to word (fallback in `architecture.md` §16.5). No "nothing changed" toast after a kill, because nothing records the feed.
+- **Consequences.** The span adds the 0 to 59 s the background was past its grid point, so it reads long and the window is a little shorter: an absence of 9:00 or less always resumes, 10:00 or more always drops (accepted). During a hand feed the lid's put-back at the background is deferred to the moment the feed is dropped, an exception now in spec §21.5 and mechanics §14 (D-096). The commit is one synchronous save of one file, renamed into place, so a kill leaves the whole feed or none (read in the code: `apply()` calls `_save()` before it emits; `SaveStore` renames `save.tmp` over `save.json`). No "nothing changed" toast after a kill, because nothing records the feed.
+- **Status.** Accepted (D-096).
 - **Revisit if** players often lose feeds to kills (then a settings flag written at the start could bring the toast back), or the 59 s grid error confuses anyone at the 10-minute edge.
 
 ---
