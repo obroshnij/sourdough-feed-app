@@ -9,7 +9,7 @@ The user's list after playing Phase 5 on the iPhone. iOS only, free provisioning
 | Step | Owner | Status |
 |---|---|---|
 | 6A: the fixed feed amounts in grams that replace "When will you check next?" (D-087), the default and "Same as last time", and whether M.'s starter shows an older age (D-086). Then the 6B and 6C mechanics: hand feeding rules, leniency, assists, "feed like last time" | `game-designer` | in progress |
-| 6A: the info line (place, temperature, age, weight) and the feed sheet without the schedule question, plus B7. Then the 6B gestures (lift, turn, zoom anywhere, unscrew, button alternatives) and the 6C flow | `ux-designer` | in progress |
+| 6A: the info line (place, temperature, age, weight) and the feed sheet without the schedule question, plus B7. Then the 6B gestures (D-089: today's view stays, a double tap lifts the jar to turn and zoom, a double tap puts it back; unscrew; a one-handed zoom) and the 6C flow | `ux-designer` | in progress |
 | 6A copy: the info line, age wording, the amount tiles, B7, `FEED_FIT_TOO_COOL` and `_TOO_WARM`, `FEED_ROUTINE_HINT` removed. Then 6B and 6C copy | `narrative-designer` | in progress |
 | Science for 6A to 6C: the amounts, weight over time, the screw lid on a living starter, hand feeding practice (order, discard, mixing) and sane bounds | `sourdough-scientist` | in progress |
 | Architecture for 6A to 6C: the snapshot fields, feeding by amounts in `Session`, jar handling (the jar turns, not the camera), zoom to a point, one owner for the lid, the hand feed session and a feed cut short | `tech-architect` | in progress |
