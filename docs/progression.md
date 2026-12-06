@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03.
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3).
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -31,7 +31,8 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 | Gain (v1, sim spec §6 and §9) | `maturity += 0.01024 × w × (1 − m)` for each feed that follows a real peak (peak at least 1.5×, vigor at least 0.6). |
 | Generation weight | `w = min(2.5, log2(total / kept) / log2(3))`. A bigger dilution buys more doublings. The 2.5 cap stops 1:50:50 farming. The basis is low confidence and marked "tuned". |
 | Once-daily player | A once-daily player on the matched ratio (1:5:5) reaches each stage in 1.31× to 1.34× the twice-daily time. That meets the 1.5× design target (BT-14b). |
-| Mismatched routine | Once daily at 1:1:1 is hungry half of each day. It reaches `steady` on day 18 and `mature` on day 46. Keep this as a gentle lesson. The feed sheet hint (mechanics §2.2) points the player to 1:5:5, so the slowness is always explained and never silent. |
+| Mismatched routine | Once daily at 1:1:1 is hungry half of each day. It reaches `steady` on day 18 and `mature` on day 46. Keep this as a gentle lesson. The feed sheet's routine hint (mechanics §2.2, D-090) points the player to the hearty amount (1:5:5), so the slowness is always explained and never silent. |
+| Feeding by hand (6C) | Measured grams gain maturity by the same rule. The generation weight's 2.5 cap and the hand-feed bounds (mechanics §15.4) leave nothing to farm. |
 | Decay | Maturity **never decreases** (v1). Neglect costs time, not progress. |
 | Display | A stage change is a milestone (§4.1). It shows in the `development` inspection (P1) and the journal, never as a bar. |
 
@@ -60,6 +61,7 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 | `ceramic_crock`, `fermentation_vessel` | container | P2 | Stage `seasoned` |
 | `cloth`, `tight_lid` | cover | P2, cosmetic or cut (OD-10) | Stage `steady` |
 | Flour mixes, free gram steppers, no-discard | feed input | P2 | Settings ("advanced") |
+| Holding the jar, the screw lid, feeding by hand | interaction | Phase 6 | Start. Not unlocks: they're how care is done, and B7 teaches the hand feed. Holding is introduced by a one-time coach after the tour (mechanics §13). |
 
 ## 4. Milestones
 
@@ -85,7 +87,7 @@ The last column says what the code writes today (Phase 5, `16b68a7`). Rows marke
 | `rescued` | Starter | Post-MVP | Out of `unhealthy` after a rescue feed | Post-MVP (D-068). The feed line reads as a rescue feed (`JOURNAL_LOG_FEED_RESCUE`). |
 | `nose_for_it` | Player | Post-MVP | 4 distinct smell descriptors smelled | Post-MVP (D-068) |
 | `stage_steady`, `stage_mature`, `stage_seasoned` | Starter | P0 | §4.1 (OD-46) | §4.1, to be built in Phase 5 (`t1-core`) |
-| `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played | Post-MVP (D-068) |
+| `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played. If built, they use the info line's "Day N" count (mechanics §1), so `one_week` is the day the line first reads Day 8 | Post-MVP (D-068) |
 | `flour_<id>` | Player | Post-MVP | First feed with each flour | Post-MVP (D-068). The unlock lines mark rye and spelt arriving. |
 | `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event | The trait page |
 | `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). | The memorial page |
