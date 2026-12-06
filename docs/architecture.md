@@ -486,7 +486,7 @@ Same tracks as Phase 5: `t1-core` (T1), `t2-view` (T2), `t3-ui` (T3). T4 isn't r
 | `src/sim/feed_draft.gd`, `src/sim/feed_bounds.gd` (new) | T1 | | §16.2 |
 | `src/sim/feed_action.gd` (`validate()` through `FeedBounds`), `src/sim/sim_constants.gd` (the spec's `HAND` knobs, `HOOCH_MASS_FRAC`), `src/sim/feed_amounts.gd` (`matches_any()`) | T1 | `sim_constants.gd`: the 2 °C trend threshold, moved from `StarterSnapshot` (D-096) | §16.2, §16.6 |
 | `src/sim/visual_params.gd`, `src/sim/visual_mapper.gd` (`during_feed()`) | T1 | | §16.3 |
-| `src/core/settings_store.gd` | T1 | the hold coach mark's "seen" flag, optional on load, no save version bump (D-096) | |
+| `src/core/settings_store.gd` | T1 | `hold_coach_seen`: optional on load, no save version bump, reset by "Erase all data" (D-096) | |
 | `src/core/dev/dev_flags.gd`, the save folder pick in `Session.start()` | T1 | | `--qa-hand-feed=<step>`: debug only, saves to its own folder like `--qa-save-loop` (HF-07b) |
 | `src/view/jar_hold.gd`, `src/view/jar_lid.gd` (new; `lid_opener.gd` is deleted) | T2 | §15.3, §15.7 | |
 | `src/view/world.gd`, `world.tscn` (the `Set` node, the props) | T2 | §15.4 to §15.7 | the props, the step gestures |
