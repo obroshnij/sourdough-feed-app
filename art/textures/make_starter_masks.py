@@ -7,6 +7,10 @@ Writes 8-bit PNGs (gray + alpha, linear data, never color-managed):
     assets/textures/starter_side_bubbles.png   512 x 512, tiles in u and v
     assets/textures/starter_top_pits.png       512 x 512, tiles in u and v
     assets/textures/starter_liner_streaks.png  512 x 256, tiles in u; v is clamped
+    assets/textures/starter_side_bubbles_wrap.png  2048 x 512, once around the jar, tiles in
+                    u and v. The 6B replacement for starter_side_bubbles.png (art-direction
+                    §24.2). Drawn last from the same generator, so the three files above
+                    stay byte-identical.
 
 Channel meaning (docs/art-direction.md §16.3 and §16.4 have the UV mapping and shader math):
     side, top   L = feature field F: 1 - rho inside a bubble or pit (rho = 0 at its
@@ -44,6 +48,12 @@ STARTER_R_M = 0.0380                      # Starter_Body radius (mesh contract)
 SIDE_PX = 512
 SIDE_REPEATS = 4                          # tiles around the circumference
 SIDE_TILE_M = 2.0 * math.pi * STARTER_R_M / SIDE_REPEATS     # 0.05969 m, square texels
+# 6B wrap mask (art-direction §24.2): one tile all the way around, so the held jar never shows
+# the same bubbles every 90 degrees. Same 0.1166 mm/px and the same 59.69 mm height per tile in v,
+# so the shader keeps SIDE_TILE_M = 0.059690 and sets SIDE_REPEATS = 1.0.
+SIDE_WRAP_W, SIDE_WRAP_H = 2048, 512
+SIDE_WRAP_TILE_W_M = 2.0 * math.pi * STARTER_R_M                # 0.23876 m around
+SIDE_WRAP_SCALE = 4                       # 4x the area of the 512 tile: 4x the features
 TOP_PX = 512
 TOP_TILE_M = 0.048                        # planar tile on the cap (cap is 76 mm across)
 LINER_R_M = 0.03835                       # Starter_Liner radius
@@ -158,16 +168,26 @@ def make_shape(rng, cls, mm_per_px):
     return f
 
 
+def tile_size(size_px):
+    """size_px is one int for a square tile, or (width, height) for a rectangular one."""
+    if isinstance(size_px, tuple):
+        return float(size_px[0]), float(size_px[1])
+    return float(size_px), float(size_px)
+
+
 def place_features(rng, size_px, mm_per_px, classes, n_clusters, cluster_sd_mm):
-    parents = rng.uniform(0, size_px, size=(n_clusters, 2))
+    W, H = tile_size(size_px)
+    wh = np.array([W, H])
+    # uniform(0, 1) * W gives the same bits as uniform(0, W), so square tiles are unchanged.
+    parents = rng.uniform(0.0, 1.0, size=(n_clusters, 2)) * wh
     sds = rng.uniform(cluster_sd_mm[0], cluster_sd_mm[1], size=n_clusters) / mm_per_px
     placed = []
     pos = np.zeros((0, 2))
     rad = np.zeros(0)
 
     def cluster_density(x, y):
-        dx = wrap_delta(parents[:, 0] - x, size_px)
-        dy = wrap_delta(parents[:, 1] - y, size_px)
+        dx = wrap_delta(parents[:, 0] - x, W)
+        dy = wrap_delta(parents[:, 1] - y, H)
         return float(np.sum(np.exp(-(dx * dx + dy * dy) / (2.0 * sds * sds))))
 
     for cls in classes:
@@ -180,12 +200,12 @@ def place_features(rng, size_px, mm_per_px, classes, n_clusters, cluster_sd_mm):
                     j = rng.integers(n_clusters)
                     x, y = parents[j] + rng.normal(0, sds[j], size=2)
                 else:
-                    x, y = rng.uniform(0, size_px, size=2)
-                x %= size_px
-                y %= size_px
+                    x, y = rng.uniform(0.0, 1.0, size=2) * wh
+                x %= W
+                y %= H
                 if len(rad):
-                    dx = wrap_delta(pos[:, 0] - x, size_px)
-                    dy = wrap_delta(pos[:, 1] - y, size_px)
+                    dx = wrap_delta(pos[:, 0] - x, W)
+                    dy = wrap_delta(pos[:, 1] - y, H)
                     gap = np.hypot(dx, dy) - (rad + ext) * cls.get("spacing", 0.95)
                     if np.any(gap < 0):
                         continue
@@ -207,8 +227,8 @@ def place_features(rng, size_px, mm_per_px, classes, n_clusters, cluster_sd_mm):
                 s.aspect = rng.uniform(1.0, 1.4)
                 ang = rng.uniform(0, 2 * math.pi)
                 d = (f.r + s.r) * rng.uniform(0.55, 0.85)
-                s.cx = (x + d * math.cos(ang)) % size_px
-                s.cy = (y + d * math.sin(ang)) % size_px
+                s.cx = (x + d * math.cos(ang)) % W
+                s.cy = (y + d * math.sin(ang)) % H
                 s.parent = f
                 s.size_key = ext
                 s.cluster_key = f.cluster_key
@@ -236,9 +256,10 @@ def assign_ranks(features, w_size, w_cluster, w_rand):
 
 
 def rasterize(features, size_px):
-    F = np.zeros((size_px, size_px))
-    P = np.ones((size_px, size_px))
-    best = np.full((size_px, size_px), float(VORONOI_PAD_PX))
+    W, H = (int(v) for v in tile_size(size_px))
+    F = np.zeros((H, W))
+    P = np.ones((H, W))
+    best = np.full((H, W), float(VORONOI_PAD_PX))
     for f in features:
         ext = f.r * math.sqrt(max(f.aspect, 1.0 / f.aspect)) * 1.6
         h = int(math.ceil(ext + VORONOI_PAD_PX))
@@ -260,8 +281,8 @@ def rasterize(features, size_px):
         dist = np.hypot(dx, dy_up)
         rw = np.where(rho > 1e-6, dist / np.maximum(rho, 1e-6), f.r)
         edge = dist - rw                                # px to the outline along the ray
-        iy = ys % size_px
-        ix = xs % size_px
+        iy = ys % H
+        ix = xs % W
         sub = np.ix_(iy, ix)
         F[sub] = np.maximum(F[sub], np.clip(1.0 - rho, 0.0, 1.0))
         cur = best[sub]
@@ -302,7 +323,8 @@ TOP_CLASSES = [
 
 
 def feature_mask(rng, size_px, tile_m, classes, n_clusters, cluster_sd_mm):
-    mm_per_px = tile_m * 1000.0 / size_px
+    """tile_m is the tile's width in meters. Texels are square."""
+    mm_per_px = tile_m * 1000.0 / tile_size(size_px)[0]
     feats = place_features(rng, size_px, mm_per_px, classes, n_clusters, cluster_sd_mm)
     assign_ranks(feats, w_size=0.40, w_cluster=0.25, w_rand=0.35)
     F, P = rasterize(feats, size_px)
@@ -454,6 +476,16 @@ def main():
     print("WROTE %s  %dx%d  %.4f mm/px  span %.2f mm  peak line at v=%.2f"
           % (path, LINER_W, LINER_H, LINER_TILE_W_M * 1000 / LINER_W,
              LINER_SPAN_M * 1000, LINER_EDGE_V))
+
+    wrap_classes = [dict(c, n=c["n"] * SIDE_WRAP_SCALE) for c in SIDE_CLASSES]
+    F, P, feats, mmpp = feature_mask(rng, (SIDE_WRAP_W, SIDE_WRAP_H), SIDE_WRAP_TILE_W_M,
+                                     wrap_classes, n_clusters=12 * SIDE_WRAP_SCALE,
+                                     cluster_sd_mm=(3.0, 8.0))
+    path = os.path.join(OUT_DIR, "starter_side_bubbles_wrap.png")
+    write_png_la(path, F, P)
+    print("WROTE %s  %dx%d  %d features  %.4f mm/px  around %.2f mm, v span %.2f mm  coverage %.1f%%"
+          % (path, SIDE_WRAP_W, SIDE_WRAP_H, len(feats), mmpp, SIDE_WRAP_TILE_W_M * 1000,
+             SIDE_WRAP_TILE_W_M * 1000 * SIDE_WRAP_H / SIDE_WRAP_W, 100.0 * np.mean(F > 0)))
 
 
 if __name__ == "__main__":

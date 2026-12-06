@@ -1,6 +1,6 @@
 # Art direction
 
-Owner: art-director. Status: Phase 5. New in Phase 5: the app icon and the launch screen (§23). Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
+Owner: art-director. Status: Phase 6. New in Phase 6 (§24): the screw lid and its threaded neck, the held-jar close-up audit with the wrap-around bubble mask, the 6C fill range and hooch band, and the 6C props spec. Phase 5 added the app icon and the launch screen (§23). Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
 
 Source of truth for the jar: `art/blender/scripts/build_jar.py`. Change a parameter, re-run, and the .blend, GLB and previews all follow. Never hand-edit `jar_v0.blend` or the GLB.
 
@@ -126,7 +126,7 @@ Every GLB material is a placeholder. Godot assigns shader materials by node and 
 | `M_Glass` (surface 0), `M_Glass_Inner` (surface 1) | Clear, thick base, long highlights, faint green at grazing edges, a whisper of smudge | Principled, transmission 1, IOR 1.5, roughness 0.008 to 0.045 from noise. Shadow rays see a transparent BSDF (light shadows). No volume absorption: with two surfaces, Cycles floods the cavity | Two passes on one node: `cull_front` then `cull_back`, `blend_mix`, `depth_draw_never`. Alpha and reflection from fresnel (Schlick, F0 0.04). Cubemap reflection. Screen-texture refraction (`hint_screen_texture`, mip blur 1 to 2) offset by the view-space normal times 0.02. Edge tint `#CFE3D6` weighted by fresnel stands in for thick-edge absorption. `fog` uniform for fridge condensation | Same two passes without the screen texture: fresnel alpha, cubemap reflection, edge tint |
 | `M_Starter` | Creamy, glossy, soft, alive | Principled with subsurface 0.22 (scale 1.8 mm, 0.08 inside bubble pockets), coat by state. Voronoi bubbles (domain-warped, size per cell), crackle for dryness, flecks, hooch band by height, mold colonies | One opaque spatial shader (D-010). Vertex: the formula in §5. Fragment: the side-bubble and top-pit masks (§16.3), plus a small noise for tone and crackle. No 3D noise at runtime. Warm `BACKLIGHT` instead of SSS, glossy cap from `sheen` (§16.5). Hooch band from the vertex height against `u_level` | Same masks and math. The cavity shading is baked from two extra mask taps, so Tier A loses nothing but the optional normal tilt |
 | `M_Starter_Liner` | Cream residue ring at `peak_line`, streaks down to the surface; aged streaks dry and break up; mold colonies on the glass for `moldy` | Mix of transparent and Principled by a streak mask from UV v | Residue from the liner mask anchored at the peak line (§16.5g). Alpha scissor (threshold 0.5) with blue-noise dither for soft edges, `cull_disabled`. Stays in the opaque pass, so no sorting with the glass | Same |
-| `M_Lid_Wood` | Oiled oak, horizontal growth rings, cathedral grain on top | Wave bands along Z, noise-warped | `lid_oak_detail.png` (256 px, gray, tiles), triplanar in object space, mixing T2's oak colors (§17) | Same |
+| `M_Lid_Wood` | Oiled oak screw lid (Phase 6, §24.1), horizontal growth rings, cathedral grain on top | Wave bands along Z, noise-warped | `lid_oak_detail.png` (256 px, gray, tiles), triplanar in object space, mixing T2's oak colors (§17) | Same |
 | `M_Lid_Enamel` | Cream enamel, clearcoat, knurled skirt | Principled + coat, knurl from a radial-angle sine bump | StandardMaterial3D, clearcoat 0.6. Knurl from `sin(atan(z,x) * 120)` in a tiny shader, skirt only | StandardMaterial3D, no knurl |
 | `M_Cloth_Linen`, `M_Twine` | Oatmeal linen with sage tea-towel stripes, fine weave | Stripes from UV, weave from two wave textures, sheen 0.6 | 512 px tileable linen albedo + normal, stripes from UV in shader, rim (sheen) 0.4, `cull_disabled` | Same |
 | `M_Rubber_Band` | Deep sage rubber, soft matte | Principled, roughness 0.55 | StandardMaterial3D | Same |
@@ -143,7 +143,7 @@ Uniform names follow `VisualParams` (`data-models.md` §7). Values below are as 
 const float AUTHORED_H  = 0.030;  // extras starter_authored_height_m (= fed level)
 const float DOME_MAX_M  = 0.010;  // dome = 1 -> +10 mm at the center
 const float LUMPS_MAX_M = 0.003;
-const float HOOCH_MAX_M = 0.010;  // hooch_depth = 1 -> 1 cm (scientist)
+const float HOOCH_MAX_M = 0.010;  // hooch_depth = 1 -> 1 cm (scientist). 0.014 from 6C, see the hooch bullet
 
 // Vertex
 float w   = UV2.y;                       // stretch weight: 0 at and below the foot, 1 on rim and cap
@@ -156,7 +156,7 @@ VERTEX.y += w * (u_level - AUTHORED_H)
 - `breath = activity * 0.0006 * sin(TIME * 0.9 + phase)`. See §8.
 - Mold cushions (only when `mold > 0`): `+ cap * mold * 0.0047 * colony_mask`, where colony_mask comes from the same noise channel the fragment uses for colonies.
 - **glTF V flip:** Blender stores `1 - v` for the two data channels (`UV2_Shape` and the liner's UV), so Godot reads the values above directly. `verify_glb.py` checks it. Image-style UV0 maps use the normal convention.
-- Hooch band: fragment uses `VERTEX.y_local > u_level - hooch_depth * HOOCH_MAX_M`. Color goes from 45% hooch at the starter side to 100% at the top, roughness 0.04, no back-scatter. Hooch color = `mix(#8A7860, #5A5045, dullness)`, darker with whole grain via `tint`.
+- Hooch band: fragment uses `VERTEX.y_local > u_level - hooch_th`. Until 6C, `hooch_th = hooch_depth * HOOCH_MAX_M`. **From 6C** (fills of 50 to 200 g, §24.3; agreed with sourdough-scientist and tech-architect, `data-models.md` §7): `hooch_th = min(max(hooch_depth * level_m / 3.0, 0.0008 * smoothstep(0.05, 0.10, hooch_depth)), HOOCH_MAX_M)` with `HOOCH_MAX_M = 0.014`. It uses the fed `level_m`, not `u_level`. Color goes from 45% hooch at the starter side to 100% at the top, roughness 0.04, no back-scatter. Hooch color = `mix(#8A7860, #5A5045, dullness)`, darker with whole grain via `tint`.
 - Web strands at peak: bubble cells squash vertically by `1 - 0.7 * stretch`, where `stretch = bubble_size * smoothstep(1.5, 2.3, rise)`. Derived in the shader, no new field.
 - Residue aging: liner streaks dry with `surface_dryness`. Derived, no new field.
 
@@ -190,6 +190,8 @@ Flour: §20 (tint, bran, dome, firmness and rye's cracks). The values above are 
 ## 7. Reference renders (for QA)
 
 Files: `art/previews/jar_v0_<state>.png` for `freshly_fed`, `active`, `at_peak`, `collapsing`, `hungry`, `dormant`, `unhealthy`, `moldy`. 720 x 1280, Cycles 64 samples with denoising, about 13 s each on an Apple M4.
+
+Phase 6 adds four lid shots (§24.1): `jar_v0_lid_off_home.png` (the lid resting on `Spot_Lid`, home framing), `jar_v0_thread_closeup.png` (the neck thread), `jar_v0_unscrewing.png` (half a turn out) and `jar_v0_lid_seated_closeup.png`. Plus a Godot capture sheet, `jar_v0_side_mask_wrap_check.png` (§24.2).
 
 **Preview pose, in Godot terms:**
 
@@ -230,7 +232,8 @@ The jar is alive at all times, but calm. Nothing snaps except the band.
 | Discard ceremony (Phase 4, matches `mold_discard.wav`, 2.3 s) | 0 to 0.62 s the spoon scrapes and the level drops (ease-in). 0.72 s the jar is empty (the drop sound). 1.0 to 2.25 s the rinse clears the glass: residue and any colonies fade out. 2.3 s it rests on the clean empty jar (§6). Reduce motion: a 0.4 s cross-fade to the clean jar, sounds kept |
 | Place change (Phase 4) | The jar lifts 18 mm and sets down while the set cross-fades behind it, 1.3 s. Timing in §19.4 |
 | Band snap | After a feed, the band moves to the new `level_m` in 0.35 s, ease-out back, 6% overshoot, with a soft rubber "tick" sound |
-| Cover change | Lid lifts 8 mm and rotates 10 degrees, 0.5 s ease-in-out. Cloth fades and scales 0.97 to 1.0 in 0.4 s |
+| Cover change | Lid lifts 8 mm and rotates 10 degrees, 0.5 s ease-in-out. Cloth fades and scales 0.97 to 1.0 in 0.4 s. **Phase 6:** the oak lid screws on (§24.1). Without a turn it must lift at least 13 mm to clear the thread and the neck |
+| Screw lid (Phase 6, §24.1) | Unscrew: 1.0 turn counterclockwise seen from above (+ about Godot +Y), rising 4.2 mm, then a straight lift of 8.75 mm (`lift_clear_m`), then it moves to `Spot_Lid`. Screwing on is the reverse and stops a quarter turn short of snug |
 | Camera | Rotate and zoom with inertia, damping 6 per second, zoom 0.35 to 0.8 m |
 | Reduced motion | Breathing and drift off. State visuals unchanged |
 
@@ -265,6 +268,7 @@ v0: a kitchen corner. Oak butcher-block counter, sage tile wall, soft focus. The
 
 - Godot: the Counter (2.20 m wide since Phase 3) plus `Kitchen_Wall`, a curved wall that wraps the jar from the back to the counter's front corners, with a base-cabinet front under the counter edge (§18). The wall shows the baked, pre-blurred tiles (§17, §18). No real DOF needed on mobile. It fills every frame over the whole orbit: yaw ±70 degrees, pitch -5 to +35 degrees, zoom 1 to 2.2x, and the focus presets. The old card, `Backdrop_placeholder`, covered only about ±15 degrees of yaw and was removed in Phase 3 (§18.5).
 - Props (P1, soft-focus only, never competing with the jar): a flour canister, a folded linen towel, a small herb pot.
+- 6C hand-feed props (scale, discard bowl, flour canister and scoop, water jug) come in only for the hand feed: §24.4.
 
 ## 11. Icons (style for ux-designer's set)
 
@@ -273,7 +277,7 @@ v0: a kitchen corner. Oak butcher-block counter, sage tile wall, soft focus. The
 - Status icons are distinct shapes, readable in grayscale.
 - No faces or eyes (the starter has none). Watch dot patterns: two level dots over a third read as a face.
 
-**Production set (D-034): `assets/icons/`, 42 SVGs, plus 5 utility icons for T3** (`ui_settings`, `ui_close`, `ui_back`, `ui_check`, `ui_chevron_right`, one variant each, same grid and stroke). The 10 pt dot badge is drawn by T3. Generated by `python3 -I art/icons/make_icons.py`; add `--check` to re-render the 24 px sheet `art/previews/icons_check_24px.png` (needs `rsvg-convert` and `magick`).
+**Production set (D-034): `assets/icons/`, 42 SVGs, plus 5 utility icons for T3** (`ui_settings`, `ui_close`, `ui_back`, `ui_check`, `ui_chevron_right`, one variant each, same grid and stroke), **plus 2 info-line icons (6A, D-091):** `info_warming` and `info_cooling`, a thermometer with an up or down arrow beside it. 49 files in all. The 10 pt dot badge is drawn by T3. Generated by `python3 -I art/icons/make_icons.py`; add `--check` to re-render the 24 px sheet `art/previews/icons_check_24px.png` (needs `rsvg-convert` and `magick`).
 
 - **Names:** `<group>_<canonical id>_<outline|filled>.svg`. Groups are `status`, `action` and `inspect`. Example: `status_at_peak_filled.svg`.
 - **Color:** pure white `#FFFFFF` on transparent. Godot tints with `modulate` (white x tone = tone), so one file serves ink, tone, on_accent and the cream-on-stop `moldy` pill.
@@ -304,30 +308,32 @@ Agreed with tech-architect and godot-developer. **The node names are an interfac
 
 | Node | Origin (Godot) | Built as | Tris | Notes |
 |---|---|---|---|---|
-| `Jar_Glass` | (0, 0, 0) base center | Closed solid shell. Outer D 84 mm, H 170 mm, wall 3.5 mm, base 8 mm. Inner r 38.5 mm, inner corner r 4 mm, neck r 37.5 mm | 4032 | Surface 0 = outer, lip and base. Surface 1 = inner wall and floor. Extras: inner_radius_m, outer_radius_m, height_m, wall_m, floor_y_m |
+| `Jar_Glass` | (0, 0, 0) base center | Closed solid shell. Outer D 84 mm, H 170 mm, wall 3.5 mm, base 8 mm. Inner r 38.5 mm, inner corner r 4 mm, neck r 37.5 mm. Phase 6: a 1.25-turn neck thread joins surface 0 (§24.1) | 4848 | Surface 0 = outer, lip, base and thread. Surface 1 = inner wall and floor. Extras: inner_radius_m, outer_radius_m, height_m, wall_m, floor_y_m, thread_pitch_m, thread_turns |
 | `Starter_Body` | (0, 0.008, 0) inner floor | Closed cylinder, r 38.0 mm, authored 30 mm (= fed level). Rounded foot concentric with the glass inner corner, foot top 4 mm. 48 segments, 10 side rings, 16 cap rings | 3360 | UV0 = non-overlapping atlas (side strip, cap disc, floor disc). UV2.x = radial 0..1, UV2.y = stretch weight (§5). Extras: starter_authored_height_m, starter_foot_top_m, starter_radius_m, inner_radius_m, floor_y_m |
-| `Starter_Liner` | (0, 0.008, 0) | Open cylinder r 38.35 mm, from the foot top (4 mm) to 125 mm | 2304 | UV v = height above floor / 0.125 (bottom 0.032). Double-sided. Extras: liner_height_m |
-| `Jar_Lid_Loose` | (0, 0.170, 0) rim top | Turned oak lid with a plug, knob | 2592 | Cover `loose_lid` |
+| `Starter_Liner` | (0, 0.008, 0) | Open cylinder r 38.35 mm, from the foot top (4 mm) to 125 mm. 4 rings since Phase 6 (was 24): its vertex stage only passes the position on | 384 | UV v = height above floor / 0.125 (bottom 0.032). Double-sided. Extras: liner_height_m |
+| `Jar_Lid_Loose` | (0, 0.170, 0) rim top | Turned oak screw lid with a skirt and a knob (§24.1). The closed pose is baked in: a quarter turn short of snug, its ceiling 1.05 mm above the lip. Bounds y -0.0110 to +0.0273 | 3072 | Cover `loose_lid`. Extras: thread_pitch_m, unscrew_turns, unscrew_dir, seat_gap_m, skirt_m, lift_clear_m, rest_spot |
 | `Jar_Lid_Tight` | (0, 0.170, 0) | Enamel screw cap | 1536 | Cover `tight_lid` |
 | `Cloth_Cover` | (0, 0.170, 0) | Draped 150 mm square linen with folds, short skirt that never hides the starter, plus twine (surface 1) | 3576 | Cover `cloth`. Single-sided, render double-sided |
 | `Rubber_Band` | (0, 0.038, 0) its center | Flat band on the body | 1152 | y = floor + `level_m` |
 | `Counter` | (0, 0, 0) top surface | Slab 2.20 m wide (x ±1.10), z from -0.45 to +0.24 m, 35 mm thick, rounded front edge | 32 | Widened from 0.90 m in Phase 3 so it runs under the kitchen wall's ends (§18). At the preview pose this moved the `at_peak` preview by 0.21/255 on average, so the previews were not re-rendered |
 | `StarterFloor` | (0, 0.008, 0) | Empty | | Fallback for extras |
 | `StarterRim` | (0.0385, 0.133, 0) | Empty | | Inner radius, liner top |
+| `Spot_Lid` | (0.095, 0.01095, -0.085) | Empty (Phase 6) | | Where `Jar_Lid_Loose`'s origin goes when the lid rests on the counter, yawed 25 degrees: its foot touches y 0. Same spot in every place (§24.1) |
 
-All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 13,472, tight lid 12,416, cloth 14,456. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 14,728. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2. Last run (2026-12-03, after the D-078 wall): PASS for both, jar numbers unchanged.
+All variants: 17,960 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 12,848, tight lid 11,312, cloth 13,352. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 13,624. Phase 6 numbers: the thread added 816 to the glass and the screw lid 480 to the loose lid, and the 4-ring liner took 1,920 off. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2, and checks that `Spot_Lid` puts the lid on the floor, at least 20 mm clear of the jar and inside the proofing box. Last run (2026-12-06, Phase 6 lid): PASS for the jar, the wall and `places.glb`.
 
 ## 13. Asset conventions and budgets
 
 - **Naming:** contract nodes as above. Materials `M_*`. Temporary assets `*_placeholder`. Blender-only helpers `*_preview`.
 - **Pipeline:** one script per asset in `art/blender/scripts/`, parameters at the top, headless:
-  `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py [-- --no-render | --states a,b | --samples N | --scale P | --cover NAME | --out DIR]`.
-  The full run takes about 2 minutes (build, export, .blend, 8 renders). The .blend keeps a live Geometry Nodes modifier, `StarterShape` (Level, Dome, Lumps, Mold), that mirrors §5.
+  `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py [-- --no-render | --states a,b | --samples N | --scale P | --cover NAME | --out DIR | --phase6-only | --no-phase6]`.
+  The full run takes about 140 s (build, export, .blend, 8 state renders and the 4 lid shots of §24.1; measured 137 s on 2026-12-06). The GLB is exported with `export_image_format="NONE"`: its materials are placeholders, and an embedded image made Godot extract stray PNGs next to the GLB. The .blend keeps a live Geometry Nodes modifier, `StarterShape` (Level, Dome, Lumps, Mold), that mirrors §5.
 - **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. All variants in the GLB are 30k or less. Lathed parts share 48 segments.
-- **Textures:** 1024 px max, ASTC or ETC2, 8 MB VRAM for the whole scene. Prefer procedural shader detail over big maps.
+- **Textures:** 1024 px max, ASTC or ETC2, 8 MB VRAM for the whole scene. Prefer procedural shader detail over big maps. **One exception (Phase 6, agreed with tech-architect):** `starter_side_bubbles_wrap.png` is 2048 x 512, so the held jar never shows the same bubbles twice (§24.2). 2048 px is the largest texture size OpenGL ES 3.0 guarantees (spec, not run on a device).
 - **Draw calls:** the jar is under 10 draw surfaces (`architecture.md` §11): glass 4 (2 surfaces x 2 passes), starter, liner, band, cover 1 or 2. The counter and the kitchen wall (one surface) are 2 more.
 - **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
-- **Place textures (§19):** `place_window_sill.png` about 0.63 MB, its night map 0.16 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 1.0 MB more. With the masks (1.75 MB) the scene stays near 4 MB, half the 8 MB budget.
+- **Place textures (§19):** `place_window_sill.png` about 0.63 MB, its night map 0.16 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 1.0 MB more. With the masks (1.75 MB) the scene stays near 4 MB, half the 8 MB budget. **Phase 6:** the wrap mask (2048 x 512 x 2 bytes, with mips 2.67 MiB) replaces the 0.67 MiB side mask, +2.0 MiB, so the scene is about 6 MB. The 6C props (§24.4) add no texture.
+- **Import:** `jar_v0.glb.import` sets `meshes/generate_lods=false` (Phase 6, tech-architect's ask), so the displaced starter cap, the thin glass shell and the thread never swap to decimated meshes in a close-up.
 - **Places in the budgets:** `window_sill` adds no mesh and no draw call (it swaps the wall's textures). `proofing_box` adds one mesh, one surface, one draw call. The heaviest visible set (jar, cloth cover, wall, box) is checked by `verify_glb.py` against 16k.
 
 ## 14. Placeholders
@@ -354,6 +360,7 @@ All variants: 18,584 tris (budget 30k). **Visible set** (base + one cover, `arch
   - Onboarding B1 note under the band (ux-designer): about 50 tris, one draw call, no texture. It can carry pencil scribbles but no readable words, because every player-facing string goes through `tr()`. It needs a slot in the jar GLB contract. Not built.
   - Place card illustrations: the place sheet's option cards have an illustration slot (ux §13). Art can draw 5 `place_<id>` icons in the §11 style if ux-designer wants them.
   - The `bubbles` band is taller now that the HUD tucks away when a sheet opens (ux §3). The frustum shift keeps the target centered. One T2 capture at `at_peak` and at maximum rise confirms it (§19.7, row X1).
+- **Phase 6:** see §24.5.
 
 ## 16. The real-time starter look (D-037, for T2)
 
@@ -1411,3 +1418,161 @@ The clear color covers any frame drawn before the world's environment is set. `i
 **Open:**
 - **iOS 18 dark and tinted icons.** Godot 4.7.2 has `icons/icon_1024x1024_dark` and `icons/icon_1024x1024_tinted`. Left empty, iOS uses the master in dark mode and derives a tinted one itself **[unverified on the phone]**. iOS 26 also adds its own edge treatment to icons like this one. Art can render a night variant (the §18.6 look) from the same script if the director wants it.
 - **Android:** the master can feed `launcher_icons/main_192x192`. Adaptive icons need separate foreground and background layers. Deferred with Android (D-054).
+
+## 24. Phase 6: the screw lid, the held jar, the 6C fill range and props
+
+### 24.1 The screw lid (6B, D-088)
+
+Agreed with sourdough-scientist (signed off: a built-in gap, no gasket, so gas can always escape, SCI §12.2), ux-designer (1.0 turn to unscrew) and tech-architect (node names and extras). Built by `build_jar.py`.
+
+| Item | Value |
+|---|---|
+| Look | The Phase 1 turned-oak lid, now a screw cap: Ø 85 mm, a 12 mm skirt over the glass thread, flat top, the same knob. Wood on glass, no gasket |
+| Cover id and node | `loose_lid` and `Jar_Lid_Loose`, unchanged. It never seals: closed, it stops a quarter turn short of snug, its ceiling 1.05 mm above the lip |
+| Neck thread | On `Jar_Glass` surface 0, no new surface. Single start, right hand, pitch 4.2 mm (6 per inch, like a common 70 mm finish), 1.25 turns, ridge 1.5 mm high and 2.6 mm wide, 35 degree run-outs. It starts at 180 degrees so the 160 degree stretch where two ridges stack faces the home camera |
+| The lid's inner thread | Not modeled. The skirt hides it, and its inside clears the ridge crest by 0.5 mm |
+| Unscrew | 1.0 turn counterclockwise seen from above (+ about Godot +Y), rising 4.2 mm. Then a straight lift of `lift_clear_m` (8.75 mm) before it moves sideways. Screwing on is the reverse |
+| Lift with no turn | 13 mm or more. Seated, the skirt reaches 10.95 mm below the rim, so today's `LID_LIFT_M` of 8 mm drags it through the neck (T2 fix) |
+| Seated lid, for the counter shader | `lid_y0` 0.15905, `lid_y1` 0.19735 (replace 0.163 and 0.2035) |
+| GLB extras on `Jar_Lid_Loose` | `thread_pitch_m` 0.0042, `unscrew_turns` 1.0, `unscrew_dir`, `seat_gap_m` 0.00105, `skirt_m`, `lift_clear_m` 0.00875, `rest_spot` = `Spot_Lid` |
+| Other covers | `Jar_Lid_Tight`'s skirt clears the thread crest by 0.4 mm. The cloth drape clears it too |
+
+**Where it rests.** `Spot_Lid` (an Empty in `jar_v0.glb`) at Godot (0.095, 0.01095, -0.085), yawed 25 degrees, right side up on its skirt, foot at y 0. It sits 43 mm clear of the jar, back edge z -0.1275, side edge x 0.1375, so it fits inside the proofing box too (inner back wall -0.14, half width 0.282). The jar never moves between places (§19.1), so one spot serves every place. Whether the lid may come off away from the counter is ux's and tech-architect's call (tech-architect's §15.7 says counter only).
+
+**How it reads at the home frame.** The lid is wider on screen (about 150 pt on the 13 Pro) than the room beside the jar (about 105 pt), so no spot shows all of it clear of the jar. This spot leaves the largest clear tap square: 61 pt on the SE (58 with the 6A info line) and 78 pt on the 13 Pro, where the right screen edge clips 18 pt of the lid. Where they overlap, the lid is behind the jar and seen through the glass. ux uses the projected rect plus 8 pt as the tap target.
+
+**The resting lid on the counter (for T2, tech-architect §15.4).** Blob center (0.095, -0.085), foot ring radius 0.0425 m, top 0.0383 m above the counter, ring strength 0.45 (the jar's is 0.55), width about 5 mm. `lid_rest_k` eases 0 to 1 over the last 4 mm of the set-down.
+
+**Renders** (`art/previews/`): `jar_v0_thread_closeup.png` (the bare neck: two stacked ridges read clearly), `jar_v0_unscrewing.png` (half a turn out), `jar_v0_lid_seated_closeup.png`, `jar_v0_lid_off_home.png` (the lid on its spot at the home framing). In Godot the thread reads more faintly, as soft fresnel lines in the glass, which suits glass.
+
+### 24.2 The held jar (6B, D-089): close-up audit
+
+**Method.** `art/godot/closeup_audit.gd` (dev only, `art/` has a `.gdignore`):
+`/Applications/Godot.app/Contents/MacOS/Godot --path . -s <absolute path>/art/godot/closeup_audit.gd -- --out=DIR [--only=a,b]`.
+It draws `world.tscn` in a 1170 x 2532 SubViewport (13 Pro pixels) with the project's 0.75 3D scale and MSAA, in Tier B, plus 4 shots in Tier A. It fakes the lift: every `Model` child except the Counter moves by (0, 0.05, 0.10) m and turns by the jar's yaw. Shots: the jar lifted at yaw 0, 90, 180 and 270; the side at 0.20, 0.12 and 0.08 m; streaks, band, lid and neck close-ups; held views at 1x and 3x; the counter lifted and resting; fills of 50 and 200 g; hooch at 50, 150 and 200 g.
+
+**Zoom limit: keep `CLOSE_M` 0.12 m from the glass,** so the camera stays at least 0.162 m from the jar axis. At 0.12 m the side bubbles, liner streaks, band, lid oak and neck thread all hold, at 3 rendered px per mask texel. At 0.08 m the bubble cavities show bilinear creases and the 48-segment silhouettes start to show. ux's 3x at the 0.56 m held fit is 0.187 m, so the limit doesn't bite.
+
+| Part | What I saw | Action |
+|---|---|---|
+| Side bubbles | The mask tiles 4 times around (`SIDE_REPEATS` 4), so turning the jar shows the same bubbles every 90 degrees | Fixed with the wrap mask (below). **Blocker for 6B until T2 switches to it** |
+| Glass, band, lid oak, neck thread | Hold at 0.12 m | None |
+| Liner and streaks | Hold at 0.12 m. The liner mask tiles twice around | None now. Streaks are sparse, so the repeat every 180 degrees didn't show in the captures. Re-check in T2's device pass |
+| Cubemap reflections | Still read right with the jar 112 mm off center (50 up, 100 forward) | None |
+| Counter under the lifted jar | The contact ring and drop shadow stay at the jar's resting spot. At +60 degrees the ring sits right behind the held jar | T2 adds two uniforms, below |
+| Into the open jar at +60 degrees | The background is all counter | None |
+
+**The wrap-around side mask (agreed with tech-architect, 32d8937 on their branch).**
+- `assets/textures/starter_side_bubbles_wrap.png`: 2048 x 512, gray + alpha, once around the jar at the same 0.1166 mm texels. `make_starter_masks.py` builds it from the same bubble classes at 4 times the area: 3,865 features, 45.7% coverage (the 512 tile has 48.0%). It is drawn last from the same seeded generator, so the other three masks are byte-identical (checked with `cmp`). Import settings match the old mask (VRAM Uncompressed, mipmaps).
+- T2's switch, in one commit: `SIDE_MASK` in `jar_view.gd` names the wrap file, `SIDE_REPEATS = 1.0`, and the old `starter_side_bubbles.png` and its `.import` are deleted. **`SIDE_TILE_M` stays 0.059690:** it sets only the height of one tile in v, and 512 px is still 59.69 mm.
+- Checked in Godot with exactly that switch made locally and not committed (restored, `src/` clean): the four sides are all different, with the same bubble size and density, and Tier A loads it too (on the Mac). Sheet: `art/previews/jar_v0_side_mask_wrap_check.png`. Top row today, bottom row the wrap mask.
+- VRAM: 2.67 MiB with mips, +2.0 MiB over today. The one exception to the 1024 px rule (§13).
+
+**The counter while the jar is held (for T2; ux adopted the fade on lift and back on put back).** Two new uniforms on the counter shader, `jar_xz` and `jar_lift_m`:
+- Contact ring: multiply by `1 - smoothstep(0.0, 0.004, jar_lift_m)`.
+- Drop shadow: centered on `jar_xz`, softness times `1 + jar_lift_m / 0.05`, strength times `1 / (1 + jar_lift_m / 0.03)^2`, and gone by 0.15 m.
+
+**Held-view ray sweep.** `bake_kitchen_wall.py` now runs `held_coverage_check` by default and with `--coverage-only`. It covers:
+- the jar lifted 35, 50 and 80 mm, and moved 0, 35, 80 and 100 mm toward the camera;
+- camera yaw -12 and 0;
+- pitch -10 to +65 in 2.5 degree steps;
+- distance 0.15 to 0.70 m;
+- the target panned ±42 mm in x and -90 to +100 mm in y;
+- aspects 390/844, 375/667 and 3/4, frame shift 0 and 5%, rays down to the hold bar.
+
+Result: "COVERAGE held jar: 112814208 rays from 361584 poses ... misses within the limits: 0". The highest wall point seen is 0.791 m against a 0.807 m top. The older sweeps are unchanged (0 misses within the limits).
+
+**Budget changes for the close-up.** `Starter_Liner` dropped from 24 rings to 4 (2,304 to 384 tris), because its vertex stage only passes the position on. `generate_lods=false` in `jar_v0.glb.import` (§13).
+
+### 24.3 The 6C fill range and the hooch band (D-093, spec v1.2 §21)
+
+**`classic_jar` holds 50 to 200 g: confirmed, the 200 g cap stands.** A 200 g total fills 40 mm, and 50 g fills 10 mm (`LEVEL_M_PER_G` = 0.030 / 150). The tallest rise inside the bounds is about 103 mm, and a feed just outside them about 115 mm, against the liner top at 125 mm and the shoulder at 129 mm above the floor. Godot captures at 50 g (fed, and 2.5x) and 200 g (2.57x, and 2.89x) all read right, with nothing reaching the shoulder.
+
+**`surface` goes to 78 degrees from 6C** (ux adopted it). At 76 degrees the cap must be at least 33.6 mm above the jar base, but a 50 g fed jar's cap is 18 mm (8 mm floor plus 10 mm). At 78 degrees the sight line clears the lip down to 10 mm.
+
+**The hooch band at 50 and 200 g.** Today's band is a fixed thickness, `hooch_depth` x 10 mm. At 50 g the column is only 10 mm tall, so at `hooch_depth` 1.0 the whole column turns into hooch. At 200 g the same band looks thin. The 6C formula (§5) keeps the band the same share of the column:
+
+| Fill | Today, hooch 1.0 | 6C formula, hooch 1.0 | 6C formula, hooch 0.1 |
+|---|---|---|---|
+| 50 g (10 mm) | 10 mm, the whole column | 3.3 mm | 0.8 mm (the floor; true layer about 0.3 mm) |
+| 150 g (30 mm) | 10 mm | 10 mm, unchanged | 1.0 mm |
+| 200 g (40 mm) | 10 mm | 13.3 mm | 1.3 mm |
+
+- The cap, `HOOCH_MAX_M` 0.014, is `LEVEL_M_MAX` 0.042 / 3.
+- sourdough-scientist checked the physics: 45 g of hooch at `hooch_depth` 1.0 in a 150 g jar, spread over the 38.5 mm inner radius, is 9.7 mm.
+- The 0.8 mm floor applies only below about 120 g at `hooch_depth` 0.1. It shows the hooch the sim produced. The scientist agrees it doesn't misstate safety, because hooch is a normal hunger sign and the scale still reads the true `hooch_g`.
+- tech-architect recorded it in `data-models.md` §7.
+
+**So:** with the 6C formula the band reads right at both 50 g and 200 g. With today's formula it doesn't at 50 g. Evidence: `art/previews/jar_v0_hooch_band_check.png`, rendered with the formula switched locally and then restored.
+- Top row is today, bottom row is the 6C formula.
+- Columns, left to right: 50 g at hooch 1.0; 150 g at 0.46 and 1.0; 200 g at 0.46 and 1.0.
+
+**The hooch pour (ux §24.2, step 2).** The jar tips at most 35 degrees, about its base edge on the bowl side, and the band thins as it pours. This is stylized. A real jar this full needs about 70 degrees before liquid reaches the lip. But the starter is drawn level in jar space, so a deeper tip would show a tilted liquid line. The stream starts at the low lip as a VFX ribbon (§9 budget). Dew-point fog after a fridge move is out of Phase 6 (D-094).
+
+### 24.4 The 6C hand-feed props (spec only, not modeled yet)
+
+The props come in only for the hand feed and the jar sits on the scale the whole time (ux §24.2, mechanics §15.2). So they don't need to read at the home frame, only in their step framings. Nothing here uses pink, orange or red (§2.3).
+
+**Contract:** a separate `assets/3d/kitchen_props.glb`, built by `art/blender/scripts/build_props.py`. Same rules as §12: flat, translation only, meters, placeholder materials with stable names, checked by `verify_glb.py`. All props share one material, `M_Prop`: vertex color is the albedo, and vertex alpha 1 marks oak, which takes `lid_oak_detail.png` (triplanar, as on the lid). Glaze speckle and the flour surface are procedural. **No new textures.**
+
+| Node | Look | Size | Godot position (counter top y 0) | Tris |
+|---|---|---|---|---|
+| `Prop_Scale` | Round kitchen scale. Cream enamel body `#EFE7D8`, pale oak top. A recessed display 44 x 16 mm in the front of the top face, turned to face the home camera (yaw -12). Dark warm glass `#3B3732` with cream digits `#F1E7D6` (9.6:1). The digits are a `Label3D` in Figtree with `tnum`, so they mirror the readout. An 8 mm tare button is part of the mesh: the display zeroing and the beep show the tare | Ø 150 x 20 mm | (0, 0, 0), under the jar | 480 |
+| `Prop_Discard_Bowl` | Stoneware bowl, oat glaze `#E6DCCA` with darker speckle, an unglazed foot ring `#CDBB98` | Ø 125 x 50 mm | (-0.150, 0, 0) | 400 |
+| `Prop_Discard_Fill` | The discard in the bowl, the starter's own tint, a soft mound that grows with the grams | up to Ø 100 x 20 mm | in the bowl | 120 |
+| `Prop_Flour_Canister` | Open ceramic canister, matte cream with one sage band `#8E9F86`. The flour surface sits 15 mm below the rim, tinted by the plan's flour with the §9 dry-flour colors (a mix uses the weighted average) through one color uniform that T2 sets | Ø 100 x 120 mm | (-0.105, 0, -0.140) | 480 |
+| `Prop_Flour_Scoop` | Small oak scoop, rests in the canister | 90 mm long | in the canister | 160 |
+| `Prop_Water_Jug` | Ceramic jug, cream glaze, sage inside the lip, a spout and a handle. Ceramic, not glass: glass would add two more transparent passes. Water shows only as the pour stream | Ø 85 x 110 mm | (0.120, 0, 0.070), spout toward the jar | 560 |
+| `Spot_Scale_Top` | Empty | | (0, 0.020, 0): the jar's floor while it's on the scale. The jar and its lid sit 20 mm higher, so every step framing's target moves up 20 mm | |
+| `Spot_Tip_Pivot` | Empty | | (-0.042, 0.020, 0): the jar tips about the line through here parallel to Godot Z, up to 35 degrees toward -X | |
+| `Spot_Pour_Bowl` | Empty | | (-0.142, 0.050, 0): where the hooch stream and the discard spoon land | |
+
+**One canister, not four.** A feed uses only the plan's flour, so one canister retints per flour. Four canisters would add 3 draw calls and 1,440 tris and would push the cloth-covered feed set over 16k.
+
+**Budget:** about 2,200 tris (cap 2,300), 6 mesh surfaces plus the `Label3D`, so 7 draw calls. (tech-architect's PERF-6C row has 2,600 tris and 6 draw calls from my first estimate. This is tighter, plus the label.) The visible feed set is the jar and its cover, plus the wall and the props:
+
+| Cover | Feed set | Budget |
+|---|---|---|
+| Loose lid | 12,848 + 272 + 2,300 = 15,420 | 16k |
+| Cloth | 13,352 + 272 + 2,300 = 15,924 | 16k |
+
+There is no room for more props.
+
+**Footprint gaps** (mm, from the planned radii):
+
+| Pair | Gap |
+|---|---|
+| Bowl and scale | 12 |
+| Bowl and canister | 35 |
+| Canister and scale | 50 |
+| Jug and scale | 21 |
+| Jug and lid spot | 72 |
+| Lid spot and scale | 10 |
+| Canister and lid spot | 115 |
+
+At 35 degrees the tipped jar's wall is still 23 mm short of the bowl at rim height, so they never touch. The mouth's low lip is at x -0.138, y 0.160, over the bowl.
+
+**Share on screen at the home frame** (the props' projected area inside the screen and the jar band; none covers the lid's tap area except the jug, by 7% on the SE):
+
+| Prop | SE | 13 Pro | 17 Pro Max |
+|---|---|---|---|
+| Scale | 100% | 100% | 99% |
+| Canister | 52% | 26% | 23% |
+| Jug | 21% | 0% | 0% |
+| Bowl | 18% | 4% | 2% |
+
+The portrait frame shows only about ±92 mm around the jar on the 13 Pro, so the step framings bring the props in.
+
+**A starting framing for the hooch step (T2 tunes).** The bowl and the tipped jar, above the step panel (3D kept between 6% and 50% of the screen height):
+- SE: yaw -12, pitch 10, target (-0.07, 0.10, 0), 0.92 m.
+- 13 Pro: yaw -40, pitch 10, target (-0.07, 0.08, 0), 1.02 m.
+- The tipped jar is 199 to 229 pt long.
+
+The discard step frames the mouth, the bowl and the display. Flour and water frame the mouth from about 25 degrees, with the scoop or jug lifted into view.
+
+### 24.5 Open (Phase 6 art)
+
+- **T2:** switch to the wrap mask (three lines, §24.2). Use the seated `lid_y0`/`lid_y1`, set the no-turn lift to 13 mm or more, add `jar_xz`/`jar_lift_m`, and put in the 6C hooch formula (§5).
+- **Liner repeat:** re-check the 2x liner tile in T2's device pass (§24.2).
+- **Props:** model `kitchen_props.glb` when the director releases 6C modeling (held per the brief). The placement waits for ux's and T2's step framings.
+- **The lid off away from the counter:** art supports any place (one `Spot_Lid`). The rule is ux's and tech-architect's.

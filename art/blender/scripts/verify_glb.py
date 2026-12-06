@@ -26,7 +26,12 @@ MESH_NODES = {
     "Rubber_Band": (1, False),
     "Counter": (1, False),
 }
-EMPTY_NODES = ("StarterFloor", "StarterRim")
+EMPTY_NODES = ("StarterFloor", "StarterRim", "Spot_Lid")
+# Phase 6B (art-direction §24.1): the screw lid rests at Spot_Lid, right side up on its skirt. It must sit
+# on the counter, clear the jar, and fit inside the proofing box (inner back wall at z -0.14, §19.3).
+JAR_R = 0.042
+BOX_INNER_BACK_Z = -0.14
+BOX_INNER_HALF_X = 0.282
 TRI_BUDGET = {"Jar_Glass": 5000, "Starter_Body": 4000, "_total": 30000}
 # architecture.md section 11: the rendered scene is 16k tris or fewer. Only one cover
 # shows at a time, so check the base set plus the heaviest cover. The kitchen wall lives in
@@ -377,6 +382,22 @@ def main():
     extra = sorted(set(by_name) - set(MESH_NODES) - set(EMPTY_NODES))
     if extra:
         errors.append("unexpected nodes: " + ", ".join(extra))
+    spot, lid = by_name.get("Spot_Lid"), by_name.get("Jar_Lid_Loose")
+    if spot is not None and lid is not None:
+        prims = g["meshes"][lid["mesh"]]["primitives"]
+        lo_y = min(acc[p["attributes"]["POSITION"]]["min"][1] for p in prims)
+        lid_r = max(max(abs(acc[p["attributes"]["POSITION"]]["min"][i]), abs(acc[p["attributes"]["POSITION"]]["max"][i]))
+                    for p in prims for i in (0, 2))
+        sx, sy, sz = spot.get("translation", [0.0, 0.0, 0.0])
+        clear = math.hypot(sx, sz) - JAR_R - lid_r
+        print("Spot_Lid: lid rests with its foot at y %.5f, %.1f mm clear of the jar, back edge z %.4f, side edge x %.4f"
+              % (sy + lo_y, clear * 1000.0, sz - lid_r, abs(sx) + lid_r))
+        if abs(sy + lo_y) > 1e-5:
+            errors.append("Spot_Lid puts the lid's foot at y %.5f, not on the counter" % (sy + lo_y))
+        if clear < 0.02:
+            errors.append("the lid at Spot_Lid is %.1f mm from the jar (want 20 or more)" % (clear * 1000.0))
+        if sz - lid_r < BOX_INNER_BACK_Z or abs(sx) + lid_r > BOX_INNER_HALF_X:
+            errors.append("the lid at Spot_Lid leaves the proofing box's inside")
     print("total tris:", total_tris, "(budget %d)" % TRI_BUDGET["_total"])
     base = sum(tris_by_node.get(n, 0) for n in VISIBLE_BASE)
     for cover in COVERS:
@@ -391,7 +412,7 @@ def main():
         for e in errors:
             print("  -", e)
         sys.exit(1)
-    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, budgets (all-variants and visible 16k)")
+    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, lid spot, budgets (all-variants and visible 16k)")
 
 
 if __name__ == "__main__":
