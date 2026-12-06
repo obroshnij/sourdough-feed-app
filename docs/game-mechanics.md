@@ -573,7 +573,7 @@ These replace `FeedAction`'s 150 ± 5 g rule: `validate()` checks these bounds i
 | Water | 50% to 150% of the flour in the jar | Pouring stops at whichever comes first, 150% of the flour or the 200 g total: after a 5 g keep and 97 g of flour, that's 98 g (101%), not 145 g. Below 50%, Next waits | A sane paste. The presets use 60 to 125%. Flour first lets this bound be stated. |
 | Total | 50 g to 200 g | Scooping and pouring stop at 200 g. Below 50 g, Next on Water waits, and the player can go back to Flour | 200 g: jar headroom (§2.3). It fills about 40 mm. The tallest rise found inside the bounds (5 g + 97 g + 98 g, 2.53 to 2.57×) reaches about 103 mm. Even a feed past the flour cap (5 g + 130 g + 65 g at 50%, 2.83 to 2.89×) reaches only about 116 mm, under the 125 mm the liner and streaks are built to, and the shoulder starts at 129 mm (art-director, confirmed against the build). The view's own clamp (210 g at a 3.0× rise) is the hard ceiling: the cap never goes past 210 g, nor the rise past 3.0×, without the art-director. 50 g: a visual floor only, so the jar never looks nearly empty after a feed (tech-architect); the sim is fine at 20 g. It fills about 10 mm, and the shader holds up there (art-director). Low fills need a steeper surface view to see in through the mouth; the angle is ux's and art's. |
 
-**Soft notes, never caps** (scientist): a feed thinner than 1:1 (less flour than kept) gets a note that it'll peak sooner and lower and get hungry sooner. A feed thicker than 1:10 gets a note that it'll take a long time to peak. ux places them; narrative writes them.
+**Soft notes, never caps** (scientist): a feed thinner than 1:1 (less flour than kept) gets a note that it'll peak sooner and lower and get hungry sooner. A feed thicker than 1:10 gets a note that it'll take a long time to peak. They show from the Water step on, so scooping flour from 0 g never flashes the 1:1 note (ux §24). ux places them; narrative writes them.
 
 The scientist swept 7 start states × keep 1 to 150 g × flour 5 to 200 g × hydration 40 to 200%: no NaN and nothing out of range.
 
@@ -610,7 +610,7 @@ Inside the bounds, every feed tried from a healthy starter peaks within about 19
 |---|---|
 | Quick | Feed, then "Do it for me": 2 taps with last time's plan (BT-13). |
 | A "Last time" option | When the last feed's grams match no tile at any hydration preset (within 1 g each for keep, flour and water), the sheet shows a fourth option holding those grams, preselected, with "Same as last time". So a by-hand recipe repeats exactly in 2 taps. It never shows when the last feed matches a tile. It keeps its own grams even if they'd exceed today's jar mass: the keep is capped as in §2.2. Layout (ux §24): its own full-width row above the three tiles, so the amount tiles keep their rules. It shows its title over the exact grams, such as "20 · 90 · 90 g", not a ratio. |
-| By hand | The same targets, step by step. |
+| By hand | The same targets, step by step. Every step on its assist is 9 taps, or 10 with hooch (ux §24). While "Last time" is selected, the sheet hides the water row, because the water is part of that recipe; picking a tile brings it back (ux §24). |
 
 ### 15.7 Applying the feed
 
