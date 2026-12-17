@@ -1281,7 +1281,7 @@ The driver is `tests/layout/layout_capture.gd`, run by `tools/qa/layout_matrix.s
 | ID | Given | When | Then | Check |
 |---|---|---|---|---|
 | AC-37.1 | The driver | Every gate | `tests/layout/test_layout_capture_parses.gd`: the driver parses, its 4 sizes and safe areas equal §9 and the headless harness's 3 shared profiles, and any harness device with one of its sizes has the same safe areas. So T3's `iphone_17_pro_402x874` (df5a16a) is checked when it merges: 45 checks pass on df5a16a, and a harness mutant with safe top 59 fails. | auto, QA |
-| AC-37.2 | SE (3rd gen), 17e, 17 Pro, 17 Pro Max at 100% and 150% text, the main screen | `tools/qa/layout_matrix.sh` | Plate top = safe top + 8. Bar bottom = H − (safe bottom + 8). Gutters 16. Bar 72. Jar region ≥ 55% of H. The jar's rims inside the region. Every button ≥ 44 × 44, clear of the safe areas, hit areas apart. No cut text. **Passes: 8 of 8** (2026-12-03, §9.3). | capture, QA |
+| AC-37.2 | SE (3rd gen), 17e, 17 Pro, 17 Pro Max at 100% and 150% text, the main screen (since D-109 the gate runs the SE and the 17 Pro Max at 100%; the rest by flag) | `tools/qa/layout_matrix.sh` | Plate top = safe top + 8. Bar bottom = H − (safe bottom + 8). Gutters 16. Bar 72. Jar region ≥ 55% of H. The jar's rims inside the region. Every button ≥ 44 × 44, clear of the safe areas, hit areas apart. No cut text. **Passes: 8 of 8** (2026-12-03, §9.3). | capture, QA |
 | AC-37.3 | Same sizes, a fit or peek sheet open (feed, environment, inspect) | Same | The band above the sheet ≥ 160 pt (D-062), ending exactly at the top of the panel the player sees, and the jar inside it. **Fails on all 4 sizes** (QA-P5-2): the jar sits high and its top leaves the screen. Reopens AC-24.4 and AC-24.6's intent. **Fixed at t2-view's 076953d (not merged):** t2-view proved the cause with a probe and reports the matrix going from 24 to 9 failing views, 0 of them jar band (their run). Their new `tests/unit/view/test_jar_band.gd` checks it headless. QA's windowed rerun waits for the Mac screen (§9.3). | capture, QA; fix T2 |
 | AC-37.4 | Every sheet | Same | No label broken inside a word, no tile text cut, no panel off screen. **Fails on main** (QA-P5-1, QA-P5-3, QA-P5-4). Reopens AC-24.2. **Passes on T3's df5a16a (not merged):** QA's matrix there gave "RESULT: FAIL (48 views, 20 failed, 0 crashed)" with all 20 jar band (QA-P5-2) and 0 title, tile or panel failures. | capture, QA; fix T3 |
 | AC-37.5 | The full sheets (settings, journal, and feed at 150%) | Same | The band is covered (World hidden), and controls are on screen and ≥ 44. Settings and journal pass. Feed at 150% fails only AC-37.4 on main, and passes on T3's df5a16a. | capture, QA |
@@ -2400,8 +2400,8 @@ The Mac and simulators use **regression gates**: fail on a slowdown of more than
 | Device | Points (UX §2) | Why | Runs |
 |---|---|---|---|
 | iPhone SE (3rd gen) | 375 × 667, home button, safe 20 / 0 | Smallest iOS. UX lists it as supported (OD-14). | AC-12.1, AC-12.2 (150%), AC-12.6, AC-02.5, AC-37 |
-| iPhone 17e | 390 × 844 (verified, safe 47 / 34 from UX) | Smallest current iPhone, and the iPhone 13 Pro's size | AC-12.6, AC-37 |
-| iPhone 17 Pro | 402 × 874, safe 62 / 34 | Reference size, ProMotion. Not in T3's headless harness (OD-53) | AC-37, capture rows |
+| iPhone 17e | 390 × 844 (verified, safe 47 / 34 from UX) | Smallest current iPhone, and the iPhone 13 Pro's size | AC-12.6, AC-37 (by flag since D-109) |
+| iPhone 17 Pro | 402 × 874, safe 62 / 34 | Reference size, ProMotion. Not in T3's headless harness (OD-53) | AC-37 (by flag since D-109), capture rows |
 | iPhone 17 Pro Max | 440 × 956, safe 62 / 34 | Largest, hardest reach | A11Y-07, MAN-03, AC-12.6, AC-37 |
 
 ### 9.3 The Mac window layout matrix (Phase 5, Mac estimate)
