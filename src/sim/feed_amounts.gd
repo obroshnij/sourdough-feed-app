@@ -18,6 +18,8 @@ extends RefCounted
 const FORMAT_VERSION: int = 1
 ## How far water may differ from flour in the file (grams are at 100% hydration).
 const WATER_TOLERANCE_G: float = 0.5
+## matches_any(): how far each of keep, flour and water may be from an amount (mechanics §15.6).
+const MATCH_TOLERANCE_G: float = 1.0
 
 var amounts: Array[FeedAmount] = []
 var default_id: StringName = &""
@@ -137,7 +139,16 @@ func heartiest_id() -> StringName:
 ## each for keep, flour and water (flour types aside). The journal's ratio line and the sheet's "Last time"
 ## option both use it: a feed that matches nothing gets the grams line, and "Last time" shows only then.
 func matches_any(feed: FeedAction) -> bool:
-	return feed != null and false
+	if feed == null:
+		return false
+	for a: FeedAmount in amounts:
+		for h: StringName in FeedPlanner.HYDRATION_IDS:
+			var x: FeedAction = a.action(feed.main_flour(), FeedPlanner.HYDRATION_PRESETS[h])
+			if absf(feed.kept_g - x.kept_g) <= MATCH_TOLERANCE_G \
+					and absf(feed.flour_total_g() - x.flour_total_g()) <= MATCH_TOLERANCE_G \
+					and absf(feed.water_g - x.water_g) <= MATCH_TOLERANCE_G:
+				return true
+	return false
 
 
 ## The amount a feed is closest to by its flour-to-starter ratio f = flour / kept, hydration and flour type
