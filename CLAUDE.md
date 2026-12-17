@@ -16,7 +16,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 **Status:** Phases 2 to 5 are merged into `main` (Phase 5, iOS validation, in PR #4). Phase 6, hands-on starter care (D-085), is on branch `phase-6-hands-on`, in three milestones:
 - **6A "Always know" (done, gated at 2534963, approved on the iPhone):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
 - **6B "Hold the jar" (done, gated at 7782299, approved on the iPhone):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
-- **6C "Feed by hand" (in progress, D-107):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088)
+- **6C "Feed by hand" (code complete, gated at ed4b4df):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -51,7 +51,10 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 26 traces, 4086 ro
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
 # The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
 # so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RESULT: 858 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6B exit, 7782299; tests 772.6 s, about 13 min in all)
+tests/run.sh --strict   # "RESULT: 956 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6C exit, ed4b4df; tests 926.8 s, about 16 min in all)
+
+# Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
+tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6C exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
 python3 -I tools/i18n/check_copy.py .              # 814 strings, "OK: ... pending CSVs", exit 0
