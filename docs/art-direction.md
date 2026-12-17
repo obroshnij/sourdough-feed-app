@@ -1572,7 +1572,7 @@ The props come in only for the hand feed and the jar sits on the scale the whole
 - **`Spot_Scale_Display` and `Spot_Jug_Spout` added**, at T2's ask, so the label and the stream need no hand-placed numbers.
 - **Four codes instead of one:** the flour surface and the discard needed their own tints, and vertex alpha carries them for free.
 - **Per-prop tris** came out a little different (scale 488, bowl 408, scoop 140, jug 516, and the spoon's 112); the total stays under the cap.
-- **Draw calls: 8, not 7.** Seven surfaces plus the `Label3D`. D-097 says 7. Open decision below.
+- **Draw calls: 8, not 7.** Seven surfaces plus the `Label3D`. D-097 said 7; D-112 accepts up to 8 (the binding limits are the 16k feed set and the iPhone 13 Pro frame time). The pour stream adds one more while it shows.
 
 **Checks** (the build and `verify_glb.py`, 2026-12-17):
 
@@ -1609,7 +1609,7 @@ There is no room for more props (112 tris left with the cloth).
 
 The discard step frames the mouth, the bowl and the display. Flour and water frame the mouth from about 25 degrees, with the scoop or jug lifted into view.
 
-**Shadows.** Godot draws no shadow maps here, so the props carry their contact shading in the baked AO (counter included). They cast nothing onto the counter, and the counter shader's fake drop shadow stays at the jar's origin, under the scale. A soft blob per prop in the counter shader is optional (§24.5).
+**Shadows.** The key light has no shadow map on either renderer (`ViewLook.key_shadow` is 0.0 and nothing sets it, so `world.gd` leaves `shadow_enabled` off). A prop's `cast_shadow` setting therefore draws nothing: the props are grounded by their baked AO alone (counter included), and the counter shader's fake drop shadow stays at the jar's origin, under the scale. T2's windowed runs show them sitting on the counter. A soft blob per prop in the counter shader stays optional, for the device check (§24.5).
 
 **Previews** (Cycles, the counter light preset, render-only "148 g" in Figtree):
 - `art/previews/props_v0_on_scale.png`: the jar on the scale and the display.
@@ -1622,7 +1622,6 @@ The discard step frames the mouth, the bowl and the display. Flour and water fra
 
 - **T2:** switch to the wrap mask (three lines, §24.2). Use the seated `lid_y0`/`lid_y1`, set the no-turn lift to 13 mm or more, add `jar_xz`/`jar_lift_m`, and put in the 6C hooch formula (§5).
 - **Liner repeat:** re-check the 2x liner tile in T2's device pass (§24.2).
-- **Props, draw calls (tech-architect, D-097):** the built props are 7 surfaces plus the scale's `Label3D`, so 8 draw calls against D-097's 7. My recommendation is to accept 8 and update PERF-6C (2,264 tris, 8 draws). The alternative: merge the discard into the bowl's mesh and scale its code-0.25 vertices in the vertex shader about the bowl's base, which gets back to 7 for no tris but moves the fill rule into T2's shader.
-- **Props, drop shadows (optional):** a soft blob under each prop in the counter shader, if the step framings look like the props float. The baked AO already darkens each foot.
-- **Props, the starter's pour:** the jar's contents during the 35 degree tip (level surface, the hooch stream) are T2's 6C shader work. The previews hide the starter while tipped.
+- **Props, drop shadows (optional):** a soft blob under each prop in the counter shader, only if the iPhone 13 Pro check shows the props floating. Today the baked AO alone grounds them (no shadow maps, §24.4).
+- **Props, the starter's pour:** T2 keeps the starter's surface and the hooch level with the world while the glass tips (b604e95, `tip_slope`). The hooch stream is T2's. Art re-checks the tipped look on the device. The Blender previews still hide the starter while tipped.
 - **The lid off away from the counter:** art supports any place (one `Spot_Lid`). The rule is ux's and tech-architect's.
