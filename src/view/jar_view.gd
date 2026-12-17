@@ -316,6 +316,14 @@ func set_motion(on: bool) -> void:
 		pops.motion_on = on
 
 
+## 6C: the jar's tip in degrees about its +Z (HandFeedView's hooch pour). The starter's surface and the hooch
+## stay level with the world while the glass tips (tip_slope in starter_common).
+func set_tip(deg: float) -> void:
+	var slope: float = tan(deg_to_rad(clampf(deg, -60.0, 60.0)))
+	for m: ShaderMaterial in starter_materials():
+		m.set_shader_parameter(&"tip_slope", slope)
+
+
 ## Freezes or frees the shader clock (captures and tests use a fixed time).
 func set_time_override(t: float) -> void:
 	visuals.time_override = t

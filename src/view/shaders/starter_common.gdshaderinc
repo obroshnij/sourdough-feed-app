@@ -43,6 +43,10 @@ uniform float motion_k = 1.0;
 uniform float grade_value = 1.0;
 // View only (6C): the plan's dry flour (art-direction §9), set by HandFeedView. Not a state field.
 uniform vec3 feed_flour_tint : source_color = vec3(0.957, 0.937, 0.902);
+// 6C view uniform: tan of the jar's tip about its +Z (HandFeedView's hooch pour; a positive tip takes the
+// mouth toward -X). The starter tips with the glass, so its surface and the hooch tilt back by this to stay
+// level with the world (art note on the tipped jar). 0 whenever the jar stands.
+uniform float tip_slope = 0.0;
 
 // Art-direction.md §5. Mirror these in jar_geometry.gd.
 const float DOME_MAX_M = 0.010;
@@ -107,15 +111,21 @@ float cap_offset(vec2 xz, float t) {
 	return (dome * DOME_MAX_M + lump + breath) * (1.0 - hooch_flat()) * (1.0 - feed_flat());
 }
 
-// Surface height above the floor on the cap.
-float cap_height(vec2 xz, float t) {
-	float r = clamp(length(xz) / starter_r, 0.0, 1.0);
-	return u_level() + feed_h() + (1.0 - r * r) * cap_offset(xz, t);
-}
-
 // Height where the starter meets the glass (the rim), over any feed layers.
 float edge_height() {
 	return u_level() + feed_h();
+}
+
+// 6C: what the tip adds to the surface at xz to keep it level with the world: up on the low side (-X), down
+// on the high side, never under 1 mm above the floor. 0 when the jar stands.
+float tip_term(vec2 xz) {
+	return max(-tip_slope * xz.x, 0.001 - edge_height());
+}
+
+// Surface height above the floor on the cap.
+float cap_height(vec2 xz, float t) {
+	float r = clamp(length(xz) / starter_r, 0.0, 1.0);
+	return u_level() + feed_h() + (1.0 - r * r) * cap_offset(xz, t) + tip_term(xz);
 }
 
 // Same stretch as the art contract (web strands at peak).

@@ -46,12 +46,17 @@ const vec3 MOLD_SPORE = vec3(0.0137, 0.0232, 0.0203);
 varying vec3 v_pos;
 varying vec3 v_nrm;
 varying vec3 v_tan;
+// How far the tip moved this point up the jar (tip_term, weighted as the level is), so the fragment works in
+// the standing jar's heights.
+varying float v_tip;
 
 void vertex() {
 	float t = shape_time(TIME);
 	float w = UV2.y;
 	float cap = w * (1.0 - UV2.x * UV2.x);
-	VERTEX.y += w * (u_level() + feed_h() - authored_h) + cap * cap_offset(VERTEX.xz, t);
+	float tip = w * tip_term(VERTEX.xz);
+	VERTEX.y += w * (u_level() + feed_h() - authored_h) + cap * cap_offset(VERTEX.xz, t) + tip;
+	v_tip = tip;
 	vec3 n = NORMAL;
 	if (NORMAL.y > 0.7 && w > 0.99) {
 		// Macro normal of the displaced cap, from the height function.
@@ -107,6 +112,7 @@ vec4 mold_colony(vec2 xz) {
 void fragment() {
 	float t = shape_time(TIME);
 	vec3 p = v_pos;
+	p.y -= v_tip;
 	float lvl = u_level();
 
 	// Side vs cap, from the normal of the displaced surface (§16.3).
