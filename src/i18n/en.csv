@@ -168,8 +168,6 @@ FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
 FEED_HOOCH_STIR,Stir in
 FEED_LAST_TIME_TITLE,Last time
 FEED_LAST_TIME_VALUE,{keep_g} · {flour_g} · {water_g} g
-FEED_MIX_BTN,Mix
-FEED_MIX_HOLD,Hold to mix.
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
 FEED_ROUTINE_NOTE,Feeding about once a day? A hearty feed lasts longest.
 FEED_SAME_AS_LAST,Same as last time
