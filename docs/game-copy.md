@@ -757,12 +757,10 @@ Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselect
 | `FEED_STEP_HOOCH` | Hooch | 14 |
 | `FEED_STEP_FLOUR` | Flour | 14 |
 | `FEED_STEP_HYDRATION` | Water | 14 |
-| `FEED_MIX_BTN` | Mix | 18 |
 | `FEED_BTN_BY_HAND` | By hand | 18 |
 | `FEED_BTN_DO_IT` | Do it for me | 18 |
 | `FEED_LAST_TIME_TITLE` | Last time | 14 |
 | `FEED_LAST_TIME_VALUE` | {keep_g} · {flour_g} · {water_g} g | 24 |
-| `FEED_MIX_HOLD` | Hold to mix. | 60 |
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
 
@@ -815,7 +813,7 @@ Presets from scientist v1: stiff 60%, standard 100%, loose 125%. No speed or fla
 
 ### 7.3 Feed by hand (Phase 6C, D-088)
 
-The whole feed, the way a baker does it (mechanics §15). Slots are ux §24. The sheet stays the plan and ends in two buttons: `FEED_BTN_BY_HAND` (primary, where Mix was) and `FEED_BTN_DO_IT` (today's quick mix). "Do it for me" is also every step's assist, with the same key. `FEED_MIX_BTN` retires in the same merge as the 6C sheet. `FEED_MIX_HOLD` stays for the quick mix.
+The whole feed, the way a baker does it (mechanics §15). Slots are ux §24. The sheet stays the plan and ends in two buttons: `FEED_BTN_BY_HAND` (primary) and `FEED_BTN_DO_IT` (today's quick mix). "Do it for me" is also every step's assist, with the same key. The old `FEED_MIX_BTN` and `FEED_MIX_HOLD` were retired (D-095, D-114) because nothing uses them.
 
 **The Last time row** (mechanics §15.6) is a full-width row above the tiles, shown only when the last feed's grams match no tile: `FEED_LAST_TIME_TITLE` over `FEED_LAST_TIME_VALUE`, which reads "20 · 90 · 90 g" (kept, flour, water). Its grams fill the footer like any tile. The value uses `{keep_g}`, `{flour_g}` and `{water_g}`, not `{flour}`, which is the flour's name everywhere else.
 
@@ -1213,4 +1211,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 15 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, their two `_SHORT` forms for the last rung, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 746 strings (narrative 126, events 70, game copy 550) and `OK`.
 
-**Phase 6B and 6C, 2026-12-06 (D-088, D-089, ux §23 and §24):** holding the jar and the lid (§3.8) add 11 keys. The hand feed (§7 and §7.3) adds 46: the two sheet buttons, the Last time row's 2, 8 step titles, 10 prompts, 5 actions, Next, 2 targets, on target, the stopped toast, 3 `HAND_A11Y_*`, 10 bound and soft notes and the more-flour button. The journal adds 2 measured-grams lines (§11). Narrative adds 10: `ONBOARD_FEED_BY_HAND`, 7 B7 do-coaches and 2 hold coaches. `JAR_A11Y_DESC` now mentions the double tap. `FEED_MIX_BTN` retires in the 6C sheet's merge. New placeholders `{n}` and `{total}` (1 each). "Scrape" stays banned, so the stir step says "wipe the glass above it clean". ux's `_THICK` note is `HAND_NOTE_BIG`, because "thick" means stiff in baking (scientist). sourdough-scientist signed off every practice, hooch and bound line in this round. `python3 -I tools/i18n/check_copy.py .` reports 815 strings (narrative 136, events 70, game copy 609) and `OK`. Then `FEED_SUMMARY` retires (D-095): 814 strings (game copy 608).
+**Phase 6B and 6C, 2026-12-06 (D-088, D-089, ux §23 and §24):** holding the jar and the lid (§3.8) add 11 keys. The hand feed (§7 and §7.3) adds 46: the two sheet buttons, the Last time row's 2, 8 step titles, 10 prompts, 5 actions, Next, 2 targets, on target, the stopped toast, 3 `HAND_A11Y_*`, 10 bound and soft notes and the more-flour button. The journal adds 2 measured-grams lines (§11). Narrative adds 10: `ONBOARD_FEED_BY_HAND`, 7 B7 do-coaches and 2 hold coaches. `JAR_A11Y_DESC` now mentions the double tap. `FEED_MIX_BTN` and `FEED_MIX_HOLD` were retired after the 6C sheet merged (D-114). New placeholders `{n}` and `{total}` (1 each). "Scrape" stays banned, so the stir step says "wipe the glass above it clean". ux's `_THICK` note is `HAND_NOTE_BIG`, because "thick" means stiff in baking (scientist). sourdough-scientist signed off every practice, hooch and bound line in this round. `python3 -I tools/i18n/check_copy.py .` reports 815 strings (narrative 136, events 70, game copy 609) and `OK`. Then `FEED_SUMMARY` retires (D-095): 814 strings (game copy 608).
