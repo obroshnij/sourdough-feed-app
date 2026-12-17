@@ -10,6 +10,10 @@ extends Control
 ## Skip paths: B1 "I know starters" names on the skip path (every option unlocks) and opens the feed sheet
 ## with no coaches; a mid-tour skip does the same with open_unlocks off (D-062); after the B6 peak it names
 ## on the tour path; in B7 and B8 it removes the remaining coaches.
+## 6C (mechanics §15.8, ux §24.7): B7 is a coached hand feed. After the two read coaches in the feed sheet, a do
+## coach rings By hand; in the feed, one do coach per step sits in the jar band above the step panel, ringing
+## the action button on the gram and stir steps (nothing on the lid and band steps, and no Hooch coach). Coaches
+## never block "Do it for me", Next or ✕; Skip removes them. "Do it for me" in the sheet still feeds, then B8.
 ## Reads Session outputs only and changes the game only through Session and the sheets it drives.
 
 ## The tour ended (finished, skipped or dropped).
@@ -25,6 +29,14 @@ const HUD_FADE_S: float = 0.3
 const COACH_GAP: float = 12.0
 ## B7's second read coach, ringing the amount tiles (D-087, narrative's key).
 const B7_AMOUNT_KEY: StringName = &"ONBOARD_FEED_AMOUNT"
+## B7's do coach on the By hand button (ux §24.7).
+const B7_BY_HAND_KEY: StringName = &"ONBOARD_FEED_BY_HAND"
+## B7's per-step do coaches in the hand feed (ux §24.7). Hooch has none: the tour starter has no hooch.
+const HAND_COACH: Dictionary[StringName, StringName] = {
+	&"open_lid": &"ONBOARD_HAND_OPEN", &"discard": &"ONBOARD_HAND_DISCARD", &"flour": &"ONBOARD_HAND_FLOUR",
+	&"water": &"ONBOARD_HAND_WATER", &"stir": &"ONBOARD_HAND_STIR", &"band": &"ONBOARD_HAND_BAND",
+	&"close_lid": &"ONBOARD_HAND_CLOSE",
+}
 ## Read coach in the feed sheet's band: they never block Mix, so they time out like read coaches.
 const NONE: Array[StringName] = [&"none"]
 
@@ -44,7 +56,8 @@ var demo_running: bool = false
 
 var _coach_read: bool = false
 ## Main-screen coaches go in the card slot, or the toast slot while a card is up; with a sheet open, in the
-## jar band above it. &"card", &"toast" or &"band".
+## jar band above it; in a hand feed, in the jar band above the step panel. &"card", &"toast", &"band" or
+## &"panel".
 var _slot: StringName = &"card"
 var _point: Control = null
 var _token: int = 0
@@ -109,6 +122,11 @@ func setup(root: UiRoot) -> void:
 	flow.tour_skip.connect(skip_tour)
 	ui.smell_finished.connect(_on_smell_finished)
 	ui.feed_sequence_finished.connect(_on_feed_finished)
+	ui.hand_flow.step_changed.connect(_on_hand_step)
+	ui.hand_flow.ended.connect(_on_hand_ended)
+	ui.step_panel.resized.connect(func() -> void:
+		if _slot == &"panel" and coach.is_shown():
+			_place.call_deferred())
 	ui.inspect_sheet.result_shown.connect(func(_r: InspectionReadout) -> void:
 		if beat == &"b5":
 			_inspect_seen = true
@@ -405,13 +423,46 @@ func _b7(coaches: bool) -> void:
 
 
 ## B7 in the sheet: two read coaches in the jar band, the discard read ringing the amount line, then the
-## amount read ringing the tiles (D-087, ux 6A). They never block Mix (no catcher).
+## amount read ringing the tiles (D-087, ux 6A), then the do coach ringing By hand (ux §24.7). None of them
+## blocks a finish (no catcher).
 func _feed_reads() -> void:
 	_slot = &"band"
 	_read(&"ONBOARD_FEED_DISCARD", ui.feed_sheet.amount_label, func() -> void:
 		if beat == &"b7" and ui.feed_sheet.is_open():
-			_read(B7_AMOUNT_KEY, ui.feed_sheet.amount_row(), _hide_coach),
+			_read(B7_AMOUNT_KEY, ui.feed_sheet.amount_row(), func() -> void:
+				if beat == &"b7" and ui.feed_sheet.is_open() and _feed_coaches:
+					_do_in(B7_BY_HAND_KEY, ui.feed_sheet.by_hand_button, &"band")),
 		false)
+
+
+## B7's hand feed: one do coach per step above the step panel (ux §24.7). The coach for a step stays until the
+## step changes; "Do it for me" and Next work under it.
+func _on_hand_step(step: StringName) -> void:
+	if beat != &"b7" or not _feed_coaches or not active:
+		return
+	var key: StringName = HAND_COACH.get(step, &"")
+	if key == &"":
+		_token += 1
+		_hide_coach()
+		return
+	var target: Control = ui.step_panel.action_button if HandFeedFlow.ACTION_STEPS.has(step) else null
+	_do_in(key, target, &"panel", ui.hand_flow.prompt_args())
+
+
+## The hand feed ended: its coach goes. Applied goes on through feed_sequence_finished (ONBOARD_FEED_DONE,
+## then B8). Any other ending (✕, a refusal, mold or an expired draft) leaves B7 open: the sheet keeps the tour
+## amount, and with coaches on, the Feed coach comes back so the tour can go on (ux §24.7).
+func _on_hand_ended(ending: StringName, _result: ActionResult, _preview: FeedPreview) -> void:
+	if beat != &"b7" or not active:
+		return
+	_token += 1
+	_hide_coach()
+	if ending == FeedDraft.ENDING_APPLIED:
+		return
+	ui.feed_sheet.tour = true
+	if _feed_coaches and session != null and session.get_snapshot().can_feed:
+		ui.hud.set_tour_allowed([&"feed"])
+		_do(&"ONBOARD_FEED_COACH", ui.hud.bar_button(&"feed"))
 
 
 func _on_feed_finished() -> void:
@@ -485,12 +536,17 @@ func open_settings_from_page() -> void:
 
 # ------------------------------------------------------------------ coach marks
 func _do(key: StringName, target: Control) -> void:
+	_do_in(key, target, &"card")
+
+
+## A do coach in a given slot, with its text's placeholders (the hand feed's grams).
+func _do_in(key: StringName, target: Control, slot: StringName, args: Dictionary = {}) -> void:
 	_token += 1
 	_coach_read = false
 	_after_read = Callable()
 	catcher.visible = false
-	_slot = &"card"
-	_show_coach(key, target)
+	_slot = slot
+	_show_coach(key, target, args)
 
 
 ## A read coach: advances on a tap anywhere (the catcher on the main screen, the mark itself in a sheet's
@@ -523,10 +579,10 @@ func advance_read() -> void:
 		next.call()
 
 
-func _show_coach(key: StringName, target: Control) -> void:
+func _show_coach(key: StringName, target: Control, args: Dictionary = {}) -> void:
 	_point = target
 	spotlight.point_at(target)
-	coach.present(tr(key), beat != &"b1" and beat != &"b4")
+	coach.present(tr(key).format(args) if not args.is_empty() else tr(key), beat != &"b1" and beat != &"b4")
 	_place.call_deferred()
 
 
@@ -554,6 +610,8 @@ func _place() -> void:
 			var s: Sheet = ui.sheets.sheet(ui.sheets.current_id())
 			var bottom: float = s.open_top() if s != null else ui.hud.bar_top()
 			y = bottom - COACH_GAP - h
+		&"panel":
+			y = ui.step_panel_top() - COACH_GAP - h
 		&"toast":
 			# ux §21.6: under the plate, it follows the plate's live edge while the plate's height eases.
 			y = ui.hud.plate_live_bottom() + COACH_GAP

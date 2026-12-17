@@ -4,11 +4,14 @@ extends Sheet
 ## equal-width ChoiceTiles: the Hooch row (only while hooch shows), the amount tiles (how much to feed, in
 ## grams, the designer's fixed amounts from Session.get_feed_amounts()), the Flour row (2 or more flours
 ## unlocked) and the Water row (hydration unlocked), then one note line. The result block (discard grams and
-## the forecast) and Mix are pinned at the bottom. Past the jar band's cap the tiles scroll; at the largest
-## text the sheet opens full height. It opens on last time's feed, so "feed like last time" is Feed then
-## Mix: 2 taps (AC-05.3). Feeding is always now: nothing here schedules anything for later (D-087).
-## Everything shown comes from Session.preview_feed() or preview_amount(); Mix applies preview.action through
-## Session.apply(). Nothing here does sim math.
+## the forecast) and the two finishes are pinned at the bottom (ux §24.1, D-095): "Do it for me" (secondary,
+## today's Mix and its tactile sequence) and "By hand" (primary, UiRoot starts the hand feed on this plan).
+## Past the jar band's cap the tiles scroll; at the largest text the sheet opens full height. It opens on last
+## time's feed, so "feed like last time" is Feed then "Do it for me": 2 taps (AC-05.3, BT-13). A last feed whose
+## grams match no amount (FeedAmounts.matches_any(), mechanics §15.6) adds a preselected "Last time" option
+## above the tiles. Feeding is always now: nothing here schedules anything for later (D-087).
+## Everything shown comes from Session.preview_feed() or preview_amount(); "Do it for me" applies
+## preview.action through Session.apply(). Nothing here does sim math.
 
 signal mixed(result: ActionResult, preview: FeedPreview)
 ## Mix was tapped and the feed is about to go to Session.apply(). The HUD holds the info line's weight from
@@ -16,6 +19,8 @@ signal mixed(result: ActionResult, preview: FeedPreview)
 signal mix_started()
 ## Session.apply() refused the feed: the weight goes back to following the snapshot.
 signal mix_refused()
+## "By hand" (ux §24.1): UiRoot starts the hand feed with `plan` as its target (the hooch choice included).
+signal by_hand(plan: FeedAction, flour_id: StringName, hydration_pct: float, amount_id: StringName)
 
 const HOOCH: Array[StringName] = [&"pour_off", &"stir_in"]
 const HOOCH_KEYS: Dictionary[StringName, StringName] = {&"pour_off": &"FEED_HOOCH_POUR", &"stir_in": &"FEED_HOOCH_STIR"}
@@ -29,6 +34,8 @@ const TILE_GAP: int = 6
 const LABEL_GAP: float = 12.0
 ## The largest text opens the sheet full height (D-062).
 const FULL_AT_SCALE_PT: int = 24
+## Between the two finishes, side by side or stacked.
+const FINISH_GAP: int = 8
 
 var preview: FeedPreview = null
 ## The selected amount id (Session.get_feed_amounts().ids()), or &"" when last time's feed matches none.
@@ -49,8 +56,22 @@ var water_tiles: Dictionary[StringName, ChoiceTile] = {}
 var amount_label: Label = null
 var forecast_label: Label = null
 var note_label: Label = null
+## The primary finish (ux §24.1).
+var by_hand_button: SdButton = null
+## The secondary finish, today's Mix: the same node as done_button.
+var do_it_for_me_button: SdButton = null
+## The "Last time" option above the amount tiles (ux §24.1): shown only when the last feed's grams match no
+## amount at any water preset, and then preselected. It and the tiles are one single-choice group.
+var last_time_row: ChoiceTile = null
+## The "Last time" option is offered this opening.
+var last_time_offered: bool = false
+## The "Last time" option is the choice (its water is part of the recipe, so the water row hides).
+var last_time: bool = false
+## The last By hand refusal's key (QA's driver prints it).
+var last_refusal: StringName = &""
 
 var _last: FeedAction = null
+var _finish_row: BoxContainer = null
 var _hooch_box: BoxContainer = null
 var _flour_box: VBoxContainer = null
 var _water_box: BoxContainer = null
@@ -79,8 +100,8 @@ func _init() -> void:
 	sheet_id = &"feed"
 	title_key = &"FEED_SHEET_TITLE"
 	height_kind = Sheet.Height.FIT
-	done_key = &"FEED_MIX_BTN"
-	done_primary = true
+	done_key = &"FEED_BTN_DO_IT"
+	done_primary = false
 
 
 func _build_content(box: VBoxContainer) -> void:
@@ -110,6 +131,14 @@ func _build_content(box: VBoxContainer) -> void:
 	_amount_box.add_theme_constant_override(&"separation", 8)
 	box.add_child(_amount_box)
 	_amount_box.add_child(_label(AMOUNT_LABEL_KEY, &"SectionLabel"))
+	last_time_row = ChoiceTile.new(&"last_time")
+	last_time_row.name = "LastTime"
+	last_time_row.button_group = _amount_group
+	last_time_row.visible = false
+	last_time_row.toggled.connect(func(on: bool) -> void:
+		if on and not _syncing:
+			_choose_last_time())
+	_amount_box.add_child(last_time_row)
 	_amount_row = _tile_row("AmountTiles")
 	_amount_box.add_child(_amount_row)
 	# 3. Flour: one row of equal tiles, white_bread, whole_wheat, rye, spelt; only the unlocked ones.
@@ -152,7 +181,27 @@ func _build_content(box: VBoxContainer) -> void:
 	forecast_label.name = "Forecast"
 	footer_box.add_child(forecast_label)
 	done_button.feedback_moment = &"mix"
+	_build_finishes()
 	_build_same_caption()
+
+
+## ux §24.1: "Do it for me" (done_button, secondary) and "By hand" (primary) share the footer, side by side or
+## stacked ("Do it for me" first either way).
+func _build_finishes() -> void:
+	var body: Node = done_button.get_parent()
+	_finish_row = BoxContainer.new()
+	_finish_row.name = "Finishes"
+	_finish_row.add_theme_constant_override(&"separation", FINISH_GAP)
+	body.add_child(_finish_row)
+	body.move_child(_finish_row, done_button.get_index())
+	done_button.reparent(_finish_row, false)
+	done_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	do_it_for_me_button = done_button
+	by_hand_button = SdButton.new(&"FEED_BTN_BY_HAND", SdButton.Variant.PRIMARY)
+	by_hand_button.name = "ByHand"
+	by_hand_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	by_hand_button.pressed.connect(_on_by_hand)
+	_finish_row.add_child(by_hand_button)
 
 
 ## The "✓ Same as last time" caption sits in the title row, or on its own header line when it doesn't fit.
@@ -223,11 +272,17 @@ func _on_open() -> void:
 	_ensure_amount_tiles()
 	amount = session.amount_for(_last)
 	same_as_last = not tour
+	last_time_offered = not tour and not session.get_feed_amounts().matches_any(_last)
+	last_time = last_time_offered
 	if tour:
 		amount = session.get_feed_amounts().tour_id
 		flour = unlocked[0]
 		hydration = &"standard"
 		preview = session.preview_amount(amount, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
+	elif last_time:
+		# mechanics §15.6: the last feed's own grams, preselected.
+		amount = &""
+		preview = session.preview_feed(_last_time_action())
 	elif not is_exact_amount(_last, amount):
 		# game-mechanics (D-087): a last feed that matches no tile opens on the nearest one, without the caption.
 		preview = session.preview_amount(amount, flour, hooch, FeedPlanner.HYDRATION_PRESETS[hydration])
@@ -248,7 +303,7 @@ func prewarm() -> void:
 	if not session.state_changed.is_connected(_drop_warm):
 		session.state_changed.connect(_drop_warm)
 	var last: FeedAction = session.last_feed_action()
-	if not is_exact_amount(last, session.amount_for(last)):
+	if not is_exact_amount(last, session.amount_for(last)) or not session.get_feed_amounts().matches_any(last):
 		return
 	var key: String = _preview_key(last)
 	if _warm != null and _warm_key == key:
@@ -322,7 +377,24 @@ static func hydration_for(feed: FeedAction) -> StringName:
 
 func _choose_amount(id: StringName) -> void:
 	amount = id
+	last_time = false
 	_replan()
+
+
+## The "Last time" option: the last feed's grams again, at the flour now picked.
+func _choose_last_time() -> void:
+	last_time = true
+	amount = &""
+	_replan()
+
+
+## The last feed's own grams (keep, flour and water), with the flour and hooch now picked.
+func _last_time_action() -> FeedAction:
+	var a: FeedAction = _last.copy()
+	var total: float = _last.flour_total_g()
+	a.flour_g = {flour: total}
+	a.hooch_choice = hooch
+	return a
 
 
 func _choose_flour(f: StringName) -> void:
@@ -347,7 +419,9 @@ func _choose_hooch(h: StringName) -> void:
 ## last ratio is kept.
 func _replan() -> void:
 	var pct: float = FeedPlanner.HYDRATION_PRESETS[hydration]
-	if amount != &"":
+	if last_time:
+		preview = session.preview_feed(_last_time_action())
+	elif amount != &"":
 		preview = session.preview_amount(amount, flour, hooch, pct)
 	else:
 		var r: Vector2 = _last.ratio()
@@ -398,7 +472,14 @@ func _refresh() -> void:
 		flour_chips[f].visible = unlocked.has(f)
 		flour_chips[f].set_pressed_no_signal(f == flour)
 		flour_chips[f].queue_redraw()
-	_water_box.visible = not tour and session != null and session.is_unlocked(&"hydration")
+	# ux §24.1: while "Last time" is the choice, its water is part of the recipe, so the water row hides.
+	_water_box.visible = not tour and session != null and session.is_unlocked(&"hydration") and not last_time
+	last_time_row.visible = last_time_offered
+	if last_time_offered:
+		last_time_row.set_texts(tr(&"FEED_LAST_TIME_TITLE"), _fmt(&"FEED_LAST_TIME_VALUE", {
+			"keep_g": roundi(_last.kept_g), "flour_g": roundi(_last.flour_total_g()), "water_g": roundi(_last.water_g)}))
+		last_time_row.set_pressed_no_signal(last_time)
+		last_time_row.queue_redraw()
 	for w: StringName in water_tiles:
 		water_tiles[w].set_pressed_no_signal(w == hydration)
 		water_tiles[w].queue_redraw()
@@ -418,6 +499,7 @@ func _refresh() -> void:
 	same_as_last = _matches_last()
 	_same_row.visible = same_as_last
 	done_button.disabled = preview.reason_key != &""
+	by_hand_button.disabled = preview.reason_key != &""
 	_syncing = false
 	_relayout_inline.call_deferred()
 
@@ -446,7 +528,7 @@ func _refresh_new_dots() -> void:
 		water_tiles[w].show_new_dot = water_new and w != hydration
 
 
-## Mix: one plain tap (ux-design §8: never a hold).
+## "Do it for me": today's Mix, one plain tap (ux-design §8: never a hold).
 func _on_done() -> void:
 	if preview == null or session == null or _mixing:
 		return
@@ -464,6 +546,24 @@ func _on_done() -> void:
 		_mixing = false
 		note_label.visible = true
 		note_label.text = tr(result.reason_key)
+
+
+## "By hand" (ux §24.1): UiRoot starts the hand feed on this plan, or shows its refusal here (show_refusal()).
+func _on_by_hand() -> void:
+	if preview == null or session == null or _mixing or preview.action == null:
+		return
+	var plan: FeedAction = preview.action.copy()
+	if preview.hooch_step:
+		plan.hooch_choice = hooch
+	var pct: float = plan.hydration_pct() if last_time else FeedPlanner.HYDRATION_PRESETS[hydration]
+	by_hand.emit(plan, flour, pct, amount)
+
+
+## The hand feed was refused (Session.begin_hand_feed()): the reason shows in the note line, the sheet stays.
+func show_refusal(reason_key: StringName) -> void:
+	last_refusal = reason_key
+	note_label.visible = true
+	note_label.text = tr(reason_key)
 
 
 func close() -> void:
@@ -501,6 +601,24 @@ func _relayout_inline() -> void:
 	_fit_columns(amount_tiles, width)
 	_fit_columns(flour_chips, width)
 	_place_caption(largest)
+	_fit_finishes(width)
+
+
+## ux §24.1: side by side when both labels fit half the width, else stacked.
+func _fit_finishes(width: float) -> void:
+	if _finish_row == null:
+		return
+	var half: float = (width - float(FINISH_GAP)) * 0.5
+	var stack: bool = false
+	for b: SdButton in [done_button, by_hand_button]:
+		var font: Font = b.get_theme_font(&"font")
+		var pt: int = b.get_theme_font_size(&"font_size")
+		var box: StyleBox = b.get_theme_stylebox(&"normal")
+		var w: float = font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x if font != null else 0.0
+		if ceilf(w + (box.get_minimum_size().x if box != null else 0.0)) > half:
+			stack = true
+	if _finish_row.vertical != stack:
+		_finish_row.vertical = stack
 
 
 ## ux §8.1 (Phase 5): tile labels never ellipsize or shrink. A row breaks when a tile's longest word, measured,
