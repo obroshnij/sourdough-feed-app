@@ -91,6 +91,11 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_places.py
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/render_flour_reference.py
 
+# 6C kitchen props (art §24.4, D-112): "PASS: props nodes ..." and exit 0. Rebuild with build_props.py
+# (about 90 s with previews, 0.8 s with -- --no-preview; run by art-director; ends "PASS: props 2264 tris ...")
+python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_props.py
+
 # Rebuild the kitchen wall GLB, day and night textures and check sheet (about 60 s, run by art-director).
 # Ends with a ray coverage check over the whole orbit: 0 misses within the limits.
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/bake_kitchen_wall.py
