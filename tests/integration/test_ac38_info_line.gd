@@ -79,6 +79,15 @@ func test_ac38_4_mix_changes_the_line_once_with_the_pill() -> void:
 		var before: String = ui.hud.info_text()
 		var pill0: StringName = ui.hud.status_pill.state_id
 		await tap_action(&"feed")
+		# 40/30/30 matches no tile, so since 6C the sheet preselects "Last time" (AC-42.7), which would repeat it
+		# and leave 100 g. Pick the light tile the way a finger does, so the quick path applies a tile again.
+		var light: ChoiceTile = ui.feed_sheet.amount_tiles[&"light"]
+		light.button_down.emit()
+		light.button_up.emit()
+		light.button_pressed = true
+		light.pressed.emit()
+		check_eq(ui.feed_sheet.amount, &"light", "%s: the light tile is the amount" % tag)
+		check(ui.feed_sheet.get(&"last_time") != true, "%s: Last time is no longer chosen" % tag)
 		var done: Array[bool] = [false]
 		ui.feed_sequence_finished.connect(func() -> void: done[0] = true, CONNECT_ONE_SHOT)
 		ui.feed_sheet.done_button.pressed.emit()
