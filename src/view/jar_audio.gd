@@ -13,6 +13,8 @@ extends Node
 
 ## Each one-shot that starts, by file name (no extension). Tests listen to it.
 signal voice_started(file: String)
+## Every sound asked for, found in the build or not, by file name. voice_started is only for files that play.
+signal sound_requested(file: String)
 
 const DIR: String = "res://assets/audio/"
 const SFX_POOL: int = 6
@@ -26,6 +28,22 @@ const SETTLE_FADE_S: float = 0.12
 ## ends, 80 ms after the tap. Measured -2.0 dBFS at the worst moment, against +2.3 with the snap at the tap.
 const SKIP_FADE_S: float = 0.08
 const PITCH_CYCLE: Array[float] = [1.0, 1.03, 0.97]
+## 6C (audio-direction §10.2, §10.5, D-111). At most one spoonful or scoop sound per SPOON_GAP_S: extra
+## ones are dropped, never queued (a fast assist).
+const SPOON_GAP_S: float = 0.2
+## A pour loop's fade out: the release, a bound, the target's catch, a step change, an ending.
+const POUR_FADE_S: float = 0.08
+## How long a 1 g tap on the jug pours before its fade.
+const POUR_TAP_S: float = 0.15
+## The settle's band_snap starts no sooner than this after lid_snug started (D-111), for the quick feed's
+## Skip too: the two stacked over full scale 14 ms apart.
+const SNUG_CLEAR_S: float = 0.05
+## The 6C one-shots with variants: base name to count, played base_1 .. base_N round robin.
+const VARIANTS: Dictionary[String, int] = {"feed_spoon": 3, "feed_flour": 3, "stir_circle": 2}
+## The two pour loops (a smpl chunk loops them; Detect From WAV).
+const LOOPS: Array[String] = ["hooch_pour", "feed_water"]
+const SCALE_BEEP: String = "scale_beep"
+const SCRAPE: String = "feed_scrape"
 const SILENT_DB: float = -60.0
 
 ## Bus.feedback moment to file (audio-direction.md §3). &"poke" has no sound.
@@ -33,6 +51,9 @@ const FEEDBACK: Dictionary[StringName, String] = {
 	&"tap": "ui_tap", &"mix": "ui_tap", &"tick": "ui_tick", &"toggle_on": "ui_toggle_on",
 	&"toggle_off": "ui_toggle_off", &"name": "event_chime_soft",
 	&"status": "status_tick", &"discard": "mold_discard",
+	# 6C: one beep for the tare and the target (D-111). feed_hold, feed_tick and feed_bound play nothing, and
+	# stir_circle and stir_done neither: the 3D spoon plays its circles and the scrape (audio-direction §10.2).
+	&"feed_target": "scale_beep",
 }
 ## Bus.feed_moment step to file. settle is the band snap.
 const FEED: Dictionary[StringName, String] = {
@@ -72,6 +93,16 @@ var _pitch_i: Dictionary[String, int] = {}
 var _skip_at: float = -1.0
 ## When a Skip's band_snap starts (tick() starts it). -1 when none waits.
 var _snap_at: float = -1.0
+## The clock lid_snug last started (SNUG_CLEAR_S), -1 when none.
+var _snug_at: float = -1.0
+## The clock of the last spoonful or scoop sound (SPOON_GAP_S), -1 when none.
+var _land_at: float = -1.0
+## The next variant index per VARIANTS base.
+var _variant_i: Dictionary[String, int] = {}
+## Whether a file is in the build: a 6C sound missing before its set lands is silent.
+var _exists: Dictionary[String, bool] = {}
+## A pour loop fades at this clock (a 1 g tap's POUR_TAP_S): file to clock.
+var _loop_stop_at: Dictionary[String, float] = {}
 
 
 ## One pooled player and its books, in JarAudio's clock seconds.
@@ -86,6 +117,8 @@ class Voice:
 	var fade_len: float = 0.0
 	## A steal: the sound that starts on this player once the fade ends.
 	var next: String = ""
+	## A pour loop: no natural end, never stolen (audio-direction §10.2).
+	var loop: bool = false
 
 	func _init(p: AudioStreamPlayer) -> void:
 		player = p
@@ -143,6 +176,9 @@ func _load(file: String) -> AudioStream:
 func play(file: String) -> AudioStreamPlayer:
 	if file.is_empty():
 		return null
+	sound_requested.emit(file)
+	if not has_file(file):
+		return null
 	var pool: Array[Voice] = _ui if bus_for(file) == &"Ui" else _sfx
 	for v: Voice in pool:
 		if not v.busy(_clock):
@@ -154,12 +190,24 @@ func play(file: String) -> AudioStreamPlayer:
 	return oldest.player
 
 
-## The voice a steal takes: the oldest that isn't already waiting to start a stolen sound. When every
-## voice is waiting, the oldest one's waiting sound is replaced.
+## True when res://assets/audio/<file>.wav is in the build. Cached.
+func has_file(file: String) -> bool:
+	if not _exists.has(file):
+		_exists[file] = ResourceLoader.exists(DIR + file + ".wav")
+	return _exists[file]
+
+
+## The voice a steal takes: the oldest that isn't already waiting to start a stolen sound and isn't a pour
+## loop. When every such voice is waiting, the oldest one's waiting sound is replaced.
 func _oldest(pool: Array[Voice]) -> Voice:
 	var best: Voice = null
 	for v: Voice in pool:
-		if v.next == "" and (best == null or v.started < best.started):
+		if v.next == "" and not v.loop and (best == null or v.started < best.started):
+			best = v
+	if best != null:
+		return best
+	for v: Voice in pool:
+		if not v.loop and (best == null or v.started < best.started):
 			best = v
 	if best != null:
 		return best
@@ -181,8 +229,10 @@ func _start(v: Voice, file: String) -> void:
 	var length: float = p.stream.get_length() if p.stream != null else 0.0
 	v.file = file
 	v.next = ""
+	v.loop = file in LOOPS
 	v.started = _clock
-	v.ends = _clock + length / p.pitch_scale
+	# A loop's voice stays open until its fade ends.
+	v.ends = INF if v.loop else _clock + length / p.pitch_scale
 	v.fade_end = -1.0
 	if _can_sound():
 		p.play()
@@ -272,8 +322,14 @@ func tick(delta: float) -> void:
 				v.player.volume_db = maxf(linear_to_db(maxf(k, 0.0001)), SILENT_DB)
 		elif v.file != "" and _clock >= v.ends:
 			v.file = ""
+		if v.file == "":
+			v.loop = false
 		if v.file == "" and v.next != "":
 			_start(v, v.next)
+	for f: String in _loop_stop_at.keys():
+		if _clock >= _loop_stop_at[f]:
+			_loop_stop_at.erase(f)
+			stop_loop(f)
 	# After the voices, so the Skip fade has freed its players when the snap starts.
 	if _snap_at >= 0.0 and _clock >= _snap_at:
 		_snap_at = -1.0
@@ -307,6 +363,8 @@ func on_lid(event: StringName, cause: StringName) -> void:
 		_tick_at = _clock
 		play(THREAD_TICK % (posmod(e.substr(5).to_int(), THREAD_TICKS) + 1))
 		return
+	if event == &"snug":
+		_snug_at = _clock
 	play(LID.get(event, ""))
 
 
@@ -322,9 +380,19 @@ func on_feed(step: StringName) -> void:
 	if _skip_at >= 0.0 and _skip_at == _clock:
 		_skip_at = -1.0
 		_snap_at = _clock + SKIP_FADE_S
+		# Never sooner than SNUG_CLEAR_S after lid_snug (D-111), on a Skip too.
+		_snap_at = maxf(_snap_at, _snug_clear_at())
 		return
 	fade_out("feed_stir", SETTLE_FADE_S)
+	if _snug_clear_at() > _clock:
+		_snap_at = _snug_clear_at()
+		return
 	play(FEED[&"settle"])
+
+
+## The earliest clock band_snap may start after the last lid_snug (SNUG_CLEAR_S), or -1.
+func _snug_clear_at() -> float:
+	return _snug_at + SNUG_CLEAR_S if _snug_at >= 0.0 else -1.0
 
 
 ## Bus.feed_skipped (D-083), sent right before the Skip's settle: every feed sound still playing fades out
@@ -341,6 +409,64 @@ func on_feed_skip() -> void:
 ## A feed step's own sound (hooch, discard, scoop, pour, stir), not the band snap.
 static func _is_feed_step(file: String) -> bool:
 	return file != "" and file != FEED[&"settle"] and file in FEED.values()
+
+
+# ------------------------------------------------------------------ 6C, the hand feed (audio-direction §10.2)
+
+## One of a VARIANTS base's files, round robin (never the same twice in a row).
+func play_variant(base: String) -> AudioStreamPlayer:
+	var n: int = VARIANTS.get(base, 1)
+	var i: int = _variant_i.get(base, 0)
+	_variant_i[base] = (i + 1) % n
+	return play("%s_%d" % [base, i + 1])
+
+
+## A spoonful landing in the bowl (feed_spoon) or a scoop landing on the starter (feed_flour). Spoon and
+## scoop share one SPOON_GAP_S: a landing closer than that to the last plays nothing. True when it played.
+func play_land(base: String) -> bool:
+	if _land_at >= 0.0 and _clock - _land_at < SPOON_GAP_S:
+		return false
+	_land_at = _clock
+	play_variant(base)
+	return true
+
+
+## Starts a pour loop from the file's start, unless it is already pouring (a fade in progress restarts it).
+func start_loop(file: String) -> void:
+	_loop_stop_at.erase(file)
+	if loop_live(file):
+		return
+	play(file)
+
+
+## A 1 g tap on the jug: the loop pours POUR_TAP_S, then fades.
+func tap_loop(file: String) -> void:
+	start_loop(file)
+	_loop_stop_at[file] = _clock + POUR_TAP_S
+
+
+## Fades a pour loop out over `seconds` (POUR_FADE_S by default).
+func stop_loop(file: String, seconds: float = POUR_FADE_S) -> void:
+	_loop_stop_at.erase(file)
+	for v: Voice in _sfx:
+		if v.file == file and v.loop and v.next == "":
+			_fade(v, seconds)
+		if v.next == file:
+			v.next = ""
+
+
+## Every pour loop fades (a step change, an ending). One-shots finish.
+func stop_loops() -> void:
+	for f: String in LOOPS:
+		stop_loop(f)
+
+
+## A pour loop is sounding and not fading out.
+func loop_live(file: String) -> bool:
+	for v: Voice in _sfx:
+		if v.file == file and v.loop and v.live(_clock) and v.fade_end < 0.0:
+			return true
+	return false
 
 
 func on_event(event_id: StringName, tier: StringName) -> void:
@@ -368,6 +494,9 @@ func _notification(what: int) -> void:
 		_skip_at = -1.0
 		_snap_at = -1.0
 		_tick_at = -1.0
+		_snug_at = -1.0
+		_land_at = -1.0
+		_loop_stop_at.clear()
 
 
 func _process(delta: float) -> void:
