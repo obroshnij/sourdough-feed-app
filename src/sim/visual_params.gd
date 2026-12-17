@@ -8,13 +8,13 @@ const UNIFORMS: Array[StringName] = [
 	&"level_m", &"rise", &"dome", &"activity", &"bubble_density", &"peak_line", &"lumps",
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
+	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
 ]
 ## Fields that are real in the sim but not yet shader uniforms. T2 declares each in the starter shaders, then
 ## T1 moves it into UNIFORMS in one small commit (T2's test_starter_uniforms checks every UNIFORMS name against
-## the shaders). copy() and to_dict() carry them. Empty from `crack`'s move (Phase 4) until 6C.
-## 6C (architecture §16.3, data-models §7): the hand feed in progress, from VisualMapper.during_feed(). All 0 and
-## false outside a hand feed, so every existing trace and golden is unchanged.
-const PENDING_UNIFORMS: Array[StringName] = [&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix"]
+## the shaders). copy() and to_dict() carry them. Empty again since 6C's feed_* fields moved into UNIFORMS
+## (after T2's fb6163a declared them). The view-only tip_slope is not a field, so it never comes here.
+const PENDING_UNIFORMS: Array[StringName] = []
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030

@@ -239,7 +239,8 @@ func test_visual_mapper_rules() -> void:
 				var delta: float = absf(float(v.get(f)) - float(prev.get(f)))
 				worst[f] = maxf(float(worst.get(f, 0.0)), delta)
 		for u: StringName in VisualParams.UNIFORMS:
-			if u != &"tint" and u != &"time_override" and u != &"level_m" and u != &"rise" and u != &"peak_line":
+			if u != &"tint" and u != &"time_override" and u != &"level_m" and u != &"rise" and u != &"peak_line" \
+					and typeof(v.get(u)) == TYPE_FLOAT:
 				var x: float = v.get(u)
 				if x < -1.0 or x > 1.0:
 					fail("%s out of range: %s" % [u, x])
