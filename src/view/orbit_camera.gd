@@ -40,6 +40,11 @@ signal zoom_limit_reached()
 ## Reduce motion: a move was made as a cut. The view crossfades from the old frame over fade_s
 ## (ux-design §16: 200 ms for inspect and "Show me", 150 ms for the double-tap reset).
 signal cut(fade_s: float)
+## 6C, a hand feed (ux §24.2): a press on the jar that World routed to ROUTE_FEED, its one-finger drags and its
+## release. Positions in viewport units, the drag in pt. HandFeedView turns them into hand_feed_input.
+signal feed_pressed(pos: Vector2)
+signal feed_dragged(delta_pt: Vector2, pos: Vector2)
+signal feed_released(pos: Vector2)
 
 const HOME_TARGET: Vector3 = Vector3(0.0, 0.105, 0.0)
 const HOME_DISTANCE: float = 0.58
@@ -108,6 +113,11 @@ const ROUTE_HELD: StringName = &"held"
 const ROUTE_LID_TWIST: StringName = &"lid_twist"
 const ROUTE_LID_CARRY: StringName = &"lid_carry"
 const ROUTE_NONE: StringName = &"none"
+## 6C: the hand feed's gesture on the jar (HandFeedView).
+const ROUTE_FEED: StringName = &"feed"
+## 6C: a step change's camera move (ux §24.2: 400 ms, cubic in and out), and the entry's (§24.8, 600 ms).
+const FEED_STEP_S: float = 0.4
+const FEED_ENTRY_S: float = 0.6
 ## Pitch while held: -5 to +35 degrees, up to +60 with the lid off (a look into the mouth), 5 degree band.
 const HELD_PITCH_MIN: float = -5.0
 const HELD_PITCH_MAX: float = 35.0
@@ -180,6 +190,9 @@ var held_lid_off: bool = false
 var held_focus: Vector3 = Vector3.INF
 ## The route of the gesture now down.
 var route: StringName = ROUTE_ORBIT
+## 6C: a hand feed owns the camera (ux §24.2): no orbit, pinch, inertia, idle return or limit settle. Its step
+## framings (feed_frame) may go past the orbit limits, such as the Stir step's 45 degree look into the mouth.
+var feed_mode: bool = false
 
 var _anim_from: Pose
 var _anim_to: Pose
@@ -432,7 +445,7 @@ func set_jar_region(region: Rect2, screen_h_pt: float) -> void:
 	_region_scale = maxf(fit / FIT_DIST_MAX, 1.0)
 	home_target = JAR_CENTER
 	_screen_h_pt = screen_h_pt
-	if focus_target == &"" and not gestures.active() and not held_mode and not _hold_move:
+	if focus_target == &"" and not gestures.active() and not held_mode and not _hold_move and not feed_mode:
 		target = home_target
 	# The first region frames the jar at once (under the launch cover). Later ones ease.
 	_shift_from = frame_shift
@@ -518,6 +531,8 @@ func press(index: int, pos: Vector2) -> void:
 		_lid_buffer = Vector2.ZERO
 		_lid_dragging = false
 		_lid_pos = pos
+		if route == ROUTE_FEED:
+			feed_pressed.emit(pos)
 	gestures.press(index, pos * _pt_per_unit(), now_ms.call() as int)
 
 
@@ -566,6 +581,8 @@ func _on_ended() -> void:
 		_turn_vel_pt_s = 0.0
 	elif (route == ROUTE_LID_TWIST or route == ROUTE_LID_CARRY) and _lid_dragging:
 		lid_released.emit(route, _lid_pos)
+	elif route == ROUTE_FEED:
+		feed_released.emit(_lid_pos)
 	_lid_dragging = false
 	_lid_buffer = Vector2.ZERO
 	if yaw_velocity == 0.0 and pitch_velocity == 0.0:
@@ -587,9 +604,13 @@ func _on_orbited(delta_pt: Vector2) -> void:
 			_lid_buffer = Vector2.ZERO
 			lid_dragged.emit(route, d, _lid_pos)
 			return
+		ROUTE_FEED:
+			if gestures.fingers.size() == 1:
+				feed_dragged.emit(delta_pt, _lid_pos)
+			return
 		ROUTE_NONE:
 			return
-	if focus_target != &"" or held_mode or _hold_move:
+	if focus_target != &"" or held_mode or _hold_move or feed_mode:
 		return
 	var dyaw: float = -delta_pt.x * YAW_PER_PT
 	var dpitch: float = delta_pt.y * PITCH_PER_PT
@@ -603,7 +624,7 @@ func _on_pinched(scale: float, center_pt: Vector2) -> void:
 	if route == ROUTE_HELD and held_mode:
 		_held_zoom_at(scale, center_pt / maxf(_pt_per_unit(), 0.0001), true)
 		return
-	if focus_target != &"" or route != ROUTE_ORBIT or held_mode or _hold_move:
+	if focus_target != &"" or route != ROUTE_ORBIT or held_mode or _hold_move or feed_mode:
 		return
 	_zoom_by(scale, true)
 
@@ -952,8 +973,10 @@ func _coast(delta: float) -> void:
 					target = c + (target - c) * f
 				zoom = z
 		return
-	if reduce_motion:
+	if reduce_motion or feed_mode:
 		stop_inertia()
+	if feed_mode:
+		return
 	var moving: bool = yaw_velocity != 0.0 or pitch_velocity != 0.0
 	yaw += yaw_velocity * delta
 	pitch += pitch_velocity * delta
@@ -988,7 +1011,8 @@ static func _settle(value: float, lo: float, hi: float, k: float) -> float:
 
 
 func _idle(delta: float) -> void:
-	if gestures.active() or focus_target != &"" or _anim_t >= 0.0 or reduce_motion or held_mode or _hold_move:
+	if gestures.active() or focus_target != &"" or _anim_t >= 0.0 or reduce_motion or held_mode or _hold_move \
+			or feed_mode:
 		_idle_s = 0.0
 		return
 	_idle_s += delta
@@ -1047,6 +1071,26 @@ func _animate(delta: float) -> void:
 
 func is_animating() -> bool:
 	return _anim_t >= 0.0
+
+
+# ------------------------------------------------------------------ 6C, the hand feed
+
+## Into or out of the hand feed's camera. Out leaves the pose where it is: World sends it home.
+func set_feed_mode(on: bool) -> void:
+	feed_mode = on
+	stop_inertia()
+	_idle_s = 0.0
+	if on:
+		focus_target = &""
+		_free_pose = null
+		_nudge_from = -1.0
+
+
+## A step's framing over `seconds` (ux §24.2: FEED_STEP_S, the entry FEED_ENTRY_S), cubic in and out. A press
+## doesn't stop it. 0 cuts.
+func feed_frame(pose: Pose, seconds: float) -> void:
+	_hold_move = seconds > 0.0
+	_move_to(pose, seconds, Ease.IN_OUT_CUBIC)
 
 
 func apply_pose() -> void:
