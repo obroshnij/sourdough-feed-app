@@ -3,11 +3,11 @@ extends GameAction
 ## A feed (data-models.md §4, spec §2.1 and §6). Carries grams, so the sim and journal never depend on UI math.
 
 const TARGET_TOTAL_G: float = 150.0
-## game-mechanics §2.3 gives 154 g for 1:5:5 (flour and water rounded to 5 g); data-models §4 says
-## within 1 g of 150. This tolerance admits the designer's presets. Open decision for the director.
-## Since D-090 only the upper cap applies (jar capacity, mechanics §2.3): a starter lighter than the amount to
-## keep keeps all of it, and the feed goes ahead with a smaller total.
+## How far a ratio preset's total may sit from TARGET_TOTAL_G: game-mechanics §2.3 gives 154 g for 1:5:5 (flour
+## and water rounded to 5 g). Since 6C (D-094) validate() no longer uses it: FeedBounds.check() caps the total at
+## 200 g. Kept for the presets' own tests.
 const MASS_TOLERANCE_G: float = 5.0
+## The pre-6C hydration range. validate() now uses FeedBounds' 50 to 150%. Kept for reference only.
 const HYDRATION_MIN: float = 40.0
 const HYDRATION_MAX: float = 200.0
 const HOOCH_CHOICES: Array[StringName] = [&"pour_off", &"stir_in"]
@@ -124,28 +124,22 @@ static func from_dict(d: Dictionary) -> FeedAction:
 	return a
 
 
+## 6C (D-094, architecture §16.2): the moldy and canonical-id checks here, then the hand-feed bounds through
+## FeedBounds.check() (keep, flour, water and the 200 g total). The 150 +/- 5 g rule is gone, so no feed inside
+## the bounds is refused when the lid closes, and every 6A amount at every hydration preset still passes.
 func validate(state: StarterState, _env: EnvironmentState, _catalog: SimCatalog) -> StringName:
 	if state.moldy:
 		return REASON_MOLDY
-	if kept_g < 1.0 or kept_g > state.mass_g:
-		return REASON_KEEP_RANGE
 	if flour_g.is_empty():
 		return REASON_FLOUR
 	for k: StringName in flour_g:
 		if not SimConstants.FLOURS.has(k) or flour_g[k] < 0.0:
 			return REASON_FLOUR
-	if flour_total_g() <= 0.0:
-		return REASON_FLOUR
 	if water_g < 0.0:
 		return REASON_WATER
-	var h: float = hydration_pct()
-	if h < HYDRATION_MIN or h > HYDRATION_MAX:
-		return REASON_WATER
-	if mass_after_g() > TARGET_TOTAL_G + MASS_TOLERANCE_G:
-		return REASON_MASS
 	if not HOOCH_CHOICES.has(hooch_choice):
 		return REASON_HOOCH_CHOICE
-	return &""
+	return FeedBounds.check(self, state)
 
 
 func to_dict() -> Dictionary:

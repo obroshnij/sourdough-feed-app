@@ -13,6 +13,10 @@ const MOLD_SHOWN: float = 0.75
 const BIG_BUBBLE_U: float = 0.85
 ## The least crack the jar shows once the top cracks (Inspection.shows_cracks), art-direction §20.2.
 const CRACK_FLOOR: float = 0.35
+## 6C: the feed_u during_feed() feeds its look with. The look right after a feed doesn't depend on it (HF-04).
+const FEED_LOOK_U: float = 0.5
+## 6C: the flour and water layers' top (data-models §7), about 150 g at the paste's LEVEL_M_PER_G.
+const FEED_LAYER_M_MAX: float = 0.03
 
 
 static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
@@ -21,12 +25,49 @@ static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
 	return from_derived(s, env, StateDeriver.derive(s, env))
 
 
-## 6C (architecture §16.3): what the jar shows mid hand feed. from_state() with the draft's measured grams on
-## top: the level follows the kept grams after the discard, the hooch band is gone once poured off, the flour and
-## water layers sit on the starter, and feed_mix blends toward the look right after the feed. Hard rule 2: only
-## the real state and the player's own measured grams. A moldy starter is never shown being fed: from_state().
+## 6C (architecture §16.3): what the jar shows mid hand feed. Hard rule 2: only the real state and the player's
+## own measured grams, nothing invented.
+## - Before stirring (feed_mix 0): from_state() of the live state, with level_m from the starter left in the jar
+##   (draft.kept_g, which follows the pour and the discard) and hooch_depth thinned by the share poured off.
+## - feed_flour_m and feed_water_m: the flour and water grams at the paste's LEVEL_M_PER_G, up to 0.03 m each,
+##   times (1 - feed_mix). The view may draw dry flour fluffier; that's a look, not a sim number.
+## - feed_mix (draft.stir) blends every other field toward from_state() of the state right after
+##   draft.to_action() (feed_u 0.5): level_m is then (kept + feed_mix x (flour + water)) x LEVEL_M_PER_G. At
+##   feed_mix 1 every field but the feed_* ones equals that look (HF-04), so the commit can't pop. feed_u only
+##   shapes the rates after the feed, so the look right after it doesn't depend on it.
+## A refused draft, no draft, an empty jar or a moldy starter gives from_state(): a moldy starter is never shown
+## being fed (hard rule 5).
 static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft) -> VisualParams:
-	return from_state(s, env)
+	if draft == null or draft.is_refused() or s.empty or s.moldy:
+		return from_state(s, env)
+	var v: VisualParams = from_state(s, env)
+	v.level_m = clampf(draft.kept_g * LEVEL_M_PER_G, 0.0, LEVEL_M_MAX)
+	if draft.hooch_g > 0.0:
+		v.hooch_depth *= clampf(1.0 - draft.hooch_poured_g / draft.hooch_g, 0.0, 1.0)
+	var mix: float = clampf(draft.stir, 0.0, 1.0)
+	if mix > 0.0:
+		var fed: StarterState = s.copy()
+		var a: FeedAction = draft.to_action()
+		Sim.feed(fed, a.kept_g, a.flour_g, a.water_g, FEED_LOOK_U, a.hooch_choice == FeedDraft.HOOCH_STIR_IN)
+		v = _blend_look(v, from_state(fed, env), mix)
+	v.feed_active = true
+	v.feed_mix = mix
+	v.feed_flour_m = clampf(roundf(draft.flour_g) * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX) * (1.0 - mix)
+	v.feed_water_m = clampf(roundf(draft.water_g) * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX) * (1.0 - mix)
+	return v
+
+
+## Every uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s.
+static func _blend_look(a: VisualParams, b: VisualParams, t: float) -> VisualParams:
+	var v: VisualParams = a.copy()
+	for u: StringName in VisualParams.UNIFORMS:
+		if u == &"tint" or u == &"time_override":
+			continue
+		var x: float = a.get(u)
+		var y: float = b.get(u)
+		v.set(u, x + (y - x) * t)
+	v.tint = a.tint.lerp(b.tint, t)
+	return v
 
 
 ## Phase 4: a washed, empty jar. level_m 0 and every look at rest; the view hides the starter (and the band)

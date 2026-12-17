@@ -35,10 +35,15 @@ extends RefCounted
 ##                 and method signatures (stub bodies); SimConstants.HOOCH_MASS_FRAC and HAND_*; VisualParams'
 ##                 feed_* fields (pending uniforms); VisualMapper.during_feed(), FeedAmounts.matches_any(),
 ##                 Session.begin_hand_feed() and feed_draft_visuals() (stubs); the six feed haptic moments
+##   p6c_core      D-094, D-109, D-110 (architecture §16): FeedBounds (cap, check, notes) as the reference's
+##                 cap_hand_feed(); FeedAction.validate() through FeedBounds.check(); FeedDraft in whole grams;
+##                 survives_resume() grid to grid; VisualMapper.during_feed(); matches_any() with keep-all;
+##                 Session.begin_hand_feed() with its refusals, the grams journal line, --qa-hand-feed
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
+	&"p6c_core",
 ]
 
 
