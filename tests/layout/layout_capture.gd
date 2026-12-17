@@ -3,7 +3,8 @@ extends Node
 ## size and safe areas. The simulator can't render (D-044), so every number and capture here is a
 ## Mac estimate, never a device result. Windowed only: the headless renderer draws nothing.
 ## Lives under tests/ so the iOS export leaves it out. Not a test file (no test_ prefix); the gate only
-## parses it (tests/layout/test_layout_capture_parses.gd). Run all four sizes with tools/qa/layout_matrix.sh.
+## parses it (tests/layout/test_layout_capture_parses.gd). Run it with tools/qa/layout_matrix.sh: the SE 3 and
+## the 17 Pro Max at 100% by default (D-109), any of the four sizes and three text sizes by flag.
 ##
 ##   Godot --path . res://tests/layout/layout_capture.tscn -- --device=iphone_17_pro --out=build/qa/layout/x
 ##     --fixture=res://tests/unit/ui/fixtures/at_peak.json   read by Session (DevFlags), the starter shown
@@ -12,6 +13,9 @@ extends Node
 ##     --scale=auto|1|2   window px per pt. auto = the screen's scale if the tallest window fits, else 1
 ##     --first-tap-repro=held|motion|stall|focus_out   QA-P6-27's repro: the boot's first sheet tap uses the
 ##                        old held tap (see _tap), with that event between the press and the release
+##     --focus-cycle-before=<view>   QA-P6-29's repro: the app loses and regains focus before that view opens,
+##                        as the Mac does when another window takes focus. Session resumes, and UiRoot applies
+##                        the stored settings again, so the driver keeps the text size in the store
 ##
 ## For each text size and view it prints one LAYOUT line, a CHECK line per failed rule, saves a PNG, and
 ## ends with "LAYOUT_RESULT device=... views=N failed=K". Exit 0 when K is 0, 1 otherwise, 2 on bad args.
@@ -155,7 +159,10 @@ func _ready() -> void:
 	var world: WorldView = main.get_node(^"World") as WorldView
 	_world = world
 	ui.set_insets_override(SafeInsets.make(safe.x, safe.y))
-	ui.set_reduce_motion(_arg("reduce-motion", "1") == "1")
+	# Into the store first, as the settings sheet does (UiRoot._on_text_scale_chosen): a resume (the Mac
+	# window losing and regaining focus) applies the stored settings again (QA-P6-29).
+	ui.settings.reduce_motion = _arg("reduce-motion", "1") == "1"
+	ui.set_reduce_motion(ui.settings.reduce_motion)
 	# T3's launch cover (2490310) lifts at session_ready plus a 0.5 s reveal, or at its 3 s cap. Wait past
 	# the cap so no branch measures or shoots it.
 	await _settle(3.5)
@@ -169,12 +176,15 @@ func _ready() -> void:
 		_fail("window", "UI is %s pt, expected %dx%d (window clamped by the screen?)" % [str(shown), pt.x, pt.y])
 	for t: String in _arg("texts", "1.0,1.5").split(","):
 		if _arg("set-text", "1") == "1":
+			ui.settings.text_scale = t.to_float()
 			ui.set_text_scale(t.to_float())
 		await _settle(0.6)
 		for view: String in _arg("views", ",".join(VIEWS)).split(","):
 			if not VIEWS.has(view):
 				_fail("args", "unknown view %s" % view)
 				continue
+			if view == _arg("focus-cycle-before", ""):
+				await _focus_cycle(ui)
 			if view != "main":
 				await _open(ui, view, px_per_pt)
 			await _settle(float(_arg("settle", "0.8")))
@@ -195,6 +205,17 @@ func _ready() -> void:
 	for i: int in 3:
 		await get_tree().process_frame
 	get_tree().quit(0 if failures == 0 else 1)
+
+
+## QA-P6-29's repro: the app-level focus pair the OS sends when another window takes focus and gives it back.
+## Session treats FOCUS_IN as a resume (catch-up, then resumed), and UiRoot answers with apply_settings().
+func _focus_cycle(ui: UiRoot) -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await get_tree().process_frame
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	for i: int in 3:
+		await get_tree().process_frame
+	print("LAYOUT_FOCUS_CYCLE done, text_scale now %.2f (Mac estimate)" % ui.text_scale)
 
 
 ## Opens a sheet the way a player does: a mouse press and release at the center of its HUD button

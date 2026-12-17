@@ -5,8 +5,9 @@
 # the feed, environment, inspect, settings and journal sheets, prints a LAYOUT line per view and a CHECK FAIL
 # line per broken rule, and saves a PNG per view plus a contact sheet.
 # Phase 6A (D-086): the main view also checks the info line (on screen, no overlap, not squeezed, its numbers
-# equal the snapshot's), and every sheet checks the line never covers its panel. The default text sizes are
-# 100, 125 and 150% (the 6A exit, roadmap), so 12 boots instead of 8.
+# equal the snapshot's), and every sheet checks the line never covers its panel.
+# D-109 (the user's call): the default is a small and a large phone at the default text size, the SE 3 and the
+# 17 Pro Max at 100%, so 2 boots. The 17e, the 17 Pro and 125 and 150% still run by hand with the flags.
 #
 # QA-P6-27: the driver's tap parses the press and the release in the same frame, so the real cursor moving or
 # the window losing focus can't cancel it, and each sheet view waits for the sheet's own open state. There is
@@ -19,8 +20,8 @@
 #
 # Usage, from the repo root (the Mac must be awake and unlocked; a window opens for each run, and a run on a
 # locked Mac stalls):
-#   tools/qa/layout_matrix.sh [--devices=iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max]
-#                             [--texts=1.0,1.25,1.5] [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
+#   tools/qa/layout_matrix.sh [--devices=iphone_se_3,iphone_17_pro_max]   (or add iphone_17e,iphone_17_pro)
+#                             [--texts=1.0]   (or 1.0,1.25,1.5) [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
 #                             [--scale=auto|1|2]
 # Output: build/qa/layout/<stamp>-mac-estimate/ (gitignored): <device>_t<pct>.log, <device>_t<pct>_<view>.png,
 # contact_<device>_t<pct>.png when ffmpeg is installed, and summary.txt.
@@ -30,8 +31,8 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
-DEVICES="iphone_se_3,iphone_17e,iphone_17_pro,iphone_17_pro_max"
-TEXTS="1.0,1.25,1.5"
+DEVICES="iphone_se_3,iphone_17_pro_max"
+TEXTS="1.0"
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
 VIEWS="main feed environment inspect settings journal held lid_off held_coach"
