@@ -1557,10 +1557,19 @@ QA asked for seven more. All are in (tech-architect abf617b, architecture §15 a
   - `flow.hold.now_ms` (HandHold), for scripted holds.
   - The driver prints `QA_HAND_FEED at <step> kept=<g> flour=<g> water=<g>`, or `QA_HAND_FEED commit kept=... flour=... water=...` right before `apply()` and `QA_HAND_FEED applied` after, then idles, headless. The commit needs T2's lid to answer `lid_requested` headless, so HF-07c runs on a build with T2's 6C merge.
   - `hand_feed_ended` fires exactly once per feed, and `applied` only after `apply()` returns.
-- **t2-6c (asked 2026-12-17, no answer yet; QA writes against these names):** `WorldView.hand_feed_active()` and `shown_visuals()` (HF-12); the props under one node with `prop_rect(id)` in UI points (the matrix and PERF-6C); a `now_ms` on the pour and stir gestures; gestures that only send `hand_feed_input`; HOLD-03's `hold_state()` and `jar_rect()` still readable during a feed (AC-42.16); `lid_changed` causes as in 6B (HF-15); and the name of the staged counter set (AC-42.17).
+- **t2-6c (confirmed):**
+  - `WorldView.hand_feed_active()` and `WorldView.shown_visuals()`, what `jar.apply_visuals` got last (HF-12).
+  - `WorldView.hand_feed` (a `HandFeedView` node, "HandFeed"), its props under "HandFeedProps" (`hand_feed.props`), and `WorldView.prop_rect(id)` in viewport units, padded 8 pt like `jar_hit_rect()`, for `scale`, `bowl`, `flour` (the canister), `scoop`, `jug`, `spoon` and `band`; `Rect2()` when hidden or outside a feed.
+  - `HandFeedView.now_ms` for holds, pours and stir circles. A stir circle counts by angle around the jar's screen center, so a scripted drag of 3 full turns gives 3 `stir_circle`.
+  - Gestures only send `hand_feed_input`; the view keeps T3's draft read-only.
+  - During a feed, `jar_hit_rect()` and the hold state still read, and the camera has a feed mode: no orbit, no pinch, no idle return, and a double tap does nothing (AC-42.16).
+  - `lid_changed` causes: an ending's close is `auto`, an expired or dropped feed's is `snap` (HF-15).
+  - `WorldView.staged_place()`: `&"counter"` while a feed away from the counter is staged, `&""` otherwise; `WorldView.place` stays the real place (AC-42.17).
+  - **A budget risk T2 raised:** art's latest props are 7 meshes plus the scale's Label3D, 8 draw calls and about 2,300 triangles, against PERF-6C's 6 calls and 2,600. T2 measures on the Mac and takes it to the director. AC-42.19 keeps 6 until the director or art changes it.
 - **QA's own:** `tests/lib/qa_child.gd` gains a way to spawn `main.tscn` headless with flags (today it runs `-s <script>` only), for HF-07b and HF-07c.
+- **A milestone for T1's core:** QA's 6C core tests require `p6c_core` (added to `tests/lib/t1_api.gd`), which T1 adds to `Milestones.LANDED` in the commit that makes `begin_hand_feed()` and `survives_resume()` real. Until then they skip, so the plain gate stays green and `--strict` waits on them.
 
-**What QA writes first** (the director, 2026-12-17): HF-05, HF-06 and HF-06b, on T1's contracts and core with a FakeClock. They fail until T1's core commit makes `begin_hand_feed()` and `survives_resume()` real. HF-07b and HF-07c wait for T3's driver lines.
+**What QA wrote first** (the director, 2026-12-17): HF-05, HF-06 and HF-06b in `tests/integration/test_hand_feed_6c_core.gd`, on T1's contracts with a FakeClock. Run with `QA_FORCE_MILESTONES=p6c_core` on the contract stubs: every span is the grid-to-grid one (540 and 600 s, so QA-P6-30 holds on the real Session), and the 4 drop cases fail only because the stub `survives_resume()` keeps every feed, as expected. HF-05 passes (24 checks), and a mutant that saves inside `feed_draft_visuals()` fails it at the first step. HF-07b and HF-07c wait for T3's driver lines and T2's lid.
 
 ### 3C.7 Rows Phase 6A changes elsewhere in this plan
 
