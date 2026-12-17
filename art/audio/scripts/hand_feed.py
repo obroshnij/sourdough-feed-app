@@ -1,5 +1,5 @@
 """6C "Feed by hand" (D-088, D-107; docs/audio-direction.md section 10): feed_spoon_1 to _3, hooch_pour,
-feed_flour_1 to _3, feed_water, feed_stir_1 and _2, feed_scrape and scale_beep.
+feed_flour_1 to _3, feed_water, stir_circle_1 and _2 (D-111), feed_scrape and scale_beep.
 
 The jar stands on the round kitchen scale for the whole feed (ux-design 24.2). The discard and the hooch go
 into the stoneware bowl beside it, the flour comes from a scoop, the water from a ceramic jug, and one
@@ -174,7 +174,7 @@ def feed_water() -> tuple[np.ndarray, int, int]:
     return A.finish_loop(x, POUR_LUFS)
 
 
-def feed_stir(index: int, folds: tuple, shift: float, pops: tuple, touch_at: float, touch: float) -> np.ndarray:
+def stir_circle(index: int, folds: tuple, shift: float, pops: tuple, touch_at: float, touch: float) -> np.ndarray:
     """One circle of the spoon through thick, sticky batter: a slow drag that swells and eases, two folds
     where the paste turns over itself (a squelch falling in pitch), the batter letting go of the spoon,
     a small air pocket or two, and one soft touch of the spoon on the glass."""
@@ -236,7 +236,7 @@ def main() -> None:
     for i, row in enumerate(SCOOPS, start=1):
         A.write_wav(f"feed_flour_{i}", feed_flour(i, *row))
     for i, row in enumerate(CIRCLES, start=1):
-        A.write_wav(f"feed_stir_{i}", feed_stir(i, *row))
+        A.write_wav(f"stir_circle_{i}", stir_circle(i, *row))
     A.write_wav("feed_scrape", feed_scrape())
     A.write_wav("scale_beep", scale_beep())
     for name, (x, begin, end) in (("hooch_pour", hooch_pour()), ("feed_water", feed_water())):

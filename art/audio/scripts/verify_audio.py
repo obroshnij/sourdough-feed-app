@@ -89,7 +89,7 @@ MANIFEST = {
     # 6C (section 10)
     **{f"feed_spoon_{i}": -27.0 for i in range(1, 4)},
     **{f"feed_flour_{i}": -29.0 for i in range(1, 4)},
-    **{f"feed_stir_{i}": -28.0 for i in range(1, 3)},
+    **{f"stir_circle_{i}": -28.0 for i in range(1, 3)},
     "feed_scrape": -27.0,
     "scale_beep": -31.0,
     "hooch_pour": -28.0,
@@ -99,7 +99,7 @@ MANIFEST = {
 LOOPS = ("hooch_pour", "feed_water")
 SPOONS = tuple(f"feed_spoon_{i}" for i in range(1, 4))
 SCOOPS = tuple(f"feed_flour_{i}" for i in range(1, 4))
-CIRCLES = tuple(f"feed_stir_{i}" for i in range(1, 3))
+CIRCLES = tuple(f"stir_circle_{i}" for i in range(1, 3))
 # D-108: 2.5 MB of WAV sources. What ships is Godot's QOA import, about a quarter of that (section 4).
 SET_LIMIT_BYTES = 2560 * 1024
 AUDIO_SUFFIXES = (".wav", ".ogg", ".mp3", ".flac", ".aiff")
