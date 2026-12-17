@@ -72,6 +72,15 @@ extends Node
 ##   amount's feed, and preview a tile, flour or water change with preview_amount(id, flour, hooch,
 ##   hydration_pct). Mix: apply(preview.action). preview.routine_hint shows FEED_ROUTINE_NOTE (D-090).
 
+##
+## Phase 6C call sequences (feed by hand, architecture §16):
+## - "By hand": draft = begin_hand_feed(flour, hydration_pct, amount_id); if draft.is_refused(), show
+##   draft.reason_key. Otherwise HandFeedFlow (T3) holds it, sends Bus.hand_feed_changed(draft,
+##   feed_draft_visuals(draft)) at the start, on every draft change and on every state_changed, and clamps each
+##   Bus.hand_feed_input through the draft. At the lid's &"on" with cause &"player" or &"assist" on close_lid:
+##   draft.step = FeedDraft.STEP_DONE, then apply(draft.to_action()) once, then Bus.hand_feed_ended(&"applied").
+## - On resumed(summary): FeedDraft.survives_resume(summary) decides (T2 and T3 both call it).
+
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
 ## After returning from the background. Read get_return_summary() in the handler.
@@ -1182,6 +1191,32 @@ func amount_for(feed: FeedAction) -> StringName:
 func last_feed_action() -> FeedAction:
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	return last if last != null else FeedAction.from_ratio(1.0, 1.0, &"white_bread")
+
+
+## 6C (architecture §16.6): a fresh hand-feed draft from the live state, read-only. jar_g and hooch_g are taken
+## now; the target is the amounts table's feed for `target_amount_id` (the default amount for &"" or an unknown
+## id), at `hydration_pct`, keeping all of a lighter jar, as preview_amount() does. When refused, only
+## reason_key is set: REASON_NOT_READY (not booted, catching up, in the demo), MOLD_FEED_BLOCKED, REASON_EMPTY_JAR,
+## or REASON_FLOUR for a flour id that isn't canonical. T3's HandFeedFlow holds the draft; nothing saves it.
+func begin_hand_feed(flour_id: StringName, hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT,
+		target_amount_id: StringName = &"") -> FeedDraft:
+	# Contracts stub (6C wave 1): the jar and the target, no refusals yet. The core commit makes it real.
+	var draft := FeedDraft.new()
+	draft.flour_id = flour_id
+	draft.jar_g = _starter.mass_g
+	draft.kept_g = _starter.mass_g
+	var table: FeedAmounts = get_feed_amounts()
+	var id: StringName = target_amount_id if table.find(target_amount_id) != null else table.default_id
+	draft.target = table.action(id, flour_id, hydration_pct, _starter.mass_g)
+	return draft
+
+
+## 6C (architecture §16.3): what the jar shows mid-feed, VisualMapper.during_feed() on the live state and
+## environment. Read-only. Without a draft, or on a refused one, the live visuals (get_visuals()).
+func feed_draft_visuals(draft: FeedDraft) -> VisualParams:
+	if draft == null or draft.is_refused():
+		return get_visuals()
+	return VisualMapper.during_feed(_starter, _env, draft)
 
 
 ## The memorial page before the discard is committed (the starter must be moldy, else null). The same

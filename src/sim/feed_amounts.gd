@@ -133,6 +133,13 @@ func heartiest_id() -> StringName:
 	return last.id
 
 
+## 6C (mechanics §15.6, §15.7): true when the feed's grams match an amount at any hydration preset, within 1 g
+## each for keep, flour and water (flour types aside). The journal's ratio line and the sheet's "Last time"
+## option both use it: a feed that matches nothing gets the grams line, and "Last time" shows only then.
+func matches_any(feed: FeedAction) -> bool:
+	return feed != null and false
+
+
 ## The amount a feed is closest to by its flour-to-starter ratio f = flour / kept, hydration and flour type
 ## aside (D-090). Every amount's own feeds find it at any water. A feed between two amounts goes to the
 ## nearer on a ratio scale: the boundary is the geometric mean of the two ratios to one decimal, which for

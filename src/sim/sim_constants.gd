@@ -25,6 +25,21 @@ const T_ENV_MAX: float = 40.0
 ## while the starter's temp_c is more than this from the place's temperature (StarterSnapshot.trend_of).
 const TEMP_TREND_C: float = 2.0
 
+# --- hooch grams and the hand-feed bounds (spec v1.2 §21.3, §21.4; sim.py's HOOCH_MASS_FRAC and HAND, D-094).
+# FeedBounds reads these, so DIFF-01 and HF-01 check one source against the reference model.
+## Hooch 1 is a third of the column, a bit lighter than paste: hooch_g = HOOCH_MASS_FRAC x hooch x mass_g.
+const HOOCH_MASS_FRAC: float = 0.3
+const HAND_KEPT_MIN: float = 5.0
+const HAND_KEPT_MAX: float = 100.0
+const HAND_FLOUR_MIN: float = 10.0
+const HAND_FLOUR_PER_KEPT_MIN: float = 0.5
+const HAND_HYD_MIN: float = 50.0
+const HAND_HYD_MAX: float = 150.0
+const HAND_TOTAL_MAX: float = 200.0
+## Soft notes, never caps: flour / kept under 1 (thin_feed) or over 10 (big_feed).
+const HAND_NOTE_RATIO_MIN: float = 1.0
+const HAND_NOTE_RATIO_MAX: float = 10.0
+
 # --- rates (spec §7, §19)
 const MU_Y: float = 0.405
 const MU_L: float = 0.540

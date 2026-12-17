@@ -30,10 +30,15 @@ extends RefCounted
 ##                 SimConstants.TEMP_TREND_C (moved from StarterSnapshot); SettingsStore.hold_coach_seen
 ##                 D-099: SettingsStore.hold_invite_seen, Bus.jar_hold_zoom_changed, the lid_free and lid_snug
 ##                 moments in Haptics.PATTERNS; D-104: the jar_lift and jar_set_down moments
+##   p6c_contracts D-088, D-094, D-107 (architecture §16.6, data-models §4.2): the Bus signals hand_feed_changed,
+##                 hand_feed_input and hand_feed_ended; FeedDraft and FeedBounds with their fields, constants
+##                 and method signatures (stub bodies); SimConstants.HOOCH_MASS_FRAC and HAND_*; VisualParams'
+##                 feed_* fields (pending uniforms); VisualMapper.during_feed(), FeedAmounts.matches_any(),
+##                 Session.begin_hand_feed() and feed_draft_visuals() (stubs); the six feed haptic moments
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
-	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts",
+	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
 ]
 
 

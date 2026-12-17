@@ -29,6 +29,15 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	# sounds come from JarHold's state change, not from Bus.feedback.
 	&"jar_lift": Vector2(18.0, 0.35),
 	&"jar_set_down": Vector2(10.0, 0.25),
+	# Phase 6C (D-107, ux §24.8): the hand feed's moments, sent by T2 and T3. Placeholders started at the nearest
+	# existing pulse (light at tap's, selection at tick's, medium at mix's), to judge on the iPhone 13 Pro.
+	# feed_bound is sent twice for "two light". The applied feed keeps the existing settle.
+	&"feed_hold": Vector2(10.0, 0.25),
+	&"feed_tick": Vector2(6.0, 0.15),
+	&"feed_target": Vector2(18.0, 0.35),
+	&"feed_bound": Vector2(10.0, 0.25),
+	&"stir_circle": Vector2(10.0, 0.25),
+	&"stir_done": Vector2(18.0, 0.35),
 }
 
 var backend: HapticsBackend = null

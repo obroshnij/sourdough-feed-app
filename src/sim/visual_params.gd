@@ -11,8 +11,10 @@ const UNIFORMS: Array[StringName] = [
 ]
 ## Fields that are real in the sim but not yet shader uniforms. T2 declares each in the starter shaders, then
 ## T1 moves it into UNIFORMS in one small commit (T2's test_starter_uniforms checks every UNIFORMS name against
-## the shaders). copy() and to_dict() carry them. Empty since `crack` moved (Phase 4).
-const PENDING_UNIFORMS: Array[StringName] = []
+## the shaders). copy() and to_dict() carry them. Empty from `crack`'s move (Phase 4) until 6C.
+## 6C (architecture §16.3, data-models §7): the hand feed in progress, from VisualMapper.during_feed(). All 0 and
+## false outside a hand feed, so every existing trace and golden is unchanged.
+const PENDING_UNIFORMS: Array[StringName] = [&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix"]
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -52,6 +54,15 @@ var time_override: float = -1.0
 ## Phase 4. 0..1, rye's fissured top (art-direction §20). Invariant (spec v1.1 §14): crack > 0 exactly when
 ## Inspection.read(..., &"surface") lists `cracked` or `sunken_cracked`.
 var crack: float = 0.0
+## 6C. A hand feed is drawing (0 or 1 in the shader). False everywhere else, and then every feed_* field is 0.
+var feed_active: bool = false
+## 6C. 0..0.03 m. The dry flour layer on top, from the draft's flour grams over the jar's inner area.
+var feed_flour_m: float = 0.0
+## 6C. 0..0.03 m. The water layer.
+var feed_water_m: float = 0.0
+## 6C. 0..1, the draft's stir: 0 in layers, 1 one paste. At 1 every other field equals from_state() of the state
+## right after the feed, within 0.001 (HF-04), so the commit can't pop.
+var feed_mix: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 
