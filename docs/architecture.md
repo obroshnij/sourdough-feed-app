@@ -729,15 +729,18 @@ The steps (game-mechanics §15): `open_lid` (skipped when the lid is already off
 | `step` | StringName | | One of the eight steps above |
 | `jar_g` | float | g | `mass_g` when the feed began |
 | `hooch_g` | float | g | The reference model's `hooch_g(s)`, about 0.3 × `hooch` × `mass_g` (spec §21) |
+| `hooch_poured_g` | float | g | Hooch poured off so far, 0..`hooch_g` |
 | `hooch_choice` | StringName | | `pour_off` or `stir_in` |
-| `kept_g`, `flour_g`, `water_g` | float | g | What the player measured. Whole grams in `to_action()` |
+| `kept_g`, `flour_g`, `water_g` | float | g | What the player measured. Whole grams in `to_action()`, with one exception (D-113): a keep-all of a jar whose weight isn't whole applies its exact weight (37.8 g applies while the scale shows 38 g) |
 | `flour_id` | StringName | | One flour per hand feed (a canonical id) |
 | `target` | `FeedAction` | | The suggested amount, shown as a marker on the scale, never required |
 | `stir` | float | 0..1 | Mixing progress. The sim has no mixing term |
 | `band_k` | float | 0..1 | Where the player slid the band, or -1 when skipped |
 | `reason_key` | StringName | | Set when `begin_hand_feed()` refuses (§16.6) |
 
-Methods, all pure: `available_g()` (`jar_g`, less `hooch_g` after a pour-off), `set_kept(g)`, `add_flour(g)`, `add_water(g)` (each clamps through `FeedBounds` and returns the grams accepted), `can_advance() -> StringName` (`&""`, or the key of what Next waits for), `notes() -> Array[StringName]` (the soft notes), `to_action() -> FeedAction`, `copy()`.
+Methods, all pure: `available_g()` (`jar_g`, less the hooch poured off), `set_kept(g)`, `add_flour(g)`, `add_water(g)` (each clamps through `FeedBounds` and returns the grams accepted), `pour_hooch(g)` and `finish_hooch()` (the Hooch step: any pour makes the choice `pour_off`; Next stirs it in before any pour, or pours the rest), `apply_input(step, amount)` (one entry for `Bus.hand_feed_input`: it ignores a step that isn't the current one and returns the grams accepted), `can_advance() -> StringName` (`&""`, or the key of what Next waits for), `limit_key()` (the note for the bound the current amount sits on), `bound_g(note_key)` (that note's `{grams}`, whole), `notes() -> Array[StringName]` (the soft notes), `back_step()` (where ‹ goes, or `&""`), `scale_g()` (whole grams on the scale at this step), `target_g(step)` (the whole-gram target of a gram step, so "Do it for me" lands exactly on it, D-109), `to_action() -> FeedAction`, `copy()`. The assists land on whole grams, `round()` half away from zero: the quick path's 34.8 g of water becomes 35. Presets keep their exact water, so 6A's amounts and the golden traces don't move.
+
+`FeedBounds.cap()` returns a `PackedFloat64Array` of 64-bit floats, not a `Vector3` (D-109): `Vector3` is 32-bit in this build (37.123456789012345 comes back as 37.1234550476074), so it could never match `sim.py` to HF-01's 1e-9.
 
 The bounds (spec §21.4, game-mechanics §15.4). `FeedBounds` mirrors `cap_hand_feed(jar_g, kept, flour, water)` exactly: the caps in the order keep, flour, water, and the same float operations in the same order (`f * hyd_min / 100.0`, never `f * 0.5`), so a seeded sweep can compare the results exactly (the scientist). DIFF-01 checks V22 to V26.
 
@@ -783,7 +786,7 @@ Rule 2 holds: everything the jar shows mid-feed is a pure sim function of the re
 **How the 10 minutes are measured across a suspend.** By `Session`'s own clock rules (§5.3), never by T2 or T3 reading a clock (hard rule 1). On return, `Session.resumed(summary)` carries the catch-up span, and one pure helper decides, so the UI and the view always agree:
 
 `FeedDraft.survives_resume(summary: CatchUpResult) -> bool` (T1) is true when `summary.reanchored` is false and `summary.to_unix - summary.from_unix < FeedDraft.RESUME_MAX_S` (600).
-- `from_unix` is the sim time `on_background()` saved: the grid point at or before the background, 0 to 59 s earlier. `to_unix` is the real time of the return (`TimePolicy` catches up to `now`, not to the grid). So the span is the real absence plus those 0 to 59 s. It reads long, which makes the window shorter, never longer: **an absence of 9:00 or less always resumes, and 10:00 or more always drops.** From 9:01 to 9:59 it depends on the second the app went away. The 10 minutes is a comfort window, so this is accepted rather than adding a second clock.
+- `from_unix` is the sim time `on_background()` saved: the grid point at or before the background. `to_unix` is `grid(now)`, not the real time of the return: `CatchUp.run` sets `to_unix` to `state.sim_time_unix` after stepping to `Sim.grid(to_unix)` (D-110). So the span runs from grid point to grid point, always a whole number of minutes. The real absence plus the background's offset into its minute, minus the return's, can read up to 59 s long or short. **An absence of 9:00 or less always resumes, and 10:00 or more always drops** (the edges are unchanged). From 9:01 to 9:59 it depends on the seconds at both ends. The 10 minutes is a comfort window, so this is accepted rather than adding a second clock. HF-06 pins a span of 540 s, the longest whole-minute span that resumes.
 - A clock that went backwards gives a `hold`, an empty span, so the feed resumes. A reanchored clock (a large jump, §5.3) drops the feed, because the time away is unknown.
 - 10 minutes is far under the 2 h worker-thread catch-up (§11), so a feed that survives always resumes on the synchronous path, and a worker-thread resume always drops it.
 
@@ -807,7 +810,7 @@ Why both sides run the helper: `World` and T3 both listen to `resumed`, in an or
 | `hand_feed_ended(ending)` | What applies | The jar | The player sees |
 |---|---|---|---|
 | `applied`: the lid reaches `on` at `close_lid` with cause `player` or `assist` | The flow moves to `done`, then `Session.apply(draft.to_action())` once, then `hand_feed_ended(&"applied")` | `World` shows the stored post-feed visuals at once; they match the draft's last look | The result line and the journal entry, as for any feed |
-| `canceled`: ✕ | Nothing | A 200 ms crossfade back to the stored visuals, as it was; the lid closes (`auto`) | The "nothing changed" toast, with no confirm (mechanics §15.5) |
+| `canceled`: ✕ | Nothing | A 0.3 s crossfade back to the stored visuals, as it was (`World.ENDING_FADE_S`, ux §24.8, D-114); the lid closes (`auto`) | The "nothing changed" toast, with no confirm (mechanics §15.5) |
 | `refused`: `apply()` refuses | Nothing | As for `canceled` | The reason, as today |
 | `mold`: `can_feed` turns false mid-feed or in a resume's catch-up | Nothing | As for `canceled` | `mold_found` once the lid is on. No toast |
 | `expired`: back after 10 minutes or more, or after a reanchor | Nothing | A cut to the stored visuals, the lid snapped on | The "nothing changed" toast |
@@ -828,12 +831,16 @@ Why both sides run the helper: `World` and T3 both listen to `resumed`, in an or
 
 | `Session` call (read-only, T1) | Returns |
 |---|---|
-| `begin_hand_feed(flour_id, hydration_pct = 100.0, target_amount_id = &"") -> FeedDraft` | A fresh draft from the live state, with the suggested target from the amounts table. When refused, only `reason_key` is set: `REASON_NOT_READY` (not ready, catching up, in the demo), `MOLD_FEED_BLOCKED`, or `REASON_EMPTY_JAR` |
+| `begin_hand_feed(flour_id, hydration_pct = 100.0, target_amount_id = &"") -> FeedDraft` | A fresh draft from the live state, with the suggested target from the amounts table. When refused, only `reason_key` is set, checked in this order: `REASON_NOT_READY` (not booted, catching up, in the demo), `REASON_EMPTY_JAR`, `MOLD_FEED_BLOCKED` (`GameAction.REASON_MOLDY`), then `REASON_FLOUR` for a flour id that isn't canonical (D-113). The first that applies wins |
 | `feed_draft_visuals(draft) -> VisualParams` | `VisualMapper.during_feed()` on the live state and environment |
 | `FeedDraft.survives_resume(summary) -> bool` (pure, not a Session call) | §16.5. T2 and T3 both call it on `resumed` |
 | `preview_feed(draft.to_action())` | Exists already. The forecast for the result line |
 
 **The journal line (narrative).** A feed whose grams match no amount at any hydration preset (within 1 g each) logs `JOURNAL_LOG_FEED_GRAMS` (or `_GRAMS_AT_PEAK`) with `keep_g`, `flour_g` and `water_g` in whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. T1 picks the key in `Session._feed_entry()` with one helper, `FeedAmounts.matches_any(feed)`, the same test as the sheet's "Last time" option. The entry's `data` already stores the grams (`data-models.md` §6). A rescue feed keeps `JOURNAL_LOG_FEED_RESCUE` whatever its grams: that line has no placeholders, so it reads right for any amount and ignores its args (game-copy §11). There's no `_GRAMS_RESCUE` key. So `_feed_entry()` checks rescue first, then `matches_any()`, then picks between today's keys.
+
+**`matches_any()`'s rule (D-110, D-113).** It reads only the feed's grams, with flour types aside, so no save field is needed. For some amount at some hydration preset: flour and water are each within 1 g of the amount's (`MATCH_TOLERANCE_G`), and the keep is within 1 g or smaller. Smaller covers a keep-all of a jar lighter than the amount's keep (32 + 50 + 50 when the amount keeps 50), so **every quick feed matches**, keep-all included, and always logs its ratio and never adds a "Last time" option. A hand feed with an amount's flour and water and a smaller keep (20 + 50 + 50) also matches. Its journal line stays true, because `{ratio}` comes from the feed's own grams ("1:2.5:2.5", "Kept 20 g"). Only a hand feed whose flour or water match no amount logs the `_GRAMS` key.
+
+**Sound and haptics (D-111, D-112, D-114).** The `feed_target` haptic moment is sent by `HandFeedFlow` on `Bus.feedback`, once per crossing from any source, and `JarAudio.FEEDBACK` maps it to `scale_beep`, so exactly one beep plays (not from `HandFeedView`, as D-112 first worded it). The stir circles (`stir_circle_1`, `_2`) and the scrape (`feed_scrape`) play from the 3D side through `JarAudio`; `feed_hold`, `feed_tick` and `feed_bound` play no sound. `JarAudio.SNUG_CLEAR_S` (0.05 s) keeps the settle's `band_snap` clear of `lid_snug`.
 
 No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amounts: "Mix" becomes "Do it for me" (today's `FeedMoment` sequence, unchanged), "By hand" starts the flow, and game-designer's "Last time" option previews `last_feed_action()` through `preview_feed()`, so it needs no new call.
 
@@ -842,12 +849,12 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 | Id | What | Where |
 |---|---|---|
 | HF-01 | `FeedBounds` equals `cap_hand_feed()` on V22 to V26 (V26: exact outcomes at the 50 g and 200 g totals, the scientist's e3f4e8b) and on a seeded sweep of 10,000 random inputs (DIFF-01 style), whose reference values come from `sim.py caps --seed N --count M` or `caps --in FILE` (JSON, the scientist's 085c321) | T1 unit, QA lint |
-| HF-02 | `FeedDraft`: each setter clamps, the `can_advance()` keys, `notes()`, `to_action()` in whole grams, the back rules | T1 unit, T3 unit for the flow |
+| HF-02 | `FeedDraft`: each setter clamps, the `can_advance()` keys, `notes()`, `to_action()` in whole grams (except a keep-all of a jar whose weight isn't whole, D-113), `apply_input()`, `pour_hooch()`, `finish_hooch()`, `back_step()`, `limit_key()` | T1 unit, T3 unit for the flow |
 | HF-03 | `validate()` accepts every `FeedBounds` output and every 6A amount; the golden traces (T1 to T26) stay byte-equal and V1 to V26 pass | T1 unit, QA |
 | HF-04 | No pop: `during_feed()` at `feed_mix` 1 equals `from_state()` after the feed within 0.001 per field | T1 unit |
 | HF-05 | The draft is never saved: begin, measure, force `on_background()`, and the save file is byte-equal to a control run with no feed at the same `FakeClock` times | QA integration |
-| HF-06 | A background mid-feed at every step, at grid + 59 s, back after exactly 9:00 (`FakeClock`; a 599 s span, the longest that must resume): the same step, the same grams, the lid as left, events and the return summary still waiting; then the commit applies the draft's grams | QA integration |
-| HF-06b | The same, but at grid + 0 and back after exactly 10:00 (a 600 s span, the shortest that must drop), after a reanchor, and after a 3 h worker-thread resume: `expired`, nothing applied, `last_feed` and the journal unchanged, the lid on, the toast; no frame of the half-done feed under the time-lapse | QA integration |
+| HF-06 | A background mid-feed at every step, at grid + 59 s, back after exactly 9:00 (`FakeClock`; a span of 540 s, from grid point to grid point, D-110): the same step, the same grams, the lid as left, events and the return summary still waiting; then the commit applies the draft's grams | QA integration |
+| HF-06b | The same, but at grid + 0 and back after exactly 10:00 (a 600 s span, the shortest that must drop, D-110), after a reanchor, and after a 3 h worker-thread resume: `expired`, nothing applied, `last_feed` and the journal unchanged, the lid on, the toast; no frame of the half-done feed under the time-lapse | QA integration |
 | HF-06c | `survives_resume()` for spans of 0, 540, 599, 600 and 601 s, a `hold`, and a reanchor | T1 unit |
 | HF-06d | Mold during a resume's catch-up: `mold`, nothing applied, `mold_found` after the lid is on, no toast | QA integration |
 | HF-07 | A kill mid-feed (drop the session with no `on_background()`, then boot from disk): the state equals the control run | QA integration |
@@ -859,6 +866,6 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 | HF-10 | Mold mid-feed (fixture): the flow ends, nothing applied, the lid closes, the mold card shows | QA integration |
 | HF-11 | Time passes: a 3-minute feed under `FakeClock` gives 3 grid steps, 3 `state_changed` and 3 re-sent `hand_feed_changed` | T3 unit |
 | HF-12 | ✕ at every step: nothing applied, and the jar's visuals equal the stored ones | T3 unit, QA |
-| HF-13 | `begin_hand_feed()` refuses when not ready, in the demo, moldy, or on the empty jar | T1 unit |
+| HF-13 | `begin_hand_feed()` refuses, in this order, when not ready or in the demo, on the empty jar, when moldy, or for a flour id that isn't canonical | T1 unit |
 | HF-14 | Every step's "do it for me" lands exactly on the target grams | T3 unit |
-| PERF-6C | The props stay within art's 2,600 triangles and 6 draw calls (art §24.4), about 14 of the 30 3D draw calls in all; a whole hand feed holds 60 fps on the phone | QA, manual |
+| PERF-6C | The props are 2,264 triangles and 8 draw calls with the scale's label, plus 1 for the pour stream while it shows (art §24.4, D-112; verified by `verify_glb.py` on `kitchen_props.glb`). The limits that bind are the feed set under 16k triangles with either cover (15,888 with the cloth, the largest) and the iPhone 13 Pro frame time at the 30 fps cap. At mid-stir the Mac counts 16,722 primitives in the frame, with the glass's two passes (D-114). The device check judges it | QA, manual on the phone |
