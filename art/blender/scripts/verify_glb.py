@@ -1,5 +1,6 @@
 """Check a GLB against its mesh contract in docs/art-direction.md: the jar (§12), or, when the file
-holds a Kitchen_Wall node, the kitchen wall (§18), or, with a Place_Proofing_Box node, the places (§19).
+holds a Kitchen_Wall node, the kitchen wall (§18), or, with a Place_Proofing_Box node, the places (§19),
+or, with a Prop_Scale node, the 6C hand-feed props (§24.4).
 
 Plain Python 3, no dependencies:
     python3 art/blender/scripts/verify_glb.py [path/to/file.glb]
@@ -301,9 +302,258 @@ def verify_places(path, g, binary):
     print("PASS: places node, identity transform, one surface, UVs, extras, clear of the jar, budgets")
 
 
+def read_attr(g, binary, index):
+    """Floats, scalars or vectors, from float or normalized unsigned accessors."""
+    a = g["accessors"][index]
+    bv = g["bufferViews"][a["bufferView"]]
+    n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+    fmt, size, scale = {5126: ("f", 4, None), 5123: ("H", 2, 65535.0), 5121: ("B", 1, 255.0),
+                        5125: ("I", 4, None)}[a["componentType"]]
+    if scale is not None and not a.get("normalized", False):
+        scale = None
+    off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+    stride = bv.get("byteStride", size * n)
+    out = []
+    for i in range(a["count"]):
+        v = struct.unpack_from("<%d%s" % (n, fmt), binary, off + i * stride)
+        out.append(tuple(c / scale for c in v) if scale else v)
+    return out
+
+
+# 6C hand-feed props (§24.4, D-097): one flat GLB, one material M_Prop driven by the vertex contract.
+#   COLOR_0.a codes 1 oak, 0.5 flour surface, 0.25 the discard, 0 plain (one code per face).
+#   TEXCOORD_0.x roughness, .y glaze speckle.
+PROPS = {
+    # name: (Godot position or None if derived, allowed alpha codes, sits on the counter)
+    "Prop_Scale": ((0.0, 0.0, 0.0), {0.0, 1.0}, True),
+    "Prop_Discard_Bowl": ((-0.150, 0.0, 0.0), {0.0}, True),
+    "Prop_Discard_Fill": ((-0.150, 0.0, 0.0), {0.25}, False),
+    "Prop_Flour_Canister": ((-0.105, 0.0, -0.140), {0.0, 0.5}, True),
+    "Prop_Flour_Scoop": (None, {1.0}, False),
+    "Prop_Water_Jug": ((0.120, 0.0, 0.070), {0.0}, True),
+    "Prop_Spoon": (None, {1.0}, False),
+}
+PROP_EMPTIES = {
+    "Spot_Scale_Top": (0.0, 0.020, 0.0),
+    "Spot_Tip_Pivot": (-0.035, 0.027, 0.0),
+    "Spot_Pour_Bowl": (-0.142, 0.050, 0.0),
+    "Spot_Scale_Display": None,
+    "Spot_Jug_Spout": None,
+}
+PROP_EXTRAS = {
+    "Prop_Scale": ("display_center_m", "label_rotation_deg", "label_cap_height_m", "label_em_m"),
+    "Prop_Discard_Fill": ("fill_scale_table", "rule"),
+    "Prop_Flour_Canister": ("rim_y_m", "flour_y_m"),
+    "Prop_Flour_Scoop": ("handle_dir",),
+    "Prop_Water_Jug": ("spout_dir", "spout_tip_m"),
+    "Prop_Spoon": ("handle_dir",),
+    "Spot_Tip_Pivot": ("axis", "max_deg"),
+    "Spot_Scale_Display": ("label_rotation_deg", "em_m", "max_text_width_m"),
+    "Spot_Jug_Spout": ("dir",),
+}
+PROPS_TRI_CAP = 2300            # D-097
+PROPS_DRAW_SURFACES = 7         # one per prop; the scale's Label3D is the 8th draw call (open decision)
+CODES = (0.0, 0.25, 0.5, 1.0)
+
+
+def edge_samples(pos, idx):
+    """Points along every triangle edge (local space), so a profile is measured between its vertices too."""
+    out = set()
+    for i in range(0, len(idx), 3):
+        tri = (pos[idx[i][0]], pos[idx[i + 1][0]], pos[idx[i + 2][0]])
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            for k in range(5):
+                f = k / 4.0
+                out.add(tuple(round(tri[a][j] + (tri[b][j] - tri[a][j]) * f, 5) for j in range(3)))
+    return list(out)
+
+
+def clearance(a, b, bin_m=0.002):
+    """Plan-view gap from a's surface to b's, height by height, with b treated as round about its origin
+    (its widest radius at each height). Exact when b is round, conservative when it isn't."""
+    (ta, sa), (tb, sb) = a, b
+    prof = {}
+    for x, y, z in sb:
+        k = int((y + tb[1]) // bin_m)
+        prof[k] = max(prof.get(k, 0.0), math.hypot(x, z))
+    best = 1.0
+    for x, y, z in sa:
+        k = int((y + ta[1]) // bin_m)
+        rb = max(prof.get(k, -1.0), prof.get(k - 1, -1.0), prof.get(k + 1, -1.0))
+        if rb < 0.0:
+            continue
+        best = min(best, math.hypot(x + ta[0] - tb[0], z + ta[2] - tb[2]) - rb)
+    return best
+
+
+def verify_props(path, g, binary):
+    errors = []
+    acc = g["accessors"]
+    by_name = {n.get("name"): n for n in g["nodes"]}
+    extra = sorted(set(by_name) - set(PROPS) - set(PROP_EMPTIES))
+    if extra:
+        errors.append("unexpected nodes: " + ", ".join(extra))
+    if [m["name"] for m in g.get("materials", [])] != ["M_Prop"]:
+        errors.append("materials are %s, expected only M_Prop" % [m["name"] for m in g.get("materials", [])])
+    if g.get("images") or g.get("textures"):
+        errors.append("the props GLB carries images or textures (no new textures, §24.4)")
+    print("file:", path, os.path.getsize(path), "bytes")
+    print("%-20s %-27s %5s %5s %-11s %s" % ("node", "translation (m, +Y up)", "verts", "tris", "codes", "notes"))
+    total = 0
+    surfaces = 0
+    foot = {}
+    for name, (want, allowed, on_counter) in PROPS.items():
+        n = by_name.get(name)
+        if n is None:
+            errors.append("missing node " + name)
+            continue
+        if any(k in n for k in ("rotation", "scale", "matrix")):
+            errors.append("%s has rotation/scale/matrix (must be identity)" % name)
+        t = n.get("translation", [0.0, 0.0, 0.0])
+        if want is not None and max(abs(a - b) for a, b in zip(t, want)) > 1e-5:
+            errors.append("%s at %s, expected %s" % (name, t, want))
+        prims = g["meshes"][n["mesh"]]["primitives"]
+        surfaces += len(prims)
+        if len(prims) != 1:
+            errors.append("%s has %d surfaces, expected 1" % (name, len(prims)))
+        p = prims[0]
+        a = p["attributes"]
+        for attr in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"):
+            if attr not in a:
+                errors.append("%s has no %s" % (name, attr))
+        if "material" not in p or g["materials"][p["material"]]["name"] != "M_Prop":
+            errors.append(name + " is not on M_Prop")
+        if "COLOR_0" in a and acc[a["COLOR_0"]]["type"] != "VEC4":
+            errors.append(name + " COLOR_0 is not VEC4 (alpha carries the material code)")
+        pos = read_attr(g, binary, a["POSITION"])
+        tris = acc[p["indices"]]["count"] // 3
+        total += tris
+        codes = set()
+        if "COLOR_0" in a and "TEXCOORD_0" in a:
+            col = read_attr(g, binary, a["COLOR_0"])
+            uv = read_attr(g, binary, a["TEXCOORD_0"])
+            idx = read_attr(g, binary, p["indices"])
+            snap = []
+            for c in col:
+                k = min(CODES, key=lambda x: abs(x - c[3]))
+                if abs(k - c[3]) > 1.0 / 255.0:
+                    errors.append("%s has alpha %.4f, not a code" % (name, c[3]))
+                    break
+                snap.append(k)
+            codes = set(snap)
+            if not codes <= allowed:
+                errors.append("%s uses codes %s, allowed %s" % (name, sorted(codes), sorted(allowed)))
+            mixed = sum(1 for i in range(0, len(idx), 3)
+                        if len({snap[idx[i][0]], snap[idx[i + 1][0]], snap[idx[i + 2][0]]}) > 1)
+            if mixed:
+                errors.append("%s has %d triangles that mix codes (would interpolate)" % (name, mixed))
+            if min(min(u) for u in uv) < -1e-6 or max(max(u) for u in uv) > 1 + 1e-6:
+                errors.append(name + " UV0 outside 0..1")
+            if min(c[0] for c in col) < 0.02:
+                errors.append(name + " has a near-black vertex color")
+        lo = [min(q[i] for q in pos) for i in range(3)]
+        hi = [max(q[i] for q in pos) for i in range(3)]
+        r = max(math.hypot(q[0], q[2]) for q in pos)
+        if on_counter:
+            if abs(t[1] + lo[1]) > 1e-5:
+                errors.append("%s's foot is at y %.5f, not on the counter" % (name, t[1] + lo[1]))
+            foot[name] = (t, edge_samples(pos, read_attr(g, binary, p["indices"])))
+        for k in PROP_EXTRAS.get(name, ()):
+            if k not in n.get("extras", {}):
+                errors.append("%s extras has no %s" % (name, k))
+        print("%-20s %-27s %5d %5d %-11s y %.4f..%.4f, r %.4f" % (
+            name, "(%.4f, %.4f, %.4f)" % tuple(t), len(pos), tris, ",".join("%g" % c for c in sorted(codes)),
+            t[1] + lo[1], t[1] + hi[1], r))
+    for name, want in PROP_EMPTIES.items():
+        n = by_name.get(name)
+        if n is None:
+            errors.append("missing node " + name)
+            continue
+        if "mesh" in n or any(k in n for k in ("rotation", "scale", "matrix")):
+            errors.append("%s must be an Empty with a translation only" % name)
+        t = n.get("translation", [0.0, 0.0, 0.0])
+        if want is not None and max(abs(a - b) for a, b in zip(t, want)) > 1e-5:
+            errors.append("%s at %s, expected %s" % (name, t, want))
+        for k in PROP_EXTRAS.get(name, ()):
+            if k not in n.get("extras", {}):
+                errors.append("%s extras has no %s" % (name, k))
+        print("%-20s %-27s" % (name, "(%.4f, %.4f, %.4f)" % tuple(t)))
+    # The fill rule: a table of (grams, uniform scale), rising, ending at s = 1.
+    fill = by_name.get("Prop_Discard_Fill", {}).get("extras", {}).get("fill_scale_table")
+    if fill:
+        gs, ss = [f[0] for f in fill], [f[1] for f in fill]
+        if gs != sorted(gs) or ss != sorted(ss) or abs(ss[-1] - 1.0) > 1e-6 or not 0.0 < ss[0] < 1.0:
+            errors.append("fill_scale_table must rise and end at s = 1")
+        print("fill_scale_table: %d rows, %g g -> s %.3f ... %g g -> s %.3f" % (len(fill), gs[0], ss[0], gs[-1], ss[-1]))
+    for name, key in (("Prop_Flour_Scoop", "handle_dir"), ("Prop_Spoon", "handle_dir"), ("Prop_Water_Jug", "spout_dir"),
+                      ("Spot_Tip_Pivot", "axis")):
+        v = by_name.get(name, {}).get("extras", {}).get(key)
+        if v and abs(math.sqrt(sum(c * c for c in v)) - 1.0) > 1e-3:
+            errors.append("%s %s is not a unit vector" % (name, key))
+    disp = by_name.get("Spot_Scale_Display", {}).get("translation")
+    if disp and not (math.hypot(disp[0], disp[2]) < 0.075 and 0.015 < disp[1] < 0.0185):
+        errors.append("Spot_Scale_Display is not in the scale's top face")
+    # Clearance between the props on the counter, and the lid at its resting spot (from jar_v0.glb),
+    # measured at the same heights: a jug's spout may overhang the scale's footprint, never its body.
+    jar = os.path.abspath(DEFAULT)
+    jg = jn = None
+    if os.path.exists(jar):
+        jg, jbin = load(jar)
+        jn = {nd.get("name"): nd for nd in jg["nodes"]}
+        sp, lid = jn.get("Spot_Lid"), jn.get("Jar_Lid_Loose")
+        if sp is not None and lid is not None:
+            q = jg["meshes"][lid["mesh"]]["primitives"][0]
+            st = sp.get("translation", [0.0, 0.0, 0.0])
+            lpos = read_attr(jg, jbin, q["attributes"]["POSITION"])
+            ly = min(v[1] for v in lpos)
+            foot["lid spot"] = ((st[0], st[1] + ly, st[2]),
+                                edge_samples([(v[0], v[1] - ly, v[2]) for v in lpos], read_attr(jg, jbin, q["indices"])))
+    names = list(foot)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            gap = max(clearance(foot[a], foot[b]), clearance(foot[b], foot[a]))
+            print("gap %-20s %-20s %6.1f mm" % (a, b, gap * 1000.0))
+            if gap < 0.005:
+                errors.append("%s and %s are %.1f mm apart (want 5 or more)" % (a, b, gap * 1000.0))
+    print("props: %d tris (cap %d), %d surfaces (+ the scale's Label3D)" % (total, PROPS_TRI_CAP, surfaces))
+    if total > PROPS_TRI_CAP:
+        errors.append("props are %d tris, over the %d cap" % (total, PROPS_TRI_CAP))
+    if surfaces != PROPS_DRAW_SURFACES:
+        errors.append("props have %d surfaces, expected %d" % (surfaces, PROPS_DRAW_SURFACES))
+    # The visible feed set: the jar, one cover (on the counter while off), the wall and every prop.
+    wall_path = os.path.join(os.path.dirname(jar), "kitchen_wall.glb")
+    if jg is not None and os.path.exists(wall_path):
+        wg, _ = load(wall_path)
+        wall = sum(wg["accessors"][q["indices"]]["count"] // 3 for m in wg["meshes"] for q in m["primitives"])
+
+        def node_tris(name):
+            if name not in jn:
+                return 0
+            return sum(jg["accessors"][q["indices"]]["count"] // 3 for q in jg["meshes"][jn[name]["mesh"]]["primitives"])
+        base = sum(node_tris(nm) for nm in VISIBLE_BASE)
+        for cover in COVERS:
+            vis = base + node_tris(cover) + wall + total
+            print("feed set with %-14s %d + %d + %d = %d tris (budget %d)"
+                  % (cover + ":", base + node_tris(cover), wall, total, vis, VISIBLE_BUDGET))
+            if vis > VISIBLE_BUDGET:
+                errors.append("feed set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
+    else:
+        errors.append("jar_v0.glb or kitchen_wall.glb not found next to the props; feed set not checked")
+    if errors:
+        print("FAIL")
+        for e in errors:
+            print("  -", e)
+        sys.exit(1)
+    print("PASS: props nodes, identity rotation/scale, positions, one M_Prop surface each, vertex codes, UVs, extras, "
+          "footprints, %d tris, feed set under 16k" % total)
+
+
 def main():
     path = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else DEFAULT)
     g, binary = load(path)
+    if any(n.get("name") == "Prop_Scale" for n in g["nodes"]):
+        verify_props(path, g, binary)
+        return
     if any(n.get("name") == "Kitchen_Wall" for n in g["nodes"]):
         verify_wall(path, g, binary)
         return

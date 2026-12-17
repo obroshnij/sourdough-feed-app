@@ -1,6 +1,6 @@
 # Art direction
 
-Owner: art-director. Status: Phase 6. New in Phase 6 (§24): the screw lid and its threaded neck, the held-jar close-up audit with the wrap-around bubble mask, the 6C fill range and hooch band, and the 6C props spec. Phase 5 added the app icon and the launch screen (§23). Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
+Owner: art-director. Status: Phase 6. New in Phase 6 (§24): the screw lid and its threaded neck, the held-jar close-up audit with the wrap-around bubble mask, the 6C fill range and hooch band, and the 6C hand-feed props, built and verified (§24.4). Phase 5 added the app icon and the launch screen (§23). Look-dev jar v0 is built and verified (§12). Phase 2 added the real-time starter look for T2, with masks and a reference board (§16, D-037), and the production icons (§11, D-034). Phase 3 added the curved kitchen wall that holds over the whole orbit, the night look, and the `bubbles` camera height (§18). New in Phase 4: the `window_sill` and `proofing_box` places with T2's hand-off (§19), the four flour looks (§20), what may change on the iPhone 13 Pro (§21), and the numbers for AC-02.1 and AC-02.3 (§22).
 
 Source of truth for the jar: `art/blender/scripts/build_jar.py`. Change a parameter, re-run, and the .blend, GLB and previews all follow. Never hand-edit `jar_v0.blend` or the GLB.
 
@@ -340,6 +340,7 @@ All variants: 17,960 tris (budget 30k). **Visible set** (base + one cover, `arch
 - **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
 - **Place textures (§19):** `place_window_sill.png` about 0.63 MB, its night map 0.16 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 1.0 MB more. With the masks (1.75 MB) the scene stays near 4 MB, half the 8 MB budget. **Phase 6:** the wrap mask (2048 x 512 x 2 bytes, with mips 2.67 MiB) replaces the 0.67 MiB side mask, +2.0 MiB, so the scene is about 6 MB. The 6C props (§24.4) add no texture.
 - **Import:** `jar_v0.glb.import` sets `meshes/generate_lods=false` (Phase 6, tech-architect's ask), so the displaced starter cap, the thin glass shell and the thread never swap to decimated meshes in a close-up.
+- **6C props (§24.4):** `kitchen_props.glb`, 2,264 tris, 7 surfaces on one material, plus the scale's `Label3D`. Built by `build_props.py`, imported with `meshes/generate_lods=false`. The feed set with the cloth cover is 15,888 tris.
 - **Places in the budgets:** `window_sill` adds no mesh and no draw call (it swaps the wall's textures). `proofing_box` adds one mesh, one surface, one draw call. The heaviest visible set (jar, cloth cover, wall, box) is checked by `verify_glb.py` against 16k.
 
 ## 14. Placeholders
@@ -349,6 +350,8 @@ All variants: 17,960 tris (budget 30k). **Visible set** (base + one cover, `arch
 | All GLB materials | By design | Godot shaders (§4) |
 | `M_Proofing_Box` (`places.glb`) | By design | The unshaded box shader (§19.3) |
 | `M_Mold_Fuzz_preview` | Blender-only hair | Godot shells (§6) |
+| `M_Prop` (`kitchen_props.glb`) | By design: it ignores the vertex contract | T2's `props.gdshader` (§24.4) |
+| `Scale_Digits_preview`, `JarTip_preview`, `M_Digits_preview` | Blender-only, in `kitchen_props.blend` | The `Label3D` and T2's tip animation |
 
 ## 15. Open items
 
@@ -1517,50 +1520,81 @@ Result: "COVERAGE held jar: 112814208 rays from 361584 poses ... misses within t
 
 **The hooch pour (ux §24.2, step 2).** The jar tips at most 35 degrees, about its base edge on the bowl side, and the band thins as it pours. This is stylized. A real jar this full needs about 70 degrees before liquid reaches the lip. But the starter is drawn level in jar space, so a deeper tip would show a tilted liquid line. The stream starts at the low lip as a VFX ribbon (§9 budget). Dew-point fog after a fridge move is out of Phase 6 (D-094).
 
-### 24.4 The 6C hand-feed props (spec only, not modeled yet)
+### 24.4 The 6C hand-feed props (built, v0, D-097)
 
-The props come in only for the hand feed and the jar sits on the scale the whole time (ux §24.2, mechanics §15.2). So they don't need to read at the home frame, only in their step framings. Nothing here uses pink, orange or red (§2.3).
+The props come in only for the hand feed and the jar sits on the scale the whole time (ux §24.2, mechanics §15.2). So they don't need to read at the home frame, only in their step framings. Nothing here uses pink, orange or red (§2.3): every preview measures 0.000% reserved hues.
 
-**Contract:** a separate `assets/3d/kitchen_props.glb`, built by `art/blender/scripts/build_props.py`. Same rules as §12: flat, translation only, meters, placeholder materials with stable names, checked by `verify_glb.py`. All props share one material, `M_Prop`: vertex color is the albedo, and vertex alpha 1 marks oak, which takes `lid_oak_detail.png` (triplanar, as on the lid). Glaze speckle and the flour surface are procedural. **No new textures.**
+**Built by** `art/blender/scripts/build_props.py` (headless, about 90 s with the previews, 1 s with `-- --no-preview`). It writes `assets/3d/kitchen_props.glb` (83 KB), `art/blender/kitchen_props.blend` and the previews below. Same rules as §12: flat, translation only, meters, a placeholder material with a stable name. `kitchen_props.glb.import` sets `meshes/generate_lods=false`, as the jar does. **No new textures:** oak reuses `lid_oak_detail.png`, the speckle is procedural. Check: `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb`.
 
-| Node | Look | Size | Godot position (counter top y 0) | Tris |
+**The vertex contract** (every prop is one surface on `M_Prop`; T2's `props.gdshader` decodes it, the GLB's `M_Prop` is a placeholder that ignores vertex color):
+
+| Channel | Meaning |
+|---|---|
+| `COLOR.a` | Material code, one per face so it never blends: **1.0** oak, **0.5** the flour surface, **0.25** the discard, **0** plain. Godot stores it in 8 bits (0.25 arrives as 0.2471), so decode with thresholds 0.75, 0.375, 0.125 |
+| `COLOR.rgb`, plain faces | The albedo, **linear**, with the baked ambient occlusion (64 rays, 30 mm, counter included) multiplied in. Use it as `ALBEDO` with no conversion |
+| `COLOR.rgb`, coded faces | A gray AO factor that multiplies the oak, `flour_tint` or `fill_tint` |
+| `UV.x` | Roughness |
+| `UV.y` | Glaze speckle amount, 0 to 1. Dots `#7A6A55`, round, 0.5 to 1 mm, about 5 per square cm, mixed in at 0.85 x `UV.y`, faded out where a dot is under a pixel so it never sparkles |
+| Oak | As `lid_wood.gdshader`: triplanar in object space, tile 0.064 m, `#6E5B3F` to `#AD9670`, roughness 0.6 to 0.4, then x the AO |
+| `flour_tint` | The plan's flour, dry: white_bread `#F4EFE6`, whole_wheat `#D9C6A6`, rye `#C8B9A5`, spelt `#EDE1C6` (§9). A mix uses the weighted average |
+| `fill_tint` | The starter's own tint (`SimCatalog.TINTS`, §20.2), so the discard matches the jar |
+
+**Measured in Godot 4.7.2:** the importer keeps `COLOR_0` exactly as the GLB stores it (linear, no sRGB conversion), quantized to 8 bits: the bowl's first vertex is (0.6076, 0.4946, 0.3125) in the GLB and (0.6039, 0.4941, 0.3098) in `ARRAY_COLOR`. glTF UVs arrive unchanged, so `UV.y` is the speckle (the bowl's foot reads (0.85, 0.5)). The importer's `M_Prop` is a `StandardMaterial3D` with `vertex_color_use_as_albedo` off, so it must be overridden.
+
+| Node | Look | Godot position (counter top y 0) | Tris | Extras |
 |---|---|---|---|---|
-| `Prop_Scale` | Round kitchen scale. Cream enamel body `#EFE7D8`, pale oak top. A recessed display 44 x 16 mm in the front of the top face, turned to face the home camera (yaw -12). Dark warm glass `#3B3732` with cream digits `#F1E7D6` (9.6:1). The digits are a `Label3D` in Figtree with `tnum`, so they mirror the readout. An 8 mm tare button is part of the mesh: the display zeroing and the beep show the tare | Ø 150 x 20 mm | (0, 0, 0), under the jar | 480 |
-| `Prop_Discard_Bowl` | Stoneware bowl, oat glaze `#E6DCCA` with darker speckle, an unglazed foot ring `#CDBB98` | Ø 125 x 50 mm | (-0.150, 0, 0) | 400 |
-| `Prop_Discard_Fill` | The discard in the bowl, the starter's own tint, a soft mound that grows with the grams | up to Ø 100 x 20 mm | in the bowl | 120 |
-| `Prop_Flour_Canister` | Open ceramic canister, matte cream with one sage band `#8E9F86`. The flour surface sits 15 mm below the rim, tinted by the plan's flour with the §9 dry-flour colors (a mix uses the weighted average) through one color uniform that T2 sets | Ø 100 x 120 mm | (-0.105, 0, -0.140) | 480 |
-| `Prop_Flour_Scoop` | Small oak scoop, rests in the canister | 90 mm long | in the canister | 160 |
-| `Prop_Water_Jug` | Ceramic jug, cream glaze, sage inside the lip, a spout and a handle. Ceramic, not glass: glass would add two more transparent passes. Water shows only as the pour stream | Ø 85 x 110 mm | (0.120, 0, 0.070), spout toward the jar | 560 |
-| `Spot_Scale_Top` | Empty | | (0, 0.020, 0): the jar's floor while it's on the scale. The jar and its lid sit 20 mm higher, so every step framing's target moves up 20 mm | |
-| `Spot_Tip_Pivot` | Empty | | (-0.042, 0.020, 0): the jar tips about the line through here parallel to Godot Z, up to 35 degrees toward -X | |
-| `Spot_Pour_Bowl` | Empty | | (-0.142, 0.050, 0): where the hooch stream and the discard spoon land | |
+| `Prop_Scale` | Ø 150 x 20 mm. Cream enamel `#EFE7D8`, a pale oak platter Ø 94 mm (its top is the jar's floor). A display 44 x 16 mm (3 mm corners) sunk 0.8 mm into the top face behind a 45 degree bezel, centered 60 mm out toward yaw -12, glass `#3B3732`. A sage tare dome Ø 8 mm at yaw +18 | (0, 0, 0) | 488 | `display_center_m`, `display_glass_m`, `label_rotation_deg`, `label_cap_height_m`, `label_em_m`, `tare_center_m` |
+| `Prop_Discard_Bowl` | Ø 125 x 50 mm stoneware, oat glaze `#E6DCCA` with speckle, unglazed foot ring `#CDBB98`. Rim at y 0.0497, inside radius 57.8 mm | (-0.150, 0, 0) | 408 | `rim_y_m`, `inner_radius_m` |
+| `Prop_Discard_Fill` | The discard: a soft heap with a slight spooned wobble, code 0.25, roughness 0.28. At s = 1 it is Ø 112 mm and its top is 38.9 mm above the bowl's base | (-0.150, 0, 0), the bowl's base center | 120 | `fill_scale_table`, `rule`, `visual_share` |
+| `Prop_Flour_Canister` | Ø 100 x 120 mm, matte cream `#ECE3D2`, one sage band `#8E9F86` (y 0.074 to 0.086). Flour surface code 0.5 at y 0.105, 15 mm below the rim, a faint mound | (-0.105, 0, -0.140) | 480 | `rim_y_m`, `flour_y_m`, `inner_radius_m` |
+| `Prop_Flour_Scoop` | Oak, cup Ø 42 x 27 mm, handle 48 mm, rests in the flour with the handle toward -X and the front, 20 degrees up | (-0.1144, 0.1323, -0.1366), the cup's rim center | 140 | `handle_dir`, `cup_radius_m`, `cup_depth_m` |
+| `Prop_Water_Jug` | Ø 85 x 110 mm (113 at the spout), cream glaze `#F0E8DA` with light speckle, sage inside the lip `#8E9F86`, a pulled spout toward the jar and a loop handle opposite | (0.120, 0, 0.070) | 516 | `spout_dir`, `spout_tip_m` |
+| `Prop_Spoon` | Oak wooden spoon, 202 mm, resting in the bowl tipped 23.6 degrees, its bowl on the floor and its handle over the rim toward -X and the back | (-0.1444, 0.0259, 0.0021), the spoon bowl's rim center | 112 | `handle_dir`, `length_m`, `rest_tilt_deg` |
+| `Spot_Scale_Top` | Empty | (0, 0.020, 0): the jar's root while it's on the scale. The jar and its lid sit 20 mm higher, so every step framing's target moves up 20 mm | | `meaning` |
+| `Spot_Tip_Pivot` | Empty | (-0.035, 0.027, 0): the hooch pour turns the jar about the line through here parallel to Godot Z. A **positive** angle about +Z tips the mouth toward -X, over the bowl, up to 35 degrees | | `axis`, `max_deg`, `sign` |
+| `Spot_Pour_Bowl` | Empty | (-0.142, 0.050, 0): where the hooch stream and the discard spoon land | | `meaning` |
+| `Spot_Scale_Display` | Empty | (-0.0125, 0.0175, 0.0587): the `Label3D`'s position, 0.3 mm above the display glass | | `label_rotation_deg`, `em_m`, `glass_m`, `max_text_width_m` |
+| `Spot_Jug_Spout` | Empty | (0.0795, 0.1115, 0.0464): the spout's tip at rest, where the water stream starts. It moves with the jug | | `dir` |
 
-**One canister, not four.** A feed uses only the plan's flour, so one canister retints per flour. Four canisters would add 3 draw calls and 1,440 tris and would push the cloth-covered feed set over 16k.
+**Total 2,264 tris** (cap 2,300), 7 mesh surfaces, one material, no images.
 
-**Budget:** about 2,200 tris (cap 2,300), 6 mesh surfaces plus the `Label3D`, so 7 draw calls. (tech-architect's PERF-6C row has 2,600 tris and 6 draw calls from my first estimate. This is tighter, plus the label.) The visible feed set is the jar and its cover, plus the wall and the props:
+**The scale's digits** are a `Label3D` T2 adds at `Spot_Scale_Display`: `rotation_degrees = Vector3(-90, -12, 0)` (Godot's default YXZ order, so the text lies flat and reads from the home camera), Figtree with `tnum` (and `wght` 600 in my check), `modulate` `#F1E7D6` (9.6:1 on the glass), `shaded = false`. Cap height 9 mm, so the em is 12.86 mm and `pixel_size = 0.01286 / font_size` (0.000201 at `font_size` 64). Measured in Godot: "148 g" is 34.6 mm wide inside the 44 mm glass. Keep the text within 40 mm: a 4-digit reading ("1048 g") needs the font scaled down to fit.
+
+**The fill rule.** Scale `Prop_Discard_Fill` uniformly, (s, s, s) about its origin, with s read from `fill_scale_table` by the grams in the bowl (the discard plus any hooch), linear between rows. Hide it under 1 g, never go above s = 1. The table makes the visible heap 65% of the grams taken as milliliters, so 200 g never looks brimful. At every s from 0.05 to 1 the heap's edge stays hidden inside the bowl's wall (checked in the build, worst point 1.1 mm inside).
+
+| Grams | 1 | 5 | 10 | 20 | 35 | 50 | 75 | 100 | 125 | 150 | 175 | 200 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| s | 0.340 | 0.413 | 0.464 | 0.531 | 0.599 | 0.651 | 0.727 | 0.793 | 0.852 | 0.905 | 0.954 | 1.000 |
+
+**Changes from the spec, with reasons:**
+- **`Spot_Tip_Pivot` moved from (-0.042, 0.020, 0) to (-0.035, 0.027, 0)**, the center of the glass's 7 mm rounded base edge. Tipping about the bounding corner lifts the base off the scale by up to 2.7 mm at 35 degrees (7 x (sin + cos - 1)). About the edge's center the rounded edge rolls on the scale: the build turns the real glass from 0 to 35 degrees and its lowest point stays at y 0.02000.
+- **`Prop_Spoon` added**, at T2's ask: the discard step needs a spoon. One oak surface in the shared material (112 tris) instead of `inspect_spoon.gd`'s primitive meshes.
+- **`Spot_Scale_Display` and `Spot_Jug_Spout` added**, at T2's ask, so the label and the stream need no hand-placed numbers.
+- **Four codes instead of one:** the flour surface and the discard needed their own tints, and vertex alpha carries them for free.
+- **Per-prop tris** came out a little different (scale 488, bowl 408, scoop 140, jug 516, and the spoon's 112); the total stays under the cap.
+- **Draw calls: 8, not 7.** Seven surfaces plus the `Label3D`. D-097 says 7. Open decision below.
+
+**Checks** (the build and `verify_glb.py`, 2026-12-17):
+
+| Check | Result |
+|---|---|
+| Tip, 0 to 35 degrees about `Spot_Tip_Pivot` | Lowest glass point y 0.02000 (the scale's top), so no gap and no sinking. The glass stays 29.8 mm from the bowl at 35 degrees. The low lip ends at (-0.128, 0.156, 0.001), over the bowl (its inside runs from x -0.208 to -0.092) |
+| The hooch starting framing below, projected | The tipped jar's axis is 204 pt long on the 13 Pro and 198 pt on the SE. Its mouth sits at 12% (13 Pro) and 14% (SE) of the screen height, its base at 33% and 38%, inside the 6 to 50% band |
+| Clearance, plan view (footprints) | bowl to scale 12.5, canister to scale 50.0, jug body to scale 21.4, lid spot to scale 10.0, bowl to canister 34.6, jug to lid spot 72.0, canister to lid spot 114.9 mm |
+| Clearance at the same height (`verify_glb.py`) | bowl to scale 20.5, jug to scale 24.1 (its spout overhangs above the scale's height, never into it), lid to scale 10.3 mm, every pair 5 mm or more |
+| Every prop on the counter | Scale, bowl, canister and jug feet at y 0.00000 |
+
+**The visible feed set**, from real counts: the jar with one cover (the cover rests on the counter while it's off), the wall, and every prop.
 
 | Cover | Feed set | Budget |
 |---|---|---|
-| Loose lid | 12,848 + 272 + 2,300 = 15,420 | 16k |
-| Cloth | 13,352 + 272 + 2,300 = 15,924 | 16k |
+| Loose lid | 12,848 + 272 + 2,264 = 15,384 | 16k |
+| Tight lid | 11,312 + 272 + 2,264 = 13,848 | 16k |
+| Cloth | 13,352 + 272 + 2,264 = 15,888 | 16k |
 
-There is no room for more props.
+There is no room for more props (112 tris left with the cloth).
 
-**Footprint gaps** (mm, from the planned radii):
-
-| Pair | Gap |
-|---|---|
-| Bowl and scale | 12 |
-| Bowl and canister | 35 |
-| Canister and scale | 50 |
-| Jug and scale | 21 |
-| Jug and lid spot | 72 |
-| Lid spot and scale | 10 |
-| Canister and lid spot | 115 |
-
-At 35 degrees the tipped jar's wall is still 23 mm short of the bowl at rim height, so they never touch. The mouth's low lip is at x -0.138, y 0.160, over the bowl.
-
-**Share on screen at the home frame** (the props' projected area inside the screen and the jar band; none covers the lid's tap area except the jug, by 7% on the SE):
+**Share on screen at the home frame** (from the footprints, which the built props match within 1 mm; none covers the lid's tap area except the jug, by 7% on the SE):
 
 | Prop | SE | 13 Pro | 17 Pro Max |
 |---|---|---|---|
@@ -1569,18 +1603,26 @@ At 35 degrees the tipped jar's wall is still 23 mm short of the bowl at rim heig
 | Jug | 21% | 0% | 0% |
 | Bowl | 18% | 4% | 2% |
 
-The portrait frame shows only about ±92 mm around the jar on the 13 Pro, so the step framings bring the props in.
-
-**A starting framing for the hooch step (T2 tunes).** The bowl and the tipped jar, above the step panel (3D kept between 6% and 50% of the screen height):
+**A starting framing for the hooch step (T2 tunes).** The bowl and the tipped jar, above the step panel (3D kept between 6% and 50% of the screen height, so the frame shift is 0.5 - 0.28 = 0.22):
 - SE: yaw -12, pitch 10, target (-0.07, 0.10, 0), 0.92 m.
 - 13 Pro: yaw -40, pitch 10, target (-0.07, 0.08, 0), 1.02 m.
-- The tipped jar is 199 to 229 pt long.
 
 The discard step frames the mouth, the bowl and the display. Flour and water frame the mouth from about 25 degrees, with the scoop or jug lifted into view.
+
+**Shadows.** Godot draws no shadow maps here, so the props carry their contact shading in the baked AO (counter included). They cast nothing onto the counter, and the counter shader's fake drop shadow stays at the jar's origin, under the scale. A soft blob per prop in the counter shader is optional (§24.5).
+
+**Previews** (Cycles, the counter light preset, render-only "148 g" in Figtree):
+- `art/previews/props_v0_on_scale.png`: the jar on the scale and the display.
+- `art/previews/props_v0_bowl.png`: the hooch step at the 13 Pro starting framing above, 390 x 844 aspect, the jar tipped 35 degrees, the step panel's half dimmed. The starter is hidden: its pour is T2's shader.
+- `art/previews/props_v0_canister.png`, `art/previews/props_v0_jug.png`: the flour and water props at about 25 degrees.
+- `art/previews/props_v0_check.png`: the home frame on the SE, 13 Pro and 17 Pro Max (target +20 mm), a plan view, the canister in the four flour tints, and the discard at 10, 50, 120 and 200 g.
+- `art/previews/props_v0_godot.png`: Godot 4.7.2 (Metal, Forward Mobile, Tier B, 1170 x 2532): home on the 13 Pro, on the scale, the hooch framing, canister, jug. Made by `art/godot/props_capture.gd` (dev only), which loads the GLB beside `world.tscn`, prints every node, its extras and its vertex colors, and draws the props with a reference decode of the contract above. The run printed 0 errors. T2's shader replaces the reference.
 
 ### 24.5 Open (Phase 6 art)
 
 - **T2:** switch to the wrap mask (three lines, §24.2). Use the seated `lid_y0`/`lid_y1`, set the no-turn lift to 13 mm or more, add `jar_xz`/`jar_lift_m`, and put in the 6C hooch formula (§5).
 - **Liner repeat:** re-check the 2x liner tile in T2's device pass (§24.2).
-- **Props:** model `kitchen_props.glb` when the director releases 6C modeling (held per the brief). The placement waits for ux's and T2's step framings.
+- **Props, draw calls (tech-architect, D-097):** the built props are 7 surfaces plus the scale's `Label3D`, so 8 draw calls against D-097's 7. My recommendation is to accept 8 and update PERF-6C (2,264 tris, 8 draws). The alternative: merge the discard into the bowl's mesh and scale its code-0.25 vertices in the vertex shader about the bowl's base, which gets back to 7 for no tris but moves the fill rule into T2's shader.
+- **Props, drop shadows (optional):** a soft blob under each prop in the counter shader, if the step framings look like the props float. The baked AO already darkens each foot.
+- **Props, the starter's pour:** the jar's contents during the 35 degree tip (level surface, the hooch stream) are T2's 6C shader work. The previews hide the starter while tipped.
 - **The lid off away from the counter:** art supports any place (one `Spot_Lid`). The rule is ux's and tech-architect's.
