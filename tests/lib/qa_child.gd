@@ -91,8 +91,8 @@ static func spawn_game(user_args: PackedStringArray, scene: String = MAIN_SCENE)
 	return {"pid": int(p["pid"]), "stdio": p["stdio"], "stderr": p["stderr"], "text": ""}
 
 
-## Drains the child's stdout and stderr into child["text"] until a stdout or stderr line begins with `prefix`,
-## the child exits, or `wait_ms` runs out. Returns that line, or "" if none came. Draining stderr too keeps a
+## Drains the child's stdout and stderr into child["text"] every 0.5 ms (so a kill can land within a save, HF-07c)
+## until a line begins with `prefix`, the child exits, or `wait_ms` runs out. Returns that line, or "" if none came. Draining stderr too keeps a
 ## chatty child from blocking on a full pipe.
 static func read_until(child: Dictionary, prefix: String, wait_ms: int = 20000) -> String:
 	var deadline: int = Time.get_ticks_msec() + wait_ms
@@ -115,7 +115,7 @@ static func read_until(child: Dictionary, prefix: String, wait_ms: int = 20000) 
 					if line.begins_with(prefix):
 						return line
 				return ""
-			OS.delay_msec(5)
+			OS.delay_usec(500)
 	return ""
 
 
