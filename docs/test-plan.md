@@ -1578,6 +1578,8 @@ QA asked for seven more. All are in (tech-architect abf617b, architecture §15 a
 
 **QA-P6-31's fix (D-112):** `test_ac21_haptics.gd` lists `feed_hold`, `feed_tick` and `feed_bound` in `SILENT` (each still checked to be a haptic moment, and to have no `JarAudio.FEEDBACK` entry, so `feed_tick` never plays `ui_tick`: t2-6c's ask), and `feed_target`, `stir_circle` and `stir_done` in `HAND_FEED_SOUNDS` with their merged files, each checked to exist.
 
+**AC-38.4 after the "Last time" row (t3-6c's report):** the test primes with a 40/30/30 feed, which matches no tile, so T3's sheet preselects "Last time" (AC-42.7) and Mix repeated it, leaving 100 g ("the weight changed (100 g to 100 g)" on T3's 54d7b6a). The test now taps the light tile before Mix and checks that `amount` is `light` and `last_time` is off. It passes on the phase branch and on 54d7b6a (6 of 6 each); the old test fails on 54d7b6a as T3 reported.
+
 **What QA wrote first** (the director, 2026-12-17): HF-05, HF-06 and HF-06b in `tests/integration/test_hand_feed_6c_core.gd`, on T1's contracts with a FakeClock. Run with `QA_FORCE_MILESTONES=p6c_core` on the contract stubs: every span is the grid-to-grid one (540 and 600 s, so QA-P6-30 holds on the real Session), and the 4 drop cases fail only because the stub `survives_resume()` keeps every feed, as expected. HF-05 passes (24 checks), and a mutant that saves inside `feed_draft_visuals()` fails it at the first step. HF-07b and HF-07c wait for T3's driver lines and T2's lid.
 
 ### 3C.7 Rows Phase 6A changes elsewhere in this plan
