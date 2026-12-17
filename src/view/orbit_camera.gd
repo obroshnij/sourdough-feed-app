@@ -121,13 +121,11 @@ const CLOSE_M: float = 0.12
 const HELD_JAR_R_M: float = 0.0425
 const HELD_JAR_TOP_M: float = 0.19735
 ## The one-handed zoom (ux §23.3, §23.4): a tap sets the look point; past 1.05x the view recenters on it
-## over 300 ms; Closer and Farther step x1.5 toward it. ux §23.4 times the step at 300 ms and the
-## architecture §15.5 at 200 ms: both are kept, and the hold bar's own spec (ux) is the one used.
+## over 300 ms; Closer and Farther step x1.5 toward it, over the hold bar's own 300 ms (ux §23.4, D-101).
 const HELD_RECENTER_FROM: float = 1.05
 const HELD_RECENTER_S: float = 0.3
 const HELD_ZOOM_STEP: float = 1.5
 const HELD_ZOOM_STEP_UX_S: float = 0.3
-const HELD_ZOOM_STEP_ARCH_S: float = 0.2
 const HELD_ZOOM_STEP_S: float = HELD_ZOOM_STEP_UX_S
 
 ## Pose (degrees and meters).
