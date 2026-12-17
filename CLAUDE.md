@@ -15,8 +15,8 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Status:** Phases 2 to 5 are merged into `main` (Phase 5, iOS validation, in PR #4). Phase 6, hands-on starter care (D-085), is on branch `phase-6-hands-on`, in three milestones:
 - **6A "Always know" (done, gated at 2534963, approved on the iPhone):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
-- **6B "Hold the jar" (code complete, gated at 7782299):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
-- **6C "Feed by hand":** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088)
+- **6B "Hold the jar" (done, gated at 7782299, approved on the iPhone):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
+- **6C "Feed by hand" (in progress, D-107):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088)
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
