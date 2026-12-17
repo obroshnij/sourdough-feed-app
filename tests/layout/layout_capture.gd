@@ -10,9 +10,13 @@ extends Node
 ##     --texts=1.0,1.5                                       text sizes (TypeScale.SCALES)
 ##     --views=main,feed,environment,inspect,settings,journal,held,lid_off
 ##     --scale=auto|1|2   window px per pt. auto = the screen's scale if the tallest window fits, else 1
+##     --first-tap-repro=held|motion|stall|focus_out   QA-P6-27's repro: the boot's first sheet tap uses the
+##                        old held tap (see _tap), with that event between the press and the release
 ##
 ## For each text size and view it prints one LAYOUT line, a CHECK line per failed rule, saves a PNG, and
 ## ends with "LAYOUT_RESULT device=... views=N failed=K". Exit 0 when K is 0, 1 otherwise, 2 on bad args.
+## Each sheet tap prints a LAYOUT_TAP line: the button's signals, the longest frame in the tap and whether
+## the sheet opened (QA-P6-27). A tap that opens nothing fails its view. There is no retry.
 ##
 ## Rules (ux-design §2, §15, D-043, D-062, test-plan §9.3):
 ##   main view: plate top = safe top + 8; bar bottom = H - (safe bottom + 8); gutters 16; bar 72 pt;
@@ -72,6 +76,10 @@ const VIEWS_6B: Array[String] = ["held", "lid_off", "held_coach"]
 const HELD_COACH_KEY: StringName = &"HOLD_COACH_HELD"
 const COACH_GAP: float = 12.0
 const COACH_MAX_W: float = 280.0
+## QA-P6-27: a sheet view waits for the sheet host to report its sheet open, for at most this long in wall
+## time, instead of trusting the settle. The host opens a sheet in the same call as the button's `activated`,
+## so this only bounds a slow frame.
+const OPEN_WAIT_S: float = 2.0
 ## ux §23.6: the "Put lid on" pill's height and its gap above the bar.
 const PILL_H: float = 44.0
 const PILL_GAP: float = 12.0
@@ -99,6 +107,14 @@ var args: Dictionary[String, String] = {}
 var failures: int = 0
 var views_done: int = 0
 var _view_failures: int = 0
+## QA-P6-27: the boot's taps. The first sheet tap is the one --first-tap-repro changes. _last_tap is the
+## last LAYOUT_TAP line, added to a "did not open" failure. The slowest frame in any tap goes on LAYOUT_RESULT.
+var _tapped_once: bool = false
+var _last_tap: String = ""
+var _taps: int = 0
+var _taps_lost: int = 0
+var _tap_frame_max_ms: float = 0.0
+var _tap_frame_max_at: String = "none"
 ## WorldView turns window pixels into pt with the screen scale, so its framing is only right when the window
 ## runs at the screen's scale. At 1x on a 2x screen the jar checks are skipped and the LAYOUT line says so.
 var framing_valid: bool = true
@@ -172,7 +188,8 @@ func _ready() -> void:
 			elif view != "main":
 				ui.sheets.close_current()
 				await _settle(0.5)
-	print("LAYOUT_RESULT device=%s views=%d failed=%d (Mac estimate)" % [device, views_done, failures])
+	print("LAYOUT_RESULT device=%s views=%d failed=%d taps=%d taps_lost=%d tap_frame_max_ms=%.0f at=%s (Mac estimate)" % [
+		device, views_done, failures, _taps, _taps_lost, _tap_frame_max_ms, _tap_frame_max_at])
 	# Free the game before quitting, so its tweens and sheets don't show up as resources leaked at exit.
 	main.queue_free()
 	for i: int in 3:
@@ -182,27 +199,109 @@ func _ready() -> void:
 
 ## Opens a sheet the way a player does: a mouse press and release at the center of its HUD button
 ## (the settings gear for settings), in window pixels. --open=call uses UiRoot.open_sheet() instead.
+## Then waits for the sheet host to report the sheet open (QA-P6-27) and prints a LAYOUT_TAP line with what
+## the button heard. A tap that opens nothing isn't retried: _measure fails the view and quotes the line.
 func _open(ui: UiRoot, view: String, px_per_pt: float) -> void:
+	_last_tap = ""
 	if VIEWS_6B.has(view):
 		await _open_6b(view)
 		return
 	if _arg("open", "tap") == "call":
 		ui.open_sheet(StringName(view))
+		await _until_open(ui, view)
 		return
 	var target: Control = ui.hud.settings_button if view == "settings" else ui.hud.bar_button(StringName(view))
 	if target == null:
 		_fail(view, "no HUD button opens %s" % view)
 		return
-	var at: Vector2 = target.get_global_rect().get_center() * px_per_pt
-	for pressed: bool in [true, false]:
-		var ev := InputEventMouseButton.new()
-		ev.button_index = MOUSE_BUTTON_LEFT
-		ev.pressed = pressed
-		ev.position = at
-		ev.global_position = at
-		Input.parse_input_event(ev)
+	# What the button hears, in order. A tap that acted is "down,activated,pressed,up" (ActionBarButton's own
+	# pressed handler, connected first, sends activated). A press the cursor's motion cancelled is "down,up",
+	# and one a focus loss dropped is "down" (QA-P6-27). A long press would be "down,pressed,up".
+	var heard: Array[String] = []
+	var hooks: Dictionary[StringName, Callable] = {
+		&"button_down": func() -> void: heard.append("down"),
+		&"button_up": func() -> void: heard.append("up"),
+		&"pressed": func() -> void: heard.append("pressed"),
+		&"activated": func(_id: StringName) -> void: heard.append("activated"),
+	}
+	for sig: StringName in hooks:
+		if target.has_signal(sig):
+			target.connect(sig, hooks[sig])
+	var tap: Dictionary = await _tap(target.get_global_rect().get_center() * px_per_pt)
+	var opened: bool = await _until_open(ui, view)
+	for sig: StringName in hooks:
+		if target.has_signal(sig) and target.is_connected(sig, hooks[sig]):
+			target.disconnect(sig, hooks[sig])
+	var frames: Array[float] = tap["frames"]
+	var worst: float = frames.max() if not frames.is_empty() else 0.0
+	var where: String = "%s t%d %s" % [_arg("device", ""), roundi(ui.text_scale * 100.0), view]
+	_taps += 1
+	if not opened:
+		_taps_lost += 1
+	if worst > _tap_frame_max_ms:
+		_tap_frame_max_ms = worst
+		_tap_frame_max_at = where.replace(" ", "/")
+	_last_tap = "LAYOUT_TAP %s shape=%s heard=%s frames_ms=[%s] longest=%.0f opened=%s current=%s" % [
+		where, tap["shape"], ",".join(heard) if not heard.is_empty() else "nothing",
+		",".join(frames.map(func(f: float) -> String: return "%.0f" % f)), worst, opened, ui.sheets.current_id()]
+	print(_last_tap)
+
+
+## One tap at `at` in window pixels. The press and the release are parsed in the same frame, so the GUI gets
+## both in one input flush, then 2 frames pass. The OS's own events are flushed after them, so nothing can
+## land between the two (QA-P6-27). The old tap held the press for 2 frames, and two OS events in that gap
+## lose it: the real cursor moving (BaseButton marks the press as left the button, "down,up") or the window
+## losing focus (the Viewport drops the press, "down"). A long frame doesn't: the engine caps a frame's delta
+## at about 150 ms (QA's probe: 139 to 150 ms after stalls of 300, 700 and 2,000 ms), so 2 frames can't fill
+## ActionBarButton's 500 ms long-press Timer.
+## --first-tap-repro=held|motion|stall|focus_out puts the boot's first tap back to the old held shape, with
+## that event in the gap: none, the cursor moving to the top of the window, a 700 ms frame, or a focus out
+## and back in. Returns {"shape": String, "frames": Array[float]}, each frame's delta in ms.
+func _tap(at: Vector2) -> Dictionary:
+	var repro: String = _arg("first-tap-repro", "") if not _tapped_once else ""
+	_tapped_once = true
+	var frames: Array[float] = []
+	_mouse_button(at, true)
+	if repro != "":
 		await get_tree().process_frame
+		frames.append(get_process_delta_time() * 1000.0)
+		if repro == "stall":
+			OS.delay_msec(700)
+		elif repro == "motion":
+			var mv := InputEventMouseMotion.new()
+			mv.position = Vector2(at.x, 4.0)
+			mv.global_position = mv.position
+			mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+			Input.parse_input_event(mv)
+		elif repro == "focus_out":
+			get_window().notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+			await get_tree().process_frame
+			frames.append(get_process_delta_time() * 1000.0)
+			get_window().notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
 		await get_tree().process_frame
+		frames.append(get_process_delta_time() * 1000.0)
+	_mouse_button(at, false)
+	for i: int in 2:
+		await get_tree().process_frame
+		frames.append(get_process_delta_time() * 1000.0)
+	return {"shape": "atomic" if repro == "" else "held+%s" % repro, "frames": frames}
+
+
+func _mouse_button(at: Vector2, pressed: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = pressed
+	ev.position = at
+	ev.global_position = at
+	Input.parse_input_event(ev)
+
+
+## True once the sheet host reports `view` open, checked each frame for up to OPEN_WAIT_S of wall time.
+func _until_open(ui: UiRoot, view: String) -> bool:
+	var end_ms: int = Time.get_ticks_msec() + roundi(OPEN_WAIT_S * 1000.0)
+	while ui.sheets.current_id() != StringName(view) and Time.get_ticks_msec() < end_ms:
+		await get_tree().process_frame
+	return ui.sheets.current_id() == StringName(view)
 
 
 ## Sizes the window to the device in pt. 2x when the tallest device fits the screen, else 1x (same layout in
@@ -270,7 +369,8 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
-			_fail(tag, "sheet %s did not open (current: %s)" % [view, ui.sheets.current_id()])
+			_fail(tag, "sheet %s did not open (current: %s)%s" % [view, ui.sheets.current_id(),
+					(". " + _last_tap) if _last_tap != "" else ""])
 			_line(tag, "sheet missing")
 			return
 		scope = s

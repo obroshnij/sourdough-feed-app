@@ -8,6 +8,11 @@
 # equal the snapshot's), and every sheet checks the line never covers its panel. The default text sizes are
 # 100, 125 and 150% (the 6A exit, roadmap), so 12 boots instead of 8.
 #
+# QA-P6-27: the driver's tap parses the press and the release in the same frame, so the real cursor moving or
+# the window losing focus can't cancel it, and each sheet view waits for the sheet's own open state. There is
+# no retry: a tap that opens nothing fails its view, and its LAYOUT_TAP line (what the button heard, the frame
+# times) is copied here. The TAPS line counts every sheet tap and names the slowest frame in any of them.
+#
 # Each device and text size gets its own fresh boot, so every row is the first open of each sheet from the
 # same fixture. In one boot, later rows depended on earlier ones (an inspect sheet opened before is shorter,
 # and a stale place band only showed when 125% came first), so row results changed with the run order.
@@ -37,7 +42,7 @@ for a in "$@"; do
 		--texts=*) TEXTS="${a#--texts=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--scale=*) SCALE="${a#--scale=}" ;;
-		-h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -60,8 +65,8 @@ run_one() {
 	"$GODOT" --path "$ROOT" res://tests/layout/layout_capture.tscn -- --device="$d" --out="$OUT" \
 		--texts="$t" --fixture="$FIXTURE" --scale="$SCALE" > "$log" 2>&1
 	local rc=$?
-	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL)' "$log" | tee -a "$SUMMARY"
-	local result errors views bad
+	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL)|^LAYOUT_TAP .* opened=false' "$log" | tee -a "$SUMMARY"
+	local result errors views bad taps lost slow at
 	result=$(grep -E '^LAYOUT_RESULT' "$log" | tail -1)
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error|^ERROR:' "$log" | tr -d ' ')
 	if [[ -z "$result" ]]; then
@@ -74,6 +79,16 @@ run_one() {
 	bad=$(grep -cE "^LAYOUT $d t[0-9]+ [a-z_]+ FAIL" "$log" | tr -d ' ')
 	total_views=$((total_views + views))
 	failed_views=$((failed_views + bad))
+	taps=$(sed -n 's/.* taps=\([0-9]*\).*/\1/p' <<< "$result")
+	lost=$(sed -n 's/.* taps_lost=\([0-9]*\).*/\1/p' <<< "$result")
+	slow=$(sed -n 's/.* tap_frame_max_ms=\([0-9]*\).*/\1/p' <<< "$result")
+	at=$(sed -n 's/.* tap_frame_max_ms=[0-9]* at=\([^ ]*\).*/\1/p' <<< "$result")
+	total_taps=$((total_taps + ${taps:-0}))
+	lost_taps=$((lost_taps + ${lost:-0}))
+	if [[ ${slow:-0} -gt $slowest_tap ]]; then
+		slowest_tap=${slow:-0}
+		slowest_at=$at
+	fi
 }
 
 # A contact sheet of one device's views at one text size, when ffmpeg is installed.
@@ -95,6 +110,10 @@ contact_sheet() {
 crashed=0
 failed_views=0
 total_views=0
+total_taps=0
+lost_taps=0
+slowest_tap=0
+slowest_at=none
 IFS=',' read -r -a DEV_LIST <<< "$DEVICES"
 IFS=',' read -r -a TEXT_LIST <<< "$TEXTS"
 for d in "${DEV_LIST[@]}"; do
@@ -105,6 +124,7 @@ for d in "${DEV_LIST[@]}"; do
 	done
 done
 
+echo "TAPS: $total_taps sheet taps, $lost_taps opened nothing, slowest frame in a tap ${slowest_tap} ms ($slowest_at)" | tee -a "$SUMMARY"
 echo "RESULT: $([[ $crashed -eq 0 && $failed_views -eq 0 ]] && echo PASS || echo FAIL) ($total_views views, $failed_views failed, $crashed crashed) Mac estimate. Output: $OUT" | tee -a "$SUMMARY"
 if [[ $crashed -gt 0 ]]; then exit 2; fi
 if [[ $failed_views -gt 0 ]]; then exit 1; fi
