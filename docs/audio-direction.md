@@ -349,7 +349,7 @@ The hand feed (ux §24, mechanics §15, architecture §16) adds 12 files from `h
 | Bubble pops | No new pop from the first `hand_feed_changed` to `hand_feed_ended` (add the hand feed to `World.pops_should_mute()`). The rows in §10.6 assume it |
 | Reduce motion | No reduce-motion version of the hand feed (D-109), so the sounds are the same either way |
 
-T2 confirmed most of this by message on 2026-12-17 (15 g per spoonful and scoop, 80 ms loop fades, round robin variants, Detect From WAV for the loops). The const names in §10.5 are my proposal to T2.
+T2 agreed to all of this by message on 2026-12-17, with these choices of its own: 15 g per spoonful and scoop, one 0.2 s gap shared by spoon and scoop, the circles driven by the 3D spoon (so `stir_circle` sends no sound), and the consts of §10.5 placed as T2 named them: `HOLD_CATCH_S`, `STIR_FILL_S`, `STIR_CIRCLE_S` and `SCRAPE_S` in `hand_feed_view.gd`, `SPOON_GAP_S`, `POUR_FADE_S`, `POUR_TAP_S` and `SNUG_CLEAR_S` in `jar_audio.gd` (T3 may also define `SCRAPE_S` in `src/ui/feed/`, with the same value).
 
 ### 10.3 Why the pours loop, and how
 
