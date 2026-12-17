@@ -21,6 +21,14 @@ static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
 	return from_derived(s, env, StateDeriver.derive(s, env))
 
 
+## 6C (architecture §16.3): what the jar shows mid hand feed. from_state() with the draft's measured grams on
+## top: the level follows the kept grams after the discard, the hooch band is gone once poured off, the flour and
+## water layers sit on the starter, and feed_mix blends toward the look right after the feed. Hard rule 2: only
+## the real state and the player's own measured grams. A moldy starter is never shown being fed: from_state().
+static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft) -> VisualParams:
+	return from_state(s, env)
+
+
 ## Phase 4: a washed, empty jar. level_m 0 and every look at rest; the view hides the starter (and the band)
 ## when StarterSnapshot.empty_jar is true.
 static func empty_jar(env: EnvironmentState) -> VisualParams:

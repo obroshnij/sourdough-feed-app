@@ -129,3 +129,19 @@ signal lid_requested(open: bool)
 ## commits only on &"on" with cause &"player" or &"assist" (§16.5).
 @warning_ignore("unused_signal")
 signal lid_changed(state: StringName, cause: StringName)
+
+## Phase 6C, feed by hand (D-088, D-094, D-107; architecture §16.3, §16.5, §16.6).
+## ui to view. At the start, on every draft change, and on every state_changed during the feed. From the first
+## one until hand_feed_ended, World shows only these visuals (Session.feed_draft_visuals(draft)) and stores the
+## state_changed ones. The draft is T3's one FeedDraft: read it, never change it.
+@warning_ignore("unused_signal")
+signal hand_feed_changed(draft: FeedDraft, visuals: VisualParams)
+## view to ui. A gesture's proposal for `step` (FeedDraft.apply_input says the unit): grams poured in &"hooch",
+## grams removed in &"discard", grams added in &"flour" and &"water", progress added in &"stir", the band's level
+## 0..1 in &"band". T3 clamps it through the draft and answers with hand_feed_changed.
+@warning_ignore("unused_signal")
+signal hand_feed_input(step: StringName, amount: float)
+## ui to view. &"applied" (sent after apply()), &"canceled", &"refused", &"mold" or &"expired" (FeedDraft.ENDINGS,
+## §16.5). World goes back to the state_changed visuals the way the ending says, and the props leave.
+@warning_ignore("unused_signal")
+signal hand_feed_ended(ending: StringName)
