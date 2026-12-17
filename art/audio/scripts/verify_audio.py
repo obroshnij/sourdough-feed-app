@@ -17,10 +17,22 @@ script can no longer read fails the check instead of being guessed.
 lid_snug, lid_set, lid_rest), the rattle, the double tap's lift and put back, smell with the lid, and the
 feed with the lid's automatic trip. The trip and hold times are the SIX_B consts below.
 
+6C (doc section 10): spoonfuls and scoops at the densest the gap rule allows, with the scale's tare and target
+beeps; the two pour loops held, caught at the target and tapped; the stir's circles and the scrape-down; the
+lid screwed on at Close with the settle's band_snap after it. Three lengths must fit game times: scale_beep
+inside the target's catch, one circle inside the Stir button's circle time, the scrape inside the scrape-down.
+Until T2's hand_feed_view.gd exists, the SIX_C times are placeholders from ux-design 24.2 and 24.8 (printed as
+such); once it exists, each must be read from the code.
+
+Loops (6C's two pours, D-108): a loop file starts on silence (a fade-in head) and carries a smpl chunk whose
+region runs to its last sample but one; the last sample is a guard equal to the loop's first. Its loudness
+and peaks are measured on the loop playing on, and its wrap step must be an ordinary step of the loop.
+
 Fails (exit 1) on: a missing or unexpected file, a file that isn't mono 16-bit WAV at 44.1 or 48 kHz, a
-sample peak over -3 dBFS, a loudness more than 1 LU off its target, a first or last sample above -60 dBFS,
-a set over 2 MB, an overlap whose true peak is over 0 dBFS, or a feed that needs more Sfx voices than the
-pool has (the mix assumes no steal). Needs numpy only: no ffmpeg.
+sample peak over -3 dBFS, a loudness more than 1 LU off its target, a first or last sample above -60 dBFS
+(a loop: its first sample, its guard and its wrap), a loop region on a one-shot or none on a loop, a set over
+2.5 MB of WAV (D-108), a 6C length longer than its game time, an overlap whose true peak is over 0 dBFS, or a
+moment that needs more Sfx voices than the pool has (the mix assumes no steal). Needs numpy only: no ffmpeg.
 
 Run: python3 -I art/audio/scripts/verify_audio.py
      python3 -I art/audio/scripts/verify_audio.py --mutant snap-at-tap
@@ -74,8 +86,22 @@ MANIFEST = {
     "lid_snug": -27.5,
     "lid_rattle": -28.0,
     "lid_rest": -27.0,
+    # 6C (section 10)
+    **{f"feed_spoon_{i}": -27.0 for i in range(1, 4)},
+    **{f"feed_flour_{i}": -29.0 for i in range(1, 4)},
+    **{f"feed_stir_{i}": -28.0 for i in range(1, 3)},
+    "feed_scrape": -27.0,
+    "scale_beep": -31.0,
+    "hooch_pour": -28.0,
+    "feed_water": -27.0,
 }
-SET_LIMIT_BYTES = 2 * 1024 * 1024
+# Loop files (section 10): measured on the loop playing on. Every other file is a one-shot.
+LOOPS = ("hooch_pour", "feed_water")
+SPOONS = tuple(f"feed_spoon_{i}" for i in range(1, 4))
+SCOOPS = tuple(f"feed_flour_{i}" for i in range(1, 4))
+CIRCLES = tuple(f"feed_stir_{i}" for i in range(1, 3))
+# D-108: 2.5 MB of WAV sources. What ships is Godot's QOA import, about a quarter of that (section 4).
+SET_LIMIT_BYTES = 2560 * 1024
 AUDIO_SUFFIXES = (".wav", ".ogg", ".mp3", ".flac", ".aiff")
 OVERLAP_CEILING_DB = 0.0
 # The game moves the lid, the beats and the voice clock once per frame (JarLid, UiRoot._sleep,
@@ -100,6 +126,24 @@ SIX_B = {
     "thread_gap_s": (JAR_AUDIO, "THREAD_GAP_S"),
 }
 LID_STEPS = 8  # 45 degree steps in the one turn (ux-design 23.6)
+HAND_FEED_VIEW = SRC / "view" / "hand_feed_view.gd"
+# 6C times: key -> (const, the placeholder used until hand_feed_view.gd exists). Once it exists, each const must
+# be found in hand_feed_view.gd, jar_audio.gd or a script under src/ui/feed/ (the hold and the assists are shared
+# by T2's view and T3's panel), and must have one value wherever it is. audio-direction 10.5.
+SIX_C = {
+    "catch_s": ("HOLD_CATCH_S", 0.4),         # ux 24.2: at the target the reading stops 400 ms
+    "stir_fill_s": ("STIR_FILL_S", 3.0),      # ux 24.2: the Stir button fills the ring over 3 s
+    "stir_circle_s": ("STIR_CIRCLE_S", 0.75), # one circle of the spoon while the Stir button fills the ring
+    "scrape_s": ("SCRAPE_S", 1.0),            # ux 24.2: the scrape-down plays for 1 s
+    "spoon_gap_s": ("SPOON_GAP_S", 0.2),      # JarAudio: at most one spoonful or scoop per this
+    "pour_fade_s": ("POUR_FADE_S", 0.08),     # JarAudio: a pour loop's fade out (T2's 80 ms)
+    "pour_tap_s": ("POUR_TAP_S", 0.15),       # JarAudio: a 1 g tap pours this long, then fades
+    "snug_clear_s": ("SNUG_CLEAR_S", 0.05),   # JarAudio: band_snap never starts sooner than this after lid_snug
+}
+# Tap spacing for the 6C rows: a fast finger. Taps closer than SPOON_GAP_S are thinned by the gap rule anyway.
+TAP_SPACING_S = 0.1
+# The settle after a hand feed comes once the lid is on (ux 24.6); swept this far after lid_snug.
+SETTLE_SWEEP_S = 0.3
 SNAP_LINE = re.compile(r"_snap_at\s*=\s*_clock(?:\s*\+\s*(\w+))?")
 MUTANTS = ("snap-at-tap",)
 
@@ -230,10 +274,17 @@ def read_timing(mutant: str = "") -> dict:
             raise SourceError(f"{file.name} is missing (audio-direction 9.5)")
         six_b[key] = _const(ja if file == JAR_AUDIO else file.read_text(encoding="utf-8"), name, file)
         six_b_from[key] = f"{file.name} {name}"
+    six_c, six_c_from = read_six_c(ja)
     touch = TOUCH.read_text(encoding="utf-8")
     return {
         "six_b": six_b,
         "six_b_from": six_b_from,
+        "six_c": six_c,
+        "six_c_from": six_c_from,
+        "six_c_built": HAND_FEED_VIEW.exists(),
+        # The snug rule as jar_audio.gd has it today (None until T2 adds it): the feed rows model the code.
+        "snug_clear_now": (_const(ja, "SNUG_CLEAR_S", JAR_AUDIO)
+                           if re.search(r"^const SNUG_CLEAR_S\b", ja, re.M) else None),
         "smell_s": _const(ui, "SMELL_S", UI_ROOT),
         "double_tap_s": _const(touch, "DOUBLE_TAP_MS", TOUCH) / 1000.0,
         "tap_max_s": _const(touch, "TAP_MAX_MS", TOUCH) / 1000.0,
@@ -252,6 +303,31 @@ def read_timing(mutant: str = "") -> dict:
         "pitch": pitch or [1.0],
         "pitched": pitched,
     }
+
+
+def read_six_c(jar_audio_src: str) -> tuple[dict, dict]:
+    """The 6C times (audio-direction 10.5): the placeholders until hand_feed_view.gd exists, then each const
+    from hand_feed_view.gd, jar_audio.gd or src/ui/feed/*.gd. A const that is missing, or that two files give
+    different values, fails the check."""
+    if not HAND_FEED_VIEW.exists():
+        return ({k: v for k, (_, v) in SIX_C.items()}, {k: "placeholder" for k in SIX_C})
+    sources = [(HAND_FEED_VIEW, HAND_FEED_VIEW.read_text(encoding="utf-8")), (JAR_AUDIO, jar_audio_src)]
+    sources += [(f, f.read_text(encoding="utf-8")) for f in sorted((SRC / "ui" / "feed").glob("*.gd"))]
+    values, where = {}, {}
+    for key, (name, _) in SIX_C.items():
+        found = []
+        for file, src in sources:
+            try:
+                found.append((_const(src, name, file), file.name))
+            except SourceError:
+                continue
+        if not found:
+            raise SourceError(f"const {name} not found in hand_feed_view.gd, jar_audio.gd or src/ui/feed/ "
+                              f"(audio-direction 10.5)")
+        if len({v for v, _ in found}) > 1:
+            raise SourceError(f"const {name} has different values: " + ", ".join(f"{f} {v:g}" for v, f in found))
+        values[key], where[key] = found[0][0], f"{found[0][1]} {name}"
+    return values, where
 
 
 # ------------------------------------------------------------------ the overlap model
@@ -447,6 +523,20 @@ def feed_voices(t: dict, hooch: bool, stretch: float, skip_at: float | None = No
         reached = opening[-1][1] if opening else 0.0
         closing = lid_path(lid_close_from(t, reached), settle, fps) if reached > 0.0 else []
         v += lid_voices([opening, closing], t)
+    return clear_snug(v, t["snug_clear_now"], fps)
+
+
+def clear_snug(v: list[Voice], clear: float | None, fps: int | None) -> list[Voice]:
+    """JarAudio's SNUG_CLEAR_S (section 10.2): a band_snap asked for less than SNUG_CLEAR_S after a lid_snug
+    started waits until then (on a frame). One that starts before the snug can't be moved, and isn't."""
+    if clear is None:
+        return v
+    snugs = [x.start for x in v if x.file == "lid_snug"]
+    for x in v:
+        if x.file == "band_snap":
+            for s in snugs:
+                if s <= x.start < s + clear - 1e-9:
+                    x.start = _on_frame(s + clear, fps)
     return v
 
 
@@ -543,6 +633,8 @@ def check_overlaps(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
                      f"(snap +{t['snap_delay_s'] * 1000:.0f} ms)", worst[0]))
     cont = skip_sweep(False, None)
     six_b_rows = check_6b(clips, sr, t, pool_check)
+    six_c_rows = check_6c(clips, sr, t, pool_check)
+    check_6c_lengths(clips, sr, t, failures)
 
     ceremony = [Voice("sheet_close", 0.0), Voice("mold_discard", 0.0)]
     rows.append(("discard ceremony", tp(render(clips, ceremony, sr))))
@@ -560,8 +652,11 @@ def check_overlaps(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
     b, src = t["six_b"], t["six_b_from"]
     print("6B, from src: " + "; ".join(f"{k} {b[k]:g} ({src[k]})" for k in b)
           + f"; double tap {t['double_tap_s']:g} s, tap {t['tap_max_s']:g} s, smell {t['smell_s']:g} s")
+    c, src = t["six_c"], t["six_c_from"]
+    print("6C, " + ("from src" if t["six_c_built"] else "placeholders until hand_feed_view.gd exists") + ": "
+          + "; ".join(f"{k} {c[k]:g}" + ("" if src[k] == "placeholder" else f" ({src[k]})") for k in c))
     print(f"{'overlap':<62}{'TP dBFS':>9}{'margin':>8}")
-    for label, peak in rows + six_b_rows:
+    for label, peak in rows + six_b_rows + six_c_rows:
         print(f"{label:<62}{peak:>9.2f}{OVERLAP_CEILING_DB - peak:>8.2f}")
         if peak > OVERLAP_CEILING_DB:
             failures.append(f"overlap {label}: true peak {peak:.2f} dBFS is over {OVERLAP_CEILING_DB:.0f}")
@@ -654,7 +749,127 @@ def check_6b(clips: dict, sr: int, t: dict, pool_check) -> list[tuple[str, float
     return rows
 
 
+def check_6c_lengths(clips: dict, sr: int, t: dict, failures: list[str]) -> None:
+    """The 6C files whose length must fit a game time (section 10.5)."""
+    c, src = t["six_c"], t["six_c_from"]
+    checks = [("scale_beep", c["catch_s"], "the target's catch", src["catch_s"]),
+              *((f, c["stir_circle_s"], "one circle at the Stir button's pace", src["stir_circle_s"])
+                for f in CIRCLES),
+              ("feed_scrape", c["scrape_s"], "the scrape-down", src["scrape_s"])]
+    for file, limit, what, where in checks:
+        length = len(clips[file]) / sr
+        print(f"6C length: {file} {length:.3f} s within {what}, {limit:.3f} s ({where})")
+        if length > limit + 1e-9:
+            failures.append(f"6C length: {file} is {length:.3f} s, longer than {what} ({limit:.3f} s, {where})")
+
+
+def check_6c(clips: dict, sr: int, t: dict, pool_check) -> list[tuple[str, float]]:
+    """The 6C rows (section 10.6), each the worst over the frame rates and the swept times. Pops are off for the
+    whole hand feed (section 10.2), so none are mixed in."""
+    tp = A.true_peak_db
+    c = t["six_c"]
+    gap, fade, tap = c["spoon_gap_s"], c["pour_fade_s"], c["pour_tap_s"]
+    rows: list[tuple[str, float]] = []
+
+    def worst_of(label: str, cases) -> None:
+        cands = []
+        for note, v in cases:
+            pool_check(f"{label} {note}", v)
+            x = render(clips, v, sr)
+            cands.append((float(np.abs(x).max()), note, x))
+        cands.sort(key=lambda q: -q[0])
+        top = [q for q in cands if q[0] >= cands[0][0] * 10 ** (-1.0 / 20.0)][:8]
+        best = max((tp(x), note) for _, note, x in top)
+        rows.append((f"{label}, worst {best[1]}", best[0]))
+
+    def stream(files: tuple, beep_at_start: bool):
+        """A crossing on every frame (a dense assist, or taps faster than the gap), thinned to one sound per
+        SPOON_GAP_S, variants in turn; the target beep swept over every frame within 0.3 s of the last one."""
+        for fps in FRAME_RATES:
+            times = [0.0]
+            while len(times) < 12:
+                times.append(_on_frame(times[-1] + gap, fps))
+            base = [Voice(files[k % len(files)], at) for k, at in enumerate(times)]
+            if beep_at_start:
+                base.append(Voice("scale_beep", 0.0))
+            end = times[-1]
+            for j in range(-int(0.3 * fps), int(0.3 * fps) + 1):
+                yield f"beep {j / fps:+.3f} s from the last, {fps} fps", base + [Voice("scale_beep", end + j / fps)]
+
+    def pour(file: str, beep: bool):
+        for fps in FRAME_RATES:
+            held = _on_frame(1.6, fps)
+            again = _on_frame(held + c["catch_s"], fps)
+            first, second = Voice(file, 0.0), Voice(file, again)
+            first.fade(held, fade)
+            second.fade(_on_frame(again + 1.0, fps), fade)
+            v = [first, second] + ([Voice("scale_beep", 0.0), Voice("scale_beep", held)] if beep else [])
+            yield f"held, caught and held on, {fps} fps", v
+            taps = []
+            for k in range(8):
+                at = _on_frame(k * TAP_SPACING_S, fps)
+                x = Voice(file, at)
+                x.fade(_on_frame(at + tap, fps), fade)
+                taps.append(x)
+            yield f"1 g taps {TAP_SPACING_S:g} s apart, {fps} fps", taps
+
+    def stir():
+        for fps in FRAME_RATES:
+            for each in (c["stir_circle_s"], 0.3, 0.15):  # the button's pace, a brisk hand, a frantic one
+                count = int(math.ceil(c["stir_fill_s"] / each - 1e-9))
+                v = [Voice(CIRCLES[k % len(CIRCLES)], _on_frame(k * each, fps)) for k in range(count)]
+                v.append(Voice("feed_scrape", _on_frame(c["stir_fill_s"], fps)))
+                yield f"a circle every {each:g} s, {fps} fps", v
+
+    def close():
+        b = t["six_b"]
+        for fps in FRAME_RATES:
+            trips = []
+            for turn_s in (0.1, 0.35, 1.0):  # carried onto the mouth and seated, then screwed on
+                p0 = lid_path([(2.0, 1.0, 0.3)], 0.0, fps, linear=True)
+                p1 = lid_path([(1.0, 0.0, turn_s)], p0[-1][0], fps, linear=True)
+                trips.append((f"{turn_s:g} s turn", lid_voices([p0, p1], t, 2.0)))
+            half = b["assist_s"] / 2.0
+            trips.append(("assist", lid_voices([lid_path([(2.0, 1.0, half), (1.0, 0.0, half)], 0.0, fps)], t, 2.0)))
+            for name, v in trips:
+                snug = next(x.start for x in v if x.file == "lid_snug")
+                for k in range(int(SETTLE_SWEEP_S * fps) + 1):
+                    yield (f"{name}, settle +{k / fps:.3f} s, {fps} fps",
+                           clear_snug(v + [Voice(t["feed"]["settle"], snug + k / fps)], c["snug_clear_s"], fps))
+
+    worst_of("6C discard: spoonfuls and the target beep", stream(SPOONS, False))
+    worst_of("6C flour: scoops, tare and target beeps", stream(SCOOPS, True))
+    worst_of("6C water: the pour loop and the beeps", pour("feed_water", True))
+    worst_of("6C hooch: the pour loop", pour("hooch_pour", False))
+    worst_of("6C stir: circles, then the scrape-down", stir())
+    worst_of("6C close: lid_snug, then the settle", close())
+    return rows
+
+
 # ------------------------------------------------------------------ main
+def check_loop(name: str, x: np.ndarray, region: tuple[int, int] | None, failures: list[str]) -> np.ndarray | None:
+    """A loop file (section 10.1): silent first sample, a smpl region from after the head to the last sample
+    but one, a guard sample equal to the loop's first, and a wrap step no bigger than the loop's own steps.
+    Returns the loop's body, or None when the region is unusable."""
+    if region is None:
+        failures.append(f"{name}: a loop file needs a smpl loop region")
+        return None
+    begin, end = region
+    if not (0 < begin < end == len(x) - 1):
+        failures.append(f"{name}: loop region {begin} to {end} must run from after the head to the last sample "
+                        f"but one ({len(x) - 1})")
+        return None
+    if x[end] != x[begin]:
+        failures.append(f"{name}: the guard sample differs from the loop's first")
+    if db(float(x[0])) > -60.0:
+        failures.append(f"{name}: first sample above -60 dBFS ({db(float(x[0])):.1f})")
+    body = x[begin:end]
+    steps = np.abs(np.diff(np.concatenate((body, body[:1]))))
+    if (steps < steps[-1]).mean() > 0.999:
+        failures.append(f"{name}: the wrap step is larger than 99.9% of the loop's steps (a click)")
+    return body
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     mutant = ""
@@ -686,14 +901,28 @@ def main(argv: list[str] | None = None) -> int:
             failures.append(f"{name}: files are mono")
             x = x.mean(axis=1)
         clips[name], rate = x, sr
+        region = A.read_loop(path)
+        measured, edges = x, ""
+        if name in LOOPS:
+            body = check_loop(name, x, region, failures)
+            if body is not None:
+                measured = np.tile(body, 4)
+                # The overlap rows play a loop for as long as they need, then fade it (section 10.2).
+                clips[name] = np.concatenate((x[:region[1]], np.tile(body, int(math.ceil(8.0 * sr / len(body))))))
+                steps = np.abs(np.diff(np.concatenate((body, body[:1]))))
+                edges = (f"first {db(float(x[0])):.0f} dBFS, loop {region[0]} to {region[1]}, wrap step "
+                         f"{(steps < steps[-1]).mean():.0%} rank")
+        elif region is not None:
+            failures.append(f"{name}: a one-shot carries a smpl loop region {region}")
         peak = db(float(np.abs(x).max()))
-        tp = A.true_peak_db(x)
-        integ = A.integrated_lufs(x, sr)
-        mom = A.momentary_max_lufs(x, sr)
-        d = describe(x, sr)
+        tp = A.loop_true_peak_db(measured[:len(measured) // 4]) if name in LOOPS and edges else A.true_peak_db(x)
+        integ = A.integrated_lufs(measured, sr)
+        mom = A.momentary_max_lufs(measured, sr)
+        d = describe(measured[:len(measured) // 4] if edges else x, sr)
         e0, e1 = db(float(x[0])), db(float(x[-1]))
-        if e0 > -60.0 or e1 > -60.0:
+        if not edges and (e0 > -60.0 or e1 > -60.0):
             failures.append(f"{name}: edge sample above -60 dBFS (first {e0:.1f}, last {e1:.1f})")
+        edges = edges or f"first {e0:.0f} dBFS, last {e1:.0f} dBFS"
         if sr not in (44100, 48000):
             failures.append(f"{name}: sample rate {sr}")
         if peak > -3.0:
@@ -703,8 +932,7 @@ def main(argv: list[str] | None = None) -> int:
         limited = " (peak-limited)" if tp > -3.5 and mom < target - 1.0 else ""
         print(f"{name:<22}{ch:>3}{len(x) / sr:>6.2f}{path.stat().st_size / 1024:>7.1f}{peak:>7.1f}{tp:>7.1f}"
               f"{integ:>7.1f}{mom:>7.1f}{target:>8.1f}{d['centroid']:>9.0f}{d['low']:>6.0%}{d['mid']:>6.0%}"
-              f"{d['high']:>6.0%}{d['attack_ms']:>8.0f}{d['tail_ms']:>8.0f}  first {e0:.0f} dBFS, last {e1:.0f} dBFS"
-              f"{limited}")
+              f"{d['high']:>6.0%}{d['attack_ms']:>8.0f}{d['tail_ms']:>8.0f}  {edges}{limited}")
     print(f"set size {total_bytes / 1024:.1f} KB of {SET_LIMIT_BYTES / 1024:.0f} KB")
     if total_bytes > SET_LIMIT_BYTES:
         failures.append(f"set is {total_bytes} bytes, over {SET_LIMIT_BYTES}")
