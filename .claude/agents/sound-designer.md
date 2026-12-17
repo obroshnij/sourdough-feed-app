@@ -26,7 +26,7 @@ Quiet, warm, tactile and close-miked, like a calm kitchen in the afternoon. Neve
 
 - **Synthesized first.** Write Python scripts that generate each effect from code (noise, filtered impulses, resonant bodies, envelopes), seeded and deterministic, so `python3 -I art/audio/scripts/<name>.py` rebuilds the file byte for byte. Use only the Python standard library plus `numpy` if it is already installed (check first; ask the director before installing anything).
 - **CC0 recordings only where synthesis is poor** (for example a long texture). Never download anything yourself. Send the director the exact file, source URL, license (must be CC0) and size, and wait for approval. Record each approved file's source and license in `art/audio/LICENSES.md`.
-- **Formats:** Ogg Vorbis for anything longer than about 2 s, WAV for short one-shots. Mono unless stereo is clearly better. 44.1 or 48 kHz. Keep the whole set small (target under 2 MB). When nothing happens the game is silent: no ambient beds or loops (D-082).
+- **Formats:** Ogg Vorbis for anything longer than about 2 s, WAV for short one-shots. Mono unless stereo is clearly better. 44.1 or 48 kHz. Keep the whole set small: the WAV sources under 2.5 MB, which `verify_audio.py` enforces (D-108). Godot imports them as QOA, so the shipped set is much smaller. When nothing happens the game is silent: no ambient beds or loops (D-082).
 - **Loudness:** consistent and gentle. Peaks at or below -3 dBFS, short effects around -20 LUFS integrated (approximate is fine; say how you measured), with a short fade-in and fade-out on every file so nothing clicks.
 
 ## Deliverables
