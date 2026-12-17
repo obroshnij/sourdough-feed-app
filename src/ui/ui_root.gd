@@ -11,6 +11,10 @@ extends Control
 ## states on the Bus. This layer swaps the hold bar in, sends the hold region, says when holding is allowed,
 ## shows the "Put lid on" pill, keeps events waiting while the jar is held, holds the mold sheet until the lid
 ## is on, and runs the two hold coach marks (HoldCoach).
+## 6C, feed by hand (ux §24, architecture §16): the feed sheet's By hand starts HandFeedFlow (it owns the one
+## FeedDraft and the commit). While it runs, the step panel replaces the action bar, the plate stays tucked,
+## the jar region runs from safe top + 8 to the panel's top, and events, holding and the lid pill wait. The
+## applied feed settles 0.6 s after the commit, then the result card shows, as after "Do it for me".
 
 signal smell_finished(card: SmellCardText)
 signal feed_sequence_finished()
@@ -144,6 +148,16 @@ var _explainer_focus: bool = false
 ## When a mold_found sheet started waiting for the lid (ms), or -1.
 var _mold_wait_ms: int = -1
 
+## 6C: the hand feed's flow and its step panel (ux §24.3).
+var hand_flow: HandFeedFlow = null
+var step_panel: HandStepPanel = null
+## The hand feed applied: the settle beat waits this long after the commit (T2's camera and props move first).
+const HAND_SETTLE_DELAY_S: float = 0.6
+## The feed sheet closes in the same frame a hand feed starts: the plate stays tucked through it.
+var _hand_starting: bool = false
+## An expired hand feed shows its toast after the return flow (ux §24.6).
+var _hand_expired_toast: bool = false
+
 
 func _ready() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -182,6 +196,7 @@ func _ready() -> void:
 	flow_sheet.finished.connect(_on_flow_finished)
 	flow_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	flow_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
+	_setup_hand_feed()
 	presenter = EventPresenter.new()
 	presenter.name = "EventPresenter"
 	presenter.is_busy = func() -> bool: return not is_idle()
@@ -262,6 +277,8 @@ func _process(delta: float) -> void:
 func is_animating() -> bool:
 	if feed_running or smell_running or card.is_animating() or toast.is_animating() or hud.is_animating():
 		return true
+	if hand_flow != null and (hand_flow.is_busy() or hand_flow.hold.held):
+		return true
 	if onboarding != null and onboarding.coach.is_animating():
 		return true
 	if hold_coach != null and hold_coach.is_animating():
@@ -299,7 +316,10 @@ func _notification(what: int) -> void:
 				_refresh_ready.call_deferred()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			# Android back: a sub-page goes back one level, else it closes the open sheet; with none open, save and quit (AC-12.11).
-			if sheets.has_open_sheet():
+			# In a hand feed it is ✕: the feed stops with nothing changed.
+			if hand_flow != null and hand_flow.is_active():
+				hand_flow.cancel()
+			elif sheets.has_open_sheet():
 				var current: Sheet = sheets.sheet(sheets.current_id())
 				if current != null and current.dismissable and not current.back_one_level():
 					sheets.close_current()
@@ -317,12 +337,16 @@ func bind_session(s: GameSession) -> void:
 	s.resumed.connect(_on_session_ready)
 	s.save_failed.connect(func(reason: StringName) -> void: toast.show_key(reason))
 	presenter.bind(s)
+	hand_flow.bind(s)
 	onboarding.session = s
 	if s.is_booted():
 		_on_session_ready(s.get_last_catch_up())
 
 
 func _on_session_ready(summary: CatchUpResult) -> void:
+	# architecture §16.5: an open hand feed resumes at its step, or ends (mold, expired) before anything else.
+	if hand_flow.is_active():
+		hand_flow.on_resumed(summary)
 	var store: SettingsStore = session.get_settings()
 	if store != null:
 		settings = store
@@ -341,7 +365,10 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 			onboarding.prepare()
 		await _jar_drawn(COVER_CAP_S)
 		_reveal_launch()
-	_start_return_flow(summary)
+	await _start_return_flow(summary)
+	if _hand_expired_toast:
+		_hand_expired_toast = false
+		toast.show_key(&"HAND_TOAST_STOPPED")
 
 
 func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> void:
@@ -353,7 +380,8 @@ func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> voi
 ## (ux §12 queue rule).
 func is_idle() -> bool:
 	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running \
-		and not (onboarding != null and onboarding.active) and not (cover != null and cover.visible)
+		and not (onboarding != null and onboarding.active) and not (cover != null and cover.visible) \
+		and not hand_feeding()
 
 
 ## D-050: while a long catch-up runs on its worker thread, the saved state shows and apply() would refuse.
@@ -814,6 +842,8 @@ func _place_overlays() -> void:
 func _emit_main_region() -> void:
 	if sheets.has_open_sheet():
 		_emit_sheet_region(sheets.current_id())
+	elif hand_feeding():
+		_emit_region(hand_region())
 	elif _hold_region_on:
 		_emit_region(hold_region())
 	else:
@@ -907,8 +937,9 @@ func _on_sheet_opened(sheet_id: StringName) -> void:
 func _on_sheet_closed(sheet_id: StringName) -> void:
 	if not sheets.has_open_sheet():
 		hud.set_open_action(&"")
-		# A held jar keeps the plate tucked (ux §23.2). Normally no sheet can open while it's held.
-		if jar_state == &"on_counter":
+		# A held jar keeps the plate tucked (ux §23.2), and so does a hand feed (ux §24.3). Normally no sheet can
+		# open while either runs.
+		if jar_state == &"on_counter" and not hand_feeding():
 			hud.set_tucked(false)
 		_emit_main_region()
 	_bus_emit(&"sheet_closed", sheet_id)
@@ -1315,3 +1346,134 @@ func _event_waits(e: SimEvent) -> bool:
 	if _mold_wait_ms < 0:
 		_mold_wait_ms = now
 	return now - _mold_wait_ms < int(MOLD_LID_WAIT_MAX_S * 1000.0 * UiMotion.time_scale)
+
+
+# ------------------------------------------------------------------ 6C: feed by hand (ux §24, architecture §16)
+func _setup_hand_feed() -> void:
+	hand_flow = HandFeedFlow.new()
+	hand_flow.name = "HandFeedFlow"
+	add_child(hand_flow)
+	step_panel = HandStepPanel.new()
+	step_panel.name = "StepPanel"
+	step_panel.flow = hand_flow
+	add_child(step_panel)
+	# Under the sheets and the overlays' coach marks, over the HUD's bar.
+	move_child(step_panel, sheets.get_index())
+	hand_flow.changed.connect(step_panel.refresh)
+	hand_flow.note_pulsed.connect(step_panel.pulse_note)
+	hand_flow.ended.connect(_on_hand_feed_ended)
+	step_panel.resized.connect(func() -> void:
+		if hand_feeding():
+			_emit_main_region())
+	feed_sheet.by_hand.connect(_on_by_hand)
+	var qa_step: StringName = session_qa_hand_feed() if OS.is_debug_build() else &""
+	if qa_step != &"":
+		hand_flow.qa_lines = true
+		var qa := HandFeedQa.new()
+		qa.name = "HandFeedQa"
+		qa.ui = self
+		qa.target = qa_step
+		add_child(qa)
+		qa.run.call_deferred()
+
+
+## QA's seam (HF-07b): the HandFeedFlow node, there whether or not a feed is open.
+func hand_feed_flow() -> HandFeedFlow:
+	return hand_flow
+
+
+## A hand feed is open (or starting in this frame).
+func hand_feeding() -> bool:
+	return _hand_starting or (hand_flow != null and hand_flow.is_active())
+
+
+## ux §24.3: from safe top + 8 (the plate is tucked) to the step panel's top edge.
+func hand_region() -> Rect2:
+	var top: float = _insets.hud_top()
+	return Rect2(Vector2(0.0, top), Vector2(size.x, maxf(step_panel_top() - top, 0.0)))
+
+
+## The step panel's top edge in this control's space (the panel's content height above the screen's bottom).
+func step_panel_top() -> float:
+	return size.y - step_panel.panel_height()
+
+
+## The --qa-hand-feed step, or &"" (Session's dev flag; debug builds only).
+func session_qa_hand_feed() -> StringName:
+	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
+	if s == null or not s.has_method(&"qa_hand_feed_step"):
+		return &""
+	return s.call(&"qa_hand_feed_step") as StringName
+
+
+## By hand (ux §24.1): the Session's check first, so a refusal shows in the sheet and nothing moves. Then the
+## sheet closes (Bus.sheet_closed) before the first Bus.hand_feed_changed, so the view's 3D input is back for
+## the jar gestures, and the panel takes the bar's place.
+func _on_by_hand(plan: FeedAction, flour_id: StringName, hydration_pct: float, amount_id: StringName) -> void:
+	if session == null or hand_feeding():
+		return
+	_start_or_refuse(session.begin_hand_feed(flour_id, hydration_pct, amount_id), plan)
+
+
+## A refused draft's reason shows in the feed sheet's note line and nothing starts; else the feed begins.
+func _start_or_refuse(d: FeedDraft, plan: FeedAction) -> void:
+	if d == null or d.is_refused():
+		feed_sheet.show_refusal(d.reason_key if d != null else GameSession.NOT_READY_KEY)
+		return
+	begin_hand_feed(d, plan)
+
+
+## Starts the flow on a draft the Session gave (the feed sheet's By hand, the QA driver).
+func begin_hand_feed(d: FeedDraft, plan: FeedAction) -> void:
+	_hand_starting = true
+	card.dismiss(true)
+	toast.dismiss()
+	if sheets.has_open_sheet():
+		sheets.close_current()
+	hold_hud(true)
+	hud.set_tucked(true)
+	hud.action_bar.visible = false
+	step_panel.set_insets(_insets)
+	step_panel.visible = true
+	hand_flow.begin(d, plan, lid_state)
+	_hand_starting = false
+	step_panel.refresh()
+	_emit_main_region()
+	_sync_hold_allowed()
+
+
+## architecture §16.5: what each ending shows. The panel goes and the bar comes back in every case.
+func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: FeedPreview) -> void:
+	step_panel.visible = false
+	if ending == FeedDraft.ENDING_APPLIED:
+		feed_running = true
+		_feed_skipped = false
+		_feed_settled = false
+		await get_tree().create_timer(HAND_SETTLE_DELAY_S * UiMotion.time_scale).timeout
+		_settle_feed()
+		_restore_bar()
+		feed_running = false
+		_present_feed_result(preview)
+		feed_sequence_finished.emit()
+		return
+	hold_hud(false)
+	_restore_bar()
+	match ending:
+		FeedDraft.ENDING_CANCELED:
+			toast.show_key(&"HAND_TOAST_STOPPED")
+		FeedDraft.ENDING_REFUSED:
+			var key: StringName = result.reason_key if result != null and result.reason_key != &"" \
+				else &"HAND_TOAST_STOPPED"
+			toast.show_key(key)
+		FeedDraft.ENDING_EXPIRED:
+			# Shown after the return flow (_on_session_ready).
+			_hand_expired_toast = true
+		# Mold: no toast. mold_found waits for the lid (_event_waits).
+
+
+func _restore_bar() -> void:
+	hud.action_bar.visible = true
+	if not sheets.has_open_sheet() and jar_state == &"on_counter":
+		hud.set_tucked(false)
+	_emit_main_region()
+	_sync_hold_allowed()
