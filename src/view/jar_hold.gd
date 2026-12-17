@@ -22,9 +22,6 @@ const LIFT_TOWARD_M: float = 0.08
 ## D-101 (QA-P6-16): ux §23.2's 500 ms up and 450 ms down. These are the ones used.
 const LIFT_S: float = 0.5
 const SET_DOWN_S: float = 0.45
-## D-096's architect times (0.45 s up, 0.40 s down), replaced by D-101 and kept for the record only.
-const ARCH_LIFT_S: float = 0.45
-const ARCH_SET_DOWN_S: float = 0.40
 ## ux §23.3: 0.5 degrees per pt of horizontal drag, unbounded both ways, inertia tau 250 ms.
 const TURN_DEG_PER_PT: float = 0.5
 const TURN_TAU_S: float = 0.25

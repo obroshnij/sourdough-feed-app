@@ -34,7 +34,9 @@ const LINER_HEIGHT_M: float = 0.125
 const DOME_MAX_M: float = 0.010
 const LUMPS_MAX_M: float = 0.003
 const BREATH_M: float = 0.0006
-const HOOCH_MAX_M: float = 0.010
+## 6C (art §24.3): LEVEL_MAX_M / 3. The band is hooch_depth x level_m / 3 (hooch_th()).
+const HOOCH_MAX_M: float = 0.014
+const HOOCH_FLOOR_M: float = 0.0008
 ## VisualParams ranges (data-models.md §7).
 const LEVEL_MAX_M: float = 0.042
 const RISE_MAX: float = 3.0
@@ -68,6 +70,19 @@ static func starter_aabb() -> AABB:
 ## Highest surface point the shader can produce for a VisualParams, above the starter floor.
 static func surface_top_m(level_m: float, rise: float, dome: float) -> float:
 	return level_m * rise + maxf(dome, 0.0) * DOME_MAX_M + LUMPS_MAX_M * 0.5 + BREATH_M
+
+
+## The hooch band's thickness (starter_common.gdshaderinc hooch_th(), art §5 and §24.3): its share of the
+## fed column, with a 0.8 mm floor from hooch_depth 0.1 (a smoothstep from 0.05), capped at HOOCH_MAX_M.
+static func hooch_th(hooch_depth: float, level_m: float) -> float:
+	var x: float = clampf((hooch_depth - 0.05) / 0.05, 0.0, 1.0)
+	var floor_m: float = HOOCH_FLOOR_M * x * x * (3.0 - 2.0 * x)
+	return minf(maxf(hooch_depth * level_m / 3.0, floor_m), HOOCH_MAX_M)
+
+
+## The 6C flour and water layers on top of the starter (0 outside a hand feed), in m.
+static func feed_layers_m(p: VisualParams) -> float:
+	return maxf(p.feed_flour_m, 0.0) + maxf(p.feed_water_m, 0.0) if p.feed_active else 0.0
 
 
 ## Mismatches between a node's GLB extras and the contract. Empty when everything matches.
