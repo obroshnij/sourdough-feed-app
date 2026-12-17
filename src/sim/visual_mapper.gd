@@ -57,11 +57,12 @@ static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft
 	return v
 
 
-## Every uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s.
+## Every look uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s,
+## and so do the feed_* fields, which during_feed() sets right after (feed_active is a bool, not a float).
 static func _blend_look(a: VisualParams, b: VisualParams, t: float) -> VisualParams:
 	var v: VisualParams = a.copy()
 	for u: StringName in VisualParams.UNIFORMS:
-		if u == &"tint" or u == &"time_override":
+		if u == &"tint" or u == &"time_override" or String(u).begins_with("feed_"):
 			continue
 		var x: float = a.get(u)
 		var y: float = b.get(u)
