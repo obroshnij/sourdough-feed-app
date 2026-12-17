@@ -78,7 +78,7 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 
 ## Phase 6A (D-086, AC-38.15, AC-38.17): the driver checks T3's info line by the agreed hook names, and the matrix runs
 ## the 6A exit's three text sizes by default (roadmap: 100, 125 and 150%).
-func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
+func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> void:
 	var script: GDScript = load(DRIVER) as GDScript
 	if not check(script != null and script.can_instantiate(), "layout_capture.gd parses"):
 		return
@@ -97,7 +97,11 @@ func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
 	check_eq(trends.get(&"warming", &""), &"INFO_TREND_WARMING", "warming shows INFO_TREND_WARMING")
 	check_eq(trends.get(&"cooling", &""), &"INFO_TREND_COOLING", "cooling shows INFO_TREND_COOLING")
 	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
-	check(sh.contains("TEXTS=\"1.0,1.25,1.5\""), "layout_matrix.sh defaults to 100, 125 and 150% text")
+	# D-109 (the user's call): the gate runs a small and a large phone at the default text size. The other
+	# devices and 125 and 150% stay available as flags.
+	check(sh.contains("DEVICES=\"iphone_se_3,iphone_17_pro_max\""), "layout_matrix.sh defaults to the SE 3 and the 17 Pro Max")
+	check(sh.contains("TEXTS=\"1.0\""), "at 100% text")
+	check(sh.contains("--texts=1.0,1.25,1.5") or sh.contains("1.0,1.25,1.5"), "and documents the larger sizes as a flag")
 	# The hooks the driver reads, once T3's line exists (it reads them through get(), so a rename would
 	# otherwise only show in a windowed run).
 	var hud: GDScript = load("res://src/ui/hud/hud.gd") as GDScript
@@ -110,3 +114,56 @@ func test_layout_driver_checks_the_info_line_at_three_text_sizes() -> void:
 		for m: Dictionary in hud.get_script_method_list():
 			methods.append(str(m.get("name", "")))
 		check(methods.has("info_text"), "Hud has info_line, so it has info_text() too (T3's agreed hook)")
+
+
+## QA-P6-27: the matrix's first fresh-clone run lost one tap ("sheet feed did not open" on the SE's cold first
+## boot). The old tap held its press for 2 frames, and a cursor motion or a focus loss in that gap cancels it.
+## The driver's tap now parses the press and the release in the same frame, waits for the sheet's own open
+## state, prints what the button heard, and never retries, so a lost tap still fails its view.
+func test_layout_driver_taps_atomically_and_never_retries() -> void:
+	var script: GDScript = load(DRIVER) as GDScript
+	if not check(script != null and script.can_instantiate(), "layout_capture.gd parses"):
+		return
+	var consts: Dictionary = script.get_script_constant_map()
+	var wait_s: float = float(consts.get("OPEN_WAIT_S", 0.0))
+	check(wait_s >= 1.0 and wait_s <= 3.0, "the wait for the sheet's open state (%.1f s) is 1 to 3 s" % wait_s)
+	var names: Array[String] = []
+	for m: Dictionary in script.get_script_method_list():
+		names.append(str(m.get("name", "")))
+	for want: String in ["_tap", "_mouse_button", "_until_open"]:
+		check(names.has(want), "the driver has %s" % want)
+	var src: String = FileAccess.get_file_as_string(DRIVER)
+	# In _tap, the release follows the press with no frame between them, except in the repro branch.
+	var body: String = src.get_slice("func _tap(", 1).get_slice("\nfunc ", 0)
+	var press_at: int = body.find("_mouse_button(at, true)")
+	var repro_at: int = body.find("if repro != \"\":")
+	var release_at: int = body.find("_mouse_button(at, false)")
+	check(press_at >= 0 and repro_at > press_at and release_at > repro_at,
+			"the press, the repro branch and the release, in that order")
+	check(not body.substr(press_at, repro_at - press_at).contains("await"), "no frame between the press and the release")
+	var open_body: String = src.get_slice("func _open(", 1).get_slice("\nfunc ", 0)
+	check(open_body.contains("_until_open(ui, view)"), "_open waits for the sheet's open state")
+	check(open_body.count("await _tap(") == 1, "_open taps once: no retry")
+	check(src.contains("LAYOUT_TAP"), "each sheet tap prints a LAYOUT_TAP line")
+	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
+	check(sh.contains("LAYOUT_TAP .* opened=false"), "layout_matrix.sh copies a lost tap's line into the summary")
+	check(sh.contains("TAPS: "), "and prints a TAPS line")
+
+
+## QA-P6-29: the 6C fresh-clone matrix failed 17e t150 held_coach with "UiRoot.text_scale reads 1.00 after the
+## driver set 1.50", right after a "[timing] catch-up" line. The Mac window lost and regained focus, Session
+## resumed, and UiRoot.apply_settings() put back the stored size, which the driver had never written. The
+## settings sheet writes the store first (UiRoot._on_text_scale_chosen); the driver must too. QA's headless repro
+## (--focus-cycle-before) passes with this and fails with the store line removed.
+func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -> void:
+	var src: String = FileAccess.get_file_as_string(DRIVER)
+	var store_at: int = src.find("ui.settings.text_scale = t.to_float()")
+	var set_at: int = src.find("ui.set_text_scale(t.to_float())")
+	check(store_at >= 0 and set_at > store_at, "the driver stores the text size before it sets it")
+	var motion_at: int = src.find("ui.settings.reduce_motion = ")
+	check(motion_at >= 0 and src.find("ui.set_reduce_motion(ui.settings.reduce_motion)") > motion_at,
+			"and stores reduce motion before it sets it")
+	var cycle: String = src.get_slice("func _focus_cycle(", 1).get_slice("\nfunc ", 0)
+	check(cycle.contains("NOTIFICATION_APPLICATION_FOCUS_OUT") and cycle.contains("NOTIFICATION_APPLICATION_FOCUS_IN"),
+			"the repro sends the app-level focus pair, which Session treats as background and resume")
+	check(src.contains("_arg(\"focus-cycle-before\", \"\")"), "--focus-cycle-before reaches the view loop")

@@ -5,8 +5,9 @@ extends TestCase
 ## widths of every hint the HUD can show, with the font face and size the Theme uses:
 ##   - every STATUS_<STATE>_HINT key in en.csv (Keys.status_hint), and
 ##   - FORECAST_HINT filled with every WINDOW_* key, the way UiRoot._forecast_hint() fills it.
-## The windowed layout matrix (layout_capture.gd) checks the same strings against the live hint label at
-## all 4 sizes and 3 text sizes; this keeps the rule in the headless gate.
+## The windowed layout matrix (layout_capture.gd) checks the same strings against the live hint label, on the
+## SE 3 and the 17 Pro Max at 100% by default since D-109 (all 4 sizes and 3 text sizes by flag); this keeps
+## the 6A rule, 150% included, in the headless gate. D-109 keeps checks for features already built.
 
 ## The catalog and the pending CSVs (a reworded hint may land in a pending file first).
 const CSVS: Array[String] = ["res://src/i18n/en.csv", "res://src/i18n/pending_core.csv",
