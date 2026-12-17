@@ -17,6 +17,7 @@ const MILESTONES: Dictionary[StringName, String] = {
 	&"m5_catchup": "CatchUp.run and GameSession.on_resume",
 	&"p3_contracts": "the Phase 3 contracts: return summary, last_feed_action, debug time travel, Session.shutdown, NightFade, naming",
 	&"p6c_core": "6C core: real FeedDraft and FeedBounds, Session.begin_hand_feed() and survives_resume()",
+	&"p6c_qa_child": "T1's debug boot for QA's child runs: --qa-save-loop keeps saving after a worker-thread catch-up (QA-P6-32) and --qa-hand-feed keeps its own settings.cfg",
 }
 
 

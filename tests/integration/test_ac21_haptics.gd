@@ -86,6 +86,9 @@ func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
 	var silent: PackedStringArray = PackedStringArray()
 	for m: StringName in SILENT:
 		check(Haptics.PATTERNS.has(m), "%s, exempt by D-112, is still a haptic moment (drop it from SILENT if not)" % m)
+		# Silent on purpose: no feedback entry, so on_feedback() plays nothing (feed_tick never becomes ui_tick).
+		check(not JarAudio.FEEDBACK.has(m), "%s is silent by D-111 but JarAudio.FEEDBACK maps it to '%s'" % [
+			m, JarAudio.FEEDBACK.get(m, "")])
 	for m: StringName in Haptics.PATTERNS:
 		if SILENT.has(m):
 			continue
