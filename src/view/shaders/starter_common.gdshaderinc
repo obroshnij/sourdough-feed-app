@@ -26,6 +26,12 @@ uniform float big_bubble = 0.0;
 uniform float time_override = -1.0;
 // Phase 4: rye's fissured top (art-direction.md §20.2), 0..1.
 uniform float crack = 0.0;
+// 6C hand feed (architecture §16.3). False outside a hand feed, and then every feed_* field is 0.
+// Layer heights in m (0..0.03); T1 folds feed_mix into them, so they shrink to 0 as the stir ends.
+uniform bool feed_active = false;
+uniform float feed_flour_m = 0.0;
+uniform float feed_water_m = 0.0;
+uniform float feed_mix = 0.0;
 
 // View only. authored_h comes from the GLB extras (starter_authored_height_m).
 uniform float authored_h = 0.030;
@@ -35,11 +41,13 @@ uniform float grade_saturation = 1.0;
 // Decorative motion (breathing): 1, or 0 with reduce motion. View only.
 uniform float motion_k = 1.0;
 uniform float grade_value = 1.0;
+// View only (6C): the plan's dry flour (art-direction §9), set by HandFeedView. Not a state field.
+uniform vec3 feed_flour_tint : source_color = vec3(0.957, 0.937, 0.902);
 
 // Art-direction.md §5. Mirror these in jar_geometry.gd.
 const float DOME_MAX_M = 0.010;
 const float LUMPS_MAX_M = 0.003;
-const float HOOCH_MAX_M = 0.010;
+const float HOOCH_MAX_M = 0.014;
 const float BREATH_M = 0.0006;
 
 // Art-direction.md §16.3. Mirror art/textures/make_starter_masks.py.
@@ -68,8 +76,21 @@ float u_level() {
 	return level_m * rise;
 }
 
+// 6C (art-direction §5, §24.3; data-models §7): the band keeps its share of the fed column, so it reads
+// at 50 g and at 200 g. It uses the fed level_m, not u_level(). A 0.8 mm floor once hooch_depth is 0.1.
 float hooch_th() {
-	return hooch_depth * HOOCH_MAX_M;
+	float floor_m = 0.0008 * smoothstep(0.05, 0.10, hooch_depth);
+	return min(max(hooch_depth * level_m / 3.0, floor_m), HOOCH_MAX_M);
+}
+
+// 6C: the flour and water layers on top of the kept starter, in m. 0 outside a hand feed.
+float feed_h() {
+	return feed_active ? max(feed_flour_m, 0.0) + max(feed_water_m, 0.0) : 0.0;
+}
+
+// A layer of flour or water on top is flat, like hooch.
+float feed_flat() {
+	return smoothstep(0.0, 0.002, feed_h());
 }
 
 // Liquid on top flattens the cap.
@@ -83,18 +104,18 @@ float hooch_flat() {
 float cap_offset(vec2 xz, float t) {
 	float lump = lumps * LUMPS_MAX_M * (fbm3(xz * 70.0) - 0.5) * 0.5 * smoothstep(0.0, 0.3, length(xz) / starter_r);
 	float breath = motion_k * activity * BREATH_M * sin(t * 0.9 + 1.7);
-	return (dome * DOME_MAX_M + lump + breath) * (1.0 - hooch_flat());
+	return (dome * DOME_MAX_M + lump + breath) * (1.0 - hooch_flat()) * (1.0 - feed_flat());
 }
 
 // Surface height above the floor on the cap.
 float cap_height(vec2 xz, float t) {
 	float r = clamp(length(xz) / starter_r, 0.0, 1.0);
-	return u_level() + (1.0 - r * r) * cap_offset(xz, t);
+	return u_level() + feed_h() + (1.0 - r * r) * cap_offset(xz, t);
 }
 
-// Height where the paste meets the glass (the rim).
+// Height where the starter meets the glass (the rim), over any feed layers.
 float edge_height() {
-	return u_level();
+	return u_level() + feed_h();
 }
 
 // Same stretch as the art contract (web strands at peak).

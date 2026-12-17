@@ -24,9 +24,15 @@ func after_each() -> void:
 func test_every_field_is_a_uniform_with_the_same_name_and_type() -> void:
 	for path: String in SHADERS:
 		var declared: Dictionary[String, String] = U.uniforms(path)
-		for f: StringName in VisualParams.UNIFORMS:
-			var want: String = "vec3" if f == &"tint" else "float"
-			check_eq(declared.get(String(f), "missing"), want, "%s declares %s" % [path.get_file(), f])
+		for f: StringName in VisualParams.UNIFORMS + VisualParams.PENDING_UNIFORMS:
+			check_eq(declared.get(String(f), "missing"), _glsl_type(f), "%s declares %s" % [path.get_file(), f])
+
+
+## The shader type of a VisualParams field: vec3 for tint, bool for 6C's feed_active, float for the rest.
+func _glsl_type(f: StringName) -> String:
+	if f == &"tint":
+		return "vec3"
+	return "bool" if typeof(VisualParams.new().get(f)) == TYPE_BOOL else "float"
 
 
 func test_values_are_exactly_the_contract_fields() -> void:
@@ -46,15 +52,16 @@ func test_apply_sets_every_uniform_on_starter_and_liner() -> void:
 	jar = U.make_jar()
 	var p := VisualParams.new()
 	var i: int = 0
-	for f: StringName in VisualParams.UNIFORMS:
-		if f != &"tint" and f != &"time_override":
+	for f: StringName in VisualParams.UNIFORMS + VisualParams.PENDING_UNIFORMS:
+		if f != &"tint" and f != &"time_override" and typeof(p.get(f)) == TYPE_FLOAT:
 			p.set(f, 0.01 + 0.03 * float(i))
 		i += 1
+	p.feed_active = true
 	p.tint = Color(0.74, 0.62, 0.50)
 	p.time_override = 10.0
 	jar.apply_visuals(p)
 	for m: ShaderMaterial in jar.starter_materials():
-		for f: StringName in VisualParams.UNIFORMS:
+		for f: StringName in VisualParams.UNIFORMS + VisualParams.PENDING_UNIFORMS:
 			check(values_equal(m.get_shader_parameter(f), p.get(f)), "%s on %s" % [f, m.shader.resource_path.get_file()])
 
 
@@ -91,3 +98,19 @@ func test_shader_constants_mirror_jar_geometry() -> void:
 	check_close(U.shader_const(path, "LUMPS_MAX_M"), JarGeometry.LUMPS_MAX_M, 0.0, 1e-9, "LUMPS_MAX_M")
 	check_close(U.shader_const(path, "BREATH_M"), JarGeometry.BREATH_M, 0.0, 1e-9, "BREATH_M")
 	check_close(U.shader_const(path, "HOOCH_MAX_M"), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "HOOCH_MAX_M")
+	check_close(JarGeometry.HOOCH_MAX_M, JarGeometry.LEVEL_MAX_M / 3.0, 0.0, 1e-9, "HOOCH_MAX_M is LEVEL_MAX_M / 3")
+
+
+## Art §24.3's table: the 6C band keeps its share of the fed column (50, 150 and 200 g at hooch 1.0 and 0.1).
+func test_hooch_band_follows_the_fill() -> void:
+	var per_g: float = 0.030 / 150.0
+	var rows: Array[Array] = [
+		[50.0, 1.0, 0.0033333], [150.0, 1.0, 0.010], [200.0, 1.0, 0.0133333],
+		[50.0, 0.1, 0.0008], [150.0, 0.1, 0.0010], [200.0, 0.1, 0.0013333], [150.0, 0.0, 0.0],
+	]
+	for r: Array in rows:
+		var th: float = JarGeometry.hooch_th(r[1] as float, (r[0] as float) * per_g)
+		check_close(th, r[2] as float, 0.0, 2e-6, "%s g at hooch %s" % [r[0], r[1]])
+	check_close(JarGeometry.hooch_th(1.0, 0.060), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "capped")
+	var src: String = U.source("res://src/view/shaders/starter_common.gdshaderinc")
+	check(src.contains("hooch_depth * level_m / 3.0"), "the shader uses the fed level_m")

@@ -28,7 +28,7 @@ float residue_age() {
 
 void fragment() {
 	vec3 p = v_pos;
-	float lvl = u_level();
+	float lvl = edge_height();
 	float peak_h = peak_line * level_m;
 	vec2 uv_liner = vec2(UV.x * LINER_REPEATS + 0.5,
 			clamp(LINER_EDGE_V + (peak_h - p.y) / LINER_SPAN_M, 0.004, 0.996));

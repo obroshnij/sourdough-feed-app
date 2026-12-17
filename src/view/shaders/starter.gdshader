@@ -51,7 +51,7 @@ void vertex() {
 	float t = shape_time(TIME);
 	float w = UV2.y;
 	float cap = w * (1.0 - UV2.x * UV2.x);
-	VERTEX.y += w * (u_level() - authored_h) + cap * cap_offset(VERTEX.xz, t);
+	VERTEX.y += w * (u_level() + feed_h() - authored_h) + cap * cap_offset(VERTEX.xz, t);
 	vec3 n = NORMAL;
 	if (NORMAL.y > 0.7 && w > 0.99) {
 		// Macro normal of the displaced cap, from the height function.
@@ -133,6 +133,30 @@ void fragment() {
 	float band_frac = clamp((p.y - (lvl - th)) / max(th, 0.0004), 0.0, 1.0);
 	float hooch_mix = mix(mix(0.45, 1.0, band_frac), 1.0, top_w);
 
+	// 6C hand feed (architecture §16.3): dry flour, then water, on the kept starter. On the side each is a
+	// band above the paste; the cap shows the top one. Stirring shrinks both (T1 folds feed_mix into the
+	// heights) and leaves dry streaks in the paste mid-stir.
+	float fl_side = 0.0;
+	float wa_side = 0.0;
+	float fl_cap = 0.0;
+	float wa_cap = 0.0;
+	float mixing = 0.0;
+	if (feed_active) {
+		float f_m = max(feed_flour_m, 0.0);
+		float w_m = max(feed_water_m, 0.0);
+		float f_top = lvl + f_m;
+		float above_paste = smoothstep(lvl - 0.0002, lvl + 0.0002, p.y);
+		float above_flour = smoothstep(f_top - 0.0002, f_top + 0.0002, p.y);
+		fl_side = (1.0 - top_w) * step(0.0002, f_m) * above_paste * (1.0 - above_flour);
+		wa_side = (1.0 - top_w) * step(0.0002, w_m) * mix(above_paste, above_flour, step(0.0002, f_m));
+		wa_cap = top_w * smoothstep(0.0002, 0.0012, w_m);
+		fl_cap = top_w * smoothstep(0.0002, 0.0012, f_m) * (1.0 - wa_cap);
+		mixing = 4.0 * feed_mix * (1.0 - feed_mix);
+		// Under a layer the cap is flour or water, not hooch.
+		in_hooch *= 1.0 - (fl_cap + wa_cap);
+	}
+	float layer = fl_side + wa_side + fl_cap + wa_cap;
+
 	// Side features (bubbles pressed against the glass), §16.4.
 	float stretch = stretch_amount();
 	vec2 uv_side = vec2(UV.x * SIDE_REPEATS, -p.y / (SIDE_TILE_M * (1.0 + STRETCH_K * stretch)));
@@ -159,7 +183,7 @@ void fragment() {
 	ft.x *= 1.0 - surface_dryness;
 	float cav_t = 0.86 - 0.28 * ft.y;
 
-	float air = mix(fs.x, ft.x, top_w) * (1.0 - in_hooch);
+	float air = mix(fs.x, ft.x, top_w) * (1.0 - in_hooch) * (1.0 - layer);
 	float dep = mix(fs.y, ft.y, top_w);
 	float cav = mix(cav_s, cav_t, top_w);
 
@@ -208,6 +232,19 @@ void fragment() {
 	vec4 colony = mold_colony(p.xz) * top_w;
 	albedo = mix(albedo, colony.rgb, colony.a);
 
+	// The feed layers (6C). Dry flour is matte with a fine grain; water over flour reads as wet flour.
+	float dry_flour = fl_side + fl_cap;
+	float water = wa_side + wa_cap;
+	if (feed_active) {
+		float grain = 0.95 + 0.07 * vnoise(tone_p * 1400.0) + 0.03 * vnoise(tone_p * 120.0);
+		vec3 flour_col = feed_flour_tint * grain;
+		vec3 wet_col = mix(feed_flour_tint * 0.74, vec3(0.60, 0.58, 0.54), 0.2) * (0.98 + 0.04 * vnoise(tone_p * 300.0));
+		// Mid-stir: dry streaks and clumps in the paste, gone as the stir ends.
+		float streak = mixing * smoothstep(0.52, 0.72, vnoise(tone_p * 240.0 + 13.0)) * (1.0 - layer) * (1.0 - in_hooch);
+		albedo = mix(albedo, flour_col, max(dry_flour, streak * 0.8));
+		albedo = mix(albedo, wet_col, water);
+	}
+
 	// Gloss (§16.5a and c). The side touches the glass, its gloss lives in the pockets.
 	float r_cap = mix(0.55, 0.24, sheen) - 0.06 * (1.0 - clearcoat_on);
 	float rough = mix(0.62, r_cap, top_w);
@@ -215,6 +252,8 @@ void fragment() {
 	rough = mix(rough, 0.8, dry);
 	rough = mix(rough, 0.04, in_hooch);
 	rough = mix(rough, 0.9, colony.a);
+	rough = mix(rough, 0.92, dry_flour);
+	rough = mix(rough, 0.08, water);
 
 	// Pocket normal tilt toward the pocket center (§16.4 cue 3): the glint lands on the lower
 	// wall and follows the camera. TANGENT points along +UV.x, the mask's +u.
@@ -230,8 +269,8 @@ void fragment() {
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * n_obj));
 	ALBEDO = grade(albedo);
 	ROUGHNESS = rough;
-	SPECULAR = mix(mix(0.3, 0.5 * cap_spec, top_w), 0.5, max(air, in_hooch));
-	CLEARCOAT = clearcoat_on * sheen * mix(0.25, 0.6, top_w) * (1.0 - dry) * (1.0 - colony.a);
+	SPECULAR = mix(mix(mix(0.3, 0.5 * cap_spec, top_w), 0.5, max(max(air, in_hooch), water)), 0.2, dry_flour);
+	CLEARCOAT = clearcoat_on * sheen * mix(0.25, 0.6, top_w) * (1.0 - dry) * (1.0 - colony.a) * (1.0 - layer);
 	CLEARCOAT_ROUGHNESS = 0.08;
 	float thru = (1.0 - 0.75 * air) * (1.0 - in_hooch) * (1.0 - dry) * (1.0 - colony.a);
 	BACKLIGHT = scatter_color * backlight_k * thru;
