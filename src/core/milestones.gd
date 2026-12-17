@@ -39,11 +39,13 @@ extends RefCounted
 ##                 cap_hand_feed(); FeedAction.validate() through FeedBounds.check(); FeedDraft in whole grams;
 ##                 survives_resume() grid to grid; VisualMapper.during_feed(); matches_any() with keep-all;
 ##                 Session.begin_hand_feed() with its refusals, the grams journal line, --qa-hand-feed
+##   p6c_qa_child  QA-P6-32: --qa-save-loop keeps saving after a worker-thread boot catch-up (2 h or more);
+##                 --qa-hand-feed reads and writes its own user://saves_qa_hand_feed/settings.cfg
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
-	&"p6c_core",
+	&"p6c_core", &"p6c_qa_child",
 ]
 
 

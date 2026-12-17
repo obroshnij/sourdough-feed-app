@@ -254,3 +254,46 @@ func test_hf07c_apply_saves_before_it_returns_or_emits() -> void:
 	check_eq(DictReader.float_of(SaveStore.new(_save_dir).load_latest().payload["starter"]["mass_g"]), 200.0,
 		"and it's there when apply() returns")
 	s.free()
+
+
+# ------------------------------------------------------------------ QA-P6-32: the QA children (p6c_qa_child)
+func _save_count() -> int:
+	var meta: Dictionary = SaveStore.new(_save_dir).load_latest().payload.get("meta", {})
+	return int(meta.get("save_count", 0))
+
+
+func test_qa_save_loop_keeps_saving_after_a_worker_thread_boot() -> void:
+	if not require(&"p6c_qa_child"):
+		return
+	var clock := FakeClock.new(T0)
+	var s: GameSession = _adopted("qa_loop_async", clock)
+	s.on_background()
+	s.free()
+	clock.advance(3 * H)
+	var t := GameSession.new()
+	t.setup(clock, SaveStore.new(_save_dir), SettingsStore.new(_cfg_path))
+	t.boot_async()
+	check(t.is_catching_up(), "3 h away: the boot catches up on a worker thread")
+	check(t.start_qa_save_loop(), "start() starts the save loop while it runs")
+	var count: int = _save_count()
+	t.wait_for_catch_up()
+	check(not t.is_catching_up(), "caught up")
+	check(t.is_processing(), "_process stays on for the save loop when the job ends")
+	t._process(0.0)
+	var after: int = _save_count()
+	check(after > count + 1, "and the next frame saves through the real path (%d to %d)" % [count, after])
+	t.shutdown()
+	t.free()
+
+
+func test_qa_hand_feed_run_keeps_its_own_settings() -> void:
+	if not require(&"p6c_qa_child"):
+		return
+	check_eq(GameSession.QA_HAND_FEED_SETTINGS, "user://saves_qa_hand_feed/settings.cfg", "in QA's folder")
+	var src: String = FileAccess.get_file_as_string("res://src/core/game_session.gd")
+	check(src.contains("\t\t\tdir = QA_HAND_FEED_SAVE_DIR\n\t\t\tsettings = SettingsStore.new(QA_HAND_FEED_SETTINGS)"),
+		"start() reads QA's settings with QA's folder")
+	check(src.contains("setup(clock, SaveStore.new(dir), settings,"), "and passes them to setup()")
+	var flags_src: String = FileAccess.get_file_as_string("res://src/core/dev/dev_flags.gd")
+	check(flags_src.contains("static func parse() -> DevFlags:\n\tif not OS.is_debug_build():"),
+		"a release build reads no flags, so never QA's folder")

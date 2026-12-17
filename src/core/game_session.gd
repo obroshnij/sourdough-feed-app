@@ -113,6 +113,9 @@ const QA_KILL_SAVE_DIR: String = "user://saves_qa_kill"
 ## QA's hand-feed kill runs (--qa-hand-feed=<step>, debug builds only, HF-07b and HF-07c): their own folder.
 ## Session loads it, catches up and autosaves as usual; it never erases or seeds it.
 const QA_HAND_FEED_SAVE_DIR: String = "user://saves_qa_hand_feed"
+## And their own settings in it, so QA can seed them (or leave them out) and the run never writes the
+## developer's user://settings.cfg (QA-P6-32).
+const QA_HAND_FEED_SETTINGS: String = QA_HAND_FEED_SAVE_DIR + "/settings.cfg"
 ## The QA save loop's work per frame, and how often it prints a count.
 const QA_SAVE_BUDGET_US: int = 12000
 const QA_SAVE_PRINT_EVERY: int = 50
@@ -310,17 +313,20 @@ func start() -> void:
 		if OS.is_debug_build():
 			clock = DebugClock.new(_flags.time_scale)
 		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
+		var settings := SettingsStore.new()
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
 		if OS.is_debug_build() and _flags.qa_save_loop:
 			dir = QA_KILL_SAVE_DIR
 		elif OS.is_debug_build() and _flags.qa_hand_feed != &"":
 			dir = QA_HAND_FEED_SAVE_DIR
+			settings = SettingsStore.new(QA_HAND_FEED_SETTINGS)
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA_HAND_FEED_SAVE_DIR))
 		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
 		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
-		setup(clock, SaveStore.new(dir), SettingsStore.new(), NotifierBackends.for_platform(clock),
+		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
 		_settings.load_settings()
 	if _flags.fixture != "":
@@ -1518,7 +1524,8 @@ func _finish_job() -> void:
 	var job: CatchUpJob = _job
 	_job = null
 	_job_id = -1
-	set_process(false)
+	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32).
+	set_process(_qa_save_loop)
 	_starter = job.starter
 	_env = job.env
 	_history = job.history
