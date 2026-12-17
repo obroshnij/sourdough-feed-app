@@ -344,8 +344,14 @@ func test_an_expired_resume_ends_with_the_toast_after_the_return_flow() -> void:
 	await boot("active", SE)
 	await _start()
 	_flow().suspend()
-	check(not FeedDraft.survives_resume(null), "no summary never survives")
-	session.resumed.emit(null)
+	# The rule is T1's (FeedDraft.survives_resume, architecture §16.5); this test only checks what the flow does
+	# with a summary that rule drops. An 11-minute catch-up drops under the real rule, a missing one under the stub.
+	var long := CatchUpResult.new()
+	long.from_unix = 1_000_000
+	long.to_unix = long.from_unix + FeedDraft.RESUME_MAX_S + 60
+	var expired: CatchUpResult = long if not FeedDraft.survives_resume(long) else null
+	check(not FeedDraft.survives_resume(expired), "the summary is one the draft doesn't survive")
+	session.resumed.emit(expired)
 	await H.settle(tree, 6)
 	check_eq(heard(&"hand_feed_ended"), [&"expired"], "hand_feed_ended(expired)")
 	check(ui.toast.is_shown() and ui.toast.label.text == tr(&"HAND_TOAST_STOPPED"), "the toast, after the return flow")
