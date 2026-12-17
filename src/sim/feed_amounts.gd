@@ -135,16 +135,19 @@ func heartiest_id() -> StringName:
 	return last.id
 
 
-## 6C (mechanics §15.6, §15.7): true when the feed's grams match an amount at any hydration preset, within 1 g
-## each for keep, flour and water (flour types aside). The journal's ratio line and the sheet's "Last time"
-## option both use it: a feed that matches nothing gets the grams line, and "Last time" shows only then.
+## 6C (mechanics §15.6, §15.7, D-110): true when the feed is one the quick path would make. For some amount at
+## some hydration preset, flour and water are each within 1 g, and the keep is within 1 g or less: less is a
+## keep-all of a jar lighter than the amount's keep (D-090), so 32 + 50 + 50 is light. Read from the feed's own
+## grams, flour types aside, so a saved last feed needs no extra field. The journal's ratio line and the
+## sheet's "Last time" option both use it: a feed that matches nothing (only a hand feed) gets the grams line,
+## and "Last time" shows only then.
 func matches_any(feed: FeedAction) -> bool:
 	if feed == null:
 		return false
 	for a: FeedAmount in amounts:
 		for h: StringName in FeedPlanner.HYDRATION_IDS:
 			var x: FeedAction = a.action(feed.main_flour(), FeedPlanner.HYDRATION_PRESETS[h])
-			if absf(feed.kept_g - x.kept_g) <= MATCH_TOLERANCE_G \
+			if feed.kept_g <= x.kept_g + MATCH_TOLERANCE_G \
 					and absf(feed.flour_total_g() - x.flour_total_g()) <= MATCH_TOLERANCE_G \
 					and absf(feed.water_g - x.water_g) <= MATCH_TOLERANCE_G:
 				return true

@@ -110,6 +110,12 @@ const SAVE_DIR: String = "user://saves"
 const FIXTURE_SAVE_DIR: String = "user://fixture_saves"
 ## QA's kill-mid-save run (--qa-save-loop, debug builds only): its own folder, never the real save.
 const QA_KILL_SAVE_DIR: String = "user://saves_qa_kill"
+## QA's hand-feed kill runs (--qa-hand-feed=<step>, debug builds only, HF-07b and HF-07c): their own folder.
+## Session loads it, catches up and autosaves as usual; it never erases or seeds it.
+const QA_HAND_FEED_SAVE_DIR: String = "user://saves_qa_hand_feed"
+## And their own settings in it, so QA can seed them (or leave them out) and the run never writes the
+## developer's user://settings.cfg (QA-P6-32).
+const QA_HAND_FEED_SETTINGS: String = QA_HAND_FEED_SAVE_DIR + "/settings.cfg"
 ## The QA save loop's work per frame, and how often it prints a count.
 const QA_SAVE_BUDGET_US: int = 12000
 const QA_SAVE_PRINT_EVERY: int = 50
@@ -307,15 +313,20 @@ func start() -> void:
 		if OS.is_debug_build():
 			clock = DebugClock.new(_flags.time_scale)
 		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
+		var settings := SettingsStore.new()
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
 		if OS.is_debug_build() and _flags.qa_save_loop:
 			dir = QA_KILL_SAVE_DIR
+		elif OS.is_debug_build() and _flags.qa_hand_feed != &"":
+			dir = QA_HAND_FEED_SAVE_DIR
+			settings = SettingsStore.new(QA_HAND_FEED_SETTINGS)
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA_HAND_FEED_SAVE_DIR))
 		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
 		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
-		setup(clock, SaveStore.new(dir), SettingsStore.new(), NotifierBackends.for_platform(clock),
+		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
 		_settings.load_settings()
 	if _flags.fixture != "":
@@ -375,6 +386,15 @@ func start_qa_save_loop() -> bool:
 	_qa_saves = 0
 	set_process(true)
 	return true
+
+
+## Debug builds only: the step of QA's --qa-hand-feed=<step> run (HF-07b, HF-07c), one of FeedDraft.STEPS or
+## &"commit"; &"" without the flag and always in a release build. Read-only. T3's driver opens the hand feed on
+## the assists, prints `QA_HAND_FEED at <step>` and idles there, or prints `QA_HAND_FEED commit` just before
+## apply(). apply() saves synchronously before it returns or emits (save.tmp, then a rename), so a kill leaves
+## the whole feed or none of it.
+func qa_hand_feed_step() -> StringName:
+	return _flags.qa_hand_feed if OS.is_debug_build() else &""
 
 
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
@@ -1195,16 +1215,32 @@ func last_feed_action() -> FeedAction:
 
 ## 6C (architecture §16.6): a fresh hand-feed draft from the live state, read-only. jar_g and hooch_g are taken
 ## now; the target is the amounts table's feed for `target_amount_id` (the default amount for &"" or an unknown
-## id), at `hydration_pct`, keeping all of a lighter jar, as preview_amount() does. When refused, only
-## reason_key is set: REASON_NOT_READY (not booted, catching up, in the demo), MOLD_FEED_BLOCKED, REASON_EMPTY_JAR,
-## or REASON_FLOUR for a flour id that isn't canonical. T3's HandFeedFlow holds the draft; nothing saves it.
+## id), at `hydration_pct`, keeping all of a lighter jar, as preview_amount() does; its hooch_choice is
+## pour_off. T3 may replace `target` with the sheet's own planned FeedAction (its hooch choice, or "Last time"):
+## FeedDraft.target_g() reads it live. When refused, only reason_key is set: REASON_NOT_READY (not booted,
+## catching up, in the demo), REASON_EMPTY_JAR, MOLD_FEED_BLOCKED, or REASON_FLOUR for a flour id that isn't
+## canonical, checked in that order. Writes nothing. T3's HandFeedFlow holds the draft; nothing saves it.
 func begin_hand_feed(flour_id: StringName, hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT,
 		target_amount_id: StringName = &"") -> FeedDraft:
-	# Contracts stub (6C wave 1): the jar and the target, no refusals yet. The core commit makes it real.
 	var draft := FeedDraft.new()
 	draft.flour_id = flour_id
+	if not _booted or _job != null or _demo != null:
+		draft.reason_key = NOT_READY_KEY
+	elif _starter.empty:
+		draft.reason_key = GameAction.REASON_EMPTY_JAR
+	elif _starter.moldy:
+		draft.reason_key = GameAction.REASON_MOLDY
+	elif not SimConstants.FLOURS.has(flour_id):
+		draft.reason_key = GameAction.REASON_FLOUR
+	if draft.is_refused():
+		return draft
 	draft.jar_g = _starter.mass_g
-	draft.kept_g = _starter.mass_g
+	# The Hooch step shows when there's visible hooch (FeedPreview.hooch_step's test). Until any pours, it's
+	# stirred in; with no Hooch step the choice is pour_off, as on the quick path.
+	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
+		draft.hooch_g = FeedBounds.hooch_g(_starter)
+		draft.hooch_choice = FeedDraft.HOOCH_STIR_IN
+	draft.kept_g = draft.available_g()
 	var table: FeedAmounts = get_feed_amounts()
 	var id: StringName = target_amount_id if table.find(target_amount_id) != null else table.default_id
 	draft.target = table.action(id, flour_id, hydration_pct, _starter.mass_g)
@@ -1488,7 +1524,8 @@ func _finish_job() -> void:
 	var job: CatchUpJob = _job
 	_job = null
 	_job_id = -1
-	set_process(false)
+	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32).
+	set_process(_qa_save_loop)
 	_starter = job.starter
 	_env = job.env
 	_history = job.history
@@ -1956,22 +1993,37 @@ func _log_timing(what: String, steps: int, elapsed_us: int) -> void:
 
 func _feed_entry(feed: FeedAction, before: StarterState, derived_before: DerivedState) -> JournalEntry:
 	var timing: StringName = PlayerHistory.feed_timing_class(derived_before)
+	# 6C (architecture §16.6, game-copy §11): rescue first, whatever the grams (its line has no placeholders).
+	# Then a feed whose grams match no amount at any hydration (a hand feed such as 5 + 97 + 98 g) gets the grams
+	# line, since its ratio doesn't fit {ratio}; any other feed keeps the ratio line.
+	var by_grams: bool = timing != &"rescue" and not get_feed_amounts().matches_any(feed)
 	var key: StringName = &"JOURNAL_LOG_FEED"
-	if timing == &"on_time":
-		key = &"JOURNAL_LOG_FEED_AT_PEAK"
-	elif timing == &"rescue":
+	if timing == &"rescue":
 		key = &"JOURNAL_LOG_FEED_RESCUE"
+	elif by_grams:
+		key = &"JOURNAL_LOG_FEED_GRAMS_AT_PEAK" if timing == &"on_time" else &"JOURNAL_LOG_FEED_GRAMS"
+	elif timing == &"on_time":
+		key = &"JOURNAL_LOG_FEED_AT_PEAK"
 	var data: Dictionary = feed.journal_facts()
 	data["timing"] = String(timing)
 	data["had_hooch"] = before.hooch >= CatchUp.HOOCH_VISIBLE
 	data["feed_u"] = _starter.feed_u
 	var entry: JournalEntry = _make_entry(&"feed", key, data)
-	# game-copy §11: ratio, flour (a key; Keys.format translates it) and grams kept.
-	entry.args = {
-		"ratio": feed.ratio_text(),
-		"flour": String(Keys.flour(feed.main_flour())),
-		"grams": roundi(feed.kept_g),
-	}
+	if by_grams:
+		# game-copy §11: flour (a key; Keys.format translates it) and the three amounts in whole grams.
+		entry.args = {
+			"flour": String(Keys.flour(feed.main_flour())),
+			"keep_g": roundi(feed.kept_g),
+			"flour_g": roundi(feed.flour_total_g()),
+			"water_g": roundi(feed.water_g),
+		}
+	else:
+		# game-copy §11: ratio, flour (a key; Keys.format translates it) and grams kept.
+		entry.args = {
+			"ratio": feed.ratio_text(),
+			"flour": String(Keys.flour(feed.main_flour())),
+			"grams": roundi(feed.kept_g),
+		}
 	return entry
 
 

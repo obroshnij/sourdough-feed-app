@@ -258,10 +258,14 @@ func test_a_light_jar_keeps_all_of_it_and_the_feed_goes_ahead() -> void:
 	s.mass_g = 32.0
 	Sim.feed(s, a.kept_g, a.flour_g, a.water_g, 0.5, false)
 	check_eq(s.mass_g, 132.0, "the sim feeds it: 32 + 50 + 50")
-	# The upper cap stays (jar capacity, mechanics §2.3).
-	check_eq(_odd(60.0, 50.0).validate(_probe(), null, null), GameAction.REASON_MASS, "160 g is over the cap")
-	check_eq(_odd(55.0, 50.0).validate(_probe(), null, null), &"", "155 g is at the cap")
-	check_eq(_odd(20.0, 20.0).validate(_probe(), null, null), &"", "60 g is fine now")
+	# 6C (D-094): the 155 g cap is gone; validate() checks the hand-feed bounds (FeedBounds.check), 200 g in all.
+	check_eq(_odd(60.0, 50.0).validate(_probe(), null, null), &"", "160 g is fine since 6C")
+	check_eq(_odd(50.0, 75.0).validate(_probe(), null, null), &"", "200 g is at the cap")
+	check_eq(_odd(50.0, 76.0).validate(_probe(), null, null), GameAction.REASON_FLOUR, "flour past (200 - 50) / 2")
+	var over: FeedAction = _odd(5.0, 97.0)
+	over.water_g = 99.0
+	check_eq(over.validate(_probe(), null, null), GameAction.REASON_MASS, "5 + 97 + 99 g is over 200 g")
+	check_eq(_odd(20.0, 20.0).validate(_probe(), null, null), &"", "60 g is fine")
 
 
 func test_amount_for_finds_the_nearest_tile_by_the_flour_ratio() -> void:
@@ -303,7 +307,7 @@ func test_a_bad_amounts_table_is_refused_whole() -> void:
 		"missing grams": func(d: Dictionary) -> void: _row(d, 0).erase("water_g"),
 		"grams as text": func(d: Dictionary) -> void: _row(d, 0)["kept_g"] = "50",
 		"water not equal to flour": func(d: Dictionary) -> void: _row(d, 0)["water_g"] = 45,
-		"over the 155 g cap": func(d: Dictionary) -> void: _row(d, 0).merge({"flour_g": 55, "water_g": 55}, true),
+		"flour past the 6C cap": func(d: Dictionary) -> void: _row(d, 0).merge({"flour_g": 76, "water_g": 76}, true),
 		"nothing kept": func(d: Dictionary) -> void: _row(d, 0).merge({"kept_g": 0, "flour_g": 75, "water_g": 75}, true),
 		"no flour": func(d: Dictionary) -> void: _row(d, 0).merge({"kept_g": 50, "flour_g": 0, "water_g": 0}, true),
 		"ratios not rising": func(d: Dictionary) -> void: (d["amounts"] as Array).reverse(),
