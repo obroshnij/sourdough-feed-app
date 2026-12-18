@@ -320,13 +320,13 @@ Agreed with tech-architect and godot-developer. **The node names are an interfac
 | `Jar_Lid_Loose` | (0, 0.170, 0) rim top | Turned oak screw lid with a skirt and a knob (§24.1). The closed pose is baked in: a quarter turn short of snug, its ceiling 1.05 mm above the lip. Bounds y -0.0110 to +0.0273 | 3072 | Cover `loose_lid`. Extras: thread_pitch_m, unscrew_turns, unscrew_dir, seat_gap_m, skirt_m, lift_clear_m, rest_spot |
 | `Jar_Lid_Tight` | (0, 0.170, 0) | Enamel screw cap | 1536 | Cover `tight_lid` |
 | `Cloth_Cover` | (0, 0.170, 0) | Draped 150 mm square linen with folds, short skirt that never hides the starter, plus twine (surface 1) | 3576 | Cover `cloth`. Single-sided, render double-sided |
-| `Rubber_Band` | (0, 0.038, 0) its center | Flat band on the body | 1152 | y = floor + `level_m` |
+| `Rubber_Band` | (0, 0.038, 0) its center | A band on the body with a rounded outer face: two arcs and the flat inner face, 8 points round the section (6D; was 12) | 768 | y = floor + `level_m` |
 | `Counter` | (0, 0, 0) top surface | Slab 2.20 m wide (x ±1.10), z from -0.45 to +0.24 m, 35 mm thick, rounded front edge | 32 | Widened from 0.90 m in Phase 3 so it runs under the kitchen wall's ends (§18). At the preview pose this moved the `at_peak` preview by 0.21/255 on average, so the previews were not re-rendered |
 | `StarterFloor` | (0, 0.008, 0) | Empty | | Fallback for extras |
 | `StarterRim` | (0.0385, 0.133, 0) | Empty | | Inner radius, liner top |
 | `Spot_Lid` | (0.095, 0.01095, -0.085) | Empty (Phase 6) | | Where `Jar_Lid_Loose`'s origin goes when the lid rests on the counter, with no yaw: its foot touches y 0. Same spot in every place (§24.1) |
 
-All variants: 17,960 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 12,848, tight lid 11,312, cloth 13,352. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 13,624. Phase 6 numbers: the thread added 816 to the glass and the screw lid 480 to the loose lid, and the 4-ring liner took 1,920 off. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2, and checks that `Spot_Lid` puts the lid on the floor, at least 20 mm clear of the jar and inside the proofing box. Last run (2026-12-06, Phase 6 lid): PASS for the jar, the wall and `places.glb`.
+All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 12,464, tight lid 10,928, cloth 12,968. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 13,240. **6D:** the band went from 1,152 to 768 tris so the feed set with the cloth fits the round spoon and the four bags (§24.6); at the home frame it reads the same (`jar_v0_at_peak.png`). Phase 6 numbers: the thread added 816 to the glass and the screw lid 480 to the loose lid, and the 4-ring liner took 1,920 off. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2, and checks that `Spot_Lid` puts the lid on the floor, at least 20 mm clear of the jar and inside the proofing box. Last run (2026-12-06, Phase 6 lid): PASS for the jar, the wall and `places.glb`.
 
 ## 13. Asset conventions and budgets
 
@@ -340,7 +340,7 @@ All variants: 17,960 tris (budget 30k). **Visible set** (base + one cover, `arch
 - **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
 - **Place textures (§19):** `place_window_sill.png` about 0.63 MB, its night map 0.16 MB or less, `place_proofing_box.png` 0.25 MB (512 x 512, ASTC 4x4). About 1.0 MB more. With the masks (1.75 MB) the scene stays near 4 MB, half the 8 MB budget. **Phase 6:** the wrap mask (2048 x 512 x 2 bytes, with mips 2.67 MiB) replaces the 0.67 MiB side mask, +2.0 MiB, so the scene is about 6 MB. The 6C props (§24.4) add no texture.
 - **Import:** `jar_v0.glb.import` sets `meshes/generate_lods=false` (Phase 6, tech-architect's ask), so the displaced starter cap, the thin glass shell and the thread never swap to decimated meshes in a close-up.
-- **6C props (§24.4):** `kitchen_props.glb`, 2,264 tris, 7 surfaces on one material, plus the scale's `Label3D`. Built by `build_props.py`, imported with `meshes/generate_lods=false`. The feed set with the cloth cover is 15,888 tris.
+- **Hand-feed props (§24.4, 6D in §24.6):** `kitchen_props.glb`, 2,594 tris (cap 2,600), 9 surfaces on one material, plus the scale's `Label3D`. Built by `build_props.py`, imported with `meshes/generate_lods=false`. The feed set with the cloth cover is 15,834 tris.
 - **Places in the budgets:** `window_sill` adds no mesh and no draw call (it swaps the wall's textures). `proofing_box` adds one mesh, one surface, one draw call. The heaviest visible set (jar, cloth cover, wall, box) is checked by `verify_glb.py` against 16k.
 
 ## 14. Placeholders
@@ -1522,6 +1522,8 @@ Result: "COVERAGE held jar: 112814208 rays from 361584 poses ... misses within t
 
 ### 24.4 The 6C hand-feed props (built, v0, D-097)
 
+> **6D (§24.6) replaces part of this section:** the canister and the scoop are gone (four flour bags instead), the spoon is rebuilt round and rests on the counter, the jug moved, and the lid rests at `Spot_Lid_Feed`. The vertex contract, the scale, the bowl, the fill rule, `Spot_Tip_Pivot` and `Spot_Pour_Bowl` stand as written here.
+
 The props come in only for the hand feed and the jar sits on the scale the whole time (ux §24.2, mechanics §15.2). So they don't need to read at the home frame, only in their step framings. Nothing here uses pink, orange or red (§2.3): every preview measures 0.000% reserved hues.
 
 **Built by** `art/blender/scripts/build_props.py` (headless, about 90 s with the previews, 1 s with `-- --no-preview`). It writes `assets/3d/kitchen_props.glb` (83 KB), `art/blender/kitchen_props.blend` and the previews below. Same rules as §12: flat, translation only, meters, a placeholder material with a stable name. `kitchen_props.glb.import` sets `meshes/generate_lods=false`, as the jar does. **No new textures:** oak reuses `lid_oak_detail.png`, the speckle is procedural. Check: `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb`.
@@ -1625,3 +1627,144 @@ The discard step frames the mouth, the bowl and the display. Flour and water fra
 - **Props, drop shadows (optional):** a soft blob under each prop in the counter shader, only if the iPhone 13 Pro check shows the props floating. Today the baked AO alone grounds them (no shadow maps, §24.4).
 - **Props, the starter's pour:** T2 keeps the starter's surface and the hooch level with the world while the glass tips (b604e95, `tip_slope`). The hooch stream is T2's. Art re-checks the tipped look on the device. The Blender previews still hide the starter while tipped.
 - **The lid off away from the counter:** art supports any place (one `Spot_Lid`). The rule is ux's and tech-architect's.
+- **6D, T2:** adopt the new props contract (§24.6.6): `HandFeedProps.MESHES` and `POS`, the bags, `Spot_Lid_Feed`, the spoon's counter rest. Until then `test_hand_feed_props.gd` fails on this GLB.
+- **6D, T2:** the stir pose puts the handle through the glass (§24.6.8).
+- **6D, the spelt sack's outline** is a 14-sided polygon. It reads as a soft sack at 46 to 70 pt wide; a rounder one costs about 25 tris the cap doesn't have.
+- **6D, new starter looks** from gd-6d's free feeding (low fills, a dry crumb, a wet soup, rye's cracked top): not in this brief. Listed for the director.
+
+### 24.6 The 6D props: a round spoon, a bag per flour, the counter layout (D-115)
+
+The user's 6C check: "the spoon looked squarish". 6D also retires the canister and the scoop: a bag pours straight into the jar (ux §25.3, §25.4). Same rules as §24.4: one flat GLB, translation only, one `M_Prop` surface per prop on the vertex contract, no images. Every preview measures 0.000% reserved hues (§2.3).
+
+#### 24.6.1 Why the spoon looked squarish
+
+Captured in Godot 4.7.2 with the game's own `props.gdshader` at the iPhone 13 Pro's 1170 x 2532 (`art/godot/spoon_capture.gd`), at the 6C stir, discard and rest poses:
+
+| Suspect | Finding |
+|---|---|
+| **Mesh (the cause)** | The bowl was a 10-sided outline with a hard crease at the rim. The handle was a separate 6-sided flattened prism with flat, hard-edged caps, and a step where it met the bowl |
+| **Normals (made it worse)** | Smoothing across 60 degree facets left a dark band along the handle |
+| **Shader (no change needed)** | `props.gdshader` is right. Its object-space triplanar oak draws chevron grain across a diagonal handle, which makes facets easier to see. Optional for T2: run the grain along `handle_dir` (§24.6.8) |
+| **Texture** | Not involved |
+
+#### 24.6.2 The new spoon
+
+One continuous loft, no caps, smooth normals. Each section has 12 points: the bowl's underside, a soft rim and the dish, then the same points round an elliptical handle, so the bowl flows into the handle with no seam.
+
+| Part | Built as |
+|---|---|
+| Bowl | An oval 55.5 x 35.6 mm (tip 26.5 mm, neck side 29.0 mm), underside 8.8 mm deep, dish 6.0 mm, rim 1.6 mm. 10 stations along its outline, 20 degrees apart at most, so the outline stays round in the stir view |
+| Neck | Never thinner than the handle, and blended 60% toward the handle's round section, so the top goes from dished to round over two stations (a side view showed a waist and a crease) |
+| Handle | Round-oval, 8.2 x 6.0 mm at the neck, 11.6 x 7.0 mm near the end, a rounded end at 175 mm. Length 202 mm |
+| Rest | On the counter in front, bowl and handle end both touching (tilt -1.0 degrees), handle toward the front right (yaw 48). Bowl rim center (-0.035, 0.0084, 0.120) |
+| Tris | 336 (6C: 112) |
+
+Before and after in Godot, same poses, 2x crops: `art/previews/props_v1_spoon_godot.png` (left 6C, right 6D; rows: stir, discard trip, rest). Blender close-up: `art/previews/props_v1_spoon.png`.
+
+#### 24.6.3 A bag per flour
+
+No words on any bag (ux §25.3: the name shows on touch). Each one differs by height, silhouette and print as well as color, so a bag is never told by color alone (hard rule 7).
+
+| Node | Look | Footprint, height | Print | Tris |
+|---|---|---|---|---|
+| `Prop_Flour_Bag_white_bread` | Tall white paper bag `#F2EBDD`, rolled top | 74 x 52 mm, 129 mm | One wide sage band `#8E9F86` | 142 |
+| `Prop_Flour_Bag_whole_wheat` | Kraft paper bag `#C4A47C`, rolled top | 78 x 56 mm, 107 mm | A cream label `#F3EADB`, 42 x 34 mm | 128 |
+| `Prop_Flour_Bag_rye` | Short, wide dark kraft bag `#9A7D5E` | 88 x 62 mm, 80 mm | Two thin cream bands | 166 |
+| `Prop_Flour_Bag_spelt` | Round linen sack `#E3D8C3`, gathered top | Ø 80 mm, 98 mm | Three thin vertical sage stripes | 178 |
+
+Each bag is open, its flour 12 mm below the roll with a 4 mm soft heap, in §20's dry flour colors (plain code 0, baked: white_bread `#F4EFE6`, whole_wheat `#D9C6A6`, rye `#C8B9A5`, spelt `#EDE1C6`, with speckle for the darker flours). Each faces the counter view's camera. Kraft's hue is 31 to 33 degrees at 37 to 39% saturation, outside the reserved hues.
+
+**Bag extras** (Godot space, meters): `flour`, `mouth_center_m`, `mouth_half_m` (half the opening along `mouth_u` and `mouth_w`), `mouth_u` and `mouth_w` (unit, `mouth_w` points out of the front), `pour_lip_m` (the middle of the front edge, ux §25.3's one pour lip), `flour_y_m`, `grip_m`, `height_m`, `footprint_m`, `front_yaw_deg`.
+
+#### 24.6.4 The counter layout (ux §25.3, measured)
+
+Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the jar on the scale and the lid at `Spot_Lid_Feed`, frames ux's counter view (yaw -12, pitch 30, 33.4 degrees with `KEEP_HEIGHT`, the orbit camera's off-axis frustum, the jar on its scale centered in the free region) and renders flat ID colors at 2 px per pt. Pictures: `art/previews/props_v1_layout_se.png` and `props_v1_layout_promax.png` (the rects are drawn in white, the free region's edges in gray).
+
+| Prop | Godot position (x, z) |
+|---|---|
+| `Prop_Flour_Bag_white_bread` | (0.117, 0.090): front right, nearest the jar and lowest on screen (rule 8, the first bag) |
+| `Prop_Flour_Bag_whole_wheat` | (-0.128, -0.120): left, behind the bowl |
+| `Prop_Flour_Bag_rye` | (0.212, -0.380): back right, against the wall |
+| `Prop_Flour_Bag_spelt` | (-0.080, -0.398): back left, against the wall |
+| `Prop_Water_Jug` | (0.140, -0.080): right of the jar (6C: (0.120, 0.070)) |
+| `Prop_Spoon` | (-0.035, 0.120): in front, handle to the front right |
+| `Spot_Lid_Feed` | (-0.130, 0.130): front left |
+
+Rects at 40% (visible size, then padded by 8 pt; "own" is the padded rect's area not on the jar and not in another prop's rect; "jar gap" is the closest pixel to the jar's outline):
+
+| Prop | SE visible | SE +8 pt | SE own | SE jar gap | Pro Max visible | Pro Max +8 pt | Pro Max own | Pro Max jar gap |
+|---|---|---|---|---|---|---|---|---|
+| white_bread | 60 x 98 | 76 x 114 | 4,599 | 38 | 95 x 153 | 110 x 169 | 11,333 | > 40 |
+| whole_wheat | 57 x 69 | 72 x 84 | 5,425 | > 40 | 89 x 107 | 105 x 122 | 11,836 | > 40 |
+| rye | 54 x 56 | 70 x 72 | 4,380 | 21 | 83 x 85 | 99 x 101 | 9,556 | 31 |
+| spelt | 46 x 68 | 62 x 84 | 4,515 | > 40 | 71 x 104 | 86 x 120 | 9,361 | > 40 |
+| Jug | 63 x 82 | 78 x 98 | 3,862 | 22 | 96 x 127 | 112 x 143 | 9,262 | 33 |
+| Spoon | 133 x 51 | 148 x 67 | 9,171 | 34 | 208 x 81 | 224 x 97 | 20,566 | > 40 |
+| Lid | 63 x 48 | 79 x 64 | 5,200 | > 40 | 99 x 77 | 114 x 92 | 10,695 | > 40 |
+
+All in pt (pt² for "own"; 3,600 needed). Also measured: the scale's display 98% (SE) and 99% (Pro Max) visible (the rest is the bezel edge at 2 px); `Spot_Pour_Bowl` lands on the bowl's pixels, in the region, on both; the highest prop pixel is 69 pt (SE) and 110 pt (Pro Max) below the region's top, past rule 6's 24 pt; on the Pro Max the white bag (y 442 to 595) and the jug (y 372 to 499) sit below the top third (ends y 365).
+
+**The framing for T2:** the jar on its scale centered in the region at 40% needs the target at y 0.085 and 1.61 m on the SE, 1.48 m on the Pro Max. Every rule passes from **38 to 45% on the SE** and **35 to 42% on the Pro Max**, so **39 to 42%** works on both (40% recommended). Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. T2's `FIT_DIST_MAX` of 1.5 m caps the SE at about 43%, which still passes on the SE.
+
+**The jar and the band** are on ux's touchable list too. The jar's rect is far over 60 x 60. The band is about 6 mm tall, so it can't have its own 60 pt rect; architecture §17.7 picks the band by the jar's first 10 pt move, which this layout doesn't change.
+
+#### 24.6.5 Clearances (the build and `verify_glb.py`)
+
+| Check | Result |
+|---|---|
+| Counter gaps, height by height | Every pair 5 mm or more. Closest: scale to bowl 20.1 mm; every other pair over 30 mm |
+| Wall | Every prop 4 mm or more in front of the kitchen wall's arc: spelt 9.6, rye 13.2 mm |
+| Tip, 0 to 35 degrees | As §24.4: the glass rolls on the scale (lowest point y 0.02000), 29.7 mm from the bowl at 35 degrees |
+| The pour (ux §25.3, a recommendation, not T2's motion) | Each bag turned so its lip faces the mouth's center, the lip 10 mm inside the mouth's inner edge (Ø 68 mm) and 10 mm above the rim, tipped 100 and 125 degrees about the lip: every bag point stays 8.5 mm or more above the rim, and the stream falls from the lip 10 mm inside the mouth. Past 90 degrees the whole bag is above its lip, so nothing touches the glass as long as the lip clears the rim |
+| `Spot_Lid` (6B) | Now overlaps the jug's footprint. Fine for 6B (no props), but the feed must use `Spot_Lid_Feed` |
+
+#### 24.6.6 Contract changes (`kitchen_props.glb`)
+
+| Change | Node |
+|---|---|
+| Removed | `Prop_Flour_Canister`, `Prop_Flour_Scoop` |
+| Added | `Prop_Flour_Bag_white_bread`, `Prop_Flour_Bag_whole_wheat`, `Prop_Flour_Bag_rye`, `Prop_Flour_Bag_spelt` (extras §24.6.3) |
+| Added | `Spot_Lid_Feed` (-0.130, 0.011, 0.130): where `Jar_Lid_Loose`'s origin goes on the counter during the feed (its foot at y 0, no yaw), extras `lid`, `meaning` |
+| Moved | `Prop_Water_Jug` to (0.140, 0, -0.080); `Spot_Jug_Spout` to (0.0993, 0.1115, -0.0567) |
+| Rebuilt | `Prop_Spoon`, at rest on the counter. Extras `handle_dir` (0.743, -0.018, 0.669), `up_dir` (out of the bowl, 0.013, 1.000, 0.012), `length_m` 0.2017, `bowl_m`, `rest_tilt_deg` |
+| Unchanged | `Prop_Scale`, `Prop_Discard_Bowl`, `Prop_Discard_Fill`, `Spot_Scale_Top`, `Spot_Tip_Pivot`, `Spot_Pour_Bowl`, `Spot_Scale_Display` and the vertex contract. Code 0.5 stays in the contract, unused (the bags' flour is plain) |
+
+#### 24.6.7 Counts
+
+| Prop | 6C | 6D |
+|---|---|---|
+| Scale | 488 | 500 (tare dome 8 to 12 segments) |
+| Bowl, fill | 408, 120 | 476, 140 (24 to 28 segments) |
+| Jug | 516 | 528 (handle 6 flat sides to 8 round) |
+| Spoon | 112 | 336 |
+| Canister, scoop | 480, 140 | removed |
+| Bags | | 142 + 128 + 166 + 178 = 614 |
+| **Total** | **2,264** | **2,594** (cap 2,600, QA's test caps 2,600 too) |
+
+9 mesh surfaces plus the `Label3D` (6C: 7 plus the label). The visible feed set, with the band at 768:
+
+| Cover | Feed set | Budget |
+|---|---|---|
+| Loose lid | 12,464 + 272 + 2,594 = 15,330 | 16k |
+| Tight lid | 10,928 + 272 + 2,594 = 13,794 | 16k |
+| Cloth | 12,968 + 272 + 2,594 = 15,834 | 16k |
+
+Without the band trim the cloth set would be 16,218, over budget.
+
+**Other props, looked at for blocky reads:** the bowl and the fill went from 24 to 28 segments, the tare dome from 8 to 12, the jug's handle from a flat hexagon to a round 8-sided tube. The scale (32 segments) and the jug's body (24) read round at feed distance. The spelt sack's 14-sided outline is the one left (§24.5).
+
+#### 24.6.8 For T2 (godot-developer)
+
+- **Adopt the contract** (§24.6.6): `HandFeedProps.MESHES` and `POS` still list the canister and the scoop, so `test_hand_feed_props.gd` fails on this GLB until they change.
+- **The lid rests at `Spot_Lid_Feed`** during the feed, not `Spot_Lid` (that one is inside the jug now).
+- **The stir pose:** at lean 0.32 and 17 mm off the axis, the handle crosses the glass wall about 67 mm above the spoon's bowl (visible in the stir row of `props_v1_spoon_godot.png`), and the scrape pose pushes it through the glass too. A lean of about 0.10, and an inward lean for the scrape, keep it inside.
+- **Optional, the oak grain:** for code 1 the UVs are unused, so the shader could run the grain along `handle_dir` instead of object-space triplanar, which drew chevrons across the old diagonal handle.
+
+#### 24.6.9 Tools and previews
+
+- `art/blender/scripts/build_props.py`: about 100 s with previews, 1 s with `-- --no-preview`. Ends `PASS: props 2594 tris, fill edge hidden True, tip clear True, counter gaps True, pour clear True, wall clear True`.
+- `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb`: the 6D contract, fixed positions, bag extras, counter gaps with the lid at `Spot_Lid_Feed`, the feed sets.
+- `art/godot/layout_check.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40]`. Windowed, about 3 s. Ends `LAYOUT PASS`.
+- `art/godot/spoon_capture.gd` (dev only): the spoon at T2's poses and the counter, with the game's shader.
+- Both Godot tools draw with `RenderingServer.force_draw()`: macOS skips frame-loop draws while the window is hidden, and waiting on `frame_post_draw` hung 3 of about 15 runs.
+- Previews: `art/previews/props_v1_counter.png` (the counter view, Cycles), `props_v1_bags.png` (the four bags), `props_v1_spoon.png`, `props_v1_spoon_godot.png`, `props_v1_layout_se.png`, `props_v1_layout_promax.png`. The `props_v0_*` set and `props_v0_check.png` are re-rendered with the 6D props.
