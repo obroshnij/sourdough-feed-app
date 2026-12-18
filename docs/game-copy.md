@@ -976,11 +976,11 @@ Feed opens the counter: the jar on the scale, all four flour bags, the jug, the 
 | `COUNTER_NOTE_DRY` | Too dry to rise | 18 |
 | `COUNTER_NOTE_SMALL_FEED_TAP` | Less flour than starter. It peaks sooner and lower, and gets hungry sooner. | 90 |
 | `COUNTER_NOTE_BIG_FEED_TAP` | Over ten times its weight in flour. A little starter in lots of food peaks late. | 90 |
-| `COUNTER_NOTE_STIFF_TAP` | Stiff, like a soft dough. A taller dome, little hooch, a bit sourer. | 90 |
+| `COUNTER_NOTE_STIFF_TAP` | Stiff, like a soft dough. It makes little hooch and turns a bit more sour. | 90 |
 | `COUNTER_NOTE_RUNNY_TAP` | Runny, like a thin batter. Gas slips out, so it rises less and makes more hooch. | 90 |
 | `COUNTER_NOTE_DRY_TAP` | Too dry to reach its food, so it can't rise. Water wakes it. Add water and flour soon. | 90 |
 
-Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungry sooner; big, a long wait to peak; stiff, a taller dome that holds (no slower start: at 1:1 and 22 °C, 60% and 100% both peak at about 6.2 h, science §12.6), little or no hooch, a bit more sour; runny, gas escapes so it rises less, more hooch, and food lasts about as long (so no runny line says "hungry sooner"). Dry: under an effective 30% the culture can't reach its food. Water alone wakes a young crumb (spec V29), and a feed brings it back.
+Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungry sooner; big, a long wait to peak; stiff, little or no hooch and a bit more sour. No stiff line claims a height or a speed, because at 1:1 and 22 °C, 60% and 100% both peak at about 6.2 h (science §12.6), and 40 to 60% peaks taller than 100% but 33% peaks lower (1.89x against 2.18x, sci-6d). Runny, gas escapes so it rises less, more hooch, and food lasts about as long (so no runny line says "hungry sooner"). Dry: under an effective 30% the culture can't reach its food. Water alone wakes a young crumb (spec V29), and a feed brings it back.
 
 *Limits, last time and the routine note.*
 
@@ -1040,7 +1040,7 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 | `FEED_COMPARE_SAME` | About the same peak time as last time's recipe. | 60 |
 | `FEED_EXPECT_SMALL_FEED` | A small feed. Expect a sooner, lower peak. | 60 |
 | `FEED_EXPECT_BIG_FEED` | A big feed. Expect a long wait for the peak. | 60 |
-| `FEED_EXPECT_STIFF` | A stiff feed. Expect a taller dome and little hooch. | 60 |
+| `FEED_EXPECT_STIFF` | A stiff feed. Expect little hooch, and a bit more sour. | 60 |
 | `FEED_EXPECT_RUNNY` | A runny feed. Expect less rise and more hooch. | 60 |
 | `FEED_EXPECT_DRY` | Too dry to rise. Water and flour get it going again. | 60 |
 
@@ -1335,7 +1335,7 @@ Each line is true whether the flour was just poured or never touched: no "new", 
 | `LESSON_SPELT_LINE` | A note on spelt | 60 |
 | `LESSON_SPELT_BODY` | Spelt is an old kind of wheat. At the same water it makes a looser paste, peaks a little sooner and has a lower, softer dome. A little in the mix shows a little, and it builds each feed. | 200 |
 | `LESSON_HYDRATION_LINE` | A note on water | 60 |
-| `LESSON_HYDRATION_BODY` | Equal weights of flour and water make 100%. Less water makes a stiff starter that rises taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both. | 200 |
+| `LESSON_HYDRATION_BODY` | Equal weights of flour and water make 100%. Less water makes a stiff starter, like a soft dough, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both. | 200 |
 
 ### 14.3 Achievements (P2)
 

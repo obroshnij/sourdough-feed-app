@@ -76,7 +76,7 @@ COUNTER_NOTE_SCRAPE,The last little bit clings to the glass.
 COUNTER_NOTE_SMALL_FEED,Small feed
 COUNTER_NOTE_SMALL_FEED_TAP,"Less flour than starter. It peaks sooner and lower, and gets hungry sooner."
 COUNTER_NOTE_STIFF,Stiff
-COUNTER_NOTE_STIFF_TAP,"Stiff, like a soft dough. A taller dome, little hooch, a bit sourer."
+COUNTER_NOTE_STIFF_TAP,"Stiff, like a soft dough. It makes little hooch and turns a bit more sour."
 COUNTER_TAG_ADD,{flour} +{grams} g
 COUNTER_TAG_HOOCH,Hooch
 COUNTER_TAG_OUT,−{grams} g
@@ -212,7 +212,7 @@ FEED_EXPECT_BIG_FEED,A big feed. Expect a long wait for the peak.
 FEED_EXPECT_DRY,Too dry to rise. Water and flour get it going again.
 FEED_EXPECT_RUNNY,A runny feed. Expect less rise and more hooch.
 FEED_EXPECT_SMALL_FEED,"A small feed. Expect a sooner, lower peak."
-FEED_EXPECT_STIFF,A stiff feed. Expect a taller dome and little hooch.
+FEED_EXPECT_STIFF,"A stiff feed. Expect little hooch, and a bit more sour."
 FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
@@ -483,7 +483,7 @@ JOURNAL_LOG_SMELL,Smell: {smell}.
 JOURNAL_RENAME_BTN,Rename
 JOURNAL_RENAME_TITLE,A new name
 JOURNAL_SCREEN_TITLE,Journal
-LESSON_HYDRATION_BODY,"Equal weights of flour and water make 100%. Less water makes a stiff starter that rises taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both."
+LESSON_HYDRATION_BODY,"Equal weights of flour and water make 100%. Less water makes a stiff starter, like a soft dough, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both."
 LESSON_HYDRATION_LINE,A note on water
 LESSON_RYE_BODY,"Rye peaks soonest and smells sourest of the four. It has little gluten, so it rises least, as a bubbly paste. When rye is half the flour or more, the top cracks as it rises."
 LESSON_RYE_LINE,A note on rye
