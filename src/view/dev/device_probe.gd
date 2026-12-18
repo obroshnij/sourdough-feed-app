@@ -12,6 +12,9 @@ extends Node
 ##   [sheet] open|close <id>   AC-35.4 (AC-12.12, PERF-07): frame times from the signal for SHEET_WINDOW_S.
 ##                             #1 is that sheet's first open in this run.
 ##   [layout] view             AC-35.3, the view's half: screen, safe area and the jar region in pt.
+##   [feed] <ending> #n        PERF-6C and the 6D smoothness check: every frame from the props coming in to the
+##                             end of their exit (FeedFrameTrace), with the time at each frame cap and each frame
+##                             in display refreshes.
 
 ## A sheet slides in over 0.30 s and the camera reframes over 0.3 s after it.
 const SHEET_WINDOW_S: float = 0.6
@@ -44,6 +47,11 @@ var _window_label: String = ""
 var _window_end_us: int = -1
 var _window_ms: PackedFloat64Array = PackedFloat64Array()
 var _window_caps: Vector2i = Vector2i.ZERO
+## The hand feed being traced (from its first Bus.hand_feed_changed to the end of the exit), or null.
+var _feed: FeedFrameTrace = null
+var _feed_ending: StringName = &""
+var _feed_counts: Dictionary[String, int] = {}
+var _delta_s: float = 0.0
 
 
 ## True only in a debug build whose current scene is the game's main scene.
@@ -65,6 +73,8 @@ func _ready() -> void:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
 		bus.connect(&"sheet_closed", _on_sheet_closed)
 		bus.connect(&"jar_region_changed", _on_region)
+		bus.connect(&"hand_feed_changed", _on_hand_feed_changed)
+		bus.connect(&"hand_feed_ended", _on_hand_feed_ended)
 
 
 func _exit_tree() -> void:
@@ -80,6 +90,9 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	_delta_s = delta
+	if _feed != null and _feed_ending != &"" and not world.hand_feed.showing() and not world.rig.is_animating():
+		_flush_feed()
 	var on_main: bool = _sheets_open == 0 and world.visible and not world.covered
 	if not on_main:
 		_main_s = 0.0
@@ -121,6 +134,10 @@ func _on_post_draw() -> void:
 			_render_logged_main = true
 			_last_render_us = now
 			_log_render(_render_ms)
+	if _feed != null:
+		var r: Vector2 = FeedFrameTrace.render_ms(get_viewport())
+		_feed.record(now, _delta_s, Engine.max_fps, world.hand_feed.step,
+			FeedFrameTrace.prop_positions(world.hand_feed), {}, r.x, r.y)
 	if _window_end_us >= 0:
 		_window_ms.append(interval_ms)
 		_window_caps.x = mini(_window_caps.x, Engine.max_fps)
@@ -196,6 +213,30 @@ func _region_text() -> String:
 func _on_region(region: Rect2) -> void:
 	_region = region
 	_has_region = true
+	if _feed != null:
+		_feed.region_changes += 1
+
+
+func _on_hand_feed_changed(_draft: FeedDraft, _visuals: VisualParams) -> void:
+	if _feed == null and world.hand_feed.active:
+		_feed = FeedFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
+		_feed_ending = &""
+		FeedFrameTrace.set_measuring(get_viewport(), true)
+
+
+func _on_hand_feed_ended(ending: StringName) -> void:
+	if _feed != null:
+		_feed_ending = ending
+
+
+func _flush_feed() -> void:
+	var key: String = String(_feed_ending)
+	_feed_counts[key] = int(_feed_counts.get(key, 0)) + 1
+	_feed.label = "%s #%d" % [key, _feed_counts[key]]
+	print(_feed.line())
+	FeedFrameTrace.set_measuring(get_viewport(), false)
+	_feed = null
+	_feed_ending = &""
 
 
 func _on_sheet_opened(sheet_id: StringName) -> void:
