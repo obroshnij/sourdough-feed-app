@@ -730,8 +730,8 @@ One quiet line while the counter is open, in this priority order if space runs o
 |---|---|---|---|
 | 1 | The ratio: kept : flour : water, relative to the starter in the jar now | "1 : 2 : 2". One decimal under 10 ("1 : 0.5 : 0.5", "1 : 2.4 : 2.4"), whole numbers from 10 up ("1 : 19 : 20"), half away from zero, no trailing ".0". A part above 0 that would round to 0 shows as "<0.1" | Once anything has been added. Before that the line has no ratio, because the scale already shows the starter's weight. |
 | 2 | Hydration: the jar's, all water ÷ all flour, the kept starter included (the scientist: it's what the starter behaves like) | "100% water", whole percent (narrative may word it "100% hydration") | Once anything has been added. For a usual feed into a 100% starter it equals the feed's water ÷ flour. |
-| 3 | A blend's shares of the flour | "White 70% · Rye 30%". Whole percent, largest first, summing to 100 (largest remainder), at least 1% for any flour present. Short names are narrative's. | Only with 2 or more flours in this feed. |
-| 4 | The usual-range word (§16.5) | One word or short phrase per axis | Only outside the usual range. |
+| 3 | A blend's shares of the flour | "White 70% · Rye 30%". Whole percent, largest first, summing to 100 (largest remainder), at least 1% for any flour present. Short names are narrative's. Its own line under the ratio, wrapping to at most 2 lines (ux) | Only with 2 or more flours in this feed. |
+| 4 | The usual-range word (§16.5) | One word or short phrase per axis, in the note slot, the plate's last line, not on the ratio line (ux: it doesn't fit beside ✕ on the SE) | Only outside the usual range. |
 | 5 | Optional: the forecast | `FORECAST_LINE`, in its time-of-day words ("at its best around lunchtime") | 6D optional, ux's call on space and tech-architect's on cost: one forecast per settle (§16.5's 1 s), never during a pour. |
 
 The ratio matters most. It is the timing decision (§2.2: more fresh flour for the same starter peaks later). Hydration comes second: stiff or runny, which changes the dome, the hooch and the smell. Showing the jar's hydration reveals the starter's own (`culture_hydration`) during a feed. That's a reading a baker knows from their own recipe, so it's an exception to §1's hidden values, on the counter only. Grams belong to the scale's display, which shows the jar's whole contents all the way through, with no tare between moves.
@@ -762,7 +762,7 @@ Sources and limits (the scientist): The Perfect Loaf puts stiff starters at 50 t
 - **Wet**: over 200%, gas retention falls toward almost nothing by 500%, food runs out faster and hooch comes sooner. The jar shows a soup with bubbles and little rise.
 
 **When it shows, so it never nags:**
-- It is a word on the live line: no popup, toast, sound, haptic or coach, and never color alone.
+- It is a word in the note slot under the live line: no popup, toast, sound, haptic or coach, and never color alone. The slot holds one note at a time (§16.6).
 - It says nothing inside the usual range.
 - It shows only when flour and water are both above 0, no pour is in progress, and 1 s has passed since the last pour ended. It hides the moment a pour starts. So adding flour before water, or water in two goes, never flashes a word on the way.
 - One more moment: when the lid twist starts, the word shows for whatever is in the jar, flour only and water only included, so a dry crumb never goes in unremarked. It never slows or stops the twist.
@@ -785,15 +785,21 @@ One line suggesting the usual next move, given the jar. Nothing waits for it.
 | 7 | Close the lid | Otherwise |
 
 - Moves already done are skipped. A player who has gone their own way past a target gets the next move that still makes sense, never a correction.
-- The hint shows and hides with the controls, so it never covers work by hand.
-- After the tour, it stays as one quiet line. There's no ring and no coach.
+- It shows only after 3 s with no touch, and goes at any touch (ux). In B7 it shows all the time. There's no ring and no coach after the tour.
+
+**The note slot holds one note at a time** (ux), in this order:
+1. a physical limit (the jar is full, or only the scrape is left), for 3 s;
+2. the usual-range word (§16.5), including `COUNTER_NOTE_DRY` for a crumb at the twist;
+3. the routine note, when the counter opens (§2.2);
+4. "Last time: 1 : 2 : 2", until anything changes, so "Do it for me" always says what it will do;
+5. the usual next move (this section).
 
 ### 16.7 The commit (the lid goes on)
 
 | What was done | Result |
 |---|---|
 | Flour went in | **A feed.** One `FeedAction` at `grid(now)` (ADR-018): `kept_g` is the starter from before the feed that is still in the jar, `flour_g` holds each bag's grams in the jar, plus `water_g` and the hooch choice (§16.2). The action carries the draft's exact grams. The scale, the live line and the journal show whole grams (tech-architect; this ends D-109's and D-113's rounding rules). Applied as any feed: timing class (§2.4), maturity gain, journal line (§16.11), the result card with the forecast, and an update to "the last feed". |
-| Starter poured out, water added or a stir, but no flour | **Not a feed: an "adjust".** The lid applies the same `FeedAction` with no flour. The sim gives it feed strength q = 0 (§16.12, S2 and S4): the poured-out starter is gone, so `mass_g` goes down with concentrations unchanged. Any water dilutes the culture and makes it runnier. A stir degasses it, and it re-rises (the scientist: a real stir-down). Nothing resets, and no `PlayerHistory` feed rule runs: no timing class, no maturity gain, no `mold_risk` cut, no trait bucket, no routine-note gap, and "the last feed" stays. State-driven events read the sim as always. The journal gets an entry of a new kind, `adjust`, not `feed`, so the memorial's feed count stays right (§16.11). The tour's B7 stays open. No new action id (tech-architect). |
+| Starter poured out, water added or a stir, but no flour | **Not a feed: an "adjust".** No result card: its journal line shows as a toast, and the info line's weight changes at the settle, as for a feed (ux). A tap on the status still gives the forecast (§1). The lid applies the same `FeedAction` with no flour. The sim gives it feed strength q = 0 (§16.12, S2 and S4): the poured-out starter is gone, so `mass_g` goes down with concentrations unchanged. Any water dilutes the culture and makes it runnier. A stir degasses it, and it re-rises (the scientist: a real stir-down). Nothing resets, and no `PlayerHistory` feed rule runs: no timing class, no maturity gain, no `mold_risk` cut, no trait bucket, no routine-note gap, and "the last feed" stays. State-driven events read the sim as always. The journal gets an entry of a new kind, `adjust`, not `feed`, so the memorial's feed count stays right (§16.11). The tour's B7 stays open. No new action id (tech-architect). |
 | Nothing changed, not even a stir | Nothing applies, and the feed's ending is the canceled one. |
 | A tiny amount of flour (1 g into 150 g) | **A feed for every rule**: timing class, `fed_before_peak`'s count, the journal line and "the last feed". That's honest, because it was fed and stirred and its rise restarts. The sim scales its resets by q, so it does almost nothing for `mold_risk` or maturity. One guard: the trait and achievement counts that claim a recovery (`comeback` and `rescued` for `resilient`, and `rescuer`) count only feeds at full strength (q = 1, from about 1:0.33 up), so a pinch can't collect them. |
 
