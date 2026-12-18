@@ -18,6 +18,7 @@ const MILESTONES: Dictionary[StringName, String] = {
 	&"p3_contracts": "the Phase 3 contracts: return summary, last_feed_action, debug time travel, Session.shutdown, NightFade, naming",
 	&"p6c_core": "6C core: real FeedDraft and FeedBounds, Session.begin_hand_feed() and survives_resume()",
 	&"p6c_qa_child": "T1's debug boot for QA's child runs: --qa-save-loop keeps saving after a worker-thread catch-up (QA-P6-32) and --qa-hand-feed keeps its own settings.cfg",
+	&"p6d_core": "6D core: spec v1.3 §22 in the GDScript sim (feed strength, the dry factor, the 0.001 g floor), JarDraft, FeedLimits, FeedRecipe and Session.begin_feed(); DIFF-01 replays T27 to T31 from it",
 }
 
 
