@@ -65,6 +65,7 @@
   "dry_zero": 20.0,
   "dry_full": 40.0,
   "dry_dormant": 0.5,
+  "dry_ramp": 0.1,
   "wet_from": 200.0,
   "wet_to": 500.0,
   "wet_ret_min": 0.1,

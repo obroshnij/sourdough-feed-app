@@ -39,6 +39,7 @@ P = dict(
     kept_min_g=0.001, culture_hyd_max=10000.0,         # §22.1 numeric guards, not game limits
     h_eff_min=1.0, h_eff_max=1000.0,                   # §22.4 effective hydration as the rates read it
     dry_zero=20.0, dry_full=40.0, dry_dormant=0.5,     # §22.4 dry end: dry_f 0 at h_eff 20, 1 from 40; dormant below 0.5
+    dry_ramp=0.1,                                      # §22.4 fermentation fades in over dry_f 0.5 to 0.6 (h_eff 30 to 32)
     wet_from=200.0, wet_to=500.0, wet_ret_min=0.1,     # §22.5 wet end: gas held falls from h_eff 200 to 500
     thin_ref=300.0,                                    # §22.5 wet end: food use per culture gram, (100 + h_eff) / 300
 )
@@ -218,11 +219,18 @@ def hyd_extremes(h_eff):
     return dry_f, liq_f, (100.0 + h_eff) / P['thin_ref']
 
 
+def dry_ferm(dry_f):
+    """Spec §22.4: fermentation's share at the dry end. dry_f from 0.6 up; 0 in a crumb (dry_f under 0.5), so a crumb
+    never rises, eats or sours; a ramp between (h_eff 30 to 32). Exactly dry_f above dry_f 0.6."""
+    return dry_f * clamp((dry_f - P['dry_dormant']) / P['dry_ramp'])
+
+
 def rates(s, env):
     T = s.temp_c
     sp, ac, ab, rt = flour_props(s.flour_mix)
     h_eff = clamp(s.culture_hydration / ab, P['h_eff_min'], P['h_eff_max'])
     dry_f, liq_f, thin_f = hyd_extremes(h_eff)
+    dry_k = dry_ferm(dry_f)
     hyd_speed = clamp((h_eff / 100.0) ** 0.6, 0.6, 1.2)
     hyd_ret = clamp((100.0 / h_eff) ** 0.5, 0.6, 1.35)
     hyd_acid = clamp((100.0 / h_eff) ** 0.3, 0.85, 1.2)
@@ -234,28 +242,28 @@ def rates(s, env):
     sf = s.food / (P['ks_food'] + s.food)
     hunger = max(0.0, 1.0 - sf * (1.0 + P['ks_food']))
     starving = s.food < P['hungry_food']
-    k = s.vigor * sp * hyd_speed * s.feed_jitter * mat_f * dry_f
+    k = s.vigor * sp * hyd_speed * s.feed_jitter * mat_f * dry_k
     al = s.acid / P['l_acid_stop']
     ay = s.acid / P['y_acid_stop']
     inh_l = max(0.0, 1.0 - al * al * al * al)
     inh_y = max(0.0, 1.0 - ay * ay * ay)
     g_y = P['mu_y'] * phy * k * sf * inh_y * (1.0 - s.yeast / P['cap'])
     g_l = P['mu_l'] * phl * k * sf * inh_l * (1.0 - s.lab / P['cap'])
-    act = (s.yeast + 0.6 * s.lab) * f * sf * min(1.0, 0.5 + 0.5 * s.vigor) * dry_f * thin_f
-    gas = (s.yeast + P['lab_gas'] * s.lab) * f * sf * s.vigor * mat_f * dry_f
+    act = (s.yeast + 0.6 * s.lab) * f * sf * min(1.0, 0.5 + 0.5 * s.vigor) * dry_k * thin_f
+    gas = (s.yeast + P['lab_gas'] * s.lab) * f * sf * s.vigor * mat_f * dry_k
     r = dict(gas=gas, starving=starving)
     r['yeast'] = g_y * s.yeast - P['death_y'] * d * s.yeast * hunger
     r['lab'] = g_l * s.lab - P['death_l'] * d * s.lab * hunger
     r['food'] = -P['eat'] * act * sp
-    r['rise'] = P['gas_gain'] * gas * rt * hyd_ret * liq_f * dry_f - P['leak'] * (s.rise - 1.0) * (1.0 + P['leak_acid'] * s.acid)
-    r['acid'] = (P['acid_rate'] * s.lab * f * sf + P['acid_starve'] * s.lab * f * hunger) * ac * hyd_acid * (1.0 - s.acid) * dry_f
+    r['rise'] = P['gas_gain'] * gas * rt * hyd_ret * liq_f * dry_k - P['leak'] * (s.rise - 1.0) * (1.0 + P['leak_acid'] * s.acid)
+    r['acid'] = (P['acid_rate'] * s.lab * f * sf + P['acid_starve'] * s.lab * f * hunger) * ac * hyd_acid * (1.0 - s.acid) * dry_k
     # §22.4: too dry to reach its food, the culture starves with food left, in proportion to (1 - dry_f)
     r['starved_h'] = d if starving else (d * (1.0 - dry_f) if dry_f < 1.0 else 0.0)
     r['hooch'] = P['hooch_rate'] * f * hyd_hooch * hunger if s.starved_h > P['hooch_delay_h'] else 0.0
     if starving and s.starved_h > P['vigor_grace_h']:
         r['vigor'] = -P['vigor_loss'] * d
     elif not starving:
-        r['vigor'] = P['vigor_gain'] * (1.0 - s.vigor) * sf * min(1.0, phy + phl) * dry_f
+        r['vigor'] = P['vigor_gain'] * (1.0 - s.vigor) * sf * min(1.0, phy + phl) * dry_k
         if dry_f < 1.0 and s.starved_h > P['vigor_grace_h']:
             r['vigor'] -= P['vigor_loss'] * d * (1.0 - dry_f)
     else:
@@ -271,7 +279,7 @@ def rates(s, env):
             if s.starved_h > P['mold_onset_h']:
                 mult = min(P['mold_mult_cap'], mold_t(T) * (1.0 + 0.4 * s.dryness))
                 grow = P['mold_rate'] * mult * (1.0 - P['mold_slow'] * s.mold_risk) * (1.0 - dry_f)
-            r['mold_risk'] = grow - P['mold_decay'] * sf * dry_f
+            r['mold_risk'] = grow - P['mold_decay'] * sf * dry_k
         else:
             r['mold_risk'] = -P['mold_decay'] * sf
     else:
@@ -380,7 +388,7 @@ def smell_intensities(s, env):
     if s.moldy:
         return {'musty': 1.0}
     gas_n = clamp(rates(s, env)['gas'])
-    dry_f = dry_factor(s)
+    dry_k = dry_ferm(dry_factor(s))
     p = clamp(1.0 - s.food / s.food_at_feed) if s.food_at_feed > 0 else 1.0
     raw = {
         'wet_flour': clamp(1.0 - p / 0.3),
@@ -389,8 +397,8 @@ def smell_intensities(s, env):
         'yogurt': tri(s.acid, 0.25, 0.45, 0.70) * clamp(0.3 + gas_n),
         'pleasantly_tangy': tri(s.acid, 0.40, 0.58, 0.80),   # v1.1: was 0.72, which left a faint trough at peak
         'strongly_acidic': clamp((s.acid - 0.66) / 0.15),
-        'alcohol': (0.8 * clamp(s.starved_h / 10.0) + 0.2 * s.hooch) * dry_f,   # v1.3 §22.9: a crumb that can't
-        'acetone': clamp((s.starved_h - 14.0) / 24.0) * dry_f,                   # ferment makes neither
+        'alcohol': (0.8 * clamp(s.starved_h / 10.0) + 0.2 * s.hooch) * dry_k,   # v1.3 §22.9: a crumb that can't
+        'acetone': clamp((s.starved_h - 14.0) / 24.0) * dry_k,                   # ferment makes neither
         'cheesy': clamp((0.33 - s.maturity) / 0.13) * (0.5 + 0.5 * gas_n),
     }
     damp = clamp(0.35 + 0.65 * ferm(s.temp_c))
@@ -1358,6 +1366,28 @@ def _v37(c, base):
            all(crumb_amount(feed(start, 20.0, {W: 20.0}, w)) == 0.0 for w in (4.0, 8.0, 20.0, 160.0)))
     wet = feed(advance(cr, 24.0, COUNTER), 100.0, {}, 80.0)
     c.true('V37 water on a 1 d crumb: a paste in the same action (crumb amount 0)', crumb_amount(wet) == 0.0 and not is_crumb(wet))
+    # §22.4 (art-6d, 2026-12-18): a crumb never rises, eats or sours, whatever its water; fermentation fades in at 30 to 32%
+    peaks = {}
+    for w in (0.0, 3.0, 6.0, 9.0, 12.0, 13.0, 14.0, 15.0, 16.0, 20.0):
+        n = feed(start, 50.0, {W: 100.0}, w)
+        hi = [n.rise, n.food, n.acid, n.food, n.acid]
+        def look(h, x, hi=hi):
+            hi[0] = max(hi[0], x.rise)
+            hi[3], hi[4] = min(hi[3], x.food), max(hi[4], x.acid)
+        advance(n, 48.0, COUNTER, look)
+        peaks[w] = (n.culture_hydration, hi[0])
+        if is_crumb(n):
+            c.true(f'V37 crumb at {n.culture_hydration:.1f}% ({w:g} g water): over 48 h rise stays exactly 1.0, food and acid unchanged',
+                   hi[0] == 1.0 and hi[3] == hi[1] and hi[4] == hi[2], str(hi))
+    c.true('V37 just above the crumb (13 g, 30.4%) the rise is small, and the peak grows with every gram of water from 12 g to 20 g',
+           1.0 < peaks[13.0][1] < 1.2 and all(peaks[a][1] < peaks[b][1] for a, b in ((12.0, 13.0), (13.0, 14.0), (14.0, 15.0), (15.0, 16.0), (16.0, 20.0))),
+           str(peaks))
+    c.true('V37 dry_ferm equals dry_f above dry_f 0.6 (at 0.6 within 1e-12), is 0 up to 0.5, and never exceeds dry_f',
+           all(dry_ferm(d) == d for d in (0.61, 0.67, 0.8, 1.0)) and abs(dry_ferm(0.6) - 0.6) < 1e-12
+           and all(dry_ferm(d) == 0.0 for d in (0.0, 0.25, 0.49, 0.5))
+           and all(0.0 <= dry_ferm(d / 100.0) <= d / 100.0 for d in range(101)))
+    print('V37 peak over 48 h by water on 50 g + 100 g white: '
+          + ', '.join(f'{w:g} g ({h:.1f}%) {r:.3f}x' for w, (h, r) in sorted(peaks.items())))
     print('V37 crumb states: ' + '; '.join(f'{a}: {b} ({d}), mold {e}' for a, b, d, e in rows))
     print(f"V37 crumb amount: 33.3% {crumb_amount(st33):.3f}, 50 g + 100 g + 12 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 12.0)):.3f}, "
           f"+ 13 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 13.0)):.3f}")

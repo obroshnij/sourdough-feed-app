@@ -10,6 +10,8 @@ Owner: `sourdough-scientist`. This is the authority for every starter number. Sc
 
 **D-116 update (2026-12-18), no number changed.** The director accepted the `dormant` cause `dry` and the `consistency` keys `dry_crumb` and `watery` (§12.2, §14, §22.9). All four flours are offered from the first feed (OD-17); the sim never had flour availability, so no vector, trace or calibration changes (§22.6). The crumb's look is built in 6D (OD-21), driven by `dry_f` (§22.9). **D-117:** the `surface` key `crumbly` is accepted (§14, §22.9), with vector V37 and two pure helpers, `crumb_amount()` and `is_crumb()`. No number or trace changed.
 
+**Crumb fix (2026-12-18, art-6d's check).** v1.3 said a crumb can't ferment, but its rates read `dry_f`, so a crumb between 20 and 30% still rose (1.10x at 2 h at h_eff 29, 1.58x by 17 h at 29.6%). The rates now read `dry_k = dry_f × clamp((dry_f − 0.5) / 0.1)` (§22.4): 0 in any crumb, fading in from h_eff 30 to 32, exactly `dry_f` from 32 up. New knob `dry_ramp` 0.1 (§19). Seven new V37 checks. Nothing at 32% or more changes: V1 to V36 and every trace (T01 to T31) are identical; only the trace manifest gains `dry_ramp`.
+
 **v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so golden traces T01 to T24 (DIFF-01) are byte-identical (checked). Two traces are added for qa-engineer: T25 (hand feeds at the 200 g total) and T26 (at the 50 g total), so a port is tested away from 150 g.
 - §21 (new): the info line's weight and temperature, the `temp_trend` readout, `hooch_g`, the hand-feed bounds and the cap rule, the screw lid and the open jar, a feed in real time, and the hand-feed safety rules.
 - §1, §2.1, §2.2, §6: pointers to §21.
@@ -171,7 +173,7 @@ sf      = food / (0.03 + food)                      Monod food term
 hunger  = max(0, 1 - sf × 1.03)                     0 while fed, 1 when food = 0
 starving= food < 0.10
 mat_f   = 0.7 + 0.3 × min(1, maturity / 0.5)
-k       = vigor × speed × hyd_speed × feed_jitter × mat_f × dry_f          dry_f, liq_f, thin_f: §22.4, §22.5
+k       = vigor × speed × hyd_speed × feed_jitter × mat_f × dry_k          dry_k, liq_f, thin_f: §22.4, §22.5
 inh_l   = max(0, 1 - (acid/0.95)^4)                 LAB stop near pH 3.8 (SCI §2)
 inh_y   = max(0, 1 - (acid/1.15)^3)                 yeast more acid tolerant (SCI §2)
 
@@ -180,15 +182,15 @@ g_l = 0.540 × phi_l × k × sf × inh_l × (1 - lab/1.5)
 d yeast = g_y × yeast - 0.012 × dec × yeast × hunger
 d lab   = g_l × lab   - 0.006 × dec × lab × hunger
 
-act     = (yeast + 0.6 lab) × ferm × sf × min(1, 0.5 + 0.5 vigor) × dry_f × thin_f
+act     = (yeast + 0.6 lab) × ferm × sf × min(1, 0.5 + 0.5 vigor) × dry_k × thin_f
 d food  = -0.16 × act × speed
-gas     = (yeast + 0.35 lab) × ferm × sf × vigor × mat_f × dry_f  (0.35: LAB also make CO2, SCI §2)
-d rise  = 0.45 × gas × retain × hyd_ret × liq_f × dry_f - 0.085 × (rise - 1) × (1 + 0.5 acid)
-d acid  = (0.22 × lab × ferm × sf + 0.02 × lab × ferm × hunger) × acid_f × hyd_acid × (1 - acid) × dry_f
+gas     = (yeast + 0.35 lab) × ferm × sf × vigor × mat_f × dry_k  (0.35: LAB also make CO2, SCI §2)
+d rise  = 0.45 × gas × retain × hyd_ret × liq_f × dry_k - 0.085 × (rise - 1) × (1 + 0.5 acid)
+d acid  = (0.22 × lab × ferm × sf + 0.02 × lab × ferm × hunger) × acid_f × hyd_acid × (1 - acid) × dry_k
 d starved_h = dec if starving, else dec × (1 - dry_f)          (a crumb can't reach its food, §22.4)
 d hooch = 0.022 × ferm × hyd_hooch × hunger      only when starved_h > 6
 d vigor = -0.0075 × dec                           if starving and starved_h > 8
-        = +0.11 × (1 - vigor) × sf × min(1, phi_y + phi_l) × dry_f
+        = +0.11 × (1 - vigor) × sf × min(1, phi_y + phi_l) × dry_k
           - 0.0075 × dec × (1 - dry_f) [only if starved_h > 8]  if not starving
 d dryness = 0.045 × cover_dry × container_dry × (1 - RH/100) × (1 - dryness) × min(1.5, dec)
 d mold_risk: see §10
@@ -237,7 +239,7 @@ if starving and starved_h > 24:
     mult = min(2.2, mold_t(temp_c) × (1 + 0.4 × dryness))
     d mold_risk = 0.0070 × mult × (1 - 0.6 × mold_risk)
 elif not starving and dry_f < 1:                 v1.3, the dry crumb (§22.4)
-    d mold_risk = [0.0070 × mult × (1 - 0.6 × mold_risk) × (1 - dry_f) if starved_h > 24] - 0.02 × sf × dry_f
+    d mold_risk = [0.0070 × mult × (1 - 0.6 × mold_risk) × (1 - dry_f) if starved_h > 24] - 0.02 × sf × dry_k
 elif not starving:
     d mold_risk = -0.02 × sf
 feed: mold_risk × (0.3 + 0.7 × (1 - q))     q = 1 for a full feed (§22.3)
@@ -299,8 +301,8 @@ fresh_yeasty     = gas_n × clamp(yeast/0.5)
 yogurt           = tri(acid; 0.25, 0.45, 0.70) × clamp(0.3 + gas_n)
 pleasantly_tangy = tri(acid; 0.40, 0.58, 0.80)      v1.1: was 0.72
 strongly_acidic  = clamp((acid - 0.66)/0.15)
-alcohol          = (0.8 × clamp(starved_h/10) + 0.2 × hooch) × dry_f       v1.3: × dry_f (§22.9)
-acetone          = clamp((starved_h - 14)/24) × dry_f
+alcohol          = (0.8 × clamp(starved_h/10) + 0.2 × hooch) × dry_k       v1.3: × dry_k (§22.9)
+acetone          = clamp((starved_h - 14)/24) × dry_k
 cheesy           = clamp((0.33 - maturity)/0.13) × (0.5 + 0.5 gas_n)
 musty            = 0 if mold_risk < 0.3, else max(0.2, clamp((mold_risk - 0.2)/0.5))
 cold damping: every intensity except musty × clamp(0.35 + 0.65 × ferm(temp_c))
@@ -524,7 +526,7 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | V34 | Extremes: keep 0.001, 5, 150 g × flour 0, 0.1, 10, 150 g × water 0, 0.1, 50, 150 g (200 g at most), white and a rye and spelt mix: 70 cases, 12 h at the counter and 6 h at 30 °C, checked every step. An all-water jar (0.001 g + 199.999 g water), and water onto it | Every step: every variable finite and in its §1 range, culture_hydration within 0 to 10,000. The all-water jar's hydration sits at the 10,000% guard. Water onto it stays finite. |
 | V35 | Catch-up at both ends: the V29 crumb, and 1:1 at 566.7% | 48 h in one run equals 48 one-hour runs exactly (every field). |
 | V36 | Usual-range notes (§22.7) on `MATURE`, and `jar_hydration` on a starter 36 h unfed (hooch on) | 50/50/50 none. 50/50/20 (60%) none; 50/50/19 `stiff`. 50/50/68.75 (125%) none; 50/50/70 `runny`. 50/49/49 `small_feed`. 10/100/80 (1:10) none; 10/101/79 `big_feed`. 50/100/0 and 50/100/10 `dry`; 50/100/14 `stiff`. Rye 50/100/19 `dry`; rye 50/100/21 `stiff`. 100 g + 50 g water only `runny`. 150/0/0 and 100/0/0 none. 40/20/0 `small_feed`, `stiff`. Every `dry` note matches the sim's `dormant` (`dry`). `jar_hydration` = (kept water + water) ÷ (kept flour + flour) × 100, with the stir-in water when `stir_in` (1e-9). |
-| V37 | The crumb readouts and look (§14, §22.9, D-116, D-117): keep 50 g + 100 g white flour, no water (20%), from `MATURE` at 22 °C; also rye, 1:1 at 33.3%, and 12 g or 13 g of water on the crumb | `is_crumb` (dry_f < 0.5, so `dry_crumb` and `crumbly`) and `crumb_amount` 1.0 in every state: `dormant` (`dry`) at 1 h; still `dormant` (`dry`) at 72 h with mold_risk at the watch stage (0.3 to 0.5, so the surface is a warning); `unhealthy` with no cause at 110 h; `dormant` (`cold`) after 14 d in the fridge. Moldy after 14 d at the counter, so `fuzzy_spots` wins. A rye crumb is a crumb and never reaches the 1.3x rye-crack test. 12 g of water (29.6%) is a crumb (amount 0.52), 13 g (30.4%) is not (0.48). 1:1 at 33.3%: amount 1/3, not a crumb. 46.7% and up: amount exactly 0. Water on a 1-day crumb (keep 100 g + 80 g water): amount 0 in the same action. |
+| V37 | The crumb readouts and look (§14, §22.9, D-116, D-117): keep 50 g + 100 g white flour, no water (20%), from `MATURE` at 22 °C; also rye, 1:1 at 33.3%, and 12 g or 13 g of water on the crumb | `is_crumb` (dry_f < 0.5, so `dry_crumb` and `crumbly`) and `crumb_amount` 1.0 in every state: `dormant` (`dry`) at 1 h; still `dormant` (`dry`) at 72 h with mold_risk at the watch stage (0.3 to 0.5, so the surface is a warning); `unhealthy` with no cause at 110 h; `dormant` (`cold`) after 14 d in the fridge. Moldy after 14 d at the counter, so `fuzzy_spots` wins. A rye crumb is a crumb and never reaches the 1.3x rye-crack test. 12 g of water (29.6%) is a crumb (amount 0.52), 13 g (30.4%) is not (0.48). 1:1 at 33.3%: amount 1/3, not a crumb. 46.7% and up: amount exactly 0. Water on a 1-day crumb (keep 100 g + 80 g water): amount 0 in the same action. Crumb fix: 0, 3, 6, 9 and 12 g of water on the crumb (20 to 29.6%), 48 h at the counter: `rise` exactly 1.0 at every step, food and acid exactly unchanged. 13 g (30.4%) peaks above 1.0 and under 1.2x (1.029x), and the peak grows with every gram from 12 to 20 g (1.32, 1.82, 1.90, 2.25x at 14, 15, 16, 20 g). `dry_ferm` is 0 up to dry_f 0.5, equals dry_f above 0.6 (at 0.6 within 1e-12), never exceeds dry_f. |
 
 ## 19. Tuning knobs (for game-designer)
 
@@ -549,7 +551,7 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | `HOOCH_MASS_FRAC` | 0.3 | Grams of hooch per unit hooch per gram of starter (§21.3). Tie it to how the band is drawn |
 | `HAND` bounds | §21.4 | 6C only. Retired by 6D (§22.10) |
 | `fresh_full` | 0.40 | Feed strength q (§22.3). Lower it and smaller feeds earn a full reset; keep it at or below 0.44 or v1.2 feeds change |
-| `dry_zero`, `dry_full`, `dry_dormant` | 20, 40, 0.5 | The dry end (§22.4): where fermentation stops, where it is full, and where `dormant` (`dry`) starts (h_eff 30) |
+| `dry_zero`, `dry_full`, `dry_dormant`, `dry_ramp` | 20, 40, 0.5, 0.1 | The dry end (§22.4): where `dry_f` is 0 and 1, where a crumb and `dormant` (`dry`) start (h_eff 30), and the `dry_f` span over which fermentation fades in above the crumb (h_eff 30 to 32). Keep `dry_k` at 0 wherever `dry_f` < `dry_dormant`, or a crumb rises |
 | `wet_from`, `wet_to`, `wet_ret_min` | 200, 500, 0.1 | The wet end (§22.5): how fast a thin batter loses its rise. `thin_ref` = 100 + `wet_from` keeps thin_f continuous; change them together |
 | `FREE` capacity, scrape | 200 g, 5 g | Physical limits (§22.1). The capacity goes with RISE_MAX and the 125 mm liner |
 | `FREE` usual bands | 1 to 10, 60 to 125% | The quiet notes (§22.7). Copy only; the sim doesn't read them |
@@ -697,8 +699,9 @@ q = clamp((flour_g / (kept_flour + flour_g)) / FRESH_FULL)        FRESH_FULL = 0
 ```
 h_eff = clamp(culture_hydration / absorb, 1, 1000)
 dry_f = clamp((h_eff - 20) / (40 - 20))          1 from h_eff 40 up, 0 at 20 and below (tuned)
+dry_k = dry_f × clamp((dry_f - 0.5) / 0.1)       0 in a crumb (h_eff under 30), dry_f from h_eff 32 up (tuned)
 ```
-- dry_f multiplies growth, food use, gas, the rise's gas term, acid made and vigor gained. A crumb can't ferment or hold gas (SCI §12.6, low).
+- dry_k multiplies growth, food use, gas, the rise's gas term, acid made, vigor gained and the culture's push against mold. A crumb can't ferment or hold gas (SCI §12.6, low), so in any crumb, at any water up to 30%, `rise` stays exactly 1.0 and food and acid don't move (V37). Fermentation fades in over h_eff 30 to 32 (on 50 g + 100 g white: 12 g of water 1.00x, 13 g 1.03x, 14 g 1.32x, 15 g 1.82x, 20 g 2.25x). v1.3 first used dry_f here, which let a crumb rise to 1.58x; fixed 2026-12-18.
 - Too dry to reach its food, the culture starves with food left. When not starving and dry_f < 1: `starved_h` grows at dec × (1 − dry_f), vigor falls at 0.0075 × dec × (1 − dry_f) after the 8 h grace, and `mold_risk` grows at the §10 rate × (1 − dry_f) after 24 h, minus 0.02 × sf × dry_f (§7, §10).
 - `dormant`, `dormant_cause` = `dry`, when dry_f < 0.5 (h_eff under 30). Order: cold, then dry, then starved. `mold_risk` ≥ 0.5 still reads `unhealthy` first.
 - **A crumb is not a pause** (SCI §12.6: real dry storage is spread thin and air-dried until brittle; a damp crumb in a jar has no source that it keeps). Keep 50 g + 100 g flour (20%) at the counter: `dormant` (`dry`) at once, watch at 70.6 h, `unhealthy` at 102.6 h, `moldy` at 208.7 h. Unfed 1:1:1: 75.6, 107.5 and 213.1 h. L-4, L-5 and L-6 hold. In the fridge for 14 d: `dormant` (`cold`), vigor 0.53, mold_risk 0.16 (V29).
@@ -746,11 +749,11 @@ d rise gas term × liq_f;   act × thin_f
 - Real unmixed flour starts slower and leaves dry spots and a crust (SCI §12.6, low). That isn't worth a stored field. So the game stirs anything loose before the lid seats (ux-designer: a 1.0 s, two-circle stir), and the look after it is the sim's.
 
 ### 22.9 Readouts and smell at the extremes
-- Smell (§13): `alcohol` and `acetone` × dry_f. A crumb that can't ferment makes neither. It smells of `wet_flour`, then `musty` first from the watch stage (V29). Nothing changes where dry_f = 1.
+- Smell (§13): `alcohol` and `acetone` × dry_k. A crumb that can't ferment makes neither. It smells of `wet_flour`, then `musty` first from the watch stage (V29). Nothing changes where dry_f = 1.
 - `consistency` (§14), **accepted (D-116):** `dry_crumb` when dry_f < 0.5, before rule 1 (keyed on dry_f, not on `dormant_cause`, which is `cold` in the fridge and null when `unhealthy`); `watery` when h_eff ≥ 250, after rule 2 and before rule 3. A watery starter that is hungry or dormant with acid ≥ 0.66 still reads `slack_soupy`.
 - `bubbles`, `height`, `development`: unchanged. A crumb reads `none` and at the mark.
 - `surface`, **accepted (D-117):** the shape key `crumbly` when dry_f < 0.5, in every state, after `fuzzy_spots` (mold always wins) and before the rye cracks. Without it a crumb would read `smooth_flat`. The watch-stage warning rule is unchanged, so a crumb's surface is a warning from mold_risk ≥ 0.3 (about 70 h at the counter).
-- **The crumb's look (OD-21, built in 6D).** The sim gives one number for it: `crumb = 1 - dry_f`. It is 0 from an effective 40% up, 0.5 where `dormant` (`dry`) starts (30%), and 1 at 20% and below. Between 30 and 40% the starter is a stiff dough that still rises (1:1 at 33% peaks at 1.89x, V28), so the full crumb look belongs below 30%. Drive the look from dry_f in every state, as `dry_crumb` is (a crumb stays a crumb in the fridge and at the warning stage). In a crumb, `rise` stays exactly 1.0 and `hooch` 0 (V29). `dryness`, `mold_risk` and `flour_mix` act as for any starter, so mold signs show on a crumb exactly as elsewhere. The level stays at 0.2 mm per g. A loose crumb would really sit higher than a paste of the same weight, but the sim has no volume for it (no source on crumb density; art's call). Water turns it back into a paste in the same action.
+- **The crumb's look (OD-21, built in 6D).** The sim gives one number for it: `crumb = 1 - dry_f`. It is 0 from an effective 40% up, 0.5 where `dormant` (`dry`) starts (30%), and 1 at 20% and below. From 30% up the starter is a stiff dough that rises (fading in from 30 to 32%; 1:1 at 33% peaks at 1.89x, V28), so the full crumb look belongs below 30%. Drive the look from dry_f in every state, as `dry_crumb` is (a crumb stays a crumb in the fridge and at the warning stage). In any crumb, `rise` stays exactly 1.0 and `hooch` 0 (V29, V37). `dryness`, `mold_risk` and `flour_mix` act as for any starter, so mold signs show on a crumb exactly as elsewhere. The level stays at 0.2 mm per g. A loose crumb would really sit higher than a paste of the same weight, but the sim has no volume for it (no source on crumb density; art's call). Water turns it back into a paste in the same action.
 - `watery` look: a thin batter with little dome (1.38x at 300%, 1.03x at 567%), bubbles at the surface rather than lifting it, and its full hooch layer from 200% up after 48 h unfed (V28).
 
 ### 22.10 What 6D retires from §21.4
@@ -759,6 +762,6 @@ d rise gas term × liq_f;   act × thin_f
 - T25 and T26 don't go through the caps and stay.
 
 ### 22.11 Reference code, vectors and traces
-- `sim.py` v1.3: `feed()`, `feed_strength()`, `hyd_extremes()`, `h_eff_of()`, `dry_factor()`, `crumb_amount()` and `is_crumb()` (D-117), `free_feed_bounds()`, `jar_hydration()`, `usual_notes()`. Repeat the same float operations in the same order to match traces at 1e-9.
-- V27 to V37 (§18). Their ranges are the sim's own outputs, tuned for game; only the directions are sourced (SCI §12.6). `python3 -I tools/sim-reference/sim.py vectors` ends "== Checks: 1865 run, 0 failed".
+- `sim.py` v1.3: `feed()`, `feed_strength()`, `hyd_extremes()`, `h_eff_of()`, `dry_factor()`, `dry_ferm()` (the crumb fix), `crumb_amount()` and `is_crumb()` (D-117), `free_feed_bounds()`, `jar_hydration()`, `usual_notes()`. Repeat the same float operations in the same order to match traces at 1e-9.
+- V27 to V37 (§18). Their ranges are the sim's own outputs, tuned for game; only the directions are sourced (SCI §12.6). `python3 -I tools/sim-reference/sim.py vectors` ends "== Checks: 1872 run, 0 failed".
 - New traces for qa-engineer: T27 (1:0.1 and 1:50 at the edges), T28 (a flour-only crumb to mold), T29 (a crumb woken with water, then fed), T30 (a stir, water, a pour-out, a pinch and a 1,000% soup), T31 (mixed flours, 54 to 300%). `trace` writes 31 traces, 4,619 rows.
