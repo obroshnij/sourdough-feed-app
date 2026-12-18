@@ -965,7 +965,7 @@ Feed opens the counter: the jar on the scale, all four flour bags, the jug, the 
 
 **The note slot** holds one note at a time, in ux §25.7's order: a limit, the usual-range words, the routine note, last time, then the usual next move.
 
-*The usual-range words* (spec §22.7, mechanics §16.5). At most one ratio word and one hydration word, joined with " · " by code, ratio first ("Small feed · Runny"). For the hydration word, `_DRY` (the sim's own test, dry_f < 0.5) wins over `_STIFF`. Inside 1:1 to 1:10 and 60 to 125%, nothing shows. A tap on the slot while a word shows gives that word's `_TAP` line in the same slot, in the 90 slot's 3 lines (ux places it). With two words, the tap shows both tap lines one after the other, ratio first. Each says what the proportion does, never that it's wrong. A stiff starter (Italian lievito madre is about 50%) and a 125% liquid levain are both real traditions (mechanics §16.5, sci-6d).
+*The usual-range words* (spec §22.7, mechanics §16.5). At most one ratio word and one hydration word, joined with " · " by code, ratio first ("Small feed · Runny"). For the hydration word, `_DRY` (the sim's own test, dry_f < 0.5) wins over `_STIFF`. Inside 1:1 to 1:10 and 60 to 125%, nothing shows. A tap on the slot while a word shows gives that word's `_TAP` line in the same slot, in the 90 slot's 3 lines (ux places it). With two words, the tap lines show one at a time (ux §25.7): the first tap shows the ratio's line, the second the hydration's, and a third brings the words back. Each says what the proportion does, never that it's wrong. A stiff starter (Italian lievito madre is about 50%) and a 125% liquid levain are both real traditions (mechanics §16.5, sci-6d).
 
 | Key | Text | Max |
 |---|---|---|
@@ -1029,7 +1029,7 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 |---|---|---|
 | `COUNTER_COACH_FIRST` | Any order, any amounts, by hand or with the buttons. The lid going back on finishes it. | 90 |
 
-**The result card** (mechanics §16.8, §16.9). The title stays `FEED_DONE_TITLE` and the body the forecast (`FORECAST_LINE`, or `FEED_FIT_FRIDGE` in the fridge), as today. Under it, at most two more lines, in this order:
+**The result card** (mechanics §16.8, §16.9). The title stays `FEED_DONE_TITLE` and the body the forecast (`FORECAST_LINE`, or `FEED_FIT_FRIDGE` in the fridge), as today. Under it, at most two more lines, so the card holds at most 3 copy lines of up to 2 lines each (ux §25.9). The starter's reaction line shows only when one of the two is missing. In this order:
 1. **The timing comparison (E2, OD-19 accepted in D-116).** When this feed differs from the last one (progression §5's change rule), compare this feed's forecast peak with the forecast for last time's recipe from the same state at the commit. Δ = this − last time's, in hours. Under 0.5 h either way: `FEED_COMPARE_SAME`. Otherwise round half away from zero, and use `_LATER` or `_SOONER` with `{hours}` (at least 1). "h" keeps one form for 1 and many, since the catalog has no plurals (§1.1). No comparison in the fridge (no forecast), for a crumb (no peak), or on the first feed ever.
 2. **What to expect (E4).** For a feed outside the usual range, one line: `FEED_EXPECT_DRY` first, then the ratio's (`_SMALL_FEED`, `_BIG_FEED`), then the hydration's (`_STIFF`, `_RUNNY`). Information, never a grade. A crumb has no peak to forecast, so `FEED_EXPECT_DRY` takes the forecast's place in the body.
 
