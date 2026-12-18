@@ -1,13 +1,13 @@
 # Data models
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: the 6A info line fields in `StarterSnapshot` (§8, D-086), the fixed feed amounts in `data/feed_amounts.json` replacing the schedule question (§4.1, D-087), synced to `t1-core`'s final 6A contract (5ba5e96) and D-090 to D-092. 6B and 6C (D-088, D-089, D-094): the hand feed's `FeedDraft` and `FeedBounds` (§4.2), the `feed_*` visual fields (§7), the by-hand journal line (§6), and the view-only hold and lid state (§10). The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: the 6A info line fields in `StarterSnapshot` (§8, D-086), the fixed feed amounts in `data/feed_amounts.json` replacing the schedule question (§4.1, D-087), synced to `t1-core`'s final 6A contract (5ba5e96) and D-090 to D-092. 6B and 6C (D-088, D-089, D-094): the hand feed's `FeedDraft` and `FeedBounds` (§4.2), the `feed_*` visual fields (§7), the by-hand journal line (§6), and the view-only hold and lid state (§10). 6D "Free feeding" (2026-12-18, D-115, ADR-020): `JarDraft`, `FeedLimits` and `FeedRecipe` in §4.3, which supersede §4.1's amounts and §4.2; `FeedAction` without a flour minimum (§4); the `adjust` journal kind (§6); the 6D meaning of the `feed_*` fields (§7); no save version bump (§9.5). The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules.
 Sources: `starter-simulation-spec.md` v1 (§1, §2, §4, §12, §13, §14, §16, §17), `game-designer` event and history needs (by message), `art-director` mesh contract (by message).
 
 ## 1. Conventions
 
 | Topic | Rule |
 |---|---|
-| Classes | Runtime data is `RefCounted` with a `class_name`. Profiles are `Resource` subclasses, but **no `data/*.tres` file exists** (D-042): the numbers live in `SimConstants` and `SimCatalog.builtin()` builds the profiles in code (§3). The one data file is `data/feed_amounts.json` (§4.1, D-087). Everything lives in `src/sim/` unless noted |
+| Classes | Runtime data is `RefCounted` with a `class_name`. Profiles are `Resource` subclasses, but **no `data/*.tres` file exists** (D-042): the numbers live in `SimConstants` and `SimCatalog.builtin()` builds the profiles in code (§3). The one data file is `data/feed_amounts.json` (§4.1, D-087). 6D replaces it with `data/feed_recipe.json` (§4.3). Everything lives in `src/sim/` unless noted |
 | Ids | `StringName`, exactly the canonical ids in `vision.md` |
 | Time | Absolute times are `int` Unix seconds, UTC, suffix `_unix`. Durations are `float` seconds (suffix `_s`) or hours (suffix `_h`) as noted |
 | Units | Grams `_g`, Celsius `_c`, percent `_pct`, meters `_m`. Unitless 0..1 fields say so |
@@ -107,7 +107,7 @@ Profiles (`Resource`):
 
 **Where the numbers live (D-042).** `SimConstants` holds every sim number and table, mirroring `P`, `FLOURS`, `COVER_DRY`, `CONTAINER_DRY` and `LOCATIONS` in `tools/sim-reference/sim.py` exactly, so `qa-engineer`'s DIFF-01 has one source to check. `FLOURS` rows are `[speed, acid, absorb, retain]`. `LOCATIONS` rows are `[temperature_c, humidity_pct, temperature_min_c, temperature_max_c]`. `Sim`, `StateDeriver` and the action validators read `SimConstants` directly. `VisualMapper` reads `SimCatalog.TINTS` and `SimCatalog.FLECKS` (placeholders until art-director's per-flour values land).
 
-**No `data/*.tres` file exists.** The only file in `data/` is `feed_amounts.json` (§4.1), read by core, never by sim. `SimCatalog.builtin()` builds the four profile dictionaries (`Dictionary[StringName, FlourProfile]` and so on) in code from those tables. `Session` builds it once and passes it to `validate()`, `CatchUp.run()` and `EventContext`, so data-driven profiles can replace it later without a signature change. The sim never calls `load()`. Moving numbers into `.tres` files would add a second copy to keep in sync, so it waits until a designer needs to tune without code.
+**No `data/*.tres` file exists.** The only file in `data/` is `feed_amounts.json` (§4.1), read by core, never by sim. 6D replaces it with `feed_recipe.json` (§4.3), read the same way. `SimCatalog.builtin()` builds the four profile dictionaries (`Dictionary[StringName, FlourProfile]` and so on) in code from those tables. `Session` builds it once and passes it to `validate()`, `CatchUp.run()` and `EventContext`, so data-driven profiles can replace it later without a signature change. The sim never calls `load()`. Moving numbers into `.tres` files would add a second copy to keep in sync, so it waits until a designer needs to tune without code.
 
 Cover id to GLB node (art-director contract): `loose_lid` = `Jar_Lid_Loose`, `tight_lid` = `Jar_Lid_Tight`, `cloth` = `Cloth_Cover`.
 
@@ -117,7 +117,7 @@ Base `GameAction` (`RefCounted`): `kind: StringName`, `at_unix: int` (set by `Se
 
 | Class | `kind` | Fields | Validation, in order |
 |---|---|---|---|
-| `FeedAction` | `feed` | `kept_g: float`, `flour_g: Dictionary[StringName, float]`, `water_g: float`, `hooch_choice: StringName` (`pour_off` default, or `stir_in`; spec §2.1) | Not moldy. `1 <= kept_g <= state.mass_g`. Flour ids canonical, each >= 0, total > 0. `water_g >= 0`. Hydration 40..200%. `mass_after_g <= 155` (below). `hooch_choice` canonical. **6C:** the keep, flour, water and total checks become `FeedBounds.check()` (§4.2) |
+| `FeedAction` | `feed` | `kept_g: float`, `flour_g: Dictionary[StringName, float]`, `water_g: float`, `hooch_choice: StringName` (`pour_off` default, or `stir_in`; spec §2.1) | Not moldy. `1 <= kept_g <= state.mass_g`. Flour ids canonical, each >= 0, total > 0. `water_g >= 0`. Hydration 40..200%. `mass_after_g <= 155` (below). `hooch_choice` canonical. **6C:** the keep, flour, water and total checks become `FeedBounds.check()` (§4.2). **6D:** not moldy; flour ids canonical, each >= 0, and the map may be empty (an adjust); `water_g >= 0`; `hooch_choice` canonical; then `FeedLimits.check()` (§4.3): keep 0.001 g to `mass_g`, total from min(5, the jar) to 200 g. No flour minimum, no hydration range and no ratio cap. `is_feed()` is flour total > 0 |
 | `SetEnvironmentAction` | `environment` | `env: EnvironmentState` (full replacement). Build with `SetEnvironmentAction.to_location(id, temperature_c = NAN)` | Not moldy (`REASON_MOLDY_LOCKED`). Ids canonical, temperature inside the preset's min..max |
 | `SmellAction` | `smell` | none | Not moldy (`REASON_MOLDY_LOCKED`, D-043). The UI shows the "Best not" card instead, so the sim never reads a moldy starter's smell |
 | `InspectAction` | `inspect` | `inspect_kind: StringName` (`bubbles`, `consistency`, `height`, `surface`, `development`) | Canonical kind |
@@ -128,11 +128,13 @@ Base `GameAction` (`RefCounted`): `kind: StringName`, `at_unix: int` (set by `Se
 
 **Hooch choice.** Both choices end with `hooch = 0`. `stir_in` adds `5 × hooch` hydration points to the kept culture. `pour_off` has no other sim effect (spec §2.1, §6, V20). The journal's feed `data` records it.
 
-**Feed mass (D-042).** Since 6A the UI never builds the grams itself: `Session.preview_amount()` does it from the amounts table (§4.1). The math underneath is `FeedAction.from_ratio(f, w, flour_id, hydration_pct = 100)`, the `game-mechanics.md` §2.3 formula: total after feeding near `TARGET_TOTAL_G` = 150 g, keep derived, and flour and water rounded to 5 g when `f >= 5`. The 1:5:5 preset therefore gives keep 14, flour 70, water 70, which is **154 g**. Validation caps the total at 150 + `MASS_TOLERANCE_G` = **155 g** (v0 said ±1 g, which rejected that preset). Since D-090 there is no lower bound: a jar lighter than the amount to keep keeps all of itself and the feed goes ahead. 6C replaces this rule with the scientist's hand-feed bounds (§4.2, D-094). The action still carries grams, so the sim and the journal never depend on UI math.
+**Feed mass (D-042).** Since 6A the UI never builds the grams itself: `Session.preview_amount()` does it from the amounts table (§4.1). The math underneath is `FeedAction.from_ratio(f, w, flour_id, hydration_pct = 100)`, the `game-mechanics.md` §2.3 formula: total after feeding near `TARGET_TOTAL_G` = 150 g, keep derived, and flour and water rounded to 5 g when `f >= 5`. The 1:5:5 preset therefore gives keep 14, flour 70, water 70, which is **154 g**. Validation caps the total at 150 + `MASS_TOLERANCE_G` = **155 g** (v0 said ±1 g, which rejected that preset). Since D-090 there is no lower bound: a jar lighter than the amount to keep keeps all of itself and the feed goes ahead. 6C replaces this rule with the scientist's hand-feed bounds (§4.2, D-094), and 6D with the physical limits only (§4.3). The action still carries grams, so the sim and the journal never depend on UI math.
 
 `FeedAction` derived values: `flour_total_g()`, `ratio() -> Vector2` (x = `flour_total_g/kept_g`, y = `water_g/kept_g`, read as `1 : x : y`), `hydration_pct() = water_g / flour_total_g * 100`, `mass_after_g()`, `ratio_text()` (`"1:5:5"`, the `{ratio}` arg), `main_flour()` (most grams, the `{flour}` arg), `copy()`, and `from_dict()` (rebuilds `PlayerHistory.last_feed`; numbers may be hex strings). `Session.last_feed_action()` is "feed like last time" (AC-05.3): the last accepted feed field by field, or 1:1:1 `white_bread` before the first feed.
 
 ### 4.1 Feed sheet: fixed amounts, `FeedPlanner` and `FeedPreview` (D-087, Phase 6A)
+
+> **6D retires the amounts** (§4.3, D-115). `FeedAmounts`, `FeedAmount`, `data/feed_amounts.json`, `matches_any()`, `preview_amount()`, `amount_for()`, `get_feed_amounts()` and `FeedPreview.amount_id` go in T1's removal commit (`architecture.md` §17.9). `FeedPlanner`, `FeedPreview` and `preview_feed()` stay. Light, medium and hearty survive only as test references (BT-17, the golden traces).
 
 Feeding is always now (D-087). The "When will you check next?" question, its three answers and the routine hint are gone. The sheet offers the designer's fixed amounts in grams, and the forecast stays as the result line. Agreed with `t1-core` on 2026-12-06. Names are final; the build lands in two commits (below).
 
@@ -157,6 +159,8 @@ Feeding is always now (D-087). The "When will you check next?" question, its thr
 **The routine hint stays (D-090), under narrative's new key.** It shows on the existing once-a-day condition and only when the selected amount isn't the heartiest. `preview_feed()` and `preview_amount()` always return `routine_hint` false (they are read-only); the sheet asks for it, and `Session._note_routine_hint()` records the showing in `PlayerHistory.routine_hint_unix`, skipping it when `id_for(feed) == heartiest_id()`. The field stays live, so no save change.
 
 ### 4.2 Hand feed: `FeedDraft` and `FeedBounds` (Phase 6C, D-088, D-094)
+
+> **Superseded by §4.3 in 6D.** Both classes stay until T1's removal commit, so the 6C flow keeps working while 6D is built. The whole-gram rule below (D-109, D-113) lapses: a 6D action carries the draft's exact grams.
 
 Both pure, in `src/sim/` (T1). Neither is ever saved. The step machine that holds the draft is T3's `HandFeedFlow` (`architecture.md` §16).
 
@@ -195,6 +199,55 @@ Both pure, in `src/sim/` (T1). Neither is ever saved. The step machine that hold
 - `available_g()`, `set_kept(g)`, `add_flour(g)`, `add_water(g)` (each clamps through `FeedBounds.cap()` and returns the grams accepted), `pour_hooch(g)` and `finish_hooch()` (the Hooch step), `apply_input(step, amount)` (the one entry for a gesture's proposal; ignores a step that isn't current), `can_advance() -> StringName` (`&""` or what Next waits for: keep above 100 g, flour or water under their minimum, total under 50 g, stir unfinished), `limit_key()` (the note for the bound the current amount sits on), `bound_g(note_key)` (that note's `{grams}`, whole, or -1), `notes()`, `back_step()` (where ‹ goes, or `&""`), `scale_g()` (whole grams on the scale at this step), `target_g(step)` (the whole-gram target of a gram step, so an assist lands on it exactly, `round()` half away from zero), `to_action() -> FeedAction` (whole grams, `{flour_id: flour_g}`, the hooch choice; `FeedBounds.cap()` again against the jar the draft measured), `copy()`.
 - **Whole grams (D-109, D-113).** What the player measures, and so what applies, is whole grams, as the scale reads. The one exception: a jar whose weight isn't whole, kept whole (a keep-all), applies its exact weight, never more than is there (37.8 g applies while the scale shows 38 g). The quick path's presets keep their exact water, so 6A's amounts and the golden traces don't move.
 - **`QA_HAND_FEED_SETTINGS`** (`GameSession`, debug builds only): `user://saves_qa_hand_feed/settings.cfg`. The `--qa-hand-feed=<step>` child process (architecture §16.7, HF-07b) uses the save folder `QA_HAND_FEED_SAVE_DIR` and this settings file beside it, so it never reads or writes the player's real settings. Not part of the save schema.
+
+### 4.3 6D free feeding: `JarDraft`, `FeedLimits` and `FeedRecipe` (D-115)
+
+All three pure, in `src/sim/` (T1). None is ever saved. `architecture.md` §17.2 lists `JarDraft`'s fields, ops and reads; this section gives the units, ranges and rules they must keep. `HandFeedFlow` (T3) holds the draft.
+
+**`FeedLimits`** (replaces `FeedBounds`). The numbers are the scientist's (spec §22), in `SimConstants`.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `JAR_CAPACITY_G` | 200 | g | The most the jar holds, every part counted. Pours stop at it. Moves to `ContainerProfile` with a second container (P2) |
+| `SCRAPE_G` | 5 | g | What a spoon can't get out, of the **total** contents. A pour-out stops at it. A jar at or under it pours nothing |
+| `USUAL_RATIO_MIN`, `USUAL_RATIO_MAX` | 1, 10 | flour ÷ kept | Soft notes only, inclusive |
+| `USUAL_HYD_MIN`, `USUAL_HYD_MAX` | 60, 125 | % | The jar's hydration (all water over all flour, kept starter included). Soft notes only, inclusive |
+| `CHECK_TOL_G` | 0.01 | g | `check()`'s float tolerance on every limit |
+
+- `check(action, state) -> StringName`: `kept_g` from 0.001 g (`Sim.feed()`'s floor, spec §22) to `state.mass_g`, then the total at least min(`SCRAPE_G`, `jar_g(state, choice)`), both else `REASON_KEEP_RANGE`; the total at most max(`JAR_CAPACITY_G`, `jar_g(state, choice)`), else `REASON_MASS`. The max keeps a stir or a pour-out valid on a jar that already holds more than 200 g (no save does today).
+- `hooch_g(s)` and `jar_g(s, choice)`: unchanged from `FeedBounds` (`HOOCH_MASS_FRAC` 0.3).
+- `notes(kept_g, flours_g, water_g, culture_hydration_pct) -> Array[StringName]`: `NOTE_THIN` (flour ÷ kept under 1), `NOTE_BIG` (over 10), `NOTE_STIFF` (hydration under 60), `NOTE_RUNNY` (over 125). Empty when nothing was added. The copy keys are narrative's.
+
+**`JarDraft` invariants** (HF-02 checks each one after every op of a seeded random sequence):
+
+| Invariant | Why |
+|---|---|
+| `0 <= loose_flours_g[id] <= flours_g[id]` and `0 <= loose_water_g <= water_g` | Loose is part of what's in the jar |
+| `total_g() <= max(JAR_CAPACITY_G, jar_g)` | Pours stop at the room left |
+| After a pour-out, `total_g() >= min(SCRAPE_G, total before)` | The scrape always stays |
+| `kept_g` never rises; flour and water fall only by a pour-out, by the same share as `kept_g` | Proportional pour-out (`architecture.md` §17.2) |
+| `hooch_state`: `none` stays `none`; `on_top` goes to `poured` (the first pour-out) or `stirred` (the first stir), and then never changes | One hooch decision per feed |
+| `bag` is in `bags`, which are the unlocked flours | A bag you can't buy can't pour |
+| Every gram is a 64-bit float, never rounded. The scale and the journal round half away from zero for display only | Exact grams in the action (D-115 supersedes D-109) |
+| `hydration_pct()` equals the `culture_hydration` `Sim.feed()` stores for `to_action()`, within 1e-9 | The live line shows what the starter will be (sci-6d) |
+
+**`FeedRecipe`** and **`data/feed_recipe.json`** (replace `FeedAmounts` and `data/feed_amounts.json`). The numbers are the game designer's (mechanics §16.3). Read once by `Session` with `FileAccess`, with `FeedRecipe.builtin()` and one `push_error` as the fallback, and a test that pins the two equal. Example (the shipped values):
+
+```json
+{
+	"version": 1,
+	"first_feed": {"kept_g": 50, "flour_g": {"white_bread": 50}, "water_g": 50, "hooch_choice": "pour_off"},
+	"routine_big_ratio": 3.2
+}
+```
+
+| Field | Type | Unit | Range | Notes |
+|---|---|---|---|---|
+| `version` | int | | 1 | The file's own format, not the save's |
+| `first_feed` | `FeedAction` dict | g | passes `FeedLimits.check()` on a 50 g jar | "Do it for me" before any feed with flour. Same shape as `PlayerHistory.last_feed` |
+| `routine_big_ratio` | float | flour ÷ kept | > 0 | The routine note shows when the last feed was under it. `Traits` keeps its own 3.2, and a test pins the two equal |
+
+- `repeat(last: FeedAction, avail_g, capacity_g, scrape_g) -> FeedAction` (`last` null means `first_feed`): `architecture.md` §17.4. Whole grams, each present flour at least 1 g, the keep at least min(scrape, `avail_g`), the total at most `capacity_g`, the ratio kept as closely as whole grams allow.
 
 `ActionResult`: `ok: bool`, `reason_key: StringName`, `action_kind: StringName`, `readout: RefCounted` (a `SmellReadout`, `InspectionReadout` or null), `events: Array[SimEvent]`, `journal_entry: JournalEntry` (null when rejected, or when a smell or inspect was deduped per `game-mechanics.md` §4).
 
@@ -238,7 +291,7 @@ Every `*_unix` field is grid-aligned sim time (0 = never) unless it says "real t
 | `smelled_descriptors` | `Dictionary[StringName, bool]` | `nose_for_it` milestone |
 | `seen_counts` | `Dictionary[StringName, int]` | Meaning-line fade after 3. Keys `smell.<id>`, `inspect.<kind>.level_<n>` |
 | `recent_feed_unix` | `Array[int]` (newest last, cap 3) | Feed-sheet routine hint (gaps between the last 3 feeds) |
-| `daily` | `Array[DailyBucket]` (P1) | Traits. Ring of 14: `day_key`, `hours_warm` (>= 24 °C), `hours_cool` (<= 18 °C), `feeds`, `ratio_sum`, `changes`, `comebacks` |
+| `daily` | `Array[DailyBucket]` (P1) | Traits. Ring of 14: `day_key`, `hours_warm` (>= 24 °C), `hours_cool` (<= 18 °C), `feeds`, `ratio_sum`, `changes`, `comebacks`. **6D:** an adjust touches none of them, and `comebacks` counts only a feed at full strength, `Sim.feed_strength(before, feed)` = 1 (a fresh flour share of 0.40 or more; gd-6d, `architecture.md` §17.6) |
 | `real_feeds` | int | Per starter. Accepted feeds. `first_rise`, memorial feed count |
 | `last_feed_unix`, `last_feed_timing` | int, StringName | Per starter. Grid time and timing class of the last feed |
 | `last_very_late_feed_unix` | int | Per starter. Last `very_late` or `rescue` feed. Arms `back_to_strength` and survives the next feed |
@@ -248,10 +301,10 @@ Every `*_unix` field is grid-aligned sim time (0 = never) unless it says "real t
 | `cycle_peak_unix` | int | Per starter. Latest step with `rise >= peak_rise`: the `{time}` of the peak lines |
 | `peaks`, `best_rise` | int, float (ratio) | Per starter. Memorial stats |
 | `warm_unfed_s` | int (s) | Per starter. Seconds since the last feed at `temp_c >= 11` °C, before mold. Memorial `unfed_days` |
-| `last_feed` | Dictionary | `FeedAction.to_dict()` of the last accepted feed (canonical, so numbers may be hex strings). Kept across starters |
+| `last_feed` | Dictionary | `FeedAction.to_dict()` of the last accepted feed (canonical, so numbers may be hex strings). Kept across starters. **6D:** only a feed with flour writes it, never an adjust. `flour_g` was always a map, so a blend fits with no change. "Do it for me" repeats it through `FeedRecipe.repeat()` (§4.3) |
 | `onboarding_path` | StringName | `tour` or `skip` from adoption until the first feed writes the Day one page, then `&""` |
 
-| `routine_hint_unix` | int | **Real time** the feed sheet last showed the routine hint (D-090 keeps it under a new copy key, §4.1) |
+| `routine_hint_unix` | int | **Real time** the feed sheet last showed the routine hint (D-090 keeps it under a new copy key, §4.1). **6D:** still read, no longer written. The note shows when the counter opens, and T3 records it in `SettingsStore.routine_note_unix`, real time, an optional settings key reset by "Erase all data" (`architecture.md` §17.6) |
 
 `cycle_reached_peak` and every row from `real_feeds` down are Phase 3 additions and optional on load (§1).
 
@@ -263,10 +316,10 @@ Every `*_unix` field is grid-aligned sim time (0 = never) unless it says "real t
 | `uid` | int | |
 | `starter_id` | String | Which starter. The journal outlives a starter (memorial, then a new one) |
 | `at_unix` | int | Real time of the act (not grid time). `state_change` and `event` entries use the sim time they happened. It can run backwards across a clock hold or re-anchor, so the journal is shown in `uid` order, never sorted by time |
-| `kind` | StringName | `feed`, `hooch`, `environment`, `smell`, `inspect`, `event`, `state_change`, `milestone`, `rename`, `memorial` (`JournalEntry.KINDS`) |
+| `kind` | StringName | `feed`, `hooch`, `environment`, `smell`, `inspect`, `event`, `state_change`, `milestone`, `rename`, `memorial` (`JournalEntry.KINDS`). **6D adds `adjust`:** a lid put on after a pour-out, water or a stir with no flour. Its `data` is the `FeedAction` dict, as a feed's is. It isn't a `feed`, so the memorial's feed count and every feed rule skip it. Text keys are narrative's |
 | `state_id` | StringName | State at that moment |
 | `text_key` | StringName | A tr key: `JOURNAL_LOG_FEED` (or `_AT_PEAK`, `_RESCUE`), `JOURNAL_LOG_FEED_GRAMS` (or `_GRAMS_AT_PEAK`; 6C, narrative, below), `JOURNAL_LOG_HOOCH_POURED` or `_STIRRED`, `JOURNAL_LOG_MOVE_<LOCATION>`, `JOURNAL_LOG_SMELL`, the readout's `INSPECT_..._OBS`, `JOURNAL_LOG_RENAME`, `EVENT_<ID>_JOURNAL_TITLE` (or `EVENT_PEAKED_WHILE_AWAY_AWAY_<WORD>`), `STATUS_<STATE>_WORD`, `JOURNAL_DAY_ONE_TITLE`, `MEMORIAL_TITLE` |
-| `args` | Dictionary | ints, Strings and bools for every placeholder. No decimals (§1). A feed sends `{"ratio": "1:5:5", "flour": "FLOUR_WHITE_BREAD", "grams": 14}`. **6C:** a feed that matches no amount (D-110, D-113: at some hydration preset, flour and water each within 1 g, and the keep within 1 g or smaller, read from the feed's own grams; so every quick feed matches, keep-all included, and only a hand feed can miss; the same test as the sheet's "Last time" option, one helper `FeedAmounts.matches_any(feed)`) uses the `_GRAMS` keys, with `keep_g`, `flour_g` and `water_g` added as whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. `data` already holds the grams, so nothing else changes and old entries keep their keys. A rescue feed keeps `JOURNAL_LOG_FEED_RESCUE` whatever its grams: it has no placeholders and ignores its args (game-copy §11). There's no `_GRAMS_RESCUE` key. UI renders with `Session.format_text(text_key, args)`, which is `Keys.format(text_key, args, utc_offset_s)`: an arg that is itself a key is translated first, `time_unix` becomes a local `{time}`, and `start_unix` and `end_unix` become `{start_date}` and `{end_date}`. So the save stores keys and times, never text in one language. An `event` entry copies the whole event payload into `args`, so it can also hold floats no placeholder uses (`peak_rise`, stored as a hex string). Never put such a value in copy |
+| `args` | Dictionary | ints, Strings and bools for every placeholder. No decimals (§1). A feed sends `{"ratio": "1:5:5", "flour": "FLOUR_WHITE_BREAD", "grams": 14}`. **6C:** a feed that matches no amount (D-110, D-113: at some hydration preset, flour and water each within 1 g, and the keep within 1 g or smaller, read from the feed's own grams; so every quick feed matches, keep-all included, and only a hand feed can miss; the same test as the sheet's "Last time" option, one helper `FeedAmounts.matches_any(feed)`) uses the `_GRAMS` keys, with `keep_g`, `flour_g` and `water_g` added as whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. `data` already holds the grams, so nothing else changes and old entries keep their keys. A rescue feed keeps `JOURNAL_LOG_FEED_RESCUE` whatever its grams: it has no placeholders and ignores its args (game-copy §11). There's no `_GRAMS_RESCUE` key. **6D:** one feed line format fits any grams (gd-6d, mechanics §16), so `matches_any()` goes and new entries never use the `_GRAMS` keys. Old entries keep the keys they were saved with, so those keys must stay in the catalog while any save may hold them. The user's phone holds 6C entries today. UI renders with `Session.format_text(text_key, args)`, which is `Keys.format(text_key, args, utc_offset_s)`: an arg that is itself a key is translated first, `time_unix` becomes a local `{time}`, and `start_unix` and `end_unix` become `{start_date}` and `{end_date}`. So the save stores keys and times, never text in one language. An `event` entry copies the whole event payload into `args`, so it can also hold floats no placeholder uses (`peak_rise`, stored as a hex string). Never put such a value in copy |
 | `data` | Dictionary | Facts. A feed stores `FeedAction.journal_facts()` (`kept_g`, `flour_g`, `water_g`, `hooch_choice`: only what can't be derived; ratio and hydration follow from the grams, SAVE-13) plus `timing`, `had_hooch` and `feed_u`. A `hooch` entry stores `hooch_choice` and the `hooch` level before the feed. A Day one `milestone` stores `milestone`, `path` and `body_key`. Read numbers with `DictReader.float_of()` (§1) |
 
 `body_key()` gives the expanded text: `data.body_key` when set, `EVENT_<ID>_JOURNAL_BODY` for an `event`, else `&""` (one line only).
@@ -314,14 +367,14 @@ Cap: **400 entries or 100 KB of saved bytes** (`JournalEntry.CAP`, `BYTE_CAP`), 
 | `crack` | float | 0..1 | **Phase 4, agreed with `art-director`, lands with T1's Phase 4 contracts.** Rye's fissured top. Invariant: `crack > 0` exactly when the `surface` shape is `cracked` or `sunken_cracked`, the rule in `starter-simulation-spec.md` §14 (v1.1, "Rye cracks"). The rule lives there, not here. So cracks stay through the collapse and are never shown while `moldy` or `unhealthy`. The curve inside that region is art's, with a visible floor so that "exactly when" holds at the thresholds. A property test pins both directions against `Inspection.read(state, env, &"surface")` |
 | `time_override` | float | -1 or >= 0 | -1 = use shader `TIME`. Tests and captures set a fixed value |
 
-**6C: the hand feed in progress** (`VisualMapper.during_feed(state, env, draft)`, `architecture.md` §16.3). From the start, all 0 and false, so every existing trace and golden is unchanged.
+**6C: the hand feed in progress** (`VisualMapper.during_feed(state, env, draft)`, `architecture.md` §16.3). From the start, all 0 and false, so every existing trace and golden is unchanged. **6D** keeps the four fields and changes where they come from: `VisualMapper.during_jar(state, env, draft: JarDraft)` (`architecture.md` §17.5). `feed_flour_m` and `feed_water_m` come from the **loose** grams only, `feed_mix` is `draft.mixed_k()`, and the body under them is `from_state(s)` until a pour-out or a stir, then the sim's look of the mixed part. The loose flour's colour per bag is the view's (`draft.loose_flours_g`), not a field.
 
 | Field / uniform | Type | Range | Meaning |
 |---|---|---|---|
 | `feed_active` | bool (0 or 1 in the shader) | | A hand feed is drawing. False everywhere else |
 | `feed_flour_m` | float | 0..0.03 | The dry flour layer on top, in meters, from `flour_g` over the jar's inner area |
 | `feed_water_m` | float | 0..0.03 | The water layer, in meters |
-| `feed_mix` | float | 0..1 | `draft.stir`: 0 in layers, 1 one paste. At 1 the whole `VisualParams` equals `from_state()` right after the feed, within 0.001 per field |
+| `feed_mix` | float | 0..1 | `draft.stir`: 0 in layers, 1 one paste. At 1 the whole `VisualParams` equals `from_state()` right after the feed, within 0.001 per field. 6D: the close stir lands it at 1 before the lid seats (`architecture.md` §17.5) |
 
 Non-uniform fields: `cover: StringName` (which lid node is visible). The place set (Phase 4, `art-direction.md` §19) is **not** a `VisualParams` field: it comes from the environment, and the view reads `StarterSnapshot.location` from `state_changed` (`architecture.md` §8.1).
 
@@ -455,7 +508,7 @@ Try in order: `save.json`, `save.tmp`, `save.prev`. If the winner is `save.tmp`,
 ### 9.5 Migration
 `SaveMigrations.migrate(payload: Dictionary, from_version: int) -> Dictionary` runs pure steps `_v1_to_v2`, `_v2_to_v3` and so on in order. The next save writes the current version. Every released version keeps a fixture forever in `tests/fixtures/saves/v<N>_*.json`, and a test loads each one. Those are full save files, with header and checksum. No fixture exists yet: the first one is frozen from the build the user plays at the Phase 3 exit (OD-23, QA).
 
-**When the version changes.** Phase 3 added fields to `history` and `memorials` and a journal kind (`hooch`) without a bump: an added field that has a safe default is read as optional (§1), so the version stays 1. Renaming or removing a field, changing a field's meaning or unit, or adding a value that older code rejects needs a new version and a migration step. Older builds are not promised to read newer saves: a Phase 2 build rejects a Phase 3 save that holds a `hooch` entry (unknown journal kind) and quarantines it (§9.4), so nothing is lost. No build has been released, so this costs nothing today. After the first release, an added enum value bumps the version too.
+**When the version changes.** Phase 3 added fields to `history` and `memorials` and a journal kind (`hooch`) without a bump: an added field that has a safe default is read as optional (§1), so the version stays 1. Renaming or removing a field, changing a field's meaning or unit, or adding a value that older code rejects needs a new version and a migration step. 6D adds the journal kind `adjust` the same way, with no bump, and `FeedAction` gains no field (an empty flour map is a value it already had room for). Older builds are not promised to read newer saves: a Phase 2 build rejects a Phase 3 save that holds a `hooch` entry (unknown journal kind) and quarantines it (§9.4), so nothing is lost. No build has been released, so this costs nothing today. After the first release, an added enum value bumps the version too.
 
 Dev fixtures: `--fixture=<path>` (debug builds only) and `SaveStore.load_from_path(path)` accept either a full save file or a **bare payload** JSON with no header line, so QA and the tracks can hand-write fixtures. A bare payload skips the checksum and still runs migration and `from_dict`.
 
@@ -502,4 +555,4 @@ None of this is game state. It lives in `src/view/` (T2), is never in the save o
 | Class | Fields | Rules |
 |---|---|---|
 | `JarHold` | `state` (`on_counter`, `lifting`, `held`, `setting_down`), `k` (0..1), `turn_deg` (unbounded, degrees), `turn_vel_deg_s`, `toward: Vector3` | Lift 35 mm up and 80 mm toward the camera at `k` = 1 (placeholders). Putting back eases the turn to the nearest whole turn. Snaps down at `APPLICATION_PAUSED` |
-| `JarLid` | `t` (0 on and screwed, 1 unscrewed, 2 at its spot), `state` (`on`, `opening`, `off`, `closing`), `holders: Dictionary[StringName, bool]` (`player`, `view`, `spoon`, `smell`, `feed_moment`), `last_cause` (`player`, `assist`, `auto`, `snap`) | One turn and 4.2 mm of thread between 0 and 1. On at launch; snaps on at `APPLICATION_PAUSED`, except during a hand feed (D-094, `architecture.md` §16.5). The sim's `cover` stays `loose_lid` throughout |
+| `JarLid` | `t` (0 on and screwed, 1 unscrewed, 2 at its spot), `state` (`on`, `opening`, `off`, `closing`), `holders: Dictionary[StringName, bool]` (`player`, `view`, `spoon`, `smell`, `feed_moment`), `last_cause` (`player`, `assist`, `auto`, `snap`) | One turn and 4.2 mm of thread between 0 and 1. On at launch; snaps on at `APPLICATION_PAUSED`, except during a hand feed (D-094, `architecture.md` §16.5). The sim's `cover` stays `loose_lid` throughout. **6D:** a carried lid dropped on the mouth while anything is loose waits 20 mm above it until the close stir ends (`architecture.md` §17.5). The `feed_moment` holder goes with the Mix sequence unless T2 finds another use |
