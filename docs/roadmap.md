@@ -142,6 +142,18 @@ The user's list, after playing Phase 5 on the iPhone. iOS only, free provisionin
 - **Owners:** everyone. New art (scale, flour containers, water jug, discard bowl), new sounds (pours, scale, stirring), a new onboarding feed step, and a save rule for a feed cut short.
 - **Done when:** a whole feed works by hand and by assists, the sim result matches the measured grams, a feed cut short applies nothing, and the user feeds by hand on the iPhone.
 
+### 6D "Free feeding" (D-115, replaces 6C's guided flow)
+
+- **Straight to the counter:** Feed opens the counter with the jar on the scale. There is nothing to pick first. "Do it for me" repeats the last feed (Light the first time).
+- **Any order, any proportion:** with the lid off, pour out starter, add flour or water, and stir in any order, as often as you like. Twisting the lid on finishes the feed. A small hint can suggest the usual next move, and nothing waits for it.
+- **Mix flours:** switch bags any time and pour some of each. The sim gets every flour's grams.
+- **Only physical limits:** the jar can't overfill (about 200 g fits), and a thin scrape of starter always stays. Inside that, any ratio is allowed, and the starter behaves the way that ratio would in real life.
+- **Manual or buttons, never both:** the buttons and controls hide when the player starts doing something by hand, and a tap brings them back.
+- **Live proportions, not targets:** a line shows starter : flour : water and the hydration as they change, with a soft note on the usual range.
+- **Polish:** smooth motion at the full frame rate through the whole feed, and a round spoon.
+- **Owners:** ux-designer (lead: the counter, the controls rule, the live line), game-designer (the usual range, "Do it for me", the journal line), sourdough-scientist (the sim for any ratio, blends, the scrape, the jar's capacity), tech-architect (the free-order draft, ADR-018 updated), art-director (the spoon, a bag per flour), narrative-designer (copy), sound-designer (if a new sound is needed), T1, T2, T3, QA.
+- **Done when:** a feed in any order and any proportion inside the jar works by hand and by buttons, the sim result matches the measured grams, nothing stops the player except the jar's capacity, the scrape and mold, the feed holds the PERF-6C bar on the iPhone, and the user feeds freely on the iPhone.
+
 ## Top risks
 
 | Risk | Mitigation |
