@@ -7,9 +7,9 @@ extends RefCounted
 ## Every gram is an exact 64-bit float, never rounded (D-115 supersedes D-109's whole grams). The scale and the
 ## journal round half away from zero for display only.
 ##
-## Contracts commit (p6d_contracts): the fields, the constants and the arithmetic reads are real. The ops are
-## stubs that accept nothing (0, false) until T1's 6D core (p6d_core), as are notes(), next_hint() and
-## assist_ops(). FeedDraft keeps running the 6C hand feed until T3 switches and T1's removal commit deletes it.
+## The ops (p6d_core) are pure and return what they accepted, in the same unit. Each sets last_limit. The ops
+## don't check the lid: apply_op() does, for Bus.feed_op. FeedDraft keeps running the 6C hand feed until T3
+## switches and T1's removal commit deletes it.
 
 # --- endings (architecture §16.5, kept for 6D; Bus.hand_feed_ended carries one).
 const ENDING_APPLIED: StringName = &"applied"
@@ -73,6 +73,8 @@ const STIR_G_PER_CIRCLE: float = 40.0
 const LOOSE_SNAP_G: float = 0.5
 ## Below this, two gram amounts are the same.
 const SAME_G: float = 1e-9
+## next_hint(): a part more than this far from the plan still needs its move (mechanics §16.6).
+const HINT_SLACK_G: float = 2.0
 
 ## mass_g when the counter opened, hooch included.
 var jar_g: float = 0.0
@@ -98,8 +100,8 @@ var poured: bool = false
 ## The selected bag: one of `bags`, the one the controls' Flour button pours. The last bag poured; starts at the
 ## plan's main flour.
 var bag: StringName = &"white_bread"
-## The flours on the counter, in canonical order, taken when the counter opened. Contracts commit: the unlocked
-## ones; p6d_core makes it all four (D-116).
+## The flours on the counter, in canonical order, taken when the counter opened: all four from the first feed
+## (D-116).
 var bags: Array[StringName] = []
 ## T3 sets these from Bus.lid_changed. Pour, flour, water and stir need lid_off.
 var lid_off: bool = false
@@ -129,66 +131,171 @@ func is_refused() -> bool:
 	return reason_key != &""
 
 
-# ---------------------------------------------------------------- ops (stubs until p6d_core)
-## Pours out up to `g` grams: hooch on top first, all of it, then every part in proportion. Stops at the scrape.
-## Returns the grams poured. Contracts stub: accepts nothing.
-func pour_out(_g: float) -> float:
-	return 0.0
+# ---------------------------------------------------------------- ops (architecture §17.2)
+## Pours out up to `g` grams. Hooch on top leaves first, all of it, even past `g` and even under the scrape
+## (QA-P6-33: all the hooch goes, then the scrape applies). The rest comes out of every part in proportion,
+## loose parts too, so the ratio doesn't change. It stops at the scrape: the total never goes under SCRAPE_G.
+## Returns the grams poured, hooch included.
+func pour_out(g: float) -> float:
+	last_limit = &""
+	if not g > 0.0:
+		return 0.0
+	var out: float = _pour_hooch()
+	var rest: float = g - out
+	if rest <= 0.0:
+		return out
+	var total: float = total_g()
+	var room_out: float = maxf(total - SimConstants.SCRAPE_G, 0.0)
+	if rest >= room_out:
+		last_limit = LIMIT_SCRAPE
+		if room_out <= 0.0:
+			return out
+		_scale_all(SimConstants.SCRAPE_G / total)
+		return out + room_out
+	_scale_all(1.0 - rest / total)
+	return out + rest
 
 
-## Adds up to `g` grams of `bag`, loose, up to room_g(). Returns the grams added. Contracts stub: accepts nothing.
-func pour_flour(_g: float) -> float:
-	return 0.0
+## Adds up to `g` grams of `bag`, loose, up to room_g(). Returns the grams added.
+func pour_flour(g: float) -> float:
+	return _add_flour(bag, g)
 
 
-## Adds up to `g` grams of water, loose, up to room_g(). Returns the grams added. Contracts stub: accepts nothing.
-func pour_water(_g: float) -> float:
-	return 0.0
+## Adds up to `g` grams of water, loose, up to room_g(). Returns the grams added.
+func pour_water(g: float) -> float:
+	last_limit = &""
+	if not g > 0.0:
+		return 0.0
+	var add: float = _room_for(g)
+	water_g += add
+	loose_water_g += add
+	return add
 
 
 ## A stir of `circles`: sets `stirred`, stirs in hooch on top, and mixes up to circles x STIR_G_PER_CIRCLE grams
-## of the loose parts in proportion. Returns the circles accepted. Contracts stub: accepts nothing.
-func stir_by(_circles: float) -> float:
+## of the loose parts in proportion. A loose remainder under LOOSE_SNAP_G snaps to 0. Returns the circles.
+func stir_by(circles: float) -> float:
+	last_limit = &""
+	if not circles > 0.0:
+		return 0.0
+	_mark_stirred()
+	var loose: float = loose_g()
+	if loose > 0.0:
+		var mixed: float = minf(circles * STIR_G_PER_CIRCLE, loose)
+		_scale_loose(1.0 - mixed / loose)
+	_snap_loose()
+	return circles
+
+
+## A stir that lands mixed_k() exactly on `k`, only up (the close stir and "Do it for me" ramp it to 1). It is a
+## stir like stir_by(): `stirred`, hooch on top stirred in, and a remainder under LOOSE_SNAP_G snaps to 0, so a
+## k just under 1 can land on 1. Returns how much mixed_k() rose.
+func stir_to(k: float) -> float:
+	last_limit = &""
+	var target: float = clampf(k, 0.0, 1.0)
+	var before: float = mixed_k()
+	_mark_stirred()
+	var added: float = flour_total_g() + water_g
+	var loose: float = loose_g()
+	if loose > 0.0 and target > before:
+		if target >= 1.0:
+			_clear_loose()
+		else:
+			_scale_loose((1.0 - target) * added / loose)
+	_snap_loose()
+	return maxf(mixed_k() - before, 0.0)
+
+
+## Selects `id` if it is in `bags`. Returns whether the bag changed. T2 sends Bus.feed_bag_picked when a hold on
+## a bag starts. All four flours are on the counter from the first feed (D-116).
+func pick_bag(id: StringName) -> bool:
+	if not bags.has(id) or id == bag:
+		return false
+	bag = id
+	return true
+
+
+## Slides the band to `k` (0..1), lid on or off. Returns the band accepted.
+func set_band(k: float) -> float:
+	last_limit = &""
+	band_k = clampf(k, 0.0, 1.0)
+	return band_k
+
+
+## The one entry for Bus.feed_op. An unknown op, a LID_OFF_OPS op with the lid on, or an amount that isn't above
+## 0 (the band takes 0) accepts 0.
+func apply_op(op: StringName, amount: float) -> float:
+	if not OPS.has(op) or (LID_OFF_OPS.has(op) and not lid_off):
+		return 0.0
+	match op:
+		OP_POUR_OUT:
+			return pour_out(amount)
+		OP_POUR_FLOUR:
+			return pour_flour(amount)
+		OP_POUR_WATER:
+			return pour_water(amount)
+		OP_STIR:
+			return stir_by(amount)
+		OP_STIR_TO:
+			return stir_to(amount)
+		OP_BAND:
+			return set_band(amount)
 	return 0.0
 
 
-## A stir that lands mixed_k() exactly on `k`, only up. Returns how much mixed_k() rose. Contracts stub: 0.
-func stir_to(_k: float) -> float:
-	return 0.0
+## The assist's exact landing: kept_g set to `g` exactly, only down. Hooch on top leaves first, as in pour_out().
+## Every other part scales with the keep, so the ratio holds. Never under the scrape: a landing that would pass
+## it stops at SCRAPE_G total. Returns the grams poured, hooch included.
+func pour_out_to_kept(g: float) -> float:
+	last_limit = &""
+	var before: float = total_g()
+	_pour_hooch()
+	var target: float = maxf(g, 0.0)
+	if kept_g > target + SAME_G and kept_g > 0.0:
+		var f: float = target / kept_g
+		var total: float = total_g()
+		if total * f < SimConstants.SCRAPE_G:
+			last_limit = LIMIT_SCRAPE
+			if total > SimConstants.SCRAPE_G:
+				_scale_all(SimConstants.SCRAPE_G / total)
+		else:
+			_scale_all(f)
+			kept_g = target
+	return maxf(before - total_g(), 0.0)
 
 
-## Selects `id` if it is in `bags`. Returns whether the bag changed. Contracts stub: never changes it.
-func pick_bag(_id: StringName) -> bool:
-	return false
-
-
-## Slides the band to `k` (0..1), lid on or off. Returns the band accepted. Contracts stub: 0, band unmoved.
-func set_band(_k: float) -> float:
-	return 0.0
-
-
-## The one entry for Bus.feed_op. An unknown op, or a LID_OFF_OPS op with the lid on, accepts 0.
-## Contracts stub: accepts nothing.
-func apply_op(_op: StringName, _amount: float) -> float:
-	return 0.0
-
-
-## The assist's exact landing: kept_g set to `g` exactly, only down, never under the scrape. Returns the grams
-## poured. Contracts stub: accepts nothing.
-func pour_out_to_kept(_g: float) -> float:
-	return 0.0
-
-
-## The assist's exact landing: flours_g[id] set to `g` exactly, only up, inside the room. Returns the grams added.
-## Contracts stub: accepts nothing.
-func pour_flour_to(_id: StringName, _g: float) -> float:
-	return 0.0
+## The assist's exact landing: flours_g[id] set to `g` exactly, only up, inside the room. Selects `id`, as any
+## pour does. Returns the grams added.
+func pour_flour_to(id: StringName, g: float) -> float:
+	last_limit = &""
+	if not bags.has(id):
+		return 0.0
+	var have: float = flours_g.get(id, 0.0)
+	if not g > have:
+		return 0.0
+	bag = id
+	var want: float = g - have
+	var add: float = _room_for(want)
+	if add <= 0.0:
+		return 0.0
+	flours_g[id] = g if add >= want else have + add
+	loose_flours_g[id] = loose_flours_g.get(id, 0.0) + (flours_g[id] - have)
+	return flours_g[id] - have
 
 
 ## The assist's exact landing: water_g set to `g` exactly, only up, inside the room. Returns the grams added.
-## Contracts stub: accepts nothing.
-func pour_water_to(_g: float) -> float:
-	return 0.0
+func pour_water_to(g: float) -> float:
+	last_limit = &""
+	if not g > water_g:
+		return 0.0
+	var have: float = water_g
+	var want: float = g - have
+	var add: float = _room_for(want)
+	if add <= 0.0:
+		return 0.0
+	water_g = g if add >= want else have + add
+	loose_water_g += water_g - have
+	return water_g - have
 
 
 # ---------------------------------------------------------------- reads
@@ -260,22 +367,100 @@ func shares() -> Dictionary[StringName, float]:
 	return out
 
 
-## FeedLimits.notes(state_at_open, to_action()), once something was added. Contracts stub: empty.
+## FeedLimits.notes(state_at_open, to_action()), once flour or water was added: the usual-range words and the
+## dry note (architecture §17.3). When to show them is T3's (mechanics §16.5).
 func notes() -> Array[StringName]:
 	var out: Array[StringName] = []
-	return out
+	if state_at_open == null or flour_total_g() + water_g <= 0.0:
+		return out
+	var a: FeedAction = to_action()
+	if a == null:
+		return out
+	return FeedLimits.notes(state_at_open, a)
 
 
-## The usual next move from `plan` against the jar: one of HINTS, or &"". Never blocks. Contracts stub: &"".
+## The usual next move from `plan` against the jar (mechanics §16.6): one of HINTS, or &"" for a refused draft or
+## one with no plan. Never blocks: a move already done, or passed by the player's own way, is skipped.
 func next_hint() -> StringName:
-	return &""
+	if is_refused() or plan == null:
+		return &""
+	if not lid_off:
+		return HINT_OPEN_LID
+	if hooch_state == HOOCH_ON_TOP:
+		return HINT_STIR if plan.hooch_choice == CHOICE_STIR_IN else HINT_POUR_OUT
+	var added: float = flour_total_g() + water_g
+	if added <= 0.0 and kept_g > plan.kept_g + HINT_SLACK_G:
+		return HINT_POUR_OUT
+	if flour_total_g() < plan.flour_total_g() - HINT_SLACK_G:
+		return HINT_POUR_FLOUR
+	if water_g < plan.water_g - HINT_SLACK_G:
+		return HINT_POUR_WATER
+	if loose_g() > 0.0:
+		return HINT_STIR
+	return HINT_CLOSE_LID
 
 
-## "Do it for me" from where the jar is now: each {op, flour_id, to} in order, skipping what is already at or
-## past its target (architecture §17.2). Contracts stub: empty.
+## For a HINT_POUR_FLOUR hint: the first of the plan's flours still short of its grams, in canonical order
+## (mechanics §16.6, "a blend's hint names the first bag still short"); else the plan's main flour; &"" with no
+## plan.
+func hint_bag() -> StringName:
+	if plan == null:
+		return &""
+	for id: StringName in SimConstants.FLOUR_IDS:
+		if plan.flour_g.has(id) and flours_g.get(id, 0.0) < plan.flour_g[id] - SAME_G:
+			return id
+	return plan.main_flour()
+
+
+## "Do it for me" from where the jar is now (architecture §17.2, mechanics §16.3): each {op, flour_id, to} in
+## order, each worked out on a copy after the ones before it, and skipped when already at or past its target.
+## - open_lid while the lid is on;
+## - hooch on top: a stir_in plan stirs first (stir_to 1), a pour_off plan pours first;
+## - pour_out to the plan's keep, only down and only before anything is added (`to` is the keep;
+##   pour_out_to_kept() lands it). After an addition it only tips off hooch;
+## - pour_flour per plan flour in canonical order, only up (`to` is that flour's grams);
+## - pour_water, only up;
+## - stir_to 1 while anything is loose (or the hooch still sits on top);
+## - band to the surface the jar will have (`to` 0..1, T2's level k), unless the player placed it;
+## - close_lid.
+## The capacity still stops the pours; T3 runs each through the matching *_to() call.
 func assist_ops() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if is_refused() or plan == null:
+		return out
+	var d: JarDraft = copy()
+	if not d.lid_off:
+		out.append(_assist(HINT_OPEN_LID, &"", 0.0))
+		d.lid_off = true
+	if d.hooch_state == HOOCH_ON_TOP and plan.hooch_choice == CHOICE_STIR_IN:
+		out.append(_assist(ASSIST_STIR_TO, &"", 1.0))
+		d.stir_to(1.0)
+	# Once flour or water is in, a pour-out takes them too, so the assist only tips off hooch then (only up for
+	# flour and water, mechanics §16.3; HF-14).
+	var nothing_added: bool = d.flour_total_g() + d.water_g <= 0.0
+	var keep_to: float = plan.kept_g if nothing_added else d.kept_g - (d.hooch_g if d.hooch_state == HOOCH_ON_TOP else 0.0)
+	if d.hooch_state == HOOCH_ON_TOP or (nothing_added and d.kept_g > plan.kept_g + SAME_G):
+		out.append(_assist(OP_POUR_OUT, &"", keep_to))
+		d.pour_out_to_kept(keep_to)
+	for id: StringName in SimConstants.FLOUR_IDS:
+		if plan.flour_g.has(id) and d.flours_g.get(id, 0.0) < plan.flour_g[id] - SAME_G and d.room_g() > 0.0:
+			out.append(_assist(OP_POUR_FLOUR, id, plan.flour_g[id]))
+			d.pour_flour_to(id, plan.flour_g[id])
+	if d.water_g < plan.water_g - SAME_G and d.room_g() > 0.0:
+		out.append(_assist(OP_POUR_WATER, &"", plan.water_g))
+		d.pour_water_to(plan.water_g)
+	if d.loose_g() > 0.0 or d.hooch_state == HOOCH_ON_TOP:
+		out.append(_assist(ASSIST_STIR_TO, &"", 1.0))
+		d.stir_to(1.0)
+	if d.band_k == BAND_NOT_MOVED:
+		out.append(_assist(ASSIST_BAND, &"", d.surface_k()))
+	out.append(_assist(HINT_CLOSE_LID, &"", 0.0))
 	return out
+
+
+## The band's level at the surface the jar's total would have once fed, 0..1 (VisualMapper's level over its top).
+func surface_k() -> float:
+	return clampf(total_g() * VisualMapper.LEVEL_M_PER_G / VisualMapper.LEVEL_M_MAX, 0.0, 1.0)
 
 
 ## COMMIT_FEED when flour was added; COMMIT_ADJUST with no flour but a pour-out (hooch included), water or a
@@ -328,6 +513,74 @@ func copy() -> JarDraft:
 
 
 # ---------------------------------------------------------------- internals
+func _assist(op: StringName, flour_id: StringName, to: float) -> Dictionary:
+	return {"op": op, "flour_id": flour_id, "to": to}
+
+
+## Tips the whole hooch layer off if it sits on top: kept_g less hooch_g, `poured`. Returns the grams.
+func _pour_hooch() -> float:
+	if hooch_state != HOOCH_ON_TOP:
+		return 0.0
+	var g: float = minf(hooch_g, kept_g)
+	kept_g -= g
+	hooch_state = HOOCH_POURED
+	poured = true
+	return g
+
+
+func _mark_stirred() -> void:
+	stirred = true
+	if hooch_state == HOOCH_ON_TOP:
+		hooch_state = HOOCH_STIRRED
+
+
+## Every part, loose ones too, times `f` (a proportional pour-out). Sets `poured`.
+func _scale_all(f: float) -> void:
+	poured = true
+	kept_g *= f
+	water_g *= f
+	for id: StringName in flours_g:
+		flours_g[id] *= f
+	_scale_loose(f)
+
+
+func _scale_loose(f: float) -> void:
+	loose_water_g *= f
+	for id: StringName in loose_flours_g:
+		loose_flours_g[id] *= f
+
+
+func _clear_loose() -> void:
+	loose_water_g = 0.0
+	loose_flours_g.clear()
+
+
+func _snap_loose() -> void:
+	if loose_g() < LOOSE_SNAP_G:
+		_clear_loose()
+
+
+## Grams of `want` that fit the room; sets last_limit full when the room cuts it.
+func _room_for(want: float) -> float:
+	var room: float = room_g()
+	if want > room:
+		last_limit = LIMIT_FULL
+		return room
+	return want
+
+
+func _add_flour(id: StringName, g: float) -> float:
+	last_limit = &""
+	if not g > 0.0 or not SimConstants.FLOURS.has(id):
+		return 0.0
+	var add: float = _room_for(g)
+	if add <= 0.0:
+		return 0.0
+	flours_g[id] = flours_g.get(id, 0.0) + add
+	loose_flours_g[id] = loose_flours_g.get(id, 0.0) + add
+	return add
+
+
 ## sim.py's _kept(): the keep inside KEPT_MIN_G..jar_g.
 func _kept() -> float:
 	return maxf(SimConstants.KEPT_MIN_G, minf(kept_g, jar_g))

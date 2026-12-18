@@ -371,24 +371,6 @@ func test_jar_draft_survives_resume_is_the_10_minute_rule() -> void:
 		check_eq(JarDraft.survives_resume(r), FeedDraft.survives_resume(r), "the same rule as 6C")
 
 
-func test_jar_draft_ops_and_hints_are_stubs_until_the_core() -> void:
-	if not require(&"p6d_contracts"):
-		return
-	if Milestones.has(&"p6d_core"):
-		return
-	var d: JarDraft = _draft()
-	d.lid_off = true
-	var before: Dictionary = {"total": d.total_g(), "loose": d.loose_g(), "bag": d.bag, "band": d.band_k}
-	var accepted: Array[float] = [d.pour_out(5.0), d.pour_flour(5.0), d.pour_water(5.0), d.stir_by(1.0),
-		d.stir_to(1.0), d.set_band(0.5), d.apply_op(&"pour_flour", 5.0), d.pour_out_to_kept(10.0),
-		d.pour_flour_to(&"rye", 40.0), d.pour_water_to(80.0)]
-	check_eq(accepted, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] as Array[float], "every op accepts 0")
-	check(not d.pick_bag(&"rye"), "pick_bag() changes nothing")
-	check_eq({"total": d.total_g(), "loose": d.loose_g(), "bag": d.bag, "band": d.band_k}, before, "the jar is as it was")
-	check_eq(d.next_hint(), &"", "no hint yet")
-	check(d.assist_ops().is_empty() and d.notes().is_empty(), "no assist and no notes yet")
-
-
 # ------------------------------------------------------------------ VisualMapper.during_jar() (§17.5)
 func test_during_jar_shows_the_live_jar_until_the_core() -> void:
 	if not require(&"p6d_contracts"):
