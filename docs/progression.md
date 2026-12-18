@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3).
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7).
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -31,8 +31,9 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 | Gain (v1, sim spec §6 and §9) | `maturity += 0.01024 × w × (1 − m)` for each feed that follows a real peak (peak at least 1.5×, vigor at least 0.6). |
 | Generation weight | `w = min(2.5, log2(total / kept) / log2(3))`. A bigger dilution buys more doublings. The 2.5 cap stops 1:50:50 farming. The basis is low confidence and marked "tuned". |
 | Once-daily player | A once-daily player on the matched ratio (1:5:5) reaches each stage in 1.31× to 1.34× the twice-daily time. That meets the 1.5× design target (BT-14b). |
-| Mismatched routine | Once daily at 1:1:1 is hungry half of each day. It reaches `steady` on day 18 and `mature` on day 46. Keep this as a gentle lesson. The feed sheet's routine hint (mechanics §2.2, D-090) points the player to the hearty amount (1:5:5), so the slowness is always explained and never silent. |
+| Mismatched routine | Once daily at 1:1:1 is hungry half of each day. It reaches `steady` on day 18 and `mature` on day 46. Keep this as a gentle lesson. The routine hint (mechanics §2.2, D-090) points the player to a bigger feed, so the slowness is always explained and never silent. From 6D it shows in the counter's hint slot when the last feed's flour ÷ kept was under 3.2. |
 | Feeding by hand (6C) | Measured grams gain maturity by the same rule. The generation weight's 2.5 cap and the hand-feed bounds (mechanics §15.4) leave nothing to farm. |
+| Free feeding (6D) | Still nothing to farm without the bounds. The 2.5 cap tops out at a total of 15.6 × kept, gain needs the last peak to be real (at least 1.5×, vigor at least 0.6), and a peak takes hours. A pinch of flour buys almost no generations (150 g kept + 2 g: w ≈ 0.01). An `adjust` (no flour, mechanics §16.7) gains nothing. |
 | Decay | Maturity **never decreases** (v1). Neglect costs time, not progress. |
 | Display | A stage change is a milestone (§4.1). It shows in the `development` inspection (P1) and the journal, never as a bar. |
 
@@ -53,15 +54,15 @@ The stage ids are proposed and wait on the director (game-design OD-7). "Seasone
 | `whole_wheat` | flour | P0 (VS) | After the first real-time `first_peak` (day 0 to 1) |
 | `window_sill` | location | P1 | After `first_wake` or stage `steady`, whichever comes first |
 | `rye` | flour | P1 | Stage `steady` |
-| Hydration presets | feed input | P1 | Stage `steady` |
+| Hydration presets | feed input | P1 | Stage `steady`. **6D:** the water is free from the first feed, so this gates nothing. The moment stays as a lesson: the unlock line teaches stiff and runny (game-design OD-18). |
 | `consistency`, `development` | inspection | P1 | Stage `steady` (pairs with `getting_stretchy`) |
 | `spelt` | flour | P1 | Stage `mature` |
 | `proofing_box` | location | P1 | Stage `mature` |
 | `wide_mouth_jar` | container | P2 | Stage `mature` |
 | `ceramic_crock`, `fermentation_vessel` | container | P2 | Stage `seasoned` |
 | `cloth`, `tight_lid` | cover | P2, cosmetic or cut (OD-10) | Stage `steady` |
-| Flour mixes, free gram steppers, no-discard | feed input | P2 | Settings ("advanced") |
-| Holding the jar, the screw lid, feeding by hand | interaction | Phase 6 | Start. Not unlocks: they're how care is done, and B7 teaches the hand feed. Holding is introduced by a one-time coach after the tour (mechanics §13). |
+| Flour mixes, free gram steppers, no-discard | feed input | P2 | Settings ("advanced"). **6D:** blends, free amounts and keep-all are done by hand from the start, with no steppers and no setting (D-115). Only unlocked bags stand on the counter (game-design OD-17). |
+| Holding the jar, the screw lid, feeding by hand, free feeding | interaction | Phase 6 | Start. Not unlocks: they're how care is done, and B7 teaches the feed. Holding is introduced by a one-time coach after the tour (mechanics §13). |
 
 ## 4. Milestones
 
@@ -164,10 +165,10 @@ Narrative owns the voice. **Traits change wording only, never the biology** (CLA
 
 | Trait | Behavior signal over 14 days (design) | Attitude (narrative's voice; never a claim about speed or biology) |
 |---|---|---|
-| `energetic` | At least 50% of hours at 24 °C or above, **or** 2 or more feeds a day at 1:1:1 or 1:2:2 on at least 10 days | Eager |
-| `patient` | At least 50% of hours at 18 °C or below, **or** mostly once-a-day 1:5:5 | Unhurried, calm |
+| `energetic` | At least 50% of hours at 24 °C or above, **or** 2 or more feeds a day at 1:1:1 or 1:2:2 on at least 10 days (6D: the day's mean flour ÷ kept under 3.2) | Eager |
+| `patient` | At least 50% of hours at 18 °C or below, **or** mostly once-a-day 1:5:5 (6D: flour ÷ kept at least 3.2) | Unhurried, calm |
 | `resilient` | 2 or more `comeback` or `rescued` events | Unfazed. Neglect becomes character, not guilt. |
-| `sensitive` | 8 or more changes of location, flour or ratio | Notices every change |
+| `sensitive` | 8 or more changes of location, flour or ratio (6D: what counts as a change is below) | Notices every change |
 
 **Rules:**
 
@@ -177,6 +178,18 @@ Narrative owns the voice. **Traits change wording only, never the biology** (CLA
 | Reveal | At stage `steady`, the highest score wins. Every starter gets a trait. |
 | Tie-break | Fixed order: `resilient`, `patient`, `energetic`, `sensitive`. Deterministic. |
 | Drift | If another trait leads for 14 days in a row, it becomes dominant and the journal says so. At most one change per 28 days. |
+
+**Free proportions (6D, game-design OD-20).** Hand-poured grams vary a little from feed to feed, so the signals use tolerances. Without them, nearly every feed would count as a change, and every starter would turn `sensitive`.
+
+| Signal | Up to 6C (code today, `traits.gd`) | 6D |
+|---|---|---|
+| A ratio change | `ratio_text()` differs (whole parts) | Flour ÷ kept is under 2/3 or over 1.5 times the last feed's. Every step between 1:1, 1:2 and 1:5 counts, and a pour 10% off doesn't. |
+| A hydration change | 5 points or more | 15 points or more (100% to 115%, or 60% to 75%) |
+| A flour change | The main flour differs | The main flour differs, or any flour's share of the flour moves by 25 points or more (a 25% rye blend starting or stopping) |
+| `energetic` feeds | Mean ratio at most 2.0 | The day's mean flour ÷ kept under 3.2 (`routine_big_ratio`, mechanics §11) |
+| `patient` feeds | Ratio at least 5.0 | Flour ÷ kept at least 3.2 |
+
+The 3.2 boundary is the old light-and-medium versus hearty split, shared with the routine note. A test pins the two equal (tech-architect). An `adjust` (no flour, mechanics §16.7) counts for no signal.
 
 The trait ids follow narrative's list. New ids need the director (game-design OD-7).
 
@@ -191,7 +204,7 @@ The trait ids follow narrative's list. New ids need the director (game-design OD
 |---|---|
 | `peak_watcher` | Opened the app during `at_peak` 5 times |
 | `full_nose` | Smelled every non-warning descriptor |
-| `flour_tour` | Fed with all 4 flours |
+| `flour_tour` | Fed with all 4 flours, alone or in blends (6D), each at least 10% of a feed's flour |
 | `good_timing` | 10 `on_time` feeds |
 | `deep_sleeper` | Woke a starter after 14 or more days in the `fridge` |
 | `rescuer` | Brought a starter back from `unhealthy` |
@@ -201,7 +214,7 @@ The trait ids follow narrative's list. New ids need the director (game-design OD
 
 | Tier | Content |
 |---|---|
-| **P0 (minimal log)** | A chronological list of feeds (time, ratio, flour, grams), peaks (time, `peak_rise` in words), smells (once per descriptor per cycle), milestones, return summaries and dropped events, plus the memorial page. One chapter per starter. Read-only. |
+| **P0 (minimal log)** | A chronological list of feeds (time, ratio, flour, grams; from 6D also hydration and a blend's shares, mechanics §16.11), peaks (time, `peak_rise` in words), smells (once per descriptor per cycle), milestones, return summaries and dropped events, plus the memorial page. One chapter per starter. Read-only. |
 | **P1 (rich)** | A rise sketch per cycle from recorded samples, a jar snapshot at each stage milestone, a name page and a trait page. The MVP keeps only the trait page, unlock lines, Day one, the stage lines (§4.1) and memorials (D-068). |
 | **P2** | Player notes, achievements on the back page, bread bakes. |
 
