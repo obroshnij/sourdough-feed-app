@@ -38,8 +38,18 @@ const TARE_S: float = 0.4
 const BAND_EASE_S: float = 0.3
 ## One circle of the spoon adds this much stir (4 circles fill it).
 const STIR_PER_CIRCLE: float = 0.25
-## One spoonful or scoop per this many grams (audio-direction §10.2: one sound per 15 g, at the landing).
+## One spoonful or scoop per this many grams (audio-direction §10.2: one sound per 15 g, at the landing). Above
+## one trip per PropPhase.MIN_TRIP_S the props keep their own pace and skip trips, and the sound plays on the
+## landings shown.
 const TRIP_G: float = 15.0
+## The most the spoon or the scoop moves between two 60 fps frames, in mm: 1.5 m/s, the 6D smoothness bound
+## (ux §25's 350 ms cubic in-out arc over 15 cm peaks at 1.3 m/s, 21 mm a frame). 6C's gram-slaved trips moved
+## up to 160 mm at the assist's rate (Mac estimate). Tests hold the props to it.
+const PROP_STEP_MAX_MM: float = 25.0
+## The spoon's tilt as it lands over the bowl, in degrees; it untips as the next trip leaves.
+const LAND_TILT_DEG: float = 60.0
+## The scrape's first part, as a share of SCRAPE_S: the spoon goes from the stir's pose to the wall.
+const SCRAPE_LEAD: float = 0.2
 ## Grams quiet this long: the pour stops (its loop fades, the jug and the jar tip back).
 const QUIET_S: float = 0.1
 ## A gram change of at most this, after QUIET_TAP_S of quiet, is a 1 g tap (the jug's short pour).
@@ -52,8 +62,9 @@ const TIP_DEG_S: float = 80.0
 const HOOCH_POUR_S: float = 1.5
 ## A selection tick per this many grams on the scale.
 const TICK_G: int = 5
-## How fast a prop blends between its rest and its working pose.
-const BLEND_S: float = 0.25
+## How fast a prop blends between its rest and its working pose (ux §25's 350 ms arc; 6C's 0.25 s moved the
+## jug up to 29 mm between two frames, Mac estimate).
+const BLEND_S: float = 0.35
 ## The scale's digits: about 9 mm cap height (art §24.4).
 const LABEL_FONT_SIZE: int = 48
 ## pixel_size = em / font_size (art §24.4: em 12.86 mm, a 9 mm cap height in Figtree).
@@ -144,6 +155,12 @@ var _spoon_dir: Vector3 = Vector3.UP
 var _scoop_dir: Vector3 = Vector3.UP
 ## Each prop's last working pose: it blends back to rest from there.
 var _work: Dictionary[StringName, Transform3D] = {}
+## The spoon's and the scoop's shown trips: they follow the grams at their own pace, at most one trip per
+## PropPhase.MIN_TRIP_S, so a fast hold or an assist never makes them jump (the 6D smoothness check).
+var _spoon_phase := PropPhase.new()
+## Where the spoon was when the scrape began: it moves from there to the wall first (SCRAPE_LEAD).
+var _scrape_from: Transform3D = Transform3D()
+var _scoop_phase := PropPhase.new()
 
 
 func _ready() -> void:
@@ -255,6 +272,7 @@ func begin(p_draft: FeedDraft, p_visuals: VisualParams, band_shown_m: float) -> 
 	step = p_draft.step if p_draft != null else &""
 	for s: StringName in JAR_STEPS:
 		_last[s] = _reading(s)
+	_snap_phases()
 	_apply_flour_tint()
 	_pose_props()
 	_update_label(true)
@@ -274,7 +292,8 @@ func update(p_draft: FeedDraft, p_visuals: VisualParams) -> void:
 		var now: float = _reading(s)
 		var before: float = _last.get(s, now)
 		_last[s] = now
-		if absf(now - before) > 1e-5:
+		# The stir's last sliver can be under the threshold (0.99999 to 1.0); its crossing still starts the scrape.
+		if absf(now - before) > 1e-5 or (s == FeedDraft.STEP_STIR and now >= 1.0 and before < 1.0):
 			_on_moved(s, before, now)
 	_update_label(false)
 
@@ -318,7 +337,17 @@ func showing() -> bool:
 
 ## Props or the jar still moving on their own (World's is_busy).
 func is_animating() -> bool:
-	return showing() and (_in != _in_goal or _tip > 0.0 or _band_t >= 0.0 or _scrape_t >= 0.0)
+	return showing() and (_in != _in_goal or _tip > 0.0 or _band_t >= 0.0 or _scrape_t >= 0.0
+			or not _spoon_phase.settled() or not _scoop_phase.settled() or _blends_moving())
+
+
+## A prop is between rest and its working pose (BLEND_S).
+func _blends_moving() -> bool:
+	for n: StringName in _blend:
+		var w: float = _blend[n]
+		if w > 0.0 and w < 1.0:
+			return true
+	return false
 
 
 func lid_step() -> bool:
@@ -522,6 +551,7 @@ func step_frame(delta: float) -> void:
 		_step_quiet()
 	_step_tip(delta)
 	_step_scrape(delta)
+	_step_phases(delta)
 	_pose_props()
 	_step_blends(delta)
 	label.visible = _in > 0.5
@@ -638,10 +668,11 @@ func _step_blends(delta: float) -> void:
 func _working(n: StringName) -> bool:
 	match n:
 		HandFeedProps.SPOON:
-			return (step == FeedDraft.STEP_DISCARD and (hold.pressed() or _recent(step, 0.5))) \
-					or step == FeedDraft.STEP_STIR or _scrape_t >= 0.0
+			return (step == FeedDraft.STEP_DISCARD and (hold.pressed() or _recent(step, 0.5)
+					or not _spoon_phase.settled())) or step == FeedDraft.STEP_STIR or _scrape_t >= 0.0
 		HandFeedProps.SCOOP:
-			return step == FeedDraft.STEP_FLOUR and (hold.pressed() or _recent(step, 0.5))
+			return step == FeedDraft.STEP_FLOUR and (hold.pressed() or _recent(step, 0.5)
+					or not _scoop_phase.settled())
 		HandFeedProps.JUG:
 			return step == FeedDraft.STEP_WATER and (hold.pressed() or _recent(step, 0.3))
 	return false
@@ -677,12 +708,6 @@ func _on_moved(s: StringName, before: float, now: float) -> void:
 	var quiet_before: bool = not _recent(s, QUIET_TAP_S)
 	_moved_at[s] = _clock
 	match s:
-		FeedDraft.STEP_DISCARD:
-			if floorf(now / TRIP_G) > floorf(before / TRIP_G) and audio != null:
-				audio.play_land("feed_spoon")
-		FeedDraft.STEP_FLOUR:
-			if floorf(now / TRIP_G + 0.5) > floorf(before / TRIP_G + 0.5) and audio != null:
-				audio.play_land("feed_flour")
 		FeedDraft.STEP_WATER:
 			if audio != null and now > before:
 				if quiet_before and now - before <= TAP_EPS_G:
@@ -702,6 +727,7 @@ func _on_moved(s: StringName, before: float, now: float) -> void:
 				audio.play_variant("stir_circle")
 			if now >= 1.0 and before < 1.0:
 				_scrape_t = 0.0
+				_scrape_from = _work.get(HandFeedProps.SPOON, _rest.get(HandFeedProps.SPOON, Transform3D()))
 				if audio != null:
 					audio.play(JarAudio.SCRAPE)
 	if s == FeedDraft.STEP_DISCARD or s == FeedDraft.STEP_HOOCH:
@@ -709,6 +735,7 @@ func _on_moved(s: StringName, before: float, now: float) -> void:
 
 
 func _on_step_changed(was: StringName) -> void:
+	_snap_phases()
 	hold.release()
 	_pour_held = false
 	_band_drag = false
@@ -767,6 +794,36 @@ func bowl_g() -> float:
 
 # ------------------------------------------------------------------ the props' poses
 
+## The trips' goals in phase: one spoonful or scoop per TRIP_G. The scoop lands at its phase + 0.5 whole (the
+## first at 7.5 g), so its goal carries the half.
+func _spoon_goal() -> float:
+	return _reading(FeedDraft.STEP_DISCARD) / TRIP_G
+
+
+func _scoop_goal() -> float:
+	return _reading(FeedDraft.STEP_FLOUR) / TRIP_G + 0.5
+
+
+func _snap_phases() -> void:
+	_spoon_phase.snap(_spoon_goal())
+	_scoop_phase.snap(_scoop_goal())
+
+
+## The trips follow the grams at their own pace; a landing the player sees plays its sound (audio-direction
+## §10.2: one per spoonful or scoop, now on the shown landing rather than the grams').
+func _step_phases(delta: float) -> void:
+	_spoon_phase.follow(_spoon_goal(), delta)
+	_scoop_phase.follow(_scoop_goal(), delta)
+	var spoon_lands: int = _spoon_phase.take_landings()
+	var scoop_lands: int = _scoop_phase.take_landings()
+	if audio == null or not active:
+		return
+	if spoon_lands > 0 and step == FeedDraft.STEP_DISCARD:
+		audio.play_land("feed_spoon")
+	if scoop_lands > 0 and step == FeedDraft.STEP_FLOUR:
+		audio.play_land("feed_flour")
+
+
 func _pose_props() -> void:
 	var drop: Vector3 = Vector3(0.0, -0.03 * (1.0 - _smooth(_in)), 0.0)
 	props.position = drop
@@ -812,10 +869,16 @@ func _pose_spoon() -> void:
 		return
 	var work: Transform3D
 	if _scrape_t >= 0.0:
-		var a: float = TAU * _scrape_t
-		var y: float = lerpf(_mouth_y() - 0.015, _surface_y() + 0.004, _scrape_t)
+		# From the stir's last pose up to the wall by the mouth first, then once around and down to the surface,
+		# so the spoon never jumps when the stir ends (6C's scrape started at the mouth: up to 122 mm in one
+		# frame, Mac estimate).
+		var k: float = clampf((_scrape_t - SCRAPE_LEAD) / (1.0 - SCRAPE_LEAD), 0.0, 1.0)
+		var a: float = TAU * k
+		var y: float = lerpf(_mouth_y() - 0.015, _surface_y() + 0.004, k)
 		var r: float = JarGeometry.INNER_RADIUS_M - 0.006
 		work = _upright_spoon(Vector3(cos(a) * r, y, sin(a) * r), Vector3(cos(a), 0.0, sin(a)), 0.18)
+		if _scrape_t < SCRAPE_LEAD:
+			work = _scrape_from.interpolate_with(work, _smooth(_scrape_t / SCRAPE_LEAD))
 	elif step == FeedDraft.STEP_STIR:
 		var stir_v: float = draft.stir if draft != null else 0.0
 		var a2: float = TAU * stir_v / STIR_PER_CIRCLE
@@ -823,7 +886,7 @@ func _pose_spoon() -> void:
 		var p2 := Vector3(cos(a2) * r2, _surface_y() - 0.006, sin(a2) * r2)
 		work = _upright_spoon(p2, Vector3(cos(a2), 0.0, sin(a2)), 0.32)
 	else:
-		work = _spoon_trip(_reading(FeedDraft.STEP_DISCARD) / TRIP_G)
+		work = _spoon_trip(_spoon_phase.shown)
 	_work[HandFeedProps.SPOON] = work
 	spoon.transform = rest.interpolate_with(work, w)
 
@@ -845,6 +908,8 @@ func _spoon_trip(phase: float) -> Transform3D:
 	var tilt: float = 0.0
 	if f < 0.3:
 		p = _arc(bowl_top, mouth, _smooth(f / 0.3), 0.03)
+		# Untips from the landing's tilt as it leaves the bowl, so a landing never snaps the spoon upright.
+		tilt = LAND_TILT_DEG * (1.0 - _smooth(f / 0.1))
 	elif f < 0.45:
 		p = mouth.lerp(dip, _smooth((f - 0.3) / 0.15))
 	elif f < 0.6:
@@ -852,7 +917,7 @@ func _spoon_trip(phase: float) -> Transform3D:
 	else:
 		var k: float = (f - 0.6) / 0.4
 		p = _arc(mouth, bowl_top, _smooth(k), 0.03)
-		tilt = 60.0 * _smooth(clampf((k - 0.7) / 0.3, 0.0, 1.0))
+		tilt = LAND_TILT_DEG * _smooth(clampf((k - 0.7) / 0.3, 0.0, 1.0))
 	var out: Vector3 = Vector3(-1.0, 0.0, 0.0) if p.x < -0.075 else Vector3(1.0, 0.0, 0.4).normalized()
 	var t: Transform3D = _upright_spoon(p, out, 0.6)
 	if tilt > 0.0:
@@ -872,8 +937,8 @@ func _pose_scoop() -> void:
 	if not _working(HandFeedProps.SCOOP):
 		scoop.transform = rest.interpolate_with(_work.get(HandFeedProps.SCOOP, rest), w)
 		return
-	# Landing at phase + 0.5 whole: one scoop per TRIP_G, the first at 7.5 g (the sound's _on_moved check).
-	var f: float = fposmod(_reading(FeedDraft.STEP_FLOUR) / TRIP_G + 0.5, 1.0)
+	# Landing at phase + 0.5 whole: one scoop per TRIP_G, the first at 7.5 g (_scoop_goal()).
+	var f: float = fposmod(_scoop_phase.shown, 1.0)
 	var can := Vector3(-0.105, 0.112, -0.140)
 	var dig := Vector3(-0.105, 0.100, -0.140)
 	var over := Vector3(-0.012, _mouth_y() + 0.028, -0.008)

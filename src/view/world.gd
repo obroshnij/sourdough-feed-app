@@ -22,6 +22,8 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 ## before the camera leaves, so the lid is out of the way before the camera passes the rim. Checked frame
 ## by frame in tests/unit/view/test_lid_sight.gd.
 const LID_LEAD_T: float = 1.5
+## How often interaction_started is re-sent while the view is busy (Session idles IDLE_AFTER_S after the last).
+const BUSY_PING_S: float = 0.5
 ## D-104: Bus.feedback moments for the lift and the landing (Haptics.PATTERNS, T1). Their sounds play from
 ## JarHold's states (JarAudio.on_hold), so JarAudio.FEEDBACK leaves them out.
 const FEEDBACK_LIFT: StringName = &"jar_lift"
@@ -1346,14 +1348,17 @@ func _poll_night(delta: float) -> void:
 			set_night(n)
 
 
+## Any view animation runs, or a hand feed shows: the whole hand feed, from begin() until the props are out,
+## holds Session's active frame cap (architecture §17.7), so a motion after a pause never starts on the idle
+## cap's frames.
 func is_busy() -> bool:
-	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() or hand_feed.is_animating() \
+	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() or hand_feed.showing() \
 			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
 			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion) or _lid_wait != &"" \
 			or hold.is_moving() or lid.is_busy() or _lid_tap_pending or _spoon_waiting
 
 
-## Bus.interaction_started while any view animation runs (re-sent every 0.5 s, so a gesture's end
+## Bus.interaction_started while any view animation runs (re-sent every BUSY_PING_S, so a gesture's end
 ## can't start Session's idle timer mid-animation), interaction_ended once when it all stops.
 func _report_busy(delta: float) -> void:
 	var busy: bool = is_busy()
@@ -1361,7 +1366,7 @@ func _report_busy(delta: float) -> void:
 		_busy_ping -= delta
 		if not _busy or _busy_ping <= 0.0:
 			_bus_emit(&"interaction_started")
-			_busy_ping = 0.5
+			_busy_ping = BUSY_PING_S
 	elif _busy:
 		_bus_emit(&"interaction_ended")
 	_busy = busy

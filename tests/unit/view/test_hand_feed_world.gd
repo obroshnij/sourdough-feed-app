@@ -489,3 +489,101 @@ func test_away_from_the_counter_the_feed_is_staged_there() -> void:
 	_frames(HandFeedView.EXIT_S + 0.1)
 	check_eq(world.staged_place(), &"", "unstaged at the end")
 	check_eq(world.place, &"window_sill", "still the sill")
+
+
+# ------------------------------------------------------------------ smoothness (D-115, architecture §17.7)
+
+func _count_started() -> void:
+	_started += 1
+
+
+var _started: int = 0
+
+
+func test_the_whole_hand_feed_holds_the_active_frame_cap() -> void:
+	_new_world()
+	_begin(FeedDraft.STEP_OPEN_LID)
+	_frames(1.0)
+	check(not world.hand_feed.is_animating(), "nothing of the feed's own moves between touches")
+	check(world.is_busy(), "but World stays busy while the feed shows (§17.7)")
+	_started = 0
+	_bus().connect(&"interaction_started", _count_started)
+	_frames(GameSession.IDLE_AFTER_S + 1.0)
+	_bus().disconnect(&"interaction_started", _count_started)
+	check(_started >= int((GameSession.IDLE_AFTER_S + 1.0) / WorldView.BUSY_PING_S) - 1,
+			"interaction_started re-sent through a %.0f s pause, so Session never idles (%d)"
+			% [GameSession.IDLE_AFTER_S + 1.0, _started])
+	draft.step = FeedDraft.STEP_DONE
+	_bus().emit_signal(&"hand_feed_ended", FeedDraft.ENDING_APPLIED)
+	check(world.is_busy(), "busy while the props leave")
+	_frames(HandFeedView.EXIT_S + 0.1)
+	check(not world.hand_feed.showing(), "the props are out")
+	var t: float = 0.0
+	while world.is_busy() and t < 10.0:
+		_frame()
+		t += DT
+	check(not world.is_busy(), "idle once the look settles after the feed (%.1f s)" % t)
+
+
+## The largest move of `prop` between two frames over `seconds`, in mm, with `each_frame` run before each frame.
+func _max_step_mm(prop: StringName, seconds: float, each_frame: Callable) -> float:
+	var node: Node3D = HandFeedProps.find(world.hand_feed.props, prop)
+	var last: Vector3 = node.global_position
+	var worst: float = 0.0
+	for i: int in int(round(seconds / DT)):
+		each_frame.call()
+		_frame()
+		worst = maxf(worst, node.global_position.distance_to(last) * 1000.0)
+		last = node.global_position
+	return worst
+
+
+func test_the_spoon_and_scoop_keep_their_pace_at_the_assists_rate() -> void:
+	_new_world()
+	_begin(FeedDraft.STEP_DISCARD)
+	var g_per_frame: float = 60.0 * DT
+	var take: Callable = func() -> void:
+		if draft.kept_g - g_per_frame >= 30.0:
+			draft.kept_g -= g_per_frame
+			_changed()
+	var spoon_mm: float = _max_step_mm(HandFeedProps.SPOON, 3.5, take)
+	check(spoon_mm <= HandFeedView.PROP_STEP_MAX_MM,
+			"the spoon moves at most %.0f mm a frame at 60 g/s (%.1f mm; 6C moved up to 160)"
+			% [HandFeedView.PROP_STEP_MAX_MM, spoon_mm])
+	check(not world.hand_feed.is_animating(), "and has finished its last trip")
+	_go(FeedDraft.STEP_FLOUR)
+	_frames(HandFeedView.TARE_S + 0.1)
+	var add: Callable = func() -> void:
+		if draft.flour_g + g_per_frame <= 90.0:
+			draft.flour_g += g_per_frame
+			_changed()
+	var scoop_mm: float = _max_step_mm(HandFeedProps.SCOOP, 3.5, add)
+	check(scoop_mm <= HandFeedView.PROP_STEP_MAX_MM,
+			"the scoop moves at most %.0f mm a frame at 60 g/s (%.1f mm; 6C moved up to 74)"
+			% [HandFeedView.PROP_STEP_MAX_MM, scoop_mm])
+
+
+func test_the_jug_and_the_stirring_spoon_keep_the_bound() -> void:
+	_new_world()
+	_begin(FeedDraft.STEP_WATER)
+	draft.flour_g = 50.0
+	_frames(HandFeedView.TARE_S + 0.1)
+	var pour: Callable = func() -> void:
+		if draft.water_g + 1.0 <= 60.0:
+			draft.water_g += 1.0
+			_changed()
+	var jug_mm: float = _max_step_mm(HandFeedProps.JUG, 2.5, pour)
+	check(jug_mm <= HandFeedView.PROP_STEP_MAX_MM, "the jug lifts within the bound (%.1f mm)" % jug_mm)
+	# A small feed in a low jar: the farthest the spoon goes from the stir at the surface to the wall by the mouth.
+	draft.kept_g = 20.0
+	draft.flour_g = 5.0
+	draft.water_g = 5.0
+	_go(FeedDraft.STEP_STIR)
+	# The stir's assist: one whole stir over 1.5 s, then the scrape.
+	var stir: Callable = func() -> void:
+		if draft.stir < 1.0:
+			draft.stir = minf(draft.stir + DT / 1.5, 1.0)
+			world.hand_feed.update(draft, _visuals())
+	var spoon_mm: float = _max_step_mm(HandFeedProps.SPOON, 1.5 + HandFeedView.SCRAPE_S + 0.5, stir)
+	check(spoon_mm <= HandFeedView.PROP_STEP_MAX_MM,
+			"the spoon stirs and scrapes within the bound, no jump into the scrape (%.1f mm; 6C: 122)" % spoon_mm)
