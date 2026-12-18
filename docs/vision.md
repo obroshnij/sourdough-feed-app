@@ -78,7 +78,7 @@ States are **labels derived from continuous sim variables**, not separate models
 | `at_peak` | At peak | Tallest and domed. Best moment to use it. |
 | `collapsing` | Collapsing | The dome falls and leaves streaks on the glass. |
 | `hungry` | Hungry | Food used up. Sour or acetone smell, maybe hooch. |
-| `dormant` | Dormant | Barely active: cold (fridge) or long neglected. |
+| `dormant` | Dormant | Barely active: cold (fridge), long neglected, or too dry to ferment. Its cause is `cold`, `starved` or `dry` (D-116). |
 | `recovering` | Recovering | Regaining strength after neglect or cold. |
 | `unhealthy` | Unhealthy | Warning signs: off smells, sluggish for days, contamination risk rising. |
 | `moldy` | Moldy (end state) | Visible mold. Must be discarded. The only way to lose. |
@@ -94,9 +94,13 @@ States are **labels derived from continuous sim variables**, not separate models
 - `ratio`: starter : flour : water by weight, for example 1:1:1 or 1:5:5.
 - `hydration`: water ÷ flour × 100.
 
+**6D (D-115, D-116):** nothing is picked before a feed. The player pours starter out, and flour and water in, freely. A lid closed with no flour is logged as the journal kind `adjust`.
+
 ### Flours
 
 `white_bread`, `whole_wheat`, `rye`, `spelt`
+
+All four stand on the counter from the first feed (D-116).
 
 ### Environment
 
