@@ -1058,7 +1058,7 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 | `HAND_NOTE_*` (10) | `sim/feed_draft.gd`, `hand_feed_flow.gd` | The 6C bounds. Replaced by the usual-range words and the two limits |
 | `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (7) | `ui/overlays/onboarding.gd`, `test_onboarding.gd`, `test_phase6c_hand_feed.gd`, `test_lint_14_no_schedule.gd` | B7's sheet and step coaches ([`narrative.md`](narrative.md) §8.2) |
 
-Not on the list: `FEED_SKIP_ANIM_BTN` ("Skip") is in `ui/ui_root.tscn`, whose Skip also ends the time-lapse, so T3 checks before it goes. `LID_BTN_CLOSE` stays for the 6B lid pill (`hud.gd`). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE`, `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay in use.
+Not on the list: `FEED_SKIP_ANIM_BTN` ("Skip") stays. It's the text of `Overlays/SkipPill` in `ui/ui_root.tscn`, which after 6D still skips the B6 demo and the return time-lapse (T3, D-119). The counter's own Skip is `COUNTER_BTN_SKIP`. `LID_BTN_CLOSE` stays for the 6B lid pill (`hud.gd`). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE`, `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay in use.
 
 ## 8. Reactions
 
