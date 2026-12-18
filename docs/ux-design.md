@@ -2186,7 +2186,7 @@ Added 2026-12-18. The user played 6C on the iPhone and sent the guided flow back
 One framing for the whole feed: the **counter view**. The camera only leaves it for the stir view (§25.4), and only the spoon's pick-up starts that move.
 
 ```
- 375 × 667 (SE), 100% text, controls shown. Bag places are art's (§25.3 rules), this is a sketch
+ 375 × 667 (SE), 100% text, controls shown. Places from art's layout check (art §24.6.4), drawn roughly
  0 ┌─────────────────────────────────────┐
    │ 9:41                        ▮▮▮ ◔   │  safe top 20. HUD plate tucked
 28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 64 to 89 tall
@@ -2194,12 +2194,13 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
    │ │ Bread flour 70% · Rye 30%       │ │  blend shares, only with 2+ flours
    │ │ stiff                           │ │  note slot: one note at a time
 117│ ╰─────────────────────────────────╯ │
-125│  [rye] [ww]        ╭─╮      (lid)   │  free region 382 pt, fixed for the whole feed
-   │  [white]           │ │              │  the jar on its scale: 35 to 45% of the region
-   │                    │ │ ═ band       │
-   │   ╭bowl╮  ⟋spoon ╭─┴─┴─╮   [jug]    │
-   │   ╰────╯         │148 g│            │  the scale's display: the jar's total
-507│                  ╰─────╯             │
+125│  [spelt]                  [rye]     │  free region 382 pt, fixed for the whole feed
+   │                 ╭─╮                 │  the jar on its scale: 40% of the region
+   │  [ww]           │ │ ═ band  [jug]   │  spelt and rye against the wall
+   │  ╭bowl╮       ╭─┴─┴─╮               │
+   │  ╰────╯       │148 g│     [white]   │  the scale's display: the jar's total
+   │ (lid)         ╰─────╯               │
+507│             ⟋spoon═══               │  spoon in front, handle to the front right
 519│ [  Do it for me  ] [    Lid on    ] │  pill row 56 (§25.6). Lid off and changed: Lid on is primary
 587│ ╭─────────────────────────────────╮ │  counter bar 72, in the action bar's place
    │ │ Pour out  Flour   Water   Stir  │ │  4 hold buttons, about 84 pt each
@@ -2223,7 +2224,7 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 | # | Rule |
 |---|---|
-| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes 35 to 45% of the free region's height. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
+| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes **40%** of the free region's height, centered in it. art's layout check passes rules 2 to 8 from 38 to 45% on the SE and from 35 to 42% on the Pro Max, so 39 to 42% works on both. Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
 | 2 | Every touchable prop (each bag, the jug, the spoon, the resting lid, plus the jar and the band) has a projected rect, padded 8 pt, of at least 60 × 60 pt. It's fully inside the free region on both phones, with at least 60 × 60 pt of it not covered by another prop |
 | 3 | Nothing touchable sits behind the jar's silhouette, because the glass wins a press (QA-P6-23). At least 12 pt clear on each side of the jar's outline |
 | 4 | The scale's display stays fully visible |
@@ -2237,7 +2238,25 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 - The bags differ by height, silhouette, print and color, so a bag is never told by color alone. No words are printed on them. The name shows on touch (§25.4, §25.7).
 - The scoop retires: a bag pours straight from the bag (§25.4). Each bag has one pour lip, the middle of its front edge. During the arc the bag turns so the lip faces the mouth's center, then tips about the lip, and the stream lands inside the mouth, never on the rim (art-6d's props contract).
 - The spoon is round (the user's "squarish" note) and rests where a thumb can reach it, not under the discard.
-- The jug, the bowl, the scale and the lid's rest spot stay.
+- The jug, the bowl and the scale stay. During a feed the lid rests front left (`Spot_Lid_Feed`).
+- The band is about 6 mm tall, too thin for its own 60 pt target, so a vertical drag anywhere on the jar moves it (§25.4).
+
+**Measured** (art-director, commits 00f9896 and 8f8f0e6, art §24.6.4; the real GLBs rendered in Godot through the counter view at 40%, `art/godot/layout_check.gd`). Each cell: padded rect (visible + 8 pt), own visible area in pt² (rule 2 needs 3,600), gap to the jar's outline in pt (rule 3 needs 12):
+
+| Prop, place | SE | 17 Pro Max |
+|---|---|---|
+| `white_bread`, front right | 76 × 114, 4,599, 38 | 110 × 169, 11,333, >40 |
+| `whole_wheat`, left behind the bowl | 72 × 84, 5,425, >40 | 105 × 122, 11,836, >40 |
+| `rye`, back right | 70 × 72, 4,380, 21 | 99 × 101, 9,556, 31 |
+| `spelt`, back left | 62 × 84, 4,515, >40 | 86 × 120, 9,361, >40 |
+| Jug, right of the jar | 78 × 98, 3,862, 22 | 112 × 143, 9,262, 33 |
+| Spoon, front | 148 × 67, 9,171, 34 | 224 × 97, 20,566, >40 |
+| Lid, front left | 79 × 64, 5,200, >40 | 114 × 92, 10,695, >40 |
+
+- The scale's display is 98% (SE) and 99% (Pro Max) visible; the rest is its bezel edge.
+- The jar's pour lands on the bowl on both phones.
+- The highest prop pixel is 69 pt (SE) and 110 pt (Pro Max) below the region's top, so rule 6 holds.
+- On the Pro Max, `white_bread` (y 442 to 595) and the jug (y 372 to 499) sit below the top third (rule 7).
 
 ### 25.4 Gestures: touch the thing you'd pick up
 
@@ -2256,7 +2275,7 @@ Only manual gestures act on the jar.
 | Resting lid | Drag it onto the mouth (within 30 pt), then twist, or wait 1.0 s for the self-screw | Seats and screws on. **This is the commit** (§25.9) | | as §23.6 | |
 | Jar | Drag toward the bowl. The first 10 pt of movement picks the verb: mostly sideways tips the jar, mostly up or down moves the band | Tips about the tip pivot by 0.3° per pt of drag along the jar-to-bowl direction on screen, 0 to 35°. Past 12° it flows: any hooch first, then starter. The rate rises with the tip, from 5 g/s at 12° to 40 g/s at 35° | Release: rights in 300 ms and the flow stops. Or the scrape (§25.8) | `feed_hold` at the first flow, `feed_tick` every 5 g | Tips, nothing comes out |
 | Band | Drag up or down, on the band or anywhere on the jar | Follows the finger 1:1 on screen, relative from the press | Release: eases to the current surface, 300 ms | none | Works |
-| A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, one light bump, nothing pours |
+| A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms, longer for the back bags, §25.11), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, one light bump, nothing pours |
 | Jug | Press and hold | The same, with water | The same | The same | The same |
 | Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid, one light pulse |
 | Scale, bowl, counter, wall | none | A tap there shows the controls (§25.5) | | | |
@@ -2338,7 +2357,7 @@ It plays the same ops the buttons run, in the usual order. The camera stays in t
 |---|---|---|
 | Lid off | The §23.6 assist | 0.8 s |
 | Pour out to the keep | The jar tips, hooch first, at 120 g/s | 0.7 s + grams ÷ 120 |
-| Each flour | Its bag arcs, tips and pours at 80 g/s. The next prop starts its arc as the last one returns | 0.9 s + grams ÷ 80 |
+| Each flour | Its bag arcs, tips and pours at 80 g/s. The next prop starts its arc as the last one returns | 0.9 s (1.1 s for `rye` and `spelt`) + grams ÷ 80 |
 | Water | The jug, the same | 0.9 s + grams ÷ 80 |
 | Stir | Spoon in, stir view, 4 circles of 0.3 s, scrape, out | 1.8 s |
 | Band | To the surface, overlapping the camera's return | 0.4 s |
@@ -2451,7 +2470,7 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 |---|---|---|
 | 1 | 60 fps from the Feed tap until the props have left (arch-6d, T2) | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first |
 | 2 | Every motion is time-based and starts from the current pose, rotation as well as position. A new input mid-motion turns it around and never snaps | 6C's spoon jumped from the stir straight to the rim to start the scrape (122 mm in one frame, 146 mm in a low jar), and snapped 60° upright at each landing (T2, fixed in 6C) |
-| 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s, 25 mm a frame at 60 fps (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms: the 350 ms arcs peak at about 21 mm a frame | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
+| 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s, 25 mm a frame at 60 fps (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms. The bag and jug arcs use a trapezoid instead, which peaks at 1.5 × path ÷ time, so the back bags arc in about 0.55 s rather than art's measured 0.85 to 0.9 s for a cubic | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
 | 4 | The free region never changes during the feed (§25.3) | 6C stacked 12 reframes on its step moves |
 | 5 | The camera never moves while a finger owns a gesture, except the stir view at the spoon's pick-up | Things stay under the finger |
 | 6 | Finger-following (the jar's tip, the band, the spoon's phase) goes through a critically damped smoother, about 50 ms | 120 Hz touch samples never jitter |
@@ -2472,10 +2491,11 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Entry: the controls | 250 ms from 150 ms, slide up 24 pt and fade | `CUBIC` `EASE_OUT` |
 | Controls hide / show | 180 / 220 ms | `CUBIC` `EASE_IN` / `EASE_OUT` |
 | The handle | 150 ms crossfade | linear |
-| A bag or the jug to the mouth | 350 ms, arcing through 60 mm above | `CUBIC` `EASE_IN_OUT` |
+| A bag or the jug to the mouth | max(350 ms, 1.2 ms per mm of path, measured along the arc, not straight), arcing through 60 mm above. About 350 ms for the jug, `white_bread` and `whole_wheat`; about 0.55 s for `rye` and `spelt` (0.42 to 0.45 m away, art-director) | Trapezoid: ease in over the first third, steady, ease out over the last third. It peaks at 1.5 × path ÷ time, half a cubic's peak, so every arc peaks at 1.25 m/s or less (about 21 mm a frame) without a 0.9 s wait |
 | Tip to pour | 180 ms, overlapping the arc's last 100 ms | `SINE` `EASE_OUT` |
 | The stream | Starts as the tip ends. The grams stop at the release, and the stream's tail falls for 120 ms | |
-| Tip back, then return | 150 ms, then 350 ms | `SINE` `EASE_IN_OUT`, `CUBIC` `EASE_IN_OUT` |
+| Tip back, then return | 150 ms, then the arc's own time in reverse | `SINE` `EASE_IN_OUT`, then the same trapezoid |
+| The trapezoid, as a function of t from 0 to 1 (T2, checked in Godot) | t < 1/3: 2.25 t². Middle third: 0.25 + 1.5 (t − 1/3). t > 2/3: 1 − 2.25 (1 − t)². Continuous in position and speed at 1/3 and 2/3. It runs per frame from the frame time, with no Tween | |
 | The jar's tip | Follows the finger (rule 6) | |
 | The jar rights itself | 300 ms | `CUBIC` `EASE_OUT` |
 | Spoon in / out with the scrape | 350 / 600 ms (300 would sit at the 25 mm limit over 15 cm) | `CUBIC` `EASE_IN_OUT` |
@@ -2609,7 +2629,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 |---|---|
 | Grams per part | A tap on the live plate opens a small card like the readings card (§22.1): "Starter 50 g · Bread flour 70 g · Rye 30 g · Water 100 g". **Recommend yes.** It's 1 tap for experimenters, and the plate stays numbers-light. Needs the director's OK, as it's new scope |
 | A live forecast while pouring | **Recommend no for 6D.** A peak time that moves while you pour reads as a target, which is the guidance D-115 removes. The result card already gives the forecast for the grams poured |
-| Prop places and the counter view's numbers | art-director and T2 measure §25.3's rules on both phones. The bag places in the wireframe are a sketch |
+| The counter view in the game | art-director's check passes every §25.3 rule on both phones at 40% (§25.3). T2 confirms the same framing in the running game, with the layout matrix |
 | ✕ with no confirm | Kept from 6C. A free feed can take longer than a guided one, but ✕ loses only motions, never starter. The user's check decides |
 | Taps on hold buttons | 1 g, kept from 6C for fine tuning on the button path. They never apply to gestures, because a tap in 3D never acts |
 | Sounds | A continuous flour pour from a bag, and starter landing in the bowl. sound-designer decides whether they're new |
