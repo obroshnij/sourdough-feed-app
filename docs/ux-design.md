@@ -2275,9 +2275,9 @@ Only manual gestures act on the jar.
 | Resting lid | Drag it onto the mouth (within 30 pt), then twist, or wait 1.0 s for the self-screw | Seats and screws on. **This is the commit** (§25.9) | | as §23.6 | |
 | Jar | Drag toward the bowl. The first 10 pt of movement picks the verb: mostly sideways tips the jar, mostly up or down moves the band | Tips about the tip pivot by 0.3° per pt of drag along the jar-to-bowl direction on screen, 0 to 35°. Past 12° it flows: any hooch first, then starter. The rate rises with the tip, from 5 g/s at 12° to 40 g/s at 35° | Release: rights in 300 ms and the flow stops. Or the scrape (§25.8) | `feed_hold` at the first flow, `feed_tick` every 5 g | Tips, nothing comes out |
 | Band | Drag up or down, on the band or anywhere on the jar | Follows the finger 1:1 on screen, relative from the press | Release: eases to the current surface, 300 ms | none | Works |
-| A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms, longer for the back bags, §25.11), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, one light bump, nothing pours |
+| A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms, longer for the back bags, §25.11), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, `lid_bump`, nothing pours |
 | Jug | Press and hold | The same, with water | The same | The same | The same |
-| Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid, one light pulse |
+| Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid: `lid_bump` |
 | Scale, bowl, counter, wall | none | A tap there shows the controls (§25.5) | | | |
 
 **Hooch** (game-designer): a tip while hooch is on top pours it off, and the whole layer runs off with that first pour. If the finger lifts mid-layer, the jar keeps its tip until the layer is gone (at most 0.6 s), then rights. A stir while hooch is on top stirs it in. Whichever comes first decides.
@@ -2514,10 +2514,10 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | A pour or a tip starts flowing | `feed_hold` (light) |
 | Every 5 g | `feed_tick` (selection) |
 | A limit (§25.8) | `feed_bound`, sent once (one light pulse, not 6C's two: it isn't a refusal) |
-| A prop bumps the lid | One light pulse |
-| Each stir circle / all mixed | `stir_circle` (light) / `stir_done` (medium) |
+| A prop bumps the lid | `lid_bump`: one light pulse, with a soft oak knock. One id covers the haptic and the sound, like 6B's `lid_free` and `lid_snug` (sound-designer, 968f256) |
+| Each stir circle / all mixed | `stir_circle` (light) / `stir_done` (medium, silent in 6D: the scrape plays when the spoon meets the glass on release) |
 | Lid off and on | As §23.6 |
-| The feed or adjust applied | `success`, as the lid snugs |
+| The feed or adjust applied | `success`, as the lid snugs. Haptic only: `lid_snug` already plays the sound, so `success` maps to no file and nothing plays twice |
 | `feed_target` | Retires: no targets |
 
 - Every haptic follows the Haptics setting.
@@ -2636,7 +2636,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | ✕ with no confirm | **Accepted** (D-116) |
 | The 1 g tap | **Accepted, on the button path only** (D-116). A tap in 3D never acts |
 | The 40% counter framing and the trapezoid arcs | **Accepted** (D-116). T2 confirms the framing in the running game with the layout matrix |
-| Land sounds follow the motion you see | **Accepted** (D-116). sound-designer confirms. Whether a continuous bag pour and starter landing in the bowl need new sounds is still sound-designer's call |
+| Sounds | **Done** (sound-designer, 968f256, audio-direction §11). Land sounds follow the motion you see. The stream's volume follows the shown g/s, full from 30 g/s, down to −12 dB. Silent: the tip back, the return arcs, the spoon going in, and the limits. `scale_beep` plays as the display comes on |
 | B7 on the counter | §25.10, agreed with narrative-designer |
 
 ## Sources
