@@ -335,7 +335,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
     - The same feed with a 4 s pause before each step: 2,230 frames in 39.9 s, p50 16.7, p95 33.2, p99 33.9, max 48.1 ms. It spent 4.9 s at cap 30 with 14 cap changes, and every step began with one 33 to 37 ms frame.
     - The max frame both times was the lid going on (apply and save).
     - The p95 doubling with pauses is option (1)'s cost, measured.
-    - With `hand_feed.showing()` in `World.is_busy()` (option 2, on t2-smooth's branch): cap 60 for the whole feed and 0 cap changes, against 14 before.
+    - With `hand_feed.showing()` in `World.is_busy()` (option 2, t2-smooth's d454142): the cap holds at 60 while the feed shows and nothing moves. A paused run held 60 for 39.8 s with 0 changes, where the same pause before the change dropped to 30 for 28 s. A unit test shows `interaction_started` re-sent every 0.5 s through a 4 s pause, and the idle cap returning after the props leave. A whole paced feed after the change is **pending the iPhone `[feed]` line**: every paced Mac run after it lost window focus within 0.2 s, so they don't count.
     - The largest prop step between two 60 fps frames in 6C: spoon 111 to 160 mm, scoop 74 mm, jug 29 mm, and 122 mm into the scrape. 6D's bound is 25 mm (1.5 m/s).
   - **[src]**, read by me in `4.7.2-stable`:
     - `RenderingDeviceDriverMetal::timestamp_query_pool_get_results()` (`drivers/metal/rendering_device_driver_metal.cpp`, line 2342) only zeroes its buffer, so the measured GPU render time is 0 on Metal. t2-smooth's Mac trace read 0.00 on all 2,230 frames.
