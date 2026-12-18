@@ -1,6 +1,6 @@
 # Game design
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11.
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11. **6D pass (2026-12-18, D-115):** free feeding replaces the amount tiles and the guided hand feed: §1, §2, §3 (B7), §4, §7, §8, §10 (OD-14 to OD-20) and §11.
 
 Companion docs:
 - [`game-mechanics.md`](game-mechanics.md): every rule and number.
@@ -19,7 +19,7 @@ Starter numbers come from the scientist's calibrated v1 answers (2026-11-26). [`
 | Mechanic | The player decision | Why it is deep |
 |---|---|---|
 | **Timing** | *When* to feed, judged by reading the jar. | Feeding at or just after peak is ideal. Too early dilutes it, so the next peak comes later. Very late needs a recovery feed. Every inspection and smell feeds this decision. |
-| **Scheduling** | *How much* to feed (the amount in grams) and *where* to keep it, so the next peak lands when you are around. | This is how real bakers fit a starter into a life. A bigger feed for the same starter or a cooler spot slows it, and the fridge pauses it. It gives a busy adult control instead of forgiveness timers. The feed always happens now; the forecast shows the result (D-087). |
+| **Scheduling** | *How much* to feed (the proportions you pour: starter kept, flour, water) and *where* to keep it, so the next peak lands when you are around. | This is how real bakers fit a starter into a life. A bigger feed for the same starter or a cooler spot slows it, and the fridge pauses it. It gives a busy adult control instead of forgiveness timers. The feed always happens now; the forecast shows the result (D-087). From 6D the proportions are free and shown as they change, so the player can experiment (D-115). |
 
 Everything else (smell, inspect, flours, traits, journal) either feeds those two decisions or records what came of them.
 
@@ -28,7 +28,7 @@ Everything else (smell, inspect, flours, traits, journal) either feeds those two
 | Scale | What the player does | What they get | Target length |
 |---|---|---|---|
 | **30-second check-in** | Opens the app, sees the jar, the status (icon plus word) and the info line (temperature, Day N, weight), maybe smells or inspects once, or lifts the jar for a close look (double tap), closes. | The return time-lapse if they were away, plus one glance of real progress: the rise against the band, the bubbles, the dome. | 10 to 60 s. Zero required taps. |
-| **Feeding session** | Feed, then "Do it for me", with last time's amount preselected (2 taps). Or a different amount, flour or water first. Or "By hand" (6C): open the lid, discard down to what you keep, weigh flour and water into the jar, stir, slide the band, close. | A tactile ritual and a plain-words forecast ("Best around lunchtime"). By hand, the ritual is the player's own. | 20 s common, 60 to 90 s custom or by hand. |
+| **Feeding session** | 6D: Feed opens the counter. "Do it for me" repeats the last feed (2 taps). Or by hand, in any order: open the lid, pour out to what you keep, pour flour from one bag or several, pour water, stir, close. A live line shows the ratio and hydration as they change. | A tactile ritual, a recipe of the player's own, and a plain-words forecast ("Best around lunchtime"). | 20 s common, 60 to 90 s by hand. |
 | **Day** | One or two feeds, one to three glances. At night, nothing. | A visible rise and fall per feed, a few journal lines, and maybe a milestone. | Under 5 min total. |
 | **Week** | Settles into a rhythm. Uses the fridge for busy days. Tries a new flour or spot. | Maturity climbs (rises get stronger and more reliable), a personality trait appears, unlocks are introduced, and the journal fills. | Player-chosen. |
 
@@ -46,7 +46,7 @@ These are agreed with `narrative-designer` (2026-11-26). Beat ids are theirs. Na
 | B5 | 1:20 | Inspect `bubbles`: few, small. | Bubbles mean activity. | `inspect` |
 | B6 | 1:50 | "Let's watch a few hours pass." A sped-up demo of about 90 to 120 s: developing, active, near_peak, at_peak. The band shows the rise. It pauses at peak. | The shape of a cycle and what peak looks like. | Band, height |
 | B4 | 3:50 | Naming moment, once it has shown it's alive (narrative). | Attachment. | Name |
-| B7 | 4:30 | First real feed, at peak (the ideal timing). The sheet offers three amounts in grams, with the light one (keep 50 g, add 50 g flour and 50 g water) preselected; the forecast line changes as the player taps another. From 6C the feed is done by hand, one coached step at a time, with "Do it for me" on every step (mechanics §15.8). Real time starts. | Feed at peak. More fresh flour for the same starter means a later peak. Real gram practice. | `feed`, amount |
+| B7 | 4:30 | First real feed, at peak (the ideal timing). 6D: Feed opens the counter with nothing to pick. A coach narrates the usual moves with the first-feed numbers (keep about 50 g, add 50 g flour and 50 g water, stir, close), in any order, while the live line shows the ratio and hydration. "Do it for me" is always visible (mechanics §16.13). Real time starts. | Feed at peak. A feed is a proportion. Real gram practice. | `feed`, the counter |
 | B8 | 6:00 | Handoff: "It should be at its best around lunchtime" (time-of-day words from the forecast). One line says the fridge is a pause button for busy days. The first journal entry is written. | When to come back. The fridge exists. | Forecast, `journal` |
 | Free | 7:00 to 15:00 | Optional free play. `environment` is open (counter, warm_spot, fridge). No more forced steps. | Exploration. | `environment` |
 
@@ -70,9 +70,10 @@ Each lesson is taught by something the player sees first, then names, then acts 
 | Day 0 | Look closely. The jar shows everything. | B2, B5 |
 | Day 0 | Smell maps to the cycle. | B3. Meaning lines on the first 3 smells of each descriptor. |
 | Day 0 | A cycle: rise, peak, fall. Feed at peak. | B6, B7 |
-| Day 0 | The amount sets timing: more fresh flour for the same starter peaks later. | The B7 amounts and the forecast line |
+| Day 0 | The proportion sets timing: more fresh flour for the same starter peaks later. | The B7 feed, the live line's ratio, the result card's forecast |
 | Days 0 to 3 | Look closer: bubbles at the side, the band, the streak line. | Holding the jar (6B), with its one-time coach |
-| Day 0 on (6C) | Real feeding practice: weigh, discard to what you keep, add flour and water by weight, stir, mark the level, close loosely. | The hand feed |
+| Day 0 on (6C, 6D) | Real feeding practice: weigh, discard to what you keep, add flour and water by weight, stir, mark the level, close loosely. | The free feed at the counter |
+| Week 1 on (6D) | Proportions are yours to try: stiff or runny, small or big, blends. | The live line, the usual-range word and its tap line, the journal's feed lines (mechanics §16.9) |
 | Day 1 | Peaks happen while you're away, and that's fine. | The return time-lapse and `peaked_while_away` |
 | Day 1 | Sour, alcohol, acetone and hooch mean hungry, not sick. | `hooch_forming`, `first_acetone` |
 | Days 1 to 3 | Fridge = pause. Warm = faster. | B8 line, `off_to_nap`, `warm_and_quick` |
@@ -81,7 +82,7 @@ Each lesson is taught by something the player sees first, then names, then acts 
 | Week 1 | Feeding before peak delays the next one. | `fed_before_peak` (rare) |
 | Week 1 | It gets stronger with care. | Maturity stage `steady`, trait reveal |
 | Week 2+ | Warning signs (musty, sluggish, dry skin) are different from hunger. | The surface inspection, and `warning_signs` if it ever happens |
-| Week 2+ | Advanced levers: rye, spelt, hydration, cool spot, proofing box. | P1 unlocks |
+| Week 2+ | Advanced levers: rye, spelt, hydration, cool spot, proofing box. | P1 unlocks. From 6D the water is free from day 0, and the `hydration` unlock becomes a lesson (OD-18). |
 
 **Training wheels fade:** smell and inspection cards show a "what this means" line for the first 3 times each result appears. After that, the line hides behind a tap. This is the only skill progression, and it has no XP.
 
@@ -138,7 +139,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 |---|---|---|---|
 | Beautiful 3D starter | **Confirm** | One jar (`classic_jar`), one starter shader, one kitchen with three spots. Rotate and zoom, with limits. | It's the whole game. Spend the art budget here. |
 | Starter simulation | **Confirm** | The v1 variables. Humidity is a per-location constant, not an input. | Every sign has to come from it. |
-| Feeding | **Confirm, narrowed** | Ratio presets (1:1:1, 1:2:2, 1:5:5) picked as amounts in grams (Phase 6, D-087). A single flour. Discard derived (see mechanics §2). Hydration fixed at 100%. A tactile mix. "Feed like last time". Phase 6C adds feeding by hand, measured on a scale within the scientist's bounds (mechanics §15). | Ratio and timing are the depth. Free gram steppers and mixes are numbers to manage; weighing by hand is not, because it's the real act a baker performs. |
+| Feeding | **Confirm, widened by the user in 6D (D-115)** | Up to 6C: ratio presets as amounts in grams, a single flour, discard derived, then a guided hand feed within bounds. **6D:** free feeding at the counter. Any order, any proportion and any blend of unlocked flours, with only the jar's capacity and the scrape as limits. "Do it for me" repeats the last feed (mechanics §16). | Ratio and timing are still the depth. Steppers would be numbers to manage. Pouring by hand isn't, because it's the real act and the live line shows the result. The user asked for a place to experiment, and the usual-range word keeps a hint at a good proportion without stopping anyone. |
 | Temperature | **Confirm, as location** | `counter` 22, `warm_spot` 26, `fridge` 4 °C. No thermostat slider. | A slider is a number to manage. Choosing a place is a real-world decision. |
 | Smell | **Confirm** | One tap, a camera nudge, a descriptor card, and a meaning line that fades. | High delight, low cost, teaches the most. |
 | Inspection | **Challenge: 3 kinds in P0** | `height`, `bubbles` and `surface` in P0. `consistency` and `development` in P1. | Those three cover cycle position, activity and safety. `consistency` needs a spoon animation, and `development` overlaps the journal. |
@@ -154,7 +155,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | Personality | **Confirm** | 4 traits that change wording only (narrative), revealed at stage `steady`. | Cheap (text) and it's the attachment hook. Never touches biology. |
 | Flour types | **Confirm** | All 4. The VS ships `white_bread` and `whole_wheat` so choosing a flour means something. | Each flour must differ in at least one thing you can see or smell. |
 | Jars (containers) | **Challenge: move to P2** | Ship `classic_jar` only. | Each container is a new glass mesh, two-pass glass tuning and a starter-shader fit, for almost no gameplay. Spend the budget on making one jar perfect. |
-| Hydration | **P1 presets** | Stiff, standard, loose. Exact % from the sim spec. | Visible through consistency and the dome, but second-order. |
+| Hydration | **P1 presets; free from 6D** | Up to 6C: stiff, standard, loose. 6D: the water poured, with a usual range of 60 to 125% of the jar's hydration (the scientist). | Visible through consistency and the dome, but second-order. |
 | Locations beyond 3 | **P1** | `window_sill` (cool, 18 °C) and `proofing_box` (dial 24 to 30 °C). | Useful scheduling levers once the basics land. |
 | Cover | **Challenge: move to P2** | `loose_lid` is fixed in the MVP. | v1: cover only changes dryness. `cloth` is strictly worse, and `tight_lid` is about a day later with no sourced cost. Neither is a decision (OD-10). |
 
@@ -164,7 +165,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 - multiple starters
 - bread recipes (the `stage_mature` "ready to bake" milestone sets them up)
 - achievements (kept tiny; see progression)
-- advanced customization: free gram steppers, flour mixes, no-discard feeding
+- advanced customization: free gram steppers, flour mixes, no-discard feeding. **6D does free amounts, blends and keep-all by hand, with no steppers (D-115).**
 - more environments, containers
 
 **Add as P2 ideas:** from-scratch starter, discard recipes as journal flavor, and dried-starter backup (a real practice).
@@ -177,8 +178,9 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | Streaks, daily login rewards | Calendar milestones count days owned, not days played. |
 | Guilt copy ("Your starter misses you") | Hunger is described as a state, never a feeling about the player. |
 | A health bar or meters on the main screen | The jar, the status word and the icon, plus only the three readings a baker takes off a thermometer, a calendar and a scale (D-086). |
-| Grades or stars on feeds | The next rise is the grade. A feed by hand is never "wrong": overshoot is a choice, bounds stop the motion gently, and every step has "Do it for me". |
-| A dexterity test | Every hands-on step has a one-tap assist that lands exactly on target, and no step needs a hold. |
+| Grades or stars on feeds | The next rise is the grade. A feed by hand is never "wrong". From 6D any proportion is allowed, only the jar's capacity and the scrape stop a pour, and "Do it for me" finishes any feed. |
+| Target ratios, "correct" recipes, ratio quests | Numbers are an indication. One quiet usual-range word outside the usual range, silent inside it, never blocking (mechanics §16.5). |
+| A dexterity test | "Do it for me" finishes any feed from wherever the player is (6D), and nothing needs precision. |
 | Fear of missing out, limited-time events | Events come only from the starter's own state. |
 | Paying or waiting to skip | Never (D-005). |
 | Pausing the clock or rescue tokens | Real tools: the fridge, ratio, forecast, time-lapse. |
@@ -207,7 +209,15 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | OD-10 | Move `cover` (`cloth`, `tight_lid`) from P1 to P2, as cosmetic or cut. The MVP has a fixed `loose_lid`. | Yes |
 | OD-11 | **Resolved with the scientist.** Maturity gain is weighted by generations per feed (sim spec §6 and §9). A once-daily player on 1:5:5 now takes 1.31× to 1.34× as long as twice daily, within the 1.5× target. A mismatched routine (once daily at 1:1:1) stays slow as a gentle lesson, explained by the feed-sheet routine hint (mechanics §2.2, kept by D-090). | No decision needed |
 | OD-12 | Phase 6C: the tour's length target goes from 7 to 8 minutes, because B7 becomes the coached hand feed (mechanics §15.8). **Accepted, D-093.** | Yes. The alternative, a quick B7 and the hand feed taught later, would make the first feed the one feed that isn't hands-on. |
-| OD-13 | New UI-only ids for the amount tiles: `light`, `medium`, `hearty` (mechanics §2.2). Never saved. | Approve. Accepted in D-090. |
+| OD-13 | New UI-only ids for the amount tiles: `light`, `medium`, `hearty` (mechanics §2.2). Never saved. | Approve. Accepted in D-090. **6D:** retired as UI. They stay only as test references. |
+| OD-14 | 6D: "Do it for me" repeats the last feed exactly. If the jar holds less than the keep, or the feed is over capacity, it scales the whole feed and keeps the proportions. The first feed is 50 g kept, 50 g white flour, 50 g water. No one-tap feed from the main screen (mechanics §16.3). | Yes. Repeating keeps the player's own recipe, and scaling keeps the timing they chose. A one-tap feed from the main screen would throw starter away on a stray tap, and 2 taps is already the bar (BT-13). |
+| OD-15 | 6D: a new journal kind, `adjust`, for the lid going on after pouring out, adding water or stirring with no flour. It is not a feed: mass leaves, water stays, nothing resets (mechanics §16.7). It is the same `FeedAction` at feed strength 0, so there's no new action id (the scientist and tech-architect). | Yes. It's honest, and it keeps the memorial's feed count true. |
+| OD-16 | 6D overflow: no overflow mechanic. Capacity stays at 200 g, "as much as the jar holds with room to rise" (mechanics §16.10). | Yes. No feed can pass the rim at its peak, it's real practice, and a spill would be a chore that punishes experimenting. |
+| OD-17 | 6D: flours stay unlocks. Only unlocked bags stand on the counter. The alternative is all four from the first feed. | Keep the unlocks. They pace information, each comes with its own intro, whole wheat arrives on day 0 or 1 (so a blend is possible on day 1), and the "kept a starter before" path opens all four at once. If the user reads "different flours" as all of them from the start, it's a one-line change. |
+| OD-18 | 6D: water is free from the first feed, so the `hydration` unlock at stage `steady` gates nothing. Keep the moment as a lesson: its narrator line teaches stiff and runny instead of opening presets (progression §3). | Yes. Narrative rewrites the line. Removing it would lose a good teaching beat. |
+| OD-19 | 6D optional: the result card compares the timing with feeding like last time, when the recipe changed (mechanics §16.9, E2). One extra forecast at the commit. | Yes, if tech-architect confirms the cost. It's the cheapest way to make an experiment's result visible. |
+| OD-20 | 6D: trait signals read free proportions with tolerances, so small hand-pour differences don't count as changes (progression §5). | Yes. Without it, nearly every hand feed counts as a change, and every starter turns `sensitive`. |
+| OD-21 | 6D: the dry crumb (flour with little or no water, `dormant` cause `dry`) needs its own look. art-director says a matte, lumpy, floury surface is new shader work (a `VisualParams` field or mapping, T1 and T2) outside their 6D brief. Wet soup mostly fits today's look, and low fills need only a check. | Build the crumb in 6D if the director can staff it, because hard rule 2 says the jar must not look like a paste when the sim says crumb. If not, map the dry end to today's closest look (most lumps, no sheen, full dullness, flat) for 6D and build the crumb right after. Never ship a glossy paste for a crumb. |
 
 ## 11. Phase 6: hands-on care, the design intent
 
@@ -220,5 +230,6 @@ The user asked for three things after playing on the iPhone: always knowing the 
 | Hold the jar (6B, D-089) | Where to look. | No readings, nothing scored. It makes the inspect cards' signs visible up close. |
 | The screw lid (6B) | Open it to smell, look in or feed. | Leaving it off costs nothing. It's never saved. |
 | Feed by hand (6C, D-088) | The exact grams, by eye and hand. | A target on every step, a one-tap assist, gentle bounds, no failure, and the 2-tap quick path stays. |
+| Free feeding (6D, D-115) | The proportions and the flours, by hand, in any order. The user's words: "a place for experimentation". | Numbers are an indication, not targets: a live ratio and hydration, one quiet usual-range word, and only physical limits. "Do it for me" repeats the player's own last feed. The consequence is the next rise, shown in the jar, the forecast and the journal (mechanics §16). |
 
-Leniency is unchanged: mold is the only loss (D-025), and normal life never ruins the starter. A hand feed cut short applies nothing.
+Leniency is unchanged: mold is the only loss (D-025), and normal life never ruins the starter. A hand feed cut short applies nothing. In 6D no proportion can cause a loss, and a pinch of flour must not become a free mold reset (mechanics §16.12, S2).
