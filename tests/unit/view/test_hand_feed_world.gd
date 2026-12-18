@@ -231,7 +231,7 @@ func test_entry_props_in_jar_on_the_scale_and_the_step_framing() -> void:
 	var want: OrbitCamera.Pose = world.hand_feed.framing(FeedDraft.STEP_DISCARD, world.rig)
 	check_close(world.rig.pitch, want.pitch, 0.0, 0.01, "the Discard framing's pitch")
 	check(world.rig.target.distance_to(want.target) < 1e-4, "and its target")
-	for id: StringName in [&"scale", &"bowl", &"flour", &"scoop", &"jug", &"spoon", &"band"]:
+	for id: StringName in [&"scale", &"bowl", &"jug", &"spoon", &"band"]:
 		var r: Rect2 = world.prop_rect(id)
 		check(r.size.x > 0.0 and r.size.y > 0.0, "prop_rect(%s) is on screen: %s" % [id, r])
 	check(world.pops_should_mute(), "pops are muted for the whole hand feed")
@@ -551,16 +551,7 @@ func test_the_spoon_and_scoop_keep_their_pace_at_the_assists_rate() -> void:
 			"the spoon moves at most %.0f mm a frame at 60 g/s (%.1f mm; 6C moved up to 160)"
 			% [HandFeedView.PROP_STEP_MAX_MM, spoon_mm])
 	check(not world.hand_feed.is_animating(), "and has finished its last trip")
-	_go(FeedDraft.STEP_FLOUR)
-	_frames(HandFeedView.TARE_S + 0.1)
-	var add: Callable = func() -> void:
-		if draft.flour_g + g_per_frame <= 90.0:
-			draft.flour_g += g_per_frame
-			_changed()
-	var scoop_mm: float = _max_step_mm(HandFeedProps.SCOOP, 3.5, add)
-	check(scoop_mm <= HandFeedView.PROP_STEP_MAX_MM,
-			"the scoop moves at most %.0f mm a frame at 60 g/s (%.1f mm; 6C moved up to 74)"
-			% [HandFeedView.PROP_STEP_MAX_MM, scoop_mm])
+	# The scoop left the GLB with 6D (art §24.6.6); the 6D bag arcs get their own bound test in wave 2.
 
 
 func test_the_jug_and_the_stirring_spoon_keep_the_bound() -> void:
