@@ -1,5 +1,5 @@
 {
- "spec": "starter-simulation-spec.md v1.2",
+ "spec": "starter-simulation-spec.md v1.3",
  "dt_s": 60.0,
  "row_rule": "every whole hour, after that minute's events, before that minute's step",
  "start_states": {
@@ -56,7 +56,27 @@
   "tau_h": 1.5,
   "dt_s": 60.0,
   "t_env_min": 0.0,
-  "t_env_max": 40.0
+  "t_env_max": 40.0,
+  "fresh_full": 0.4,
+  "kept_min_g": 0.001,
+  "culture_hyd_max": 10000.0,
+  "h_eff_min": 1.0,
+  "h_eff_max": 1000.0,
+  "dry_zero": 20.0,
+  "dry_full": 40.0,
+  "dry_dormant": 0.5,
+  "wet_from": 200.0,
+  "wet_to": 500.0,
+  "wet_ret_min": 0.1,
+  "thin_ref": 300.0
+ },
+ "free": {
+  "capacity_g": 200.0,
+  "scrape_g": 5.0,
+  "usual_ratio_min": 1.0,
+  "usual_ratio_max": 10.0,
+  "usual_hyd_min": 60.0,
+  "usual_hyd_max": 125.0
  },
  "flours": {
   "white_bread": [
@@ -276,6 +296,41 @@
    "file": "T26.json",
    "description": "Hand feed at the 50 g total (spec \u00a721.4): keep 25 g + 13 g + 12 g (flour near its min), then at 24 h keep 10 g + 20 g + 20 g, 48 h",
    "rows": 49,
+   "final_state": "hungry"
+  },
+  {
+   "id": "T27",
+   "file": "T27.json",
+   "description": "Free feeds at the ratio edges (spec \u00a722): keep 160 g + 16 g + 16 g (1:0.1), then at 24 h keep 2 g + 99 g + 99 g (1:50), 72 h",
+   "rows": 73,
+   "final_state": "hungry"
+  },
+  {
+   "id": "T28",
+   "file": "T28.json",
+   "description": "Flour only: keep 50 g + 100 g flour (20%), a dry crumb at the counter until it molds, 10 d",
+   "rows": 241,
+   "final_state": "moldy"
+  },
+  {
+   "id": "T29",
+   "file": "T29.json",
+   "description": "Flour-only crumb 24 h, then water only (keep 100 g + 80 g water), then 1:1:1 at 36 h and 48 h, 72 h",
+   "rows": 73,
+   "final_state": "hungry"
+  },
+  {
+   "id": "T30",
+   "file": "T30.json",
+   "description": "No-flour actions on a 1:1:1 feed: a stir at 3 h, water (keep 100 g + 50 g) at 6 h, a pour-out to 60 g at 9 h, a pinch (60 g + 2 g + 2 g) at 36 h, water to about 400% (keep 40 g + 120 g) at 60 h, 84 h",
+   "rows": 85,
+   "final_state": "dormant"
+  },
+  {
+   "id": "T31",
+   "file": "T31.json",
+   "description": "Blends and wide hydration: keep 50 g + rye 25 g, whole wheat 15 g, white 10 g + 50 g water; at 12 h keep 30 g + 30 g white + 120 g water (about 300%); at 36 h keep 20 g + 60 g spelt + 20 g water; 60 h",
+   "rows": 61,
    "final_state": "hungry"
   }
  ]

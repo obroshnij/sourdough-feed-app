@@ -1,5 +1,5 @@
 extends TestCase
-## DIFF-01 (test-plan §2.2): the GDScript sim replays the 26 golden schedules written by
+## DIFF-01 (test-plan §2.2): the GDScript sim replays the 31 golden schedules written by
 ## `python3 -I tools/sim-reference/sim.py trace tests/golden/reference_traces` and matches
 ## every stored field at every hourly row within |a - b| <= 1e-9 * max(|a|, |b|) + 1e-12.
 ## Labels (state, rise_phase, dormant_cause) must match too, except within one 60 s step of
@@ -14,12 +14,22 @@ extends TestCase
 ##   StateDeriver.derive(s, env) -> DerivedState (.state, .rise_phase, .dormant_cause; null = &"")
 ##   s.to_dict() keys = the trace row names
 ## Only sourdough-scientist changes what sim.py writes; QA copies the output in when asked. T25 and T26
-## (f1b0026, spec v1.2 §21.4) are hand feeds at the 200 g and 50 g totals. run.sh's golden-fresh lint
-## fails if the traces drift from sim.py.
+## (f1b0026, spec v1.2 §21.4) are hand feeds at the 200 g and 50 g totals. T27 to T31 (spec v1.3 §22,
+## 6D free feeding) cover the ratio edges (1:0.1 and 1:50), a flour-only dry crumb to mold, its revival
+## by water, the no-flour actions (a stir, water, a pour-out) and a pinch, and blends at 300%. Their
+## expected values need §22 in the GDScript sim (feed strength, the dry factor, the 0.001 g floor), which
+## T1's 6D core brings. Until T1 lists V1_3_MILESTONE, DIFF-01 replays the 26 traces the sim's spec covers
+## and names the 5 that wait; from that merge on it replays all 31 and needs all 31 to match. Nothing is
+## skipped: the completeness test below checks all 31 files and 4,619 rows either way, and run.sh's
+## golden-fresh lint fails if any trace drifts from sim.py.
 
 const TRACE_DIR := "res://tests/golden/reference_traces"
-const EXPECTED_TRACES := 26
-const EXPECTED_ROWS := 4086
+const EXPECTED_TRACES := 31
+const EXPECTED_ROWS := 4619
+## Traces whose expected values need spec v1.3 §22 (6D free feeding) in the GDScript sim.
+const V1_3_TRACES: PackedStringArray = ["T27", "T28", "T29", "T30", "T31"]
+## T1's milestone that brings §22 into the GDScript sim (tests/lib/t1_api.gd). From it on, all 31 replay.
+const V1_3_MILESTONE: StringName = &"p6d_core"
 const REL_TOL := 1e-9
 const ABS_TOL := 1e-12
 const LABELS: PackedStringArray = ["state", "rise_phase", "dormant_cause"]
@@ -98,11 +108,22 @@ func test_diff_01_gdscript_sim_matches_reference() -> void:
 		if not check(pair[0] != null, "m2_sim landed but class %s is missing" % pair[1]):
 			return
 	var manifest: Dictionary = _read_json(TRACE_DIR.path_join("manifest.json"))
+	var v1_3: bool = T1Api.landed(V1_3_MILESTONE)
+	var listed: PackedStringArray = PackedStringArray()
+	for entry: Variant in manifest.get("traces", []):
+		listed.append(String((entry as Dictionary).get("id", "")))
+	for id: String in V1_3_TRACES:
+		check(listed.has(id), "%s (spec v1.3) is in manifest.json" % id)
+	var expected: int = EXPECTED_TRACES if v1_3 else EXPECTED_TRACES - V1_3_TRACES.size()
 	var started_ms: int = Time.get_ticks_msec()
 	var report: PackedStringArray = PackedStringArray()
 	var traces_ok: int = 0
+	var waiting: PackedStringArray = PackedStringArray()
 	for entry: Variant in manifest.get("traces", []):
 		var info: Dictionary = entry
+		if not v1_3 and V1_3_TRACES.has(String(info.get("id", ""))):
+			waiting.append(String(info.get("id", "")))
+			continue
 		var trace: Dictionary = _read_json(TRACE_DIR.path_join(String(info.get("file", ""))))
 		var mismatches: PackedStringArray = _replay(trace)
 		if check(mismatches.is_empty(), "%s (%s): %d mismatches" % [info.get("id"), info.get("description"), mismatches.size()]):
@@ -110,11 +131,14 @@ func test_diff_01_gdscript_sim_matches_reference() -> void:
 		else:
 			for i: int in mini(mismatches.size(), MAX_REPORTED_PER_TRACE):
 				report.append("  %s %s" % [info.get("id"), mismatches[i]])
-	check_eq(traces_ok, EXPECTED_TRACES, "traces matching the reference")
+	check_eq(traces_ok, expected, "traces matching the reference")
 	if not report.is_empty():
 		fail("first mismatches per trace (trace, hour, field, reference, ours):\n" + "\n".join(report))
 	print("  DIFF-01: %d of %d traces match, %.1f s (Mac estimate)"
-			% [traces_ok, EXPECTED_TRACES, (Time.get_ticks_msec() - started_ms) / 1000.0])
+			% [traces_ok, expected, (Time.get_ticks_msec() - started_ms) / 1000.0])
+	if not waiting.is_empty():
+		print("  DIFF-01: %s (spec v1.3 §22) not replayed: they replay from T1 milestone %s, which brings §22 into the GDScript sim"
+				% [", ".join(waiting), V1_3_MILESTONE])
 
 
 ## Replays one schedule exactly like sim.py run_schedule: per minute k, apply that minute's
