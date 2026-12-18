@@ -906,7 +906,8 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 | Field | Type | Unit | Notes |
 |---|---|---|---|
 | `jar_g` | float | g | `mass_g` when the counter opened, hooch included |
-| `culture_hydration_pct` | float | % | `culture_hydration` when the counter opened. `hydration_pct()` reads it |
+| `culture_hydration_pct` | float | % | `culture_hydration` when the counter opened. `hydration_pct()` reads it, and caps its result at `SimConstants.CULTURE_HYD_MAX` (10,000%), as `sim.py` does |
+| `state_at_open` | `StarterState` | | A copy of the state when the counter opened, null on a refusal (T1, 684cc9b). `notes()` feeds a copy of it, and `hydration_pct()` reads its hooch for a stir-in. With no copy, the hooch comes from `hooch_g ÷ (0.3 × jar_g)` |
 | `hooch_g` | float | g | `FeedLimits.hooch_g(s)` when hooch was visible (>= `CatchUp.HOOCH_VISIBLE`), else 0 |
 | `hooch_state` | StringName | | `none` (no visible hooch), `on_top`, `poured` or `stirred` |
 | `kept_g` | float | g | The starter from before the feed still in the jar. Starts at `jar_g`, includes the hooch until it is poured |
@@ -983,7 +984,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 - **`FeedRecipe`** (`src/sim/feed_recipe.gd`, pure, T1) and **`data/feed_recipe.json`** (T1 creates it from mechanics §16.3; the numbers are game-designer's) replace `FeedAmounts`, with the same read-once pattern.
   - The file holds `first_feed` (kept 50, `{white_bread: 50}`, water 50, `pour_off`) and `routine_big_ratio` (3.2).
   - `Session` reads it once with `FileAccess` (core, never sim). If it is missing or invalid, it uses `builtin()` with one `push_error`.
-  - A test pins `builtin()` to the file. `Traits` keeps its own 3.2 in code, and a test pins the two equal.
+  - A test pins `builtin()` and the file to 3.2. `FeedRecipe` is the only home of 3.2 today: `Traits` has no such constant (busy is 2.0, slow 5.0). If wave 2 gives `Traits` a use for it, `Traits` reads `FeedRecipe`'s value, or a test pins the two equal.
 - **`FeedRecipe.repeat(last, avail_g, capacity_g, scrape_g) -> FeedAction`** (an instance method; `last` null means `first_feed`) gives gd-6d's rule (mechanics §16.3):
   - Start from `last` (`PlayerHistory.last_feed`, which only a feed with flour updates), or `first_feed` when there is none. An unknown flour id's grams go to `white_bread`.
   - `avail_g` is the jar after the plan's hooch choice.

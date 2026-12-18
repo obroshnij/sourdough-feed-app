@@ -245,7 +245,7 @@ All three pure, in `src/sim/` (T1). None is ever saved. `architecture.md` §17.2
 |---|---|---|---|---|
 | `version` | int | | 1 | The file's own format, not the save's |
 | `first_feed` | `FeedAction` dict | g | passes `FeedLimits.check()` on a 50 g jar | "Do it for me" before any feed with flour. Same shape as `PlayerHistory.last_feed` |
-| `routine_big_ratio` | float | flour ÷ kept | > 0 | The routine note shows when the last feed was under it. `Traits` keeps its own 3.2, and a test pins the two equal |
+| `routine_big_ratio` | float | flour ÷ kept | > 0 | The routine note shows when the last feed was under it. The only home of 3.2: `Traits` has no such constant today |
 
 - `repeat(last: FeedAction, avail_g, capacity_g, scrape_g) -> FeedAction` (`last` null means `first_feed`): `architecture.md` §17.4. Whole grams, each present flour at least 1 g, the keep at least min(scrape, `avail_g`), the total at most `capacity_g`, the ratio kept as closely as whole grams allow.
 
@@ -375,6 +375,13 @@ Cap: **400 entries or 100 KB of saved bytes** (`JournalEntry.CAP`, `BYTE_CAP`), 
 | `feed_flour_m` | float | 0..0.03 | The dry flour layer on top, in meters, from `flour_g` over the jar's inner area |
 | `feed_water_m` | float | 0..0.03 | The water layer, in meters |
 | `feed_mix` | float | 0..1 | `draft.stir`: 0 in layers, 1 one paste. At 1 the whole `VisualParams` equals `from_state()` right after the feed, within 0.001 per field. 6D: the close stir lands it at 1 before the lid seats (`architecture.md` §17.5) |
+
+**6D: the dry and wet ends** (spec v1.3 §22.9, art-6d's request). Two `VisualParams` fields that no shader declares yet, so they sit in `VisualParams.PENDING_FIELDS`, apart from `PENDING_UNIFORMS`, which T2's uniform test checks against the shaders (T1, 684cc9b). `copy()` and `to_dict()` carry them, and nothing sets them on a shader. They stay 0 until T1's 6D core maps them, so every existing look, trace and golden is unchanged. When T2 declares one in the starter shaders, T1 moves it into `UNIFORMS` in one small commit.
+
+| Field | Type | Range | Meaning |
+|---|---|---|---|
+| `crumb` | float | 0..1 | The dry crumb: 1 − `Sim.dry_factor()`. 0 from an effective hydration of 40% up, 0.5 at 30% (where the readings `dry_crumb` and `crumbly` start), 1 at 20% and below. The same in every state, the fridge and unhealthy included, with mold drawn on top. Never drives dullness, the unhealthy tell |
+| `liquid` | float | 0..1 | The wet end: smoothstep(125, 250, effective hydration). Exactly 1 when consistency reads `watery` (250 and up) |
 
 Non-uniform fields: `cover: StringName` (which lid node is visible). The place set (Phase 4, `art-direction.md` §19) is **not** a `VisualParams` field: it comes from the environment, and the view reads `StarterSnapshot.location` from `state_changed` (`architecture.md` §8.1).
 
