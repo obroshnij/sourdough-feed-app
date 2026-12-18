@@ -50,7 +50,7 @@ These are agreed with `narrative-designer` (2026-11-26). Beat ids are theirs. Na
 | B8 | 6:00 | Handoff: "It should be at its best around lunchtime" (time-of-day words from the forecast). One line says the fridge is a pause button for busy days. The first journal entry is written. | When to come back. The fridge exists. | Forecast, `journal` |
 | Free | 7:00 to 15:00 | Optional free play. `environment` is open (counter, warm_spot, fridge). No more forced steps. | Exploration. | `environment` |
 
-**Skip path:** "I've kept a starter before" skips B2, B3, B5 and B6. It keeps B4 and the B7 feed at the counter with no coaches, opens every P0 and P1 option at once, and marks every flour lesson as given (see [`progression.md`](progression.md) §3).
+**Skip path:** "I've kept a starter before" skips B2, B3, B5 and B6. It keeps B4 and the B7 feed at the counter with no tour coaches, only one read coach (`COUNTER_COACH_FIRST`, mechanics §16.13), opens every P0 and P1 option at once, and marks every flour lesson as given (see [`progression.md`](progression.md) §3).
 
 **Length:** the tour's target is under 7 minutes. The 6C hand feed adds about a minute to B7, so the target is 8 minutes from 6C (D-093). Holding the jar is taught after the tour, not in it (mechanics §13).
 

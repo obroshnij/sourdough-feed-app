@@ -411,7 +411,7 @@ These are for `qa-engineer`. Scenario first, then the pass condition. "Steady st
 | BT-22 | Feed cut short (§15.5) | Cancel, kill, or background for 10 min or more, at every step before the lid closes: the starter, environment, history, journal and ledger equal a run where the feed never started. Background for under 10 min: the feed resumes at the same step with the same grams. Entering `moldy` mid-feed: nothing applied, `mold_found` shows, no toast. |
 | BT-23 | Bounds (§15.4). **6D:** replaced by BT-27 | Scripted gestures past every bound (scrape to empty, pour flour and water without stopping, stop flour at 0 g): every applied feed lies inside the bounds, and no step ever blocks the player for good. |
 | BT-24 | "Do it for me" repeats (§16.3) | After any feed X, open the counter and tap "Do it for me": the applied action equals X field by field (kept, each flour, water, and the hooch choice when hooch is visible), whenever the jar holds at least X's keep. With no last feed: 50 g kept, 50 g `white_bread`, 50 g water. After a lost starter and Start again: still X, clamped if needed. |
-| BT-25 | Repeat clamps (§16.3) | The jar holds J < X's keep K: kept = J, each flour and the water = round(grams × J ÷ K), any flour ≥ 1 g, and flour ÷ kept and hydration equal X's within rounding. X over capacity: total ≤ 200 g, with the same ratio within rounding. Mid-feed taps never pour starter back or take flour or water out. |
+| BT-25 | Repeat clamps (§16.3) | The jar holds J < X's keep K: kept = J, each flour and the water = round(grams × J ÷ K), any flour ≥ 1 g, and flour ÷ kept and hydration equal X's within rounding. X over capacity: total ≤ 200 g, with the same ratio within rounding. "Within rounding" means each part is within 0.5 g of its exact scaled value, plus at most the 1 g correction (§16.3's rounding row, D-120). Mid-feed taps never pour starter back or take flour or water out. |
 | BT-26 | Any order (§16.2) | Seeded random sequences of moves (pour out, each flour, water, stir, in any order and repeated) inside the limits: never refused, and the commit equals the draft's grams exactly. A pour-out after an addition leaves the ratio and shares unchanged within float tolerance. |
 | BT-27 | Only physical limits (§16.5) | Scripted gestures: adding past 200 g stops at 200 g, and pouring out stops at 5 g. Nothing else stops or waits at any ratio or hydration, flour only and water only included. No note ever blocks the lid. |
 | BT-28 | The usual-range word (§16.5) | Silent for every feed inside both bands (1:1 and 1:10, 60% and 125% included). Never shown during a pour or within 1 s after one ends, nor while flour or water is 0, except from the start of the lid twist. Shown after the settle for 1:0.5, 1:12, 55% and 130%. The lid twist always completes. |
@@ -715,7 +715,7 @@ There's no undo and no take-back. ✕ costs nothing but the motions, so a player
 | Grams | In normal play, exactly the last feed's grams, with no scaling. `mass_g` only changes at feeds, so the jar holds what the last feed left and the same grams always fit. |
 | The jar holds less than the keep | This happens after a big keep and a hooch pour-off, or with a new starter. "The jar" is `mass_g`, minus `hooch_g` when the plan pours the hooch off (spec §21.3). Keep all of it, and scale each flour and the water by (jar ÷ keep). The ratio, the hydration and the blend shares stay, so the timing is still the one the player chose (only ratios matter to the sim, spec V23). |
 | Over the jar's capacity | This only happens with an older save or a smaller container (P2). Scale keep, each flour and water down together to fit. |
-| Rounding | Whole grams, rounded half away from zero, as the scale shows. Any flour in the recipe keeps at least 1 g. The keep is at least the scrape. |
+| Rounding | Whole grams, rounded half away from zero, as the scale shows. Any flour in the recipe keeps at least 1 g. If rounding leaves the total 1 g over capacity, the gram comes off the water first, then off the largest flour, never taking a flour under 1 g. The keep comes last, and stays at least the scrape or the whole jar, whichever is less (T1's `FeedRecipe.repeat()`, D-120). |
 | When the targets are set | Once, when the counter opens. They don't move during the feed. |
 | Tapped mid-feed | It finishes toward the targets, only in the directions physics allows. Starter goes down to the keep, but never back up. Each flour and the water go up to their grams, but never down, and the jar's capacity still stops them. Anything already past its target stays. Then it stirs, places the band and closes the lid. |
 | Hooch | Last time's choice if last time had one, otherwise `pour_off` (§2.5). Only while hooch is visible. |
@@ -806,7 +806,17 @@ One line suggesting the usual next move, given the jar. Nothing waits for it.
 
 ### 16.8 The result card
 
-As for any feed: the forecast for the committed grams (§6), or `FEED_FIT_FRIDGE` in the fridge. One optional addition for 6D (§16.9, E2).
+As for any feed: the forecast for the committed grams (§6), or `FEED_FIT_FRIDGE` in the fridge. One addition for 6D, the timing comparison (§16.9, E2; accepted in D-116):
+
+| Rule | Value |
+|---|---|
+| When | Only when this feed differs from the last one by progression §5's change rule. Not on the first feed ever, not in the fridge (no forecast), and not for a crumb (no peak). |
+| What it compares | This feed's forecast peak against "feeding like last time": what "Do it for me" would have applied (§16.3, with its clamps), from the same state at the commit and with the same random draw (`feed_u`, spec §17). So the difference is the recipe alone, never the ±0.5 h jitter. |
+| Δ | This feed's peak minus last time's, in hours. |
+| Under 0.5 h either way | `FEED_COMPARE_SAME`. |
+| 0.5 h or more | Round half away from zero, so it's at least 1, and use `FEED_COMPARE_LATER` or `_SOONER` with `{hours}`. |
+| Why 0.5 h | Narrative's starting numbers, accepted. At 1:1:1 and 22 °C a whole wheat starter peaks 0.6 to 0.8 h before a white one (spec V5 and §5: 5.5 to 5.7 h against 6.3 h), and the player should see that as "about 1 h sooner". A 1 h threshold would call it "about the same", hiding the very change the flour lesson describes. |
+| Cost | One extra forecast after the props leave, off the commit frame (D-116). |
 
 ### 16.9 Experimentation as play
 
@@ -815,7 +825,7 @@ The game reflects an experiment back to the player through real consequences, ne
 | # | What | Cost | When |
 |---|---|---|---|
 | E1 | The journal line records the ratio, hydration and flours of every feed, blends included (§16.11). | Copy only. The facts are already saved (`journal_facts()`). | **6D, required** |
-| E2 | When this feed differs from the last one (by the change rule in progression §5), the result card adds one line comparing the timing: "About 3 h later than feeding like last time." Both forecasts come from the same state at the commit, so the difference is the recipe alone. | One extra forecast at the commit, none while pouring. | **6D, recommended**, if tech-architect confirms the cost |
+| E2 | When this feed differs from the last one (by the change rule in progression §5), the result card adds one line comparing the timing: "About 3 h later than feeding like last time." Both forecasts come from the same state at the commit, so the difference is the recipe alone. | One extra forecast after the props leave, off the commit frame, none while pouring. | **6D, accepted (D-116).** The rule is in §16.8. |
 | E3 | The journal's peak line says how long after the feed it peaked: "Peaked 9 h after feeding, more than doubled." | One placeholder. `since_feed_s` at the peak is known. | **6D, optional** |
 | E4 | The usual-range word's tap line and the result card's "what to expect" line (§16.5) teach why a stiff, runny, small or big feed behaves as it does. | Copy only | **6D, required** (part of §16.5) |
 | E5 | A "recipes" page in the journal: each recipe the player has used (ratio band × hydration band × flours), how often, and its typical peak hours and height. Derived from journal entries. | A journal view | Later (P1) |
@@ -867,7 +877,7 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 | B7 | The free counter, with the usual-move hint on and narrated one move at a time (narrative's do-coaches follow §16.6's order), with the first-feed numbers: keep about 50 g, 50 g flour, 50 g water. "Do it for me" is always visible, so tapping straight through is fine. No order is enforced, and a coach follows whatever the player does next. |
 | Done | B7 ends when a feed commits (flour went in). A lid closed with no flour leaves the coach on "add flour". "Skip tour" stays at every beat. |
 | Length | About the same as 6C's B7, so the 8-minute target stays (D-093). |
-| Skip path | The counter with the hint and no coaches. |
+| Skip path | The counter with the hint and no tour coaches. The first counter visit outside the tour shows one read coach, `COUNTER_COACH_FIRST`, dismissed by any touch (ux §25.10, narrative §8.2, D-119). |
 
 ### 16.14 Leniency and safety check
 
