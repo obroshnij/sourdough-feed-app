@@ -18,7 +18,7 @@ Python 3.8 or newer, standard library only. Verified with Python 3.15.2 on macOS
 ```bash
 python3 -I tools/sim-reference/sim.py vectors        # V1 to V36 (spec §18), 1851 checks, about 12 s
 python3 -I tools/sim-reference/sim.py calibration    # calibration rows (spec §15)
-python3 -I tools/sim-reference/sim.py all            # both, about 13 s on the Mac
+python3 -I tools/sim-reference/sim.py all            # both, about 15 s on the Mac
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # golden JSON traces (below)
 python3 -I tools/sim-reference/sim.py caps --seed 1 --count 10000 --out FILE   # hand-feed cap sweep (below)
 ```
