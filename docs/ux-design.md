@@ -1028,7 +1028,7 @@ These are hard maximums in characters, spaces included. They were computed on a 
 | Attention sheet body | 280 | scrolls |
 | Button label (every button, choices included) | 18 | 1 / 1 |
 | Away summary: heading / each moment row (≤ 3 rows) | 26 / 44 | row 2 / 3 |
-| Feed result card: forecast / reaction (optional) | 60 / 60 | 2 / 3 each |
+| Feed result card: forecast / compare / expect / reaction (each optional but the forecast) | 60 each | 2 / 3 each. At most 3 lines of copy: the forecast, then `FEED_COMPARE_*`, then one `FEED_EXPECT_*`. The reaction shows only when compare or expect is missing (6D, §25.9) |
 | Smell result: title / body (sensory 60 + note 30) / meaning line | 20 / 90 / 90 | 1 / 1, 3 / 4, 3 / 4 |
 | Inspect chip label | 11 | 1 / 2 |
 | Inspect observation / meaning | 90 / 90 | 3 / 4 each |
@@ -2391,6 +2391,13 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 | 4 | `COUNTER_NOTE_LAST_TIME` ("Last time: 1 : 2 : 2, 100% water"), so "Do it for me" isn't a mystery | When the counter opens | At the first change |
 | 5 | The usual next move (`COUNTER_HINT_*`, from the draft's `next_hint()`) | After 3 s with no touch. Always shown in B7 | At the next touch |
 
+**A tap on a word explains it** (narrative, game-copy §7.4). While a usual-range word shows, the note slot is a button: its hit area is the plate's full width and at least 44 pt tall, reaching into the plate's bottom padding.
+- A tap swaps the word for its `_TAP` line (90, up to 3 lines) in the same slot.
+- With two words, the first tap shows the ratio's line, a second tap the hydration's, and a third brings the words back. One line at a time keeps the plate short.
+- The words come back at the next pour, or after 8 s with no touch.
+- The tap is UI, not 3D: it never shows or hides the controls.
+- Measured: the longest `_TAP` lines ("Stiff, like a soft dough..." 564 pt, "Too dry to reach its food..." 576 pt) take 2 lines at 311 pt.
+
 **Quiet means:**
 - No sound, no haptic, no color, no icon. It never blocks and never waits.
 - Copy never calls stiff, runny, small or big wrong (sourdough-scientist: 50% and liquid starters are real traditions).
@@ -2409,7 +2416,7 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 
 A word added after line 1 (about 85 pt for "small feed") would pass 255, which is why the note has its own line.
 
-**Plate heights at 100%:** 64 pt (1 line; ✕ sets it), 65 (2 lines), 89 (3), 111 (a 4-flour blend with a note). The composition keeps the region's top 24 pt free for the 4-line case (§25.3 rule 6).
+**Plate heights at 100%:** 64 pt (1 line; ✕ sets it), 65 (2 lines), 89 (3), 111 (a 4-flour blend with a note), and at most 155 (a 2-line blend with a 3-line `_TAP` line). At 155 the plate ends at SE y 183 and Pro Max y 225, above art's highest prop pixel (SE 194, Pro Max 277) and well above the jar, so nothing reframes (§25.3).
 
 **The scale's display** shows the jar's total in whole grams: the 6C `Label3D` with `tnum`, the jar tared. Grams live there and in the pour tag, never on the live plate (game-designer).
 
@@ -2435,7 +2442,7 @@ A word added after line 1 (about 85 pt for "small feed") would pass 255, which i
 
 | Case | What happens |
 |---|---|
-| Lid on, flour added | **A feed.** The usual-range word shows as the twist starts (§25.7). If anything is loose, a 1.0 s stir plays first (sourdough-scientist, architecture §17): with the button it runs before the lid lifts; with the carry, the lid waits 20 mm above the mouth (`feed_close_held()`), the spoon stirs, then the lid seats (at most 2.0 s after the drop). Then one `FeedAction` with the jar's grams (ADR-018) and the settle beat (§24.6): the camera home in 600 ms, the props out, the pill and the info line changing at `feed_moment(&"settle")`, and the result card with the forecast for those grams. The result card compares the timing with last time (D-116, OD-19). A flour-only dry crumb is a feed too. It reads `dormant` (cause `dry`), the jar shows the dry crumb's own matte, lumpy look (D-116, art §8, built in 6D), and the result card says what to expect (game-designer) |
+| Lid on, flour added | **A feed.** The usual-range word shows as the twist starts (§25.7). If anything is loose, a 1.0 s stir plays first (sourdough-scientist, architecture §17): with the button it runs before the lid lifts; with the carry, the lid waits 20 mm above the mouth (`feed_close_held()`), the spoon stirs, then the lid seats (at most 2.0 s after the drop). Then one `FeedAction` with the jar's grams (ADR-018) and the settle beat (§24.6): the camera home in 600 ms, the props out, the pill and the info line changing at `feed_moment(&"settle")`, and the result card with the forecast for those grams. The result card compares the timing with last time (D-116, OD-19): under the forecast come `FEED_COMPARE_*`, then one `FEED_EXPECT_*` (narrative, 60 each). At most 3 lines of copy, so the starter's reaction line shows only when one of those two is missing (§15). A flour-only dry crumb is a feed too. It reads `dormant` (cause `dry`), the jar shows the dry crumb's own matte, lumpy look (D-116, art §8, built in 6D), and the result card says what to expect (game-designer) |
 | Lid on, no flour, but grams moved or a stir | **An adjust** (game-designer, mechanics §16). It applies with its own journal line. The settle beat runs, with no result card. A toast shows the adjust's line. The info line's weight changes at the settle. A water or stir adjust can restart the rise, and a tap on the status gives the new forecast as always |
 | Lid on, nothing done, no stir | The canceled ending, quietly: the props go out and no toast shows. The jar never changed |
 | ✕ or Android back, any time | Canceled. The jar's draft look crossfades back to the sim's (300 ms, D-114) and the props go out. `HAND_TOAST_STOPPED` shows only if the jar visibly reverts (grams moved, or a stir) |
@@ -2454,7 +2461,7 @@ game-designer (mechanics §16) and narrative-designer (game-copy §7, narrative 
 |---|---|
 | Start | Feed, from the do-coach `ONBOARD_FEED_COACH` on the bar (only while `at_peak`, as §14.4). The counter opens as §25.2, with all four bags (D-116). The read coach `ONBOARD_COUNTER_INTRO` shows first, once |
 | Coach | One do-coach at a time (`ONBOARD_COUNTER_*`), a CoachMark in the region's upper part. Its pointer aims at the prop for `next_hint()`: the lid, the jar, `white_bread`, the jug, the spoon, then the lid. Each names the gesture first, then the button: "Twist the lid off, or tap Lid off." It never covers that prop or the jar, and never blocks a touch |
-| The flour coach | Invites any bag. The pointer aims at `white_bread`, the nearest bag, front right. Narrative's draft: "Hold any flour bag to pour in about {flour_g} g. Bread flour is a fine start." |
+| The flour coach | Invites any bag. The pointer aims at `white_bread`, the nearest bag, front right. Narrative's text (`ONBOARD_COUNTER_FLOUR`, 92ce600): "Hold any flour bag to pour in about {flour_g} g, or hold Flour." It names no flour, and follows the gesture-then-button rule |
 | Following | After any move, the coach re-aims at the next usual move from the jar as it is. An out-of-order move just re-aims it. Nothing waits |
 | Numbers | The coaches say "about {keep_g} g", "about {flour_g} g" and "about {water_g} g", filled from the "Do it for me" targets (50, 50 and 50 on a first feed). Placeholders, not fixed 50s, so a tour starter that holds less than the keep (mechanics §16.3's scaling) never shows a wrong number. That's guidance in the tour only. The scale and the pour tag show the grams |
 | Not coached | Hooch: the tour starter is at peak, so there's no hooch coach. If hooch ever shows, the slot falls back to `COUNTER_HINT_HOOCH`. The band: it moves itself when the lid goes on (mechanics §16.2). Hiding the buttons: the handle's words and its one pulse (§25.5) cover it, to keep one thing at a time |
@@ -2567,14 +2574,15 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | Key | Max | Slot |
 |---|---|---|
 | `COUNTER_BTN_POUR_OUT`, `_FLOUR`, `_WATER`, `_STIR` | 10 each | Counter bar labels, 14 SemiBold in about 84 pt ("Pour out" is 53 pt) |
-| `COUNTER_BTN_LID_OFF`, `COUNTER_BTN_LID_ON` | 12 each | Pill row. `LID_BTN_CLOSE` ("Put lid on") may be reused for "Lid on" |
+| `COUNTER_BTN_LID_OFF`, `COUNTER_BTN_LID_ON` | 12 each | Pill row. Their own keys ("Lid off", "Lid on"), so the two labels match. `LID_BTN_CLOSE` isn't reused |
 | `FEED_BTN_DO_IT` | 18 | Reused, pill row |
 | `COUNTER_BTN_SKIP` | 12 | Pill row while "Do it for me" runs |
 | `COUNTER_HANDLE` | 16 | The handle's words for the first 3 visits ("Tap for buttons") |
 | `COUNTER_LINE_START` | 20 | Line 1 before anything is added ("Just starter") |
-| `COUNTER_LINE_WATER` | 14 | " · {pct}% water". The ratio itself is built by code with " : " |
+| `COUNTER_LINE_WATER` | 14 | "{pct}% water". Code adds the " · " joiner, and builds the ratio with " : ". Worst line 1, measured: "1 : <0.1 : <0.1" (105 pt) plus " · 10000% water" (116) is 221 pt, inside 255 |
 | `COUNTER_LINE_SHARE` | 18 | "{flour} {pct}%", joined with " · " by code |
 | `COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`, `_STIFF`, `_RUNNY`, `_DRY` | 18 each | The usual-range words. Two can show joined by " · ". Never "wrong". The scientist checks `_DRY`'s wording: a dry crumb reads `dormant` (cause `dry`) |
+| `COUNTER_NOTE_<word>_TAP` (5) | 90 each, 3 lines | A tap on the word (§25.7) |
 | `COUNTER_NOTE_FULL`, `COUNTER_NOTE_SCRAPE` | 40 each | The limits. Never an error. "Scrape" is a banned word in the copy checker, so narrative finds another word |
 | `COUNTER_NOTE_LAST_TIME` | 40 | "Last time: {ratio_text}, {pct}% water" |
 | `COUNTER_NOTE_ROUTINE` | 40 | game-designer's routine note, reworded without "hearty" |
@@ -2588,8 +2596,9 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | `HAND_TOAST_STOPPED` | 60 | Reused after ✕ when the jar reverts |
 
 **New placeholders for the checker's worst-case table:**
-- `ratio_text`: 13, as in "1 : 2.4 : 2.4". The existing `ratio` stays at 5 for 6A's "1:5:5".
-- `pct`: 3.
+- `ratio_text`: 15, as in "1 : <0.1 : <0.1" (narrative). The existing `ratio` stays at 5 for 6A's "1:5:5".
+- `pct`: 5, up to the 10,000% guard. "Last time: 1 : <0.1 : <0.1, 10000% water" measures 275 pt, one line in 311.
+- `COUNTER_TAG_OUT` ("−{grams} g") uses U+2212. Figtree-Variable.ttf has the glyph (`FontFile.has_char(0x2212)` is true in Godot 4.7.2, run 2026-12-18).
 - `{flour}` (11) and `{grams}` (3) as today.
 
 **Retire at the 6D docs catch-up** (narrative checks every use first):
