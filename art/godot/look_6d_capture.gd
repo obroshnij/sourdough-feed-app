@@ -2,11 +2,13 @@ extends SceneTree
 ## 6D look check (art-direction §24.7, D-116): the dry crumb, the wet end and low fills. Dev only.
 ## art/ carries .gdignore, so Godot never imports this file or the prototype shader. Run it windowed
 ## (the headless renderer draws nothing), after an import:
-##   Godot --path . -s <abs>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>]
+##   Godot --path . -s <abs>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d]
 ## --looks is art/godot/looks_6d.json (made by looks_6d.py): VisualParams per look, "today" (the mapper as
 ## it is) and "proposed" (art's 6D terms with the crumb and liquid fields), from sim.py v1.3 states. Each look renders twice:
 ## "today" with the game's starter.gdshader, "6D" with art/godot/starter_6d_proto.gdshader (today's
 ## shader plus the §24.7 terms). Writes one PNG per shot, then contact sheets (--sheets).
+## --game-6d draws the "6D" shots with the game's own shader too, for checking T2's port against §24.7.6.
+## Same looks file and file names. The crumb and liquid fields reach the shader through VisualParams.
 
 const CLOSE: Vector2i = Vector2i(640, 800)
 const HOME: Vector2i = Vector2i(585, 1266)
@@ -16,11 +18,12 @@ const GLASS_R: float = 0.042
 
 var vp: SubViewport
 var world: WorldView
-var today_shader: Shader
+var game_shader: Shader
 var proto_shader: Shader
 var looks: Dictionary = {}
 var out_dir: String = ""
 var sheet_dir: String = ""
+var game_6d: bool = false
 
 
 func _initialize() -> void:
@@ -36,6 +39,8 @@ func _run() -> void:
 			looks_path = a.trim_prefix("--looks=")
 		elif a.begins_with("--sheets="):
 			sheet_dir = a.trim_prefix("--sheets=")
+		elif a == "--game-6d":
+			game_6d = true
 	if out_dir.is_empty() or looks_path.is_empty():
 		push_error("look_6d_capture: pass --looks=<json> --out=<dir>")
 		quit(1)
@@ -57,14 +62,15 @@ func _run() -> void:
 		await process_frame
 	world.apply_look(ViewLook.for_renderer(world.renderer))
 	world.rig.set_process(false)
-	today_shader = world.jar.starter_mat.shader
+	game_shader = world.jar.starter_mat.shader
 	proto_shader = Shader.new()
 	var here: String = (get_script() as Script).resource_path
 	if here.is_empty():
 		here = OS.get_cmdline_args()[OS.get_cmdline_args().find("-s") + 1]
 	proto_shader.code = FileAccess.get_file_as_string(here.get_base_dir().path_join("starter_6d_proto.gdshader"))
-	print("ENV renderer=%s adapter=%s proto_uniforms=%d" % [world.renderer, RenderingServer.get_video_adapter_name(),
-		proto_shader.get_shader_uniform_list().size()])
+	print("ENV renderer=%s adapter=%s proto_uniforms=%d 6d_shader=%s" % [world.renderer,
+		RenderingServer.get_video_adapter_name(), proto_shader.get_shader_uniform_list().size(),
+		"game" if game_6d else "proto"])
 
 	var crumb_looks: Array[String] = ["crumb_35", "crumb_29", "crumb_20", "crumb_flour_only", "crumb_20_ww",
 		"crumb_20_rye", "crumb_20_watch", "crumb_20_unhealthy", "crumb_20_moldy", "normal_100_fed"]
@@ -127,17 +133,19 @@ func _shot(n: String, ver: String, view: String, level_override: float, prefix: 
 			var t: Array = d[k] as Array
 			p.tint = Color(float(t[0]), float(t[1]), float(t[2]))
 		elif k in ["crumb", "liquid"]:
-			continue
+			if p.get(k) != null:   # the VisualParams fields exist from T1's 684cc9b on
+				p.set(k, d[k])
 		else:
 			p.set(k, d[k])
 	if level_override > 0.0:
 		p.level_m = level_override
 	p.cover = &"none" if view == "top" or view == "low" else &"loose_lid"
 	var mat: ShaderMaterial = world.jar.starter_mat
-	mat.shader = proto_shader if ver == "6d" else today_shader
+	var proto: bool = ver == "6d" and not game_6d
+	mat.shader = proto_shader if proto else game_shader
 	world.apply_look(ViewLook.for_renderer(world.renderer))
 	world.set_visuals(p)
-	if ver == "6d":
+	if proto:
 		mat.set_shader_parameter(&"crumb", float(d.get("crumb", 0.0)))
 		mat.set_shader_parameter(&"liquid", float(d.get("liquid", 0.0)))
 	world.jar.set_time_override(CAPTURE_TIME)

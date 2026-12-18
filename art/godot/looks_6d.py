@@ -1,12 +1,17 @@
 """VisualParams for the 6D looks (art-direction.md §24.7.3): sim.py v1.3 states through a Python port of
 VisualMapper.from_derived. Dev only, feeds art/godot/look_6d_capture.gd.
 
-    python3 -I art/godot/looks_6d.py > art/godot/looks_6d.json
+    python3 -I art/godot/looks_6d.py [--sim=DIR] > art/godot/looks_6d.json
+
+--sim=DIR reads sim.py from DIR instead of tools/sim-reference. The committed JSON was made against sim.py at
+3d2ad3e (spec v1.3 crumb fix: a crumb never rises), before that commit reached this branch:
+    git show 3d2ad3e:tools/sim-reference/sim.py > DIR/sim.py
 
 Prints JSON: {look: {"today": {...}, "proposed": {...}, "h_eff": x, "state": s, ...}}.
-"today" is the mapper as it is (src/sim/visual_mapper.gd, 2026-12-18). "proposed" adds art's 6D terms
-(§24.7.2: crumb, liquid), except the activity and bubble_density scaling by c_on, which the prototype
-shader covers by itself. The port is a look-dev aid, not a test oracle: T1's mapper is the truth.
+"today" is the mapper as it is (src/sim/visual_mapper.gd, 2026-12-18). "proposed" adds all of art's 6D
+terms (§24.7.2: crumb, liquid, and activity and bubble_density scaled by c_on), so the game shader can draw it
+once T2 has ported the terms. The prototype shader scales by c_on again, which changes nothing here: every look
+has c_on 0 or 1. The port is a look-dev aid, not a test oracle: T1's mapper is the truth.
 """
 import json
 import math
@@ -14,7 +19,11 @@ import sys
 
 import os  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "sim-reference"))
+SIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "sim-reference")
+for _a in sys.argv[1:]:
+    if _a.startswith("--sim="):
+        SIM_DIR = os.path.abspath(_a[len("--sim="):])
+sys.path.insert(0, SIM_DIR)
 import sim  # noqa: E402
 
 TINTS = {"white_bread": (0.961, 0.922, 0.839), "whole_wheat": (0.847, 0.741, 0.596),
@@ -69,6 +78,10 @@ def mapper(s, env, proposed):
     v["crack"] = 0.0
     v["activity"] = 0.0 if s.moldy else activity
     v["bubble_density"] = 0.0 if s.moldy else clamp(0.05 + 0.85 * activity)
+    if proposed:   # §24.7.2: no pops and no breathing on a crumb
+        c_on = smoothstep(0.35, 0.5, 1.0 - sim.dry_factor(s))
+        v["activity"] *= 1.0 - c_on
+        v["bubble_density"] *= 1.0 - c_on
     bsize = (0.1 + 0.7 * up + 0.3 * fallen) * blend(s, SIZE_K)
     if proposed:
         bsize *= 1.0 - 0.5 * liquid
