@@ -145,3 +145,32 @@ signal hand_feed_input(step: StringName, amount: float)
 ## §16.5). World goes back to the state_changed visuals the way the ending says, and the props leave.
 @warning_ignore("unused_signal")
 signal hand_feed_ended(ending: StringName)
+
+## Phase 6D, free feeding (D-115, ADR-020; architecture §17.7). The 6C signals above stay until T1's removal commit.
+## ui to view. At the start, on every draft change (at most once per frame), and on every state_changed during the
+## feed. World shows only these visuals (Session.jar_draft_visuals(draft)) from the first one until
+## hand_feed_ended. The draft is T3's one JarDraft: read it, never change it. Replaces hand_feed_changed.
+@warning_ignore("unused_signal")
+signal feed_draft_changed(draft: JarDraft, visuals: VisualParams)
+## view to ui. A gesture's proposal (JarDraft.OPS): grams for &"pour_out", &"pour_flour" (into the selected bag)
+## and &"pour_water", circles for &"stir", the level 0..1 for &"band". T3 runs it through JarDraft.apply_op() and
+## answers with feed_draft_changed. &"stir_to" is T3's own, never sent by T2. Replaces hand_feed_input.
+@warning_ignore("unused_signal")
+signal feed_op(op: StringName, amount: float)
+## view to ui. A hold on a bag started, before that hold's first feed_op. T3 calls JarDraft.pick_bag(). A tap on
+## a bag never selects it.
+@warning_ignore("unused_signal")
+signal feed_bag_picked(flour_id: StringName)
+## view to ui. True once, when a press becomes manual (ux §25.4), before that gesture's first feed_op; false when
+## it ends. T3 hides the controls on true.
+@warning_ignore("unused_signal")
+signal feed_manual(active: bool)
+## view to ui. A press that made no gesture (a short release, or a still 500 ms hold on the jar or the lid). target
+## is &"jar", &"lid", &"counter" or a prop id from art's 6D props contract; at is the screen point. T3 shows the
+## controls and that target's tooltip.
+@warning_ignore("unused_signal")
+signal feed_tapped(target: StringName, at: Vector2)
+## view to ui. The carried lid reached the mouth with something loose. T2 holds it 20 mm above, and T3 runs the
+## close stir (architecture §17.5).
+@warning_ignore("unused_signal")
+signal feed_close_held()

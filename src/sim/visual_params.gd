@@ -10,11 +10,16 @@ const UNIFORMS: Array[StringName] = [
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
 	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
 ]
-## Fields that are real in the sim but not yet shader uniforms. T2 declares each in the starter shaders, then
-## T1 moves it into UNIFORMS in one small commit (T2's test_starter_uniforms checks every UNIFORMS name against
-## the shaders). copy() and to_dict() carry them. Empty again since 6C's feed_* fields moved into UNIFORMS
-## (after T2's fb6163a declared them). The view-only tip_slope is not a field, so it never comes here.
+## Fields the starter shaders declare that T1 hasn't moved into UNIFORMS yet. StarterUniforms.apply() sets them,
+## and T2's test_starter_uniforms checks them against the shaders (since fb6163a). copy() and to_dict() carry
+## them. Empty again since 6C's feed_* fields moved into UNIFORMS. The view-only tip_slope is not a field, so it
+## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
+## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Always 0 until
+## T1's 6D core (p6d_core) maps them, so every existing look, trace and golden is unchanged.
+## 6D (D-116, OD-21; spec v1.3 §22.9; art-6d's request): the dry crumb and the wet end.
+const PENDING_FIELDS: Array[StringName] = [&"crumb", &"liquid"]
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -63,6 +68,12 @@ var feed_water_m: float = 0.0
 ## 6C. 0..1, the draft's stir: 0 in layers, 1 one paste. At 1 every other field equals from_state() of the state
 ## right after the feed, within 0.001 (HF-04), so the commit can't pop.
 var feed_mix: float = 0.0
+## 6D. 0..1, the dry crumb: 1 - Sim.dry_factor() of the state (spec v1.3 §22.9). 0 from an effective 40% hydration
+## up, 0.5 at 30% (where the readings `dry_crumb` and `crumbly` start), 1 at 20% and below. The same in every
+## state, the fridge and unhealthy included; mold draws on top. Never drives dullness (the unhealthy tell).
+var crumb: float = 0.0
+## 6D. 0..1, the wet end: smoothstep(125, 250, h_eff). Exactly 1 when consistency reads `watery` (h_eff >= 250).
+var liquid: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 
@@ -71,7 +82,7 @@ func copy() -> VisualParams:
 	var v := VisualParams.new()
 	for u: StringName in UNIFORMS:
 		v.set(u, get(u))
-	for u: StringName in PENDING_UNIFORMS:
+	for u: StringName in PENDING_UNIFORMS + PENDING_FIELDS:
 		v.set(u, get(u))
 	v.cover = cover
 	return v
@@ -84,7 +95,7 @@ func to_dict() -> Dictionary:
 			d["tint"] = [tint.r, tint.g, tint.b, tint.a]
 		else:
 			d[String(u)] = get(u)
-	for u: StringName in PENDING_UNIFORMS:
+	for u: StringName in PENDING_UNIFORMS + PENDING_FIELDS:
 		d[String(u)] = get(u)
 	d["cover"] = String(cover)
 	return d

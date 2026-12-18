@@ -80,6 +80,17 @@ extends Node
 ##   Bus.hand_feed_input through the draft. At the lid's &"on" with cause &"player" or &"assist" on close_lid:
 ##   draft.step = FeedDraft.STEP_DONE, then apply(draft.to_action()) once, then Bus.hand_feed_ended(&"applied").
 ## - On resumed(summary): FeedDraft.survives_resume(summary) decides (T2 and T3 both call it).
+##
+## Phase 6D call sequences (free feeding, architecture §17; contracts commit, ops land in p6d_core):
+## - Feed: draft = begin_feed(); if draft.is_refused(), show draft.reason_key. Otherwise HandFeedFlow (T3) holds
+##   it, sends Bus.feed_draft_changed(draft, jar_draft_visuals(draft)) at the start, on every draft change (at
+##   most once per frame) and on every state_changed, and runs each Bus.feed_op through draft.apply_op(). At the
+##   lid's &"on": apply(draft.to_action()) once when draft.commit_kind() isn't &"none", then
+##   Bus.hand_feed_ended(&"applied"). draft.plan is "Do it for me"'s targets (repeat_feed_action() when the
+##   counter opened).
+## - On resumed(summary): JarDraft.survives_resume(summary) decides (T2 and T3 both call it).
+## - Debug only: --max-fps=<n> replaces ACTIVE_FPS (active_fps()); --ignore-focus-loss makes focus out and in no
+##   background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow read too).
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -139,9 +150,12 @@ const ALERT_OFFER_AWAY: StringName = &"away"
 const ALERT_OFFER_AWAY_MIN_S: int = 86400
 ## D-087: the feed sheet's fixed amounts, as data (FeedAmounts). read_feed_amounts() parses it.
 const FEED_AMOUNTS_PATH: String = "res://data/feed_amounts.json"
+## 6D (architecture §17.4): the first feed and the routine ratio, as data (FeedRecipe). read_feed_recipe() parses it.
+const FEED_RECIPE_PATH: String = "res://data/feed_recipe.json"
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
 const NOT_READY_KEY: StringName = &"REASON_NOT_READY"
-## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction.
+## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction. A debug build's
+## --max-fps=<n> replaces ACTIVE_FPS (active_fps(), architecture §17.7 point 4).
 const ACTIVE_FPS: int = 60
 const IDLE_FPS: int = 30
 const IDLE_AFTER_S: float = 3.0
@@ -205,6 +219,8 @@ var _settings: SettingsStore = null
 var _catalog: SimCatalog = SimCatalog.builtin()
 ## Read on the first get_feed_amounts() (FEED_AMOUNTS_PATH, builtin() if that fails).
 var _feed_amounts: FeedAmounts = null
+## Read on the first get_feed_recipe() (FEED_RECIPE_PATH, builtin() if that fails).
+var _feed_recipe: FeedRecipe = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _rng_seed: int = 0
 var _starter: StarterState = StarterState.new()
@@ -395,6 +411,22 @@ func start_qa_save_loop() -> bool:
 ## the whole feed or none of it.
 func qa_hand_feed_step() -> StringName:
 	return _flags.qa_hand_feed if OS.is_debug_build() else &""
+
+
+## The frame cap while interacting (architecture §17.7 point 4): ACTIVE_FPS, or a debug build's --max-fps=<n>, so
+## a device run can try 120 without a code change. Release builds always get ACTIVE_FPS.
+func active_fps() -> int:
+	if OS.is_debug_build() and _flags.max_fps > 0:
+		return _flags.max_fps
+	return ACTIVE_FPS
+
+
+## D-116 (a T1 ask): a debug build's --ignore-focus-loss, on desktop only. True means focus out and in are not a
+## background or a resume, so a windowed QA run stays valid behind other windows. APPLICATION_PAUSED and a window
+## close still are. T2's World and T3's HandFeedFlow read it to skip their own FOCUS_OUT handling. Always false
+## in a release build and on mobile.
+func ignores_focus_loss() -> bool:
+	return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature("mobile")
 
 
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
@@ -604,6 +636,9 @@ func shutdown() -> void:
 
 
 func _notification(what: int) -> void:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN) \
+			and ignores_focus_loss():
+		return
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			on_background()
@@ -1253,6 +1288,93 @@ func feed_draft_visuals(draft: FeedDraft) -> VisualParams:
 	if draft == null or draft.is_refused():
 		return get_visuals()
 	return VisualMapper.during_feed(_starter, _env, draft)
+
+
+## 6D (architecture §17.6): a fresh JarDraft from the live state, read-only. Nothing to pick: jar_g,
+## culture_hydration_pct, the visible hooch (on_top), kept_g (the whole jar), bags (the unlocked flours in
+## canonical order; p6d_core makes it all four, D-116), plan (repeat_feed_action()), bag (the plan's main flour,
+## else the first bag) and a copy of the state. When refused, only reason_key is set, checked in this order:
+## REASON_NOT_READY (not booted, catching up, in the demo), MOLD_FEED_BLOCKED, REASON_EMPTY_JAR. Mold comes before
+## the empty jar so the safety message is never hidden (hard rule 5). Writes nothing; nothing saves the draft.
+func begin_feed() -> JarDraft:
+	var draft := JarDraft.new()
+	if not _booted or _job != null or _demo != null:
+		draft.reason_key = NOT_READY_KEY
+	elif _starter.moldy:
+		draft.reason_key = GameAction.REASON_MOLDY
+	elif _starter.empty:
+		draft.reason_key = GameAction.REASON_EMPTY_JAR
+	if draft.is_refused():
+		return draft
+	draft.jar_g = _starter.mass_g
+	draft.culture_hydration_pct = _starter.culture_hydration
+	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
+		draft.hooch_g = FeedLimits.hooch_g(_starter)
+		draft.hooch_state = JarDraft.HOOCH_ON_TOP
+	draft.kept_g = draft.jar_g
+	draft.bags = counter_bags()
+	draft.plan = repeat_feed_action()
+	var main: StringName = draft.plan.main_flour()
+	if draft.bags.has(main):
+		draft.bag = main
+	elif not draft.bags.is_empty():
+		draft.bag = draft.bags[0]
+	draft.state_at_open = _starter.copy()
+	return draft
+
+
+## The flours on the counter when it opens, in SimConstants.FLOUR_IDS order. Contracts commit: the unlocked
+## ones (white_bread always). p6d_core makes it all four (D-116).
+func counter_bags() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id: StringName in SimConstants.FLOUR_IDS:
+		if Unlocks.is_open(_history.unlocks, id):
+			out.append(id)
+	return out
+
+
+## 6D (architecture §17.4, mechanics §16.3): "Do it for me"'s plan for the jar now. FeedRecipe.repeat() from
+## PlayerHistory.last_feed (the recipe's first_feed before any feed with flour), with the jar after the plan's
+## hooch choice: mass_g, less the hooch when it is visible and the plan pours it off. Read-only.
+func repeat_feed_action() -> FeedAction:
+	var recipe: FeedRecipe = get_feed_recipe()
+	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
+	var choice: StringName = last.hooch_choice if last != null else recipe.first_feed.hooch_choice
+	var avail: float = _starter.mass_g
+	if choice == &"pour_off" and _starter.hooch >= CatchUp.HOOCH_VISIBLE:
+		avail = FeedLimits.jar_g(_starter, choice)
+	return recipe.repeat(last, avail, SimConstants.JAR_CAPACITY_G, SimConstants.SCRAPE_G)
+
+
+## 6D (architecture §17.4): the first feed and the routine ratio. Read once from FEED_RECIPE_PATH; if the file is
+## missing or invalid, FeedRecipe.builtin() with an error in the log.
+func get_feed_recipe() -> FeedRecipe:
+	if _feed_recipe == null:
+		_feed_recipe = read_feed_recipe(FEED_RECIPE_PATH)
+		if _feed_recipe == null:
+			push_error("Feed recipe not read from %s; using the built-in recipe." % FEED_RECIPE_PATH)
+			_feed_recipe = FeedRecipe.builtin()
+	return _feed_recipe
+
+
+## Parses a feed recipe file (FeedRecipe.from_dict). Null when it can't be read, isn't JSON or is invalid. Logs
+## nothing, so tests can try bad files.
+static func read_feed_recipe(path: String) -> FeedRecipe:
+	if not FileAccess.file_exists(path):
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = json.data
+	return FeedRecipe.from_dict(d)
+
+
+## 6D (architecture §17.5): what the jar shows while the counter is open, VisualMapper.during_jar() on the live
+## state and environment. Read-only. Without a draft, or on a refused one, the live visuals (get_visuals()).
+func jar_draft_visuals(draft: JarDraft) -> VisualParams:
+	if draft == null or draft.is_refused():
+		return get_visuals()
+	return VisualMapper.during_jar(_starter, _env, draft)
 
 
 ## The memorial page before the discard is committed (the starter must be moldy, else null). The same
@@ -2233,7 +2355,7 @@ func on_feedback(moment: StringName) -> bool:
 
 
 func _on_interaction_started() -> void:
-	Engine.max_fps = ACTIVE_FPS
+	Engine.max_fps = active_fps()
 	if _idle_timer != null:
 		_idle_timer.stop()
 
