@@ -2245,7 +2245,7 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 **A tap** is a release within 250 ms that moved 10 pt or less. **Manual** is a press that acts:
 - On a bag, the jug or the spoon (hold verbs): it stays down 250 ms, or moves more than 10 pt. A bag's hold sends `feed_bag_picked(id)` as it starts.
-- On the jar, the band or the lid (drag verbs): it moves more than 10 pt. A still hold there isn't manual, so the controls stay. After 500 ms it shows that thing's tooltip (§25.5).
+- On the jar, the band or the lid (drag verbs): it moves more than 10 pt. A still hold there isn't manual. After 500 ms it counts as a tap (`feed_tapped(target, at)` once, architecture §17.7): the controls show if they were hidden, and that thing's tooltip appears (§25.5).
 - The scale, the bowl, the counter and the wall are never manual.
 
 Only manual gestures act on the jar.
@@ -2367,7 +2367,7 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 | # | Note | Shows | Goes |
 |---|---|---|---|
 | 1 | A limit: `COUNTER_NOTE_FULL` or `COUNTER_NOTE_SCRAPE` (§25.8) | When the limit is reached | After 3 s |
-| 2 | The usual-range word: the ratio's (`COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`) and the hydration's (`COUNTER_NOTE_STIFF`, `_RUNNY`, or `_DRY`), joined by " · " when both apply. Bands from the scientist: 1:1 to 1:10 and 60 to 125% of the measured hydration, both inclusive, the same for every flour. Inside the range, nothing. `_DRY` uses the sim's own test, so the word and the jar never disagree: effective hydration under 30%, where effective is the jar's hydration ÷ the blend's absorb (pure rye goes dry under 37.5% measured, spelt under 28.5%). The UI and the sim share one pure helper (tech-architect) | With flour and water both above 0, no pour in progress, after a 1 s settle. Also when the lid twist starts, for whatever is in the jar, flour only and water only included. It never delays the twist | When a pour starts |
+| 2 | The usual-range word: the ratio's (`COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`) and the hydration's (`COUNTER_NOTE_STIFF`, `_RUNNY`, or `_DRY`), joined by " · " when both apply. Bands from the scientist: 1:1 to 1:10 and 60 to 125% of the measured hydration, both inclusive, the same for every flour. Inside the range, nothing. `_DRY` uses the sim's own test, so the word and the jar never disagree: effective hydration under 30%, where effective is the jar's hydration ÷ the blend's absorb (pure rye goes dry under 37.5% measured, spelt under 28.5%). The UI and the sim share one pure helper, read through `FeedLimits.notes()` (tech-architect) | With flour and water both above 0, no pour in progress, after a 1 s settle. Also when the lid twist starts, for whatever is in the jar, flour only and water only included. It never delays the twist | When a pour starts |
 | 3 | The routine note (game-designer's rule) | When the counter opens, at most once per 7 days | At the first change |
 | 4 | `COUNTER_NOTE_LAST_TIME` ("Last time: 1 : 2 : 2, 100% water"), so "Do it for me" isn't a mystery | When the counter opens | At the first change |
 | 5 | The usual next move (`COUNTER_HINT_*`, from the draft's `next_hint()`) | After 3 s with no touch. Always shown in B7 | At the next touch |
