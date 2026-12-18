@@ -40,6 +40,24 @@ const HAND_TOTAL_MAX: float = 200.0
 const HAND_NOTE_RATIO_MIN: float = 1.0
 const HAND_NOTE_RATIO_MAX: float = 10.0
 
+# --- 6D free feeding (spec v1.3 §22.1, §22.7; sim.py's FREE dict and P's kept_min_g and culture_hyd_max).
+# FeedLimits and JarDraft read these (architecture §17.3). The HAND_* knobs above go in T1's removal commit.
+## The most the jar holds, every part counted (FREE['capacity_g']). Pours stop at it. Moves to ContainerProfile
+## when a second container ships (P2).
+const JAR_CAPACITY_G: float = 200.0
+## What a spoon can't get out, of the total contents (FREE['scrape_g']). A pour-out stops at it.
+const SCRAPE_G: float = 5.0
+## The usual range, for soft notes only, both ends inclusive: flour / kept, and the jar's hydration in %.
+const USUAL_RATIO_MIN: float = 1.0
+const USUAL_RATIO_MAX: float = 10.0
+const USUAL_HYD_MIN: float = 60.0
+const USUAL_HYD_MAX: float = 125.0
+## Spec §22.1's numeric guards: the least culture a feed keeps (g), and the most culture_hydration (%). Not game
+## limits. FeedLimits.check() and JarDraft.hydration_pct() use them now; Sim.feed() adopts them in T1's 6D core
+## (p6d_core), replacing its 1 g floor.
+const KEPT_MIN_G: float = 0.001
+const CULTURE_HYD_MAX: float = 10000.0
+
 # --- rates (spec §7, §19)
 const MU_Y: float = 0.405
 const MU_L: float = 0.540

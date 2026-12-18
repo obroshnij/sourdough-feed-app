@@ -59,6 +59,21 @@ static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft
 
 ## Every look uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s,
 ## and so do the feed_* fields, which during_feed() sets right after (feed_active is a bool, not a float).
+## 6D (architecture §17.5): what the jar shows while the counter is open. Replaces during_feed() once 6C is
+## removed. Hard rule 2: only the real state and the player's own grams.
+## - The body: from_state(s) until draft.body_changed(); after a pour-out or a stir, from_state() of Sim.feed() on
+##   a copy of s with the kept grams, the stirred part of each flour and of the water, FEED_LOOK_U and the hooch
+##   choice.
+## - On top: hooch_depth from the state while hooch_state is on_top, else 0; feed_flour_m and feed_water_m from
+##   the loose grams at LEVEL_M_PER_G (up to FEED_LAYER_M_MAX each); feed_mix = draft.mixed_k(); feed_active.
+## - No pop (HF-04): with nothing loose and no hooch on top, it equals from_state() of the state after
+##   apply(draft.to_action()) with FEED_LOOK_U, within 0.001 per field.
+## A refused draft, no draft or a moldy starter gives from_state() (hard rule 5).
+## Contracts stub (p6d_contracts): from_state(s, env) for every draft until p6d_core.
+static func during_jar(s: StarterState, env: EnvironmentState, _draft: JarDraft) -> VisualParams:
+	return from_state(s, env)
+
+
 static func _blend_look(a: VisualParams, b: VisualParams, t: float) -> VisualParams:
 	var v: VisualParams = a.copy()
 	for u: StringName in VisualParams.UNIFORMS:

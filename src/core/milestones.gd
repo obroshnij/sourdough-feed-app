@@ -41,11 +41,18 @@ extends RefCounted
 ##                 Session.begin_hand_feed() with its refusals, the grams journal line, --qa-hand-feed
 ##   p6c_qa_child  QA-P6-32: --qa-save-loop keeps saving after a worker-thread boot catch-up (2 h or more);
 ##                 --qa-hand-feed reads and writes its own user://saves_qa_hand_feed/settings.cfg
+##   p6d_contracts D-115, D-116 (architecture §17, data-models §4.3): the Bus signals feed_draft_changed, feed_op,
+##                 feed_bag_picked, feed_manual, feed_tapped and feed_close_held; JarDraft's fields, constants and
+##                 reads (ops, notes, next_hint and assist_ops are stubs); FeedLimits.check(), hooch_g(), jar_g()
+##                 (notes() a stub); FeedRecipe and data/feed_recipe.json with repeat(); SimConstants' 6D limits;
+##                 VisualParams.crumb and liquid (pending fields, 0); VisualMapper.during_jar() (a stub);
+##                 Session.begin_feed(), repeat_feed_action(), get_feed_recipe(), jar_draft_visuals(); the
+##                 debug flags --max-fps=<n> and --ignore-focus-loss
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
-	&"p6c_core", &"p6c_qa_child",
+	&"p6c_core", &"p6c_qa_child", &"p6d_contracts",
 ]
 
 

@@ -10,6 +10,11 @@ extends RefCounted
 ##   --qa-hand-feed=<step>  QA's hand-feed kill runs (HF-07b, HF-07c): one of FeedDraft.STEPS, or `commit`. The
 ##                       game runs on user://saves_qa_hand_feed, never the real save; T3's driver reads the step
 ##                       through Session.qa_hand_feed_step(). Any other value is ignored.
+##   --max-fps=<n>       6D (architecture §17.7 point 4): the frame cap while interacting, in place of
+##                       GameSession.ACTIVE_FPS (Session.active_fps()), for the 120 fps device test. A whole number
+##                       from 1 to MAX_FPS_LIMIT; anything else is ignored. The idle cap stays IDLE_FPS.
+##   --ignore-focus-loss  D-116: on desktop, focus out and in are not a background or a resume
+##                       (Session.ignores_focus_loss()), so a windowed QA run behind other windows stays valid.
 ## In release builds every field stays empty: parse_args() ignores every flag unless `debug` is true.
 
 var fixture: String = ""
@@ -19,8 +24,13 @@ var capture: String = ""
 var qa_save_loop: bool = false
 ## &"" or one of FeedDraft.STEPS or QA_HAND_FEED_COMMIT.
 var qa_hand_feed: StringName = &""
+## 0 = no override, else the active frame cap.
+var max_fps: int = 0
+var ignore_focus_loss: bool = false
 
 const QA_HAND_FEED_COMMIT: StringName = &"commit"
+## The highest --max-fps accepted: twice the 13 Pro's 120 Hz display link.
+const MAX_FPS_LIMIT: int = 240
 
 
 static func parse() -> DevFlags:
@@ -51,4 +61,10 @@ static func parse_args(args: PackedStringArray, debug: bool) -> DevFlags:
 			var step: StringName = StringName(arg.trim_prefix("--qa-hand-feed="))
 			if FeedDraft.STEPS.has(step) or step == QA_HAND_FEED_COMMIT:
 				f.qa_hand_feed = step
+		elif arg.begins_with("--max-fps="):
+			var n: String = arg.trim_prefix("--max-fps=")
+			if n.is_valid_int() and n.to_int() >= 1 and n.to_int() <= MAX_FPS_LIMIT:
+				f.max_fps = n.to_int()
+		elif arg == "--ignore-focus-loss":
+			f.ignore_focus_loss = true
 	return f
