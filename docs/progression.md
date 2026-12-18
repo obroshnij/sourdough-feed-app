@@ -96,7 +96,7 @@ The last column says what the code writes today (Phase 5, `16b68a7`). Rows marke
 | `first_feed` | Starter | P0 | First real-time feed (B7) | The Day one page (same) |
 | `first_rise` | Starter | P0 | Paired with the `first_rise` event | The event's line |
 | `first_peak` | Starter | Post-MVP | First real-time `at_peak`, seen or not | Post-MVP (D-068). The `whole_wheat` lesson marks it for the first starter only, unless a whole wheat feed already gave it (§3). |
-| `first_double` | Starter | Post-MVP | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. **D-116:** a rye-only starter fed 1:1:1 settles near 1.61× and never gets it, but 1:10:10 (1.85 to 1.86×) or 1:5:5 at 60% (1.90×) does (the scientist, for spec §22.6; not yet on this branch). The threshold stays: the line must be true to the jar, it's a discovery, and nothing else depends on it (maturity needs only 1.5×). | Post-MVP (D-068) |
+| `first_double` | Starter | Post-MVP | `peak_rise` ≥ 1.85 for the first time, matching the spec's "doubled" words. Whole wheat and spelt peak at 1.91×. **D-116:** a rye-only starter fed 1:1:1 settles near 1.61× and never gets it, but 1:10:10 (1.85 to 1.86×) or 1:5:5 at 60% (1.90×) does (spec §22.6, e4539f1, reaching the phase branch with the scientist's merge). The threshold stays: the line must be true to the jar, it's a discovery, and nothing else depends on it (maturity needs only 1.5×). | Post-MVP (D-068) |
 | `first_hooch` | Starter | P0 | `hooch_forming` first fires | The event's line |
 | `first_nap` | Starter | P0 | First move to `fridge` | The `off_to_nap` line (D-067) |
 | `first_wake` | Starter | P0 | Paired with the `waking_up` event | The event's line |
