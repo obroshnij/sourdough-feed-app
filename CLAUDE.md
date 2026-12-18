@@ -43,7 +43,7 @@ Only commands that have actually been run go here.
 /Applications/Godot.app/Contents/MacOS/Godot --version      # 4.7.2.stable.official.ed1daf0bf
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
-# Reference simulation: checks test vectors V1 to V26 against the spec (about 8 s)
+# Reference simulation: checks test vectors V1 to V36 against the spec (about 12 s)
 python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1851 run, 0 failed" (V1 to V36, about 12 s), exit 0; exit 1 on any miss (spec v1.3)
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 rows"; diff -rq OUTDIR tests/golden/reference_traces: T01 to T26 identical; T27 to T31 and manifest.json differ until QA copies them in (6D)
 
