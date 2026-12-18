@@ -7,7 +7,7 @@ Owner: `sourdough-scientist`. One self-contained Python file, `sim.py`, that imp
 - Spec v1.1: every equation in §3 to §11, the **§7 per-step procedure** (simultaneous explicit Euler, 60 s fixed step, start-of-step `temp_c`, then clamp, mold latch, peaks, temperature lag, clock), feeding in §6 (including `stir_in` and generation-weighted maturity), state and `rise_phase` derivation in §12 (with `dormant_cause`), the smell model in §13 (musty first and undamped, ties by vision.md order), and the §13.1 smell check (`smell_check()`, vector V21).
 - v1.1 changed only smell (the `pleasantly_tangy` curve) and added the smell check. Stored fields and states are unchanged, so the `trace` output is byte-identical to v1 and the committed golden traces stay valid.
 - v1.2 (Phase 6, spec §21) adds four pure helpers and changes no equation: `temp_trend()` (the warming or cooling word), `hooch_g()` (what a pour-off takes off the scale), `cap_hand_feed()` (the hand-feed hard bounds) and `hand_feed_notes()` (the soft 1:1 to 1:10 notes). Vectors V22 to V25 check them, and V26 pins hand feeds at the 50 g and 200 g totals. Traces T01 to T24 are still byte-identical. v1.2 adds T25 and T26 (hand feeds at the 200 g and 50 g totals, for qa-engineer), and the manifest now says v1.2.
-- v1.3 (Phase 6D free feeding, spec §22) lets a feed be any grams, in any order, with mixed flours. `feed()` takes any keep down to a 0.001 g guard, any flour (or none) and any water. Feed strength `feed_strength()` (q) scales the resets only fresh flour earns, a dry end (`dry_f`) and a wet end (`liq_f`, `thin_f`) act only outside an effective 40 to 200% hydration, and a crumb too dry to ferment reads `dormant` with cause `dry`. New pure helpers: `free_feed_bounds()` (the 5 g scrape and the 200 g jar), `jar_hydration()` and `usual_notes()` (the live line's quiet notes). Inside the v1.2 domain every new factor is exactly 1, so V1 to V26 and traces T01 to T26 are byte-identical. Vectors V27 to V36 cover the new range, and traces T27 to T31 the new paths. The manifest says v1.3, lists the new parameters under `params`, and adds `free`.
+- v1.3 (Phase 6D free feeding, spec §22) lets a feed be any grams, in any order, with mixed flours. `feed()` takes any keep down to a 0.001 g guard, any flour (or none) and any water. Feed strength `feed_strength()` (q) scales the resets only fresh flour earns, a dry end (`dry_f`) and a wet end (`liq_f`, `thin_f`) act only outside an effective 40 to 200% hydration, and a crumb too dry to ferment reads `dormant` with cause `dry`. New pure helpers: `free_feed_bounds()` (the 5 g scrape and the 200 g jar), `jar_hydration()` and `usual_notes()` (the live line's quiet notes). Inside the v1.2 domain every new factor is exactly 1, so V1 to V26 and traces T01 to T26 are byte-identical. Vectors V27 to V36 cover the new range, and traces T27 to T31 the new paths. D-117 adds `crumb_amount()` and `is_crumb()` (the crumb's look and its `dry_crumb` and `crumbly` readouts, in every state) and vector V37; no trace changes. The manifest says v1.3, lists the new parameters under `params`, and adds `free`.
 - `feed_u` is passed in explicitly. Since v1.3 it is used only when flour goes in; water, a pour-out or a stir draws nothing. `feed_jitter = 0.95 + 0.10 × feed_u`, as in §17.
 - Not implemented: the §14 inspection readouts and the §14.1 event rules. Those are thin lookups over the state, owned by the game layer.
 
@@ -16,7 +16,7 @@ Owner: `sourdough-scientist`. One self-contained Python file, `sim.py`, that imp
 Python 3.8 or newer, standard library only. Verified with Python 3.15.2 on macOS. From the repo root:
 
 ```bash
-python3 -I tools/sim-reference/sim.py vectors        # V1 to V36 (spec §18), 1851 checks, about 12 s
+python3 -I tools/sim-reference/sim.py vectors        # V1 to V37 (spec §18), 1865 checks, about 13 s
 python3 -I tools/sim-reference/sim.py calibration    # calibration rows (spec §15)
 python3 -I tools/sim-reference/sim.py all            # both, about 15 s on the Mac
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # golden JSON traces (below)
@@ -52,7 +52,7 @@ Phase 6C only. 6D retires the §21.4 caps (spec §22.10), so HF-01 retires with 
 
 1. Change parameters only in the `P`, `FLOURS`, `COVER_DRY`, `CONTAINER_DRY` and `LOCATIONS` tables at the top of `sim.py`, together with the matching spec sections.
 2. Run `vectors` and `calibration`.
-3. Copy the new ranges into spec §18 (V1 to V36) and §15. Each vector runs at `feed_u` 0, 0.5 and 1 (jitter 0.95, 1.00, 1.05), and the printed range covers all three.
+3. Copy the new ranges into spec §18 (V1 to V37) and §15. Each vector runs at `feed_u` 0, 0.5 and 1 (jitter 0.95, 1.00, 1.05), and the printed range covers all three.
 4. Tell `qa-engineer`, because the golden tests change.
 
 How to read the output: "at_peak" is when that phase starts; "peak" is the max-rise time and height. Checkpoint rows show the state (all states seen across the three draws), the rise range, the middle draw's displayed smells, whether hooch is visible (≥ 0.10), and the mold stage.
