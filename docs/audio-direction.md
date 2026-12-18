@@ -199,7 +199,7 @@ A line it can no longer read fails the check. Events land on frames and the lid 
 - **6C names, settled by D-111.** The stir circles are `stir_circle_1` and `_2`, matching the `stir_circle` haptic. They were `feed_stir_1` and `_2` in the first 6C commit, one digit from the quick feed's `feed_stir.wav`, which stays.
 - **6C times are placeholders** in `verify_audio.py` until T2's `hand_feed_view.gd` exists; then the check reads the consts in §10.5 and fails without them.
 - **6D on the iPhone.** The listening check should cover: the starter heard as thick and slow next to the thin hooch, the flour's hiss audible but never static, the three papers told apart from the linen, the bump soft enough to read as "the lid is on" and not as a mistake, and the oak spoon heard as wood. Each is a parameter in `free_feed.py` or `hand_feed.py`.
-- **6D's bump moment id.** I propose `lid_bump` for the haptic moment and the file (§11.2, §11.3). T1 owns the moment list and ux the haptic table; until one of them confirms it, T2 can wire the file under any id.
+- **6D's bump moment id.** `lid_bump` for the haptic moment and the file (§11.2, §11.3), agreed by ux in 05c16c9 with `success` at the snug as haptic only. T1 still has to add the moment to the list.
 - **`POUR_FADE_S` 0.12** (§11.2) is my proposal to T2, so a pour's sound ends with the stream's 120 ms tail. The check reads whatever T2 sets.
 - **Wave 2 must retire the quick feed's and 6C's rows in the same change as their code** (§11.8). `verify_audio.py` reads `FEED_BEATS` (`ui_root.gd`), `FEED` and the Skip line (`jar_audio.gd`) and 6C's consts (`hand_feed_view.gd`), and fails when one disappears. Whoever removes them tells me first, and I take the rows and files out in that commit.
 
@@ -466,7 +466,7 @@ The player feeds by hand at the counter, in any order and any amount (ux §25, a
 | `start_loop(file)`, `stop_loop(file)`, `tap_loop(file)` | As today, for all four loops |
 | `set_loop_rate(file: String, g_per_s: float)` | New. The volume rule above, on the live voice of `file`. Consts `RATE_FULL_G_S = 30.0`, `RATE_FLOOR_DB = -12.0` |
 | `BAG_TIP: String = "bag_tip_%s"` | New. `play(BAG_TIP % flour)` with the canonical flour id |
-| `FEEDBACK[&"lid_bump"] = "lid_bump"` | New moment and file. The haptic moment id `lid_bump` is my proposal, after 6B's `lid_free` and `lid_snug` (both a moment and a file); open until T1 and ux confirm it (§8) |
+| `FEEDBACK[&"lid_bump"] = "lid_bump"` | New moment and file, one id for both like 6B's `lid_free` and `lid_snug`. ux agreed (ux §25.4 and §25.11, 05c16c9); T1 adds it to the moment list (§8) |
 | `play_land("stir_circle")` | Circles through the gap rule (6C called `play_variant`) |
 | `SCRAPE`, `SCALE_BEEP` | As today |
 
@@ -479,7 +479,7 @@ The player feeds by hand at the counter, in any order and any amount (ux §25, a
 | `feed_hold`, `feed_tick`, `feed_bound` | None (D-111's silent list). The stream's loop starts with the flow |
 | `stir_circle` | A circle file, from the spoon's circle (not from the moment) |
 | `stir_done` | None in 6D (§11.2) |
-| The bump (a new moment, proposed `lid_bump`) | `lid_bump`, through `FEEDBACK` |
+| The bump, `lid_bump` (ux §25.11, 05c16c9) | `lid_bump`, through `FEEDBACK` |
 | `success` as the lid snugs (ux §25.11) | `lid_snug`, from the lid's event, so `FEEDBACK` maps `success` to nothing |
 | `feed_target` | Retires with the target |
 
