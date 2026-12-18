@@ -19,7 +19,10 @@ ui_check, ui_chevron_right. And two info-line icons (D-091, Phase 6A), one varia
 each: info_warming and info_cooling, a thermometer with an up or a down arrow. The
 arrow's direction carries the meaning, never the color. And six hold-bar icons
 (Phase 6B, ux-design §23.2 and §23.4), one variant each: hold_turn_left,
-hold_turn_right, hold_closer, hold_farther, hold_put_back, hold_pick_up.
+hold_turn_right, hold_closer, hold_farther, hold_put_back, hold_pick_up. And eight
+6D icons (ux-design §25.6 and §25.14), one variant each: counter_pour_out,
+counter_water, counter_stir, a bag per flour (bag_white_bread, bag_whole_wheat,
+bag_rye, bag_spelt) and ui_chevron_up.
 
 Every SVG imports in Godot at svg/scale 4 with mipmaps (96 px for a 24 pt icon).
 New files get that .import written here, so Godot never picks its 1x default.
@@ -240,6 +243,90 @@ HAND = ("M8 13.5V6A1.5 1.5 0 0 1 11 6V11.5"
         "C10.5 21 8.8 20 7.6 18.4L4.4 14A1.5 1.5 0 0 1 6.9 12.3L8 13.5")
 
 
+# --- 6D counter (ux-design §25.6, §25.14), requested by T3. One variant each.
+def _turned(pt, c, deg):
+    """pt turned deg clockwise (screen y down) about c."""
+    a = math.radians(deg)
+    x, y = pt[0] - c[0], pt[1] - c[1]
+    return (c[0] + x * math.cos(a) - y * math.sin(a), c[1] + x * math.sin(a) + y * math.cos(a))
+
+
+def _xy(pt):
+    return "%.2f %.2f" % pt
+
+
+def pour_out():
+    """The jar tipping: the house jar's shape with its lid off (an open 9 x 11 body, a lip 1 px proud each
+    side), turned 120 degrees clockwise so the mouth faces down and right, and a drop leaving the low lip.
+    Plain paths: the rotation is baked into the points (circular corners stay circular)."""
+    c, deg, w, h, r = (10.0, 8.85), 120.0, 9.0, 11.0, 2.5   # placed inside the 2 px safe margin
+    loc = lambda x, y: _turned((c[0] - w / 2 + x, c[1] - h / 2 + y), c, deg)
+    body = ("M" + _xy(loc(0, 0)) + "L" + _xy(loc(0, h - r)) + "A%g %g 0 0 0 %s" % (r, r, _xy(loc(r, h)))
+            + "L" + _xy(loc(w - r, h)) + "A%g %g 0 0 0 %s" % (r, r, _xy(loc(w, h - r)))
+            + "L" + _xy(loc(w, 0)))
+    lip = "M" + _xy(loc(-1, 0)) + "L" + _xy(loc(w + 1, 0))
+    lx, ly = loc(w, 0)                                   # the low end of the mouth
+    x, y, k = lx + 0.6, ly + 1.6, 0.85                   # the drop's tip and size
+    drop = ("M%.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fA%.2f %.2f 0 0 0 %.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fZ"
+            % (x, y, x, y, x - 1.6 * k, y + 1.9 * k, x - 1.6 * k, y + 2.6 * k, 1.6 * k, 1.6 * k,
+               x + 1.6 * k, y + 2.6 * k, x + 1.6 * k, y + 1.9 * k, x, y, x, y))
+    return p(body) + p(lip) + p(drop, True)
+
+
+# The water jug (kitchen_props' Prop_Water_Jug): a pulled spout to the left, a loop handle, water inside.
+JUG = "M4.5 4.5C6.6 4.9 7.5 6.2 7.5 8.5V18.5A2.5 2.5 0 0 0 10 21H14A2.5 2.5 0 0 0 16.5 18.5V4.5Z"
+JUG_HANDLE = "M16.5 8H17.5A2.5 2.5 0 0 1 20 10.5V13A2.5 2.5 0 0 1 17.5 15.5H16.5"
+JUG_WATER = "M9.5 12.5Q10.75 11.3 12 12.5T14.5 12.5"
+
+
+def stir():
+    """The 6D round spoon, its bowl seen at an angle, and the stir as a flat ellipse in front of it with an
+    arrowhead: the same "it goes around" language as hold_turn_*, with the spoon in place of the jar."""
+    cx, cy, rx, ry = 12.0, 15.5, 8.5, 4.0
+    a0, a1 = math.radians(165.0), math.radians(15.0)     # the front half, left to right
+    x0, y0 = cx + rx * math.cos(a0), cy + ry * math.sin(a0)
+    x1, y1 = cx + rx * math.cos(a1), cy + ry * math.sin(a1)
+    orbit = "M%.2f %.2fA%g %g 0 0 0 %.2f %.2f" % (x0, y0, rx, ry, x1, y1)
+    head = arrowhead((x1, y1), (rx * math.sin(a1), -ry * math.cos(a1)), length=3.5)
+    bowl = '  <ellipse cx="11" cy="13.3" rx="3" ry="2.2"/>\n'
+    return bowl + p("M13.3 11.6L18.5 3") + p(orbit) + p(head)
+
+
+def paper_bag(x0, x1, top, crimp, bottom=21.0):
+    """An open paper flour bag with a crimped top edge: straight sides, 2 px bottom corners, and the crimp's
+    points as (x, y) pairs between the two top corners."""
+    edge = "M%g %g" % (x0, top) + "".join("L%g %g" % q for q in crimp) + "L%g %g" % (x1, top)
+    body = "M%g %gV%gA2 2 0 0 0 %g %gH%gA2 2 0 0 0 %g %gV%g" % (
+        x0, top, bottom - 2, x0 + 2, bottom, x1 - 2, x1, bottom - 2, top)
+    return p(edge) + p(body)
+
+
+def _crimp(x0, x1, top, teeth, depth=2.0):
+    w = (x1 - x0) / teeth
+    pts = []
+    for k in range(teeth):
+        pts.append((x0 + w * (k + 0.5), top - depth))
+        if k < teeth - 1:
+            pts.append((x0 + w * (k + 1), top))
+    return pts
+
+
+# Each bag follows its prop (art-direction §24.6.3): white_bread tall with one wide band, whole_wheat
+# shorter with a label, rye short and wide with two thin bands, spelt a round sack with a gathered top
+# and three stripes. The shapes differ, not only the prints (hard rule 7). The props' rolled tops are
+# drawn as a crimped paper edge: a roll drawn at 24 px reads as a jar lid (checked, art §11).
+BAG_WHITE = (paper_bag(6.5, 17.5, 6.0, _crimp(6.5, 17.5, 6.0, 3))
+             + p("M6.9 12.5H17.1V16H6.9Z", True))
+BAG_WHOLE_WHEAT = (paper_bag(5.5, 18.5, 8.5, _crimp(5.5, 18.5, 8.5, 3))
+                   + p(rrect(9, 12.25, 15, 17.25, 1)))
+# A wide bag with evenly spaced points reads as a crown, so rye's crimp is uneven.
+BAG_RYE = (paper_bag(4, 20, 10.5, [(7, 7.5), (10, 10.5), (12, 8.5), (14, 10.5), (17, 7.5)])
+           + p("M4 15.5H20") + p("M4 18.5H20"))
+BAG_SPELT = (p("M9.5 9C6.4 9.8 5 11.8 5 14.5V18.5A2.5 2.5 0 0 0 7.5 21H16.5A2.5 2.5 0 0 0 19 18.5V14.5"
+               "C19 11.8 17.6 9.8 14.5 9Z")
+             + p("M9 9H15") + p("M10 9L8 4.5H16L14 9") + p("M9 13.5V18M12 13V18M15 13.5V18"))
+
+
 # Utility icons for the HUD and sheets (requested by T3). One variant each.
 UI = {
     "ui_settings": p(gear()) + circle(12, 12, 2.8),
@@ -259,6 +346,17 @@ UI = {
     "hold_farther": p(LENS) + p(HANDLE) + p("M7.5 10.5H13.5"),
     "hold_put_back": p("M12 3V14.5") + p("M7.5 10L12 14.5L16.5 10") + p("M4 20H20"),
     "hold_pick_up": p(HAND),
+    # 6D counter bar (ux-design §25.6): Pour out, Water and Stir. Flour shows the current bag's icon.
+    "counter_pour_out": pour_out(),
+    "counter_water": p(JUG) + p(JUG_HANDLE) + p(JUG_WATER),
+    "counter_stir": stir(),
+    # The Flour button (the current bag) and the flour tray's chips (24 pt). Ids are vision.md's flour ids.
+    "bag_white_bread": BAG_WHITE,
+    "bag_whole_wheat": BAG_WHOLE_WHEAT,
+    "bag_rye": BAG_RYE,
+    "bag_spelt": BAG_SPELT,
+    # The counter's handle (ux-design §25.14), 16 pt: ui_chevron_right turned a quarter turn up.
+    "ui_chevron_up": p("M5 15L12 8L19 15"),
 }
 
 STATUS_TONES = {   # ux-design §11 / §16.1: tone, pill fill
