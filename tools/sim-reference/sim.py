@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.2.
+"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.3.
 
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V26 (spec §18)
+    python3 -I sim.py vectors       # test vectors V1 to V36 (spec §18)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -33,6 +33,14 @@ P = dict(
     hungry_food=0.10, dormant_cold_ferm=0.30, dormant_starved_h=60.0,
     recover_vigor=0.6, recover_at_feed=0.75, mold_watch=0.3, mold_warn=0.5,
     tau_h=1.5, dt_s=60.0, t_env_min=0.0, t_env_max=40.0,
+    # v1.3 free feeding (spec §22). Inside the v1.2 domain every new factor is exactly 1 (or 0), so V1 to V26 and
+    # traces T01 to T26 are unchanged to the bit.
+    fresh_full=0.40,                                   # §22.3 feed strength q: full at a fresh flour share of 0.40
+    kept_min_g=0.001, culture_hyd_max=10000.0,         # §22.1 numeric guards, not game limits
+    h_eff_min=1.0, h_eff_max=1000.0,                   # §22.4 effective hydration as the rates read it
+    dry_zero=20.0, dry_full=40.0, dry_dormant=0.5,     # §22.4 dry end: dry_f 0 at h_eff 20, 1 from 40; dormant below 0.5
+    wet_from=200.0, wet_to=500.0, wet_ret_min=0.1,     # §22.5 wet end: gas held falls from h_eff 200 to 500
+    thin_ref=300.0,                                    # §22.5 wet end: food use per culture gram, (100 + h_eff) / 300
 )
 FLOURS = {  # speed, acid, absorb, retain (spec §4)
     'white_bread': (1.00, 1.00, 1.00, 1.00),
@@ -135,18 +143,33 @@ def flour_props(mix):
     return sp, ac, ab, rt
 
 
-# ------------------------------------------------------------------ feeding (spec §6)
+# ------------------------------------------------------------------ feeding (spec §6, §22)
+def _kept(s, kept_g):
+    """Grams kept, clamped to the jar. The 0.001 g floor is a numeric guard; the 5 g scrape is a UI limit (§22.1)."""
+    return max(P['kept_min_g'], min(kept_g, s.mass_g))
+
+
+def feed_strength(s, kept_g, flour_g):
+    """Spec §22.3. q in [0, 1]: the fresh flour's share of all flour after the action, over fresh_full.
+    q = 1 from about 1:0.33 (flour over kept, 100% starter) up; q = 0 with no flour."""
+    kept_flour = _kept(s, kept_g) * 100.0 / (100.0 + s.culture_hydration)
+    return clamp((flour_g / (kept_flour + flour_g)) / P['fresh_full'])
+
+
 def feed(s, kept_g, flours, water_g, feed_u=0.5, stir_in=False):
-    """flours: {flour_id: grams}. feed_u: the per-feed uniform draw in [0, 1]. Refused when moldy."""
+    """Spec §6 and §22. Any action that changed the jar: keep (pour out), add flour(s), add water, stir.
+    flours: {flour_id: grams}, may be empty. feed_u: the per-feed uniform draw in [0, 1], used only when flour > 0.
+    Refused when moldy. Feed strength q scales the resets that only food can earn (§22.3)."""
     if s.moldy:
         return s
+    q = feed_strength(s, kept_g, sum(flours.values()))
     s = copy_state(s)
     flour_g = sum(flours.values())
-    kept_g = max(1.0, min(kept_g, s.mass_g))
+    kept_g = _kept(s, kept_g)
     total = kept_g + flour_g + water_g
     p = kept_g / total
     if s.peak_rise >= 1.5 and s.vigor >= P['recover_vigor']:
-        w = min(P['mat_w_cap'], math.log(total / kept_g) / math.log(3.0))
+        w = q * min(P['mat_w_cap'], math.log(total / kept_g) / math.log(3.0))
         s.maturity = min(1.0, s.maturity + P['mat_step'] * w * (1.0 - s.maturity))
     kept_flour = kept_g * 100.0 / (100.0 + s.culture_hydration)
     kept_water = kept_g - kept_flour
@@ -161,16 +184,20 @@ def feed(s, kept_g, flours, water_g, feed_u=0.5, stir_in=False):
     s.yeast = max(P['pop_floor'], s.yeast * p)
     s.lab = max(P['pop_floor'], s.lab * p)
     s.acid = s.acid * p
-    s.culture_hydration = (kept_water + water_g) / new_flour * 100.0
+    s.culture_hydration = min(P['culture_hyd_max'], (kept_water + water_g) / new_flour * 100.0)
     s.mass_g = total
+    # Every action stirs: the dome, the hooch and the dry skin are mixed back in (§22.2).
     s.rise, s.peak_rise, s.peak_rate = 1.0, 1.0, 0.0
-    s.hooch = s.dryness = s.starved_h = 0.0
-    s.since_feed_s = 0.0
-    s.mold_risk *= P['mold_feed_keep']
-    s.food_at_feed = s.food
-    s.vigor_at_feed = s.vigor
-    s.feed_u = feed_u
-    s.feed_jitter = 0.95 + 0.10 * feed_u
+    s.hooch = s.dryness = 0.0
+    # Only fresh flour earns these, in proportion to q. At q = 1 each is exactly the v1.2 reset.
+    s.starved_h = s.starved_h * (1.0 - q)
+    s.mold_risk *= P['mold_feed_keep'] + (1.0 - P['mold_feed_keep']) * (1.0 - q)
+    s.food_at_feed = (1.0 - q) * s.food_at_feed + q * s.food
+    s.vigor_at_feed = (1.0 - q) * s.vigor_at_feed + q * s.vigor
+    if flour_g > 0.0:   # a feed starts the clock and draws feed_u; water, a pour-out or a stir does neither
+        s.since_feed_s = 0.0
+        s.feed_u = feed_u
+        s.feed_jitter = 0.95 + 0.10 * feed_u
     return s
 
 
@@ -180,11 +207,22 @@ def feed_ratio(s, ratio=(1, 1, 1), flour='white_bread', hydration=100.0, kept=50
     return feed(s, kept, {flour: flour_g}, flour_g * hydration / 100.0, feed_u, stir_in)
 
 
-# ------------------------------------------------------------------ rates (spec §5, §7, §10, §11)
+# ------------------------------------------------------------------ rates (spec §5, §7, §10, §11, §22)
+def hyd_extremes(h_eff):
+    """Spec §22.4 and §22.5. (dry_f, liq_f, thin_f); each is exactly 1.0 for h_eff from 40 to 200."""
+    dry_f = clamp((h_eff - P['dry_zero']) / (P['dry_full'] - P['dry_zero']))
+    if h_eff <= P['wet_from']:
+        return dry_f, 1.0, 1.0
+    liq_f = max(P['wet_ret_min'],
+                1.0 - (1.0 - P['wet_ret_min']) * (h_eff - P['wet_from']) / (P['wet_to'] - P['wet_from']))
+    return dry_f, liq_f, (100.0 + h_eff) / P['thin_ref']
+
+
 def rates(s, env):
     T = s.temp_c
     sp, ac, ab, rt = flour_props(s.flour_mix)
-    h_eff = s.culture_hydration / ab
+    h_eff = clamp(s.culture_hydration / ab, P['h_eff_min'], P['h_eff_max'])
+    dry_f, liq_f, thin_f = hyd_extremes(h_eff)
     hyd_speed = clamp((h_eff / 100.0) ** 0.6, 0.6, 1.2)
     hyd_ret = clamp((100.0 / h_eff) ** 0.5, 0.6, 1.35)
     hyd_acid = clamp((100.0 / h_eff) ** 0.3, 0.85, 1.2)
@@ -196,27 +234,30 @@ def rates(s, env):
     sf = s.food / (P['ks_food'] + s.food)
     hunger = max(0.0, 1.0 - sf * (1.0 + P['ks_food']))
     starving = s.food < P['hungry_food']
-    k = s.vigor * sp * hyd_speed * s.feed_jitter * mat_f
+    k = s.vigor * sp * hyd_speed * s.feed_jitter * mat_f * dry_f
     al = s.acid / P['l_acid_stop']
     ay = s.acid / P['y_acid_stop']
     inh_l = max(0.0, 1.0 - al * al * al * al)
     inh_y = max(0.0, 1.0 - ay * ay * ay)
     g_y = P['mu_y'] * phy * k * sf * inh_y * (1.0 - s.yeast / P['cap'])
     g_l = P['mu_l'] * phl * k * sf * inh_l * (1.0 - s.lab / P['cap'])
-    act = (s.yeast + 0.6 * s.lab) * f * sf * min(1.0, 0.5 + 0.5 * s.vigor)
-    gas = (s.yeast + P['lab_gas'] * s.lab) * f * sf * s.vigor * mat_f
+    act = (s.yeast + 0.6 * s.lab) * f * sf * min(1.0, 0.5 + 0.5 * s.vigor) * dry_f * thin_f
+    gas = (s.yeast + P['lab_gas'] * s.lab) * f * sf * s.vigor * mat_f * dry_f
     r = dict(gas=gas, starving=starving)
     r['yeast'] = g_y * s.yeast - P['death_y'] * d * s.yeast * hunger
     r['lab'] = g_l * s.lab - P['death_l'] * d * s.lab * hunger
     r['food'] = -P['eat'] * act * sp
-    r['rise'] = P['gas_gain'] * gas * rt * hyd_ret - P['leak'] * (s.rise - 1.0) * (1.0 + P['leak_acid'] * s.acid)
-    r['acid'] = (P['acid_rate'] * s.lab * f * sf + P['acid_starve'] * s.lab * f * hunger) * ac * hyd_acid * (1.0 - s.acid)
-    r['starved_h'] = d if starving else 0.0
+    r['rise'] = P['gas_gain'] * gas * rt * hyd_ret * liq_f * dry_f - P['leak'] * (s.rise - 1.0) * (1.0 + P['leak_acid'] * s.acid)
+    r['acid'] = (P['acid_rate'] * s.lab * f * sf + P['acid_starve'] * s.lab * f * hunger) * ac * hyd_acid * (1.0 - s.acid) * dry_f
+    # §22.4: too dry to reach its food, the culture starves with food left, in proportion to (1 - dry_f)
+    r['starved_h'] = d if starving else (d * (1.0 - dry_f) if dry_f < 1.0 else 0.0)
     r['hooch'] = P['hooch_rate'] * f * hyd_hooch * hunger if s.starved_h > P['hooch_delay_h'] else 0.0
     if starving and s.starved_h > P['vigor_grace_h']:
         r['vigor'] = -P['vigor_loss'] * d
     elif not starving:
-        r['vigor'] = P['vigor_gain'] * (1.0 - s.vigor) * sf * min(1.0, phy + phl)
+        r['vigor'] = P['vigor_gain'] * (1.0 - s.vigor) * sf * min(1.0, phy + phl) * dry_f
+        if dry_f < 1.0 and s.starved_h > P['vigor_grace_h']:
+            r['vigor'] -= P['vigor_loss'] * d * (1.0 - dry_f)
     else:
         r['vigor'] = 0.0
     r['dryness'] = (P['dry_rate'] * COVER_DRY[env.cover] * CONTAINER_DRY[env.container]
@@ -225,7 +266,14 @@ def rates(s, env):
         mult = min(P['mold_mult_cap'], mold_t(T) * (1.0 + 0.4 * s.dryness))
         r['mold_risk'] = P['mold_rate'] * mult * (1.0 - P['mold_slow'] * s.mold_risk)
     elif not starving:
-        r['mold_risk'] = -P['mold_decay'] * sf
+        if dry_f < 1.0:
+            grow = 0.0
+            if s.starved_h > P['mold_onset_h']:
+                mult = min(P['mold_mult_cap'], mold_t(T) * (1.0 + 0.4 * s.dryness))
+                grow = P['mold_rate'] * mult * (1.0 - P['mold_slow'] * s.mold_risk) * (1.0 - dry_f)
+            r['mold_risk'] = grow - P['mold_decay'] * sf * dry_f
+        else:
+            r['mold_risk'] = -P['mold_decay'] * sf
     else:
         r['mold_risk'] = 0.0
     return r
@@ -286,15 +334,25 @@ def derive(s, env):
         return 'moldy', None, None
     phase = rise_phase(s, rates(s, env)['rise'])
     cold = ferm(s.temp_c) < P['dormant_cold_ferm']
+    dry = dry_factor(s) < P['dry_dormant']   # §22.4, v1.3
     if s.mold_risk >= P['mold_warn']:
         return 'unhealthy', phase, None
-    if cold or s.starved_h >= P['dormant_starved_h']:
-        return 'dormant', phase, ('cold' if cold else 'starved')
+    if cold or dry or s.starved_h >= P['dormant_starved_h']:
+        return 'dormant', phase, ('cold' if cold else ('dry' if dry else 'starved'))
     if phase == 'hungry':
         return 'hungry', phase, None
     if s.vigor < P['recover_vigor'] or s.vigor_at_feed < P['recover_at_feed']:
         return 'recovering', phase, None
     return phase, phase, None
+
+
+def h_eff_of(s):
+    """Effective hydration as the rates read it: the jar's hydration over the mix's absorb, clamped (§22.4)."""
+    return clamp(s.culture_hydration / flour_props(s.flour_mix)[2], P['h_eff_min'], P['h_eff_max'])
+
+
+def dry_factor(s):
+    return hyd_extremes(h_eff_of(s))[0]
 
 
 def mold_stage(s):
@@ -311,6 +369,7 @@ def smell_intensities(s, env):
     if s.moldy:
         return {'musty': 1.0}
     gas_n = clamp(rates(s, env)['gas'])
+    dry_f = dry_factor(s)
     p = clamp(1.0 - s.food / s.food_at_feed) if s.food_at_feed > 0 else 1.0
     raw = {
         'wet_flour': clamp(1.0 - p / 0.3),
@@ -319,8 +378,8 @@ def smell_intensities(s, env):
         'yogurt': tri(s.acid, 0.25, 0.45, 0.70) * clamp(0.3 + gas_n),
         'pleasantly_tangy': tri(s.acid, 0.40, 0.58, 0.80),   # v1.1: was 0.72, which left a faint trough at peak
         'strongly_acidic': clamp((s.acid - 0.66) / 0.15),
-        'alcohol': 0.8 * clamp(s.starved_h / 10.0) + 0.2 * s.hooch,
-        'acetone': clamp((s.starved_h - 14.0) / 24.0),
+        'alcohol': (0.8 * clamp(s.starved_h / 10.0) + 0.2 * s.hooch) * dry_f,   # v1.3 §22.9: a crumb that can't
+        'acetone': clamp((s.starved_h - 14.0) / 24.0) * dry_f,                   # ferment makes neither
         'cheesy': clamp((0.33 - s.maturity) / 0.13) * (0.5 + 0.5 * gas_n),
     }
     damp = clamp(0.35 + 0.65 * ferm(s.temp_c))
@@ -398,6 +457,49 @@ def hand_feed_notes(kept, flour, water):
         notes.append('thin_feed')      # under 1:1: peaks sooner and lower, hungry sooner
     if r > HAND['note_ratio_max']:
         notes.append('big_feed')       # over 1:10: a long wait to peak
+    return notes
+
+
+# ------------------------------------------------------------------ Phase 6D free feeding (spec §22)
+FREE = dict(capacity_g=200.0, scrape_g=5.0, usual_ratio_min=1.0, usual_ratio_max=10.0,
+            usual_hyd_min=60.0, usual_hyd_max=125.0)
+DRY_H_EFF = P['dry_zero'] + P['dry_dormant'] * (P['dry_full'] - P['dry_zero'])   # 30: dormant (dry) below this
+RISE_MAX = RANGES['rise'][1]   # 3.0, the clamp in step()
+LINER_TOP_MM = 125.0           # art-direction jar: liner top above the floor; the level is 0.2 mm per gram
+
+
+def free_feed_bounds(jar_g):
+    """Spec §22.1: the only hard limits in 6D. A 5 g scrape always stays (all of it when the jar holds less),
+    and the jar holds 200 g in all. Everything else is the player's choice."""
+    return dict(kept_min=min(FREE['scrape_g'], jar_g), kept_max=jar_g, capacity_g=FREE['capacity_g'])
+
+
+def jar_hydration(s, kept_g, flours, water_g, stir_in=False):
+    """Spec §22.7: the hydration the live line shows, all water over all flour with the kept starter counted.
+    It is the culture_hydration feed() stores, taken from feed() itself so the two never differ."""
+    return feed(s, kept_g, flours, water_g, 0.5, stir_in).culture_hydration
+
+
+def usual_notes(s, kept_g, flours, water_g, stir_in=False):
+    """Spec §22.7: quiet notes, never limits. Ids in display order: small_feed or big_feed (flour over kept,
+    usual 1 to 10, inclusive), then dry, stiff or runny (dry by the sim's own dormant test, otherwise the jar's
+    hydration, usual 60 to 125%, inclusive). Nothing is said until flour or water has gone in."""
+    flour_g = sum(flours.values())
+    notes = []
+    if flour_g > 0.0:
+        r = flour_g / _kept(s, kept_g)
+        if r < FREE['usual_ratio_min']:
+            notes.append('small_feed')
+        elif r > FREE['usual_ratio_max']:
+            notes.append('big_feed')
+    if flour_g > 0.0 or water_g > 0.0:
+        n = feed(s, kept_g, flours, water_g, 0.5, stir_in)
+        if dry_factor(n) < P['dry_dormant']:
+            notes.append('dry')
+        elif n.culture_hydration < FREE['usual_hyd_min']:
+            notes.append('stiff')
+        elif n.culture_hydration > FREE['usual_hyd_max']:
+            notes.append('runny')
     return notes
 
 
@@ -543,7 +645,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V26 and asserts them against spec §18. Returns the number of failed checks."""
+    """Prints V1 to V36 and asserts them against spec §18. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -736,6 +838,7 @@ def vectors():
     _v21(c, base)
     _phase6(c, base)
     _v26(c, base)
+    _free(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -935,6 +1038,280 @@ def _v26(c, base):
               f"hungry from {rng([r['first']['hungry'] for r in recs])} h, hooch_g at 48 h {rng([hooch_g(r['end']) for r in recs])} g")
 
 
+def _first_time(s, hours, env, pred):
+    """First hour (on the 60 s grid) at which pred(state) holds, or None."""
+    hit = [None]
+
+    def on(h, x):
+        if hit[0] is None and pred(x):
+            hit[0] = h
+    end = advance(s, hours, env, on)
+    if hit[0] is None and pred(end):
+        hit[0] = hours
+    return hit[0]
+
+
+def _finite_in_range(x):
+    return (_in_range(x) and all(math.isfinite(v) for v in (x.food, x.yeast, x.lab, x.acid, x.rise, x.vigor,
+                                                            x.mold_risk, x.culture_hydration, x.mass_g))
+            and 0.0 <= x.culture_hydration <= P['culture_hyd_max'])
+
+
+def _free(c, base):
+    """Spec §18 V27 to V36: Phase 6D free feeding (§22). White flour, MATURE at 22 C, the counter, unless named."""
+    start = at_temp(base, 22.0)
+    W = 'white_bread'
+
+    # V27 seed ratios at the 200 g total, 1:0.1 to 1:50, 100%. MATURE holds 150 g, so the two smallest
+    # ratios keep all of it (180 g and 200 g in all); every other case fills the jar to 200 g.
+    v27 = {}
+    for r, q, pk, ht, hungry in ((0.1, 0.4167, (1.6, 1.8), (1.33, 1.37), (7.9, 8.3)),
+                                 (0.25, 0.8333, (2.8, 3.0), (1.63, 1.67), (9.1, 9.6)),
+                                 (0.5, 1.0, (4.3, 4.5), (1.91, 1.95), (10.6, 11.1)),
+                                 (1.0, 1.0, (6.1, 6.4), (2.16, 2.19), (12.5, 13.0)),
+                                 (10.0, 1.0, (12.9, 13.8), (2.50, 2.56), (19.6, 20.1)),
+                                 (50.0, 1.0, (17.7, 19.1), (2.54, 2.60), (24.3, 25.6))):
+        kept = min(start.mass_g, 200.0 / (1.0 + 2.0 * r))
+        tag = f'V27 1:{r:g}:{r:g} (keep {kept:.1f} g, {kept * (1.0 + 2.0 * r):.0f} g in all)'
+        c.within(tag + ' feed strength q', feed_strength(start, kept, kept * r), q - 5e-5, q + 5e-5)
+        news = [feed(start, kept, {W: kept * r}, kept * r, u) for u in U3]
+        recs = [trace(n, 48.0, COUNTER) for n in news]
+        v27[r] = recs
+        _check_peak(c, tag, recs, None, pk, ht)
+        c.within(tag + ' hungry onset', [x['first'].get('hungry') for x in recs], hungry[0], hungry[1], TOL_T)
+        c.true(tag + ' in range at 48 h', all(_in_range(x['end']) for x in recs))
+        print(f"V27 1:{r:g}:{r:g}: q {feed_strength(start, kept, kept * r):.3f}, peak {rng(_peaks(recs))} h at "
+              f"{rng(_heights(recs))}x, hungry from {rng([x['first']['hungry'] for x in recs])} h")
+    rs = sorted(v27)
+    for i in range(3):
+        c.true(f'V27 peak time rises with the ratio (u={U3[i]})',
+               all(_peaks(v27[a])[i] < _peaks(v27[b])[i] for a, b in zip(rs, rs[1:])))
+
+    # V28 hydration from 33% to 567% at 1:1 (20 g + 20 g + water)
+    v28 = {}
+    for w, hyd, pk, ht in ((0.0, 33.3, (8.4, 8.9), (1.87, 1.92)), (4.0, 46.7, (6.0, 6.3), (2.52, 2.56)),
+                           (8.0, 60.0, (6.0, 6.4), (2.46, 2.50)), (20.0, 100.0, (6.1, 6.4), (2.16, 2.19)),
+                           (50.0, 200.0, (6.6, 7.0), (1.83, 1.86)), (80.0, 300.0, (6.3, 6.7), (1.37, 1.40)),
+                           (100.0, 366.7, (6.2, 6.6), (1.23, 1.25)), (160.0, 566.7, (0.0, 48.0), (1.0, 1.15))):
+        tag = f'V28 1:1 at {hyd:g}%'
+        news = [feed(start, 20.0, {W: 20.0}, w, u) for u in U3]
+        c.within(tag + ' jar hydration', [n.culture_hydration for n in news], hyd - 0.05, hyd + 0.05)
+        recs = [trace(n, 48.0, COUNTER, checkpoints=(48,)) for n in news]
+        v28[hyd] = recs
+        _check_peak(c, tag, recs, None, pk, ht)
+        food_low = [_first_time(n, 24.0, COUNTER, lambda x: x.food < P['hungry_food']) for n in news]
+        if hyd >= 60.0:
+            c.within(tag + ' food under 0.10 (food lasts about as long at any water)', food_low, 5.2, 6.2)
+        if hyd <= 55.0:
+            c.true(tag + ' no hooch in 48 h', all(x['end'].hooch == 0.0 for x in recs))
+        print(f"V28 {hyd:g}%: peak {rng(_peaks(recs))} h at {rng(_heights(recs))}x, food under 0.10 at {rng(food_low)} h, "
+              f"hooch at 48 h {rng([x['end'].hooch for x in recs])}")
+    hs = [h for h in sorted(v28) if h >= 60.0]
+    c.true('V28 from 60% up, the peak gets lower as water rises',
+           all(max(_heights(v28[a])) > max(_heights(v28[b])) for a, b in zip(hs, hs[1:])))
+    c.true('V28 33% (dry_f 0.67) peaks later and lower than 46.7%',
+           all(a > b for a, b in zip(_peaks(v28[33.3]), _peaks(v28[46.7])))
+           and all(a < b for a, b in zip(_heights(v28[33.3]), _heights(v28[46.7]))))
+
+    # V29 flour only: the dry crumb (50 g + 100 g flour, 20%)
+    crumbs = [feed(start, 50.0, {W: 100.0}, 0.0, u) for u in U3]
+    cr = crumbs[1]
+    c.within('V29 crumb hydration', cr.culture_hydration, 20.0 - 1e-9, 20.0 + 1e-9)
+    c.true('V29 crumb is dormant (dry) at once', all(derive(n, COUNTER)[0::2] == ('dormant', 'dry') for n in crumbs))
+    c.true('V29 crumb has q 1 and a fresh clock', all(n.since_feed_s == 0.0 and n.starved_h == 0.0 for n in crumbs))
+    held = advance(cr, 48.0, COUNTER)
+    c.true('V29 crumb in 48 h: no rise, no hooch, no food eaten, no acid made',
+           held.rise == 1.0 and held.hooch == 0.0 and held.food == cr.food and held.acid == cr.acid,
+           f'rise {held.rise} hooch {held.hooch} food {held.food} vs {cr.food}')
+    sm24 = [k for k, _ in smells(advance(cr, 24.0, COUNTER), COUNTER)]
+    sm72 = advance(cr, 72.0, COUNTER)
+    c.true('V29 crumb at 24 h smells of flour only (no alcohol or acetone without fermenting)', sm24 == ['wet_flour'], str(sm24))
+    c.true('V29 crumb at 72 h (watch stage): musty first, and the smell check offers the surface',
+           smells(sm72, COUNTER)[0][0] == 'musty' and smell_check(sm72, COUNTER)[0] == 'musty')
+    first, marks, end = state_times(cr, 14 * 24.0, COUNTER)
+    ufirst, umarks, _ = state_times(feed_ratio(start), 14 * 24.0, COUNTER)
+    print(f"V29 crumb at the counter: watch {marks.get('watch', 0):.1f} h, unhealthy {first.get('unhealthy', 0):.1f} h, "
+          f"moldy {first.get('moldy', 0):.1f} h (unfed 1:1:1: {umarks['watch']:.1f}, {ufirst['unhealthy']:.1f}, "
+          f"{ufirst['moldy']:.1f} h)")
+    c.within('V29 crumb watch stage', marks.get('watch'), 68.0, 73.0)
+    c.within('V29 crumb unhealthy', first.get('unhealthy'), 100.0, 105.0)
+    c.within('V29 crumb moldy', first.get('moldy'), 205.0, 212.0)
+    c.true('V29 crumb molds no later than unfed (a crumb is not a pause)', first['moldy'] <= ufirst['moldy'])
+    c.true('V29 leniency L-4, L-5, L-6 hold for the crumb', first['unhealthy'] >= 96.0 and first['moldy'] >= 7 * 24.0
+           and first['moldy'] - first['unhealthy'] >= 72.0)
+    fr = advance(cr, 14 * 24.0, location('fridge'))
+    st = derive(fr, location('fridge'))
+    print(f"V29 crumb 14 d in the fridge: {st[0]} ({st[2]}), vigor {fr.vigor:.2f}, mold {fr.mold_risk:.2f}")
+    c.true('V29 crumb 14 d fridge dormant (cold), below the watch stage', st[0::2] == ('dormant', 'cold') and fr.mold_risk < 0.3)
+    c.within('V29 crumb 14 d fridge vigor', fr.vigor, 0.45, 0.60)
+    normal = trace(feed_ratio(start), 12.0, COUNTER)['peak'][1]
+    for days, feeds_needed in ((1, 1), (3, 2), (7, 2)):
+        s = advance(cr, days * 24.0, COUNTER)
+        hts = []
+        for _ in range(feeds_needed):
+            rec = trace(feed_ratio(s), 12.0, COUNTER)
+            hts.append(rec['peak'][1])
+            s = rec['end']
+        print(f"V29 crumb {days} d, then 1:1:1 every 12 h: " + ', '.join(f'{h:.2f}x' for h in hts) + f" (normal {normal:.2f}x)")
+        c.true(f'V29 crumb {days} d back to 85% of the normal height by feed {feeds_needed}', hts[-1] >= 0.85 * normal)
+    wet = feed(advance(cr, 24.0, COUNTER), 100.0, {}, 80.0)
+    rec = trace(wet, 12.0, COUNTER, checkpoints=(6,))
+    print(f"V29 crumb 1 d, then water only (keep 100 g + 80 g water, {wet.culture_hydration:.0f}%): "
+          f"peak {rec['peak'][0]:.2f} h at {rec['peak'][1]:.2f}x, 6 h {rec['rows'][6][0]}")
+    c.true('V29 water wakes a crumb: it rises past 1.5x within 12 h and is not dormant at 6 h',
+           rec['peak'][1] >= 1.5 and rec['rows'][6][0] != 'dormant')
+
+    # V30 actions with no flour: q = 0, nothing that only food can earn
+    keep_same = ('food', 'starved_h', 'mold_risk', 'since_feed_s', 'maturity', 'food_at_feed', 'vigor_at_feed',
+                 'feed_u', 'feed_jitter', 'vigor')
+    hun = advance(feed_ratio(start), 30.0, COUNTER)
+    for name, s0, kept, water, p in (('water only on MATURE (50 g + 50 g water)', start, 50.0, 50.0, 0.5),
+                                     ('water only on hungry 30 h (100 g + 50 g water)', hun, 100.0, 50.0, 100.0 / 150.0),
+                                     ('pour-out only (keep 100 g)', start, 100.0, 0.0, 1.0),
+                                     ('stir only (keep all 150 g)', hun, 150.0, 0.0, 1.0)):
+        outs = [feed(s0, kept, {}, water, u) for u in U3]
+        n = outs[0]
+        c.true(f'V30 {name}: q 0', feed_strength(s0, kept, 0.0) == 0.0)
+        c.true(f'V30 {name}: unchanged ' + ', '.join(keep_same),
+               all(getattr(n, k) == getattr(s0, k) for k in keep_same))
+        c.true(f'V30 {name}: no RNG draw (feed_u has no effect)', outs[0] == outs[1] == outs[2])
+        c.true(f'V30 {name}: yeast, lab, acid diluted by kept / total',
+               abs(n.yeast - max(P['pop_floor'], s0.yeast * p)) < 1e-12 and abs(n.lab - max(P['pop_floor'], s0.lab * p)) < 1e-12
+               and abs(n.acid - s0.acid * p) < 1e-12)
+        c.true(f'V30 {name}: stirred (rise 1, hooch 0, dryness 0), mass is the total',
+               n.rise == 1.0 and n.hooch == 0.0 and n.dryness == 0.0 and n.mass_g == kept + water)
+        exp_h = (kept - kept * 100.0 / (100.0 + s0.culture_hydration) + water) / (kept * 100.0 / (100.0 + s0.culture_hydration)) * 100.0
+        c.within(f'V30 {name}: hydration', n.culture_hydration, exp_h - 1e-9, exp_h + 1e-9)
+    act3 = advance(feed_ratio(start), 3.0, COUNTER)
+    for name, kept, water, pk, ht in (('stir only on active (3 h)', 150.0, 0.0, (3.1, 3.6), (1.77, 1.83)),
+                                      ('water on active (3 h), keep 100 g + 50 g water', 100.0, 50.0, (3.8, 4.3), (1.53, 1.59))):
+        rec = trace(feed(act3, kept, {}, water), 12.0, COUNTER)
+        print(f"V30 {name}: re-rises, peak {rec['peak'][0]:.2f} h at {rec['peak'][1]:.2f}x")
+        c.within(f'V30 {name} peak time', rec['peak'][0], pk[0], pk[1], TOL_T)
+        c.within(f'V30 {name} peak height', rec['peak'][1], ht[0], ht[1], TOL_R)
+    rec = trace(feed(hun, 100.0, {}, 50.0), 24.0, COUNTER, checkpoints=(1, 12))
+    c.true('V30 water on a hungry starter: still hungry (or worse) at 1 h and 12 h',
+           rec['rows'][1][0] in ('hungry', 'dormant') and rec['rows'][12][0] in ('hungry', 'dormant'), str(rec['rows']))
+
+    # V31 a pinch and a small feed on a neglected starter: L-9 holds, but neither is a rescue
+    neg = advance(feed_ratio(start), 120.0, COUNTER)
+    c.true('V31 start: unhealthy after 120 h unfed', derive(neg, COUNTER)[0] == 'unhealthy')
+    for name, kept, fl, w, q, after in (('pinch 150 g + 2 g + 2 g', 150.0, 2.0, 2.0, (0.064, 0.066), ('unhealthy', 'unhealthy', 'unhealthy')),
+                                        ('1:0.1 (100 g + 10 g + 10 g)', 100.0, 10.0, 10.0, (0.41, 0.42), ('recovering', None, 'unhealthy')),
+                                        ('1:1:1 (50 g + 50 g + 50 g)', 50.0, 50.0, 50.0, (1.0, 1.0), ('recovering', None, 'hungry'))):
+        qq = feed_strength(neg, kept, fl)
+        news = [feed(neg, kept, {W: fl}, w, u) for u in U3]
+        c.within(f'V31 {name} q', qq, q[0], q[1])
+        c.true(f'V31 {name} lowers mold_risk by the q rule (L-9)',
+               all(n.mold_risk < neg.mold_risk and abs(n.mold_risk - neg.mold_risk * (0.3 + 0.7 * (1.0 - qq))) < 1e-12
+                   for n in news))
+        recs = [trace(n, 72.0, COUNTER, checkpoints=(1, 24, 72)) for n in news]
+        for h, want in zip((1, 24, 72), after):
+            if want:
+                c.true(f'V31 {name} state at {h} h is {want}', set(_col(recs, h, 0)) == {want}, str(_col(recs, h, 0)))
+        print(f"V31 {name}: q {qq:.3f}, mold {neg.mold_risk:.3f} to {news[1].mold_risk:.3f}, "
+              f"states at 1, 24, 72 h: {[_col(recs, h, 0)[1] for h in (1, 24, 72)]}")
+    wo = feed(neg, 100.0, {}, 50.0)
+    c.true('V31 water only on unhealthy: mold_risk unchanged, still unhealthy',
+           wo.mold_risk == neg.mold_risk and derive(wo, COUNTER)[0] == 'unhealthy')
+
+    # V32 blends: mixed-flour feeds and the mix over several feeds
+    mixed = feed(start, 50.0, {'rye': 25.0, 'whole_wheat': 15.0, W: 10.0}, 50.0)
+    want = {W: 35.0 / 75.0, 'rye': 25.0 / 75.0, 'whole_wheat': 15.0 / 75.0}
+    c.true('V32 mixed feed: flour_mix by grams of flour, kept flour included',
+           all(abs(mixed.flour_mix[k] - v) < 1e-12 for k, v in want.items()) and abs(sum(mixed.flour_mix.values()) - 1.0) < 1e-12,
+           str(mixed.flour_mix))
+    rye = converted(start, 'rye')
+    shares = [rye.flour_mix['rye']]
+    s = rye
+    for _ in range(3):
+        s = advance(feed_ratio(s), 12.0, COUNTER)
+        shares.append(s.flour_mix['rye'])
+    print('V32 rye starter, then 1:1:1 white feeds, rye share: ' + ', '.join(f'{x:.4f}' for x in shares))
+    c.true('V32 each 1:1:1 white feed leaves a third of the old flour', all(abs(b - a / 3.0) < 1e-12 for a, b in zip(shares, shares[1:])))
+    c.within('V32 rye share after 3 rye feeds', shares[0], 26.0 / 27.0 - 1e-12, 26.0 / 27.0 + 1e-12)
+    pw = [trace(feed(start, 50.0, {W: 50.0}, 50.0, u), 24.0, COUNTER)['peak'] for u in U3]
+    ph = [trace(feed(start, 50.0, {W: 25.0, 'rye': 25.0}, 50.0, u), 24.0, COUNTER)['peak'] for u in U3]
+    pr = [trace(feed(start, 50.0, {'rye': 50.0}, 50.0, u), 24.0, COUNTER)['peak'] for u in U3]
+    print(f"V32 1:1:1 peaks, white / half rye / rye: {rng([x[0] for x in pw])} / {rng([x[0] for x in ph])} / "
+          f"{rng([x[0] for x in pr])} h at {rng([x[1] for x in pw])} / {rng([x[1] for x in ph])} / {rng([x[1] for x in pr])}x")
+    c.true('V32 half rye sits between white and rye (time and height)',
+           all(r[0] < h[0] < w[0] and r[1] < h[1] < w[1] for w, h, r in zip(pw, ph, pr)))
+    c.within('V32 half rye peak time', [x[0] for x in ph], 5.5, 5.9, TOL_T)
+    c.within('V32 half rye peak height', [x[1] for x in ph], 1.96, 2.00, TOL_R)
+
+    # V33 physical limits: capacity, scrape, the kept floor
+    c.true('V33 scrape: under 5 g in the jar, keep it all', free_feed_bounds(3.0)['kept_min'] == 3.0)
+    c.true('V33 scrape: 5 g otherwise; capacity 200 g', free_feed_bounds(150.0) == dict(kept_min=5.0, kept_max=150.0, capacity_g=200.0))
+    tiny = feed(start, 0.0, {W: 10.0}, 10.0)
+    c.true('V33 kept floor 0.001 g: mass is the total, the culture is near the floor',
+           abs(tiny.mass_g - 20.001) < 1e-12 and tiny.yeast < 0.01 and _in_range(tiny))
+    best = (0.0, None)
+    for kept in (2.0, 5.0, 20.0):
+        for hyd in (40.0, 50.0, 60.0, 100.0):
+            fl = (200.0 - kept) / (1.0 + hyd / 100.0)
+            rec = trace(feed(start, kept, {W: fl}, 200.0 - kept - fl, 1.0), 30.0, COUNTER)
+            if rec['peak'][1] > best[0]:
+                best = (rec['peak'][1], (kept, round(fl, 1), round(200.0 - kept - fl, 1), rec['peak'][0]))
+    print(f"V33 tallest 200 g free feed in the sweep: {best[0]:.3f}x, level {best[0] * 200.0 * 0.2:.1f} mm "
+          f"(keep, flour, water, peak h = {best[1]}); RISE_MAX {RISE_MAX}, liner top {LINER_TOP_MM} mm")
+    c.within('V33 tallest 200 g free feed stays under RISE_MAX', best[0], 2.80, 2.95)
+    c.true('V33 tallest 200 g free feed stays under the liner top', best[0] * 200.0 * 0.2 < LINER_TOP_MM)
+
+    # V34 extremes stay finite and in range (12 h at the counter, 6 h at 30 C)
+    bad = []
+    n_cases = 0
+    for kept in (0.001, 5.0, 150.0):
+        for fl in (0.0, 0.1, 10.0, 150.0):
+            for w in (0.0, 0.1, 50.0, 150.0):
+                if kept + fl + w > 200.0:
+                    continue
+                for flours in ({W: fl}, {'rye': fl * 0.5, 'spelt': fl * 0.5}):
+                    n_cases += 1
+                    s = feed(start, kept, flours if fl > 0.0 else {}, w)
+                    for env, hours in ((COUNTER, 12.0), (env_at(30.0), 6.0)):
+                        ok = [_finite_in_range(s)]
+                        advance(s, hours, env, lambda h, x: ok.__setitem__(0, ok[0] and _finite_in_range(x)))
+                        if not ok[0]:
+                            bad.append((kept, fl, w, env.temp_c))
+    c.true(f'V34 {n_cases} extreme actions stay finite and in range', not bad, str(bad[:5]))
+    soup = feed(start, 0.001, {}, 199.999)
+    c.true('V34 an all-water jar: hydration held at the 10,000% guard', soup.culture_hydration == P['culture_hyd_max'])
+    deep = feed(feed(start, 5.0, {}, 195.0), 0.001, {}, 199.999)
+    c.true('V34 water onto an all-water jar stays finite', _finite_in_range(advance(deep, 6.0, COUNTER)))
+
+    # V35 one long catch-up equals many short ones, at both ends
+    for name, s0 in (('dry crumb', cr), ('567% soup', feed(start, 20.0, {W: 20.0}, 160.0))):
+        one = advance(s0, 48.0, COUNTER)
+        many = s0
+        for _ in range(48):
+            many = advance(many, 1.0, COUNTER)
+        c.true(f'V35 {name}: 48 h in one step run equals 48 one-hour runs', one == many)
+
+    # V36 the usual range: quiet notes, inclusive edges, the sim's own dry test
+    hun36 = advance(feed_ratio(start), 36.0, COUNTER)
+    for kept, flours, w, want in ((50.0, {W: 50.0}, 50.0, []), (50.0, {W: 50.0}, 20.0, []), (50.0, {W: 50.0}, 19.0, ['stiff']),
+                                  (50.0, {W: 50.0}, 68.75, []), (50.0, {W: 50.0}, 70.0, ['runny']),
+                                  (50.0, {W: 49.0}, 49.0, ['small_feed']), (10.0, {W: 100.0}, 80.0, []),
+                                  (10.0, {W: 101.0}, 79.0, ['big_feed']), (50.0, {W: 100.0}, 0.0, ['dry']),
+                                  (50.0, {W: 100.0}, 10.0, ['dry']), (50.0, {W: 100.0}, 14.0, ['stiff']),
+                                  (50.0, {'rye': 100.0}, 19.0, ['dry']), (50.0, {'rye': 100.0}, 21.0, ['stiff']),
+                                  (100.0, {}, 50.0, ['runny']), (150.0, {}, 0.0, []), (100.0, {}, 0.0, []),
+                                  (40.0, {W: 20.0}, 0.0, ['small_feed', 'stiff'])):
+        got = usual_notes(start, kept, flours, w)
+        c.true(f'V36 notes for {kept:g} g + {flours} + {w:g} g water', got == want, f'got {got}, want {want}')
+        n = feed(start, kept, flours, w)
+        c.true(f'V36 the dry note matches the sim for {kept:g} g + {flours} + {w:g} g',
+               ('dry' in got) == (derive(advance(n, 1.0 / 60.0, COUNTER), COUNTER)[2] == 'dry') or not (flours or w))
+    for kept, fl, w, stir in ((50.0, 50.0, 50.0, False), (40.0, 10.0, 0.0, False), (100.0, 0.0, 60.0, True), (30.0, 60.0, 45.0, True)):
+        kf = kept * 100.0 / (100.0 + hun36.culture_hydration)
+        kw = kept - kf + (5.0 * hun36.hooch * kf / 100.0 if stir else 0.0)
+        want_h = (kw + w) / (kf + fl) * 100.0
+        got_h = jar_hydration(hun36, kept, {W: fl} if fl else {}, w, stir)
+        c.within(f'V36 jar hydration {kept:g} g + {fl:g} g + {w:g} g, stir_in {stir}', got_h, want_h - 1e-9, want_h + 1e-9)
+    print("V36 usual-range notes: 17 cases at and around the edges; jar hydration matches feed() with and without stir_in")
+
+
 def calibration():
     base = mature()
     print("== Calibration (spec §15), feed_u 0.5")
@@ -982,9 +1359,10 @@ def calibration():
 
 
 # ------------------------------------------------------------------ golden traces (qa-engineer DIFF-01)
-def _feed(t_h, kept=50.0, flour='white_bread', flour_g=50.0, water_g=50.0, u=0.5, stir_in=False):
-    return {'t_h': t_h, 'kind': 'feed', 'kept_g': kept, 'flours': {flour: flour_g}, 'water_g': water_g,
-            'feed_u': u, 'stir_in': stir_in}
+def _feed(t_h, kept=50.0, flour='white_bread', flour_g=50.0, water_g=50.0, u=0.5, stir_in=False, flours=None):
+    """flours, when given, replaces {flour: flour_g}; {} is an action with no flour (§22.2)."""
+    return {'t_h': t_h, 'kind': 'feed', 'kept_g': kept, 'flours': {flour: flour_g} if flours is None else flours,
+            'water_g': water_g, 'feed_u': u, 'stir_in': stir_in}
 
 
 def _env(t_h, temp_c, rh=50.0, cover='loose_lid', container='classic_jar'):
@@ -1039,6 +1417,26 @@ SCHEDULES = [
     ('T26', 'Hand feed at the 50 g total (spec §21.4): keep 25 g + 13 g + 12 g (flour near its min), '
             'then at 24 h keep 10 g + 20 g + 20 g, 48 h', 'mature', 48,
      [_feed(0, kept=25.0, flour_g=13.0, water_g=12.0, u=0.6), _feed(24, kept=10.0, flour_g=20.0, water_g=20.0, u=0.15)]),
+    ('T27', 'Free feeds at the ratio edges (spec §22): keep 160 g + 16 g + 16 g (1:0.1), then at 24 h keep 2 g + '
+            '99 g + 99 g (1:50), 72 h', 'mature', 72,
+     [_feed(0, kept=160.0, flour_g=16.0, water_g=16.0, u=0.45), _feed(24, kept=2.0, flour_g=99.0, water_g=99.0, u=0.9)]),
+    ('T28', 'Flour only: keep 50 g + 100 g flour (20%), a dry crumb at the counter until it molds, 10 d', 'mature', 240,
+     [_feed(0, flour_g=100.0, water_g=0.0, u=0.55)]),
+    ('T29', 'Flour-only crumb 24 h, then water only (keep 100 g + 80 g water), then 1:1:1 at 36 h and 48 h, 72 h',
+     'mature', 72,
+     [_feed(0, flour_g=100.0, water_g=0.0, u=0.2), _feed(24, kept=100.0, flours={}, water_g=80.0, u=0.99),
+      _feed(36, u=0.65), _feed(48, u=0.05)]),
+    ('T30', 'No-flour actions on a 1:1:1 feed: a stir at 3 h, water (keep 100 g + 50 g) at 6 h, a pour-out to 60 g '
+            'at 9 h, a pinch (60 g + 2 g + 2 g) at 36 h, water to about 400% (keep 40 g + 120 g) at 60 h, 84 h', 'mature', 84,
+     [_feed(0, u=0.3), _feed(3, kept=150.0, flours={}, water_g=0.0, u=0.7), _feed(6, kept=100.0, flours={}, water_g=50.0),
+      _feed(9, kept=60.0, flours={}, water_g=0.0), _feed(36, kept=60.0, flour_g=2.0, water_g=2.0, u=0.8),
+      _feed(60, kept=40.0, flours={}, water_g=120.0)]),
+    ('T31', 'Blends and wide hydration: keep 50 g + rye 25 g, whole wheat 15 g, white 10 g + 50 g water; at 12 h '
+            'keep 30 g + 30 g white + 120 g water (about 300%); at 36 h keep 20 g + 60 g spelt + 20 g water; 60 h',
+     'mature', 60,
+     [_feed(0, flours={'rye': 25.0, 'whole_wheat': 15.0, 'white_bread': 10.0}, u=0.15),
+      _feed(12, kept=30.0, flour_g=30.0, water_g=120.0, u=0.5),
+      _feed(36, kept=20.0, flour='spelt', flour_g=60.0, water_g=20.0, u=0.85)]),
 ]
 
 
@@ -1080,13 +1478,13 @@ def write_traces(outdir):
     import json
     import os
     os.makedirs(outdir, exist_ok=True)
-    manifest = {'spec': 'starter-simulation-spec.md v1.2', 'dt_s': P['dt_s'],
+    manifest = {'spec': 'starter-simulation-spec.md v1.3', 'dt_s': P['dt_s'],
                 'row_rule': 'every whole hour, after that minute\'s events, before that minute\'s step',
                 'start_states': {'seed': 'State() defaults, temp_c 22',
                                  'mature': 'mature(): seed fed 50 g + 50 g white_bread + 50 g water, 12 h at the counter',
                                  'young': 'mature() with maturity set to 0.2'},
                 'initial_env': 'counter: 22 C, 50% RH, loose_lid, classic_jar',
-                'params': P, 'flours': FLOURS, 'cover_dry': COVER_DRY, 'container_dry': CONTAINER_DRY,
+                'params': P, 'free': FREE, 'flours': FLOURS, 'cover_dry': COVER_DRY, 'container_dry': CONTAINER_DRY,
                 'traces': []}
     total = 0
     for tid, desc, start, end_h, events in SCHEDULES:
