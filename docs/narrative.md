@@ -269,7 +269,7 @@ Synced with `game-designer` ([`game-design.md`](game-design.md) §3). Beat ids a
 
 **Setup:** a gifted starter, young but established, fed by M. shortly before. It starts at `freshly_fed` or early `developing` on the `counter`. The tutorial time scale runs **only** during B6, and the jar shows a "Time-lapse" badge while it does. Everything else is real time.
 
-**Targets:** under 7 minutes, no more than one thing to do at a time, nothing to read longer than 120 characters. Phase 6C: the hand feed adds about a minute to B7, so the target is now 8 minutes (D-093). "Skip tour" stays available at every beat.
+**Targets:** under 7 minutes, no more than one thing to do at a time, nothing to read longer than 120 characters. Phase 6C: the hand feed adds about a minute to B7, so the target is now 8 minutes (D-093). Phase 6D keeps 8 minutes, because B7 on the counter takes about as long (mechanics §16.13). "Skip tour" stays available at every beat.
 
 ### 8.1 Beats in play order
 
@@ -281,10 +281,10 @@ Synced with `game-designer` ([`game-design.md`](game-design.md) §3). Beat ids a
 | 4 | B5 Inspect | Coach mark on Inspect, then `bubbles`. The normal inspect card shows. | Bubbles mean activity. | `ONBOARD_INSPECT_*`, `INSPECT_BUBBLES_*` |
 | 5 | B6 Time-lapse | Page, then about 90 to 120 s of sped-up sim with the badge. It pauses at `at_peak`. Coach line on peak. | What a cycle looks like, and what peak is. | `ONBOARD_TIMELAPSE_*` |
 | 6 | B4 Name | Naming page (§6). | Attachment. | `NAME_*` |
-| 7 | B7 First feed | Coach on Feed. Feed sheet with coach lines for the amount line and the tiles (D-087), then a coach on By hand. The hand feed, one do-coach per step, with every assist showing, so tapping straight through is fine (D-088). The feed applies when the lid goes back on. | Feed at peak. How much you feed sets when the next peak comes. A real feed: weigh, discard, add flour and water, stir, mark the level, close loosely. | `ONBOARD_FEED_*`, `ONBOARD_HAND_*`, `FEED_*`, `HAND_*` |
+| 7 | B7 First feed | **6D (D-115):** coach on Feed. The counter opens with all four bags. One read coach, then the usual moves narrated one at a time: lid off, pour out to the keep, flour, water, stir, lid on. Any order works, and the coach re-aims at the next usual move from the jar as it is. "Do it for me" is always there and plays in full. The feed applies when the lid goes back on. | Feed at peak. A real feed, by hand or by buttons: pour some out, add flour and water, stir, lid on. Any order is fine. | `ONBOARD_FEED_COACH`, `ONBOARD_COUNTER_*`, `ONBOARD_FEED_DONE`, `COUNTER_*` |
 | 8 | B8 Handoff | Page with the forecast. Two coach lines: fridge, journal. The first journal entry is written. | When to come back. The fridge exists. | `ONBOARD_HANDOFF_*`, `JOURNAL_DAY_ONE_*` |
 
-**Skip path** ("I know starters"): B1, then B4 naming, then B7's feed sheet with both buttons and no coach lines, then a single toast. The save starts at `at_peak` (the state B6 ends on), so the first feed is on time (mechanics §8.1).
+**Skip path** ("I know starters"): B1, then B4 naming, then the counter with no tour coaches, only `COUNTER_COACH_FIRST` ([`game-copy.md`](game-copy.md) §7.4), then a single toast. The save starts at `at_peak` (the state B6 ends on), so the first feed is on time (mechanics §8.1).
 
 ### 8.2 Onboarding strings
 
@@ -308,6 +308,13 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_TIMELAPSE_BADGE` | Time-lapse | 12 |
 | `ONBOARD_TIMELAPSE_PEAK` | That's its peak: as tall as it gets. Time to feed it. | 60 |
 | `ONBOARD_FEED_COACH` | It's at its peak, so it's ready for a feed. Tap Feed. | 60 |
+| `ONBOARD_COUNTER_INTRO` | Feed it by hand or with the buttons, in any order. Here's the usual way, step by step. | 90 |
+| `ONBOARD_COUNTER_LID_OFF` | Twist the lid off, or tap Lid off. | 70 |
+| `ONBOARD_COUNTER_POUR_OUT` | Drag the jar sideways until about {keep_g} g is left, or hold Pour out. | 70 |
+| `ONBOARD_COUNTER_FLOUR` | Hold any flour bag to pour in about {flour_g} g, or hold Flour. | 70 |
+| `ONBOARD_COUNTER_WATER` | Hold the jug to pour in about {water_g} g of water, or hold Water. | 70 |
+| `ONBOARD_COUNTER_STIR` | Hold the spoon and draw circles until it's smooth, or hold Stir. | 70 |
+| `ONBOARD_COUNTER_LID_ON` | Drag the lid back onto the jar, or tap Lid on. That finishes the feed. | 70 |
 | `ONBOARD_FEED_DISCARD` | Keep this much and take out the rest. That's the discard. | 60 |
 | `ONBOARD_FEED_AMOUNT` | Keep less, feed more, and the peak comes later. | 60 |
 | `ONBOARD_FEED_BY_HAND` | Now feed it yourself. Tap By hand. | 60 |
@@ -334,6 +341,29 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retired with the "When will you check next?" question (game-copy §7). The tour sheet shows the amount tiles with `light` preselected (D-090). `ONBOARD_FEED_DISCARD` rings the amount line ("Keep 50 g. Add ..."), then `ONBOARD_FEED_AMOUNT` rings the tiles. Nothing in B7 suggests a feed happens later: Mix feeds at once, and only the peak comes later.
 
 Phase 6C (D-088, mechanics §15.8): after the two sheet coaches, `ONBOARD_FEED_BY_HAND` rings By hand. Then one do-coach per step, in the jar band, in place of the step's prompt ([`game-copy.md`](game-copy.md) §7.3). Each one says what to do, and three add why: the scale reads 0 again for flour and water (so no copy needs the word "tare"), the wiped glass shows the rise, and the band marks the start. B7 has no hooch coach, because the tour's starter is at its peak and has none. If it ever had some, the step's own prompt shows. `ONBOARD_FEED_DONE` still follows the close. The tour's grams come from the `light` tile at the player's hydration, so the coaches take `{keep_g}`, `{flour_g}` and `{water_g}` rather than fixed numbers.
+
+**Phase 6D, B7 on the counter (D-115, agreed with ux-designer, ux §25.10, mechanics §16.13).** The 6A sheet coaches and the 6C step coaches above retire with the sheet (`ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND` and the 7 `ONBOARD_HAND_*`; they stay in the table until wave 3 deletes them, [`game-copy.md`](game-copy.md) §7.4). `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay.
+
+| Step | Coach | Points at | Done when |
+|---|---|---|---|
+| Start | `ONBOARD_FEED_COACH` (do-coach, only while `at_peak`) | Feed | The counter opens |
+| 1 | `ONBOARD_COUNTER_INTRO` (read coach, once) | nothing | Any touch |
+| 2 | `ONBOARD_COUNTER_LID_OFF` | The lid | The lid is off |
+| 3 | `ONBOARD_COUNTER_POUR_OUT` | The jar | Within 2 g of the keep, or past it |
+| 4 | `ONBOARD_COUNTER_FLOUR` | `white_bread`, the nearest bag | Within 2 g of the flour target, any bags |
+| 5 | `ONBOARD_COUNTER_WATER` | The jug | Within 2 g of the water target |
+| 6 | `ONBOARD_COUNTER_STIR` | The spoon | Stirred since the last addition |
+| 7 | `ONBOARD_COUNTER_LID_ON` | The resting lid | The lid is on: the feed commits |
+| End | `ONBOARD_FEED_DONE` (read coach) | The band | Any touch, then B8 |
+
+- **The coach follows the jar, not a script.** It always shows the do-coach for `next_hint()` (mechanics §16.6), so an out-of-order move just re-aims it, and a move already done is skipped. Nothing waits, and nothing is ever "wrong".
+- **Gesture first, then the button** in every do-coach, because the buttons hide while the player works by hand. The button names match the labels on screen.
+- **The grams** are the "Do it for me" targets, 50, 50 and 50 on a first feed (mechanics §16.3), as `{keep_g}`, `{flour_g}` and `{water_g}`. A tour starter that holds less than the keep gets scaled numbers, never a wrong one. "About" because the scale shows the real grams and nothing grades them. This is the only place the game suggests amounts, and only once.
+- **The flour coach invites any bag.** Its pointer rests on bread flour, the nearest, but the words don't pick one. A rye first feed is fine, and its lesson then comes right after the feed line ([`game-copy.md`](game-copy.md) §14.2).
+- **Not coached:** hooch (the tour starter is at its peak, so there is none; if there ever is, the slot falls back to `COUNTER_HINT_HOOCH`), the band (it moves itself when the lid goes on, which `ONBOARD_FEED_DONE` then points out), and hiding the buttons (the handle's words cover it). One thing at a time.
+- **"Do it for me"** is always visible and plays in full in the tour, with no Skip. Two taps finish B7: Feed, then Do it for me.
+- **A lid closed with no flour** is an adjust, not a feed. The coach stays on the flour step, and B7 goes on (mechanics §16.13).
+- "Skip tour" stays on every coach.
 
 ### 8.3 Coaches after the tour (Phase 6B)
 

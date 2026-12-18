@@ -32,7 +32,7 @@ Voice rules: [`narrative.md`](narrative.md) §4. Every string is in a `Key | Tex
 | `first_rise` | ✓ | info | positive | milestone | one-time per starter | |
 | `peaked_while_away` (+ `peak_now`) | ✓ | info | positive | state_enter | once per rise cycle | |
 | `hungry_again` | ✓ | nudge | neutral | state_enter | 12 h | Feed it / Later |
-| `hooch_forming` | ✓ | info | neutral | threshold_cross | 24 h | Pour off / Stir in, in the feed sheet |
+| `hooch_forming` | ✓ | info | neutral | threshold_cross | 24 h | Pour off / Stir in, on the counter (6D) |
 | `back_to_strength` | ✓ | info | positive | action_outcome | 24 h | |
 | `warning_signs` | ✓ | attention | negative | state_enter | once per episode | Look first / Feed it now |
 | `first_acetone` | | info | neutral | milestone | one-time | |
@@ -100,7 +100,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 |---|---|
 | Trigger | Enters `hungry` (food used up, rise fallen back). |
 | Tier, cooldown | `nudge`, 12 h. Created in quiet hours: deferred to 08:00, dropped if no longer `hungry` (`expires_if` fed). |
-| Choices | **Feed it**: opens the feed sheet. Outcome is the normal feed result. **Later**: closes the card, nothing else happens. |
+| Choices | **Feed it**: opens the counter (6D; the feed sheet before it). Outcome is the normal feed result. **Later**: closes the card, nothing else happens. |
 | Teaches | Hunger is a normal stage, and timing is the player's call. |
 
 | Key | Text | Max |
@@ -119,7 +119,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 |---|---|
 | Trigger | `hooch` crosses 0.10 upward (visible, spec §14.1). Happens in `hungry` and in `dormant`, including in the fridge (scientist). |
 | Tier, cooldown | `info`, 24 h. Pairs with the `first_hooch` milestone (journal only). |
-| Choices | None on the toast (toasts have no buttons). The choice is the first step of the feed sheet while hooch is present: **Pour off** (default) or **Stir in**. Strings: [`game-copy.md`](game-copy.md) §7. |
+| Choices | None on the toast (toasts have no buttons). From 6D the choice is made on the counter, in any order. Tilt the jar to pour the hooch off, or stir it in. While hooch is there, the note slot's next move is `COUNTER_HINT_HOOCH`, and "Do it for me" makes last time's choice, or pours it off (mechanics §16.3). Strings: [`game-copy.md`](game-copy.md) §7.4. |
 | Outcome | A journal log line for the choice. Scientist v1: stirring in has no acid effect, it only makes the starter a little wetter. No flavor claim either way. |
 | Teaches | Hooch means hungry. It is never danger. |
 | Source | King Arthur Baking: hooch is alcohol from a hungry starter, and its gray or dark color doesn't mean spoiled ([black liquid](https://www.kingarthurbaking.com/blog/2023/08/28/sourdough-starter-black-liquid)). |
@@ -153,7 +153,7 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 | Trigger | Enters `unhealthy` (v0: `mold_risk` ≥ 0.5). |
 | Tier, cooldown | `attention`, once per episode. Re-armed after 24 h out of `unhealthy`. |
 | Visible signs (scientist) | Musty note under the sour smell, a dull dry skin on top, thick dark hooch, flat and sluggish, few bubbles. **Never** fuzz or pink, orange or red color. Those only appear at `moldy`. Earlier, at the watch stage, a faint musty note (always listed first) and thicker, darker hooch already show. |
-| Choices | **Look first** (primary): opens Inspect on `surface`, whose card says fuzz or color means discard, and if none, feed. This is the real-world habit: look, then feed (scientist). **Feed it now**: opens the feed sheet. A feed takes it out of `unhealthy` (v0, mechanics L-9). Outcome toast below. Close X allowed (closing is safe). |
+| Choices | **Look first** (primary): opens Inspect on `surface`, whose card says fuzz or color means discard, and if none, feed. This is the real-world habit: look, then feed (scientist). **Feed it now**: opens the counter (6D). A feed takes it out of `unhealthy` (v0, mechanics L-9). Outcome toast below. Close X allowed (closing is safe). |
 | Teaches | Warning signs are different from hunger, and still fixable. What would mean discard. |
 | Safety | Never says "safe". Names fuzz and pink or orange as the discard signs so the player learns the real rule. Scientist reviews. |
 
