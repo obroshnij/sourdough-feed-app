@@ -335,6 +335,8 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
     - The same feed with a 4 s pause before each step: 2,230 frames in 39.9 s, p50 16.7, p95 33.2, p99 33.9, max 48.1 ms. It spent 4.9 s at cap 30 with 14 cap changes, and every step began with one 33 to 37 ms frame.
     - The max frame both times was the lid going on (apply and save).
     - The p95 doubling with pauses is option (1)'s cost, measured.
+    - With `hand_feed.showing()` in `World.is_busy()` (option 2, on t2-smooth's branch): cap 60 for the whole feed and 0 cap changes, against 14 before.
+    - The largest prop step between two 60 fps frames in 6C: spoon 111 to 160 mm, scoop 74 mm, jug 29 mm, and 122 mm into the scrape. 6D's bound is 25 mm (1.5 m/s).
   - **[src]**, read by me in `4.7.2-stable`:
     - `RenderingDeviceDriverMetal::timestamp_query_pool_get_results()` (`drivers/metal/rendering_device_driver_metal.cpp`, line 2342) only zeroes its buffer, so the measured GPU render time is 0 on Metal. t2-smooth's Mac trace read 0.00 on all 2,230 frames.
     - `OS_AppleEmbedded::iterate()` (`drivers/apple_embedded/os_apple_embedded.mm`, line 221) processes events and calls `Main::iteration()`, and never `add_frame_delay`. So `max_fps` doesn't sleep on iOS.
