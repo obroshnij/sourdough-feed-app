@@ -128,7 +128,7 @@ Used to build `{time}` and `{start_date}`/`{end_date}` (§1.3) in US English. Wo
 
 The pill shows an icon plus the word, never color alone. The hint is always shown under it. Tapping the status shows the tap line, plus the forecast during a rise (§9).
 
-`dormant` has three display versions, one per `dormant_cause`, in the sim's order: `_COLD` when the spec's cold condition holds (`ferm(temp_c)` < 0.30, below about 11 °C, [`starter-simulation-spec.md`](starter-simulation-spec.md) state table), then `_DRY` for a dry crumb (dry_f < 0.5, an effective hydration under 30%, spec §22.4, D-116), otherwise `_STARVED` (`starved_h` ≥ 60). A crumb in the fridge reads `_COLD`, as the sim says.
+`dormant` has three display versions. A dry crumb (dry_f < 0.5, an effective hydration under 30%, `is_crumb()`, spec §22.4, D-116) always uses `_DRY`, whatever its `dormant_cause`, so a crumb in the fridge never reads "It can wait" (sci-6d, science §12.6: a damp crumb is not a storage method). Otherwise use `_COLD` when the spec's cold condition holds (`ferm(temp_c)` < 0.30, below about 11 °C, [`starter-simulation-spec.md`](starter-simulation-spec.md) state table), else `_STARVED` (`starved_h` ≥ 60). The sim's own `dormant_cause` stays cold first (D-116). Only the copy picks `_DRY` for any crumb, the same rule as §6's inspect meanings.
 
 | Key | Text | Max |
 |---|---|---|
@@ -574,11 +574,11 @@ D-075 (Phase 5): `_3` lost its "morning after a party" allusion, a drinking-cult
 
 ### 5.5 A dry crumb (Phase 6D)
 
-A crumb ferments little or not at all, so its food is barely touched and it smells strongly of `wet_flour` (spec §13: p stays near 0). `alcohol` and `acetone` scale with dry_f, so a crumb makes almost none. `musty` comes first from the watch stage, as for any starter (spec §22.9, V29). The title and sensory lines are the descriptor's own. Only the meaning line changes, because `SMELL_WET_FLOUR_MEANING` ("Just fed. The yeast hasn't really got going yet.") would promise a rise that won't come.
+A crumb doesn't ferment, so its food is untouched and it smells strongly of `wet_flour` (spec §13, p stays near 0). `alcohol` and `acetone` are exactly 0 in a crumb (spec §22.4, after sci-6d's 3d2ad3e). `musty` comes first from the watch stage, as for any starter (spec §22.9, V29). The title and sensory lines are the descriptor's own. Only the meaning line changes, because `SMELL_WET_FLOUR_MEANING` ("Just fed. The yeast hasn't really got going yet.") would promise a rise that won't come.
 
 | Key | Text | Max |
 |---|---|---|
-| `SMELL_DRY_MEANING` | Too dry to ferment much, so its smell barely changes. Water and flour get it going. | 90 |
+| `SMELL_DRY_MEANING` | Too dry to ferment, so its smell barely changes. Water and flour get it going. | 90 |
 
 - **When:** dry_f < 0.5 (`is_crumb()`, the same test as `dry_crumb` and `crumbly`), in any state, for any primary descriptor and for a faint `mild` result. `SMELL_DRY_MEANING` replaces the meaning line.
 - **Not when:** `musty` (its own meaning, which says to check the surface), `moldy` (no sniffing), or a faint `cold` result (its lines are true in the fridge, crumb or not).
@@ -633,7 +633,7 @@ P0 kinds: `height`, `bubbles`, `surface`. P1: `consistency`, `development` (game
 | `INSPECT_BUBBLES_DORMANT_MEAN_STARVED` | It has waited a long time for food. A feed or two will wake it. | 90 |
 | `INSPECT_BUBBLES_UNHEALTHY_OBS` | Very few bubbles, and slow to form. | 90 |
 | `INSPECT_BUBBLES_UNHEALTHY_MEAN` | A warning sign. Check the surface, then feed. One feed usually turns it around. | 90 |
-| `INSPECT_BUBBLES_CRUMB_OBS` | None at all. It's too dry to hold a bubble. | 90 |
+| `INSPECT_BUBBLES_CRUMB_OBS` | None at all. It's too dry to make any gas. | 90 |
 | `INSPECT_BUBBLES_DORMANT_MEAN_DRY` | Too dry to ferment, so it makes no gas. Water and flour get it going again. | 90 |
 
 ### 6.2 Height (P0)
@@ -704,7 +704,7 @@ The surface is where the player learns the real discard rule, so its warning and
 | `INSPECT_SURFACE_MOLDY_FUZZ_OBS` | Fuzzy spots on the surface. That's mold. | 90 |
 | `INSPECT_SURFACE_MOLDY_TINT_OBS` | Fuzzy spots of mold, and pink or orange spoilage. | 90 |
 | `INSPECT_SURFACE_MOLDY_MEAN` | It can't be saved. Discard all of it, even parts that look clean. | 90 |
-| `INSPECT_SURFACE_CRUMBLY_OBS` | Dry, lumpy and floury, like damp crumbs. No shine and no bubbles. | 90 |
+| `INSPECT_SURFACE_CRUMBLY_OBS` | Lumpy and floury, like damp crumbs. No shine and no bubbles. | 90 |
 | `INSPECT_SURFACE_DORMANT_MEAN_DRY` | Too dry to grow. Add water and flour soon. | 90 |
 
 `INSPECT_SURFACE_MOLDY_TINT_OBS` is unused in v0 (art shows no tint), kept unused. D-026: no tint in the MVP.
@@ -975,12 +975,12 @@ Feed opens the counter: the jar on the scale, all four flour bags, the jug, the 
 | `COUNTER_NOTE_RUNNY` | Runny | 18 |
 | `COUNTER_NOTE_DRY` | Too dry to rise | 18 |
 | `COUNTER_NOTE_SMALL_FEED_TAP` | Less flour than starter. It peaks sooner and lower, and gets hungry sooner. | 90 |
-| `COUNTER_NOTE_BIG_FEED_TAP` | Over ten times the starter's weight in flour. Lots of food, so a long wait to peak. | 90 |
-| `COUNTER_NOTE_STIFF_TAP` | Stiff, like a soft dough. Slower to start, then a tall dome, little hooch, a bit sourer. | 90 |
+| `COUNTER_NOTE_BIG_FEED_TAP` | Over ten times its weight in flour. A little starter in lots of food peaks late. | 90 |
+| `COUNTER_NOTE_STIFF_TAP` | Stiff, like a soft dough. A taller dome, little hooch, a bit sourer. | 90 |
 | `COUNTER_NOTE_RUNNY_TAP` | Runny, like a thin batter. Gas slips out, so it rises less and makes more hooch. | 90 |
 | `COUNTER_NOTE_DRY_TAP` | Too dry to reach its food, so it can't rise. Water wakes it. Add water and flour soon. | 90 |
 
-Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungry sooner; big, a long wait to peak; stiff, a slower start and a taller dome that holds, little or no hooch, a bit more sour; runny, gas escapes so it rises less, more hooch, and food lasts about as long (so no runny line says "hungry sooner"). Dry: under an effective 30% the culture can't reach its food. Water alone wakes a young crumb (spec V29), and a feed brings it back.
+Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungry sooner; big, a long wait to peak; stiff, a taller dome that holds (no slower start: at 1:1 and 22 °C, 60% and 100% both peak at about 6.2 h, science §12.6), little or no hooch, a bit more sour; runny, gas escapes so it rises less, more hooch, and food lasts about as long (so no runny line says "hungry sooner"). Dry: under an effective 30% the culture can't reach its food. Water alone wakes a young crumb (spec V29), and a feed brings it back.
 
 *Limits, last time and the routine note.*
 
@@ -1040,7 +1040,7 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 | `FEED_COMPARE_SAME` | About the same peak time as last time's recipe. | 60 |
 | `FEED_EXPECT_SMALL_FEED` | A small feed. Expect a sooner, lower peak. | 60 |
 | `FEED_EXPECT_BIG_FEED` | A big feed. Expect a long wait for the peak. | 60 |
-| `FEED_EXPECT_STIFF` | A stiff feed. Slower to start, then a tall dome. | 60 |
+| `FEED_EXPECT_STIFF` | A stiff feed. Expect a taller dome and little hooch. | 60 |
 | `FEED_EXPECT_RUNNY` | A runny feed. Expect less rise and more hooch. | 60 |
 | `FEED_EXPECT_DRY` | Too dry to rise. Water and flour get it going again. | 60 |
 
@@ -1335,7 +1335,7 @@ Each line is true whether the flour was just poured or never touched: no "new", 
 | `LESSON_SPELT_LINE` | A note on spelt | 60 |
 | `LESSON_SPELT_BODY` | Spelt is an old kind of wheat. At the same water it makes a looser paste, peaks a little sooner and has a lower, softer dome. A little in the mix shows a little, and it builds each feed. | 200 |
 | `LESSON_HYDRATION_LINE` | A note on water | 60 |
-| `LESSON_HYDRATION_BODY` | Equal weights of flour and water make 100%. Less water makes a stiff starter, slower to start but taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both. | 200 |
+| `LESSON_HYDRATION_BODY` | Equal weights of flour and water make 100%. Less water makes a stiff starter that rises taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both. | 200 |
 
 ### 14.3 Achievements (P2)
 

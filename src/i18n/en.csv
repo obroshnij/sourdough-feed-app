@@ -64,7 +64,7 @@ COUNTER_LINE_SHARE,{flour} {pct}%
 COUNTER_LINE_START,Just starter
 COUNTER_LINE_WATER,{pct}% water
 COUNTER_NOTE_BIG_FEED,Big feed
-COUNTER_NOTE_BIG_FEED_TAP,"Over ten times the starter’s weight in flour. Lots of food, so a long wait to peak."
+COUNTER_NOTE_BIG_FEED_TAP,Over ten times its weight in flour. A little starter in lots of food peaks late.
 COUNTER_NOTE_DRY,Too dry to rise
 COUNTER_NOTE_DRY_TAP,"Too dry to reach its food, so it can’t rise. Water wakes it. Add water and flour soon."
 COUNTER_NOTE_FULL,That’s full. The rest is room to rise.
@@ -76,7 +76,7 @@ COUNTER_NOTE_SCRAPE,The last little bit clings to the glass.
 COUNTER_NOTE_SMALL_FEED,Small feed
 COUNTER_NOTE_SMALL_FEED_TAP,"Less flour than starter. It peaks sooner and lower, and gets hungry sooner."
 COUNTER_NOTE_STIFF,Stiff
-COUNTER_NOTE_STIFF_TAP,"Stiff, like a soft dough. Slower to start, then a tall dome, little hooch, a bit sourer."
+COUNTER_NOTE_STIFF_TAP,"Stiff, like a soft dough. A taller dome, little hooch, a bit sourer."
 COUNTER_TAG_ADD,{flour} +{grams} g
 COUNTER_TAG_HOOCH,Hooch
 COUNTER_TAG_OUT,−{grams} g
@@ -212,7 +212,7 @@ FEED_EXPECT_BIG_FEED,A big feed. Expect a long wait for the peak.
 FEED_EXPECT_DRY,Too dry to rise. Water and flour get it going again.
 FEED_EXPECT_RUNNY,A runny feed. Expect less rise and more hooch.
 FEED_EXPECT_SMALL_FEED,"A small feed. Expect a sooner, lower peak."
-FEED_EXPECT_STIFF,"A stiff feed. Slower to start, then a tall dome."
+FEED_EXPECT_STIFF,A stiff feed. Expect a taller dome and little hooch.
 FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
 FEED_HOOCH_POUR,Pour off
@@ -326,7 +326,7 @@ INSPECT_BUBBLES_AT_PEAK_MEAN,Peak activity. A great moment to feed it.
 INSPECT_BUBBLES_AT_PEAK_OBS,"Bubbles all the way up, some breaking through the dome."
 INSPECT_BUBBLES_COLLAPSING_MEAN,The gas is escaping as the food runs out. It’s past peak.
 INSPECT_BUBBLES_COLLAPSING_OBS,"Bubbles are bursting, and the top looks pocked."
-INSPECT_BUBBLES_CRUMB_OBS,None at all. It’s too dry to hold a bubble.
+INSPECT_BUBBLES_CRUMB_OBS,None at all. It’s too dry to make any gas.
 INSPECT_BUBBLES_DEVELOPING_MEAN,Fermentation has started. The rise is on its way.
 INSPECT_BUBBLES_DEVELOPING_OBS,"A scattering of small bubbles, mostly against the glass."
 INSPECT_BUBBLES_DORMANT_MEAN_COLD,"The cold slows everything down. It’s resting, and can wait."
@@ -426,7 +426,7 @@ INSPECT_SURFACE_AT_PEAK_SPELT_OBS,"A low, soft dome, freckled with bubbles."
 INSPECT_SURFACE_AT_PEAK_WHOLE_WHEAT_OBS,"A rounded dome, tan and flecked, freckled with bubbles."
 INSPECT_SURFACE_COLLAPSING_MEAN,Past peak. It’s falling back.
 INSPECT_SURFACE_COLLAPSING_OBS,"The dome has sunk in the middle, wrinkled and pocked."
-INSPECT_SURFACE_CRUMBLY_OBS,"Dry, lumpy and floury, like damp crumbs. No shine and no bubbles."
+INSPECT_SURFACE_CRUMBLY_OBS,"Lumpy and floury, like damp crumbs. No shine and no bubbles."
 INSPECT_SURFACE_DEVELOPING_MEAN,Things are starting.
 INSPECT_SURFACE_DEVELOPING_OBS,"Mostly smooth, with a few pinprick bubbles."
 INSPECT_SURFACE_DORMANT_MEAN_COLD,Resting in the cold. That’s what the fridge is for.
@@ -483,7 +483,7 @@ JOURNAL_LOG_SMELL,Smell: {smell}.
 JOURNAL_RENAME_BTN,Rename
 JOURNAL_RENAME_TITLE,A new name
 JOURNAL_SCREEN_TITLE,Journal
-LESSON_HYDRATION_BODY,"Equal weights of flour and water make 100%. Less water makes a stiff starter, slower to start but taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both."
+LESSON_HYDRATION_BODY,"Equal weights of flour and water make 100%. Less water makes a stiff starter that rises taller, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both."
 LESSON_HYDRATION_LINE,A note on water
 LESSON_RYE_BODY,"Rye peaks soonest and smells sourest of the four. It has little gluten, so it rises least, as a bubbly paste. When rye is half the flour or more, the top cracks as it rises."
 LESSON_RYE_LINE,A note on rye
@@ -749,7 +749,7 @@ SMELL_CHEESY_3,"Cheesy and slightly funky, like a cheese counter."
 SMELL_CHEESY_MEANING,Normal for a young starter. It fades as it matures.
 SMELL_CHEESY_NOTE,parmesan
 SMELL_CHEESY_TITLE,Cheesy
-SMELL_DRY_MEANING,"Too dry to ferment much, so its smell barely changes. Water and flour get it going."
+SMELL_DRY_MEANING,"Too dry to ferment, so its smell barely changes. Water and flour get it going."
 SMELL_FAINT_1,Barely anything. The cold keeps its smells to itself.
 SMELL_FAINT_2,"Faint and cool. A ghost of tang, not much more."
 SMELL_FAINT_MEANING,"It’s cold, so everything slows down, smells included."
