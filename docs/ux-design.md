@@ -2442,7 +2442,7 @@ A word added after line 1 (about 85 pt for "small feed") would pass 255, which i
 
 | Case | What happens |
 |---|---|
-| Lid on, flour added | **A feed.** The usual-range word shows as the twist starts (§25.7). If anything is loose, a 1.0 s stir plays first (sourdough-scientist, architecture §17): with the button it runs before the lid lifts; with the carry, the lid waits 20 mm above the mouth (`feed_close_held()`), the spoon stirs, then the lid seats (at most 2.0 s after the drop). Then one `FeedAction` with the jar's grams (ADR-018) and the settle beat (§24.6): the camera home in 600 ms, the props out, the pill and the info line changing at `feed_moment(&"settle")`, and the result card with the forecast for those grams. The result card compares the timing with last time (D-116, OD-19): under the forecast come `FEED_COMPARE_*`, then one `FEED_EXPECT_*` (narrative, 60 each). At most 3 copy lines show (each may wrap to 2), so the starter's reaction line shows only when one of those two is missing (§15). A flour-only dry crumb is a feed too. It reads `dormant` (cause `dry`), the jar shows the dry crumb's own matte, lumpy look (D-116, art §8, built in 6D), and the result card says what to expect (game-designer) |
+| Lid on, flour added | **A feed.** The usual-range word shows as the twist starts (§25.7). If anything is loose, a 1.0 s stir plays first (sourdough-scientist, architecture §17): with the button it runs before the lid lifts; with the carry, the lid waits 20 mm above the mouth (`feed_close_held()`), the spoon stirs, then the lid seats (at most 2.0 s after the drop). A touch on the hovering lid is ignored until it seats, so the commit stays one action and nothing pulls the lid back with flour loose (OD-64, D-120). Then one `FeedAction` with the jar's grams (ADR-018) and the settle beat (§24.6): the camera home in 600 ms, the props out, the pill and the info line changing at `feed_moment(&"settle")`, and the result card with the forecast for those grams. The result card compares the timing with last time (D-116, OD-19): under the forecast come `FEED_COMPARE_*`, then one `FEED_EXPECT_*` (narrative, 60 each). At most 3 copy lines show (each may wrap to 2), so the starter's reaction line shows only when one of those two is missing (§15). A flour-only dry crumb is a feed too. It reads `dormant` (cause `dry`), the jar shows the dry crumb's own matte, lumpy look (D-116, art §8, built in 6D), and the result card says what to expect (game-designer) |
 | Lid on, no flour, but grams moved or a stir | **An adjust** (game-designer, mechanics §16). It applies with its own journal line. The settle beat runs, with no result card. A toast shows the adjust's line. The info line's weight changes at the settle. A water or stir adjust can restart the rise, and a tap on the status gives the new forecast as always |
 | Lid on, nothing done, no stir | The canceled ending, quietly: the props go out and no toast shows. The jar never changed |
 | ✕ or Android back, any time | Canceled. The jar's draft look crossfades back to the sim's (300 ms, D-114) and the props go out. `HAND_TOAST_STOPPED` shows only if the jar visibly reverts (grams moved, or a stir) |
@@ -2524,7 +2524,7 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | A prop bumps the lid | `lid_bump`: one light pulse, with a soft oak knock. One id covers the haptic and the sound, like 6B's `lid_free` and `lid_snug` (sound-designer, 968f256) |
 | Each stir circle / all mixed | `stir_circle` (light) / `stir_done` (medium, silent in 6D: the scrape plays when the spoon meets the glass on release) |
 | Lid off and on | As §23.6 |
-| The feed or adjust applied | `success`, as the lid snugs. Haptic only: `lid_snug` already plays the sound, so `success` maps to no file and nothing plays twice |
+| The feed or adjust applied | No pulse of its own. As the lid snugs, `lid_snug`'s one pulse (and its sound) is the only one, and the feed moment is `settle` only (QA-P6-37, D-120, D-116). This replaces §24.6's `success` at the snug |
 | `feed_target` | Retires: no targets |
 
 - Every haptic follows the Haptics setting.
@@ -2564,7 +2564,7 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 - Smoothness:
   - 60 fps from the Feed tap until the props leave.
   - No prop moves more than 25 mm in one 60 fps frame, rotations never snap, and no prop sound plays without its motion (PERF-6D, T2's probe).
-  - The feed holds the PERF-6C bar on the iPhone 13 Pro.
+  - The feed holds the PERF-6D bar on the iPhone 13 Pro (test plan, D-120).
 - Nothing shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
 
 ### 25.13 Copy slots (narrative writes them; every word here is placeholder)
