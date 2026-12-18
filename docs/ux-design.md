@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104.
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104. **6D pass (2026-12-18):** the user sent 6C's guided feed back (D-115). New §25, "Free feeding": straight to the counter, any order, only physical limits, mixed flours, and manual or buttons, never both. It replaces most of §24, the feed sheet (§8.1, §8.2, §22.2) and the feed rows of §7.
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -1915,6 +1915,8 @@ Neither ever shows again (`hold_invite_seen` and `hold_coach_seen`, stored with 
 
 ## 24. Phase 6C: "Feed by hand" (D-088, D-093)
 
+**6D (D-115) replaces most of this section. §25.1 lists what survives.**
+
 Added 2026-12-06. The steps, bounds and rules are game-designer's (mechanics §15) and the scientist's (§15.4). The flow, the screen, the gestures and the feel are set here. Nothing can fail, every step has a one-tap "Do it for me", and the quick path stays 2 taps.
 
 ### 24.1 The feed sheet's two finishes
@@ -2137,6 +2139,480 @@ Every haptic follows the Haptics setting. Sounds are sound-designer's: the spoon
 | Where the hand feed happens when the jar isn't on the counter | The scale lives on the counter, so the jar is carried there for the feed and back after (a 300 ms crossfade each way). The sim's place doesn't change: it's view-only like the time-lapse, with no `SetEnvironmentAction`, so the info line keeps the real place and temperature. tech-architect agrees (architecture §16, 9630b11) and so does art-director: the jar never moves between places (art §19.1), so the one lid spot and the counter scale work for all of them. **Decided** (D-095, D-096) |
 | "Do the rest" | Not specced. Today, finishing quickly means "Do it for me" once per step (up to 7 taps), or ✕ then Feed → Do it for me (3 taps, losing the hand-measured grams). Add it only if playtests ask |
 | Hold rates | The §24.2 rates are starting values. T2 tunes them on the iPhone 13 Pro (device) |
+
+## 25. Phase 6D: "Free feeding" (D-115)
+
+Added 2026-12-18. The user played 6C on the iPhone and sent the guided flow back. They said the motion wasn't smooth, the spoon looked squarish, the interactions weren't intuitive, and the amount tiles and target lines were the wrong UX. They asked for "a place for experimentation". The user's four decisions (D-115) are the frame: straight to the counter, any order, only physical limits, and mixed flours.
+
+**Who owns what:**
+- game-designer (mechanics §16): "Do it for me", the usual range, the adjust commit and the journal lines.
+- sourdough-scientist (spec §22): the bands, the 200 g capacity, the 5 g scrape, the stir at the close and the dry crumb.
+- tech-architect (architecture §17): the free draft, the controls signals (`feed_manual`, `feed_tapped`, `feed_bag_picked`, `feed_close_held`) and ADR-018.
+- art-director: the bags, the spoon and the prop placement.
+- This section: the entry, the counter, the gestures, the controls rule, the button path, the live plate, the limits' feel, the endings, B7 and the motion.
+
+**Every time, rate and haptic here is a placeholder** until the user's iPhone check (as D-101). D-109 holds: layout checks on the SE 3 and the 17 Pro Max at 100% text, no new accessibility work, and hard rule 7 stays. **All wording here is placeholder.** Narrative writes the copy into the keys in §25.13.
+
+### 25.1 What 6D replaces and what survives
+
+| Part | In 6D |
+|---|---|
+| §24.1 The feed sheet's two finishes, the "Last time" row | **Replaced.** Feed opens the counter (§25.2). The feed sheet retires, and with it §22.2, the sheet parts of §8.1 and §8.2's Mix sequence. The feed result card stays |
+| §24.2 Steps, step framings, Next, the target catch | **Replaced.** No steps and no targets. **Survive:** the jar 20 mm up on the scale; the hold ramp's first two rows (10 g/s, then 30 g/s after 1 s); the 250 ms dead zone before a hold acts; the stir view's 45° pitch (D-114); the band easing to the surface on release; the lid twist and carry (§23.6) |
+| §24.3 Step panel | **Replaced** by the counter bar, the pill row (§25.6) and the live plate (§25.7). **Survives:** the scale's display may sit under the controls while stirring (D-114, approved by the user) |
+| §24.4 Bounds and notes | **Replaced** by two physical limits (§25.8) and the usual-range word (§25.7) |
+| §24.5 Going back and leaving | Back rules retire, because there are no steps. **Survive unchanged:** ✕, Android back as ✕, resume within 10 minutes, drop after, kill drops, `moldy` mid-feed, events wait for the lid |
+| §24.6 Applying the feed | **Survives:** one commit when the lid goes on (ADR-018), the settle beat, the result card, no draft in the pill or info line. **New:** the adjust commit and the stir at the close (§25.9) |
+| §24.7 Tour, §24.8 Motion, §24.9 Tap budgets | **Replaced** by §25.10, §25.11 and §25.12 |
+| §24.11 Copy slots | Most retire (§25.13) |
+| §24.12 Open items | "Where the feed happens" (D-095, D-096) survives. "Do the rest" is answered: "Do it for me" mid-feed finishes the feed (§25.6) |
+
+### 25.2 Entry and leaving
+
+| Item | Spec |
+|---|---|
+| Feed (action bar) | Opens the counter at once. No sheet, nothing to pick |
+| Jar away from the counter | It's carried to the counter first, with a 300 ms crossfade (D-095). The sim's place doesn't change |
+| `moldy` | Feed stays locked (§4): the `MOLD_FEED_BLOCKED` toast, no counter. Mold blocks every feed (rule 5) |
+| Empty jar | No Feed (§14.5), as today |
+| Opening state | The jar on the scale with its lid on. The controls are shown. The live plate reads "Just starter", and the note slot shows last time's recipe (§25.7) |
+| "Do it for me" during the entry | Tappable from 150 ms after the Feed tap. The run starts when the entry ends (about 700 ms) |
+| Leaving without a feed | ✕ (always visible, top right of the live plate) or Android back. No confirm. The ending is canceled (§25.9) |
+| Leaving with a feed | Only by the lid going on: the twist (§23.6), the carry then the self-screw, or the "Lid on" button. That's the one commit (ADR-018) |
+| No one-tap feed from the main screen | game-designer: a feed discards starter, so a single tap on the main screen is too easy to hit by accident. Opening the counter is undone with ✕ |
+
+### 25.3 The counter
+
+One framing for the whole feed: the **counter view**. The camera only leaves it for the stir view (§25.4), and only the spoon's pick-up starts that move.
+
+```
+ 375 × 667 (SE), 100% text, controls shown. Bag places are art's (§25.3 rules), this is a sketch
+ 0 ┌─────────────────────────────────────┐
+   │ 9:41                        ▮▮▮ ◔   │  safe top 20. HUD plate tucked
+28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 64 to 89 tall
+   │ │ 1 : 2 : 2 · 100% water      (✕) │ │  ratio · the jar's hydration, ✕ 48
+   │ │ Bread flour 70% · Rye 30%       │ │  blend shares, only with 2+ flours
+   │ │ stiff                           │ │  note slot: one note at a time
+117│ ╰─────────────────────────────────╯ │
+125│  [rye] [ww]        ╭─╮      (lid)   │  free region 382 pt, fixed for the whole feed
+   │  [white]           │ │              │  the jar on its scale: 35 to 45% of the region
+   │                    │ │ ═ band       │
+   │   ╭bowl╮  ⟋spoon ╭─┴─┴─╮   [jug]    │
+   │   ╰────╯         │148 g│            │  the scale's display: the jar's total
+507│                  ╰─────╯             │
+519│ [  Do it for me  ] [    Lid on    ] │  pill row 56 (§25.6). Lid off and changed: Lid on is primary
+587│ ╭─────────────────────────────────╮ │  counter bar 72, in the action bar's place
+   │ │ Pour out  Flour   Water   Stir  │ │  4 hold buttons, about 84 pt each
+659│ ╰─────────────────────────────────╯ │  bottom = safe bottom + 8
+667└─────────────────────────────────────┘
+```
+
+**Fixed geometry** (100% text; the live plate's top is safe top + 8, the bar's bottom is safe bottom + 8, §2):
+
+| Part | SE 375 × 667 | 17 Pro Max 440 × 956 |
+|---|---|---|
+| Live plate, 1 line / 3 lines | y 28 to 92 / 28 to 117 | y 70 to 134 / 70 to 159 |
+| Free region (the composition) | y 125 to 507, 382 pt | y 167 to 762, 595 pt |
+| Pill row | y 519 to 575 | y 774 to 830 |
+| Counter bar | y 587 to 659 | y 842 to 914 |
+| Handle, controls hidden (§25.5) | drawn y 623 to 659, hit 619 to 663 | drawn y 878 to 914 |
+
+**The free region never changes** from the end of the entry to the start of the exit: no `jar_region_changed` and no reframe when the controls hide or show, or when the live plate grows (arch-6d; T2 measured 12 reframes in one 6C feed, each a 0.3 s camera move). The controls and the plate lie over space the composition leaves free.
+
+**Composition rules** (art-director places the props, T2 sets the framing, both measure on the SE and the Pro Max):
+
+| # | Rule |
+|---|---|
+| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes 35 to 45% of the free region's height. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
+| 2 | Every touchable prop (each bag, the jug, the spoon, the resting lid, plus the jar and the band) has a projected rect, padded 8 pt, of at least 60 × 60 pt. It's fully inside the free region on both phones, with at least 60 × 60 pt of it not covered by another prop |
+| 3 | Nothing touchable sits behind the jar's silhouette, because the glass wins a press (QA-P6-23). At least 12 pt clear on each side of the jar's outline |
+| 4 | The scale's display stays fully visible |
+| 5 | The bowl only catches. It may crop at the frame's edge, but the tipped jar's pour lands visibly in it |
+| 6 | The region's top 24 pt stays free of the jar's top and every prop, for the live plate's rare 4-line case (§25.7) |
+| 7 | Reach: on the Pro Max, the region's top third (y 167 to 365) is a stretch for one thumb. The first bag (most players have only `white_bread` at first) and the jug go in the lower two thirds where the layout allows. Every action also has a button in the thumb zone |
+| 8 | Bags come in unlock order, only the ones the player has (progression §3): `white_bread`, `whole_wheat`, `rye`, `spelt` |
+
+**The props** (art-6d, 2026-12-18):
+- The four bags replace `Prop_Flour_Canister`.
+- The bags differ by height, silhouette, print and color, so a bag is never told by color alone. No words are printed on them. The name shows on touch (§25.4, §25.7).
+- The scoop retires: a bag pours straight from the bag (§25.4). Each bag has one pour lip, the middle of its front edge. During the arc the bag turns so the lip faces the mouth's center, then tips about the lip, and the stream lands inside the mouth, never on the rim (art-6d's props contract).
+- The spoon is round (the user's "squarish" note) and rests where a thumb can reach it, not under the discard.
+- The jug, the bowl, the scale and the lid's rest spot stay.
+
+### 25.4 Gestures: touch the thing you'd pick up
+
+6C's gesture for every step was a hold on the jar, whatever the step. That's why it wasn't intuitive. In 6D each prop has one verb, and the touch starts on that prop (§6 rule 1: a touch belongs to what it started on). The order is free.
+
+**A tap** is a release within 250 ms that moved 10 pt or less. **Manual** is a press that acts:
+- On a bag, the jug or the spoon (hold verbs): it stays down 250 ms, or moves more than 10 pt. A bag's hold sends `feed_bag_picked(id)` as it starts.
+- On the jar, the band or the lid (drag verbs): it moves more than 10 pt. A still hold there isn't manual, so the controls stay. After 500 ms it shows that thing's tooltip (§25.5).
+- The scale, the bowl, the counter and the wall are never manual.
+
+Only manual gestures act on the jar.
+
+| Prop | Gesture | What happens | How it stops | Haptic | With the lid on |
+|---|---|---|---|---|---|
+| Lid on the jar | Twist (§23.6) | Unscrews at one turn, arcs to its rest spot | | as §23.6 | |
+| Resting lid | Drag it onto the mouth (within 30 pt), then twist, or wait 1.0 s for the self-screw | Seats and screws on. **This is the commit** (§25.9) | | as §23.6 | |
+| Jar | Drag toward the bowl. The first 10 pt of movement picks the verb: mostly sideways tips the jar, mostly up or down moves the band | Tips about the tip pivot by 0.3° per pt of drag along the jar-to-bowl direction on screen, 0 to 35°. Past 12° it flows: any hooch first, then starter. The rate rises with the tip, from 5 g/s at 12° to 40 g/s at 35° | Release: rights in 300 ms and the flow stops. Or the scrape (§25.8) | `feed_hold` at the first flow, `feed_tick` every 5 g | Tips, nothing comes out |
+| Band | Drag up or down, on the band or anywhere on the jar | Follows the finger 1:1 on screen, relative from the press | Release: eases to the current surface, 300 ms | none | Works |
+| A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, one light bump, nothing pours |
+| Jug | Press and hold | The same, with water | The same | The same | The same |
+| Spoon | Press and hold, or drag | It goes into the jar (300 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid, one light pulse |
+| Scale, bowl, counter, wall | none | A tap there shows the controls (§25.5) | | | |
+
+**Hooch** (game-designer): a tip while hooch is on top pours it off, and the whole layer runs off with that first pour. If the finger lifts mid-layer, the jar keeps its tip until the layer is gone (at most 0.6 s), then rights. A stir while hooch is on top stirs it in. Whichever comes first decides.
+
+**Pour tag.** While anything pours, a small tag above the moving prop names it and counts this pour: "Rye +23 g", "Water +40 g", "Hooch", "−40 g" for starter out (§25.7).
+
+**Off during the feed:** orbit, pinch, the double tap (lift and reset), the lid's one-tap assist and the "Put lid on" pill (§23.6). The lid button lives in the pill row. One gesture at a time: a second finger is ignored until the first lifts.
+
+**Why stirring needs the spoon:** a circle that starts on the jar would tip it, so the stir starts on the spoon. Counting the path's turning angle, not its position, means the stir view's camera move can't break the gesture.
+
+**From T2's 6C findings:** a prop never moves faster than its own timing, whatever the gram rate. A bag or the jug arcs over once per hold and pours continuously. 6C's spoon made one trip per 15 g, which jumped up to 127 mm in one frame.
+
+### 25.5 The controls rule: manual or buttons, never both
+
+The user's proposal (D-115): starting something by hand hides the buttons, and a tap brings them back.
+
+| Item | Spec |
+|---|---|
+| The controls | The pill row, the counter bar, and the flour tray when it's open |
+| Always visible | The live plate with ✕, the scale's display (in 3D), the pour tag and toasts |
+| Shown | At the entry, and after any tap |
+| Hide trigger | A press turns manual (§25.4): `feed_manual(true)` (architecture §17) |
+| Hide motion | 180 ms: slide down 24 pt and fade, `CUBIC` `EASE_IN`. Their `mouse_filter` goes to `IGNORE` at once, so every later touch reaches 3D |
+| A running "Do it for me" | Stops where it is. Manual wins |
+| While hidden | **The handle** sits where the bar was: a pill with a chevron-up icon. It says `COUNTER_HANDLE` ("Tap for buttons") for the first 3 counter visits, then shows the chevron only. The first time ever, it pulses once (1.0 → 1.06 → 1.0, 400 ms) |
+| Show trigger | **A tap anywhere in 3D** (on any prop, the jar, the lid or the counter: `feed_tapped(target, at)`), or on the handle. 220 ms slide up and fade in, `CUBIC` `EASE_OUT` |
+| No timer | The controls never come back by themselves. A player pouring flour, then water, is never interrupted |
+| A tap in 3D while shown | Never hides them. On a prop or the lid, it shows that prop's tooltip for 1.5 s: its name and verb ("Rye: hold to pour", "Drag toward the bowl to pour some out"). Elsewhere it does nothing. A tap on the glass or the starter still tinks or pokes, as feedback |
+| A tap never acts | During a feed, no tap pours, tips, picks a bag, stirs, or opens or closes the lid. So a tap to bring the buttons back can never discard or commit by accident |
+| The view | Showing or hiding never moves the camera or changes the free region (§25.3) |
+
+**How a new player finds it:**
+- The handle's words and pulse.
+- B7 (§25.10).
+- "Any tap works" is forgiving. The first thing most people do after a gesture is tap, and any tap does it.
+
+### 25.6 The button path
+
+A player who never touches the jar can feed fully with buttons. Each button runs the same draft op as the gesture, so the same prop moves the same way (arch-6d).
+
+**The counter bar** (the action bar's plate and place, 4 slots, about 84 pt on the SE):
+
+| Slot | Hold | Tap | Icon |
+|---|---|---|---|
+| Pour out | Tips the jar over the bowl at the hold ramp (10 g/s, then 30 g/s), hooch first | 1 g out | The jar tipping |
+| Flour | Pours the current bag | With 1 bag: 1 g. With 2 or more: opens the flour tray | The current bag's own icon |
+| Water | Pours from the jug | 1 g | The jug |
+| Stir | The spoon goes in and stirs at one circle per 0.75 s while held. The camera moves to the stir view and back as for the gesture | One circle | The spoon |
+
+- **The lid on:** pressing any of the four runs the lid-off assist first (0.8 s, §23.6). If the finger is still down, the hold carries on.
+- **The current bag** is the last bag poured this feed, by hand or by button. Before any pour, it's last time's main flour.
+- **The flour tray** (2 or more bags): a card that opens over the pill row, its bottom on the pill row's bottom, with one hold chip per bag in 2 columns, about 159 × 56 pt each on the SE (bag icon 24 + the flour's name).
+  - Hold a chip: pours that flour and makes it current.
+  - Tap a chip: makes it current and closes the tray. The current chip shows a ✓ and the accent fill, so it's never color alone.
+  - The tray closes on any touch outside it, or when a pour from it ends.
+  - 2 bags: 72 pt tall, inside the pill row's band. 3 or 4 bags: 136 pt (SE y 439 to 575), so it covers only the region's bottom 68 pt while open. The jar's mouth, where the pour lands, stays clear.
+
+**The pill row** (2 buttons, half width each, 56 tall):
+
+| State | Left | Right |
+|---|---|---|
+| Lid on (the opening state) | "Do it for me", primary | "Lid off", secondary |
+| Lid off, nothing changed | "Do it for me", primary | "Lid on", secondary |
+| Lid off, something changed | "Do it for me", secondary | "Lid on", primary |
+| "Do it for me" running | "Skip", secondary, from the second feed ever | "Lid on", disabled |
+
+The emphasis swap is fill against outline plus the label, never color alone. "Lid on" is the 0.8 s assist. When anything is loose, it stirs first (1.0 s, 2 circles; sourdough-scientist), then commits (§25.9).
+
+**"Do it for me"** (game-designer, mechanics §16):
+- The targets are last time's feed (keep, each flour's grams, water, hooch choice), fixed when the counter opens. The first feed ever is 50 g kept, 50 g `white_bread` and 50 g water.
+- From a fresh counter it repeats last time exactly.
+- Mid-feed it finishes toward the same targets only the ways physics allows. Starter only goes down to the keep; each flour and the water only go up. It never takes back what the player added. Then it stirs, slides the band and closes the lid.
+
+It plays the same ops the buttons run, in the usual order. The camera stays in the counter view except for the stir.
+
+| Op | Motion | About |
+|---|---|---|
+| Lid off | The §23.6 assist | 0.8 s |
+| Pour out to the keep | The jar tips, hooch first, at 120 g/s | 0.7 s + grams ÷ 120 |
+| Each flour | Its bag arcs, tips and pours at 80 g/s. The next prop starts its arc as the last one returns | 0.9 s + grams ÷ 80 |
+| Water | The jug, the same | 0.9 s + grams ÷ 80 |
+| Stir | Spoon in, stir view, 4 circles of 0.3 s, scrape, out | 1.8 s |
+| Band | To the surface, overlapping the camera's return | 0.4 s |
+| Lid on | The §23.6 assist, then the commit | 0.8 s |
+
+- A typical repeat (148 g down to 50, then 50 and 50) adds up to about 8 s, or about 7 s with the arcs overlapping. T2 tightens the overlaps toward 6 s on the iPhone.
+- Skip (from the second feed ever) jumps to the end state, snugs the lid and commits.
+- While it runs, the bar and the lid button show the disabled style, and a tap on one does nothing. ✕ cancels.
+- A manual press stops it (§25.5). The button then reads "Do it for me" again and resumes toward the same targets.
+
+### 25.7 The live plate: numbers as an indication
+
+The HUD plate stays tucked for the whole feed, so the pill and the info line never show a draft (§24.6). In its place, a **live plate**:
+- HUD plate style, safe top + 8, full width − 32.
+- Padding 16 at the sides, 10 at the top and bottom.
+- ✕ is a 48 pt IconButton at the top right.
+
+| Line | Content (game-designer's formats, mechanics §16) | Style | When |
+|---|---|---|---|
+| 1 | The ratio kept : flour : water, relative to the starter ("1 : 2 : 2"; one decimal under 10, whole from 10 up), then " · {pct}% water": the jar's hydration, all water ÷ all flour with the kept starter counted (sourdough-scientist) | Ratio: button role, 17 SemiBold, tabular figures (`tnum`, as §24.3). The rest: body 16 Regular, ink | Always. "Just starter" (`COUNTER_LINE_START`) before anything is added. No hydration while there's no flour |
+| 2 | The blend's shares, largest first: "Bread flour 70% · Rye 30%" | Body 16, ink_muted, up to 2 lines | Only with 2 or more flours added |
+| Note slot | One note at a time, in the order below | Body 16, ink_muted, 1 line, full width | When a note applies |
+
+**The note slot, in priority order** (agreed with game-designer):
+
+| # | Note | Shows | Goes |
+|---|---|---|---|
+| 1 | A limit: `COUNTER_NOTE_FULL` or `COUNTER_NOTE_SCRAPE` (§25.8) | When the limit is reached | After 3 s |
+| 2 | The usual-range word: the ratio's (`COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`) and the hydration's (`COUNTER_NOTE_STIFF`, `_RUNNY`, or `_DRY`), joined by " · " when both apply. Bands from the scientist: 1:1 to 1:10 and 60 to 125% of the measured hydration, both inclusive, the same for every flour. Inside the range, nothing. `_DRY` uses the sim's own test, so the word and the jar never disagree: effective hydration under 30%, where effective is the jar's hydration ÷ the blend's absorb (pure rye goes dry under 37.5% measured, spelt under 28.5%). The UI and the sim share one pure helper (tech-architect) | With flour and water both above 0, no pour in progress, after a 1 s settle. Also when the lid twist starts, for whatever is in the jar, flour only and water only included. It never delays the twist | When a pour starts |
+| 3 | The routine note (game-designer's rule) | When the counter opens, at most once per 7 days | At the first change |
+| 4 | `COUNTER_NOTE_LAST_TIME` ("Last time: 1 : 2 : 2, 100% water"), so "Do it for me" isn't a mystery | When the counter opens | At the first change |
+| 5 | The usual next move (`COUNTER_HINT_*`, from the draft's `next_hint()`) | After 3 s with no touch. Always shown in B7 | At the next touch |
+
+**Quiet means:**
+- No sound, no haptic, no color, no icon. It never blocks and never waits.
+- Copy never calls stiff, runny, small or big wrong (sourdough-scientist: 50% and liquid starters are real traditions).
+
+**Live updates.** The ratio and the percentage change every frame while pouring, in whole steps with tabular figures, so nothing jitters. The words wait for the settle.
+
+**Measured** (Figtree in Godot 4.7.2's TextServer, Mac, the scratchpad method of §22; T3 measures the real scene):
+
+| String | Width |
+|---|---|
+| "1 : 2.4 : 2.4" at 17 SemiBold `tnum` | 85 pt |
+| " · 100% water" at 16 | 95 pt |
+| Line 1, worst | 180 pt. Room beside ✕ on the SE: 311 − 48 − 8 = 255 pt |
+| "Bread flour 50% · Whole wheat 50%" | 254 pt: 2 flours fit on one line |
+| "Whole wheat 40% · Bread flour 30% · Rye 20% · Spelt 10%" | 409 pt: wraps to 2 lines |
+
+A word added after line 1 (about 85 pt for "small feed") would pass 255, which is why the note has its own line.
+
+**Plate heights at 100%:** 64 pt (1 line; ✕ sets it), 65 (2 lines), 89 (3), 111 (a 4-flour blend with a note). The composition keeps the region's top 24 pt free for the 4-line case (§25.3 rule 6).
+
+**The scale's display** shows the jar's total in whole grams: the 6C `Label3D` with `tnum`, the jar tared. Grams live there and in the pour tag, never on the live plate (game-designer).
+
+**The pour tag:**
+- A PropTag above the moving prop, 8 pt above its screen rect and clamped inside the free region.
+- It counts the grams of this pour, from the press: "Rye +23 g", "Water +40 g", "−40 g", "Hooch".
+- In 120 ms from the first gram. It stays 800 ms after the release, then goes out over 200 ms.
+- Widest measured: "Whole wheat +123 g" at 16 SemiBold `tnum`, 150 pt.
+
+### 25.8 Physical limits: a gentle stop, never an error
+
+| Limit | Value (sourdough-scientist) | The feel | Note |
+|---|---|---|---|
+| Full | 200 g in the jar: as much as fits with room to rise. No overflow | Over the last 10 g, the pour eases down to 3 g/s, then the stream stops at 200 g. The bag or jug tips back 10° and hovers while held, then returns on release. One light pulse (`feed_bound`, sent once) | `COUNTER_NOTE_FULL`, 3 s |
+| The scrape | 5 g of the jar's total always stays | Over the last 5 g above it, the flow thins to a slow glop, then stops. A thin coat stays on the glass. The jar keeps its tip while held. One light pulse | `COUNTER_NOTE_SCRAPE`, 3 s |
+| Mold | Blocks every feed (rule 5) | `moldy` beginning mid-feed ends it at once, as §24.5 | none, then `mold_found` |
+
+- No red, no toast, no shake and no extra sound: the stream stopping is the message.
+- The hold buttons stop the same way. Their fill stops, and they stay enabled, because the other parts may still go in.
+- Any ratio inside these two limits is allowed, and the starter behaves as that ratio would (D-115).
+
+### 25.9 Finishing and canceling
+
+| Case | What happens |
+|---|---|
+| Lid on, flour added | **A feed.** The usual-range word shows as the twist starts (§25.7). If anything is loose, a 1.0 s stir plays first (sourdough-scientist, architecture §17): with the button it runs before the lid lifts; with the carry, the lid waits 20 mm above the mouth (`feed_close_held()`), the spoon stirs, then the lid seats (at most 2.0 s after the drop). Then one `FeedAction` with the jar's grams (ADR-018) and the settle beat (§24.6): the camera home in 600 ms, the props out, the pill and the info line changing at `feed_moment(&"settle")`, and the result card with the forecast for those grams. A flour-only dry crumb is a feed too. It reads `dormant` (cause `dry`), and the result card says what to expect (game-designer) |
+| Lid on, no flour, but grams moved or a stir | **An adjust** (game-designer, mechanics §16). It applies with its own journal line. The settle beat runs, with no result card. A toast shows the adjust's line. The info line's weight changes at the settle. A water or stir adjust can restart the rise, and a tap on the status gives the new forecast as always |
+| Lid on, nothing done, no stir | The canceled ending, quietly: the props go out and no toast shows. The jar never changed |
+| ✕ or Android back, any time | Canceled. The jar's draft look crossfades back to the sim's (300 ms, D-114) and the props go out. `HAND_TOAST_STOPPED` shows only if the jar visibly reverts (grams moved, or a stir) |
+| Background under 10 minutes | Resumes as it was: the lid as left, the controls shown or hidden as they were (§24.5) |
+| Background 10 minutes or more | Dropped. The toast shows after the return flow |
+| The app is killed | Dropped, with no toast |
+| `moldy` mid-feed | §24.5's ending: the props out, the lid on, `mold_found` |
+| Events | Wait until the lid is on (§24.5) |
+| A refused commit | Only mold refuses now, so it shouldn't happen. If it does: its reason as a toast (D-114) |
+
+### 25.10 Onboarding B7
+
+game-designer (mechanics §16): B7 is the free counter, with the next-move hint always on, narrated one move at a time: keep about 50 g, add 50 g flour, then 50 g water, stir, close the lid. "Do it for me" is always visible, and no order is enforced.
+
+| Item | Spec |
+|---|---|
+| Coach | One do-coach at a time (`ONBOARD_COUNTER_*`), a CoachMark in the region's upper part. Its pointer aims at the prop for `next_hint()`: the lid, the jar, the bag, the jug, the spoon, then the lid. It names the gesture and the button: "Twist the lid off, or tap Lid off". It never covers that prop or the jar, and never blocks a touch |
+| Following | After any move, the coach re-aims at the next usual move from the jar as it is. An out-of-order move just re-aims it. Nothing waits |
+| Numbers | The B7 coaches may say "about 50 g". That's guidance in the tour only. The scale and the pour tag show the grams |
+| First manual gesture | The handle's words and its one pulse (§25.5) |
+| "Do it for me" | Always visible. It plays in full in B7 (no Skip) |
+| Length | The tour target stays at 8 minutes (D-093). "Skip tour" stays at every beat |
+| Taps | 2 (Feed, Do it for me) |
+| Skip path | The first counter visit shows one read coach, `COUNTER_COACH_FIRST`, dismissed by any touch |
+| A new bag | The first visit after a flour unlocks: a PropTag "New: {flour}" on that bag, for 3 s or until it's touched |
+
+### 25.11 Motion
+
+The rules, from T2's 6C findings (2026-12-18, Mac estimates; the device numbers come from T2's new probe):
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | 60 fps from the Feed tap until the props have left (arch-6d, T2) | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first |
+| 2 | Every motion is time-based and starts from where things are now. A new input mid-motion turns it around and never snaps | Smooth interruptions |
+| 3 | A prop never moves faster than its own timing, whatever the gram rate (§25.4) | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame |
+| 4 | The free region never changes during the feed (§25.3) | 6C stacked 12 reframes on its step moves |
+| 5 | The camera never moves while a finger owns a gesture, except the stir view at the spoon's pick-up | Things stay under the finger |
+| 6 | Finger-following (the jar's tip, the band, the spoon's phase) goes through a critically damped smoother, about 50 ms | 120 Hz touch samples never jitter |
+| 7 | The jar's level and the stream follow a smoothed rate, about 80 ms, not the whole-gram reading | A 1 g tap or an assist starting no longer jumps the level, and the stream no longer flickers at 6C's 0.1 s quiet check (T2). The user liked the level easing behind the scale |
+| 8 | The props, the scale's label and the pour stream are built once at launch, under the launch cover | The first feed never compiles a material mid-motion (T2) |
+
+| Moment | Time | Easing |
+|---|---|---|
+| Entry: the action bar out | 200 ms | `CUBIC` `EASE_IN` |
+| Entry: the HUD plate tucks | 280 ms (§3) | as built |
+| Entry: the camera, home to the counter view | 700 ms | `CUBIC` `EASE_IN_OUT` |
+| Entry: the jar lifts 30 mm | 250 ms | `SINE` `EASE_OUT` |
+| Entry: the scale slides in under it | 350 ms, from 50 ms | `CUBIC` `EASE_OUT` |
+| Entry: the jar sets down on the scale | 250 ms, from 300 ms | `CUBIC` `EASE_OUT` |
+| Entry: the props slide in from out of frame, about 120 mm | 450 ms each, from 100 ms, 40 ms apart | `CUBIC` `EASE_OUT` |
+| Entry: the scale's display comes on, with its soft beep | 150 ms fade, from 550 ms | linear |
+| Entry: the live plate | 200 ms from 400 ms, fade and 8 pt down | `CUBIC` `EASE_OUT` |
+| Entry: the controls | 250 ms from 150 ms, slide up 24 pt and fade | `CUBIC` `EASE_OUT` |
+| Controls hide / show | 180 / 220 ms | `CUBIC` `EASE_IN` / `EASE_OUT` |
+| The handle | 150 ms crossfade | linear |
+| A bag or the jug to the mouth | 350 ms, arcing through 60 mm above | `CUBIC` `EASE_IN_OUT` |
+| Tip to pour | 180 ms, overlapping the arc's last 100 ms | `SINE` `EASE_OUT` |
+| The stream | Starts as the tip ends. The grams stop at the release, and the stream's tail falls for 120 ms | |
+| Tip back, then return | 150 ms, then 350 ms | `SINE` `EASE_IN_OUT`, `CUBIC` `EASE_IN_OUT` |
+| The jar's tip | Follows the finger (rule 6) | |
+| The jar rights itself | 300 ms | `CUBIC` `EASE_OUT` |
+| Spoon in / out with the scrape | 300 / 600 ms | `CUBIC` `EASE_IN_OUT` |
+| Camera to and from the stir view | 450 ms. The return starts 300 ms after the spoon's release | `CUBIC` `EASE_IN_OUT` |
+| The band, released | 300 ms to the surface | `CUBIC` `EASE_OUT` |
+| The level in the jar | Follows the grams (rule 7) | |
+| A limit | The rate eases to 3 g/s over the last 10 g (5 g for the scrape) | linear in grams |
+| Exit, canceled | The props out in 400 ms, reverse order (`CUBIC` `EASE_IN`). The jar off the scale in 450 ms. The camera home in 600 ms (`CUBIC` `EASE_IN_OUT`). The draft look crossfades back in 300 ms. The plate untucks and the bar comes back | |
+| Exit, applied | The settle beat (§24.6) | |
+
+| Moment | Haptic |
+|---|---|
+| A pour or a tip starts flowing | `feed_hold` (light) |
+| Every 5 g | `feed_tick` (selection) |
+| A limit (§25.8) | `feed_bound`, sent once (one light pulse, not 6C's two: it isn't a refusal) |
+| A prop bumps the lid | One light pulse |
+| Each stir circle / all mixed | `stir_circle` (light) / `stir_done` (medium) |
+| Lid off and on | As §23.6 |
+| The feed or adjust applied | `success`, as the lid snugs |
+| `feed_target` | Retires: no targets |
+
+- Every haptic follows the Haptics setting.
+- No reduce-motion variants (D-109).
+- Sounds are sound-designer's. Two may be new: a continuous flour pour from a bag (6C's `feed_flour` was one scoop per 15 g), and thick starter landing in the bowl (`hooch_pour` and `feed_spoon` may cover it).
+
+### 25.12 Tap budgets and QA
+
+| Path | Taps |
+|---|---|
+| Feed like last time | 2: Feed, Do it for me |
+| Check on the starter, then feed like last time | 3: Smell, Feed, Do it for me |
+| Open the counter and leave | 2: Feed, ✕ |
+| Buttons only, a custom one-flour feed | 6 presses: Feed, then hold Pour out, Flour, Water and Stir (the first hold opens the lid), then Lid on |
+| By hand | No budget. It's the deliberate path |
+| Bring the controls back | 1 tap, anywhere |
+
+**QA checks** (the SE and the Pro Max at 100%, D-109):
+- Every touchable prop meets §25.3 rules 2 and 3 at the counter view.
+- No `jar_region_changed` and no camera move between the end of the entry and the start of the exit, except the stir view.
+- The controls:
+  - They hide at a 250 ms hold or a 10 pt move on a bag, the jug or the spoon, and at a 10 pt move on the jar, the band or the lid. A shorter press, or a still hold on the jar, never hides them.
+  - Any tap in 3D shows them, and no tap changes the draft.
+  - Hidden controls never take a touch.
+- A feed in any order, by hand and by buttons, applies exactly the grams the scale showed (ADR-018).
+- Limits:
+  - 200 g and the 5 g scrape stop the flow with the note and one `feed_bound`, and no toast.
+  - Mold blocks the feed.
+- "Do it for me":
+  - From a fresh counter it gives last time's grams.
+  - Mid-feed it never lowers an added flour or the water.
+  - Skip appears from the second feed ever.
+- The endings:
+  - Lid on with nothing done: canceled, no toast.
+  - ✕ after any pour: `HAND_TOAST_STOPPED`.
+  - An adjust: its toast, no result card.
+- Smoothness:
+  - 60 fps from the Feed tap until the props leave.
+  - No prop moves more than 25 mm in one 60 fps frame (T2's probe).
+  - The feed holds the PERF-6C bar on the iPhone 13 Pro.
+- Nothing shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
+
+### 25.13 Copy slots (narrative writes them; every word here is placeholder)
+
+At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1) and 311 pt below it.
+
+| Key | Max | Slot |
+|---|---|---|
+| `COUNTER_BTN_POUR_OUT`, `_FLOUR`, `_WATER`, `_STIR` | 10 each | Counter bar labels, 14 SemiBold in about 84 pt ("Pour out" is 53 pt) |
+| `COUNTER_BTN_LID_OFF`, `COUNTER_BTN_LID_ON` | 12 each | Pill row. `LID_BTN_CLOSE` ("Put lid on") may be reused for "Lid on" |
+| `FEED_BTN_DO_IT` | 18 | Reused, pill row |
+| `COUNTER_BTN_SKIP` | 12 | Pill row while "Do it for me" runs |
+| `COUNTER_HANDLE` | 16 | The handle's words for the first 3 visits ("Tap for buttons") |
+| `COUNTER_LINE_START` | 20 | Line 1 before anything is added ("Just starter") |
+| `COUNTER_LINE_WATER` | 14 | " · {pct}% water". The ratio itself is built by code with " : " |
+| `COUNTER_LINE_SHARE` | 18 | "{flour} {pct}%", joined with " · " by code |
+| `COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`, `_STIFF`, `_RUNNY`, `_DRY` | 18 each | The usual-range words. Two can show joined by " · ". Never "wrong". The scientist checks `_DRY`'s wording: a dry crumb reads `dormant` (cause `dry`) |
+| `COUNTER_NOTE_FULL`, `COUNTER_NOTE_SCRAPE` | 40 each | The limits. Never an error. "Scrape" is a banned word in the copy checker, so narrative finds another word |
+| `COUNTER_NOTE_LAST_TIME` | 40 | "Last time: {ratio_text}, {pct}% water" |
+| `COUNTER_NOTE_ROUTINE` | 40 | game-designer's routine note, reworded without "hearty" |
+| `COUNTER_HINT_LID_OFF`, `_HOOCH`, `_POUR_OUT`, `_FLOUR`, `_WATER`, `_STIR`, `_LID_ON` | 40 each | The usual next move |
+| `COUNTER_TIP_BAG` ("{flour}: hold to pour"), `_JUG`, `_JAR`, `_SPOON`, `_BAND`, `_LID_ON_JAR`, `_LID_RESTING` | 48 each, 2 lines | The tooltip on a tap, in a PropTag up to 280 pt wide. `_JAR` names both of its verbs (pour some out, move the band). "Drag toward the bowl to pour some out" measures 279 pt, so it wraps |
+| `COUNTER_TAG_ADD` ("{flour} +{grams} g"), `_WATER` ("Water +{grams} g"), `_OUT` ("−{grams} g"), `_HOOCH` | 20 each | The pour tag |
+| `COUNTER_TAG_NEW_BAG` | 18 | "New: {flour}" |
+| `COUNTER_COACH_FIRST` | 90 | The skip path's one read coach |
+| `ONBOARD_COUNTER_INTRO` | 90 | B7's first coach |
+| `ONBOARD_COUNTER_{LID_OFF,POUR_OUT,FLOUR,WATER,STIR,LID_ON}` | 70 each | B7's do-coaches, each naming the gesture and the button |
+| Adjust toasts (game-designer's lines, or narrative's own keys) | 60 each | "Poured out 40 g." and the like |
+| `HAND_TOAST_STOPPED` | 60 | Reused after ✕ when the jar reverts |
+
+**New placeholders for the checker's worst-case table:**
+- `ratio_text`: 13, as in "1 : 2.4 : 2.4". The existing `ratio` stays at 5 for 6A's "1:5:5".
+- `pct`: 3.
+- `{flour}` (11) and `{grams}` (3) as today.
+
+**Retire at the 6D docs catch-up** (narrative checks every use first):
+- The feed sheet's keys: the amount question and tiles, `FEED_LAST_TIME_*`, `FEED_BTN_BY_HAND`, and the sheet's hydration and footer lines.
+- `HAND_STEP_*`, `HAND_ACTION_*`, `HAND_BTN_NEXT`, `HAND_TARGET_*`, `HAND_ON_TARGET`, `HAND_NOTE_*`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_PROGRESS`, `HAND_A11Y_BACK`.
+- `ONBOARD_FEED_BY_HAND` and `ONBOARD_HAND_*`.
+
+`HAND_A11Y_CLOSE` stays for ✕. Buttons use their label as their `accessibility_name`. There's no new screen-reader work (D-055, D-109).
+
+### 25.14 Components (composed from §17; nothing default)
+
+| Component | Built from | Size (SE, 100%) | States |
+|---|---|---|---|
+| LivePlate | Plate + IconButton ✕ | Width − 32, 64 to 111 tall | shown |
+| CounterBar | The action bar's plate, 4 HoldBarButtons | 72 | shown, hidden |
+| HoldBarButton | ActionBarButton with 6C's hold fill | About 84 × 72 | normal, pressed, holding (the fill tracks the pour), disabled |
+| Pill row | PrimaryButton and SecondaryButton, half width each | 56 | as §17. The emphasis swaps by state (§25.6) |
+| FlourTray | Card with hold chips in 2 columns | Chips about 159 × 56 | Tray: open, closed. Chip: rest, pressed, holding, current (✓ and accent fill) |
+| Handle | SkipPill style, chevron icon 16 | 36 drawn, 44 hit, 64 to 160 wide | shown, pulsing (first time) |
+| PropTag (tooltip, pour tag, new bag) | Toast style, smaller | Body 16, padding 10 × 6, radius 12, at most 280 wide | entering, shown, exiting |
+
+### 25.15 What 6D changes elsewhere in this doc
+
+| Section | Change |
+|---|---|
+| §3 Screen map | The feed sheet goes. Feed opens the counter, a mode like the held jar |
+| §6 Gestures | During a feed: no orbit, pinch or double tap. A tap shows the controls (§25.5) |
+| §7 Tap budgets | The feed rows become §25.12's |
+| §8.1, §8.2, §22.2 | The sheet, its tiles, "Same as last time" and the Mix sequence retire. The result card stays |
+| §17 | New components (§25.14) |
+| §23.1 Modes | "Hand feed" is reached by Feed. It has the counter bar, the pill row and the live plate, and a free region fixed for the whole feed |
+| §23.6 Lid | During a feed, the one-tap assist and the "Put lid on" pill are off. The twist and the carry stay |
+| §24 | See §25.1 |
+| Elsewhere | Progression §3 (game-designer, 595fa2b): "Hydration presets" gates nothing in 6D, and the P2 row "Flour mixes, free gram steppers, no-discard" is done by hand from the start. The flour unlocks still decide which bags come to the counter |
+
+### 25.16 Open items
+
+| Item | Proposal |
+|---|---|
+| Grams per part | A tap on the live plate opens a small card like the readings card (§22.1): "Starter 50 g · Bread flour 70 g · Rye 30 g · Water 100 g". **Recommend yes.** It's 1 tap for experimenters, and the plate stays numbers-light. Needs the director's OK, as it's new scope |
+| A live forecast while pouring | **Recommend no for 6D.** A peak time that moves while you pour reads as a target, which is the guidance D-115 removes. The result card already gives the forecast for the grams poured |
+| Prop places and the counter view's numbers | art-director and T2 measure §25.3's rules on both phones. The bag places in the wireframe are a sketch |
+| ✕ with no confirm | Kept from 6C. A free feed can take longer than a guided one, but ✕ loses only motions, never starter. The user's check decides |
+| Taps on hold buttons | 1 g, kept from 6C for fine tuning on the button path. They never apply to gestures, because a tap in 3D never acts |
+| Sounds | A continuous flour pour from a bag, and starter landing in the bowl. sound-designer decides whether they're new |
 
 ## Sources
 
