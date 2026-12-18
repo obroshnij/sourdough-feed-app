@@ -1638,6 +1638,7 @@ The discard step frames the mouth, the bowl and the display. Flour and water fra
 - **The lid off away from the counter:** art supports any place (one `Spot_Lid`). The rule is ux's and tech-architect's.
 - **6D, T2:** adopt the new props contract (§24.6.6): `HandFeedProps.MESHES` and `POS`, the bags, `Spot_Lid_Feed`, the spoon's counter rest. Until then `test_hand_feed_props.gd` fails on this GLB.
 - **6D, T2:** the stir pose puts the handle through the glass (§24.6.8).
+- **6D, ux and T2:** the back bags are 0.42 to 0.45 m from the mouth, so a 350 ms arc breaks the 1.5 m/s limit. Proposal: an arc time per bag (§24.6.8).
 - **6D, the spelt sack's outline** is a 14-sided polygon. It reads as a soft sack at 46 to 70 pt wide; a rounder one costs about 25 tris the cap doesn't have.
 - **6D, new starter looks** from gd-6d's free feeding (low fills, a dry crumb, a wet soup, rye's cracked top): not in this brief. Listed for the director.
 
@@ -1726,6 +1727,7 @@ All in pt (pt² for "own"; 3,600 needed). Also measured: the scale's display 98%
 | Tip, 0 to 35 degrees | As §24.4: the glass rolls on the scale (lowest point y 0.02000), 29.7 mm from the bowl at 35 degrees |
 | The pour (ux §25.3, a recommendation, not T2's motion) | Each bag turned so its lip faces the mouth's center, the lip 10 mm inside the mouth's inner edge (Ø 68 mm) and 10 mm above the rim, tipped 100 and 125 degrees about the lip: every bag point stays 8.5 mm or more above the rim, and the stream falls from the lip 10 mm inside the mouth. Past 90 degrees the whole bag is above its lip, so nothing touches the glass as long as the lip clears the rim |
 | `Spot_Lid` (6B) | Now overlaps the jug's footprint. Fine for 6B (no props), but the feed must use `Spot_Lid_Feed` |
+| Travel to the mouth, against ux §25.11's 1.5 m/s limit | Straight line from each rest mouth (the jug's spout) to 10 mm above the jar's mouth, and the shortest cubic in-out time that stays at 25 mm a frame (3 x distance / 1.5 m/s): white_bread 0.164 m, 0.33 s; whole_wheat 0.199 m, 0.40 s; rye 0.451 m, 0.90 s; spelt 0.419 m, 0.84 s; jug 0.145 m, 0.29 s. The 350 ms arc fits the white bag and the jug only. The 60 mm arc adds a little more |
 
 #### 24.6.6 Contract changes (`kitchen_props.glb`)
 
@@ -1767,6 +1769,7 @@ Without the band trim the cloth set would be 16,218, over budget.
 - **Adopt the contract** (§24.6.6): `HandFeedProps.MESHES` and `POS` still list the canister and the scoop, so `test_hand_feed_props.gd` fails on this GLB until they change.
 - **The lid rests at `Spot_Lid_Feed`** during the feed, not `Spot_Lid` (that one is inside the jug now).
 - **The stir pose:** at lean 0.32 and 17 mm off the axis, the handle crosses the glass wall about 67 mm above the spoon's bowl (visible in the stir row of `props_v1_spoon_godot.png`), and the scrape pose pushes it through the glass too. A lean of about 0.10, and an inward lean for the scrape, keep it inside.
+- **The bag arcs need a time per bag:** at 350 ms, whole_wheat peaks at 28 mm a frame and rye and spelt at 60 to 64 (§24.6.5). The layout can't bring the back bags closer: in the counter view the space behind the jar is the jar's, and the Pro Max has no width to spare. Proposal for ux and T2: arc time = max(350 ms, 3 x distance / 1.5 m/s), so about 0.4 s for whole_wheat and 0.85 to 0.9 s for rye and spelt.
 - **Optional, the oak grain:** for code 1 the UVs are unused, so the shader could run the grain along `handle_dir` instead of object-space triplanar, which drew chevrons across the old diagonal handle.
 
 #### 24.6.9 Tools and previews
