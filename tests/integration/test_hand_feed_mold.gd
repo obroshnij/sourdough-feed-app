@@ -125,7 +125,8 @@ func _open_and_feed(h: SliceHarness, label: String) -> JarDraft:
 	d.lid_off = true
 	d.was_opened = true
 	d.pour_out_to_kept(50.0)
-	check(d.pick_bag(FLOUR), "%s: %s on the counter" % [label, FLOUR])
+	d.pick_bag(FLOUR)
+	check_eq(d.bag, FLOUR, "%s: %s in hand" % [label, FLOUR])
 	d.pour_flour(50.0)
 	d.pour_water(50.0)
 	return d

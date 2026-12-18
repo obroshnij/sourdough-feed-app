@@ -1,7 +1,8 @@
 extends SliceCase
 ## 6D, AC-42.28 and HF-17 (spec v1.3 §22.6, D-116, QA-P6-38), through the real Session on a FakeClock with no UI.
 ## - begin_feed()'s `bags` holds all four canonical flours in canonical order from the first feed, with nothing
-##   unlocked (D-116). pick_bag() takes only those ids; an unknown or empty id changes nothing.
+##   unlocked (D-116). pick_bag() takes only those ids; an unknown or empty id changes nothing, and it
+##   returns whether the bag changed (architecture §17.2).
 ## - The action carries one key per bag poured, in exact grams. The sim's flour_mix shares by grams with the kept
 ##   flour counted (V32): kept_flour = kept x 100 / (100 + hydration).
 ## - The journal's feed line keeps each bag's grams. `last_feed` round-trips the map through a save and load, and
@@ -32,7 +33,9 @@ func test_hf_17_all_four_bags_are_on_the_counter_from_the_first_feed() -> void:
 		check(not d.pick_bag(id), "pick_bag(%s) refuses an id that isn't on the counter" % id)
 		check_eq(d.bag, bag, "pick_bag(%s) leaves the bag" % id)
 	for id: StringName in SimConstants.FLOUR_IDS:
-		check(d.pick_bag(id) and d.bag == id, "pick_bag(%s) takes it" % id)
+		var before: StringName = d.bag
+		check_eq(d.pick_bag(id), id != before, "pick_bag(%s) from %s says whether the bag changed" % [id, before])
+		check_eq(d.bag, id, "pick_bag(%s) takes it" % id)
 
 
 ## HF-17, V32: three bags in one feed (T31's first feed), then a save and load, then "Do it for me".
@@ -82,7 +85,8 @@ func _feed(h: SliceHarness, kept: float, pours: Dictionary[StringName, float], w
 	check_close(d.pour_out_to_kept(kept), before.mass_g - kept, 0.0, TOL, "%s: poured out to %s g" % [label,
 		show(kept)])
 	for id: StringName in pours:
-		check(d.pick_bag(id), "%s: %s picked" % [label, id])
+		d.pick_bag(id)
+		check_eq(d.bag, id, "%s: %s in hand" % [label, id])
 		check_close(d.pour_flour(pours[id]), pours[id], 0.0, TOL, "%s: %s g of %s" % [label, show(pours[id]), id])
 	check_close(d.pour_water(water), water, 0.0, TOL, "%s: %s g of water" % [label, show(water)])
 	var a: FeedAction = d.to_action()

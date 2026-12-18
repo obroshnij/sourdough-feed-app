@@ -134,7 +134,8 @@ func test_hf_21_a_pinch_is_a_feed_but_no_comeback() -> void:
 		var kept: float = c["kept"]
 		if kept < d.kept_g:
 			d.pour_out_to_kept(kept)
-		check(d.pick_bag(FLOUR), "%s: %s on the counter" % [name, FLOUR])
+		d.pick_bag(FLOUR)
+		check_eq(d.bag, FLOUR, "%s: %s in hand" % [name, FLOUR])
 		d.pour_flour(c["flour"])
 		if c["water"] > 0.0:
 			d.pour_water(c["water"])

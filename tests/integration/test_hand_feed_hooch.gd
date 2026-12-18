@@ -157,7 +157,8 @@ func _open(label: String, jar_g: float, hooch: float) -> Array:
 
 
 func _add(d: JarDraft, flour: float, water: float) -> void:
-	check(d.pick_bag(FLOUR), "%s is on the counter" % FLOUR)
+	d.pick_bag(FLOUR)
+	check_eq(d.bag, FLOUR, "%s is in hand" % FLOUR)
 	check_close(d.pour_flour(flour), flour, 0.0, TOL, "%s g of flour in" % show(flour))
 	check_close(d.pour_water(water), water, 0.0, TOL, "%s g of water in" % show(water))
 
