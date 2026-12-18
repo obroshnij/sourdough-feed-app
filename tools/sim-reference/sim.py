@@ -4,7 +4,7 @@
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V36 (spec §18)
+    python3 -I sim.py vectors       # test vectors V1 to V37 (spec §18)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -355,6 +355,17 @@ def dry_factor(s):
     return hyd_extremes(h_eff_of(s))[0]
 
 
+def crumb_amount(s):
+    """Spec §22.9: how much of a crumb the jar shows, 1 - dry_f (0 from an effective 40% up, 1 at 20% and below)."""
+    return 1.0 - dry_factor(s)
+
+
+def is_crumb(s):
+    """Spec §14, §22.9 (D-116, D-117): consistency `dry_crumb` and surface `crumbly`, in every state.
+    The same test as dormant (dry), but read whatever the state and cause. A moldy starter shows `fuzzy_spots` first."""
+    return dry_factor(s) < P['dry_dormant']
+
+
 def mold_stage(s):
     r = s.mold_risk
     return 'mold' if s.moldy else ('warning' if r >= 0.5 else ('watch' if r >= 0.3 else 'none'))
@@ -645,7 +656,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V36 and asserts them against spec §18. Returns the number of failed checks."""
+    """Prints V1 to V37 and asserts them against spec §18. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -839,6 +850,7 @@ def vectors():
     _phase6(c, base)
     _v26(c, base)
     _free(c, base)
+    _v37(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -1310,6 +1322,45 @@ def _free(c, base):
         got_h = jar_hydration(hun36, kept, {W: fl} if fl else {}, w, stir)
         c.within(f'V36 jar hydration {kept:g} g + {fl:g} g + {w:g} g, stir_in {stir}', got_h, want_h - 1e-9, want_h + 1e-9)
     print("V36 usual-range notes: 17 cases at and around the edges; jar hydration matches feed() with and without stir_in")
+
+
+def _v37(c, base):
+    """Spec §18 V37: the crumb readouts (§14 `dry_crumb`, `surface` `crumbly`) and look (§22.9) in every state."""
+    start = at_temp(base, 22.0)
+    W = 'white_bread'
+    cr = feed(start, 50.0, {W: 100.0}, 0.0)
+    rows = []
+    for name, s, env, want_state, want_cause in (
+            ('1 h at the counter', advance(cr, 1.0, COUNTER), COUNTER, 'dormant', 'dry'),
+            ('72 h at the counter (watch stage)', advance(cr, 72.0, COUNTER), COUNTER, 'dormant', 'dry'),
+            ('110 h at the counter', advance(cr, 110.0, COUNTER), COUNTER, 'unhealthy', None),
+            ('14 d in the fridge', advance(cr, 14 * 24.0, location('fridge')), location('fridge'), 'dormant', 'cold')):
+        st = derive(s, env)
+        rows.append((name, st[0], st[2], round(s.mold_risk, 3)))
+        c.true(f'V37 crumb {name}: {want_state} ({want_cause}), and still a crumb (dry_crumb, crumbly)',
+               st[0] == want_state and st[2] == want_cause and is_crumb(s) and crumb_amount(s) == 1.0, str(st))
+    w72 = advance(cr, 72.0, COUNTER)
+    c.true('V37 crumb at 72 h: mold_risk at the watch stage, so the surface is a warning (rule unchanged)',
+           0.3 <= w72.mold_risk < 0.5 and not w72.moldy)
+    m = advance(cr, 14 * 24.0, COUNTER)
+    c.true('V37 crumb 14 d at the counter: moldy, so fuzzy_spots wins over crumbly', m.moldy and is_crumb(m))
+    rye = feed(start, 50.0, {'rye': 100.0}, 0.0)
+    c.true('V37 rye crumb: a crumb, rye share 0.5 or more, never risen to the 1.3x rye-crack test',
+           is_crumb(rye) and rye.flour_mix['rye'] >= 0.5 and advance(rye, 24.0, COUNTER).rise < 1.3)
+    for w, want, amt in ((12.0, True, None), (13.0, False, None), (0.0, True, 1.0)):
+        n = feed(start, 50.0, {W: 100.0}, w)
+        c.true(f'V37 50 g + 100 g white + {w:g} g water ({n.culture_hydration:.1f}%): crumb {want}',
+               is_crumb(n) == want and (amt is None or crumb_amount(n) == amt))
+    st33 = feed(start, 20.0, {W: 20.0}, 0.0)
+    c.within('V37 1:1 at 33.3%: crumb amount 1/3, not a crumb', crumb_amount(st33), 1.0 / 3.0 - 0.002, 1.0 / 3.0 + 0.002)
+    c.true('V37 1:1 at 33.3% is not a crumb (a stiff dough that still rises)', not is_crumb(st33))
+    c.true('V37 46.7% and up: crumb amount exactly 0',
+           all(crumb_amount(feed(start, 20.0, {W: 20.0}, w)) == 0.0 for w in (4.0, 8.0, 20.0, 160.0)))
+    wet = feed(advance(cr, 24.0, COUNTER), 100.0, {}, 80.0)
+    c.true('V37 water on a 1 d crumb: a paste in the same action (crumb amount 0)', crumb_amount(wet) == 0.0 and not is_crumb(wet))
+    print('V37 crumb states: ' + '; '.join(f'{a}: {b} ({d}), mold {e}' for a, b, d, e in rows))
+    print(f"V37 crumb amount: 33.3% {crumb_amount(st33):.3f}, 50 g + 100 g + 12 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 12.0)):.3f}, "
+          f"+ 13 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 13.0)):.3f}")
 
 
 def calibration():
