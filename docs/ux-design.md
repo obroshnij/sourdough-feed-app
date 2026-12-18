@@ -2258,7 +2258,7 @@ Only manual gestures act on the jar.
 | Band | Drag up or down, on the band or anywhere on the jar | Follows the finger 1:1 on screen, relative from the press | Release: eases to the current surface, 300 ms | none | Works |
 | A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, one light bump, nothing pours |
 | Jug | Press and hold | The same, with water | The same | The same | The same |
-| Spoon | Press and hold, or drag | It goes into the jar (300 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid, one light pulse |
+| Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid, one light pulse |
 | Scale, bowl, counter, wall | none | A tap there shows the controls (§25.5) | | | |
 
 **Hooch** (game-designer): a tip while hooch is on top pours it off, and the whole layer runs off with that first pour. If the finger lifts mid-layer, the jar keeps its tip until the layer is gone (at most 0.6 s), then rights. A stir while hooch is on top stirs it in. Whichever comes first decides.
@@ -2445,18 +2445,18 @@ game-designer (mechanics §16): B7 is the free counter, with the next-move hint 
 
 ### 25.11 Motion
 
-The rules, from T2's 6C findings (2026-12-18, Mac estimates; the device numbers come from T2's new probe):
+The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device numbers come from T2's new probe). Both causes of the user's "not smooth" were real: the 30 fps cap between touches, and props slaved to the grams. The props were the bigger one. Per-frame cost on the Mac is small (0.27 ms of render CPU; Godot gives no GPU time on Metal).
 
 | # | Rule | Why |
 |---|---|---|
 | 1 | 60 fps from the Feed tap until the props have left (arch-6d, T2) | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first |
-| 2 | Every motion is time-based and starts from where things are now. A new input mid-motion turns it around and never snaps | Smooth interruptions |
-| 3 | A prop never moves faster than its own timing, whatever the gram rate (§25.4) | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame |
+| 2 | Every motion is time-based and starts from the current pose, rotation as well as position. A new input mid-motion turns it around and never snaps | 6C's spoon jumped from the stir straight to the rim to start the scrape (122 mm in one frame, 146 mm in a low jar), and snapped 60° upright at each landing (T2, fixed in 6C) |
+| 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s, 25 mm a frame at 60 fps (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms: the 350 ms arcs peak at about 21 mm a frame | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
 | 4 | The free region never changes during the feed (§25.3) | 6C stacked 12 reframes on its step moves |
 | 5 | The camera never moves while a finger owns a gesture, except the stir view at the spoon's pick-up | Things stay under the finger |
 | 6 | Finger-following (the jar's tip, the band, the spoon's phase) goes through a critically damped smoother, about 50 ms | 120 Hz touch samples never jitter |
 | 7 | The jar's level and the stream follow a smoothed rate, about 80 ms, not the whole-gram reading | A 1 g tap or an assist starting no longer jumps the level, and the stream no longer flickers at 6C's 0.1 s quiet check (T2). The user liked the level easing behind the scale |
-| 8 | The props, the scale's label and the pour stream are built once at launch, under the launch cover | The first feed never compiles a material mid-motion (T2) |
+| 8 | The props, the scale's label and the pour stream are built once at launch, under the launch cover | The first feed never compiles a material mid-motion. The Mac shows no first-use hitch (entry max 17 to 20 ms on a fresh launch), but the label's and the stream's materials are built in code, so the phone is unverified. The device probe's entry max on the first and second feed settles it (T2) |
 
 | Moment | Time | Easing |
 |---|---|---|
@@ -2478,7 +2478,7 @@ The rules, from T2's 6C findings (2026-12-18, Mac estimates; the device numbers 
 | Tip back, then return | 150 ms, then 350 ms | `SINE` `EASE_IN_OUT`, `CUBIC` `EASE_IN_OUT` |
 | The jar's tip | Follows the finger (rule 6) | |
 | The jar rights itself | 300 ms | `CUBIC` `EASE_OUT` |
-| Spoon in / out with the scrape | 300 / 600 ms | `CUBIC` `EASE_IN_OUT` |
+| Spoon in / out with the scrape | 350 / 600 ms (300 would sit at the 25 mm limit over 15 cm) | `CUBIC` `EASE_IN_OUT` |
 | Camera to and from the stir view | 450 ms. The return starts 300 ms after the spoon's release | `CUBIC` `EASE_IN_OUT` |
 | The band, released | 300 ms to the surface | `CUBIC` `EASE_OUT` |
 | The level in the jar | Follows the grams (rule 7) | |
@@ -2533,7 +2533,7 @@ The rules, from T2's 6C findings (2026-12-18, Mac estimates; the device numbers 
   - An adjust: its toast, no result card.
 - Smoothness:
   - 60 fps from the Feed tap until the props leave.
-  - No prop moves more than 25 mm in one 60 fps frame (T2's probe).
+  - No prop moves more than 25 mm in one 60 fps frame, rotations never snap, and no prop sound plays without its motion (PERF-6D, T2's probe).
   - The feed holds the PERF-6C bar on the iPhone 13 Pro.
 - Nothing shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
 
