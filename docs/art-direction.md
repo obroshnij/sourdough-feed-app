@@ -159,6 +159,7 @@ VERTEX.y += w * (u_level - AUTHORED_H)
 - Hooch band: fragment uses `VERTEX.y_local > u_level - hooch_th`. Until 6C, `hooch_th = hooch_depth * HOOCH_MAX_M`. **From 6C** (fills of 50 to 200 g, §24.3; agreed with sourdough-scientist and tech-architect, `data-models.md` §7): `hooch_th = min(max(hooch_depth * level_m / 3.0, 0.0008 * smoothstep(0.05, 0.10, hooch_depth)), HOOCH_MAX_M)` with `HOOCH_MAX_M = 0.014`. It uses the fed `level_m`, not `u_level`. Color goes from 45% hooch at the starter side to 100% at the top, roughness 0.04, no back-scatter. Hooch color = `mix(#8A7860, #5A5045, dullness)`, darker with whole grain via `tint`.
 - Web strands at peak: bubble cells squash vertically by `1 - 0.7 * stretch`, where `stretch = bubble_size * smoothstep(1.5, 2.3, rise)`. Derived in the shader, no new field.
 - Residue aging: liner streaks dry with `surface_dryness`. Derived, no new field.
+- **6D (D-116, §24.7):** two new fields, `crumb` (the dry crumb, 1 - dry_f) and `liquid` (the wet end), and two shape terms without a field: low fills under 30 g clamp to a corner fillet, and a batter climbs the glass. Formulas and constants in §24.7.4, proven in `art/godot/starter_6d_proto.gdshader`.
 
 ## 6. The starter in each state
 
@@ -179,6 +180,13 @@ Values are look-dev targets for `VisualMapper`. Previews exist for the eight sta
 | `moldy` R | 0.95 | -0.05 | 0.4 | 0.02 | 0.2 | as stored | 0.6 | 0 | 0.7 | 0.1 | 1.0 | 0.75 | 0 | Fuzzy colonies: frayed white halo, gray-green ring, blue-green core, dark spores. Raised on the surface and on the glass up to about 2 cm above it. The only state with any colony or fuzz |
 
 Flour: §20 (tint, bran, dome, firmness and rye's cracks). The values above are white_bread at 100% hydration.
+
+**Consistency (6D, D-116, spec v1.3 §22.9).** Two looks sit on top of any state, from the jar's hydration:
+
+| Consistency key | Field | What the player sees |
+|---|---|---|
+| `dry_crumb` (dry_f < 0.5, h_eff under 30) | `crumb` 0.5 to 1 | A pile of matte, floury lumps of 2 to 6 mm instead of a paste. No dome, no sheen, no bubbles, no breathing. Shadowed gaps between the lumps when damp, loose flour in them when floury. The flour's own tint. Rows and values: §24.7 |
+| `watery` (h_eff 250 and up) | `liquid` 1 | A flat, glossy batter: no lumps, no dome, more small pinholes on top, few pockets at the glass, and the edge climbs the glass. §24.7 |
 
 **Empty jar (D-059, agreed with ux-designer).** A clean, washed, empty jar with the lid on, in its current place. No starter, no liner residue (`streak_amount` 0), no rubber band. T2 hides `Starter_Body`, `Starter_Liner` and `Rubber_Band`. No new asset.
 
@@ -236,6 +244,8 @@ The jar is alive at all times, but calm. Nothing snaps except the band.
 | Screw lid (Phase 6, §24.1) | Unscrew: 1.0 turn counterclockwise seen from above (+ about Godot +Y), rising 4.2 mm, then a straight lift of 8.75 mm (`lift_clear_m`), then it moves to `Spot_Lid`. Screwing on is the reverse and stops a quarter turn short of snug |
 | Camera | Rotate and zoom with inertia, damping 6 per second, zoom 0.35 to 0.8 m |
 | Reduced motion | Breathing and drift off. State visuals unchanged |
+| Dry crumb (6D, §24.7) | Still. No breathing, no pops (`activity` and `bubble_density` scale by `1 - smoothstep(0.35, 0.5, crumb)`). Water poured on it in the hand feed blends it back to a paste through the feed's own animation |
+| Batter (6D, §24.7) | Breathing as any state. The flat top makes it read calmer |
 
 **Easing:** never linear. UI 150 to 400 ms, scene 0.6 to 3 s.
 
@@ -250,6 +260,7 @@ The jar is alive at all times, but calm. Nothing snaps except the band.
 | `bubble_size` | 0.02 | `dullness` | 0.02 |
 | `activity` | 0.05 | `tint` (per channel) | 0.02 |
 | `peak_line` | never decreases within a cycle | `mold` | 0 except the latched fade-in |
+| `crumb` (6D) | 0.02 | `liquid` (6D) | 0.02 |
 
 ## 9. VFX (mobile-cheap)
 
@@ -1335,6 +1346,8 @@ The smallest change a player can see at the home pose, judged at the §7 pose ca
 | `fleck` | 0.2 | Bran flakes appear |
 | `crack` (Phase 4) | Any value above 0 | The 0.35 floor is visible by design (§20.2) |
 | `big_bubble` | 0.5 | One big pocket |
+| `crumb` (6D) | 0.15, or crossing 0.4 | The look switches on between 0.35 and 0.5 (paste to lumps), then the gaps fill with flour up to 1 (§24.7) |
+| `liquid` (6D) | 0.3 | Lumps and dome flatten, the sheen rises (§24.7) |
 | `activity` | Not a still tell | It changes motion only, which AC-02.1 tests |
 
 Check against the §6 targets. Each required pair clears its delta several times over:
@@ -1640,7 +1653,8 @@ The discard step frames the mouth, the bowl and the display. Flour and water fra
 - **6D, T2:** the stir pose puts the handle through the glass (§24.6.8).
 - **6D, the 6D view's builder:** the bag arcs follow ux §25.11's trapezoid timing (§24.6.8); the back bags are 0.42 to 0.45 m from the mouth.
 - **6D, the spelt sack's outline** is a 14-sided polygon. It reads as a soft sack at 46 to 70 pt wide; a rounder one costs about 25 tris the cap doesn't have.
-- **6D, new starter looks** from gd-6d's free feeding (low fills, a dry crumb, a wet soup, rye's cracked top): not in this brief. Listed for the director.
+- **6D, new starter looks** from free feeding: the dry crumb, the wet end and low fills are §24.7 (D-116). Rye's cracked top is §20 and unchanged.
+- **6D, T2:** port §24.7.4 into `starter.gdshader` and the include, then measure the crumb's frame time on the iPhone 13 Pro (§24.7.4, cost).
 
 ### 24.6 The 6D props: a round spoon, a bag per flour, the counter layout (D-115)
 
@@ -1780,3 +1794,132 @@ Without the band trim the cloth set would be 16,218, over budget.
 - `art/godot/spoon_capture.gd` (dev only): the spoon at T2's poses and the counter, with the game's shader.
 - Both Godot tools draw with `RenderingServer.force_draw()`: macOS skips frame-loop draws while the window is hidden, and waiting on `frame_post_draw` hung 3 of about 15 runs.
 - Previews: `art/previews/props_v1_counter.png` (the counter view, Cycles), `props_v1_bags.png` (the four bags), `props_v1_spoon.png`, `props_v1_spoon_godot.png`, `props_v1_layout_se.png`, `props_v1_layout_promax.png`. The `props_v0_*` set and `props_v0_check.png` are re-rendered with the 6D props.
+
+### 24.7 The dry crumb, the wet end and low fills (D-116, spec v1.3 §22.9)
+
+Free feeding (D-115) lets the jar's hydration go anywhere. D-116 adds two consistency keys and asks art for their look: `dry_crumb` (dry_f under 0.5, keyed on dry_f in every state, D-117) and `watery` (h_eff 250 and up). This section is the look, the new fields, the targets for T2's shader, the check of today's look at the other ends, and the probe rows for QA.
+
+**Summary**
+
+| End | Today | Needs |
+|---|---|---|
+| Dry crumb | Shows a plain smooth paste (sheet column 1). Wrong: a crumb can't look like a paste | Field `crumb`, the lump look below |
+| Watery (250% up) | A smooth paste with bubbles at the glass. Not wrong, but it doesn't read as a batter | Field `liquid`: flat, glossier, fewer and smaller pockets at the glass, pinholes on top, a meniscus |
+| Low fills (under 30 g) | **A bug:** the side folds under the foot, so a second, lower edge shows inside the glass at 5, 10 and 20 g | A clamp in the shader, no field. From 30 g up nothing changes |
+
+#### 24.7.1 What a dry crumb looks like
+
+Flour with too little water doesn't make a paste. It makes a shaggy pile of small damp lumps stuck to each other, with air between them and some loose flour. In the jar:
+- **Lumps of 2 to 6 mm**, rounded, piled on and against each other, two sizes. Never a crack network or tiles (that reads as dried mud, the first prototype's mistake).
+- **Matte and floury.** No sheen, no clear coat, little light through it.
+- **The flour's own color.** The paste's tint, a touch warmer when damp and paler as it gets floury. Never gray, never white.
+- **Damp end** (crumb 0.5, h_eff 30): bigger, darker shadowed gaps between the lumps.
+- **Floury end** (crumb 1, h_eff 20 and below, or flour with almost no water): loose flour fills the gaps and dusts the tops, so it reads paler and powdery.
+- **On the glass** the lumps press flat, so the side shows flattened lumps with gaps, lower relief than the top.
+- **Flat and still.** No dome, no bubbles, no breathing, no pops. Spec §22.4: the crumb stays at rise 1.0 with no gas (it can rise about 10% near the threshold, which the level shows).
+- **Mold and unhealthy draw on top.** Mold colonies over the lumps as on a paste. `dullness` grays the crumb a little more than a paste (0.30 against 0.15), never a new hue.
+
+Between h_eff 30 and 40 (crumb under 0.5) the starter is still a stiff paste: spec §22.9 says a 1:1 feed at 33% still rises 1.89x. The look is off below crumb 0.35 and fully on at 0.5, where `dry_crumb` and `crumbly` start.
+
+#### 24.7.2 Values for T1 (`VisualParams`, `VisualMapper`)
+
+Two new fields, floats 0..1, neutral 0 (sent to t1-6d as pending stubs):
+
+| Field | Mapper | Meaning |
+|---|---|---|
+| `crumb` | `1.0 - Sim.dry_factor(state)` in every state | 0 for any paste. 0.5 at h_eff 30 (the key's threshold), 1 at h_eff 20 and below |
+| `liquid` | `smoothstep(125.0, 250.0, h_eff)` | 0 up to 125%, 1 exactly where `watery` starts |
+
+Mapper terms (on top of today's, §20.2), with `c_on = smoothstep(0.35, 0.5, crumb)`:
+
+```
+dome           *= (1 - crumb) * (1 - liquid)
+lumps          *= (1 - liquid)               # the shader swaps lumps for the crumb pile where c_on
+base            = (0.35 + 0.35 * up) * (1 - 0.35 * stiff + 0.25 * loose)
+sheen           = (base + (0.85 - base) * liquid) * (1 - 0.85 * dull) * (1 - smoothstep(0.0, 0.5, crumb))
+bubble_size    *= (1 - 0.5 * liquid)
+activity       *= (1 - c_on)                 # no pops, no breathing on a crumb
+bubble_density *= (1 - c_on)
+dullness        unchanged: mold_risk only, never from the crumb (hard rule 2: dullness is the unhealthy tell)
+```
+
+`level_m` stays 0.2 mm per gram for a crumb too. The scientist has no source for a crumb's density and recommends keeping the level from the mass; a loose pile would sit a little higher, but a level that jumps when the consistency changes would read as a bug.
+
+#### 24.7.3 Mapped values (sim.py v1.3 states, 22 °C, white unless named)
+
+| Look | Feed (kept + flour + water) | h_eff | State | crumb | liquid | rise | dome | lumps | sheen | bubble_density | bubble_size |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Paste, fed | 50 + 50 + 50 | 100 | `freshly_fed` | 0 | 0 | 1.03 | 0.12 | 0.70 | 0.36 | 0.33 | 0.12 |
+| Stiff paste | 50 + 46 + 0, 2 h | 35 | `active` | 0.25 | 0 | 1.32 | 0.21 | 0.49 | 0.14 | 0.41 | 0.27 |
+| Damp crumb | 50 + 61 + 0, 2 h | 29 | `dormant` (dry) | 0.55 | 0 | 1.10 | 0.07 | 0.49 | 0 | 0.23 (0 after c_on) | 0.15 |
+| Floury crumb | 50 + 100 + 0, 2 h | 20 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0.05 (0) | 0.10 |
+| Whole wheat crumb | 50 + 100 + 0 | 18.2 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0 | 0.09 |
+| Rye crumb | 50 + 100 + 0 | 16.7 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0 | 0.08 |
+| Runny | 50 + 50 + 100, peak | 167 | `at_peak` | 0 | 0.26 | 1.93 | 0.34 | 0.08 | 0.73 | 0.28 | 0.52 |
+| Batter | 20 + 20 + 80, peak (6.5 h) | 300 | `at_peak` | 0 | 1.0 | 1.39 | 0 | 0 | 0.85 | 0.22 | 0.15 |
+| Thin batter | 20 + 20 + 160, at 6.2 h (no real peak) | 567 | `hungry` | 0 | 1.0 | 1.03 | 0 | 0 | 0.85 | 0.16 | 0.06 |
+
+At 300% after 48 h the full hooch layer covers the top (spec §22.9) and hides the batter look, as on any hooch.
+
+#### 24.7.4 Values for T2 (`starter.gdshader`, `starter_common.gdshaderinc`)
+
+The source is `art/godot/starter_6d_proto.gdshader`: today's shader with the include inlined, every addition marked `6D`. It never loads in the game (`art/` has `.gdignore`). Port the marked parts. New uniforms `crumb` and `liquid` (default 0); `FOOT_TOP_M` should come from the GLB extra `starter_foot_top_m` (0.004 m).
+
+| Constant | Value | Use |
+|---|---|---|
+| `LOW_FILL_M` | 0.010 | Below a 10 mm fed level (50 g) the shape amplitudes scale down |
+| `MENISCUS_W_M` | 0.008 | Width of the low-fill corner fillet |
+| `MENISCUS_LIFT_M` | 0.0015 | How far a batter climbs the glass, within 4 mm of it |
+| `CRUMB_HEAP_M` | 0.0036 | The crumb pile in the vertex (fbm at 110 per m), × (1 - 0.4 c_dry) |
+| `CRUMB_CELL_M` | 0.0050 | Big lumps on the cap (side: 48 cells around, 5.0 mm) |
+| `CRUMB_FINE_M` | 0.0016 | Small lumps on the cap (side: 149 cells around) |
+
+**Vertex and shape** (`cap_height` takes the same terms, for normals):
+- `cap_offset` takes `* fill_k()`, with `fill_k = clamp(level_m / LOW_FILL_M, 0.1, 1.0)`: dome, lumps, the crumb pile and breathing shrink with a thin layer. 1 from 50 g up.
+- The lump term becomes `lumps * LUMPS_MAX_M * (fbm3(xz * 70) - 0.5) * 0.5 * (1 - c_on) + c_on * CRUMB_HEAP_M * (1 - 0.4 c_dry) * (fbm3(xz * 110 + 5) - 0.5)`, still times `smoothstep(0, 0.3, r)`.
+- For `w > 0`: `VERTEX.y = max(VERTEX.y + w * meniscus(xz), low_floor(xz))`, where `low_floor(xz) = FOOT_TOP_M * smoothstep(starter_r - MENISCUS_W_M, starter_r, |xz|)` and `meniscus(xz) = liquid * (1 - hooch_flat) * MENISCUS_LIFT_M * smoothstep(starter_r - 0.004, starter_r, |xz|)`. The clamp is inactive from 30 g up.
+
+**Fragment, the crumb** (only when `c_on > 0`, a branch on uniforms):
+- `crumb_blob()`: on a jittered grid (center jitter 0.8 of a cell), each cell holds one rounded lump of radius 0.42 to 0.66 cells (fine: 0.45 to 0.70), squashed to 0.72..1 on a random turn (from a hash, no sin or cos). Lumps may overlap their neighbors; the highest dome `sqrt(1 - rho²) * (0.75 + 0.25 rand)` wins. Two layers: big, and fine at 0.5 height; the fine grid turned against the big one so no rows line up.
+- Normal: the winning lump's direction times `min(rho / sqrt(max(1 - rho², 0.08)), 2.2) * mix(0.30, 0.80, top_w) * (big ? 1 : 0.6) * (1 - 0.25 c_dry)`, zero in gaps and under a feed layer.
+- Albedo: `tint * tone * mix(vec3(0.95, 0.925, 0.88), vec3(1.03), c_dry) * (0.95 + 0.09 rand)`, times crevice shading `mix(mix(0.66, mix(0.80, 0.74, top_w), c_dry), 1, smoothstep(0, 0.55, h))`. Gaps (`h` under 0.08): `tint * mix(0.46, 0.52, top_w)` when damp, `tint` when floury (`mix` by 0.75 c_dry). Loose flour dust on the tops at the floury end. `dullness` grays it by 0.30. Bran flakes, the dry skin and mold as on the paste.
+- Bubbles off where `c_on` (side and top features), crackle off.
+- Light: roughness 0.82 (side) to 0.93 (cap), specular 0.22, no clear coat, back light × (1 - 0.6 c_on), rim × (1 - 0.6 c_on).
+
+**Fragment, the batter** (`liquid`): top pits at `bubble_density * mix(0.9, 1.8, liq) + 0.08 liq` and `bubble_size * mix(0.8, 0.45, liq)` (more, smaller pinholes), lighter pinholes (`pocket` toward `paste * 0.97` by 0.45 liq), side pockets half as deep, the paste 14% toward its own gray, roughness to 0.10 (cap) and 0.34 (side), back light × (1 + 0.6 liq).
+
+**Cost.** The crumb runs 2 × 9 cells of hashing per pixel, only while `crumb` is 0.35 or more. The paste path pays nothing new but `fill_k` and one `max`. T2 measures a crumb at the home pose and at the close-ups on the iPhone 13 Pro (the 30 fps cap holds, D-112's rule). If it misses: drop the fine layer on the side first.
+
+#### 24.7.5 Low fills (the 6D scrape floor is 5 g)
+
+`Starter_Body`'s foot top is fixed at 4 mm and its side stretches from there to the level. Below a 6 mm column (30 g) the side and rim land under the foot and fold back, which shows as a second edge inside the glass at 5, 10 and 20 g (`starter_6d_lowfill_check.png`, "today" columns). The clamp in §24.7.4 turns that into one clean edge with a 4 mm corner meniscus against the glass, and `fill_k` keeps a thin layer from carrying a full dome. 30 g and up render exactly as today. No mesh change.
+
+The band sits at `floor_y + level_m`, centered: at 5 g its lower edge is at 6.75 mm, 0.25 mm into the glass's 7 mm outer fillet, where the glass recedes by 0.005 mm. Not visible.
+
+#### 24.7.6 Look-probe rows (QA, AC-42.19's look side)
+
+Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed on the Mac (estimates). Side: the `bubbles` framing; top: into the mouth at 70 degrees. Crops: side x 180..460, y 390..480 of 640 × 800 (between the band and the bottom fillet); top x 230..410, y 380..520. "Paste" is the §16.1 split; "V sd" is the standard deviation of V over the crop; "dark" is the share at least 15 V points under the 80th percentile.
+
+| Row | Look | Target | Measured, Tier B / Tier A |
+|---|---|---|---|
+| CR1 | Stiff paste, crumb 0.25 | Reads as the paste: no lumps (V sd within 0.5 of the paste's 3.0 on the side) | Same render as today at crumb 0.25 |
+| CR2 | Damp crumb, crumb 0.55 | Side V sd at least 5.5 and dark 8 to 20% (paste: 3.0 and 0.2%). Paste H 33 to 40, S 11 to 18%, V 78 to 88% | `#D1C6B5` H 37 S 14% V 82%, V sd 6.9, dark 12.2% / V sd 7.5, dark 13.9% |
+| CR3 | Floury crumb, crumb 1 | Side V sd at least 4.0, dark under 6%, at least as light as CR2 | `#D5CBBB` H 37 S 12% V 84%, V sd 4.9, dark 1.9% / V sd 5.7, dark 3.5% |
+| CR4 | Top, damp and floury | V sd at least 2.5 (paste 2.0); no clear-coat highlight on the cap | 3.5 and 2.9 / 3.9 and 3.8 |
+| CR5 | Whole wheat and rye crumbs | Whole wheat H 30 to 38, S 16 to 24%, V 74 to 84%. Rye H 30 to 36, S 16 to 24%, V 66 to 78%, never under V 64 | `#CAB8A1` H 34 S 20% V 79%; `#B8A894` H 33 S 20% V 72% |
+| CR6 | Unhealthy crumb | At least 1 S point grayer than CR3, same hue band. No new hue | `#D3CBBD` H 37 S 10% V 83% |
+| CR7 | Moldy crumb | The `moldy` tells of §7 (3 or more colonies with halos), over the lumps | Visible in the sheet |
+| CR8 | Still | No pops and no breathing while `crumb` is 0.5 or more | Mapper rule, §24.7.2 |
+| CR9 | Home pose | The crumb reads as lumps, not a paste, at the §7 pose | `starter_6d_home_check.png` |
+| W1 | Batter, 300% and 567% fed | No lumps or dome on the cap. Side V sd no higher than the paste's. Paste 1 to 3 V points lighter than the 100% paste | V sd 2.7 and 2.5 against 3.0; V 87% against 85% |
+| W2 | Batter edge | The surface climbs the glass about 1.5 mm | Visible in the top captures |
+| LF1 | 5, 10, 20 g | One edge, no second ring inside the glass | Fixed in the prototype; today fails |
+| LF2 | 30 and 50 g | Identical to today | The clamp and `fill_k` are 1 and inactive there |
+| S1 | Every capture | §2.3 and no pink (hue 330 to 20 with S over 25%) | 0.0% on all 78 crops (39 looks, side and top, both tiers) |
+
+#### 24.7.7 Tools and previews
+
+- `art/godot/starter_6d_proto.gdshader`: the prototype shader (dev only, never imported).
+- `art/godot/look_6d_capture.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>]`. Windowed, about 60 s. Renders each look with the game's shader ("today") and the prototype ("6d"). Pass `--looks=<absolute path>/art/godot/looks_6d.json`: VisualParams per look from sim.py v1.3 through a Python port of the mapper, today's and the proposed (`python3 -I art/godot/looks_6d.py > art/godot/looks_6d.json`, values in §24.7.3).
+- `art/blender/scripts/render_crumb_reference.py`: the Cycles reference, about 40 s. `Blender -b -P art/blender/scripts/render_crumb_reference.py`.
+- Previews: `art/previews/starter_6d_reference.png` (Cycles: paste, damp crumb, floury crumb, whole wheat and rye crumbs, batter; side above, top below), `starter_6d_crumb_check.png` (rows: stiff paste, damp, floury, flour only, whole wheat, rye, watch, unhealthy, moldy, paste; columns: today top and side, 6D top and side), `starter_6d_wet_check.png` (fed 100, 167, 300, 567%, then the same at peak, then 300% after 48 h), `starter_6d_lowfill_check.png` (rows 5, 10, 20, 30, 50 g; columns fed today, fed 6D, peak today, peak 6D), `starter_6d_home_check.png` (home pose: floury crumb, damp crumb, batter, paste at peak, then the floury crumb as today draws it), `starter_6d_tierA_check.png`.
