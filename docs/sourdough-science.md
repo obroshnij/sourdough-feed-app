@@ -64,7 +64,7 @@ Never present a starter with fuzz or pink, orange or red color as safe or fixabl
 
 ## 4. Hydration
 
-- Hydration = water ÷ flour × 100. 100% is the common default. "Stiff" starters run about 50 to 65%, "liquid" ones 125% or more. **medium** [PL]
+- Hydration = water ÷ flour × 100. 100% is the common default. "Stiff" starters run about 50 to 65% and "liquid" ones about 90 to 110% (The Perfect Loaf). Hamelman's liquid levain runs at 125%. Italian lievito madre is kept stiffer, at about 45 to 50%. **medium** [PL21], [HAM]; lievito madre **low** [LM]. (Corrected 2026-12-18: this line used to say liquid starters run "125% or more".)
 - In a 28-day study, firm sourdoughs (dough yield 160, about 60% hydration) built **more total acid** (higher TTA, more lactic and acetic acid) than liquid ones (dough yield 280, about 180% hydration). The liquid ones carried more yeast and ended at a slightly lower pH. **high**, but only 4 Italian sourdoughs [DC14]
 - The popular rule "stiff and cool means more acetic, wet and warm means more lactic" is only partly supported. One lab study found temperature had no significant effect on the lactic-to-acetic ratio, while fructose mattered most. **low to medium**, sources conflict [FQ92]
 - Stiffer pastes trap gas and rise taller. Wetter starters show hooch sooner and more of it. **medium** (baker consensus; the sim magnitudes are tuned)
@@ -164,6 +164,9 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 | Older starters are better | **Unproven folklore** | low |
 | A starter needs air, so the lid must let it "breathe" | **False.** It doesn't need air to ferment. The lid stays loose so gas can get out. | medium [KAS] |
 | Water must go in before flour (or the reverse) | **No source says the order matters.** Either works if it ends smooth. | low |
+| A thin, runny starter is a weak one | **Not necessarily.** A runny starter can be healthy. It rises less because a thin batter can't hold its gas, and it separates more liquid. Thickening it with flour brings the rise back. | medium [KASD], [PL21]; low [RUN] |
+| You can store a starter by working in extra flour until it's a dry crumb | **Only if it is truly dried.** Real dry storage means spreading it thin and air-drying it until it snaps. A damp crumb in a jar is not that, and no source says it keeps. | medium for drying [KA15H]; low for the crumb |
+| A spoonful of rye or whole grain transforms any starter | **Partly.** A little whole grain flour can help a sluggish starter. Bigger claims are unproven. | medium [KANR]; low beyond that |
 
 ## 11. What the game simplifies (honest list)
 
@@ -175,6 +178,9 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 - The starter's weight changes only when it is fed. A real one loses about 1 g a day to gas and a little evaporation (§12.1).
 - Pouring off hooch removes its grams from the jar, but the sim does not make the kept paste stiffer. Doing so moved the next peak by under 0.05 h (spec §21.3).
 - A few minutes with the lid off leave no trace in the sim (§12.2).
+- Mixed flours behave like the gram-weighted average of their flours. The real microbe community follows a flour change over days to weeks; the sim follows the flour mix at once (§12.6).
+- Every feed is treated as fully mixed. Real unmixed flour starts slower and can leave dry spots (§12.6).
+- A flour-only crumb is treated like neglect: it can't ferment, and it can mold on the same clock as an unfed starter. That is a conservative choice, not a measured result (§12.6).
 
 ## 12. Handling the jar and feeding by hand (Phase 6)
 
@@ -214,13 +220,63 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 - Maintenance feeds run from 1:1:1 up to about 1:5:5 or 1:10:10, with bigger ratios for longer gaps (§3). **medium**
 - Below 1:1 (more starter kept than new flour) is not a normal maintenance feed. There is little new food, so the starter peaks soon and low and gets hungry early. **low** (direction follows "ratio is dilution", §3; the size is the sim's)
 - Small starters are real. The Perfect Loaf keeps 55 g (5 g + 25 g + 25 g) and says the keep can go down to 1 or 2 g. **medium** [PLS]
-- Hydration: stiff starters run about 50 to 65%, liquid ones 125% or more (§4).
+- Hydration: stiff starters run about 50 to 65%, liquid ones about 90 to 110%, and Hamelman's liquid levain 125% (§4).
 
 ### 12.5 Safety in a hand feed
 - **Never suggest tasting the starter or licking the spoon.** Most flour is raw and can carry germs such as E. coli and Salmonella, and the CDC advises against tasting any raw dough or batter. A starter is raw flour and water. **high** [CDC]
 - Wash hands, bowls and utensils after handling raw flour. Copy may say this but doesn't have to. **high** [CDC]
 - **Never seal or tighten the lid on a living starter** (§12.2).
 - **Never feed, stir or keep any part of a moldy starter.** All of it goes, and none of it is used for baking. Never scrape mold off and keep the rest (§1, §9, §10).
+
+### 12.6 Feeding freely (Phase 6D)
+
+In 6D the player can feed any amounts in any order and mix flours. The only hard limits are physical: the jar's size and the bit of starter a spoon can't get out. This section is what real starters do across that whole range. The sim's numbers are in spec §22.
+
+**The jar's size and overflow**
+- A starter doubles or triples at its peak, so it needs a container that holds about three times its volume. **medium** [KA24S], [KA25F]
+- The jar should fit the starter at its highest point. A jar too small can overflow, and 150 to 250 g of starter suits a 3/4 liter jar. **medium** [PLJ]
+- An overfilled jar overflows: the starter climbs past the rim, lifts a loose lid and runs down the outside. Dried starter on the rim and the outside is where mold and color show first. **low** for the picture (kitchen experience); **medium** for the mold link (§9, [KA18])
+- The game's jar holds about 577 mL up to the top of its liner (inner radius 38.35 mm, liner top 125 mm above the floor, art-direction jar table). At the view's scale of 0.2 mm per gram, 200 g of starter stands 40 mm deep (about 185 mL), so even tripled (120 mm, about 555 mL) it stays inside. So the cap is "as much as fits with room to rise", not an overflow event. **high** (arithmetic on the art-direction numbers)
+
+**The scrape that always stays**
+- A spoon or spatula can't get every bit out of a jar. A film stays on the floor and in the corner. In this jar (a 77 mm floor), a film 0.5 to 1 mm thick plus the corner comes to about 2.5 to 5 g. **low** (my estimate)
+- Bakers keep as little as 5 g, and The Perfect Loaf says the keep can go down to 1 or 2 g. **medium** [PLS]. Some bakers keep only what clings to the jar between bakes and build it back up from that. **low** [SCR]
+
+**The usual range: what bakers commonly use**
+
+| | Common | Sources | Confidence |
+|---|---|---|---|
+| Ratio (flour ÷ starter kept) | 1 to 10: 1:1:1 to about 1:10:10. Bigger for longer gaps or warmer rooms. | [KA25], [KA25F], [PL], §3 | medium |
+| Hydration | 100% is the default. Stiff 50 to 65%, liquid 90 to 110%. Hamelman's liquid levain 125%. Lievito madre about 45 to 50%. | [PL21], [HAM], [LM] | medium; lievito madre low |
+
+Both ends are real traditions, and bread can be made with a starter of any consistency. So copy can name a starter "stiff" or "runny" but must never call it wrong. **medium** [PL21], [KASD]
+
+**Far outside the usual range**
+
+| Feed | What happens in real life | Confidence |
+|---|---|---|
+| Under 1:1, down to a pinch of flour | Little new food: it peaks sooner and lower and gets hungry sooner. A pinch changes almost nothing. | low (dilution logic, §3) |
+| 1:20 to 1:50 | A long lag, then a late peak. Fewer starting cells take longer to fill the jar. | medium for the direction [KA25], [PL]; sizes are the sim's |
+| Stiff, 40 to 60% | Slower to start, holds a taller dome, little or no hooch, more total acid. | medium [DC14], [PL21] |
+| Very stiff, under about 35% | A crumbly dough. There is too little free water for yeast and bacteria to work, so it barely ferments and hardly rises. | low (reasoning; no source measures starter activity this dry) |
+| Flour only (a crumb) | Not the same as dried starter. Real dry storage means spreading starter thin and air-drying it for 1 to 5 days until it snaps, then keeping the chips airtight. There are reports of dried starter reviving after more than a decade, by soaking the chips in water and feeding over a few days. A crumb in a closed jar stays damp, and no source says it keeps. So the game treats a crumb like a starter that can't reach its food: it weakens, and it can mold on the same clock as an unfed one. | medium for drying [KA15H]; low for the crumb (a conservative choice) |
+| Runny, about 125 to 200% | Flatter rise, more liquid separating. Healthy, just thin. | low to medium [PL21], [RUN], [DC14] (liquid sourdoughs carried more yeast) |
+| Very runny, over about 200% | A thin batter can't hold its gas: bubbles rise and escape, so it barely rises and separates more liquid. Adding flour thickens it and brings the rise back. | medium [KASD], [RUN]; where it starts (about 200%) is low |
+| Water only, no flour | Adds no food. A hungry starter stays hungry. The culture is spread through more water and the starter gets runnier. | high (no flour, no food) |
+| A stir, nothing added | Knocks the gas out. If food remains, it rises again. | low (common practice) |
+
+**Mixing flours**
+- Each flour brings its own speed and sourness. Rye and whole grain ferment faster and sourer and rise less high (§5), so a mix behaves in between. **medium** for the direction [PL], [KA18]. The sim's gram-weighted average is a simplification, **low**.
+- After a flour change, the old flour's share of the starter falls with every feed: at 1:1:1, to a third each time. **high** (arithmetic). The microbes follow more slowly, over days to weeks, and settle into a community that suits the flour. **medium** [SUC]. So copy must not say the starter "learned" or "adapted to" a flour after one feed.
+- A little whole grain flour (10 to 20% of the flour) can perk up a sluggish starter. **medium** [KANR]
+
+**Mixing it in**
+- Mix until completely smooth, with no dry flour left. **medium** [PL]
+- If it isn't mixed, dry pockets of flour wet slowly, the culture can't reach them yet, and the start is uneven. Dry flour left on top dries into the kind of crust where mold shows first (§9). **low** (reasoning; no source measured it). The game stirs any loose flour or water in, visibly, before the lid closes (spec §22.8).
+
+**What stays the same (rule 5)**
+- Mold still blocks everything: fuzzy growth of any color, or pink, orange or red streaks, means discard all of it (§1, §9). No amount or mix of flour, water or stirring changes that.
+- No feed makes a starter safe that wasn't. A pinch of flour or a splash of water does not clear a warning (spec §22.3).
 
 ## 13. Sources
 
@@ -254,3 +310,14 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 | [PLS] | The Perfect Loaf. Keeping a smaller sourdough starter to reduce waste. https://www.theperfectloaf.com/keeping-a-smaller-sourdough-starter-to-reduce-waste/ Read 2026-12-06. |
 | [CDC] | US CDC. Raw Flour and Dough. https://www.cdc.gov/food-safety/foods/no-raw-dough.html Via summary, 2026-12-06. |
 | [KAHM] | Kahm yeast guidance: Brød & Taylor starter FAQ https://brodandtaylor.com/blogs/recipes/starter-creation-faq ; Cultures for Health https://www.culturesforhealth.com/white-film-cultured-vegetables-mold. Via summary, low authority. |
+| [KA24S] | King Arthur Baking (2024-05-16), Rossi Anastopoulo. How to store sourdough starter: a lidded container "large enough to hold triple its volume"; a secure lid, but not airtight. https://www.kingarthurbaking.com/blog/2024/05/16/how-to-store-sourdough-starter Read 2026-12-18. |
+| [KA25F] | King Arthur Baking (2025-08-27), Rossi Anastopoulo. How to build the exact amount of ripe sourdough starter for a recipe: 1:1:1 maintenance feeds, a 1:2.5:2.5 final build, ripe when it has roughly doubled or tripled (6 to 8 h). No container advice. https://www.kingarthurbaking.com/blog/2025/08/27/sourdough-starter-feeding-schedule Read 2026-12-18. |
+| [KA15H] | King Arthur Baking (2015-05-01), PJ Hamel. Putting your sourdough starter on hold: dry it spread thin until brittle (1 to 5 days), store the chips airtight, revive with water and small feeds over a few days; reports of revival after more than a decade. https://www.kingarthurbaking.com/blog/2015/05/01/putting-sourdough-starter-hold Read 2026-12-18. |
+| [KANR] | King Arthur Baking (2025-01-10), Afton Cyrus. Why is my sourdough starter not rising?: time since feeding, an unhealthy starter, a cold kitchen, a new starter, and whole grain flour (rye, whole wheat or pumpernickel at 10 to 20% of the flour) for a stronger rise. It does not discuss hydration. https://www.kingarthurbaking.com/blog/2024/12/19/why-is-my-sourdough-starter-not-rising Read 2026-12-18. |
+| [PL21] | The Perfect Loaf (updated 2024-10-01), Maurizio Leo. 21 common sourdough starter problems with solutions: stiff starters about 50 to 65%, liquid about 90 to 110%; a runny starter is normal; rise height depends mostly on the flour. https://www.theperfectloaf.com/21-common-sourdough-starter-problems-with-solutions/ Read 2026-12-18. |
+| [PLJ] | The Perfect Loaf (updated 2024-07-10), Maurizio Leo. The best jar for your sourdough starter: it must fit the starter at its highest point, a jar too small can overflow, use a loose lid; 150 to 250 g of starter in a 3/4 liter jar. https://www.theperfectloaf.com/the-best-jar-for-your-sourdough-starter/ Read 2026-12-18. |
+| [HAM] | Hamelman J. *Bread: A Baker's Book of Techniques and Recipes*, 2nd ed. (2013): liquid levain at 125% water, alongside a stiff levain. The book was not read; bakers quote it on The Fresh Loaf, e.g. "Hamelman 125% liquid levain maintenance feedings questions", https://www.thefreshloaf.com/comment/479920 . Via summary. |
+| [LM] | Lievito madre at about 45 to 50%: https://anitalianinmykitchen.com/lievito-madre-recipe/ ; SBS Food (2020-01-16), https://www.sbs.com.au/food/article/2020/01/16/pasta-madre-and-its-not-pasta-all . Via summary, low authority. |
+| [RUN] | Kate Freebairn, The Pantry Mama (updated 2022-09-13). Why is my sourdough starter runny?: little rise, fewer bubbles, more liquid on top; thicken it with more flour (1:2:2 or 1:2:1). https://pantrymama.com/why-is-my-sourdough-starter-runny/ Read 2026-12-18. Blog, low authority. |
+| [KASD] | King Arthur Baking. How to Bake Sourdough, FAQ "My starter develops lots of small bubbles when I feed it, but it's not really rising": a starter can be too thin to expand, so the bubbles rise and escape; feed a little more flour, or bread flour, to thicken it. https://www.kingarthurbaking.com/sourdough Read 2026-12-18. |
+| [SCR] | Keeping only the jar's scrapings between bakes: Maricruz Avalos, Sourdough starter without discard, https://www.maricruzavalos.com/sourdough-starter-without-discard/ ; The Fresh Loaf, Making a sourdough starter with minimal discard, https://www.thefreshloaf.com/node/65095/making-sourdough-starter-minimal-discard . Via summary, low authority. |
