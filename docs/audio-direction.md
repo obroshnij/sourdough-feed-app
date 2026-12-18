@@ -470,7 +470,7 @@ The player feeds by hand at the counter, in any order and any amount (ux §25, a
 | `play_land("stir_circle")` | Circles through the gap rule (6C called `play_variant`) |
 | `SCRAPE`, `SCALE_BEEP` | As today |
 
-**The new `.import` files.** Godot's import wrote `starter_pour`, `flour_pour`, the four `bag_tip_*` and `lid_bump` `.wav.import` with exactly the `[params]` of the existing files (QOA, Detect From WAV). They are T2's to commit with the wiring. Checked headless on 2026-12-18: both loops load as QOA with a forward loop at 662 to 40,352 and 662 to 35,942, the one-shots with none.
+**The new `.import` files.** Godot's import wrote `starter_pour`, `flour_pour`, the four `bag_tip_*` and `lid_bump` `.wav.import` with exactly the `[params]` of the existing files (QOA, Detect From WAV). Committed with their WAVs, as the asset's owner commits its `.import` (CLAUDE.md, Git). `JarAudio.start_loop()` plays a loop once and relies on the stream's own loop points. Checked headless on 2026-12-18: both loops load as QOA with a forward loop at 662 to 40,352 and 662 to 35,942, the one-shots with none.
 
 ### 11.3 Haptic pairs (AC-21.5)
 
