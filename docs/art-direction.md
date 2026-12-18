@@ -1816,7 +1816,7 @@ Flour with too little water doesn't make a paste. It makes a shaggy pile of smal
 - **Damp end** (crumb 0.5, h_eff 30): bigger, darker shadowed gaps between the lumps.
 - **Floury end** (crumb 1, h_eff 20 and below, or flour with almost no water): loose flour fills the gaps and dusts the tops, so it reads paler and powdery.
 - **On the glass** the lumps press flat, so the side shows flattened lumps with gaps, lower relief than the top.
-- **Flat and still.** No dome, no bubbles, no breathing, no pops. Spec §22.4: the crumb stays at rise 1.0 with no gas (it can rise about 10% near the threshold, which the level shows).
+- **Flat and still.** No rise, no bubbles, no breathing, no pops. Spec §22.4 holds a crumb at rise 1.0 with no gas (sim.py since 3d2ad3e). The damp end keeps half of a paste's faint resting mound (§24.7.3), and the floury end is flat.
 - **Mold and unhealthy draw on top.** Mold colonies over the lumps as on a paste. `dullness` grays the crumb a little more than a paste (0.30 against 0.15), never a new hue.
 
 Between h_eff 30 and 40 (crumb under 0.5) the starter is still a stiff paste: spec §22.9 says a 1:1 feed at 33% still rises 1.89x. The look is off below crumb 0.35 and fully on at 0.5, where `dry_crumb` and `crumbly` start.
@@ -1845,19 +1845,21 @@ dullness        unchanged: mold_risk only, never from the crumb (hard rule 2: du
 
 `level_m` stays 0.2 mm per gram for a crumb too. The scientist has no source for a crumb's density and recommends keeping the level from the mass; a loose pile would sit a little higher, but a level that jumps when the consistency changes would read as a bug.
 
-#### 24.7.3 Mapped values (sim.py v1.3 states, 22 °C, white unless named)
+#### 24.7.3 Mapped values (sim.py v1.3 states with the 3d2ad3e crumb fix, 22 °C, white unless named)
 
 | Look | Feed (kept + flour + water) | h_eff | State | crumb | liquid | rise | dome | lumps | sheen | bubble_density | bubble_size |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Paste, fed | 50 + 50 + 50 | 100 | `freshly_fed` | 0 | 0 | 1.03 | 0.12 | 0.70 | 0.36 | 0.33 | 0.12 |
 | Stiff paste | 50 + 46 + 0, 2 h | 35 | `active` | 0.25 | 0 | 1.32 | 0.21 | 0.49 | 0.14 | 0.41 | 0.27 |
-| Damp crumb | 50 + 61 + 0, 2 h | 29 | `dormant` (dry) | 0.55 | 0 | 1.10 | 0.07 | 0.49 | 0 | 0.23 (0 after c_on) | 0.15 |
+| Damp crumb | 50 + 61 + 0, 2 h | 29 | `dormant` (dry) | 0.55 | 0 | 1.00 | 0.045 (see the note) | 0.49 | 0 | 0.05 (0 after c_on) | 0.10 |
 | Floury crumb | 50 + 100 + 0, 2 h | 20 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0.05 (0) | 0.10 |
 | Whole wheat crumb | 50 + 100 + 0 | 18.2 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0 | 0.09 |
 | Rye crumb | 50 + 100 + 0 | 16.7 | `dormant` (dry) | 1.0 | 0 | 1.00 | 0 | 0.49 | 0 | 0 | 0.08 |
 | Runny | 50 + 50 + 100, peak | 167 | `at_peak` | 0 | 0.26 | 1.93 | 0.34 | 0.08 | 0.73 | 0.28 | 0.52 |
 | Batter | 20 + 20 + 80, peak (6.5 h) | 300 | `at_peak` | 0 | 1.0 | 1.39 | 0 | 0 | 0.85 | 0.22 | 0.15 |
 | Thin batter | 20 + 20 + 160, at 6.2 h (no real peak) | 567 | `hungry` | 0 | 1.0 | 1.03 | 0 | 0 | 0.85 | 0.16 | 0.06 |
+
+**The damp crumb's dome is its resting shape.** At rise 1.0, `up` and `fallen` are 0, so today's mapper (`VisualMapper`: `0.1 + 0.7 * up - 1.2 * fallen * ...`) gives the 0.1 resting dome every starter has, times the flour's `DOME_K` (1 for white) and `1 - 0.4 * loose` (1 for a stiff mix). The crumb term then scales it by `1 - crumb` (0.45), which gives 0.045. Neither rise nor gas adds to it, because the sim gives a crumb neither (spec §22.4). At crumb 1 the dome is 0.
 
 At 300% after 48 h the full hooch layer covers the top (spec §22.9) and hides the batter look, as on any hooch.
 
@@ -1903,9 +1905,9 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 | Row | Look | Target | Measured, Tier B / Tier A |
 |---|---|---|---|
 | CR1 | Stiff paste, crumb 0.25 | Reads as the paste: no lumps (V sd within 0.5 of the paste's 3.0 on the side) | Same render as today at crumb 0.25 |
-| CR2 | Damp crumb, crumb 0.55 | Side V sd at least 5.5 and dark 8 to 20% (paste: 3.0 and 0.2%). Paste H 33 to 40, S 11 to 18%, V 78 to 88% | `#D1C6B5` H 37 S 14% V 82%, V sd 6.9, dark 12.2% / V sd 7.5, dark 13.9% |
+| CR2 | Damp crumb, crumb 0.55 | Side V sd at least 5.5 and dark 8 to 20% (paste: 3.0 and 0.2%). Paste H 33 to 40, S 11 to 18%, V 78 to 88% | `#D1C6B5` H 37 S 14% V 82%, V sd 6.9, dark 12.0% / V sd 7.5, dark 13.7% |
 | CR3 | Floury crumb, crumb 1 | Side V sd at least 4.0, dark under 6%, at least as light as CR2 | `#D5CBBB` H 37 S 12% V 84%, V sd 4.9, dark 1.9% / V sd 5.7, dark 3.5% |
-| CR4 | Top, damp and floury | V sd at least 2.5 (paste 2.0); no clear-coat highlight on the cap | 3.5 and 2.9 / 3.9 and 3.8 |
+| CR4 | Top, damp and floury | V sd at least 2.5 (paste 2.0); no clear-coat highlight on the cap | 3.5 and 2.9 / 3.7 and 3.8 |
 | CR5 | Whole wheat and rye crumbs | Whole wheat H 30 to 38, S 16 to 24%, V 74 to 84%. Rye H 30 to 36, S 16 to 24%, V 66 to 78%, never under V 64 | `#CAB8A1` H 34 S 20% V 79%; `#B8A894` H 33 S 20% V 72% |
 | CR6 | Unhealthy crumb | At least 1 S point grayer than CR3, same hue band. No new hue | `#D3CBBD` H 37 S 10% V 83% |
 | CR7 | Moldy crumb | The `moldy` tells of §7 (3 or more colonies with halos), over the lumps | Visible in the sheet |
@@ -1920,6 +1922,7 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 #### 24.7.7 Tools and previews
 
 - `art/godot/starter_6d_proto.gdshader`: the prototype shader (dev only, never imported).
-- `art/godot/look_6d_capture.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>]`. Windowed, about 60 s. Renders each look with the game's shader ("today") and the prototype ("6d"). Pass `--looks=<absolute path>/art/godot/looks_6d.json`: VisualParams per look from sim.py v1.3 through a Python port of the mapper, today's and the proposed (`python3 -I art/godot/looks_6d.py > art/godot/looks_6d.json`, values in §24.7.3).
+- `art/godot/look_6d_capture.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d]`. Windowed, about 20 s (17 s on the Mac). Renders each look with the game's shader ("today") and the prototype ("6d"). Pass `--looks=<absolute path>/art/godot/looks_6d.json`: VisualParams per look from sim.py v1.3 through a Python port of the mapper, today's and the proposed, with every §24.7.2 term (`python3 -I art/godot/looks_6d.py [--sim=<dir>] > art/godot/looks_6d.json`, values in §24.7.3). The committed file was made with `--sim=` pointing at 3d2ad3e's sim.py, before that commit reached this branch.
+- **Checking T2's port (QA).** Once the game shader has the §24.7.4 terms, add `--game-6d`: the "6d" shots then use the game's own shader, with the same looks file and file names, and `crumb` and `liquid` reach it through `VisualParams`. Measure those shots against §24.7.6. Without the flag, the "today" column is the game shader with `crumb` and `liquid` at 0, so it draws a paste, not a crumb.
 - `art/blender/scripts/render_crumb_reference.py`: the Cycles reference, about 40 s. `Blender -b -P art/blender/scripts/render_crumb_reference.py`.
 - Previews: `art/previews/starter_6d_reference.png` (Cycles: paste, damp crumb, floury crumb, whole wheat and rye crumbs, batter; side above, top below), `starter_6d_crumb_check.png` (rows: stiff paste, damp, floury, flour only, whole wheat, rye, watch, unhealthy, moldy, paste; columns: today top and side, 6D top and side), `starter_6d_wet_check.png` (fed 100, 167, 300, 567%, then the same at peak, then 300% after 48 h), `starter_6d_lowfill_check.png` (rows 5, 10, 20, 30, 50 g; columns fed today, fed 6D, peak today, peak 6D), `starter_6d_home_check.png` (home pose: floury crumb, damp crumb, batter, paste at peak, then the floury crumb as today draws it), `starter_6d_tierA_check.png`.
