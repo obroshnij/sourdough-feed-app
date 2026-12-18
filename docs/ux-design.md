@@ -2491,10 +2491,11 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Entry: the controls | 250 ms from 150 ms, slide up 24 pt and fade | `CUBIC` `EASE_OUT` |
 | Controls hide / show | 180 / 220 ms | `CUBIC` `EASE_IN` / `EASE_OUT` |
 | The handle | 150 ms crossfade | linear |
-| A bag or the jug to the mouth | max(350 ms, 1.2 ms per mm of path), arcing through 60 mm above. About 350 ms for the jug, `white_bread` and `whole_wheat`; about 0.55 s for `rye` and `spelt` (0.42 to 0.45 m away, art-director) | Trapezoid: ease in over the first third, steady, ease out over the last third. It peaks at 1.5 × path ÷ time, half a cubic's peak, so every arc peaks at 1.25 m/s or less (about 21 mm a frame) without a 0.9 s wait |
+| A bag or the jug to the mouth | max(350 ms, 1.2 ms per mm of path, measured along the arc, not straight), arcing through 60 mm above. About 350 ms for the jug, `white_bread` and `whole_wheat`; about 0.55 s for `rye` and `spelt` (0.42 to 0.45 m away, art-director) | Trapezoid: ease in over the first third, steady, ease out over the last third. It peaks at 1.5 × path ÷ time, half a cubic's peak, so every arc peaks at 1.25 m/s or less (about 21 mm a frame) without a 0.9 s wait |
 | Tip to pour | 180 ms, overlapping the arc's last 100 ms | `SINE` `EASE_OUT` |
 | The stream | Starts as the tip ends. The grams stop at the release, and the stream's tail falls for 120 ms | |
 | Tip back, then return | 150 ms, then the arc's own time in reverse | `SINE` `EASE_IN_OUT`, then the same trapezoid |
+| The trapezoid, as a function of t from 0 to 1 (T2, checked in Godot) | t < 1/3: 2.25 t². Middle third: 0.25 + 1.5 (t − 1/3). t > 2/3: 1 − 2.25 (1 − t)². Continuous in position and speed at 1/3 and 2/3. It runs per frame from the frame time, with no Tween | |
 | The jar's tip | Follows the finger (rule 6) | |
 | The jar rights itself | 300 ms | `CUBIC` `EASE_OUT` |
 | Spoon in / out with the scrape | 350 / 600 ms (300 would sit at the 25 mm limit over 15 cm) | `CUBIC` `EASE_IN_OUT` |
