@@ -2,15 +2,17 @@
 feed_flour_1 to _3, feed_water, stir_circle_1 and _2 (D-111), feed_scrape and scale_beep.
 
 The jar stands on the round kitchen scale for the whole feed (ux-design 24.2). The discard and the hooch go
-into the stoneware bowl beside it, the flour comes from a scoop, the water from a ceramic jug, and one
-dessert spoon stirs and scrapes. Every sound keeps its character above 250 Hz for the phone speaker.
+into the stoneware bowl beside it, the flour comes from a scoop, the water from a ceramic jug, and one oak
+spoon stirs and scrapes (art-direction 24.4 and 24.6: the spoon is oak in 6C and 6D, so its touch on the glass
+is wood, not steel; 6D rebuilt stir_circle's touch and feed_scrape as oak, audio-direction 11). Every sound
+keeps its character above 250 Hz for the phone speaker.
 
 How each one plays (T2, section 10.2): the spoon and the flour are one-shots, one per spoonful or scoop, on
 the grams the hold moves. The two pours are loops that play only while liquid flows (D-108: allowed under
 D-082, because they sound only while the player holds): the file starts with a 15 ms fade-in head, then the
 loop region, marked in a smpl chunk that Godot reads with the import settings the set already has. The stir
-is one file per circle, the scrape plays once when the ring is full, and the beep marks the tare and the
-target.
+is one file per circle, the scrape plays once as the spoon leaves along the glass, and the beep marks the
+tare and the target (6C) or the scale's display coming on (6D).
 
 Rebuild: python3 -I art/audio/scripts/hand_feed.py
 """
@@ -22,12 +24,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 
 import audio_lib as A  # noqa: E402
-import feed  # noqa: E402
 
 # The stoneware discard bowl: thick, glazed, dull. The same three modes as the bowl under feed_discard's plop.
 BOWL_FREQS = (880.0, 2350.0, 4100.0)
 BOWL_TAUS = (0.09, 0.05, 0.025)
 BOWL_AMPS = (0.12, 0.06, 0.03)
+
+# The oak spoon (art-direction 24.6: a round one-piece loft, 202 mm). Wood is soft and lossy: a few low modes that
+# die in milliseconds. On the glass it mostly sets the jar ringing, and the soft contact leaves the jar's upper
+# modes quiet. That is the wooden "tok" against 6C's steel "tink" (feed.SPOON_FREQS).
+OAK_SPOON_FREQS = (760.0, 1980.0, 3650.0)
+OAK_SPOON_TAUS = (0.010, 0.006, 0.0035)
+OAK_SPOON_AMPS = (1.0, 0.5, 0.2)
+OAK_CONTACT_HZ = 2400.0
 
 # Levels (the loudest 400 ms window). The hand feed repeats its sounds, so each sits under the old sequence's
 # -21 to -23, with the lid and the jar (-26 to -28): spoonfuls 0.2 to 0.3 s apart add up to about -24 (10.4).
@@ -52,9 +61,10 @@ SCOOPS = (
     (0.14, 1500.0, 0.058, 340.0, 2300.0),
 )
 # One row per circle: (fold times s, fold pitch shift, air pop times s, glass touch at s, touch gain).
+# The touch is the oak spoon's (oak_touch), a little stronger than 6C's steel one to read at the same level.
 CIRCLES = (
-    ((0.07, 0.31), 1.00, (0.19,), 0.43, 0.035),
-    ((0.10, 0.35), 0.93, (0.05, 0.27), 0.21, 0.025),
+    ((0.07, 0.31), 1.00, (0.19,), 0.43, 0.05),
+    ((0.10, 0.35), 0.93, (0.05, 0.27), 0.21, 0.036),
 )
 CIRCLE_S = 0.55
 # The kitchen scale's beeper: D6, an octave over the status tick's D5, so it sits in the chimes' key.
@@ -65,10 +75,18 @@ def bowl(n: int, shift: float = 1.0, damp: float = 1.0) -> np.ndarray:
     return A.modes(n, [f * shift for f in BOWL_FREQS], [t * damp for t in BOWL_TAUS], BOWL_AMPS)
 
 
+def oak_touch(n: int, gain: float, damp: float = 0.25) -> np.ndarray:
+    """The oak spoon touching the glass: the wood's short knock and the jar's ring, damped by the starter
+    inside (damp), struck softly so the jar's upper modes stay low."""
+    wood = A.modes(n, OAK_SPOON_FREQS, OAK_SPOON_TAUS, OAK_SPOON_AMPS) * 0.5
+    glass = A.jar_ring(n, gain=0.6, damp=damp, bright=0.7)
+    return A.strike(wood + glass, OAK_CONTACT_HZ) * gain
+
+
 def feed_spoon(index: int, pitch: float, shift: float, pull_top: float, tap_at: float, splat: float) -> np.ndarray:
     """One spoonful of discard into the bowl: the spoon pulls free of the starter in the jar (a short,
     sticky rising sweep), and the blob lands in the stoneware bowl with a soft wet plop at 45 ms and the
-    bowl's dull answer. The third one also taps the bowl's rim to drop the last of it."""
+    bowl's dull answer. The third one also taps the oak spoon on the bowl's rim to drop the last of it."""
     rand = A.Rand(900 + index)
     n = A.n_of(0.27)
     x = np.zeros(n)
@@ -83,9 +101,9 @@ def feed_spoon(index: int, pitch: float, shift: float, pull_top: float, tap_at: 
     A.place(x, knock + splash + ring, 0.045)
     if tap_at > 0.0:
         tap_n = A.n_of(0.09)
-        tick = A.strike(A.modes(tap_n, feed.SPOON_FREQS, (0.012, 0.008, 0.004), (0.5, 0.25, 0.1))
-                        + bowl(tap_n, shift, damp=0.5), 4500.0)
-        A.place(x, tick, tap_at, gain=0.22)
+        tick = A.strike(A.modes(tap_n, OAK_SPOON_FREQS, OAK_SPOON_TAUS, (0.5, 0.25, 0.1))
+                        + bowl(tap_n, shift, damp=0.5), OAK_CONTACT_HZ)
+        A.place(x, tick, tap_at, gain=0.3)
     x = A.filt(x, A.rbj("lowpass", 6000.0, 0.7))
     return A.finish(x, SPOON_LUFS, fade_in=0.002, fade_out=0.05)
 
@@ -177,7 +195,7 @@ def feed_water() -> tuple[np.ndarray, int, int]:
 def stir_circle(index: int, folds: tuple, shift: float, pops: tuple, touch_at: float, touch: float) -> np.ndarray:
     """One circle of the spoon through thick, sticky batter: a slow drag that swells and eases, two folds
     where the paste turns over itself (a squelch falling in pitch), the batter letting go of the spoon,
-    a small air pocket or two, and one soft touch of the spoon on the glass."""
+    a small air pocket or two, and one soft touch of the oak spoon on the glass."""
     rand = A.Rand(930 + index)
     n = A.n_of(CIRCLE_S)
     t = A.t_axis(n)
@@ -192,30 +210,31 @@ def stir_circle(index: int, folds: tuple, shift: float, pops: tuple, touch_at: f
         A.place(x, let_go, at + 0.085)
     for at in pops:
         A.place(x, A.bubble(rand.one(420.0, 680.0), 0.012, 6.0, 0.14), at)
-    A.place(x, feed.spoon_tap(A.n_of(0.12), touch), touch_at)
+    A.place(x, oak_touch(A.n_of(0.12), touch), touch_at)
     x *= A.env(n, [(0.0, 0.0), (0.03, 1.0), (CIRCLE_S - 0.08, 1.0), (CIRCLE_S, 0.0)])
     x = A.filt(x, A.rbj("lowpass", 4800.0, 0.7))
     return A.finish(x, STIR_LUFS, fade_in=0.01, fade_out=0.05)
 
 
 def feed_scrape() -> np.ndarray:
-    """The scrape-down when the ring is full: the spoon runs down the inside of the glass twice, steel on
-    glass under a smear of paste (stick-slip catches, muffled), then one light tap on the rim to drop what's
-    left on it. Over in 0.75 s, inside the step's 1 s."""
-    rand = A.Rand(940)
-    n = A.n_of(0.75)
+    """The spoon's way out (6D, ux-design 25.4 and 25.11: on release it scrapes down the glass and returns in
+    600 ms). The oak spoon runs once down the inside of the glass under a smear of paste: soft stick-slip
+    catches, each ringing the wood and the jar, muffled, swelling then easing (0 to 0.26 s). Then it lifts
+    over the rim with one light wooden touch (0.31 s). It starts when the spoon meets the glass and is over in
+    0.45 s, inside the 600 ms. The same file plays at 6C's scrape-down (1.0 s) until 6D replaces that flow."""
+    rand = A.Rand(941)
+    n = A.n_of(0.45)
     x = np.zeros(n)
-    freqs = feed.SPOON_FREQS + (A.JAR_FREQS[0],)
-    strokes = ((0.00, 0.27, 1.0, 3000.0), (0.31, 0.22, 0.75, 3400.0))
-    for at, length, gain, bright in strokes:
-        m = A.n_of(length + 0.05)
-        pts = [(0.0, 0.0), (0.03, 0.85), (length * 0.7, 1.0), (length, 0.0)]
-        stroke = A.scrape(m, rand, 300.0, freqs, (0.004, 0.003, 0.002, 0.006), (0.45, 0.25, 0.08, 0.25), pts,
-                          700.0, 3000.0, 0.06, bright)
-        A.place(x, stroke, at, gain=gain)
-    A.place(x, feed.spoon_tap(A.n_of(0.2), 0.16), 0.61)
-    x = A.filt(x, A.rbj("lowpass", 6000.0, 0.7))
-    return A.finish(x, SCRAPE_LUFS, fade_in=0.002, fade_out=0.06)
+    freqs = OAK_SPOON_FREQS + (A.JAR_FREQS[0], A.JAR_FREQS[2])
+    taus = (0.004, 0.003, 0.002, 0.008, 0.004)
+    amps = (0.35, 0.18, 0.06, 0.30, 0.08)
+    length = 0.26
+    pts = [(0.0, 0.0), (0.025, 0.8), (length * 0.65, 1.0), (length, 0.0)]
+    stroke = A.scrape(A.n_of(length + 0.05), rand, 220.0, freqs, taus, amps, pts, 500.0, 2400.0, 0.07, 2600.0)
+    A.place(x, stroke, 0.0)
+    A.place(x, oak_touch(A.n_of(0.12), 0.12, damp=0.35), 0.31)
+    x = A.filt(x, A.rbj("lowpass", 5000.0, 0.7))
+    return A.finish(x, SCRAPE_LUFS, fade_in=0.002, fade_out=0.05)
 
 
 def scale_beep() -> np.ndarray:
