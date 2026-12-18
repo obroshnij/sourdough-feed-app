@@ -1035,18 +1035,19 @@ def build_cloth(coll, mats):
 
 
 def build_band(coll, mats):
-    """Rounded flat band around the body. Origin = its own center."""
+    """Rounded flat band around the body. Origin = its own center. The outer corners are rounded; the
+    inner ones press on the glass and are never seen, so they are single sharp points (8-point profile,
+    768 tris, 6D: down from 12 points and 1,152 to make room for the flour bags in the feed set)."""
     r0, r1 = JAR_OUTER_R + 0.00005, JAR_OUTER_R + BAND_T
     h, cr = BAND_H / 2.0, 0.0005
     prof = []
     prof += arc(r1 - cr, -h + cr, cr, -90, 0, 2)
     prof += arc(r1 - cr, h - cr, cr, 0, 90, 2)
-    prof += arc(r0 + cr, h - cr, cr, 90, 180, 2)
-    prof += arc(r0 + cr, -h + cr, cr, 180, 270, 2)
+    prof += [(r0, h), (r0, -h)]
     bm, _ = lathe(prof, closed=True)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     ob = make_object("Rubber_Band", bm, coll, location=(0, 0, BASE_T + FED_LEVEL),
-                     sharp_angle=None, mats=mats)
+                     sharp_angle=60.0, mats=mats)
     ob["meaning"] = "starter level right after the last feed"
     return ob
 

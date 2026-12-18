@@ -1,6 +1,6 @@
 """Check a GLB against its mesh contract in docs/art-direction.md: the jar (§12), or, when the file
 holds a Kitchen_Wall node, the kitchen wall (§18), or, with a Place_Proofing_Box node, the places (§19),
-or, with a Prop_Scale node, the 6C hand-feed props (§24.4).
+or, with a Prop_Scale node, the hand-feed props (§24.4, 6D in §24.6).
 
 Plain Python 3, no dependencies:
     python3 art/blender/scripts/verify_glb.py [path/to/file.glb]
@@ -320,18 +320,22 @@ def read_attr(g, binary, index):
     return out
 
 
-# 6C hand-feed props (§24.4, D-097): one flat GLB, one material M_Prop driven by the vertex contract.
+# Hand-feed props (§24.4, D-097; 6D in §24.6): one flat GLB, one material M_Prop driven by the vertex contract.
 #   COLOR_0.a codes 1 oak, 0.5 flour surface, 0.25 the discard, 0 plain (one code per face).
 #   TEXCOORD_0.x roughness, .y glaze speckle.
+FLOURS = ("white_bread", "whole_wheat", "rye", "spelt")      # vision.md's canonical flour ids
+BAG = "Prop_Flour_Bag_"
 PROPS = {
     # name: (Godot position or None if derived, allowed alpha codes, sits on the counter)
     "Prop_Scale": ((0.0, 0.0, 0.0), {0.0, 1.0}, True),
     "Prop_Discard_Bowl": ((-0.150, 0.0, 0.0), {0.0}, True),
     "Prop_Discard_Fill": ((-0.150, 0.0, 0.0), {0.25}, False),
-    "Prop_Flour_Canister": ((-0.105, 0.0, -0.140), {0.0, 0.5}, True),
-    "Prop_Flour_Scoop": (None, {1.0}, False),
-    "Prop_Water_Jug": ((0.120, 0.0, 0.070), {0.0}, True),
-    "Prop_Spoon": (None, {1.0}, False),
+    "Prop_Water_Jug": ((0.140, 0.0, -0.080), {0.0}, True),
+    "Prop_Spoon": (None, {1.0}, True),
+    BAG + "white_bread": ((0.117, 0.0, 0.090), {0.0}, True),
+    BAG + "whole_wheat": ((-0.128, 0.0, -0.120), {0.0}, True),
+    BAG + "rye": ((0.212, 0.0, -0.380), {0.0}, True),
+    BAG + "spelt": ((-0.080, 0.0, -0.398), {0.0}, True),
 }
 PROP_EMPTIES = {
     "Spot_Scale_Top": (0.0, 0.020, 0.0),
@@ -339,51 +343,143 @@ PROP_EMPTIES = {
     "Spot_Pour_Bowl": (-0.142, 0.050, 0.0),
     "Spot_Scale_Display": None,
     "Spot_Jug_Spout": None,
+    "Spot_Lid_Feed": None,
 }
+BAG_EXTRAS = ("flour", "mouth_center_m", "mouth_half_m", "mouth_u", "mouth_w", "pour_lip_m", "flour_y_m", "grip_m",
+              "height_m", "footprint_m", "front_yaw_deg")
 PROP_EXTRAS = {
     "Prop_Scale": ("display_center_m", "label_rotation_deg", "label_cap_height_m", "label_em_m"),
     "Prop_Discard_Fill": ("fill_scale_table", "rule"),
-    "Prop_Flour_Canister": ("rim_y_m", "flour_y_m"),
-    "Prop_Flour_Scoop": ("handle_dir",),
     "Prop_Water_Jug": ("spout_dir", "spout_tip_m"),
-    "Prop_Spoon": ("handle_dir",),
+    "Prop_Spoon": ("handle_dir", "up_dir", "length_m"),
     "Spot_Tip_Pivot": ("axis", "max_deg"),
     "Spot_Scale_Display": ("label_rotation_deg", "em_m", "max_text_width_m"),
     "Spot_Jug_Spout": ("dir",),
+    "Spot_Lid_Feed": ("lid",),
 }
-PROPS_TRI_CAP = 2300            # D-097
-PROPS_DRAW_SURFACES = 7         # one per prop; the scale's Label3D is the 8th draw call (open decision)
+for _f in FLOURS:
+    PROP_EXTRAS[BAG + _f] = BAG_EXTRAS
+PROPS_TRI_CAP = 2600            # D-112: the feed set under 16k with every cover; QA's props test caps 2,600 too
+PROPS_DRAW_SURFACES = 9         # one per prop; the scale's Label3D is one more draw call
 CODES = (0.0, 0.25, 0.5, 1.0)
+GAP_MIN = 0.005                 # props on the counter keep 5 mm apart at every height
+GAP_NEAR = 0.03                 # pairs farther apart than this (bounding boxes) are reported as "> 30"
 
 
-def edge_samples(pos, idx):
-    """Points along every triangle edge (local space), so a profile is measured between its vertices too."""
-    out = set()
-    for i in range(0, len(idx), 3):
-        tri = (pos[idx[i][0]], pos[idx[i + 1][0]], pos[idx[i + 2][0]])
-        for a, b in ((0, 1), (1, 2), (2, 0)):
-            for k in range(5):
-                f = k / 4.0
-                out.add(tuple(round(tri[a][j] + (tri[b][j] - tri[a][j]) * f, 5) for j in range(3)))
-    return list(out)
+def _hull(pts):
+    pts = sorted(set((round(x, 6), round(z, 6)) for x, z in pts))
+    if len(pts) < 3:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
 
 
-def clearance(a, b, bin_m=0.002):
-    """Plan-view gap from a's surface to b's, height by height, with b treated as round about its origin
-    (its widest radius at each height). Exact when b is round, conservative when it isn't."""
-    (ta, sa), (tb, sb) = a, b
-    prof = {}
-    for x, y, z in sb:
-        k = int((y + tb[1]) // bin_m)
-        prof[k] = max(prof.get(k, 0.0), math.hypot(x, z))
+def slice_hulls(tris, bin_m=0.002):
+    """Plan-view convex hull (x, z) of a prop's surface in each height bin. `tris` are world-space triangles
+    ((x, y, z), (x, y, z), (x, y, z)), Godot axes. Each triangle is cut at the bin's middle height."""
+    pts = {}
+    for a, b, c in tris:
+        lo, hi = min(a[1], b[1], c[1]), max(a[1], b[1], c[1])
+        for k in range(int(math.floor(lo / bin_m)), int(math.floor(hi / bin_m)) + 1):
+            h = min(max((k + 0.5) * bin_m, lo), hi)
+            out = pts.setdefault(k, [])
+            for p, q in ((a, b), (b, c), (c, a)):
+                if p[1] == h:
+                    out.append((p[0], p[2]))
+                if (p[1] - h) * (q[1] - h) < 0.0:
+                    t = (h - p[1]) / (q[1] - p[1])
+                    out.append((p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t))
+    return {k: _hull(v) for k, v in pts.items() if v}
+
+
+def _seg_dist(p, a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    L = dx * dx + dz * dz
+    t = 0.0 if L == 0.0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz)
+
+
+def _inside(p, poly):
+    if len(poly) < 3:
+        return False
+    s = None
+    for i in range(len(poly)):
+        a, b = poly[i], poly[(i + 1) % len(poly)]
+        c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+        if c != 0.0:
+            if s is None:
+                s = c > 0
+            elif (c > 0) != s:
+                return False
+    return True
+
+
+def _cross_segs(a, b, c, d):
+    def o(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
+
+
+def poly_gap(A, B):
+    """Distance between two convex plan polygons, or -1 if they overlap."""
+    if any(_inside(p, B) for p in A) or any(_inside(p, A) for p in B):
+        return -1.0
+    ea = [(A[i], A[(i + 1) % len(A)]) for i in range(len(A))]
+    eb = [(B[i], B[(i + 1) % len(B)]) for i in range(len(B))]
+    if any(_cross_segs(a0, a1, b0, b1) for a0, a1 in ea for b0, b1 in eb):
+        return -1.0
+    d = min(_seg_dist(p, b0, b1) for p in A for b0, b1 in eb)
+    return min(d, min(_seg_dist(p, a0, a1) for p in B for a0, a1 in ea))
+
+
+def hull_gap(ha, hb):
+    """The smallest plan-view gap between two props, height bin by height bin (neighbor bins too)."""
     best = 1.0
-    for x, y, z in sa:
-        k = int((y + ta[1]) // bin_m)
-        rb = max(prof.get(k, -1.0), prof.get(k - 1, -1.0), prof.get(k + 1, -1.0))
-        if rb < 0.0:
-            continue
-        best = min(best, math.hypot(x + ta[0] - tb[0], z + ta[2] - tb[2]) - rb)
+    for k, A in ha.items():
+        for kk in (k - 1, k, k + 1):
+            B = hb.get(kk)
+            if B:
+                best = min(best, poly_gap(A, B))
     return best
+
+
+def bbox_gap(ta, tb):
+    xa = [p[0] for t in ta for p in t]
+    za = [p[2] for t in ta for p in t]
+    xb = [p[0] for t in tb for p in t]
+    zb = [p[2] for t in tb for p in t]
+    dx = max(min(xb) - max(xa), min(xa) - max(xb), 0.0)
+    dz = max(min(zb) - max(za), min(za) - max(zb), 0.0)
+    return math.hypot(dx, dz)
+
+
+def counter_gaps(world_tris):
+    """{(a, b): gap in m} for every pair, exact (convex slices) when the pair is near, else a lower bound."""
+    hulls = {}
+    out = {}
+    names = list(world_tris)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            near = bbox_gap(world_tris[a], world_tris[b])
+            if near > GAP_NEAR:
+                out[(a, b)] = near
+                continue
+            for n in (a, b):
+                if n not in hulls:
+                    hulls[n] = slice_hulls(world_tris[n])
+            out[(a, b)] = hull_gap(hulls[a], hulls[b])
+    return out
 
 
 def verify_props(path, g, binary):
@@ -457,7 +553,9 @@ def verify_props(path, g, binary):
         if on_counter:
             if abs(t[1] + lo[1]) > 1e-5:
                 errors.append("%s's foot is at y %.5f, not on the counter" % (name, t[1] + lo[1]))
-            foot[name] = (t, edge_samples(pos, read_attr(g, binary, p["indices"])))
+            idx = read_attr(g, binary, p["indices"])
+            foot[name] = [tuple(tuple(pos[idx[i + k][0]][j] + t[j] for j in range(3)) for k in range(3))
+                          for i in range(0, len(idx), 3)]
         for k in PROP_EXTRAS.get(name, ()):
             if k not in n.get("extras", {}):
                 errors.append("%s extras has no %s" % (name, k))
@@ -485,7 +583,18 @@ def verify_props(path, g, binary):
         if gs != sorted(gs) or ss != sorted(ss) or abs(ss[-1] - 1.0) > 1e-6 or not 0.0 < ss[0] < 1.0:
             errors.append("fill_scale_table must rise and end at s = 1")
         print("fill_scale_table: %d rows, %g g -> s %.3f ... %g g -> s %.3f" % (len(fill), gs[0], ss[0], gs[-1], ss[-1]))
-    for name, key in (("Prop_Flour_Scoop", "handle_dir"), ("Prop_Spoon", "handle_dir"), ("Prop_Water_Jug", "spout_dir"),
+    for f in FLOURS:
+        ex = by_name.get(BAG + f, {}).get("extras", {})
+        if ex and ex.get("flour") != f:
+            errors.append("%s%s says flour %s" % (BAG, f, ex.get("flour")))
+        for key in ("mouth_u", "mouth_w"):
+            v = ex.get(key)
+            if v and abs(math.sqrt(sum(c * c for c in v)) - 1.0) > 1e-3:
+                errors.append("%s%s %s is not a unit vector" % (BAG, f, key))
+        if ex.get("mouth_center_m") and ex.get("flour_y_m") is not None \
+                and not 0.0 < ex["flour_y_m"] < ex["mouth_center_m"][1]:
+            errors.append("%s%s flour_y_m is not below the mouth" % (BAG, f))
+    for name, key in (("Prop_Spoon", "handle_dir"), ("Prop_Spoon", "up_dir"), ("Prop_Water_Jug", "spout_dir"),
                       ("Spot_Tip_Pivot", "axis")):
         v = by_name.get(name, {}).get("extras", {}).get(key)
         if v and abs(math.sqrt(sum(c * c for c in v)) - 1.0) > 1e-3:
@@ -493,28 +602,46 @@ def verify_props(path, g, binary):
     disp = by_name.get("Spot_Scale_Display", {}).get("translation")
     if disp and not (math.hypot(disp[0], disp[2]) < 0.075 and 0.015 < disp[1] < 0.0185):
         errors.append("Spot_Scale_Display is not in the scale's top face")
-    # Clearance between the props on the counter, and the lid at its resting spot (from jar_v0.glb),
-    # measured at the same heights: a jug's spout may overhang the scale's footprint, never its body.
+    # Clearance between the props on the counter and the lid at Spot_Lid_Feed (its mesh from jar_v0.glb),
+    # height by height: a jug's spout may overhang the scale's footprint, never its body. The lid's 6B spot
+    # (Spot_Lid) is reported too, for information only: in the feed the lid rests at Spot_Lid_Feed.
     jar = os.path.abspath(DEFAULT)
     jg = jn = None
+    info = {}
     if os.path.exists(jar):
         jg, jbin = load(jar)
         jn = {nd.get("name"): nd for nd in jg["nodes"]}
-        sp, lid = jn.get("Spot_Lid"), jn.get("Jar_Lid_Loose")
-        if sp is not None and lid is not None:
+        lid = jn.get("Jar_Lid_Loose")
+        if lid is not None:
             q = jg["meshes"][lid["mesh"]]["primitives"][0]
-            st = sp.get("translation", [0.0, 0.0, 0.0])
             lpos = read_attr(jg, jbin, q["attributes"]["POSITION"])
-            ly = min(v[1] for v in lpos)
-            foot["lid spot"] = ((st[0], st[1] + ly, st[2]),
-                                edge_samples([(v[0], v[1] - ly, v[2]) for v in lpos], read_attr(jg, jbin, q["indices"])))
-    names = list(foot)
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            gap = max(clearance(foot[a], foot[b]), clearance(foot[b], foot[a]))
-            print("gap %-20s %-20s %6.1f mm" % (a, b, gap * 1000.0))
-            if gap < 0.005:
-                errors.append("%s and %s are %.1f mm apart (want 5 or more)" % (a, b, gap * 1000.0))
+            lidx = read_attr(jg, jbin, q["indices"])
+            for label, node in (("lid (feed spot)", by_name.get("Spot_Lid_Feed")), ("lid (6B spot)", jn.get("Spot_Lid"))):
+                if node is None:
+                    continue
+                st = node.get("translation", [0.0, 0.0, 0.0])
+                tris = [tuple(tuple(lpos[lidx[i + k][0]][j] + st[j] for j in range(3)) for k in range(3))
+                        for i in range(0, len(lidx), 3)]
+                if label == "lid (feed spot)":
+                    foot[label] = tris
+                    if abs(min(p[1] for t in tris for p in t)) > 1e-4:
+                        errors.append("the lid at Spot_Lid_Feed does not sit on the counter")
+                else:
+                    info[label] = tris
+    gaps = counter_gaps(foot)
+    for (a, b), gap in sorted(gaps.items(), key=lambda kv: kv[1]):
+        shown = "%6.1f mm" % (gap * 1000.0) if gap <= GAP_NEAR else "  > %d mm" % int(GAP_NEAR * 1000)
+        print("gap %-27s %-27s %s" % (a, b, shown))
+        if gap < GAP_MIN:
+            errors.append("%s and %s are %.1f mm apart (want %d or more)" % (a, b, gap * 1000.0, GAP_MIN * 1000))
+    for label, tris in info.items():
+        g2 = counter_gaps(dict(foot, **{label: tris}))
+        worst = min((v, k) for k, v in g2.items() if label in k)
+        other = [n for n in worst[1] if n != label][0]
+        if worst[0] < 0.0:
+            print("info: %s overlaps %s (the feed uses Spot_Lid_Feed)" % (label, other))
+        else:
+            print("info: %s is %.1f mm from %s (the feed uses Spot_Lid_Feed)" % (label, worst[0] * 1000.0, other))
     print("props: %d tris (cap %d), %d surfaces (+ the scale's Label3D)" % (total, PROPS_TRI_CAP, surfaces))
     if total > PROPS_TRI_CAP:
         errors.append("props are %d tris, over the %d cap" % (total, PROPS_TRI_CAP))
@@ -546,6 +673,7 @@ def verify_props(path, g, binary):
         sys.exit(1)
     print("PASS: props nodes, identity rotation/scale, positions, one M_Prop surface each, vertex codes, UVs, extras, "
           "footprints, %d tris, feed set under 16k" % total)
+    return total
 
 
 def main():
