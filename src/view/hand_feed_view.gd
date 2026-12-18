@@ -160,6 +160,8 @@ var _work: Dictionary[StringName, Transform3D] = {}
 var _spoon_phase := PropPhase.new()
 ## Where the spoon was when the scrape began: it moves from there to the wall first (SCRAPE_LEAD).
 var _scrape_from: Transform3D = Transform3D()
+## The scrape's stroke has played (once the spoon reaches the wall).
+var _scrape_sounded: bool = true
 var _scoop_phase := PropPhase.new()
 
 
@@ -654,6 +656,10 @@ func _step_scrape(delta: float) -> void:
 	if _scrape_t < 0.0:
 		return
 	_scrape_t += delta / SCRAPE_S
+	if not _scrape_sounded and _scrape_t >= SCRAPE_LEAD:
+		_scrape_sounded = true
+		if audio != null:
+			audio.play(JarAudio.SCRAPE)
 	if _scrape_t >= 1.0:
 		_scrape_t = -1.0
 
@@ -728,8 +734,8 @@ func _on_moved(s: StringName, before: float, now: float) -> void:
 			if now >= 1.0 and before < 1.0:
 				_scrape_t = 0.0
 				_scrape_from = _work.get(HandFeedProps.SPOON, _rest.get(HandFeedProps.SPOON, Transform3D()))
-				if audio != null:
-					audio.play(JarAudio.SCRAPE)
+				# The stroke sounds when the spoon meets the glass, SCRAPE_LEAD in (_step_scrape).
+				_scrape_sounded = false
 	if s == FeedDraft.STEP_DISCARD or s == FeedDraft.STEP_HOOCH:
 		_update_fill_tint()
 

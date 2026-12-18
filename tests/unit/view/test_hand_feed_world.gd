@@ -587,3 +587,39 @@ func test_the_jug_and_the_stirring_spoon_keep_the_bound() -> void:
 	var spoon_mm: float = _max_step_mm(HandFeedProps.SPOON, 1.5 + HandFeedView.SCRAPE_S + 0.5, stir)
 	check(spoon_mm <= HandFeedView.PROP_STEP_MAX_MM,
 			"the spoon stirs and scrapes within the bound, no jump into the scrape (%.1f mm; 6C: 122)" % spoon_mm)
+
+
+var _sounds: Array[Array] = []
+var _tick: int = 0
+
+
+func _on_sound(file: String) -> void:
+	_sounds.append([file, _tick])
+
+
+func test_the_scrape_sounds_when_the_spoon_meets_the_glass() -> void:
+	_new_world()
+	_begin(FeedDraft.STEP_STIR)
+	world.audio.sound_requested.connect(_on_sound)
+	_sounds.clear()
+	_tick = 0
+	var start_tick: int = -1
+	for i: int in int(round((1.5 + HandFeedView.SCRAPE_S) / DT)):
+		if draft.stir < 1.0:
+			draft.stir = minf(draft.stir + DT / 1.5, 1.0)
+			world.hand_feed.update(draft, _visuals())
+			if draft.stir >= 1.0:
+				start_tick = _tick
+		_tick += 1
+		_frame()
+	world.audio.sound_requested.disconnect(_on_sound)
+	# Frames from the last stir input to the stroke: the sound waits for the spoon to reach the wall.
+	var at: Array[int] = []
+	for s: Array in _sounds:
+		if s[0] == JarAudio.SCRAPE:
+			at.append(int(s[1]) - start_tick)
+	check_eq(at.size(), 1, "one scrape stroke: %s" % [at])
+	if at.size() == 1:
+		var want: float = HandFeedView.SCRAPE_LEAD * HandFeedView.SCRAPE_S / DT
+		check_close(float(at[0]), want, 0.0, 1.0,
+				"it plays SCRAPE_LEAD in, when the spoon reaches the wall (frame %d of %.0f, sound-6d)" % [at[0], want])
