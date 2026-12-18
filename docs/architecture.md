@@ -876,7 +876,7 @@ No new mutator: the commit is `apply()`. The compact sheet keeps its fixed amoun
 
 ## 17. 6D: Free feeding (D-115)
 
-Feed opens the counter with the jar on the scale, and there is nothing to pick. With the lid off, the player pours out starter, pours flour from any bag, pours water and stirs, in any order and as often as they like. Twisting the lid on finishes the feed. The only limits are physical: the jar's capacity and a scrape that always stays. "Do it for me" repeats the last feed. The controls hide when a manual gesture starts, and a tap brings them back. Inputs: D-115, mechanics §16 (gd-6d), spec §22 (sci-6d, numbers final there), ux §25 (ux-6d), ADR-020.
+Feed opens the counter with the jar on the scale, and there is nothing to pick. With the lid off, the player pours out starter, pours flour from any bag, pours water and stirs, in any order and as often as they like. Twisting the lid on finishes the feed. The only limits are physical: the jar's capacity and a scrape that always stays. "Do it for me" repeats the last feed. The controls hide when a manual gesture starts, and a tap brings them back. Inputs: D-115, mechanics §16 (gd-6d), spec §22 v1.3 (sci-6d: §22.1 limits, §22.2 one action, §22.3 feed strength, §22.7 usual range and live line, §22.11 vectors and traces), ux §25 (ux-6d), ADR-020.
 
 **What 6D replaces in §16.** §16.1's step machine, §16.2's `FeedDraft` and `FeedBounds`, §16.6's `hand_feed_changed` and `hand_feed_input` and `begin_hand_feed()`, the whole-gram rule (D-109, D-113) and the feed sheet. **What still holds:** §16.3's rule 2 (now through `during_jar()`, §17.5), §16.4 (real time during the feed), §16.5 (the endings, the background, the 10 minutes, the kill safety, the lid exception), and ADR-018's single commit.
 
@@ -941,9 +941,9 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 - `room_g()`, `flour_total_g()`, `loose_g()`, and `mixed_k()`: the stirred share of what was added, 1 when nothing was added.
 - `body_changed()`: `poured` or `stirred`. Until then the starter under the loose layers is untouched (§17.5).
 - `ratio_parts() -> PackedFloat64Array`: `[1, flour ÷ kept, water ÷ kept]`, 64-bit.
-- `hydration_pct()`: the jar's, all water over all flour with the kept starter split by `culture_hydration_pct` (sci-6d). It equals the `culture_hydration` `Sim.feed()` would store for `to_action()`, hooch stir-in included. T1 uses the same expression, and a test pins the two equal.
+- `hydration_pct()`: the jar's, all water over all flour with the kept starter split by `culture_hydration_pct` (sci-6d). It mirrors `jar_hydration()` in `sim.py` (spec §22.7) and equals the `culture_hydration` `Sim.feed()` would store for `to_action()`, hooch stir-in included. T1 uses the same expression, and a test pins the two equal.
 - `shares() -> Dictionary[StringName, float]`: each flour's share of the flour added.
-- `notes() -> Array[StringName]`: the usual-range soft notes (§17.3), only once something was added.
+- `notes() -> Array[StringName]`: `FeedLimits.notes(s, to_action())` (§17.3), only once something was added. The draft keeps the opening state's copy for it.
 - `next_hint() -> StringName`: the usual next move from `plan` against the jar: `open_lid`, `pour_out`, `pour_flour`, `pour_water`, `stir`, `close_lid`, or `&""`. The rule is gd-6d's (mechanics §16), and it never blocks.
 - `commit_kind() -> StringName`:
   - `feed`: flour was added.
@@ -953,7 +953,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 - `to_action() -> FeedAction` (null for `none`):
   - `kept_g`, `flour_g` (a copy of `flours_g`, possibly empty) and `water_g`, exactly as held, with no rounding. Every gram counts as mixed: the sim stores no mixing field (sci-6d).
   - `hooch_choice`: `pour_off` for `poured` or `none`; `stir_in` for `stirred`, and for `on_top` too, because hooch left on top is still in the jar's mass.
-  - A stir alone is `kept_g` = the jar, an empty flour map and no water. A pour-out alone is a smaller `kept_g` and nothing added. `Sim.feed()` resets the rise, peak, hooch and dryness for both and, with no fresh flour (feed strength 0), nothing else (spec §22).
+  - A stir alone is `kept_g` = the jar, an empty flour map and no water. A pour-out alone is a smaller `kept_g` and nothing added. `Sim.feed()` resets the rise, peak, hooch and dryness for both and, with no fresh flour (feed strength 0), nothing else (spec §22.2).
 - `copy()`, `is_refused()`, and `static survives_resume(summary)`, the same rule as §16.5.
 
 **Why proportional pour-out.** A spoonful of a mixed jar is a smaller copy of the same feed, and `Sim.feed()` gives the same result for the same ratio (spec, V23). So the action can carry the grams left, not a history of pours, and the sim stays exact. Loose layers come out in proportion too. That's a simplification of a dry cap on top, accepted by gd-6d.
@@ -966,7 +966,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 |---|---|---|
 | Capacity | `JAR_CAPACITY_G` = 200 g of contents. It moves to `ContainerProfile` when a second container ships (P2) | Pours stop at it. `check()` |
 | Scrape | `SCRAPE_G` = 5 g of the **total** contents, made of whatever is in the jar (sci-6d). A jar holding 5 g or less pours nothing | `pour_out()`. `check()` |
-| The sim's own floor | `Sim.feed()` keeps at least 0.001 g of culture (spec §22, down from 1 g), so the sim's mass always equals the scale | the sim |
+| The sim's own floor | `Sim.feed()` keeps at least 0.001 g of culture (spec §22.1, down from 1 g), so the sim's mass always equals the scale. §22.1 also guards `culture_hydration` to at most 10,000% and the effective hydration to 1..1000 | the sim |
 | Usual range (soft notes only) | Flour ÷ kept from `USUAL_RATIO_MIN` 1 to `USUAL_RATIO_MAX` 10, the jar's hydration from `USUAL_HYD_MIN` 60 to `USUAL_HYD_MAX` 125 %, inclusive | `notes()` |
 
 - `check(action, state) -> StringName` is what `FeedAction.validate()` calls after the moldy, canonical-id, non-negative and hooch-choice checks. Each limit has a 0.01 g tolerance (`CHECK_TOL_G`):
@@ -975,7 +975,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
   - the total at most max(`JAR_CAPACITY_G`, `jar_g(state, hooch_choice)`), else `REASON_MASS`. The max keeps a stir or a pour-out valid on a jar that already holds more than 200 g.
 - There is no flour minimum, no hydration range and no ratio cap. A feed with no flour is valid (an adjust, §17.6).
 - `hooch_g(s)` and `jar_g(s, choice)` move here unchanged from `FeedBounds`.
-- `notes(kept, flours, water, culture_hydration) -> Array[StringName]` gives `NOTE_THIN`, `NOTE_BIG`, `NOTE_STIFF` or `NOTE_RUNNY`. The copy keys are narrative's.
+- `notes(s: StarterState, action: FeedAction) -> Array[StringName]` mirrors `usual_notes()` in `sim.py` (spec §22.7): it runs `Sim.feed()` on a copy and reads the result, so a note can never disagree with the jar. It gives the thin, big, stiff and runny notes from the usual range, and the **dry** note when `Sim.dry_factor(fed copy) < 0.5` (effective hydration under 30%, spec §22.4). `Sim.dry_factor()` is one pure function that both the note and the sim's `dormant` cause `dry` use (sci-6d). The copy keys are ux's and narrative's (`COUNTER_NOTE_*`, ux §25).
 - Every 6A amount, every 6C feed and every golden trace's feed passes: all are at most 200 g, with a total at or above 5 g. V1 to V26 and T1 to T26 don't change (sci-6d: the feed strength q is 1 for every one of them).
 
 ### 17.4 "Do it for me": the repeat plan
@@ -1032,10 +1032,10 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 - **The routine note's "shown" time** moves to `SettingsStore.routine_note_unix`, real time. T3 sets it when the note shows, the same way it sets `hold_coach_seen`. It's an optional key, reset by "Erase all data". Recording it when shown (gd-6d) needs a write outside `apply()`, and a UI first-time flag is what settings are for. `PlayerHistory.routine_hint_unix` stays readable and is no longer written.
 - **The commit is still `apply(draft.to_action())`, once.** For an adjust (`is_feed()` false, flour 0), `Session` skips every feed rule:
   - no `PlayerHistory.record_feed`, timing class, `fed_before_peak`, comeback, routine gaps, trait bucket or `last_feed`;
-  - no maturity credit and no RNG draw (spec §22: `Sim.apply_feed()` draws `feed_u` only when flour > 0).
+  - no maturity credit and no RNG draw (spec §22.2: `Sim.apply_feed()` draws `feed_u` only when flour > 0).
   - It writes one journal entry of the new kind `adjust` (§17.8). State-driven events keep reading the state as always.
 - **A pinch of flour is a feed** for every rule: timing class, `fed_before_peak`, the journal and `last_feed` (gd-6d). **One guard:** the counts that claim a recovery take only a feed at full strength. That covers `comebacks` and the rescues that make `resilient`, and P2's `rescuer`.
-  - T1 adds a pure `Sim.feed_strength(before, feed) -> float`: spec §22's q, the fresh flour share over 0.40, clamped to 0..1. `Sim.feed()` uses the same function.
+  - T1 adds a pure `Sim.feed_strength(s, kept_g, flour_g) -> float`, mirroring `feed_strength()` in `sim.py` (spec §22.3): the fresh flour share over `FRESH_FULL` 0.40, clamped to 0..1. `Sim.feed()` uses the same function.
   - `PlayerHistory._record_feed_bucket()` counts a comeback only when it returns 1.0 (a fresh share of 0.40 or more).
 - **Journal (gd-6d).** One feed line format fits any grams: the ratio with one decimal under 10, the hydration, the flours with shares and the kept grams. The keys are narrative's. `_feed_entry()` loses the `matches_any()` branch, and the rescue line stays as it is. Old entries keep the `_GRAMS` keys they were saved with, so those keys stay in the catalog: the user's phone holds 6C entries.
 - **Removed** (in T1's removal commit, §17.9, once nothing reads them):
@@ -1080,8 +1080,14 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 - **1. The feed holds `ACTIVE_FPS`.** `World.is_busy()` (T2) includes `hand_feed.showing()`, from `begin()` until the exit motion ends. The existing 0.5 s `interaction_started` ping holds 60 the whole time, with no Session or Bus change.
 - **2. Touch-down raises the cap.** `UiRoot` (T3) sends `interaction_started` on any screen touch-down, as `OrbitCamera` already does for 3D touches. A button's motion then starts after the queue has drained.
 - **3. No forecast during the feed.** Per change, only draft math and `during_jar()`. One `preview_feed()` runs at the commit.
-- **4. `ACTIVE_FPS` stays 60.** The 13 Pro's display link already runs at 120 Hz **[src, t2-smooth]**, but 120 waits for the device's GPU time per feed frame. Over about 7 ms, 120 would mix 8 and 17 ms frames, which is worse. t2-smooth's `[feed]` DeviceProbe line gives p50, p95, p99, max and a vsync histogram. `ACTIVE_FPS` is T1's constant.
+- **4. `ACTIVE_FPS` stays 60.** The 13 Pro's display link already runs at 120 Hz **[src, t2-smooth]**. A frame that needs more than one 8.3 ms refresh at 120 alternates 8 and 17 ms, which looks worse than a steady 60. Godot can't report GPU time on Metal in 4.7.2: `timestamp_query_pool_get_results()` only zeroes its buffer, so the measured GPU render time is 0 on the Mac and the iPhone **[src, t2-smooth; Mac trace 0.00 on 2,230 frames]**. So the test is empirical:
+  - T1 adds a debug-only `--max-fps=<n>` flag (`DevFlags`) that `GameSession` uses in place of `ACTIVE_FPS`.
+  - A device build with `--max-fps=120` runs one feed. t2-smooth's `[feed]` DeviceProbe line gives p50, p95, p99, max and a refresh histogram: 120 ships only if nearly every frame holds one refresh.
+  - Xcode Instruments (Metal System Trace) on the phone is the fallback, only if that run shows misses. It needs the user at the Mac for about 10 minutes.
+  - `ACTIVE_FPS` is T1's constant.
 - **5. Animations step by `delta`**, never by frame count (T2 checks).
+- **6. Props move continuously.** In 6C each 15 g was one full trip of the scoop or the spoon, so the biggest jump between two 60 fps frames was 111 to 160 mm for the spoon and 70 to 74 mm for the scoop (Mac estimate, t2-smooth). In 6D a prop's motion follows the grams' rate, never a whole trip per step. t2-smooth sets a per-frame bound for prop travel, and PERF-6D checks it.
+- **7. No reframe during a feed.** 6C changed the jar region 11 to 12 times per feed, each a 0.3 s camera move (Mac estimate, t2-smooth). 6D's rule above (the controls never change the region) removes them. The only move under a finger is the stir view.
 - **Battery.** A feed lasts minutes at 60 fps instead of 30. The idle cap returns 3 s after the props leave.
 
 ### 17.8 Save: no version bump
@@ -1100,8 +1106,8 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 | Path | Owner | 6D work |
 |---|---|---|
 | `src/sim/jar_draft.gd`, `feed_limits.gd`, `feed_recipe.gd` (new); `data/feed_recipe.json` (new; numbers game-designer's) | T1 | §17.2 to §17.4 |
-| `src/sim/feed_action.gd` (`is_feed()`, `validate()` through `FeedLimits`, an empty flour map allowed), `sim.gd` (spec §22's feed strength, `feed_strength()` and the 0.001 g floor), `sim_constants.gd` (`JAR_CAPACITY_G`, `SCRAPE_G`, `USUAL_*`), `visual_mapper.gd` (`during_jar()`), `journal_entry.gd` (`adjust`), `player_history.gd`, `traits.gd`, `feed_planner.gd`, `feed_preview.gd` | T1 | §17.3, §17.5, §17.6 |
-| `src/core/bus.gd`, `game_session.gd`, `settings_store.gd`, `haptics.gd` (drop `feed_target`), `milestones.gd` (`p6d_contracts`, `p6d_core`), `src/core/dev/dev_flags.gd` | T1 | §17.6, §17.7 |
+| `src/sim/feed_action.gd` (`is_feed()`, `validate()` through `FeedLimits`, an empty flour map allowed), `sim.gd` (spec §22: `feed_strength()`, `dry_factor()`, the dry and wet ends, the guards and the 0.001 g floor), `sim_constants.gd` (`JAR_CAPACITY_G`, `SCRAPE_G`, `USUAL_*`), `visual_mapper.gd` (`during_jar()`), `journal_entry.gd` (`adjust`), `player_history.gd`, `traits.gd`, `feed_planner.gd`, `feed_preview.gd` | T1 | §17.3, §17.5, §17.6 |
+| `src/core/bus.gd`, `game_session.gd` (also honors `--max-fps`), `settings_store.gd`, `haptics.gd` (drop `feed_target`), `milestones.gd` (`p6d_contracts`, `p6d_core`), `src/core/dev/dev_flags.gd` | T1 | §17.6, §17.7 |
 | Deleted by T1's removal commit: `src/sim/feed_draft.gd`, `feed_bounds.gd`, `feed_amounts.gd`, `feed_amount.gd`, `data/feed_amounts.json`, the `HAND_*` constants, the 6C Bus signals | T1 | |
 | `src/view/hand_feed_view.gd` (op gestures, the bag pick, the touch classification, the stir view), `world.gd` (`is_busy()`, forwarding the new signals), `jar_lid.gd` (the 20 mm hold above the mouth while anything is loose), `world.tscn`, `feed_moment.gd` (the settle only), `jar_audio.gd`, `touch_gestures.gd`, `orbit_camera.gd`, the shaders (loose layers) | T2 | §17.5, §17.7 |
 | `src/ui/feed/hand_feed_flow.gd` (rewritten on `JarDraft`: ops, assists, the close stir, the commit, the controls' visibility), the controls and the live line (new files under `src/ui/feed/`), `hand_feed_qa.gd` (points); deleted: `hand_step_panel.gd`, `hand_step_dots.gd`, `hand_scale_bar.gd` if ux drops it, `src/ui/sheets/feed_sheet.gd` and its node in `ui_root.tscn`; `ui_root.gd` (Feed opens the counter, the Mix path goes, touch-down `interaction_started`), `onboarding.gd` (B7 on the counter), the HUD | T3 | §17.4, §17.7 |
@@ -1132,7 +1138,7 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 |---|---|
 | HF-01 | **Retires** (`FeedBounds` against `cap_hand_feed()`). `sim.py` keeps `cap_hand_feed()` as the 6C box for V22 and V26 (sci-6d). New HF-01: `FeedLimits.check()` against spec §22's limit vectors, and every `to_action()` from a seeded random op sequence passes `check()` |
 | HF-02 | **Rewritten** for `JarDraft`. It covers:<br>- any op order, with a seeded random sequence of 10,000 ops;<br>- a pour-out keeps the ratio within 1e-9, and stops at the 5 g scrape;<br>- the capacity stops pours at 200 g;<br>- hooch: the first pour takes the whole layer (`pour_off`), the first stir gives `stir_in`, and never handled gives `stir_in`;<br>- a stir moves loose grams, and a remainder under 0.5 g snaps to 0;<br>- `stir_to(1)` leaves nothing loose;<br>- `pick_bag()` takes only unlocked ids;<br>- lid-off ops accept 0 with the lid on;<br>- the `_to` ops land exactly;<br>- `commit_kind()` and `to_action()` with exact grams;<br>- `hydration_pct()` equals `Sim.feed()`'s `culture_hydration` |
-| HF-03 | `validate()` accepts every `to_action()`, every 6A amount, every 6C feed and an empty flour map. Golden traces T1 to T26 stay byte-equal, and V1 to V26 plus spec §22's new vectors pass |
+| HF-03 | `validate()` accepts every `to_action()`, every 6A amount, every 6C feed and an empty flour map. Golden traces T1 to T26 stay byte-equal, and V1 to V26 plus spec §22.11's V27 to V36 pass. The scientist adds traces T27 to T31 (edge ratios, a dry crumb to mold and its revival, no-flour actions, runny blends); copying them into `tests/golden/` is QA's call |
 | HF-04 | `during_jar()`: equal to `from_state()` before any change, and to `from_state()` after the commit when nothing is loose, within 0.001 per field. New HF-04b: the close stir. With something loose, the "Lid on" button and a carry to the mouth both stir first, the lid seats only with `loose_g()` at 0, and the commit is one action (T3 unit, T2 unit for the 20 mm hold) |
 | HF-05 to HF-08, HF-10, HF-11, HF-15 | Unchanged in substance, renamed to `JarDraft` and `feed_draft_changed`. "At every step" becomes "at every point": `open`, `pour`, `flour`, `blend` (when two bags are unlocked; a fixture), `water`, `stir`, `commit` (`--qa-hand-feed=<point>`) |
 | HF-09 | The commit is exactly one `FeedAction`, whose grams equal the draft's **exactly** (no whole grams), at `grid(now)`, with one journal entry. A second `lid_changed(&"on")` applies nothing |
@@ -1148,4 +1154,4 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 | AC-42 | QA rewrites it for 6D. AC-42.1 (whole grams) and the tile, target, Next, step and Last-time rows retire. The endings, resume, kill, mold and props rows (AC-42.19) stay |
 | AC-21.5 | `feed_target` leaves the haptic-sound pairs. Any new moment ux adds gets a pair or joins D-111's silent list |
 | AC-23 | Gains HF-19's feed hold |
-| PERF-6D (new) | t2-smooth's `[feed]` DeviceProbe line on the iPhone 13 Pro (device): frame p95 at most 16.9 ms and no frame over 33.4 ms during a whole feed at the 60 cap. The props budget is PERF-6C's plus art's bags |
+| PERF-6D (new) | t2-smooth's `[feed]` DeviceProbe line on the iPhone 13 Pro (device), at the 60 cap:<br>- frame p95 at most 16.9 ms;<br>- 0 cap changes from the Feed tap to the props leaving;<br>- no frame over 33.4 ms between the props' entry and the lid going on;<br>- prop travel per frame under t2-smooth's bound.<br>The commit frame (apply, save, the result's forecast) is measured on its own, and QA sets its bar from the device number. The Mac shows 48 to 52 ms there. The props budget is PERF-6C's plus art's bags. A second run with `--max-fps=120` decides point 4 of §17.7 |

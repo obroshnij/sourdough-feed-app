@@ -308,10 +308,10 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Why not (i).** The user asked for "only physical limits".
 - **Why not (x).** A second action means a second sim path with its own vectors, and a cliff between 0 g and 0.1 g of flour. (y) is one path, with no draw from the RNG when no flour is added.
 - **Why not (1).** It is the likeliest cause of "not smooth" on the phone. Every pause between touches drops to 30, and the first 50 to 100 ms of the next motion samples time unevenly while the queue drains **[src, t2-smooth]**.
-- **Why not (3), yet.** At over about 7 ms of GPU per frame, 120 mixes 8 and 17 ms frames, which looks worse than a steady 60. We have no per-frame GPU number from the device.
+- **Why not (3), yet.** A frame that misses one 8.3 ms refresh at 120 alternates 8 and 17 ms, which looks worse than a steady 60. Godot 4.7.2 can't measure GPU time on Metal **[src, t2-smooth]**, so a debug `--max-fps=120` device run decides it (`architecture.md` §17.7, point 4).
 - **Consequences.**
   - `FeedAction` loses the flour minimum, and `validate()` goes through `FeedLimits`.
-  - `Sim.feed()` gains q, and its kept floor drops from 1 g to 0.001 g so the sim's mass always equals the scale. Every feed at about 1:0.33 or richer has q = 1, so the scientist expects V1 to V26 and T1 to T26 to stay byte-equal **[unverified: spec §22 is not final]**.
+  - `Sim.feed()` gains q, and its kept floor drops from 1 g to 0.001 g so the sim's mass always equals the scale. Every feed at about 1:0.33 or richer has q = 1, so V1 to V26 and T1 to T26 stay byte-equal. sci-6d reports for `sim.py` v1.3 (in their worktree, not committed when I wrote this): `vectors` ends "Checks: 1569 run, 0 failed", and `trace` rewrites 26 traces whose T01 to T26 rows are byte-identical, with only `manifest.json` changed (the new parameters). I didn't run it. New vectors V27 to V36 and traces T27 to T31 cover the new paths (spec §22.11).
   - One new journal kind, `adjust`, with no save version bump (`data-models.md` §9.5). No migration: blends already fit `last_feed`.
   - The action carries exact grams, so D-109's whole grams lapse.
   - `FeedBounds`, `FeedAmounts`, the feed sheet, the step panel and the Mix sequence go in T1's and T3's removal commits.
@@ -330,12 +330,18 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
     - The Metal layer keeps 3 drawables.
   - **Read in the build output:** `build/ios-device/Sourdough/Sourdough-Info.plist` from the last device build has `CADisableMinimumFrameDurationOnPhone` true.
   - **iPhone 13 Pro (device), as reported by t2-smooth from the 6C build's sheet line:** at the 60 cap, 37 frames in 617 ms, p95 16.9 ms, max 18.8 ms. I haven't run it.
+  - **Mac estimate (M4, Metal, Forward Mobile, 120 Hz screen, 6C code at cc44a23), as reported by t2-smooth:**
+    - An assisted feed with no pauses: 643 frames in 10.7 s, p50 16.7, p95 18.8, p99 20.2, max 52.4 ms, at cap 60 throughout.
+    - The same feed with a 4 s pause before each step: 2,230 frames in 39.9 s, p50 16.7, p95 33.2, p99 33.9, max 48.1 ms. It spent 4.9 s at cap 30 with 14 cap changes, and every step began with one 33 to 37 ms frame.
+    - The max frame both times was the lid going on (apply and save).
+    - The p95 doubling with pauses is option (1)'s cost, measured.
+  - **[src, t2-smooth]:** `timestamp_query_pool_get_results()` in the Metal driver only zeroes its buffer, so `viewport_get_measured_render_time_gpu()` reads 0 on Metal. t2-smooth's Mac trace read 0.00 on all 2,230 frames.
 - **Status.**
   - **Accepted** for the interfaces in `architecture.md` §17. ux-6d, gd-6d, sci-6d and t2-smooth agreed them by message on 2026-12-18.
-  - **Proposed** for the frame rate until t2-smooth's `[feed]` DeviceProbe line meets PERF-6D on the iPhone 13 Pro.
-  - The spec §22 numbers are the scientist's, final when spec §22 lands.
+  - **Proposed** for the frame rate until t2-smooth's `[feed]` DeviceProbe line meets PERF-6D on the iPhone 13 Pro. The Mac numbers already show the cost of 6C's idle drop mid-feed.
+  - The limits and the feed strength are the scientist's, in spec §22 v1.3 (§22.1 to §22.3, §22.7). §22.1 matches `FeedLimits.check()` as written here.
 - **Revisit if:**
-  - the device's GPU time per feed frame is under about 7 ms (then try 120 during the feed);
+  - a `--max-fps=120` device run holds one refresh on nearly every feed frame (then ship 120 during the feed);
   - PERF-6D misses at 60;
   - the q-scaled resets give odd states at extreme ratios in play;
   - players expect a pour-out before stirring to take the dry flour off the top first (then the loose layers need their own pour rule);

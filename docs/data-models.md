@@ -204,7 +204,7 @@ Both pure, in `src/sim/` (T1). Neither is ever saved. The step machine that hold
 
 All three pure, in `src/sim/` (T1). None is ever saved. `architecture.md` §17.2 lists `JarDraft`'s fields, ops and reads; this section gives the units, ranges and rules they must keep. `HandFeedFlow` (T3) holds the draft.
 
-**`FeedLimits`** (replaces `FeedBounds`). The numbers are the scientist's (spec §22), in `SimConstants`.
+**`FeedLimits`** (replaces `FeedBounds`). The numbers are the scientist's (spec §22.1 and §22.7, v1.3), in `SimConstants`.
 
 | Constant | Value | Unit | Rule |
 |---|---|---|---|
@@ -214,9 +214,9 @@ All three pure, in `src/sim/` (T1). None is ever saved. `architecture.md` §17.2
 | `USUAL_HYD_MIN`, `USUAL_HYD_MAX` | 60, 125 | % | The jar's hydration (all water over all flour, kept starter included). Soft notes only, inclusive |
 | `CHECK_TOL_G` | 0.01 | g | `check()`'s float tolerance on every limit |
 
-- `check(action, state) -> StringName`: `kept_g` from 0.001 g (`Sim.feed()`'s floor, spec §22) to `state.mass_g`, then the total at least min(`SCRAPE_G`, `jar_g(state, choice)`), both else `REASON_KEEP_RANGE`; the total at most max(`JAR_CAPACITY_G`, `jar_g(state, choice)`), else `REASON_MASS`. The max keeps a stir or a pour-out valid on a jar that already holds more than 200 g (no save does today).
+- `check(action, state) -> StringName`: `kept_g` from 0.001 g (`Sim.feed()`'s floor, spec §22.1) to `state.mass_g`, then the total at least min(`SCRAPE_G`, `jar_g(state, choice)`), both else `REASON_KEEP_RANGE`; the total at most max(`JAR_CAPACITY_G`, `jar_g(state, choice)`), else `REASON_MASS`. The max keeps a stir or a pour-out valid on a jar that already holds more than 200 g (no save does today).
 - `hooch_g(s)` and `jar_g(s, choice)`: unchanged from `FeedBounds` (`HOOCH_MASS_FRAC` 0.3).
-- `notes(kept_g, flours_g, water_g, culture_hydration_pct) -> Array[StringName]`: `NOTE_THIN` (flour ÷ kept under 1), `NOTE_BIG` (over 10), `NOTE_STIFF` (hydration under 60), `NOTE_RUNNY` (over 125). Empty when nothing was added. The copy keys are narrative's.
+- `notes(s: StarterState, action: FeedAction) -> Array[StringName]`: mirrors `usual_notes()` in `sim.py` (spec §22.7) by running `Sim.feed()` on a copy. Thin (flour ÷ kept under 1), big (over 10), stiff (the jar's hydration under 60), runny (over 125), and dry (`Sim.dry_factor(fed copy) < 0.5`, an effective hydration under 30%, spec §22.4; the same pure function as the sim's `dormant` cause `dry`). Empty when nothing was added. The copy keys are ux's and narrative's (`COUNTER_NOTE_*`).
 
 **`JarDraft` invariants** (HF-02 checks each one after every op of a seeded random sequence):
 
