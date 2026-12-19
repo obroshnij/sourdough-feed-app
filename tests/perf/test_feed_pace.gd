@@ -9,6 +9,9 @@ const SCENE: String = "res://src/view/dev/feed_pace.tscn"
 const GATE: String = "res://tests/perf/feed_pace_gate.gd"
 const SCRIPT_SH: String = "res://tools/qa/perf_6d_mac.sh"
 ## A real line from tools/qa/perf_6d_mac.sh on this Mac, 2026-12-19, on t2's QA-P6-52 fix f32a02b (Mac estimate).
+## The iPhone 13 Pro's --max-fps=120 applied feed (build 5278b89, 2026-12-19), rebuilt in the trace's format from
+## the numbers in test-plan §7 PERF-6D (the 0 counts over 33.4 and 50 ms follow from 0 over 17.5 ms). OD-65's bars.
+const DEVICE_120_LINE: String = "[feed] device 120, rebuilt from test-plan §7: 2904 frames in 24.3 s, p50 8.3 p95 9.5 p99 11.5 max 16.2 ms, commit n/a, entry max 12.9 ms, after entry over 17.5 ms 0, over 33.4 ms 0, over 50 ms 0; cap 120 24.3 s (refreshes 1x2888 2x16); cap changes 0; 120 Hz screen; prop step max 11.5 mm (Prop_Jug); jar region changes 0; render CPU p50 0.33 p95 0.45 max 0.81 ms, GPU n/a"
 const MAC_LINE: String = "[feed] paced hand, 4.0 s pauses, ended applied: 2673 frames in 44.5 s, p50 16.7 p95 18.4 p99 19.3 max 50.6 ms, commit 54.0 ms, entry max 21.1 ms, after entry over 17.5 ms 460, over 33.4 ms 1, over 50 ms 1; cap 60 44.5 s (refreshes 1x16 2x2651 3x5 6x1); cap changes 0; 120 Hz screen; prop step max 20.8 mm (Prop_Spoon); jar region changes 0; render CPU p50 0.37 p95 0.46 max 0.62 ms, GPU n/a (Mac estimate)"
 
 
@@ -38,7 +41,57 @@ func test_perf_6d_mac_reads_feed_frame_traces_own_line() -> void:
 	check_eq(f["step_prop"], "Prop_Jug", "and which prop")
 	check_eq(f["region_changes"], 0, "no region change")
 	check(String(f["gpu"]).begins_with("GPU"), "the GPU part: %s" % f["gpu"])
+	var b: Dictionary = (f["refreshes"] as Dictionary).get(60, {})
+	check_eq(b, FeedFrameTrace.refresh_buckets(t.intervals_at_cap(60), 60.0), "the refresh buckets at 60, as the trace counts them")
+	check(Line.one_refresh_share(f, 60) > 0.97 and Line.one_refresh_share(f, 60) < 1.0,
+		"two of about 120 frames took 2 refreshes: %.3f" % Line.one_refresh_share(f, 60))
 	check(Line.failures(f, 60, true).is_empty(), "a clean trace passes: %s" % str(Line.failures(f, 60, true)))
+
+
+## D-124: the feed's cap is the screen's rate when it reports 120 Hz or more, else 60, and a debug --max-fps wins.
+## At 120 the prop step bar is 12.5 mm (the same 1.5 m/s, OD-65), and the one-refresh share reads the 120 bucket.
+func test_perf_6d_mac_applies_d124s_cap_and_its_bars() -> void:
+	check_eq(Line.feed_cap(120.0), 120, "a 120 Hz screen: 120")
+	check_eq(Line.feed_cap(119.6), 120, "a screen reporting 119.6 Hz rounds to 120")
+	check_eq(Line.feed_cap(144.0), 144, "a 144 Hz screen: 144")
+	check_eq(Line.feed_cap(90.0), GameSession.ACTIVE_FPS, "a 90 Hz screen: 60 (D-124 starts at 120)")
+	check_eq(Line.feed_cap(60.0), GameSession.ACTIVE_FPS, "a 60 Hz screen: 60")
+	check_eq(Line.feed_cap(-1.0), GameSession.ACTIVE_FPS, "headless, no rate: 60")
+	check_eq(Line.feed_cap(120.0, 60), 60, "--max-fps=60 wins on a 120 Hz screen")
+	check_eq(Line.feed_cap(60.0, 120), 120, "--max-fps=120 wins on a 60 Hz screen")
+	check_close(Line.step_bar_mm(60), 25.0, 0.0, 0.0001, "25 mm at 60")
+	check_close(Line.step_bar_mm(120), 12.5, 0.0, 0.0001, "12.5 mm at 120")
+	# The device's 120 run (OD-65's numbers) passes the 120 cap and its bars.
+	var d: Dictionary = Line.parse(DEVICE_120_LINE)
+	if not check(not d.is_empty(), "the device 120 line parses"):
+		return
+	check_eq(d["refreshes"], {120: {1: 2888, 2: 16}}, "its buckets")
+	check_close(Line.one_refresh_share(d, 120), 2888.0 / 2904.0, 0.0, 0.00001, "99.45% in one refresh")
+	check(Line.one_refresh_share(d, 120) >= Line.ONE_REFRESH_MIN, "at or over OD-65's 99%")
+	check_eq(Line.feed_cap(float(d["hz"])), 120, "its 120 Hz screen gives a 120 feed")
+	check(Line.failures(d, 120, true).is_empty(), "it passes at 120: %s" % str(Line.failures(d, 120, true)))
+	var step13: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("11.5 mm (Prop_Jug)", "13.0 mm (Prop_Jug)")), 120, true)
+	check(step13.size() == 1 and step13[0].contains("12.5 mm"), "a 13 mm step fails at 120: %s" % str(step13))
+	check(Line.failures(d, 60, true).size() == 1, "and a 120 feed where D-124 says 60 fails on its cap")
+	var judder: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("1x2888 2x16", "1x2870 2x34")), 120, true)
+	check(judder.size() == 1 and judder[0].contains("one refresh 98.83%"), "98.8%% in one refresh fails at 120: %s" % str(judder))
+	# A synthetic 120 trace, through FeedFrameTrace's own line: 1 frame in 300 slips to 2 refreshes.
+	var t := FeedFrameTrace.new("qa synthetic 120", 120.0)
+	var us: int = 1_000_000
+	for i: int in 300:
+		var step_us: int = 16_667 if i == 199 else 8_333
+		us += step_us
+		var pos: Dictionary[StringName, Vector3] = {&"Prop_Spoon": Vector3(0.012 * i, 0.0, 0.0)}
+		t.record(us, float(step_us) / 1_000_000.0, 120, &"qa", pos)
+	var f: Dictionary = Line.parse(t.line())
+	if not check(not f.is_empty(), "the 120 trace's line parses: %s" % t.line()):
+		return
+	check_eq((f["caps"] as Dictionary).keys(), [120], "one cap, 120")
+	check_close(float(f["hz"]), 120.0, 0.0, 0.001, "on a 120 Hz screen")
+	var share: float = Line.one_refresh_share(f, 120)
+	check(share >= Line.ONE_REFRESH_MIN and share < 1.0, "about 99.7%% in one refresh: %.4f" % share)
+	check(Line.failures(f, 120, true).is_empty(), "a 12 mm step passes at 120: %s" % str(Line.failures(f, 120, true)))
+	check_eq(Line.one_refresh_share(f, 60), -1.0, "no frames at 60: no share")
 
 
 func test_perf_6d_mac_judges_a_real_mac_line_and_each_gate_fails_when_it_should() -> void:
@@ -63,7 +116,12 @@ func test_perf_6d_mac_judges_a_real_mac_line_and_each_gate_fails_when_it_should(
 		var bad: PackedStringArray = Line.failures(Line.parse(MAC_LINE.replace(c[0], c[1])), 60, true)
 		check(bad.size() == 1 and bad[0].contains(c[2]), "%s fails with '%s': %s" % [c[1], c[2], str(bad)])
 	check(Line.failures(f, 60, false).size() == 1, "a run that lost focus fails")
-	check(Line.failures(f, 120, true).size() == 1, "a --max-fps=120 run must hold 120, not 60")
+	var at120: PackedStringArray = Line.failures(f, 120, true)
+	check(at120.size() == 2 and at120[0].contains("caps") and at120[1].contains("12.5 mm"),
+		"judged at 120 it fails on its cap and on its 20.8 mm step: %s" % str(at120))
+	check_eq(Line.feed_cap(float(f["hz"])), 120, "after D-124 this Mac's 120 Hz screen gives a 120 feed, so this 60 line fails there")
+	check_eq(f["refreshes"], {60: {1: 16, 2: 2651, 3: 5, 6: 1}}, "its buckets at 60 on the 120 Hz screen")
+	check_close(Line.share_in(f, 60, 2), 2651.0 / 2673.0, 0.0, 0.00001, "99.18% took 2 refreshes, the even cadence at 60 there")
 	check(Line.parse("FEED_PACE at the counter").is_empty(), "other lines are not [feed] lines")
 	check(Line.failures({}, 60, true).size() == 1, "no line fails")
 
@@ -82,3 +140,7 @@ func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(sh.contains("res://tests/perf/feed_pace_gate.gd"), "and judges each log with the gate")
 	check(sh.contains("mac-estimate") and sh.contains("Mac estimate"), "and labels its output a Mac estimate")
 	check(sh.contains(".godot/qa_home"), "in this checkout's own user:// (QA-P6-48)")
+	check(sh.contains("--max-fps=") and sh.contains('-- --log="$log" --mode="$mode" \\\n\t\t${extra[@]'),
+		"--max-fps reaches the game and the gate alike")
+	var gate_text: String = FileAccess.get_file_as_string(GATE)
+	check(gate_text.contains("Line.feed_cap(") and gate_text.contains("feed fps"), "the gate reads the Session's feed cap and prints D-124's")
