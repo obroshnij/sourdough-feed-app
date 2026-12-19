@@ -856,7 +856,7 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 | Not fed, an adjust (§16.7) | grams poured out, grams of water added, whether it was stirred | "Poured out 40 g." / "Added 20 g water." / "Stirred it down." / any combination. No flour went in, so it isn't called a feed. A journal kind of its own (`adjust`). |
 
 - The ratio uses §16.4's rounding without spaces ("1:0.5:0.5", "1:19:20"), so every feed fits, edge feeds included.
-- **New keys, not reworded ones.** Saved entries keep their key and arguments, so old `JOURNAL_LOG_FEED`, `_AT_PEAK` and `_GRAMS` entries must still render. The 6D lines need new keys with `{ratio}`, `{hydration}`, `{flours}` and `{keep_g}`, and the old keys stay in the catalog (narrative and tech-architect).
+- **New keys, not reworded ones.** Saved entries keep their key and arguments, so old `JOURNAL_LOG_FEED`, `_AT_PEAK` and `_GRAMS` entries must still render. The 6D lines use new keys, `JOURNAL_LOG_FEED_FREE` and `JOURNAL_LOG_FEED_FREE_AT_PEAK` (game-copy), with `{ratio}`, `{pct}` (the jar's hydration after the feed, §16.4), `{flours}` and `{keep_g}`. The old keys stay in the catalog (narrative and tech-architect).
 - Hooch handling stays in the entry's data (`had_hooch`, `hooch_choice`), not in the line.
 
 ### 16.12 Open with the scientist and tech-architect
