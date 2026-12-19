@@ -1,6 +1,6 @@
 # Architecture
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. §17.9 records what 6D's wave 3 deleted (2026-12-19, T1's 0135504). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. §17.9 records what 6D's wave 3 deleted (2026-12-19, in T1's 0135504 and 781e74e, T2's 17876bb and QA's 4945e8f). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
 Related: [`data-models.md`](data-models.md) (every type named here), [`technical-decisions.md`](technical-decisions.md) (why, with evidence).
 
 Claims about Godot 4.7.2 are marked **[ran]** (verified with a headless run in a scratch project, details in `technical-decisions.md`), **[src]** (read in the 4.7.2-stable source), or **[unverified]**.
@@ -135,8 +135,8 @@ root
 | `time_lapse_skip_requested()` | ui to view | The skip pill or a tap anywhere (`ux-design.md` §12). T2 jumps to the last keyframe, restores the live visuals and night factor, then emits `time_lapse_finished()` |
 | `camera_focus_released()` | ui to view | Back to the player's orbit |
 | `smell_moment_started()` / `smell_moment_finished()` | ui to view | Camera nudge, wisps |
-| `feed_moment(step: StringName)` | ui to view | The feed's beats, in this order: `hooch` (only when the hooch step plays), `discard`, `scoop`, `pour`, `stir`, then `settle` (the band snap). Exactly one `settle` per feed (D-083, below) |
-| `feed_skipped()` | ui to view | The player tapped Skip during the feed sequence (D-083). Sent once, right before that feed's `settle`, never after it. `JarAudio` uses it to give that `settle` the Skip fade (below) |
+| `feed_moment(step: StringName)` | ui to view | 6D sends only `settle`, once per applied feed (§17.1). D-083's quick feed sent these beats, in this order: `hooch` (only when the hooch step plays), `discard`, `scoop`, `pour`, `stir`, then `settle` (the band snap). Exactly one `settle` per feed (D-083, below) |
+| `feed_skipped()` | ui to view | **Removed in 6D's wave 3** (T1's 781e74e, §17.9), with the quick feed. It said the player tapped Skip during the feed sequence (D-083). It was sent once, right before that feed's `settle`, never after it, and `JarAudio` used it to give that `settle` the Skip fade (below) |
 | `jar_region_changed(region: Rect2)` | ui to view | The free space for the jar, in UI units (pt, since stretch is off, §13). With no sheet open it runs from the top HUD plate to the action bar. Emitted on every layout change (text size, safe areas, rotation) and whenever a sheet opens or closes. The camera frames the jar to it (`ux-design.md` §2, §3, §19.5). Phase 4: while a sheet is open the HUD plate tucks away, so the region runs from `safe top + 8` to the sheet's top edge. For feed and place T2 frames the whole jar in it (§9.1) |
 | `starter_tapped(where: StringName)` | view to ui | `starter`, `glass`. A tap on the jar. A tap on the lid sends `glass` (§15.2) |
 | `interaction_started()` / `interaction_ended()` | both | Drives the frame cap (§11) |
@@ -149,7 +149,7 @@ root
 - T3 skips the summary when `Session.is_first_run()`. Otherwise, when `play_time_lapse` is true, it hides the HUD, shows the skip pill and waits for `time_lapse_finished`, then shows the summary card and the prompt. When false, it shows the card at once.
 - `play_time_lapse` is set by `Session` (`data-models.md` §8), so both sides always agree.
 
-**The feed sequence (D-083).** T3 sends the beats, T2's `FeedMoment` and `JarAudio` answer them (`art-direction.md` §8, `audio-direction.md` §5). Built in d4b1f67 on `no-room-tone`, not merged yet:
+**The feed sequence (D-083).** 6D's wave 3 removed the quick feed's beats and its Skip, `feed_skipped()`, `JarAudio.on_feed_skip()` and `SKIP_FADE_S` included (§17.9). Only `settle` remains. The rest of this part is the D-083 record. T3 sent the beats, and T2's `FeedMoment` and `JarAudio` answered them (`art-direction.md` §8, `audio-direction.md` §5):
 
 | Case | What the UI sends | What the jar does at `settle` |
 |---|---|---|
@@ -897,7 +897,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 | The feed sheet (tiles, "Last time", "By hand", Mix) | Deleted: Feed opens the counter | T3 |
 | The step panel, the step dots, Next, ‹, the target marker and its catch pause | Deleted. The controls and the live line (ux §25) replace them | T3, T2 |
 | The `feed_target` haptic and its beep | Deleted with the targets. T1 deleted the haptic in wave 3 (D-121). `scale_beep` stays only if ux keeps a tare beep | T1, T2 |
-| The quick feed's Mix sequence (`play_feed_sequence`'s beats, `Bus.feed_skipped`, `FeedMoment`'s hooch, scoop, pour and stir beats) | Deleted. `Bus.feed_moment(&"settle")` stays, because the applied ending still settles (D-083). `Bus.feed_skipped` has no sender now, and stays while T2's `world.gd` connects it (§17.9) | T3, T1, T2 |
+| The quick feed's Mix sequence (`play_feed_sequence`'s beats, `Bus.feed_skipped`, `FeedMoment`'s hooch, scoop, pour and stir beats) | Deleted. `Bus.feed_moment(&"settle")` stays, because the applied ending still settles (D-083). `Bus.feed_skipped` went in wave 3 (§17.9) | T3, T1, T2 |
 | Whole grams in the action (D-109, D-113) | Gone. The action carries the draft's exact grams, and the scale and the journal round for display | T1 |
 
 ### 17.2 `JarDraft`: the jar's contents, not a step
@@ -1048,7 +1048,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 
 ### 17.7 Bus, the controls rule and the frame rate
 
-**Bus additions (T1, `src/core/bus.gd`).** Wave 3 deleted 6C's `hand_feed_changed` and `hand_feed_input` (§17.9). `hand_feed_ended` stays, because the 6D endings use it.
+**Bus additions (T1, `src/core/bus.gd`).** Wave 3 deleted 6C's `hand_feed_changed` and `hand_feed_input`, and the quick feed's `feed_skipped` (§17.9). `hand_feed_ended` stays, because the 6D endings use it.
 
 | Signal | Direction | Meaning |
 |---|---|---|
@@ -1113,7 +1113,8 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 | `src/sim/jar_draft.gd`, `feed_limits.gd`, `feed_recipe.gd` (new); `data/feed_recipe.json` (new; numbers game-designer's) | T1 | §17.2 to §17.4 |
 | `src/sim/feed_action.gd` (`is_feed()`, `validate()` through `FeedLimits`, an empty flour map allowed), `sim.gd` (spec §22: `feed_strength()`, `dry_factor()`, the dry and wet ends, the guards and the 0.001 g floor), `sim_constants.gd` (`JAR_CAPACITY_G`, `SCRAPE_G`, `USUAL_*`), `visual_mapper.gd` (`during_jar()`), `journal_entry.gd` (`adjust`), `player_history.gd`, `traits.gd`, `feed_planner.gd`, `feed_preview.gd` | T1 | §17.3, §17.5, §17.6 |
 | `src/core/bus.gd`, `game_session.gd` (also honors `--max-fps`), `settings_store.gd`, `haptics.gd` (drop `feed_target`), `milestones.gd` (`p6d_contracts`, `p6d_core`), `src/core/dev/dev_flags.gd` | T1 | §17.6, §17.7 |
-| Deleted in wave 3 (0135504): `src/sim/feed_draft.gd`, `feed_bounds.gd`, `feed_amounts.gd`, `feed_amount.gd` and their `.uid` files, `data/feed_amounts.json`, `SimConstants.HAND_*`, `VisualMapper.during_feed()` and `_blend_look()`, `FeedPreview.amount_id`, the 6C and 6A `Session` calls (§17.6), `Bus.hand_feed_changed` and `hand_feed_input`, the `feed_target` haptic, and `--qa-hand-feed`'s 6C step ids | T1 | Done |
+| Deleted in wave 3 (0135504, and 781e74e for `feed_skipped`): `src/sim/feed_draft.gd`, `feed_bounds.gd`, `feed_amounts.gd`, `feed_amount.gd` and their `.uid` files, `data/feed_amounts.json`, `SimConstants.HAND_*`, `VisualMapper.during_feed()` and `_blend_look()`, `FeedPreview.amount_id`, the 6C and 6A `Session` calls (§17.6), `Bus.hand_feed_changed`, `hand_feed_input` and `feed_skipped`, the `feed_target` haptic, and `--qa-hand-feed`'s 6C step ids | T1 | Done |
+| Deleted in wave 3 (17876bb): `world.gd`'s `feed_skipped` connect, `JarAudio.on_feed_skip()` and `SKIP_FADE_S`, and their tests; `orbit_camera.gd`'s comment no longer names `hand_feed_input` | T2 | Done |
 | `src/view/hand_feed_view.gd` (op gestures, the bag pick, the touch classification, the stir view), `world.gd` (`is_busy()`, forwarding the new signals), `jar_lid.gd` (the 20 mm hold above the mouth while anything is loose), `world.tscn`, `feed_moment.gd` (the settle only), `jar_audio.gd`, `touch_gestures.gd`, `orbit_camera.gd`, the shaders (loose layers) | T2 | §17.5, §17.7 |
 | `src/ui/feed/hand_feed_flow.gd` (rewritten on `JarDraft`: ops, assists, the close stir, the commit, the controls' visibility), the controls and the live line (new files under `src/ui/feed/`), `hand_feed_qa.gd` (points); deleted in wave 2: `hand_step_panel.gd`, `hand_step_dots.gd`, `hand_scale_bar.gd` if ux drops it, `src/ui/sheets/feed_sheet.gd` and its node in `ui_root.tscn`; `ui_root.gd` (Feed opens the counter, the Mix path goes, touch-down `interaction_started`), `onboarding.gd` (B7 on the counter), the HUD | T3 | §17.4, §17.7 |
 | `src/i18n/pending_{core,view,ui}.csv`; `tests/unit/{sim,core,view,ui}/**` | each track its own | |
@@ -1135,10 +1136,11 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
    - T1's core: the ops, `validate()` through `FeedLimits`, `Sim.feed()` from spec §22, `during_jar()`, the journal and the adjust.
    - T2's view and T3's flow, which merge back to back, because the rewritten view no longer draws 6C's signals.
    - QA's new tests.
-3. **Wave 3.** T1's removal commit (0135504, branch `t1-6d-wave3`), in the same merge as QA retiring the 6C tests (§17.10). A grep of `src/`, `tests/` and `tools/` showed that only 6C, the quick feed and the paired tests read what it deletes (the table above).
+3. **Wave 3,** one merge (§17.10 for the tests):
+   - T1's removal commits on `t1-6d-wave3`: 0135504, then 781e74e, which deletes `Bus.feed_skipped`. A grep of `src/`, `tests/` and `tools/` showed that only 6C, the quick feed and the paired tests read what they delete (the table above).
+   - T2's 17876bb on `t2-wave3-feed-skip`: drops the view's side of `feed_skipped` (the table above). It merges with 781e74e, or `world.gd` connects a signal that no longer exists.
+   - QA's 4945e8f: retires `test_ac39_feed_amounts` and `test_prop_hand_feed_draft`, and updates `test_ac13_onboarding`, BT-11, `test_ac21_haptics` and `tests/lib/t1_api.gd`, which still name the deleted code at 0135504. T1's 0135504 retires `test_phase6c_sim.gd`.
    - **Kept on purpose:** `FeedPlanner`, `FeedPreview`, `preview_feed()`, `forecast_feed()`, `last_feed_action()`, `FeedAction.from_preset()`, `VisualMapper.FEED_LOOK_U`, `Bus.hand_feed_ended`, and every id in `Milestones.LANDED`, so a suite that requires one never starts skipping. `PlayerHistory.routine_hint_unix` still loads and is no longer written.
-   - **In the same merge:** T1 retires `test_phase6c_sim.gd`. QA retires `test_ac39_feed_amounts` and `test_prop_hand_feed_draft`, and updates `test_ac13_onboarding`, BT-11, `test_ac21_haptics` and `tests/lib/t1_api.gd`, which still name the deleted code at 0135504.
-   - **Left for T2:** `Bus.feed_skipped` has no sender. It stays while `world.gd` connects it to `JarAudio.on_feed_skip`. Once T2 drops that connection, T1 deletes the signal. `orbit_camera.gd`'s comment still names `hand_feed_input`.
 
 ### 17.10 Tests that change (for QA; `docs/test-plan.md` is QA's)
 
