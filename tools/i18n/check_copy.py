@@ -3,6 +3,7 @@
 src/i18n/pending_*.csv placeholder rows. Usage: check_copy.py <repo_root>"""
 import csv
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -64,6 +65,74 @@ RANGE_BAD = re.compile(r"(?<![a-z])(wrong|mistake\w*|error\w*|incorrect|should|b
 MUST_DISCARD = re.compile(r"^(STATUS_MOLDY_(HINT|TAP)|SMELL_MOLDY_BODY|INSPECT_\w*MOLDY\w*_MEAN|"
                           r"MOLD_SHEET_BODY\w*|MOLD_FEED_BLOCKED|REASON_MOLDY_LOCKED|EVENT_MOLD_FOUND_JOURNAL_BODY)$")
 
+# Phase 6D (ux §25.7, QA-P6-46): slots measured in points, not characters. Each rule is
+# (key pattern, font size in pt, line width in pt, most lines). The width is the slot's inner
+# width on the SE (311 pt) less ux's 4 pt margin (ux §11.1's hint rule). Widths come from the
+# shipped font's own advance widths (hmtx, no kerning): they match ux's Godot TextServer
+# measurements at wght 400 within 1% (COUNTER_NOTE_DRY_TAP 579 pt here, 576 pt in Godot).
+FONT = "assets/fonts/figtree/Figtree-Variable.ttf"
+WRAP_RULES = [(re.compile(r"^COUNTER_NOTE_\w+_TAP$"), 16, 307, 2)]
+
+
+def font_metrics(path: Path) -> tuple[dict[int, int], list[int], int]:
+    """cmap (format 4), advance widths and units per em from a TrueType file."""
+    data = path.read_bytes()
+    tables = {}
+    for i in range(struct.unpack(">H", data[4:6])[0]):
+        tag, _cs, off, ln = struct.unpack(">4sIII", data[12 + 16 * i:28 + 16 * i])
+        tables[tag.decode("latin-1")] = data[off:off + ln]
+    upem = struct.unpack(">H", tables["head"][18:20])[0]
+    n_hm = struct.unpack(">H", tables["hhea"][34:36])[0]
+    adv = [struct.unpack(">H", tables["hmtx"][4 * i:4 * i + 2])[0] for i in range(n_hm)]
+    cm, cmap = tables["cmap"], {}
+    for i in range(struct.unpack(">H", cm[2:4])[0]):
+        _pid, _eid, so = struct.unpack(">HHI", cm[4 + 8 * i:12 + 8 * i])
+        sub = cm[so:]
+        if struct.unpack(">H", sub[:2])[0] != 4:
+            continue
+        seg = struct.unpack(">H", sub[6:8])[0] // 2
+        ends = struct.unpack(f">{seg}H", sub[14:14 + 2 * seg])
+        starts = struct.unpack(f">{seg}H", sub[16 + 2 * seg:16 + 4 * seg])
+        deltas = struct.unpack(f">{seg}h", sub[16 + 4 * seg:16 + 6 * seg])
+        ro = 16 + 6 * seg
+        roffs = struct.unpack(f">{seg}H", sub[ro:ro + 2 * seg])
+        for k in range(seg):
+            for c in range(starts[k], ends[k] + 1):
+                if c == 0xFFFF:
+                    continue
+                if roffs[k] == 0:
+                    g = (c + deltas[k]) & 0xFFFF
+                else:
+                    gi = ro + 2 * k + roffs[k] + 2 * (c - starts[k])
+                    g = struct.unpack(">H", sub[gi:gi + 2])[0]
+                    g = (g + deltas[k]) & 0xFFFF if g else 0
+                cmap.setdefault(c, g)
+    return cmap, adv, upem
+
+
+def wrapped_lines(text: str, size: float, width: float) -> int:
+    """Lines a greedy word wrap needs at `width` pt, as a Label with autowrap breaks them."""
+    cmap, adv, upem = METRICS
+
+    def w(t: str) -> float:
+        return sum(adv[min(cmap.get(ord(ch), 0), len(adv) - 1)] for ch in t) * size / upem
+
+    lines, cur, space = 1, 0.0, w(" ")
+    for word in text.split(" "):
+        ww = w(word)
+        if cur == 0.0:
+            cur = ww
+        elif cur + space + ww <= width:
+            cur += space + ww
+        else:
+            lines, cur = lines + 1, ww
+        while cur > width:  # a word wider than the line breaks mid-word
+            lines, cur = lines + 1, cur - width
+    return lines
+
+
+METRICS = font_metrics(root / FONT) if (root / FONT).exists() else None
+
 ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 errors, rows, seen = [], [], {}
@@ -104,6 +173,17 @@ def lint(where: str, key: str, val: str) -> None:
     if RANGE_PREFIX.match(key):
         for mm in RANGE_BAD.finditer(low):
             errors.append(f"{where}: usual-range lint '{mm.group(0)}' in {key}")
+    for rx, size, width, most in WRAP_RULES:
+        if rx.match(key):
+            if METRICS is None:
+                errors.append(f"{where}: {FONT} is missing, so {key} can't be measured")
+                continue
+            shown = PLACEHOLDER.sub(lambda mm: "X" * WORST.get(mm.group(1), 10), val)
+            shown = shown.replace("'", "\u2019").replace('"', "\u201d")
+            n = wrapped_lines(shown, size, width)
+            if n > most:
+                errors.append(f"{where}: {key} wraps to {n} lines at {width} pt ({size} pt Figtree), "
+                              f"most {most}: {val}")
     if MUST_DISCARD.match(key) and "discard" not in low:
         errors.append(f"{where}: moldy message {key} lacks 'discard'")
 
@@ -210,5 +290,5 @@ if errors:
     for e in errors:
         print("  " + e)
     sys.exit(1)
-print("OK: lengths, keys, em dashes, banned words, QA lint lists, coverage, variant rule, "
-      "pending CSVs")
+print("OK: lengths, line wraps, keys, em dashes, banned words, QA lint lists, coverage, "
+      "variant rule, pending CSVs")

@@ -4,7 +4,7 @@ Owner: narrative-designer (D-028). Run everything from the repo root.
 
 | Script | What it does |
 |---|---|
-| `check_copy.py` | Checks every `Key \| Text \| Max` row in `docs/narrative.md`, `docs/events-catalog.md` and `docs/game-copy.md`: worst-case length, unique keys, banned words, the safety lint and the variant rule. It also checks the code tracks' `src/i18n/pending_*.csv` rows: the same word and safety lint, no length check, and no key that is already in the catalog or in another pending file (game-copy §16). |
+| `check_copy.py` | Checks every `Key \| Text \| Max` row in `docs/narrative.md`, `docs/events-catalog.md` and `docs/game-copy.md`: worst-case length, unique keys, banned words, the safety lint and the variant rule. Slots with a line limit in points (today the counter's `COUNTER_NOTE_*_TAP` lines, 2 lines at 307 pt in 16 pt Figtree) are also word-wrapped with the shipped font's advance widths (`WRAP_RULES`). It also checks the code tracks' `src/i18n/pending_*.csv` rows: the same word and safety lint, no length check, and no key that is already in the catalog or in another pending file (game-copy §16). |
 | `build_catalog.py` | Runs `check_copy.py`, then generates `src/i18n/en.csv` from the same rows (ADR-014). Any checker error stops the build and leaves `en.csv` as it was. |
 | `check_store.py` | Checks `docs/store-listing.md`, the App Store draft (Phase 5, prepared only, D-072): Apple's limits (name and subtitle 30, promotional text 170, keywords 100, description 4,000), the keyword format, em dashes, exclamation marks, the game's banned words (read from `check_copy.py`) and a few store-only claims ("healthy", "teaches", "free" and so on). The listing never goes into `en.csv`. |
 
