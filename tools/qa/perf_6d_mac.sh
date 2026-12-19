@@ -8,7 +8,7 @@
 #   tools/qa/perf_6d_mac.sh --pace=1         shorter pauses (under IDLE_AFTER_S, so no cap could drop anyway)
 #
 # Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the active cap, no prop step over 25 mm, no jar
-# region change before the ending (QA-P6-52), a run that kept focus (feed_pace gets T1's --ignore-focus-loss).
+# region change before the ending (QA-P6-52, fixed in f32a02b), a run that kept focus (feed_pace gets T1's --ignore-focus-loss).
 # Frame times are printed only.
 # Needs a window: the Mac unlocked and awake (a locked Mac stalls a windowed run, test-plan §9.3). The game runs on
 # user://saves_qa_hand_feed in this checkout's own user:// (QA-P6-48), booted from the fixture, so no real save

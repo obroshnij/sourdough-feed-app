@@ -8,8 +8,8 @@ const Line := preload("res://tests/perf/feed_pace_line.gd")
 const SCENE: String = "res://src/view/dev/feed_pace.tscn"
 const GATE: String = "res://tests/perf/feed_pace_gate.gd"
 const SCRIPT_SH: String = "res://tools/qa/perf_6d_mac.sh"
-## A real line from tools/qa/perf_6d_mac.sh on this Mac, 2026-12-19 (Mac estimate).
-const MAC_LINE: String = "[feed] paced hand, 4.0 s pauses, ended applied: 2668 frames in 44.4 s, p50 16.7 p95 18.4 p99 19.1 max 49.1 ms, commit 51.7 ms, entry max 21.3 ms, after entry over 17.5 ms 431, over 33.4 ms 1, over 50 ms 0; cap 60 44.4 s (refreshes 1x16 2x2645 3x6 6x1); cap changes 0; 120 Hz screen; prop step max 20.8 mm (Prop_Spoon); jar region changes 1; render CPU p50 0.40 p95 0.47 max 0.63 ms, GPU n/a (Mac estimate)"
+## A real line from tools/qa/perf_6d_mac.sh on this Mac, 2026-12-19, on t2's QA-P6-52 fix f32a02b (Mac estimate).
+const MAC_LINE: String = "[feed] paced hand, 4.0 s pauses, ended applied: 2673 frames in 44.5 s, p50 16.7 p95 18.4 p99 19.3 max 50.6 ms, commit 54.0 ms, entry max 21.1 ms, after entry over 17.5 ms 460, over 33.4 ms 1, over 50 ms 1; cap 60 44.5 s (refreshes 1x16 2x2651 3x5 6x1); cap changes 0; 120 Hz screen; prop step max 20.8 mm (Prop_Spoon); jar region changes 0; render CPU p50 0.37 p95 0.46 max 0.62 ms, GPU n/a (Mac estimate)"
 
 
 func test_perf_6d_mac_reads_feed_frame_traces_own_line() -> void:
@@ -45,19 +45,19 @@ func test_perf_6d_mac_judges_a_real_mac_line_and_each_gate_fails_when_it_should(
 	var f: Dictionary = Line.parse(MAC_LINE)
 	if not check(not f.is_empty(), "the Mac line parses"):
 		return
-	check_eq(f["frames"], 2668, "frames")
+	check_eq(f["frames"], 2673, "frames")
 	check_close(float(f["p95"]), 18.4, 0.0, 0.001, "p95")
 	check_eq(f["over_33"], 1, "over 33.4 ms")
-	check_eq(f["caps"], {60: 44.4}, "caps")
+	check_eq(f["caps"], {60: 44.5}, "caps")
 	check_close(float(f["hz"]), 120.0, 0.0, 0.001, "screen Hz")
-	check_close(float(f["cpu_p95"]), 0.47, 0.0, 0.001, "render CPU p95")
+	check_close(float(f["cpu_p95"]), 0.46, 0.0, 0.001, "render CPU p95")
 	check(Line.failures(f, 60, true).is_empty(), "it passes: %s" % str(Line.failures(f, 60, true)))
 	var cases: Array[Array] = [
 		["cap changes 0", "cap changes 2", "cap changes 2"],
-		["cap 60 44.4 s (refreshes", "cap 30 4.0 s (refreshes 2x1); cap 60 40.4 s (refreshes", "caps"],
+		["cap 60 44.5 s (refreshes", "cap 30 4.0 s (refreshes 2x1); cap 60 40.5 s (refreshes", "caps"],
 		["prop step max 20.8 mm", "prop step max 25.1 mm", "prop step 25.1 mm"],
-		["jar region changes 1", "jar region changes 2", "jar region changes 2"],
-		["2668 frames", "12 frames", "only 12 frames"],
+		["jar region changes 0", "jar region changes 1", "jar region changes 1"],
+		["2673 frames", "12 frames", "only 12 frames"],
 	]
 	for c: Array in cases:
 		var bad: PackedStringArray = Line.failures(Line.parse(MAC_LINE.replace(c[0], c[1])), 60, true)
