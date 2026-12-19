@@ -22,6 +22,8 @@ const PROPS: Array[StringName] = [&"scale", &"bowl", &"jug", &"spoon", &"bag_whi
 	&"bag_rye", &"bag_spelt"]
 
 var flow: HandFeedFlow = null
+## A GameSession subclass to boot in place of GameSession (a spy, such as spy_session.gd). Null boots the real one.
+var session_script: GDScript = null
 ## Every file the World's JarAudio was asked to play (JarAudio.sound_requested), from before the Feed tap.
 var sounds: Array[String] = []
 
@@ -31,7 +33,12 @@ var sounds: Array[String] = []
 func mount_feed(fixture: String = FEED_FIXTURE, device: String = DEVICE) -> bool:
 	if not require(&"p6d_core"):
 		return false
-	if not await mount(fixture, true, device):
+	var mounted: bool = false
+	if session_script != null:
+		mounted = await _mount_with(session_script, fixture, device)
+	else:
+		mounted = await mount(fixture, true, device)
+	if not mounted:
 		return false
 	if world.get(&"hand_feed") == null or not world.has_method(&"prop_rect"):
 		skip("waits for T2's HandFeedView and World.prop_rect()")
@@ -47,6 +54,22 @@ func mount_feed(fixture: String = FEED_FIXTURE, device: String = DEVICE) -> bool
 		return false
 	await frames(2)
 	return true
+
+
+## HoldCase.mount(fixture, true, device) with `script` booted in place of GameSession, as SliceUiCase.boot() does.
+func _mount_with(script: GDScript, fixture: String, device: String) -> bool:
+	_add_world(device)
+	var dir: String = "%s/%s_%d" % [TMP, fixture, Time.get_ticks_usec()]
+	clock = FakeClock.new()
+	session = script.new() as GameSession
+	tree.root.add_child(session)
+	session.setup(clock, SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"))
+	session.boot_from_fixture("%s/%s.json" % [FIXTURES, fixture])
+	ui = H.mount(tree.root, device)
+	ui.bind_session(session)
+	await H.settle(tree, 3)
+	(ui.get_parent() as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return await _bind(session, true)
 
 
 func _settled() -> bool:
