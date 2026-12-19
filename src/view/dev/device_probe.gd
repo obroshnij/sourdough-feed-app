@@ -215,7 +215,7 @@ func _on_region(region: Rect2) -> void:
 	_region = region
 	_has_region = true
 	if _feed != null:
-		_feed.region_changes += 1
+		_feed.region_changed()
 
 
 func _on_feed_draft_changed(_draft: JarDraft, _visuals: VisualParams) -> void:
@@ -229,6 +229,7 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 	if _feed != null and ending == JarDraft.ENDING_APPLIED:
 		_feed.mark_commit()
 	if _feed != null:
+		_feed.mark_ending()
 		_feed_ending = ending
 
 
