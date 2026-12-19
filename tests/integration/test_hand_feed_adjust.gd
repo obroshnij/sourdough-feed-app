@@ -180,6 +180,7 @@ func test_hf_21_a_pinch_is_a_feed_but_no_comeback() -> void:
 		var r: ActionResult = h.apply(a)
 		if not check(r.ok, "%s: applied (%s)" % [name, r.reason_key]):
 			continue
+		check(await h.settle_save(), "%s: the deferred lid-on save lands within 5 frames" % name)
 		check(h.disk_payload()["rng"] != rng_before, "%s: a feed draws feed_u (the saved rng moves)" % name)
 		check_eq(h.journal_of(&"feed").size(), feeds + 1, "%s: one feed line" % name)
 		var last: FeedAction = FeedAction.from_dict(h.session.get_history().last_feed)

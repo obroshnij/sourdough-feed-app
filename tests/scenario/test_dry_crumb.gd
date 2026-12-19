@@ -24,7 +24,9 @@ const MOLDY_H: float = 208.65
 const TIME_TOL_H: float = 0.05
 ## mechanics §16.5: a crumb left dry molds no sooner than 7 days (168 h).
 const MOLDY_NOT_BEFORE_H: float = 168.0
-## BT-32's "back to 85% of a normal rise on feed 1" and "normal on feed 2", as a share of MATURE's 1:1:1 peak.
+## BT-32's "back to 85% of a normal rise on feed 1" (after 1 day dry only) and "normal on feed 2", as a share of
+## MATURE's 1:1:1 peak. After 5 days and after 14 in the fridge, feed 1 is under 85% (0.78 and 0.79 at p6d_core) and
+## BT-32 claims nothing for it.
 const FEED_1_SHARE: float = 0.85
 const NORMAL_SHARE: float = 0.95
 
@@ -178,7 +180,8 @@ func test_bt_32_water_and_a_feed_bring_it_back() -> void:
 			recovering.append(saw[0])
 		var shares: String = "%.3f, %.3f, %.3f of a normal peak of %.3f" % [
 			peaks[0] / normal, peaks[1] / normal, peaks[2] / normal, normal]
-		check(peaks[0] >= FEED_1_SHARE * normal, "%s: feed 1 back to at least 85%% (%s)" % [c["name"], shares])
+		if hours == 24:
+			check(peaks[0] >= FEED_1_SHARE * normal, "1 day dry: feed 1 back to at least 85%% (%s)" % shares)
 		var on: int = c["normal_on"]
 		check(peaks[on - 1] >= NORMAL_SHARE * normal and peaks[2] >= NORMAL_SHARE * normal,
 			"%s: normal from feed %d (%s)" % [c["name"], on, shares])

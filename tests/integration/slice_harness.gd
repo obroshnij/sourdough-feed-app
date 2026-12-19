@@ -123,6 +123,17 @@ func apply(action: GameAction) -> ActionResult:
 
 
 ## The app open for `seconds`: real time passes and the grid timer ticks every `step_s`.
+## Waits, a frame at a time, until a deferred lid-on save has been written (D-116, QA-P6-40: it lands on the next
+## process frame, so the commit frame draws without it). True when nothing waits within `max_frames`. Before T1's
+## p6d_core every save is written at once, and this returns true at once.
+func settle_save(max_frames: int = 5) -> bool:
+	for i: int in max_frames:
+		if not session.has_method(&"has_pending_save") or not bool(session.call(&"has_pending_save")):
+			return true
+		await _tree.process_frame
+	return not bool(session.call(&"has_pending_save"))
+
+
 func play(seconds: int, step_s: int = MIN) -> void:
 	var left: int = seconds
 	while left > 0:
