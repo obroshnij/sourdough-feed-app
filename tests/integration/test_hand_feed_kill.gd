@@ -1,8 +1,10 @@
 extends TestCase
-## HF-07b and HF-07c (architecture §16.7, AC-42.14 and AC-42.15): a real kill of the game mid hand feed and at
-## its commit. Both boot the game itself in a child process (QaChild.spawn_game) with T1's debug-only
-## `--qa-hand-feed=<step>`, which drives a feed with T3's assists, prints `QA_HAND_FEED at <step>` (or
-## `QA_HAND_FEED commit` just before Session.apply()) and idles. The test SIGKILLs it and loads its folder,
+## HF-07b and HF-07c (architecture §16.7 and §17.7, AC-42.2, AC-42.5 and AC-42.15): a real kill of the game mid
+## hand feed and at its commit. Both boot the game itself in a child process (QaChild.spawn_game) with T1's
+## debug-only `--qa-hand-feed=<point>` (p6d_qa_child), which drives a 6D counter feed with T3's assists to one of
+## DevFlags.QA_HAND_FEED_POINTS, prints `QA_HAND_FEED at <point> ...` and idles. With `commit` it goes on to the lid:
+## `QA_HAND_FEED commit ...` just before Session.apply(), then `QA_HAND_FEED saved` once the deferred lid-on save
+## is written on the next frame (D-116, QA-P6-40). The test SIGKILLs it and loads its folder,
 ## user://saves_qa_hand_feed. The first tests prove the seam they stand on: the child boots main.tscn into a QA
 ## folder the test seeded, its stdout reaches the test while it runs, a kill ends it, and the real save is never
 ## touched. Times are Mac estimates.
@@ -15,6 +17,12 @@ const HOUR: int = 3600
 const QA_HAND_FEED_DIR: String = "user://saves_qa_hand_feed"
 ## T3's driver gives up after 30 s at most and prints why, so 40 s covers a slow boot as well.
 const STEP_WAIT_MS: int = 40000
+## The 6D points short of the commit (DevFlags.QA_HAND_FEED_POINTS less `commit`), in the order the driver reaches
+## them. Each one adds to the last: the counter open, a pour-out, white flour, rye (a blend), water, a stir.
+const POINTS: Array[StringName] = [&"open", &"pour", &"flour", &"blend", &"water", &"stir"]
+const COMMIT: StringName = &"commit"
+const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
+const DEV_FLAGS: String = "res://src/core/dev/dev_flags.gd"
 ## The payload keys a save holds (SaveStore). A hand-feed draft is never one of them (AC-42.2).
 const FEED_KEYS: Array[String] = ["environment", "events", "history", "journal", "memorials", "meta", "rng", "starter"]
 
@@ -145,85 +153,101 @@ func _bytes(path: String) -> PackedByteArray:
 	return FileAccess.get_file_as_bytes(path)
 
 
-## HF-07b (AC-42.2): a real SIGKILL at each step leaves the save from before the feed, with no draft anywhere.
-func test_hf_07b_a_real_kill_at_each_step_leaves_the_save_from_before_the_feed() -> void:
+## HF-07b (AC-42.2): a real SIGKILL at each 6D point leaves the save from before the feed, with no draft anywhere:
+## no feed, no adjust, and the jar's grams unchanged, the pour-out's included.
+func test_hf_07b_a_real_kill_at_each_point_leaves_the_save_from_before_the_feed() -> void:
 	if not _ready_for_child_feeds():
 		return
 	var before: Dictionary = _snapshot()
-	for step: StringName in FeedDraft.STEPS:
-		if step == FeedDraft.STEP_DONE:
-			continue
-		var hooch: float = 0.5 if step == FeedDraft.STEP_HOOCH else 0.0
-		var seeded: StarterState = _seed_hand_feed_folder(hooch)
-		var child: Dictionary = QaChild.spawn_game(PackedStringArray(["--qa-hand-feed=" + String(step)]))
+	for point: StringName in POINTS:
+		var seeded: StarterState = _seed_hand_feed_folder(0.0)
+		var payload0: Dictionary = SaveStore.new(QA_HAND_FEED_DIR).load_latest().payload
+		var child: Dictionary = QaChild.spawn_game(PackedStringArray(["--qa-hand-feed=" + String(point)]))
 		var pid: int = int(child.get("pid", -1))
-		if not check(pid > 0, "%s: the game started" % step):
+		if not check(pid > 0, "%s: the game started" % point):
 			return
 		var line: String = QaChild.read_until(child, "QA_HAND_FEED ", STEP_WAIT_MS)
-		check(QaChild.kill_hard(pid), "%s: SIGKILL ended it" % step)
-		if not check(line.begins_with("QA_HAND_FEED at %s " % step), "%s: the driver stopped there: '%s'. Output: %s" % [
-				step, line, String(child["text"]).right(600)]):
+		check(QaChild.kill_hard(pid), "%s: SIGKILL ended it" % point)
+		if not check(line.begins_with("QA_HAND_FEED at %s" % point), "%s: the driver stopped there: '%s'. Output: %s" % [
+				point, line, String(child["text"]).right(600)]):
 			continue
 		var r: SaveLoadReport = SaveStore.new(QA_HAND_FEED_DIR).load_latest()
-		check(r.ok and r.quarantined.is_empty(), "%s: the folder loads, 0 quarantined (%s)" % [step, r.quarantined])
+		check(r.ok and r.quarantined.is_empty(), "%s: the folder loads, 0 quarantined (%s)" % [point, r.quarantined])
 		var keys: Array = r.payload.keys()
 		keys.sort()
-		check_eq(keys, FEED_KEYS, "%s: the save holds only the usual payload, no draft" % step)
+		check_eq(keys, FEED_KEYS, "%s: the save holds only the usual payload, no draft" % point)
 		var h: PlayerHistory = PlayerHistory.from_dict(r.payload.get("history", {}))
-		check(h.last_feed.is_empty() and h.last_feed_unix == 0, "%s: no feed was applied" % step)
+		check(h.last_feed.is_empty() and h.last_feed_unix == 0, "%s: no feed was applied" % point)
+		check_eq(_entries(r.payload, "feed"), _entries(payload0, "feed"), "%s: no feed line" % point)
+		check_eq(_entries(r.payload, "adjust"), _entries(payload0, "adjust"), "%s: no adjust line" % point)
 		var s: StarterState = StarterState.from_dict(r.payload.get("starter", {}))
-		check_close(s.mass_g, seeded.mass_g, 0.0, 1e-9, "%s: the jar weighs what it did before the feed" % step)
-		check(_extra_files(QA_HAND_FEED_DIR).is_empty(), "%s: no other file in the folder: %s" % [step,
+		check_close(s.mass_g, seeded.mass_g, 0.0, 1e-9, "%s: the jar weighs what it did before the feed" % point)
+		check(_extra_files(QA_HAND_FEED_DIR).is_empty(), "%s: no other file in the folder: %s" % [point,
 			_extra_files(QA_HAND_FEED_DIR)])
 	_check_real_save_untouched(before, "HF-07b")
 
 
-## HF-07c (AC-42.15): a SIGKILL 0 to 6 ms after `QA_HAND_FEED commit`: every load is the whole feed or none of it.
+## HF-07c (AC-42.15, D-116): a SIGKILL at the commit is all or none. Odd rounds kill 0 to 6 ms after
+## `QA_HAND_FEED commit`, before or after the deferred save: each load is the whole feed or none of it. Even rounds
+## kill 0 to 6 ms after `QA_HAND_FEED saved`: each load is the whole feed (the save is on disk when it says so).
 func test_hf_07c_a_kill_at_the_commit_is_all_or_none() -> void:
 	if not _ready_for_child_feeds():
 		return
 	var before: Dictionary = _snapshot()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 20261217
-	var whole: int = 0
-	var none: int = 0
+	rng.seed = 20261219
+	var tally: Dictionary[String, int] = {"commit whole": 0, "commit none": 0, "saved whole": 0, "saved none": 0}
 	for round_i: int in clampi(int(seeds() / 10.0), 8, 60):
+		var after_saved: bool = round_i % 2 == 0
+		var wait_for: String = "QA_HAND_FEED saved" if after_saved else "QA_HAND_FEED commit"
+		var label: String = "round %d (kill after '%s')" % [round_i, wait_for]
 		var seeded: StarterState = _seed_hand_feed_folder(0.0)
-		var feeds0: int = _feed_entries(SaveStore.new(QA_HAND_FEED_DIR).load_latest().payload)
-		check(feeds0 >= 0, "round %d: the seeded journal is a list" % round_i)
-		var child: Dictionary = QaChild.spawn_game(PackedStringArray(["--qa-hand-feed=commit"]))
+		var feeds0: int = _entries(SaveStore.new(QA_HAND_FEED_DIR).load_latest().payload, "feed")
+		check(feeds0 >= 0, "%s: the seeded journal is a list" % label)
+		var child: Dictionary = QaChild.spawn_game(PackedStringArray(["--qa-hand-feed=" + String(COMMIT)]))
 		var pid: int = int(child.get("pid", -1))
-		if not check(pid > 0, "round %d: the game started" % round_i):
+		if not check(pid > 0, "%s: the game started" % label):
 			return
-		var line: String = QaChild.read_until(child, "QA_HAND_FEED ", STEP_WAIT_MS)
+		var line: String = QaChild.read_until(child, "QA_HAND_FEED commit", STEP_WAIT_MS)
+		var saved: String = QaChild.read_until(child, "QA_HAND_FEED saved", STEP_WAIT_MS) if after_saved else ""
 		OS.delay_usec(rng.randi_range(0, 6000))
-		check(QaChild.kill_hard(pid), "round %d: SIGKILL ended it" % round_i)
-		if not check(line.begins_with("QA_HAND_FEED commit "), "round %d: '%s'" % [round_i, line]):
+		check(QaChild.kill_hard(pid), "%s: SIGKILL ended it" % label)
+		if not check(line.begins_with("QA_HAND_FEED commit"), "%s: '%s'. Output: %s" % [label, line,
+				String(child["text"]).right(600)]):
 			continue
-		var grams: Dictionary = _grams(line)
+		if after_saved and not check(saved != "", "%s: the saved line came within %d ms" % [label, STEP_WAIT_MS]):
+			continue
+		var grams: Dictionary[String, float] = _grams(line)
 		var r: SaveLoadReport = SaveStore.new(QA_HAND_FEED_DIR).load_latest()
-		check(r.ok and r.quarantined.is_empty(), "round %d: loads, 0 quarantined" % round_i)
+		check(r.ok and r.quarantined.is_empty(), "%s: loads, 0 quarantined" % label)
 		var h: PlayerHistory = PlayerHistory.from_dict(r.payload.get("history", {}))
 		var s: StarterState = StarterState.from_dict(r.payload.get("starter", {}))
-		var feeds1: int = _feed_entries(r.payload)
+		var feeds1: int = _entries(r.payload, "feed")
+		var key: String = ("saved " if after_saved else "commit ") + ("none" if h.last_feed.is_empty() else "whole")
+		tally[key] += 1
 		if h.last_feed.is_empty():
-			none += 1
-			check_close(s.mass_g, seeded.mass_g, 0.0, 1e-9, "round %d: none of it" % round_i)
-			check_eq(feeds1, feeds0, "round %d: none of it, so no new feed line in the journal" % round_i)
-		else:
-			whole += 1
-			check_eq(feeds1, feeds0 + 1, "round %d: the whole feed, with exactly one new feed line" % round_i)
-			var a: FeedAction = FeedAction.from_dict(h.last_feed)
-			check(roundi(a.kept_g) == grams["kept"] and roundi(a.flour_total_g()) == grams["flour"] \
-					and roundi(a.water_g) == grams["water"], "round %d: the whole feed %s, printed %s" % [round_i,
-					h.last_feed, grams])
-			check_close(s.mass_g, a.kept_g + a.flour_total_g() + a.water_g, 0.0, 1e-6,
-				"round %d: the saved starter weighs what the saved feed made" % round_i)
-	# A kill 0 to 6 ms after the line mostly lands after the save (9 or 10 of 10 on the Mac). None at all would
-	# mean apply() no longer saves before it returns (AC-42.5).
-	check(whole > 0, "at least one round loaded the whole feed (%d whole, %d none)" % [whole, none])
+			check(not after_saved, "%s: the feed is on disk once the saved line printed" % label)
+			check_close(s.mass_g, seeded.mass_g, 0.0, 1e-9, "%s: none of it" % label)
+			check_eq(feeds1, feeds0, "%s: none of it, so no new feed line in the journal" % label)
+			continue
+		check_eq(feeds1, feeds0 + 1, "%s: the whole feed, with exactly one new feed line" % label)
+		var a: FeedAction = FeedAction.from_dict(h.last_feed)
+		var saved_parts: Dictionary[String, float] = {"kept": a.kept_g, "flour": a.flour_total_g(), "water": a.water_g}
+		for id: StringName in a.flour_g:
+			saved_parts[String(id)] = a.flour_g[id]
+		for part: String in grams:
+			# The driver prints every bag it can pick; a bag left unused is printed 0.0 and isn't in flour_g.
+			var have: float = saved_parts.get(part, 0.0)
+			check((saved_parts.has(part) or grams[part] == 0.0) and absf(have - grams[part]) <= _tolerance(line, part),
+				"%s: the saved feed's %s is what the driver printed (%s, printed %s)" % [label, part,
+				str(saved_parts.get(part, "none")), grams[part]])
+		check(grams.has("kept") and grams.has("water"), "%s: the commit line prints kept and water: %s" % [label, line])
+		check_close(s.mass_g, a.kept_g + a.flour_total_g() + a.water_g, 0.0, 1e-6,
+			"%s: the saved starter weighs what the saved feed made" % label)
+	check(tally["saved whole"] > 0, "at least one round loaded the whole feed after the saved line: %s" % str(tally))
+	check_eq(tally["saved none"], 0, "no round lost the feed after the saved line: %s" % str(tally))
 	_check_real_save_untouched(before, "HF-07c")
-	print("  HF-07c: %d whole, %d none (Mac estimate)" % [whole, none])
+	print("  HF-07c: %s (Mac estimate)" % str(tally))
 
 
 ## --qa-hand-feed keeps its own save and settings.cfg (90d39c6), so the player's files never change.
@@ -236,11 +260,17 @@ func _check_real_save_untouched(before: Dictionary, label: String) -> void:
 
 
 func _ready_for_child_feeds() -> bool:
-	if not require(&"p6c_qa_child"):
+	if not require(&"p6d_qa_child"):
 		return false
-	if not ResourceLoader.exists("res://src/ui/feed/hand_feed_qa.gd") \
-			or not ResourceLoader.exists("res://src/view/hand_feed_view.gd"):
-		skip("waits for T3's hand-feed QA driver and T2's HandFeedView (the lid's answer)")
+	if ResourceLoader.exists(FEED_SHEET):
+		skip("waits for T3's counter (the 6C feed sheet still exists)")
+		return false
+	var flags: Script = load(DEV_FLAGS)
+	var points: Variant = flags.get_script_constant_map().get("QA_HAND_FEED_POINTS", [])
+	var want: Array[StringName] = POINTS.duplicate()
+	want.append(COMMIT)
+	if not check(typeof(points) == TYPE_ARRAY and points == want, "DevFlags.QA_HAND_FEED_POINTS is %s, got %s" % [
+			str(want), str(points)]):
 		return false
 	return true
 
@@ -258,24 +288,35 @@ func _seed_hand_feed_folder(hooch: float) -> StarterState:
 	return StarterState.from_dict(r.payload.get("starter", {}))
 
 
-func _feed_entries(payload: Dictionary) -> int:
+func _entries(payload: Dictionary, kind: String) -> int:
 	var n: int = 0
 	var journal: Variant = payload.get("journal", [])
 	if typeof(journal) != TYPE_ARRAY:
 		return -1
 	for e: Variant in journal:
-		if typeof(e) == TYPE_DICTIONARY and String((e as Dictionary).get("kind", "")) == "feed":
+		if typeof(e) == TYPE_DICTIONARY and String((e as Dictionary).get("kind", "")) == kind:
 			n += 1
 	return n
 
 
-func _grams(line: String) -> Dictionary:
-	var out: Dictionary = {}
+## Every `name=number` in the driver's line: kept, water, the flour total and each bag, whole or to 3 places.
+static func _grams(line: String) -> Dictionary[String, float]:
+	var out: Dictionary[String, float] = {}
 	for part: String in line.split(" "):
 		var kv: PackedStringArray = part.split("=")
-		if kv.size() == 2 and kv[1].is_valid_int():
-			out[kv[0]] = kv[1].to_int()
+		if kv.size() == 2 and kv[1].is_valid_float():
+			out[kv[0]] = kv[1].to_float()
 	return out
+
+
+## Half a unit of the last place the driver printed for `part`, plus float noise.
+static func _tolerance(line: String, part: String) -> float:
+	for token: String in line.split(" "):
+		if token.begins_with(part + "="):
+			var value: String = token.trim_prefix(part + "=")
+			var dot: int = value.find(".")
+			return 0.5 * pow(10.0, -(value.length() - dot - 1)) + 1e-9 if dot >= 0 else 0.5 + 1e-9
+	return 0.0
 
 
 func _extra_files(dir: String) -> PackedStringArray:

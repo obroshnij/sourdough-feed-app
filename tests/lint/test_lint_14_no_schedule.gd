@@ -3,7 +3,9 @@ extends TestCase
 ## - AC-39.1: none of the retired keys is in en.csv or a pending CSV, and no code names one. No code names a
 ##   schedule answer anywhere in src/. t1-core removed the deprecated planner (790aa82), so nothing is
 ##   allowed by name any more: any hit fails.
-## - AC-39.2: no key the feed sheet or B7 can show tells the player when to feed or check next.
+## - AC-39.2: no key the feed sheet or B7 can show tells the player when to feed or check next. From 6D (D-115) the
+##   counter replaces the sheet: once src/ui/sheets/feed_sheet.gd is gone, every script in src/ui/feed/ is scanned
+##   instead, with the COUNTER_ and HAND_ keys, and the counter's own keys anchor the scan.
 ## Comments are skipped: they may name the history.
 
 const SRC_DIR: String = "res://src"
@@ -22,6 +24,9 @@ const SCHEDULE_TOKENS: PackedStringArray = [
 ]
 const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
 const ONBOARDING: String = "res://src/ui/overlays/onboarding.gd"
+const COUNTER_DIR: String = "res://src/ui/feed"
+## The keys the counter builds at run time (its notes, tags, tips and hints), as DYNAMIC_PREFIXES does for the sheet.
+const COUNTER_PREFIXES: PackedStringArray = ["COUNTER_", "HAND_"]
 ## AC-39.2: phrases that tell the player when to feed or check next.
 const BANNED: PackedStringArray = [
 	"when will you", "check next", "check back", "come back", "next feed", "feed again", "feed it later",
@@ -66,7 +71,17 @@ func test_lint_14a_retired_keys_are_gone() -> void:
 func test_lint_14b_feed_copy_never_says_when_to_feed() -> void:
 	var catalog: Dictionary[String, String] = _catalog()
 	var keys: PackedStringArray = PackedStringArray()
-	for path: String in [FEED_SHEET, ONBOARDING]:
+	var counter: bool = not FileAccess.file_exists(FEED_SHEET)
+	var sources: PackedStringArray = [ONBOARDING]
+	var prefixes: PackedStringArray = DYNAMIC_PREFIXES.duplicate()
+	if counter:
+		for f: String in DirAccess.get_files_at(COUNTER_DIR):
+			if f.ends_with(".gd"):
+				sources.append(COUNTER_DIR.path_join(f))
+		prefixes.append_array(COUNTER_PREFIXES)
+	else:
+		sources.append(FEED_SHEET)
+	for path: String in sources:
 		check(FileAccess.file_exists(path), path + " exists")
 		var rx := RegEx.create_from_string("\"([A-Z][A-Z0-9_]{3,})\"")
 		for m: RegExMatch in rx.search_all(FileAccess.get_file_as_string(path)):
@@ -74,10 +89,15 @@ func test_lint_14b_feed_copy_never_says_when_to_feed() -> void:
 			if catalog.has(k) and not keys.has(k):
 				keys.append(k)
 	for k: String in catalog:
-		for prefix: String in DYNAMIC_PREFIXES:
+		for prefix: String in prefixes:
 			if k.begins_with(prefix) and not keys.has(k):
 				keys.append(k)
-	check(keys.has("FEED_AMOUNT_QUESTION"), "the sheet's question is in the scan")
+	if counter:
+		check(sources.size() > 5, "the counter's scripts are in the scan: %s" % str(sources))
+		for k: String in ["COUNTER_NOTE_ROUTINE", "COUNTER_NOTE_LAST_TIME", "COUNTER_BTN_POUR_OUT", "FEED_BTN_DO_IT"]:
+			check(keys.has(k), "the counter's %s is in the scan" % k)
+	else:
+		check(keys.has("FEED_AMOUNT_QUESTION"), "the sheet's question is in the scan")
 	check(keys.has("ONBOARD_FEED_AMOUNT"), "B7's amount coach is in the scan")
 	check(keys.has("FEED_FIT_FRIDGE"), "the fridge note is in the scan")
 	var hits: PackedStringArray = PackedStringArray()

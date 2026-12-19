@@ -43,11 +43,49 @@ done
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/sourdough_run.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
+# QA-P6-48: each checkout gets its own user:// folder. Every worktree has the same project name, so runs in
+# different worktrees at the same time wrote into one user:// and read each other's saves. On macOS Godot puts
+# user:// under $HOME/Library/Application Support (it ignores XDG_DATA_HOME there, checked on 4.7.2), so every
+# Godot that run.sh starts sees HOME as .godot/qa_home in this checkout (git ignores .godot/). Its Godot folder
+# links each entry of the real one (editor settings, export templates and so on), except app_userdata. Elsewhere
+# XDG_DATA_HOME does the same job. Child processes (the kill tests' children) inherit it. No tracked file
+# changes, and the game's real user:// is never touched. Only Godot's own calls get it; the lints keep HOME.
+QA_HOME="$ROOT/.godot/qa_home"
+if [ "$(uname -s)" = Darwin ]; then
+  QA_REAL_DATA="$HOME/Library/Application Support/Godot"
+  QA_DATA="$QA_HOME/Library/Application Support/Godot"
+  QA_ENV="HOME=$QA_HOME"
+else
+  QA_REAL_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/godot"
+  QA_DATA="$QA_HOME/share/godot"
+  QA_ENV="XDG_DATA_HOME=$QA_HOME/share"
+fi
+
+# Makes the checkout's Godot data folder and refreshes its links. An entry Godot already made there for real is
+# kept as it is.
+qa_home_setup() {
+  local entry name
+  mkdir -p "$QA_DATA/app_userdata" || return 1
+  [ -d "$QA_REAL_DATA" ] || return 0
+  for entry in "$QA_REAL_DATA"/*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    [ "$name" = app_userdata ] && continue
+    [ -e "$QA_DATA/$name" ] && [ ! -L "$QA_DATA/$name" ] && continue
+    ln -sfn "$entry" "$QA_DATA/$name" || return 1
+  done
+}
+if ! qa_home_setup; then
+  echo "FAIL run.sh could not make this checkout's user:// folder in $QA_DATA"
+  echo "RUN: FAIL no user:// folder for this checkout (QA-P6-48)"
+  exit 1
+fi
+
 # Runs Godot with an outer alarm. SIGALRM survives exec, so a hang exits 142 (R-6).
 # Never use --quit-after as a watchdog: it exits 0 on a hang.
 godot_timed() {
   local limit="$1"; shift
-  perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
+  env "$QA_ENV" perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
     "$limit" "$GODOT" "$@"
 }
 
@@ -387,7 +425,7 @@ run_lint glb art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 lint_golden_fresh
 lint_audio
 
-echo "== godot tests"
+echo "== godot tests (user:// in $QA_DATA/app_userdata, QA-P6-48)"
 run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
 SUITE_RC=$?
 

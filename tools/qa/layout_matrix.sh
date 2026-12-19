@@ -2,7 +2,7 @@
 # QA, Phase 5 (test-plan §9.3, AC-37): layout checks for the four iPhone sizes in a Mac window, at each
 # device's point size and safe areas. The iOS simulator can't render (D-044), so these are Mac estimates,
 # never device results. Each windowed Godot run (tests/layout/layout_capture.tscn) checks the main screen and
-# the feed, environment, inspect, settings and journal sheets, prints a LAYOUT line per view and a CHECK FAIL
+# the counter (6D), the environment, inspect, settings and journal sheets, prints a LAYOUT line per view and a CHECK FAIL
 # line per broken rule, and saves a PNG per view plus a contact sheet.
 # Phase 6A (D-086): the main view also checks the info line (on screen, no overlap, not squeezed, its numbers
 # equal the snapshot's), and every sheet checks the line never covers its panel.
@@ -35,7 +35,7 @@ DEVICES="iphone_se_3,iphone_17_pro_max"
 TEXTS="1.0"
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
-VIEWS="main feed environment inspect settings journal held lid_off held_coach"
+VIEWS="main counter environment inspect settings journal held lid_off held_coach"
 
 for a in "$@"; do
 	case "$a" in
@@ -66,7 +66,7 @@ run_one() {
 	"$GODOT" --path "$ROOT" res://tests/layout/layout_capture.tscn -- --device="$d" --out="$OUT" \
 		--texts="$t" --fixture="$FIXTURE" --scale="$SCALE" > "$log" 2>&1
 	local rc=$?
-	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL)|^LAYOUT_TAP .* opened=false' "$log" | tee -a "$SUMMARY"
+	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL|NOTE )|^LAYOUT_TAP .* opened=false' "$log" | tee -a "$SUMMARY"
 	local result errors views bad taps lost slow at
 	result=$(grep -E '^LAYOUT_RESULT' "$log" | tail -1)
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error|^ERROR:' "$log" | tr -d ' ')

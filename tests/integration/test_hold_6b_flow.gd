@@ -10,6 +10,9 @@ extends HoldCase
 ## Headless and Mac only: orders and states, not frame times.
 
 
+const FEED_TOUCH: String = "res://src/view/feed_touch.gd"
+
+
 ## HOLD-05: a sheet that opens anyway (the UI swaps the bar, so it shouldn't) snaps the jar back with no
 ## set-down animation (architecture §15.6).
 func test_hold_05_a_sheet_snaps_the_jar_back() -> void:
@@ -39,28 +42,51 @@ func test_hold_05_a_camera_focus_waits_for_the_counter() -> void:
 	emit(&"camera_focus_released")
 
 
-## HOLD-05: the smell moment and the feed sequence open the lid only after the jar is back on the counter.
-func test_hold_05_smell_and_feed_open_the_lid_after_the_put_back() -> void:
-	for trigger: StringName in [&"smell_moment_started", &"feed_moment"]:
-		if not await _held_world():
-			return
-		var n0: int = order.size()
-		if trigger == &"feed_moment":
-			emit(trigger, [&"discard"])
-		else:
-			emit(trigger)
-		check(await until(func() -> bool: return hold_state() == &"on_counter", 2.0), "%s: put back first" % trigger)
-		check(await until(func() -> bool: return lid_state() != &"on", 2.0), "%s: then the lid comes off" % trigger)
-		check(await until(func() -> bool: return lid_state() == &"off", 3.0), "%s: and gets to off" % trigger)
-		# D-101: a holder's own trip is the architecture's 0.7 s (full motion).
-		var trip: int = lid_trip_ms(&"opening", &"off")
-		check_between(float(trip), HOLDER_TRIP_MS * 0.9, HOLDER_TRIP_MS + SLACK_MS, "%s: the trip took %d ms" % [trigger, trip])
-		var down: int = order_index(&"jar_hold_changed", &"on_counter", n0)
-		var opening: int = order_index(&"lid_changed", &"opening", n0)
-		check(down >= 0 and opening > down, "%s: the lid opened after on_counter (%d, %d)" % [trigger, down, opening])
-		if opening >= 0:
-			check_eq(order[opening][2], &"auto", "%s: an automatic trip" % trigger)
-		await _unmount()
+## HOLD-05: the smell moment opens the lid only after the jar is back on the counter.
+func test_hold_05_smell_opens_the_lid_after_the_put_back() -> void:
+	var trigger: StringName = &"smell_moment_started"
+	if not await _held_world():
+		return
+	var n0: int = order.size()
+	emit(trigger)
+	check(await until(func() -> bool: return hold_state() == &"on_counter", 2.0), "%s: put back first" % trigger)
+	check(await until(func() -> bool: return lid_state() != &"on", 2.0), "%s: then the lid comes off" % trigger)
+	check(await until(func() -> bool: return lid_state() == &"off", 3.0), "%s: and gets to off" % trigger)
+	# D-101: a holder's own trip is the architecture's 0.7 s (full motion).
+	var trip: int = lid_trip_ms(&"opening", &"off")
+	check_between(float(trip), HOLDER_TRIP_MS * 0.9, HOLDER_TRIP_MS + SLACK_MS, "%s: the trip took %d ms" % [trigger, trip])
+	var down: int = order_index(&"jar_hold_changed", &"on_counter", n0)
+	var opening: int = order_index(&"lid_changed", &"opening", n0)
+	check(down >= 0 and opening > down, "%s: the lid opened after on_counter (%d, %d)" % [trigger, down, opening])
+	if opening >= 0:
+		check_eq(order[opening][2], &"auto", "%s: an automatic trip" % trigger)
+	await _unmount()
+
+
+## HOLD-05, 6D (D-115, D-116; architecture §17.5): a feed starts on the first Bus.feed_draft_changed, and
+## FeedMoment is settle-only, so the 6C feed_moment(&"discard") trigger is gone. With the jar held, the jar snaps
+## onto the counter in that frame (no set-down animation) and the lid stays on: the player twists it off, or
+## "Do it for me" does. Gated on p6d_core and T2's 6D view (src/view/feed_touch.gd), t2-smooth 0d2fdd6.
+func test_hold_05_a_6d_feed_snaps_the_jar_down_and_keeps_the_lid_on() -> void:
+	if not require(&"p6d_core"):
+		return
+	if not ResourceLoader.exists(FEED_TOUCH):
+		skip("waits for T2's 6D view (%s)" % FEED_TOUCH)
+		return
+	if not await _held_world():
+		return
+	var h0: int = hold_log.size()
+	var draft: JarDraft = session.begin_feed()
+	if not check(draft != null and not draft.is_refused(), "the held, mature jar can start a feed"):
+		return
+	emit(&"feed_draft_changed", [draft, session.get_visuals()])
+	await frames(2)
+	check_eq(hold_state(), &"on_counter", "on the counter within 2 frames")
+	check_eq(hold_states(h0), [&"on_counter"] as Array[StringName], "a snap, not the set-down animation")
+	check(not await until(func() -> bool: return lid_state() != &"on", 1.0), "the lid stays on for 1 s (%s)" %
+		lid_state())
+	emit(&"hand_feed_ended", [JarDraft.ENDING_CANCELED])
+	await _unmount()
 
 
 ## HOLD-05: a place move waits for the counter, then moves the jar.
