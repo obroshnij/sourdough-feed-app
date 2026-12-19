@@ -535,7 +535,7 @@ func _end(ending: StringName, result: ActionResult = null, preview: FeedPreview 
 	controls_shown = true
 	ending_count += 1
 	last_ending = ending
-	_bus_emit(&"hand_feed_ended", [ending])
+	_bus_emit(&"hand_feed_ended", ending)
 	ended.emit(ending, result, preview)
 
 
@@ -654,12 +654,12 @@ func _check_mixed(op: StringName) -> void:
 func _ask_lid_off() -> void:
 	_lid_wait = true
 	_lid_wait_t0 = _now()
-	_bus_emit(&"lid_requested", [true])
+	_bus_emit(&"lid_requested", true)
 
 
 func _ask_lid_on() -> void:
 	_commit_wait = true
-	_bus_emit(&"lid_requested", [false])
+	_bus_emit(&"lid_requested", false)
 
 
 ## The lid came off (or the view never answered): a held button carries on with a fresh ramp.
@@ -890,12 +890,12 @@ func _send_changed() -> void:
 	if draft == null or suspended:
 		return
 	var visuals: VisualParams = session.jar_draft_visuals(draft) if session != null else VisualParams.new()
-	_bus_emit(&"feed_draft_changed", [draft, visuals])
+	_bus_emit2(&"feed_draft_changed", draft, visuals)
 	changed.emit()
 
 
 func _feedback(moment: StringName) -> void:
-	_bus_emit(&"feedback", [moment])
+	_bus_emit(&"feedback", moment)
 
 
 func _now() -> int:
@@ -906,7 +906,12 @@ func _ms(secs: float) -> int:
 	return int(secs * UiMotion.time_scale * 1000.0)
 
 
-func _bus_emit(signal_name: StringName, args: Array) -> void:
-	if _bus == null or not _bus.has_signal(signal_name):
-		return
-	_bus.callv(&"emit_signal", [signal_name] + args)
+## The Bus helpers in ui_root.gd's shape (one argument, or two), so LINT's Bus-name check can count them.
+func _bus_emit(signal_name: StringName, arg: Variant) -> void:
+	if _bus != null and _bus.has_signal(signal_name):
+		_bus.emit_signal(signal_name, arg)
+
+
+func _bus_emit2(signal_name: StringName, a: Variant, b: Variant) -> void:
+	if _bus != null and _bus.has_signal(signal_name):
+		_bus.emit_signal(signal_name, a, b)
