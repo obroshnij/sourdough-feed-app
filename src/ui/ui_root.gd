@@ -152,7 +152,6 @@ var _hand_starting: bool = false
 ## Fingers down while the counter is open (a touch-down is an interaction, architecture §17).
 var _counter_touches: int = 0
 ## The last journal line the Session appended (an adjust's toast, ux §25.9).
-var _last_journal: JournalEntry = null
 ## An expired hand feed shows its toast after the return flow (ux §24.6).
 var _hand_expired_toast: bool = false
 var _frame_cap_held: bool = false
@@ -338,8 +337,6 @@ func bind_session(s: GameSession) -> void:
 	s.save_failed.connect(func(reason: StringName) -> void: toast.show_key(reason))
 	presenter.bind(s)
 	hand_flow.bind(s)
-	if s.has_signal(&"journal_appended"):
-		s.journal_appended.connect(func(e: JournalEntry) -> void: _last_journal = e)
 	onboarding.session = s
 	if s.is_booted():
 		_on_session_ready(s.get_last_catch_up())
@@ -1534,7 +1531,7 @@ func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: Feed
 		_restore_bar()
 		feed_running = false
 		if adjust:
-			_present_adjust()
+			_present_adjust(result.journal_entry if result != null else null)
 		else:
 			_present_feed_result(preview, d)
 		feed_sequence_finished.emit()
@@ -1557,8 +1554,9 @@ func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: Feed
 
 
 ## An adjust (ux §25.9): no result card, its journal line as a toast.
-func _present_adjust() -> void:
-	var e: JournalEntry = _last_journal
+## The adjust's own line (ActionResult.journal_entry), never the newest journal line: the same commit can append
+## unlock, lesson or stage lines after it.
+func _present_adjust(e: JournalEntry) -> void:
 	if e == null or session == null:
 		return
 	var args: Dictionary = e.data.duplicate()

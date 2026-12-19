@@ -33,18 +33,7 @@ func test_percent_is_whole_and_capped() -> void:
 	check_eq(CounterText.pct(1.0e9), CounterText.PCT_MAX, "capped")
 
 
-func test_shares_sum_to_100_largest_first() -> void:
-	var shares: Dictionary[StringName, float] = {&"white_bread": 1.0 / 3.0, &"rye": 1.0 / 3.0, &"spelt": 1.0 / 3.0}
-	var pcts: Array[Array] = CounterText.share_pcts(shares)
-	var total: int = 0
-	for p: Array in pcts:
-		total += int(p[1])
-	check_eq(total, 100, "the shares sum to 100")
-	check_eq(pcts.size(), 3, "one per flour")
-	var tiny: Dictionary[StringName, float] = {&"white_bread": 0.999, &"rye": 0.001}
-	pcts = CounterText.share_pcts(tiny)
-	check_eq(pcts[0][0], &"white_bread", "largest first")
-	check(int(pcts[1][1]) >= 1, "a flour that's there shows at least 1%")
+func test_the_flour_name_key() -> void:
 	check_eq(CounterText.flour_key(&"whole_wheat"), &"FLOUR_WHOLE_WHEAT", "the flour's name key")
 
 

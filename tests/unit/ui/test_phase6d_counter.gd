@@ -288,8 +288,6 @@ func test_lid_on_with_loose_flour_runs_the_close_stir_first() -> void:
 
 
 func test_an_adjust_shows_its_journal_line_and_no_card() -> void:
-	if not require(&"p6d_core"):
-		return
 	await _open()
 	var f: HandFeedFlow = _flow()
 	await _lid(&"off", &"player")
@@ -302,7 +300,22 @@ func test_an_adjust_shows_its_journal_line_and_no_card() -> void:
 	await H.settle(tree, 6)
 	check_eq(f.last_ending, JarDraft.ENDING_APPLIED, "it applies")
 	check(not (ui.card.is_shown() and ui.card.kind == &"feed_result"), "no result card")
-	check(ui.toast.is_shown(), "a toast with the adjust's line")
+	# This fixture's commit also opens unlocks and lessons, journaled after the adjust: the toast must still be the
+	# adjust's own line, not the newest entry.
+	var e: JournalEntry = null
+	var adjusts: int = 0
+	for j: JournalEntry in session.get_journal():
+		if j.kind == &"adjust":
+			e = j
+			adjusts += 1
+	check_eq(adjusts, 1, "one adjust entry")
+	if e == null:
+		return
+	check_eq(e.text_key, &"JOURNAL_LOG_ADJUST_WATER", "water with no pour out")
+	var args: Dictionary = e.data.duplicate()
+	args.merge(e.args, true)
+	check(ui.toast.is_shown() and ui.toast.label.text == session.format_text(e.text_key, args),
+		"the toast is the adjust's journal line: %s" % ui.toast.label.text)
 
 
 func test_close_and_back_cancel_with_the_toast_only_when_the_jar_reverts() -> void:
@@ -366,6 +379,21 @@ func test_the_plate_reads_the_ratio_water_and_shares() -> void:
 	check(ui.counter.plate.share_label.visible, "a blend shows the shares")
 	check(ui.counter.plate.share_label.text.contains(tr(CounterText.flour_key(other))), "with the flour's name")
 	check(ui.counter.plate.share_label.text.contains("50"), "half and half: %s" % ui.counter.plate.share_label.text)
+	# A third flour at a third: the plate shows the journal line's own split (FeedAction.share_pcts), 34, 33, 33.
+	var third: StringName = &""
+	for id: StringName in f.draft.bags:
+		if float(f.draft.flours_g.get(id, 0.0)) <= 0.0:
+			third = id
+			break
+	f.pick_bag(third)
+	f.apply_op(JarDraft.OP_POUR_FLOUR, kept)
+	_advance(50)
+	await H.settle(tree)
+	var want := PackedStringArray()
+	for p: Array in FeedAction.share_pcts(f.draft.flours_g):
+		want.append(Keys.format(&"COUNTER_LINE_SHARE", {"flour": String(CounterText.flour_key(p[1])), "pct": int(p[0])}))
+	check_eq(want.size(), 3, "three flours in the split")
+	check_eq(ui.counter.plate.share_label.text, CounterPlate.JOIN.join(want), "the plate reads the journal's split")
 
 
 # ------------------------------------------------------------------ B7 on the counter (ux §25.10)

@@ -121,9 +121,11 @@ func _fill_line1(d: JarDraft) -> void:
 
 
 func _fill_shares(d: JarDraft) -> void:
+	# The journal's own split (FeedAction.share_pcts: [pct, flour_id] rows, largest first, summing to 100), so the
+	# plate and the feed's journal line never differ.
 	var pcts: Array[Array] = []
 	if d != null:
-		pcts = CounterText.share_pcts(d.shares())
+		pcts = FeedAction.share_pcts(d.flours_g)
 	share_label.visible = pcts.size() >= 2
 	if not share_label.visible:
 		share_label.text = ""
@@ -131,7 +133,7 @@ func _fill_shares(d: JarDraft) -> void:
 	var parts := PackedStringArray()
 	for p: Array in pcts:
 		parts.append(Keys.format(&"COUNTER_LINE_SHARE",
-			{"flour": String(CounterText.flour_key(p[0])), "pct": int(p[1])}))
+			{"flour": String(CounterText.flour_key(p[1])), "pct": int(p[0])}))
 	share_label.text = JOIN.join(parts)
 
 

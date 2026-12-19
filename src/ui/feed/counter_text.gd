@@ -50,62 +50,6 @@ static func pct(x: float) -> int:
 	return clampi(int(roundf(x)), 0, PCT_MAX)
 
 
-## [[flour_id, pct], ...], largest first, summing to 100. Empty with no flour.
-static func share_pcts(shares: Dictionary[StringName, float]) -> Array[Array]:
-	var ids: Array[StringName] = []
-	for id: StringName in SimConstants.FLOUR_IDS:
-		if shares.get(id, 0.0) > 0.0:
-			ids.append(id)
-	for id: StringName in shares:
-		if not ids.has(id) and shares[id] > 0.0:
-			ids.append(id)
-	var out: Array[Array] = []
-	if ids.is_empty():
-		return out
-	var base: Dictionary[StringName, int] = {}
-	var rest: Dictionary[StringName, float] = {}
-	var total: float = 0.0
-	for id: StringName in ids:
-		total += shares[id]
-	var sum: int = 0
-	for id: StringName in ids:
-		var exact: float = shares[id] / total * 100.0
-		var b: int = int(floorf(exact))
-		rest[id] = exact - float(b)
-		if b < 1:
-			# At least 1% for any flour present; it takes no remainder on top.
-			b = 1
-			rest[id] = -1.0
-		base[id] = b
-		sum += b
-	while sum < 100:
-		var best: StringName = ids[0]
-		for id: StringName in ids:
-			if rest[id] > rest[best]:
-				best = id
-		base[best] += 1
-		rest[best] -= 1.0
-		sum += 1
-	while sum > 100:
-		var big: StringName = ids[0]
-		for id: StringName in ids:
-			if base[id] > base[big]:
-				big = id
-		base[big] -= 1
-		sum -= 1
-	for id: StringName in ids:
-		out.append([id, base[id]])
-	# Largest first; a stable insertion sort keeps the canonical order on ties.
-	for i: int in range(1, out.size()):
-		var j: int = i
-		while j > 0 and int(out[j][1]) > int(out[j - 1][1]):
-			var t: Array = out[j]
-			out[j] = out[j - 1]
-			out[j - 1] = t
-			j -= 1
-	return out
-
-
 ## The flour's display name key (narrative's FLOUR_* keys).
 static func flour_key(flour_id: StringName) -> StringName:
 	return StringName("FLOUR_%s" % Keys.up(flour_id))
