@@ -1,100 +1,143 @@
 class_name HandFeedFlow
 extends Node
-## The hand feed's steps (D-088, ADR-018; architecture §16.1 and §16.5, ux-design §24, mechanics §15). It owns
-## the one FeedDraft, in memory only: nothing here is ever saved, so a kill can't apply half a feed. The commit
-## is Session.apply(draft.to_action()), once, when the lid goes back on at close_lid with cause player or assist.
+## The counter (D-115, ADR-018, ADR-020; architecture §17, ux-design §25, mechanics §16). It owns the one JarDraft,
+## in memory only: nothing here is ever saved, so a kill can't apply half a feed. The commit is
+## Session.apply(draft.to_action()), once, when the lid goes back on with cause player or assist (HF-15: snap and
+## auto never apply). A feed adds flour; an adjust moves grams or stirs with no flour; nothing done is a quiet
+## cancel.
 ##
-## Bus: every input (the step panel's, the view's Bus.hand_feed_input, and "Do it for me") goes through the
-## draft's clamps, then Bus.hand_feed_changed(draft, Session.feed_draft_visuals(draft)) goes out in the same
-## call. It also goes out at the start, on every step change and on every Session.state_changed during the feed,
-## so the starter under the flour keeps breathing with the real state. Bus.hand_feed_ended(ending) goes out
-## exactly once per feed. Haptics (Bus.feedback): this flow sends feed_target (the scale reaches the target from
-## any source; T2 plays the scale's beep on it), feed_bound twice (a bound reached, or a tap on a waiting Next)
-## and stir_done; the press on the action button also sends feed_hold, feed_tick and stir_circle, which the view
-## sends for its own jar gestures.
+## Every change, whatever made it (a gesture's Bus.feed_op, a counter button, "Do it for me", the close stir),
+## goes through the draft's ops. Bus.feed_draft_changed(draft, Session.jar_draft_visuals(draft)) goes out at the
+## start, at most once per frame after a change, on every lid_changed and on every Session.state_changed during
+## the feed. Bus.hand_feed_ended(ending) goes out exactly once per feed.
+##
+## The controls rule (ux §25.5): Bus.feed_manual(true) hides the controls and stops a running assist (manual
+## wins); Bus.feed_tapped or the handle shows them. No timer brings them back.
+##
+## Haptics (ux §25.11): the counter buttons send feed_hold (a flow starts), feed_tick (every 5 g, and a 1 g tap)
+## and stir_circle; the buttons and the assists send feed_bound once per stop and stir_done when all is mixed.
+## The view sends its own for gestures. No pulse at the commit (D-120): the applied feed's one moment is
+## Bus.feed_moment(&"settle"), sent by UiRoot.
 
-## The draft changed (grams, step or notes): the panel redraws.
+## The draft changed (grams, bag, lid or notes): the plate and the bar redraw.
 signal changed()
-## The step changed (the onboarding coach follows it).
-signal step_changed(step: StringName)
-## A tap on a waiting Next: the panel pulses its note.
-signal note_pulsed()
-## The feed ended. `result` is apply()'s on applied and refused; `preview` the forecast for the applied grams.
+## The controls were shown (true) or hidden (false).
+signal controls_changed(shown: bool)
+## The feed ended: `result` for applied or refused, `preview` for an applied feed.
 signal ended(ending: StringName, result: ActionResult, preview: FeedPreview)
+## A pour's tag (ux §25.7): op is a pour op, grams counts this pour (starter out without the hooch), hooch is
+## true while only hooch has left. active false: the pour stopped (the tag lingers, then fades).
+signal pour_changed(op: StringName, flour_id: StringName, grams: float, hooch: bool, active: bool)
+## A tap in 3D (Bus.feed_tapped): the controls show the target's tooltip.
+signal tapped(target: StringName, at: Vector2)
 
-## Step -> the copy keys' middle part (HAND_STEP_<X>_TITLE, game-copy §7.3).
-const STEP_KEYS: Dictionary[StringName, String] = {
-	&"open_lid": "OPEN", &"hooch": "HOOCH", &"discard": "DISCARD", &"flour": "FLOUR", &"water": "WATER",
-	&"stir": "STIR", &"band": "BAND", &"close_lid": "CLOSE",
+## The counter buttons' ids (ux §25.6) and the draft op each one runs.
+const BUTTON_OPS: Dictionary[StringName, StringName] = {
+	&"pour_out": JarDraft.OP_POUR_OUT, &"flour": JarDraft.OP_POUR_FLOUR, &"water": JarDraft.OP_POUR_WATER,
+	&"stir": JarDraft.OP_STIR,
 }
-## The steps with grams to aim for: a target, a tap of 1 g, "Do it for me" landing on target_g().
-const GRAM_STEPS: Array[StringName] = [&"discard", &"flour", &"water"]
-## The steps with an action button (ux §24.3: hidden on Open, Band and Close).
-const ACTION_STEPS: Array[StringName] = [&"hooch", &"discard", &"flour", &"water", &"stir"]
-## The steps with Next (ux §24.3: hidden on Open, Stir and Close).
-const NEXT_STEPS: Array[StringName] = [&"hooch", &"discard", &"flour", &"water", &"band"]
-## "Do it for me" on a gram step: the ramp's speed, held between ASSIST_MIN_S and ASSIST_MAX_S (ux §24.2).
-const ASSIST_RATE_G_S: float = 60.0
-const ASSIST_MIN_S: float = 0.6
-const ASSIST_MAX_S: float = 2.5
-## The assist holds its result this long, then goes to the next step.
-const ASSIST_HOLD_S: float = 0.5
-## Hooch's assist pours it all over the hold's pour time; Next after some pouring pours the rest in this.
-const HOOCH_REST_S: float = 0.6
-## Stir's assist fills the ring in STIR_ASSIST_S, then the SCRAPE_S scrape-down: 2.5 s in all (ux §24.2).
-const STIR_ASSIST_S: float = 1.5
-const SCRAPE_S: float = 1.0
-const BAND_ASSIST_S: float = 0.6
-## feed_tick on the action button's hold: one per this many grams (T2's jar gestures use the same).
+const POUR_OPS: Array[StringName] = [JarDraft.OP_POUR_OUT, JarDraft.OP_POUR_FLOUR, JarDraft.OP_POUR_WATER]
 const TICK_G: float = 5.0
-## stir_circle on the action button: one per this much stir (a jar circle adds 0.25).
-const STIR_CIRCLE: float = 0.25
+## "Do it for me" is tappable from 150 ms after Feed and starts when the entry ends (ux §25.6, §25.11).
+const DO_IT_READY_S: float = 0.15
+const ENTRY_S: float = 0.7
+## The lid's assist (§23.6), and the longest wait for the view's answer before an assist goes on anyway.
+const LID_ASSIST_S: float = 0.8
+const LID_WAIT_MAX_S: float = 3.0
+## The close stir: anything loose mixes in over 1.0 s before the lid (sourdough-scientist, ux §25.9). The audio
+## check reads it by name (audio §11.5).
+const CLOSE_STIR_S: float = 1.0
+## "Do it for me"'s timings (ux §25.6): a fixed part, half before the grams move and half after, plus the grams at
+## the op's rate.
+const ASSIST_OUT_FIXED_S: float = 0.7
+const ASSIST_OUT_G_S: float = 120.0
+const ASSIST_POUR_FIXED_S: float = 0.9
+const ASSIST_POUR_FAR_S: float = 1.1
+const ASSIST_POUR_G_S: float = 80.0
+const ASSIST_FAR_BAGS: Array[StringName] = [&"rye", &"spelt"]
+const ASSIST_STIR_S: float = 1.8
+const ASSIST_STIR_LEAD_S: float = 0.3
+const ASSIST_BAND_S: float = 0.4
+## A stir with nothing loose (hooch stirred in, or a stir for its own sake) still counts as a change.
+const STIR_MARK: float = 0.0001
 
 var session: GameSession = null
-## The one draft. Null when no feed is open.
-var draft: FeedDraft = null
-## The last feed's draft, kept after it ends (tests read it). Never saved.
-var last_draft: FeedDraft = null
-## Mirrors draft.step while a feed is open, else &"".
-var step: StringName = &""
-## The steps this feed shows, in order (Open only with the lid on, Hooch only with hooch).
-var steps: Array[StringName] = []
-## The action button's press.
+## The open counter's draft, or null.
+var draft: JarDraft = null
+## The last feed's draft as it ended (UiRoot reads its commit_kind() for the ending's toast).
+var last_draft: JarDraft = null
 var hold: HandHold = HandHold.new()
-## The clock the assists and the waits run on, in ms (tests replace it with hold.now_ms).
-var now_ms: Callable = Time.get_ticks_msec
-## Bus.hand_feed_ended emits so far (HF-09, HF-15).
+var notes: CounterNotes = CounterNotes.new()
+## One clock (ms) for the holds, the assists and the note slot. Tests replace it, then call tick().
+var now_ms: Callable = Time.get_ticks_msec:
+	set(value):
+		now_ms = value
+		hold.now_ms = value
+		notes.now_ms = value
+var controls_shown: bool = true
+## The reason key of the last refused start (a toast shows it), else &"".
+var last_refusal: StringName = &""
 var ending_count: int = 0
 var last_ending: StringName = &""
-## APPLICATION_PAUSED or FOCUS_OUT: the draft is kept and state_changed is ignored until on_resumed().
 var suspended: bool = false
-## Mirrors Bus.lid_changed.
+## The lid as the view last said: &"on", &"opening", &"off" or &"closing".
 var lid_state: StringName = &"on"
-## The --qa-hand-feed driver prints QA_HAND_FEED commit and applied around the commit (debug builds).
+## B7: the hint always shows and Skip never does (ux §25.10). Onboarding sets it before the counter opens.
+var tour: bool = false
+## Skip shows while "Do it for me" runs, from the second feed ever and never in B7.
+var skip_allowed: bool = false
+## Debug builds: the QA driver's lines (QA-P6-39).
 var qa_lines: bool = false
-## The bound note shows from the moment the amount reaches it (limit_key()).
-var bound_key: StringName = &""
+## T2's WorldView.prop_lead_s(op, flour_id) -> float: starts that prop's approach and says how long until it pours
+## (0 when it's already in place). UiRoot sets it when the view has it; without it the leads are this flow's own.
+var prop_lead: Callable = Callable()
 
 var _bus: Node = null
-var _prev_g: int = 0
-var _prev_limit: StringName = &""
-var _assisting: bool = false
-var _assist_from: float = 0.0
-var _assist_to: float = 0.0
-var _assist_t0: int = 0
-var _assist_ms: int = 0
-var _assist_then: Callable = Callable()
-var _advance_at_ms: int = -1
-var _scraping: bool = false
-var _tick_moved: float = 0.0
-var _hold_sent: bool = false
+var _dirty: bool = false
+var _opened_ms: int = 0
+## "Do it for me": the queue, the running step, its start and its value at the start.
+var _steps: Array[Dictionary] = []
+var _step: Dictionary = {}
+var _step_t0: int = 0
+var _step_from: float = 0.0
+var _step_lead_ms: int = 0
+## The close stir: running, its start and start k, and whether the lid is asked for after it (the button) or the
+## view seats it (the carry).
+var _closing: bool = false
+var _close_t0: int = 0
+var _close_from: float = 0.0
+var _close_then_lid: bool = false
+## Waiting for the lid to come off (a button pressed with the lid on, or the assist's open step).
+var _lid_wait: bool = false
+var _lid_wait_t0: int = 0
+## Lid on was asked for: the commit comes with the view's lid_changed(&"on").
+var _commit_wait: bool = false
+## This pour's tag.
+var _pour_op: StringName = &""
+var _pour_flour: StringName = &""
+var _pour_g: float = 0.0
+var _pour_hooch: bool = false
+## The press's haptics: the first flow sent, grams toward the next tick, circles toward the next circle, and a
+## stop or a full mix already pulsed.
+var _flow_sent: bool = false
+var _tick_g: float = 0.0
+var _circles: float = 0.0
+var _bound_sent: bool = false
+var _done_sent: bool = false
+var _routine_recorded: bool = false
 
 
 func _ready() -> void:
 	_bus = get_node_or_null(^"/root/Bus")
-	if _bus != null and _bus.has_signal(&"hand_feed_input"):
-		_bus.connect(&"hand_feed_input", _on_bus_input)
-		_bus.connect(&"lid_changed", _on_lid_changed)
+	if _bus == null:
+		return
+	var wires: Dictionary[StringName, Callable] = {
+		&"feed_op": _on_feed_op, &"feed_bag_picked": _on_bag_picked, &"feed_manual": _on_feed_manual,
+		&"feed_tapped": _on_feed_tapped, &"feed_close_held": _on_close_held, &"lid_changed": _on_lid_changed,
+	}
+	for sig: StringName in wires:
+		if _bus.has_signal(sig) and not _bus.is_connected(sig, wires[sig]):
+			_bus.connect(sig, wires[sig])
 
 
 func bind(s: GameSession) -> void:
@@ -107,290 +150,229 @@ func is_active() -> bool:
 	return draft != null
 
 
-## An assist or the wait after it (or after the scrape-down) runs: the panel's controls wait, ✕ still works.
+## Something runs on its own: "Do it for me", the close stir, a lid wait or the wait for the commit.
 func is_busy() -> bool:
-	return _assisting or _advance_at_ms >= 0
+	return is_assisting() or _closing or _lid_wait or _commit_wait
 
 
-## Starts a hand feed (tests and the QA driver; UiRoot checks first, then calls begin()). Returns &"" when it
-## started, else the refusal's key (Session.begin_hand_feed()), and nothing starts.
-func start(flour_id: StringName, hydration_pct: float, amount_id: StringName, plan: FeedAction,
-		lid: StringName) -> StringName:
+## "Do it for me" is running: the bar and the lid button are disabled, Skip may show.
+func is_assisting() -> bool:
+	return not _step.is_empty() or not _steps.is_empty()
+
+
+## The lid was asked for, or the close stir runs: the feed is finishing.
+func is_closing() -> bool:
+	return _closing or _commit_wait
+
+
+## "Do it for me" can be tapped (150 ms after the counter opened, ux §25.6).
+func can_do_it() -> bool:
+	return is_active() and not suspended and not is_assisting() and not is_closing() \
+		and _now() - _opened_ms >= _ms(DO_IT_READY_S)
+
+
+# ------------------------------------------------------------------ opening
+## Opens the counter: Session.begin_feed(), then begin(). Returns &"" when it opened, else the refusal's key, and
+## nothing opens (last_refusal holds it).
+func start() -> StringName:
 	if is_active():
 		return &""
+	last_refusal = &""
 	if session == null:
-		return GameSession.NOT_READY_KEY
-	var d: FeedDraft = session.begin_hand_feed(flour_id, hydration_pct, amount_id)
+		last_refusal = GameSession.NOT_READY_KEY
+		return last_refusal
+	var d: JarDraft = session.begin_feed()
 	if d == null:
-		return GameSession.NOT_READY_KEY
-	if d.is_refused():
-		return d.reason_key
-	begin(d, plan, lid)
-	return &""
+		last_refusal = GameSession.NOT_READY_KEY
+	elif d.is_refused():
+		last_refusal = d.reason_key
+	else:
+		begin(d)
+	return last_refusal
 
 
-## Opens the flow on a draft the Session gave (not refused). `plan` is the feed sheet's preview action: its
-## grams are the targets and its hooch choice the Hooch step's plan (T1: the target can be replaced). `lid` is
-## the lid's state now: Open shows only when it isn't off. The first Bus.hand_feed_changed goes out here.
-func begin(d: FeedDraft, plan: FeedAction, lid: StringName) -> void:
-	if is_active() or d == null:
+## Opens the flow on a draft the Session gave (not refused). The lid's real state goes in, and the first
+## Bus.feed_draft_changed goes out here.
+func begin(d: JarDraft) -> void:
+	if is_active() or d == null or d.is_refused():
 		return
-	if plan != null:
-		d.target = plan.copy()
-	lid_state = lid
 	suspended = false
-	steps = steps_for(d, lid != &"off")
+	d.lid_off = lid_state == &"off"
+	if d.lid_off:
+		d.was_opened = true
 	draft = d
 	last_draft = d
-	_enter(steps[0])
+	controls_shown = true
+	_opened_ms = _now()
+	_routine_recorded = false
+	_reset_motion()
+	var history: PlayerHistory = session.get_history() if session != null else null
+	skip_allowed = not tour and history != null and history.real_feeds >= 1
+	notes.b7 = tour
+	notes.open(_routine_due(), _last_time_args(history))
+	notes.slot(d)
 	_send_changed()
 
 
-## The steps a feed shows (mechanics §15.2): Open only with the lid on, Hooch only with visible hooch.
-static func steps_for(d: FeedDraft, lid_on: bool) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for s: StringName in FeedDraft.STEPS:
-		if s == FeedDraft.STEP_OPEN_LID and not lid_on:
-			continue
-		if s == FeedDraft.STEP_HOOCH and d.hooch_g <= 0.0:
-			continue
-		out.append(s)
-	return out
+# ------------------------------------------------------------------ the buttons (ux §25.6)
+## A counter button goes down: `op_or_button` is a button id (BUTTON_OPS) or the draft op. With the lid on it runs
+## the lid-off assist first, and the hold carries on if the finger is still down. Buttons act only while the
+## controls show and no assist runs.
+func press(op_or_button: StringName) -> void:
+	var op: StringName = BUTTON_OPS.get(op_or_button, op_or_button)
+	if not _can_press() or not BUTTON_OPS.values().has(op):
+		return
+	notes.touch()
+	_end_pour()
+	hold.press(op)
+	_flow_sent = false
+	_tick_g = 0.0
+	_circles = 0.0
+	_bound_sent = false
+	_done_sent = false
+	if not draft.lid_off:
+		_ask_lid_off()
 
 
-# ------------------------------------------------------------------ what the panel shows
-## The step's title, prompt and action keys.
-func title_key() -> StringName:
-	return StringName("HAND_STEP_%s_TITLE" % STEP_KEYS.get(step, "OPEN"))
-
-
-func prompt_key() -> StringName:
-	if step == FeedDraft.STEP_HOOCH and draft != null and draft.hooch_poured_g > 0.0:
-		return &"HAND_STEP_HOOCH_POURING_PROMPT"
-	if step == FeedDraft.STEP_DISCARD and keeps_all():
-		return &"HAND_STEP_DISCARD_ALL_PROMPT"
-	return StringName("HAND_STEP_%s_PROMPT" % STEP_KEYS.get(step, "OPEN"))
-
-
-## The prompt's placeholders: {keep_g}, {flour_g}, {water_g} (the targets), {grams} (all of the jar).
-func prompt_args() -> Dictionary:
-	if draft == null:
-		return {}
-	return {
-		"keep_g": maxi(draft.target_g(FeedDraft.STEP_DISCARD), 0),
-		"flour_g": maxi(draft.target_g(FeedDraft.STEP_FLOUR), 0),
-		"water_g": maxi(draft.target_g(FeedDraft.STEP_WATER), 0),
-		"grams": maxi(draft.target_g(FeedDraft.STEP_DISCARD), 0),
-	}
-
-
-## Discard when the jar holds no more than the keep: keep all of it (narrative's DISCARD_ALL prompt).
-func keeps_all() -> bool:
-	return draft != null and draft.target_g(FeedDraft.STEP_DISCARD) >= roundi(draft.available_g())
-
-
-func action_key() -> StringName:
-	return StringName("HAND_ACTION_%s" % STEP_KEYS.get(step, "OPEN")) if ACTION_STEPS.has(step) else &""
-
-
-## The target line's key, HAND_TARGET_KEEP or _ADD, or &"" on steps with no target.
-func target_key() -> StringName:
-	match step:
-		FeedDraft.STEP_DISCARD:
-			return &"HAND_TARGET_KEEP"
-		FeedDraft.STEP_FLOUR, FeedDraft.STEP_WATER:
-			return &"HAND_TARGET_ADD"
-	return &""
-
-
-func target_g() -> int:
-	return draft.target_g(step) if draft != null and GRAM_STEPS.has(step) else -1
-
-
-## The note slot (ux §24.3): why Next waits, then a bound reached, then a soft note, then HAND_ON_TARGET.
-## &"" for none. Never a color alone: the note is the words.
-func note_key() -> StringName:
-	if draft == null:
-		return &""
-	if NEXT_STEPS.has(step):
-		var wait: StringName = draft.can_advance()
-		if wait != &"" and wait != FeedDraft.WAIT_STIR:
-			return wait
-	if bound_key != &"":
-		return bound_key
-	var soft: Array[StringName] = draft.notes()
-	if not soft.is_empty():
-		return soft[0]
-	var t: int = target_g()
-	if t >= 0 and draft.scale_g() == t:
-		return &"HAND_ON_TARGET"
-	return &""
-
-
-func note_args(key: StringName) -> Dictionary:
-	if draft == null:
-		return {}
-	var g: int = draft.bound_g(key)
-	return {"grams": g} if g >= 0 else {}
-
-
-## Next shows on this step (the panel greys it while it waits).
-func has_next() -> bool:
-	return NEXT_STEPS.has(step)
-
-
-## Next waits on the draft (it stays tappable and pulses the note).
-func next_waits() -> bool:
-	return draft != null and has_next() and draft.can_advance() != &""
-
-
-func can_go_back() -> bool:
-	return draft != null and draft.back_step() != &""
-
-
-## Past the target nothing can be taken back out, so "Do it for me" dims for that step (ux §24.2).
-func do_it_dimmed() -> bool:
-	if draft == null:
-		return true
-	var t: int = target_g()
-	if t < 0:
+## The button comes up. Returns true when it was a tap: Pour out and Water move 1 g, Stir one circle, and Flour
+## moves nothing (its tap opens the tray, the controls' job).
+func release(op_or_button: StringName) -> bool:
+	var op: StringName = BUTTON_OPS.get(op_or_button, op_or_button)
+	if draft == null or not hold.held or hold.op != op:
 		return false
-	var g: int = draft.scale_g()
-	return g < t if step == FeedDraft.STEP_DISCARD else g > t
-
-
-## The action button's fill, 0..1: how far the step's amount is toward its end.
-func action_fill() -> float:
-	if draft == null:
-		return 0.0
-	match step:
-		FeedDraft.STEP_HOOCH:
-			return clampf(draft.hooch_poured_g / maxf(draft.hooch_g, 0.001), 0.0, 1.0)
-		FeedDraft.STEP_STIR:
-			return clampf(draft.stir, 0.0, 1.0)
-		FeedDraft.STEP_DISCARD:
-			var span: float = draft.available_g() - float(target_g())
-			return clampf((draft.available_g() - draft.kept_g) / span, 0.0, 1.0) if span > 0.0 else 1.0
-		FeedDraft.STEP_FLOUR, FeedDraft.STEP_WATER:
-			var t: int = target_g()
-			return clampf(float(draft.scale_g()) / float(t), 0.0, 1.0) if t > 0 else 0.0
-	return 0.0
-
-
-# ------------------------------------------------------------------ the player's controls
-## Next (ux §24.2). A waiting Next pulses its note with two light haptics.
-func next() -> void:
-	if draft == null or is_busy() or not has_next():
-		return
-	if draft.can_advance() != &"":
-		_bus_emit(&"feedback", &"feed_bound")
-		_bus_emit(&"feedback", &"feed_bound")
-		note_pulsed.emit()
-		return
-	if step == FeedDraft.STEP_HOOCH:
-		if draft.hooch_poured_g > 0.0 and draft.hooch_poured_g < draft.hooch_g:
-			# The sim's choice is all or nothing: Next pours off the rest on its own (ux §24.2).
-			_ramp(draft.hooch_poured_g, draft.hooch_g, HOOCH_REST_S, _finish_hooch)
-			return
-		draft.finish_hooch()
-	_advance()
-
-
-## ‹ (ux §24.5): Flour to Discard while no flour is in, Water to Flour until stirring starts.
-func back() -> void:
-	if draft == null or is_busy():
-		return
-	var to: StringName = draft.back_step()
-	if to == &"":
-		return
-	_enter(to)
-	_send_changed()
-
-
-## HAND_BTN_MORE_FLOUR, inline in HAND_NOTE_TOTAL_MIN: back to Flour.
-func more_flour() -> void:
-	if step == FeedDraft.STEP_WATER:
-		back()
-
-
-## ✕: ends the feed with nothing applied, no confirm (mechanics §15.5).
-func cancel() -> void:
-	if draft != null:
-		_end(FeedDraft.ENDING_CANCELED)
-
-
-## "Do it for me" (ux §24.2): lands exactly on the target, holds it 500 ms, then goes to the next step.
-func do_it() -> void:
-	if draft == null or is_busy():
-		return
-	hold.cancel()
-	match step:
-		FeedDraft.STEP_OPEN_LID:
-			_bus_emit(&"lid_requested", true)
-		FeedDraft.STEP_CLOSE_LID:
-			_bus_emit(&"lid_requested", false)
-		FeedDraft.STEP_HOOCH:
-			var pour: bool = draft.target != null and draft.target.hooch_choice == FeedDraft.HOOCH_POUR_OFF
-			if pour or draft.hooch_poured_g > 0.0:
-				var secs: float = HandHold.HOOCH_POUR_S * (1.0 - draft.hooch_poured_g / maxf(draft.hooch_g, 0.001))
-				_ramp(draft.hooch_poured_g, draft.hooch_g, maxf(secs, ASSIST_MIN_S), _finish_hooch)
-			else:
-				draft.finish_hooch()
-				_send_changed()
-				_advance_after(ASSIST_HOLD_S)
-		FeedDraft.STEP_DISCARD, FeedDraft.STEP_FLOUR, FeedDraft.STEP_WATER:
-			if do_it_dimmed():
-				return
-			var t: float = float(target_g())
-			var now: float = _value()
-			var secs: float = clampf(absf(t - now) / ASSIST_RATE_G_S, ASSIST_MIN_S, ASSIST_MAX_S)
-			_ramp(now, t, secs, _advance_after.bind(ASSIST_HOLD_S))
-		FeedDraft.STEP_STIR:
-			_ramp(draft.stir, 1.0, STIR_ASSIST_S * (1.0 - draft.stir), Callable())
-		FeedDraft.STEP_BAND:
-			var from: float = draft.band_k if draft.band_k >= 0.0 else 0.0
-			_ramp(from, surface_k(), BAND_ASSIST_S, _advance_after.bind(ASSIST_HOLD_S))
-
-
-## The band's level at the starter's surface (T2's k): the draft's visuals' level over the jar's top level.
-func surface_k() -> float:
-	if session == null or draft == null:
-		return 0.0
-	var v: VisualParams = session.feed_draft_visuals(draft)
-	return clampf(v.level_m / VisualMapper.LEVEL_M_MAX, 0.0, 1.0) if v != null else 0.0
-
-
-## The action button goes down (a hold, or a tap on release).
-func press_action() -> void:
-	if draft == null or is_busy() or not ACTION_STEPS.has(step):
-		return
-	hold.press(step, draft.hooch_g)
-	_tick_moved = 0.0
-	_hold_sent = false
-
-
-func release_action() -> void:
-	if not hold.held:
-		return
 	var tap: float = hold.release()
-	if tap > 0.0 and draft != null:
-		_bus_emit(&"feedback", &"feed_tick")
-		_apply_amount(step, tap)
+	var was_tap: bool = hold.was_tap
+	if was_tap and tap > 0.0 and draft.lid_off:
+		var got: float = _apply(op, tap)
+		if got > 0.0:
+			_feedback(&"stir_circle" if op == JarDraft.OP_STIR else &"feed_tick")
+			_check_mixed(op)
+	_end_pour()
+	notes.pour_ended()
+	return was_tap
 
 
-## One frame of the press, the assist and the waits (also called by tests after moving now_ms).
-func tick() -> void:
+## Selects a bag (the tray's chips; T2's feed_bag_picked comes through here too).
+func pick_bag(id: StringName) -> void:
+	if draft != null and draft.pick_bag(id):
+		_mark_dirty()
+
+
+## The same path as Bus.feed_op (QA and tests).
+func apply_op(op: StringName, amount: float) -> float:
+	if draft == null or suspended:
+		return 0.0
+	return _apply(op, amount)
+
+
+## One assist op (from JarDraft.assist_ops()) lands at once, as Skip lands it (the QA driver's points). The lid
+## ops are the lid's job and do nothing here.
+func land(step: Dictionary) -> void:
+	if draft == null or suspended or not draft.lid_off:
+		return
+	_land(step)
+	_end_pour()
+	_mark_dirty()
+
+
+## "Lid off" in the pill row: the §23.6 assist.
+func lid_off() -> void:
+	if draft == null or suspended or is_assisting() or lid_state != &"on":
+		return
+	notes.touch()
+	_ask_lid_off()
+
+
+## "Lid on" in the pill row: the close stir when anything is loose (1.0 s), then Bus.lid_requested(false). The
+## commit comes with the view's lid_changed(&"on", &"assist").
+func lid_on() -> void:
+	if draft == null or suspended or is_assisting() or is_closing() or lid_state == &"on":
+		return
+	notes.touch()
+	hold.cancel()
+	_end_pour()
+	notes.twist()
+	if draft.loose_g() > 0.0:
+		_start_close_stir(true)
+	else:
+		_ask_lid_on()
+
+
+## ✕ or Android back: canceled, any time.
+func cancel() -> void:
 	if draft == null:
 		return
-	var now: int = int(now_ms.call())
-	if hold.held and not suspended:
-		_pull_hold()
-	if _assisting:
-		_step_assist(now)
-	if _advance_at_ms >= 0 and now >= _advance_at_ms and draft != null:
-		_advance_at_ms = -1
-		_scraping = false
-		_advance()
+	_end(JarDraft.ENDING_CANCELED)
+
+
+## "Do it for me" (ux §25.6): the draft's assist ops from where the jar is now, toward the targets fixed at open.
+## It waits for the entry to end, and a manual press stops it.
+func do_it() -> void:
+	if not can_do_it():
+		return
+	notes.touch()
+	hold.cancel()
+	_end_pour()
+	_steps = draft.assist_ops()
+	_step = {}
+	_mark_dirty()
+
+
+## Skip while "Do it for me" runs (from the second feed ever, never in B7): every remaining op lands at once, then
+## the lid goes on and the feed commits.
+func skip() -> void:
+	if draft == null or suspended or not is_assisting() or not skip_allowed:
+		return
+	var rest: Array[Dictionary] = []
+	if not _step.is_empty():
+		rest.append(_step)
+	rest.append_array(_steps)
+	_stop_assist()
+	_lid_wait = false
+	_end_pour()
+	for s: Dictionary in rest:
+		_land(s)
+	_end_pour()
+	_mark_dirty()
+	notes.twist()
+	if lid_state == &"on":
+		_commit()
+	else:
+		_ask_lid_on()
+
+
+## The handle, or any tap in 3D: the controls come back (220 ms, the controls' job).
+func show_controls() -> void:
+	if draft == null or controls_shown:
+		return
+	controls_shown = true
+	controls_changed.emit(true)
+
+
+func hide_controls() -> void:
+	if draft == null or not controls_shown:
+		return
+	controls_shown = false
+	controls_changed.emit(false)
+
+
+## Steps the holds, the assists and the close stir, and sends the frame's feed_draft_changed. _process calls it
+## every frame; tests call it after moving now_ms.
+func tick() -> void:
+	if draft == null or suspended:
+		return
+	_check_lid_wait()
+	_pull_hold()
+	_step_close()
+	if draft == null:
+		return
+	_step_assist()
+	if draft == null:
+		return
+	notes.slot(draft)
+	_record_routine()
+	if _dirty:
+		_send_changed()
 
 
 func _process(_delta: float) -> void:
@@ -398,263 +380,533 @@ func _process(_delta: float) -> void:
 
 
 # ------------------------------------------------------------------ the Bus and the Session
-func _on_bus_input(input_step: StringName, amount: float) -> void:
-	if draft == null or suspended or _assisting:
+func _on_feed_op(op: StringName, amount: float) -> void:
+	if draft == null or suspended:
 		return
-	_apply_amount(input_step, amount)
+	_apply(op, amount)
+
+
+func _on_bag_picked(flour_id: StringName) -> void:
+	pick_bag(flour_id)
+
+
+func _on_feed_manual(active: bool) -> void:
+	if draft == null or suspended:
+		return
+	notes.touch()
+	if active:
+		_stop_assist()
+		hold.cancel()
+		hide_controls()
+		notes.pour_started()
+	else:
+		_end_pour()
+		notes.pour_ended()
+
+
+func _on_feed_tapped(target: StringName, at: Vector2) -> void:
+	if draft == null or suspended:
+		return
+	notes.touch()
+	var was_shown: bool = controls_shown
+	show_controls()
+	# A tap while the controls show names the prop (ux §25.5); a tap that brings them back does only that.
+	if was_shown:
+		tapped.emit(target, at)
+
+
+## The carried lid hovers at the mouth with something loose: the close stir, then the view seats the lid.
+func _on_close_held() -> void:
+	if draft == null or suspended or _closing:
+		return
+	notes.twist()
+	_start_close_stir(false)
 
 
 func _on_lid_changed(state: StringName, cause: StringName) -> void:
 	lid_state = state
 	if draft == null:
 		return
-	if step == FeedDraft.STEP_OPEN_LID and state == &"off":
-		_advance()
-	elif step == FeedDraft.STEP_CLOSE_LID and state == &"on" and (cause == &"player" or cause == &"assist"):
+	draft.lid_off = state == &"off"
+	if draft.lid_off:
+		draft.was_opened = true
+	if state == &"closing":
+		notes.twist()
+	_mark_dirty()
+	if state == &"on" and (cause == &"player" or cause == &"assist") and not suspended:
 		# The lid's own snap or auto close never applies a feed (HF-15).
 		_commit()
 
 
 func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> void:
-	if draft == null or suspended or step == FeedDraft.STEP_DONE:
+	if draft == null or suspended:
 		return
 	if snapshot != null and not snapshot.can_feed:
-		_end(FeedDraft.ENDING_MOLD)
+		_end(JarDraft.ENDING_MOLD)
 		return
-	_send_changed()
+	_mark_dirty()
 
 
-## UiRoot calls this first on Session.resumed (architecture §16.5): resume at the same step, or end with mold
-## or expired. T2 runs the same FeedDraft.survives_resume() on the same summary.
+## UiRoot calls this first on Session.resumed (architecture §16.5, kept for 6D): resume as it was, or end with
+## mold or expired.
 func on_resumed(summary: CatchUpResult) -> void:
 	if draft == null:
 		return
 	suspended = false
 	var snap: StarterSnapshot = session.get_snapshot() if session != null else null
 	if snap != null and not snap.can_feed:
-		_end(FeedDraft.ENDING_MOLD)
-	elif not FeedDraft.survives_resume(summary):
-		_end(FeedDraft.ENDING_EXPIRED)
+		_end(JarDraft.ENDING_MOLD)
+	elif not JarDraft.survives_resume(summary):
+		_end(JarDraft.ENDING_EXPIRED)
 	else:
 		_send_changed()
 
 
-## APPLICATION_PAUSED or FOCUS_OUT: keep the draft, drop the press, ignore state_changed until resumed.
+## The background: keep the draft (and the controls as they were), drop the press and any motion.
 func suspend() -> void:
 	if draft == null:
 		return
 	suspended = true
 	hold.cancel()
+	_stop_assist()
+	_closing = false
+	_lid_wait = false
+	_end_pour()
 
 
-## WM_CLOSE_REQUEST (a desktop quit): the draft is dropped with the process. No signal: nothing is left to show.
+## A desktop quit: the draft goes with the process, with no signal.
 func drop() -> void:
 	draft = null
-	step = &""
 	suspended = false
-	_stop_motion()
+	_reset_motion()
 
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		NOTIFICATION_APPLICATION_PAUSED:
 			suspend()
+		NOTIFICATION_APPLICATION_FOCUS_OUT:
+			# D-116: a QA run behind other windows keeps its feed (Session.ignores_focus_loss()).
+			if session == null or not session.ignores_focus_loss():
+				suspend()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			drop()
 
 
-# ------------------------------------------------------------------ internals
-## Every amount, whatever moved it, goes through the draft here. Returns what the draft accepted.
-func _apply_amount(input_step: StringName, amount: float) -> float:
-	if draft == null or input_step != step or step == FeedDraft.STEP_DONE:
-		return 0.0
-	var accepted: float = draft.apply_input(input_step, amount)
-	_after_change()
-	return accepted
-
-
-## Haptics and notes from the change, then hand_feed_changed in the same call (T2 reads the draft right after).
-func _after_change() -> void:
-	var g: int = draft.scale_g()
-	var t: int = target_g()
-	if t >= 0 and g != _prev_g and ((_prev_g < t and g >= t) or (_prev_g > t and g <= t)):
-		_bus_emit(&"feedback", &"feed_target")
-	var limit: StringName = draft.limit_key()
-	if limit != &"" and limit != _prev_limit:
-		_bus_emit(&"feedback", &"feed_bound")
-		_bus_emit(&"feedback", &"feed_bound")
-	bound_key = limit
-	_prev_limit = limit
-	_prev_g = g
-	if step == FeedDraft.STEP_STIR and draft.stir >= 1.0 and not _scraping:
-		# The ring is full: the scrape-down plays (T2), then Band (ux §24.2).
-		_scraping = true
-		_assisting = false
-		hold.cancel()
-		_bus_emit(&"feedback", &"stir_done")
-		_advance_at_ms = int(now_ms.call()) + _ms(SCRAPE_S)
-	_send_changed()
-
-
-func _pull_hold() -> void:
-	var distance: float = INF
-	var t: int = target_g()
-	if t >= 0:
-		distance = _value() - float(t) if step == FeedDraft.STEP_DISCARD else float(t) - _value()
-	var amount: float = hold.pull(distance)
-	if hold.is_holding() and not _hold_sent:
-		_hold_sent = true
-		_bus_emit(&"feedback", &"feed_hold")
-	if amount <= 0.0:
-		return
-	var accepted: float = _apply_amount(step, amount)
-	if accepted < amount - 0.0001:
-		hold.stop()
-	_tick_moved += accepted
-	var unit: float = STIR_CIRCLE if step == FeedDraft.STEP_STIR else TICK_G
-	if step != FeedDraft.STEP_HOOCH:
-		while _tick_moved >= unit:
-			_tick_moved -= unit
-			_bus_emit(&"feedback", &"stir_circle" if step == FeedDraft.STEP_STIR else &"feed_tick")
-
-
-## The step's measured value in the assist's unit: kept, flour or water grams, hooch poured, stir, band.
-func _value() -> float:
-	match step:
-		FeedDraft.STEP_DISCARD:
-			return draft.kept_g
-		FeedDraft.STEP_FLOUR:
-			return draft.flour_g
-		FeedDraft.STEP_WATER:
-			return draft.water_g
-		FeedDraft.STEP_HOOCH:
-			return draft.hooch_poured_g
-		FeedDraft.STEP_STIR:
-			return draft.stir
-		FeedDraft.STEP_BAND:
-			return draft.band_k
-	return 0.0
-
-
-func _ramp(from: float, to: float, secs: float, then: Callable) -> void:
-	_assisting = true
-	_assist_from = from
-	_assist_to = to
-	_assist_t0 = int(now_ms.call())
-	_assist_ms = maxi(_ms(secs), 1)
-	_assist_then = then
-	_step_assist(_assist_t0)
-
-
-func _step_assist(now: int) -> void:
-	var p: float = clampf(float(now - _assist_t0) / float(_assist_ms), 0.0, 1.0)
-	var want: float = lerpf(_assist_from, _assist_to, p) if p < 1.0 else _assist_to
-	var amount: float = want - _value()
-	if step == FeedDraft.STEP_DISCARD:
-		amount = -amount
-	if step == FeedDraft.STEP_BAND:
-		amount = want
-	if absf(amount) > 0.0 or step == FeedDraft.STEP_BAND:
-		_apply_amount(step, amount)
-	if p >= 1.0 and _assisting and draft != null:
-		_assisting = false
-		var then: Callable = _assist_then
-		_assist_then = Callable()
-		if then.is_valid():
-			then.call()
-
-
-func _finish_hooch() -> void:
-	if draft == null:
-		return
-	draft.finish_hooch()
-	_send_changed()
-	_advance_after(ASSIST_HOLD_S)
-
-
-func _advance_after(secs: float) -> void:
-	_advance_at_ms = int(now_ms.call()) + _ms(secs)
-
-
-## To the next shown step. close_lid has none: the lid's close commits.
-func _advance() -> void:
-	if draft == null:
-		return
-	var i: int = steps.find(step)
-	if i < 0 or i + 1 >= steps.size():
-		return
-	_enter(steps[i + 1])
-	_send_changed()
-
-
-func _enter(s: StringName) -> void:
-	_stop_motion()
-	step = s
-	draft.step = s
-	_prev_g = draft.scale_g()
-	_prev_limit = draft.limit_key()
-	bound_key = &""
-	step_changed.emit(s)
-
-
-func _stop_motion() -> void:
-	hold.cancel()
-	_assisting = false
-	_assist_then = Callable()
-	_advance_at_ms = -1
-	_scraping = false
-
-
-## The commit (architecture §16.5): leave close_lid for done, then apply once, then hand_feed_ended(applied).
+# ------------------------------------------------------------------ the commit and the endings
+## The one commit (ADR-018): a feed or an adjust applies once; nothing done cancels quietly.
 func _commit() -> void:
-	if draft == null or step != FeedDraft.STEP_CLOSE_LID:
+	if draft == null:
 		return
-	_enter(FeedDraft.STEP_DONE)
+	_commit_wait = false
+	_closing = false
+	hold.cancel()
+	_stop_assist()
+	_end_pour()
+	var kind: StringName = draft.commit_kind()
+	if kind == JarDraft.COMMIT_NONE:
+		_end(JarDraft.ENDING_CANCELED)
+		return
 	var action: FeedAction = draft.to_action()
-	var preview: FeedPreview = session.preview_feed(action.copy())
+	var preview: FeedPreview = null
+	if kind == JarDraft.COMMIT_FEED and session != null:
+		preview = session.preview_feed(action.copy())
 	if qa_lines:
-		print("QA_HAND_FEED commit kept=%d flour=%d water=%d" % [roundi(action.kept_g),
-			roundi(action.flour_total_g()), roundi(action.water_g)])
+		print("QA_HAND_FEED commit " + qa_grams(draft))
+	if session == null:
+		_end(JarDraft.ENDING_REFUSED)
+		return
 	var result: ActionResult = session.apply(action)
-	if qa_lines and result.ok:
-		print("QA_HAND_FEED applied")
-	if result.ok:
-		_end(FeedDraft.ENDING_APPLIED, result, preview)
+	if result != null and result.ok:
+		if qa_lines:
+			print("QA_HAND_FEED applied")
+		_end(JarDraft.ENDING_APPLIED, result, preview)
 	else:
-		_end(FeedDraft.ENDING_REFUSED, result)
+		_end(JarDraft.ENDING_REFUSED, result)
 
 
 func _end(ending: StringName, result: ActionResult = null, preview: FeedPreview = null) -> void:
 	if draft == null:
 		return
+	last_draft = draft
 	draft = null
-	step = &""
 	suspended = false
-	bound_key = &""
-	_stop_motion()
+	_reset_motion()
+	controls_shown = true
 	ending_count += 1
 	last_ending = ending
-	_bus_emit(&"hand_feed_ended", ending)
+	_bus_emit(&"hand_feed_ended", [ending])
 	ended.emit(ending, result, preview)
 
 
-func _send_changed() -> void:
-	if draft == null or suspended or step == FeedDraft.STEP_DONE:
+## QA-P6-39: `kept=%.3f <flour_id>=%.3f ... water=%.3f`, every bag in JarDraft.bags order (0.000 if none).
+static func qa_grams(d: JarDraft) -> String:
+	var parts: PackedStringArray = PackedStringArray(["kept=%.3f" % d.kept_g])
+	for id: StringName in d.bags:
+		parts.append("%s=%.3f" % [id, float(d.flours_g.get(id, 0.0))])
+	parts.append("water=%.3f" % d.water_g)
+	return " ".join(parts)
+
+
+# ------------------------------------------------------------------ internals
+func _can_press() -> bool:
+	return draft != null and not suspended and controls_shown and not is_assisting() and not is_closing()
+
+
+## Every change goes through the draft here. Returns what the draft accepted.
+func _apply(op: StringName, amount: float) -> float:
+	var hooch_before: bool = draft.hooch_state == JarDraft.HOOCH_ON_TOP
+	var hooch_g: float = draft.hooch_g if hooch_before else 0.0
+	var got: float = draft.apply_op(op, amount)
+	_after_op(op, got, hooch_before, hooch_g)
+	return got
+
+
+## What every op shares: the note slot, the limit, the pour tag and the frame's redraw.
+func _after_op(op: StringName, got: float, hooch_before: bool, hooch_g: float) -> void:
+	if draft.last_limit != &"":
+		notes.limit(draft.last_limit)
+		_mark_dirty()
+	if not got > 0.0:
 		return
-	var visuals: VisualParams = session.feed_draft_visuals(draft) if session != null else VisualParams.new()
-	_bus_emit2(&"hand_feed_changed", draft, visuals)
+	if op != JarDraft.OP_BAND:
+		notes.changed()
+	_mark_dirty()
+	if not POUR_OPS.has(op):
+		return
+	var flour_id: StringName = draft.bag if op == JarDraft.OP_POUR_FLOUR else &""
+	if _pour_op != op or _pour_flour != flour_id:
+		_end_pour()
+		_pour_op = op
+		_pour_flour = flour_id
+		_pour_g = 0.0
+		_pour_hooch = false
+	if hooch_before and draft.hooch_state != JarDraft.HOOCH_ON_TOP:
+		_pour_hooch = true
+		_pour_g += maxf(got - hooch_g, 0.0)
+	else:
+		_pour_g += got
+	pour_changed.emit(_pour_op, _pour_flour, _pour_g, _tag_is_hooch(), true)
+
+
+func _tag_is_hooch() -> bool:
+	return _pour_hooch and _pour_g < 0.5
+
+
+func _end_pour() -> void:
+	if _pour_op == &"":
+		return
+	pour_changed.emit(_pour_op, _pour_flour, _pour_g, _tag_is_hooch(), false)
+	_pour_op = &""
+	_pour_flour = &""
+	_pour_g = 0.0
+	_pour_hooch = false
+
+
+## A held button: the grams (or circles) since the last frame, with its haptics. The lid's wait moves nothing.
+func _pull_hold() -> void:
+	if not hold.held or hold.stopped or _lid_wait:
+		return
+	if hold.is_holding() and not hold.lead_set:
+		hold.lead_set = true
+		hold.lead_ms = _prop_lead_ms(hold.op, draft.bag if hold.op == JarDraft.OP_POUR_FLOUR else &"", 0.0)
+	var amount: float = hold.pull()
+	if not amount > 0.0:
+		return
+	if POUR_OPS.has(hold.op) and not notes.is_pouring():
+		notes.pour_started()
+	var got: float = _apply(hold.op, amount)
+	if hold.op == JarDraft.OP_STIR:
+		_circles += got
+		while _circles >= 1.0:
+			_circles -= 1.0
+			_feedback(&"stir_circle")
+		_check_mixed(hold.op)
+		return
+	if got > 0.0:
+		if not _flow_sent:
+			_flow_sent = true
+			_feedback(&"feed_hold")
+		_tick_g += got
+		while _tick_g >= TICK_G:
+			_tick_g -= TICK_G
+			_feedback(&"feed_tick")
+	if draft.last_limit != &"":
+		hold.stop()
+		_bound_once()
+
+
+func _bound_once() -> void:
+	if not _bound_sent:
+		_bound_sent = true
+		_feedback(&"feed_bound")
+
+
+## stir_done once, when a button or an assist leaves nothing loose (the view sends its own for the spoon).
+func _check_mixed(op: StringName) -> void:
+	if _done_sent or (op != JarDraft.OP_STIR and op != JarDraft.OP_STIR_TO):
+		return
+	if draft.stirred and draft.loose_g() <= 0.0:
+		_done_sent = true
+		_feedback(&"stir_done")
+
+
+func _ask_lid_off() -> void:
+	_lid_wait = true
+	_lid_wait_t0 = _now()
+	_bus_emit(&"lid_requested", [true])
+
+
+func _ask_lid_on() -> void:
+	_commit_wait = true
+	_bus_emit(&"lid_requested", [false])
+
+
+## The lid came off (or the view never answered): a held button carries on with a fresh ramp.
+func _check_lid_wait() -> void:
+	if not _lid_wait:
+		return
+	if draft.lid_off or _now() - _lid_wait_t0 >= _ms(LID_WAIT_MAX_S):
+		_lid_wait = false
+		if hold.held:
+			hold.press(hold.op)
+
+
+func _start_close_stir(then_lid: bool) -> void:
+	_closing = true
+	_close_then_lid = then_lid
+	_close_t0 = _now()
+	_close_from = draft.mixed_k()
+	_done_sent = false
+
+
+func _step_close() -> void:
+	if not _closing:
+		return
+	var k: float = clampf(float(_now() - _close_t0) / float(maxi(_ms(CLOSE_STIR_S), 1)), 0.0, 1.0)
+	draft.stir_to(lerpf(_close_from, 1.0, k))
+	_after_op(JarDraft.OP_STIR_TO, STIR_MARK, false, 0.0)
+	if k >= 1.0 or draft.loose_g() <= 0.0:
+		draft.stir_to(1.0)
+		_closing = false
+		_check_mixed(JarDraft.OP_STIR_TO)
+		if _close_then_lid:
+			_ask_lid_on()
+
+
+## "Do it for me": one step at a time, each a lead, a ramp of its value and a tail (ux §25.6's timings).
+func _step_assist() -> void:
+	if _step.is_empty():
+		if _steps.is_empty() or _now() - _opened_ms < _ms(ENTRY_S):
+			return
+		_step = _steps.pop_front()
+		_step_t0 = _now()
+		_step_from = _value_of(_step)
+		_step_lead_ms = _step_lead(_step)
+		_bound_sent = false
+		_done_sent = false
+		var first: StringName = _step["op"]
+		if first == JarDraft.HINT_OPEN_LID:
+			if lid_state == &"on":
+				_ask_lid_off()
+			else:
+				_step = {}
+			return
+		if first == JarDraft.HINT_CLOSE_LID:
+			_step = {}
+			notes.twist()
+			if lid_state == &"on":
+				_commit()
+			else:
+				_ask_lid_on()
+			return
+	var op: StringName = _step["op"]
+	if op == JarDraft.HINT_OPEN_LID:
+		if draft.lid_off:
+			_step = {}
+		elif not _lid_wait:
+			# The view never took the lid off (LID_WAIT_MAX_S): nothing pours with the lid on, so the run stops.
+			_stop_assist()
+			_mark_dirty()
+		return
+	var timing: Vector3 = _timing(_step, _step_from)
+	var t: float = float(_now() - _step_t0)
+	if t >= timing.x:
+		var k: float = clampf((t - timing.x) / maxf(timing.y, 1.0), 0.0, 1.0)
+		_move_to(_step, lerpf(_step_from, float(_step["to"]), k))
+		if k >= 1.0:
+			_end_pour()
+	if t >= timing.x + timing.y + timing.z:
+		_step = {}
+
+
+## A step's (lead, ramp, tail) in ms from its distance. The lead is the prop's approach (T2's, else half the
+## fixed part); the tail lets the prop return as the next one starts.
+func _timing(s: Dictionary, from: float) -> Vector3:
+	var dist: float = absf(float(s["to"]) - from)
+	var lead: float = float(_step_lead_ms)
+	match s["op"]:
+		JarDraft.OP_POUR_OUT:
+			return Vector3(lead, _ms(dist / ASSIST_OUT_G_S), _ms(ASSIST_OUT_FIXED_S * 0.5))
+		JarDraft.OP_POUR_FLOUR, JarDraft.OP_POUR_WATER:
+			return Vector3(lead, _ms(dist / ASSIST_POUR_G_S), _ms(_fixed_s(s) * 0.5))
+		JarDraft.ASSIST_STIR_TO:
+			return Vector3(lead, _ms(ASSIST_STIR_S - 2.0 * ASSIST_STIR_LEAD_S), _ms(ASSIST_STIR_LEAD_S))
+		JarDraft.ASSIST_BAND:
+			return Vector3(0.0, _ms(ASSIST_BAND_S), 0.0)
+	return Vector3.ZERO
+
+
+func _fixed_s(s: Dictionary) -> float:
+	match s["op"]:
+		JarDraft.OP_POUR_OUT:
+			return ASSIST_OUT_FIXED_S
+		JarDraft.OP_POUR_FLOUR, JarDraft.OP_POUR_WATER:
+			return ASSIST_POUR_FAR_S if ASSIST_FAR_BAGS.has(s["flour_id"]) else ASSIST_POUR_FIXED_S
+		JarDraft.ASSIST_STIR_TO:
+			return 2.0 * ASSIST_STIR_LEAD_S
+	return 0.0
+
+
+## An assist step's lead: T2's approach for its prop, else half its fixed part. The band has none.
+func _step_lead(s: Dictionary) -> int:
+	var op: StringName = s["op"]
+	if not POUR_OPS.has(op) and op != JarDraft.ASSIST_STIR_TO:
+		return 0
+	var lead_op: StringName = JarDraft.OP_STIR if op == JarDraft.ASSIST_STIR_TO else op
+	return _prop_lead_ms(lead_op, s["flour_id"], _fixed_s(s) * 0.5)
+
+
+## T2's prop_lead_s() in ms (scaled like every UI time), or `fallback_s` without the view.
+func _prop_lead_ms(op: StringName, flour_id: StringName, fallback_s: float) -> int:
+	if not prop_lead.is_valid():
+		return _ms(fallback_s)
+	# The view's own time for the prop's approach, already in real seconds: not scaled again here.
+	return int(roundf(maxf(float(prop_lead.call(op, flour_id)), 0.0) * 1000.0))
+
+
+## Where a step's value is now: the keep, a flour's grams, the water, the mix or the band.
+func _value_of(s: Dictionary) -> float:
+	match s["op"]:
+		JarDraft.OP_POUR_OUT:
+			return draft.kept_g
+		JarDraft.OP_POUR_FLOUR:
+			return float(draft.flours_g.get(s["flour_id"], 0.0))
+		JarDraft.OP_POUR_WATER:
+			return draft.water_g
+		JarDraft.ASSIST_STIR_TO:
+			return draft.mixed_k()
+		JarDraft.ASSIST_BAND:
+			return draft.band_k if draft.band_k >= 0.0 else float(s["to"])
+	return 0.0
+
+
+## Moves a step's value to `v` through the draft's exact landings (architecture §17.2).
+func _move_to(s: Dictionary, v: float) -> void:
+	var hooch_before: bool = draft.hooch_state == JarDraft.HOOCH_ON_TOP
+	var hooch_g: float = draft.hooch_g if hooch_before else 0.0
+	var got: float = 0.0
+	var as_op: StringName = s["op"]
+	match s["op"]:
+		JarDraft.OP_POUR_OUT:
+			got = draft.pour_out_to_kept(v)
+		JarDraft.OP_POUR_FLOUR:
+			got = draft.pour_flour_to(s["flour_id"], v)
+		JarDraft.OP_POUR_WATER:
+			got = draft.pour_water_to(v)
+		JarDraft.ASSIST_STIR_TO:
+			draft.stir_to(v)
+			as_op = JarDraft.OP_STIR_TO
+			got = STIR_MARK
+		JarDraft.ASSIST_BAND:
+			got = draft.set_band(v) + STIR_MARK
+			as_op = JarDraft.OP_BAND
+	_after_op(as_op, got, hooch_before, hooch_g)
+	if as_op == JarDraft.OP_STIR_TO and v >= float(s["to"]):
+		_check_mixed(as_op)
+	if draft.last_limit != &"":
+		_bound_once()
+
+
+## Skip: a step lands at once.
+func _land(s: Dictionary) -> void:
+	var op: StringName = s["op"]
+	if op == JarDraft.HINT_OPEN_LID or op == JarDraft.HINT_CLOSE_LID:
+		return
+	_move_to(s, float(s["to"]))
+
+
+func _stop_assist() -> void:
+	_steps.clear()
+	_step = {}
+
+
+func _reset_motion() -> void:
+	hold.cancel()
+	_stop_assist()
+	_closing = false
+	_lid_wait = false
+	_commit_wait = false
+	_pour_op = &""
+	_pour_flour = &""
+	_pour_g = 0.0
+	_pour_hooch = false
+	_dirty = false
+
+
+## The routine note (mechanics §16.7): due at open through Session (T1), recorded once when it shows.
+func _routine_due() -> bool:
+	if session == null or not session.has_method(&"routine_note_due"):
+		return false
+	return bool(session.call(&"routine_note_due"))
+
+
+func _record_routine() -> void:
+	if _routine_recorded or notes.kind != CounterNotes.KIND_ROUTINE or session == null:
+		return
+	_routine_recorded = true
+	var s: SettingsStore = session.get_settings()
+	if s != null and &"routine_note_unix" in s:
+		s.set(&"routine_note_unix", session.now_unix())
+		session.save_settings()
+
+
+## COUNTER_NOTE_LAST_TIME's args, or empty before the first feed ever (ux §25.7 row 4).
+func _last_time_args(history: PlayerHistory) -> Dictionary:
+	if session == null or history == null or history.last_feed.is_empty():
+		return {}
+	var last: FeedAction = session.last_feed_action()
+	if last == null or not last.kept_g > 0.0:
+		return {}
+	return {"ratio_text": CounterText.ratio_of(last), "pct": CounterText.pct(last.hydration_pct())}
+
+
+func _mark_dirty() -> void:
+	_dirty = true
+
+
+func _send_changed() -> void:
+	_dirty = false
+	if draft == null or suspended:
+		return
+	var visuals: VisualParams = session.jar_draft_visuals(draft) if session != null else VisualParams.new()
+	_bus_emit(&"feed_draft_changed", [draft, visuals])
 	changed.emit()
+
+
+func _feedback(moment: StringName) -> void:
+	_bus_emit(&"feedback", [moment])
+
+
+func _now() -> int:
+	return int(now_ms.call())
 
 
 func _ms(secs: float) -> int:
 	return int(secs * UiMotion.time_scale * 1000.0)
 
 
-func _bus_emit(signal_name: StringName, arg: Variant) -> void:
-	if _bus != null and _bus.has_signal(signal_name):
-		_bus.emit_signal(signal_name, arg)
-
-
-func _bus_emit2(signal_name: StringName, a: Variant, b: Variant) -> void:
-	if _bus != null and _bus.has_signal(signal_name):
-		_bus.emit_signal(signal_name, a, b)
+func _bus_emit(signal_name: StringName, args: Array) -> void:
+	if _bus == null or not _bus.has_signal(signal_name):
+		return
+	_bus.callv(&"emit_signal", [signal_name] + args)
