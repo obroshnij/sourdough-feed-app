@@ -104,6 +104,7 @@ const JAR_DRAFT_FIELDS: Dictionary[String, Array] = {
 const FREE_KNOBS: Dictionary[String, String] = {
 	"capacity_g": "JAR_CAPACITY_G", "scrape_g": "SCRAPE_G", "usual_ratio_min": "USUAL_RATIO_MIN",
 	"usual_ratio_max": "USUAL_RATIO_MAX", "usual_hyd_min": "USUAL_HYD_MIN", "usual_hyd_max": "USUAL_HYD_MAX",
+	"usual_eps": "USUAL_EPS",
 }
 const P_GUARDS: Dictionary[String, String] = {"kept_min_g": "KEPT_MIN_G", "culture_hyd_max": "CULTURE_HYD_MAX"}
 
@@ -236,7 +237,9 @@ func test_the_6d_limits_equal_the_reference() -> void:
 	if not check(free != null, "sim.py sets FREE"):
 		return
 	var found: Dictionary[String, float] = {}
-	for m: RegExMatch in RegEx.create_from_string("(\\w+)=([0-9.]+)").search_all(free.get_string(1)):
+	# A number may use an exponent: usual_eps is 1e-9 (QA-P6-51).
+	var knob: RegEx = RegEx.create_from_string("(\\w+)=([0-9.]+(?:[eE][-+]?[0-9]+)?)")
+	for m: RegExMatch in knob.search_all(free.get_string(1)):
 		found[m.get_string(1)] = m.get_string(2).to_float()
 	check_eq(found.size(), FREE_KNOBS.size(), "sim.py's FREE has %d knobs" % FREE_KNOBS.size())
 	for k: String in FREE_KNOBS:

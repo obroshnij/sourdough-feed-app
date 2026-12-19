@@ -62,7 +62,8 @@ static func check(action: FeedAction, state: StarterState) -> StringName:
 ## The soft notes for `action` on `s`, in NOTES order: NOTE_SMALL_FEED (flour / kept under USUAL_RATIO_MIN) or
 ## NOTE_BIG_FEED (over USUAL_RATIO_MAX); then NOTE_DRY (Sim.dry_factor() of the fed copy under 0.5), else
 ## NOTE_STIFF (the jar's hydration under USUAL_HYD_MIN) or NOTE_RUNNY (over USUAL_HYD_MAX). Both ends of the
-## usual range are inclusive. No ratio note without flour, and nothing at all before flour or water goes in.
+## usual range are inclusive, within SimConstants.USUAL_EPS, so float noise from a pour-out never crosses an edge
+## (QA-P6-51). No ratio note without flour, and nothing at all before flour or water goes in.
 ## Mirrors usual_notes() in sim.py by running Sim.feed() on a copy, so a note never disagrees with the jar.
 ## Never a block.
 static func notes(s: StarterState, action: FeedAction) -> Array[StringName]:
@@ -70,9 +71,9 @@ static func notes(s: StarterState, action: FeedAction) -> Array[StringName]:
 	var flour: float = action.flour_total_g()
 	if flour > 0.0:
 		var r: float = flour / Sim.kept(s, action.kept_g)
-		if r < SimConstants.USUAL_RATIO_MIN:
+		if r < SimConstants.USUAL_RATIO_MIN - SimConstants.USUAL_EPS:
 			out.append(NOTE_SMALL_FEED)
-		elif r > SimConstants.USUAL_RATIO_MAX:
+		elif r > SimConstants.USUAL_RATIO_MAX + SimConstants.USUAL_EPS:
 			out.append(NOTE_BIG_FEED)
 	if flour <= 0.0 and action.water_g <= 0.0:
 		return out
@@ -81,8 +82,8 @@ static func notes(s: StarterState, action: FeedAction) -> Array[StringName]:
 		return out
 	if Sim.is_crumb(n):
 		out.append(NOTE_DRY)
-	elif n.culture_hydration < SimConstants.USUAL_HYD_MIN:
+	elif n.culture_hydration < SimConstants.USUAL_HYD_MIN - SimConstants.USUAL_EPS:
 		out.append(NOTE_STIFF)
-	elif n.culture_hydration > SimConstants.USUAL_HYD_MAX:
+	elif n.culture_hydration > SimConstants.USUAL_HYD_MAX + SimConstants.USUAL_EPS:
 		out.append(NOTE_RUNNY)
 	return out

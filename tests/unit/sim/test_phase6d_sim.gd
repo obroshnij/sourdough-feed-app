@@ -116,6 +116,57 @@ func test_feed_limits_notes_are_usual_notes() -> void:
 		check_eq(FeedLimits.notes(_jar(100.0), _feed(c[0], flours, c[2])), want, "%s" % [c.slice(0, 3)])
 
 
+## QA-P6-51: a pour-out scales every part by a float, so a 150 g jar poured to 50 g keeps 50.00000000000001 g and
+## one poured to 10 g keeps 9.999999999999998 g. The usual range's edges stay inclusive within USUAL_EPS (spec
+## §22.7, FREE['usual_eps']), for the ratio and the hydration alike, and a real step past an edge still notes.
+func test_qa_p6_51_the_usual_edges_hold_after_a_pour_out() -> void:
+	if not require(&"p6d_contracts"):
+		return
+	check_eq(SimConstants.USUAL_EPS, 1e-9, "FREE['usual_eps'], agreed with sim.py")
+	var cases: Array[Array] = [
+		# [grams poured out of 150 g, flour, water, notes, tag]: the jar is 150 g at 100%, white_bread.
+		[100.0, 50.0, 50.0, [], "1:1 at 100%"],
+		[140.0, 100.0, 80.0, [], "1:10 at 81%"],
+		[100.0, 75.0, 35.0, [], "1:1.5 at 60%"],
+		[100.0, 55.0, 75.0, [], "1:1.1 at 125%"],
+		[100.0, 49.9, 50.0, [&"small_feed"], "1:0.998, a real step under 1:1"],
+		[140.0, 100.1, 80.0, [&"big_feed"], "1:10.01, a real step over 1:10"],
+		[100.0, 75.0, 34.9, [&"stiff"], "59.95%, a real step under 60%"],
+		[100.0, 55.0, 75.1, [&"runny"], "125.1%, a real step over 125%"],
+	]
+	for c: Array in cases:
+		var tag: String = c[4]
+		var d := JarDraft.new()
+		d.jar_g = 150.0
+		d.culture_hydration_pct = 100.0
+		d.kept_g = 150.0
+		d.lid_off = true
+		d.bags = [&"white_bread"]
+		d.state_at_open = _jar(150.0)
+		d.pour_out(float(c[0]))
+		d.pour_flour(float(c[1]))
+		d.pour_water(float(c[2]))
+		var want: Array[StringName] = []
+		want.assign(c[3])
+		check_eq(d.notes(), want, "%s (kept %.17f g, hydration %.17f%%)" % [tag, d.kept_g, d.hydration_pct()])
+	# sim.py V36's edge tolerance cases (cff6510), on MATURE: [kept, white_bread, water, notes, why].
+	var v36: Array[Array] = [
+		[50.00000000000001, 50.0, 50.0, [], "ratio 0.9999999999999999"],
+		[9.999999999999998, 100.0, 80.0, [], "ratio 10.000000000000002"],
+		[9.99999999999998, 10.0, 4.0, [], "hydration 59.99999999999998%"],
+		[9.99999999999998, 10.0, 13.75, [], "hydration 125.00000000000003%"],
+		[5.0, 4.999, 4.999, [&"small_feed"], "a 0.001 g step under 1:1"],
+		[10.0, 100.01, 80.0, [&"big_feed"], "a 0.01 g step over 1:10"],
+		[10.0, 100.0 + 1e-7, 80.0, [&"big_feed"], "ratio 10 + 1e-8, past eps"],
+	]
+	for c: Array in v36:
+		var flours: Dictionary[StringName, float] = {&"white_bread": float(c[1])}
+		var want: Array[StringName] = []
+		want.assign(c[3])
+		check_eq(FeedLimits.notes(SimFixtures.mature(), _feed(float(c[0]), flours, float(c[2]))), want,
+			"V36 edge tolerance, %s" % c[4])
+
+
 func test_hf16_repeat_first_feed_and_hooch_choice() -> void:
 	if not require(&"p6d_contracts"):
 		return

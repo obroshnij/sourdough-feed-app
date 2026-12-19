@@ -41,6 +41,12 @@ const USUAL_RATIO_MIN: float = 1.0
 const USUAL_RATIO_MAX: float = 10.0
 const USUAL_HYD_MIN: float = 60.0
 const USUAL_HYD_MAX: float = 125.0
+## How far past an edge of the usual range a value may sit and still count as on it (FREE['usual_eps'], spec
+## §22.7, QA-P6-51), in the compared value's own unit: the flour / kept ratio, or hydration in %. A pour-out
+## scales every part by a float, so a 150 g jar poured to 50 g keeps 50.00000000000001 g; without this, 50 g of
+## flour on it would read as a small feed. 1e-9 is far above that noise (about 1e-14) and far below any real
+## step (0.001 g on a 5 g keep moves the ratio by 2e-4).
+const USUAL_EPS: float = 1e-9
 ## Spec §22.1's numeric guards: the least culture a feed keeps (g), and the most culture_hydration (%). Not game
 ## limits. Sim.feed(), FeedLimits.check() and JarDraft.hydration_pct() use them.
 const KEPT_MIN_G: float = 0.001
