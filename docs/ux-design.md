@@ -2487,9 +2487,9 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 
 | # | Rule | Why |
 |---|---|---|
-| 1 | 60 fps from the Feed tap until the props have left (arch-6d, T2) | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first |
+| 1 | From the Feed tap until the props have left, the frame cap is the screen's refresh rate when the screen reports at least 120 Hz (120 on the 13 Pro), else 60, with no cap change in between (D-124, arch-6d, T2). Everything else is unchanged: 60 while interacting, so lifting, turning and zooming the jar too until a device run says otherwise, and 30 when idle | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first. At 120 on the iPhone 13 Pro (device), 99.45% of an applied feed's frames held one refresh, and the user found it "Smoother, phone cool" (D-124) |
 | 2 | Every motion is time-based and starts from the current pose, rotation as well as position. A new input mid-motion turns it around and never snaps | 6C's spoon jumped from the stir straight to the rim to start the scrape (122 mm in one frame, 146 mm in a low jar), and snapped 60° upright at each landing (T2, fixed in 6C) |
-| 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s, 25 mm a frame at 60 fps (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms. The bag and jug arcs use a trapezoid instead, which peaks at 1.5 × path ÷ time, so the back bags arc in about 0.55 s rather than art's measured 0.85 to 0.9 s for a cubic | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
+| 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s: 12.5 mm a frame at 120 fps, 25 mm at 60 (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). The timings in this section are durations and speeds, so they hold at either cap. A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms. The bag and jug arcs use a trapezoid instead, which peaks at 1.5 × path ÷ time, so the back bags arc in about 0.55 s rather than art's measured 0.85 to 0.9 s for a cubic | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
 | 4 | The free region never changes during the feed (§25.3) | 6C stacked 12 reframes on its step moves |
 | 5 | The camera never moves while a finger owns a gesture, except the stir view at the spoon's pick-up | Things stay under the finger |
 | 6 | Finger-following (the jar's tip, the band, the spoon's phase) goes through a critically damped smoother, about 50 ms | 120 Hz touch samples never jitter |
@@ -2510,14 +2510,14 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Entry: the controls | 250 ms from 150 ms, slide up 24 pt and fade | `CUBIC` `EASE_OUT` |
 | Controls hide / show | 180 / 220 ms | `CUBIC` `EASE_IN` / `EASE_OUT` |
 | The handle | 150 ms crossfade | linear |
-| A bag or the jug to the mouth | max(350 ms, 1.2 ms per mm of path, measured along the arc, not straight), arcing through 60 mm above. About 350 ms for the jug, `white_bread` and `whole_wheat`; about 0.55 s for `rye` and `spelt` (0.42 to 0.45 m away, art-director) | Trapezoid: ease in over the first third, steady, ease out over the last third. It peaks at 1.5 × path ÷ time, half a cubic's peak, so every arc peaks at 1.25 m/s or less (about 21 mm a frame) without a 0.9 s wait |
+| A bag or the jug to the mouth | max(350 ms, 1.2 ms per mm of path, measured along the arc, not straight), arcing through 60 mm above. About 350 ms for the jug, `white_bread` and `whole_wheat`; about 0.55 s for `rye` and `spelt` (0.42 to 0.45 m away, art-director) | Trapezoid: ease in over the first third, steady, ease out over the last third. It peaks at 1.5 × path ÷ time, half a cubic's peak, so every arc peaks at 1.25 m/s or less (about 21 mm a frame at 60, 10.4 at 120) without a 0.9 s wait |
 | Tip to pour | 180 ms, overlapping the arc's last 100 ms | `SINE` `EASE_OUT` |
 | The stream | Starts as the tip ends. The grams stop at the release, and the stream's tail falls for 120 ms | |
 | Tip back, then return | 150 ms, then the arc's own time in reverse | `SINE` `EASE_IN_OUT`, then the same trapezoid |
 | The trapezoid, as a function of t from 0 to 1 (T2, checked in Godot) | t < 1/3: 2.25 t². Middle third: 0.25 + 1.5 (t − 1/3). t > 2/3: 1 − 2.25 (1 − t)². Continuous in position and speed at 1/3 and 2/3. It runs per frame from the frame time, with no Tween | |
 | The jar's tip | Follows the finger (rule 6) | |
 | The jar rights itself | 300 ms | `CUBIC` `EASE_OUT` |
-| Spoon in / out with the scrape | 350 / 600 ms (300 would sit at the 25 mm limit over 15 cm) | `CUBIC` `EASE_IN_OUT` |
+| Spoon in / out with the scrape | 350 / 600 ms (300 would sit at the 1.5 m/s limit over 15 cm) | `CUBIC` `EASE_IN_OUT` |
 | Camera to and from the stir view | 450 ms. The return starts 300 ms after the spoon's release | `CUBIC` `EASE_IN_OUT` |
 | The band, released | 300 ms to the surface | `CUBIC` `EASE_OUT` |
 | The level in the jar | Follows the grams (rule 7) | |
@@ -2571,9 +2571,9 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
   - ✕ after any pour: `HAND_TOAST_STOPPED`.
   - An adjust: its toast, no result card.
 - Smoothness:
-  - 60 fps from the Feed tap until the props leave.
-  - No prop moves more than 25 mm in one 60 fps frame, rotations never snap, and no prop sound plays without its motion (PERF-6D, T2's probe).
-  - The feed holds the PERF-6D bar on the iPhone 13 Pro (test plan, D-120).
+  - From the Feed tap until the props leave, the cap is the screen's refresh rate when it reports at least 120 Hz, else 60, with 0 cap changes (D-124).
+  - No prop moves faster than 1.5 m/s, rotations never snap, and no prop sound plays without its motion (T2's probe).
+  - The bars are PERF-6D's (test plan §7, D-120, D-124), which replace PERF-6C's. On a 120 Hz screen: at least 99% of frames in one refresh, and no prop step over 12.5 mm. On a 60 Hz screen: PERF-6D's 60 bars, among them no frame over 33.4 ms and no prop step over 25 mm.
 - Nothing shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
 
 ### 25.13 Copy slots (narrative writes them; every word here is placeholder)
