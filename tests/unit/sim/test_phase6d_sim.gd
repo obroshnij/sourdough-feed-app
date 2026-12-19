@@ -63,7 +63,6 @@ func test_feed_limits_check_has_only_physical_limits() -> void:
 	check_eq(FeedLimits.hooch_g(hooched), 0.3 * 0.5 * 100.0, "hooch_g = HOOCH_MASS_FRAC x hooch x mass")
 	check_eq(FeedLimits.jar_g(hooched, &"pour_off"), 85.0, "a pour-off lowers the jar")
 	check_eq(FeedLimits.jar_g(hooched, &"stir_in"), 100.0, "a stir-in keeps it")
-	check_eq(FeedLimits.hooch_g(hooched), FeedBounds.hooch_g(hooched), "moved unchanged from FeedBounds")
 	check_eq(FeedLimits.check(_feed(3.0, none, 0.0), _jar(4.0, 1.0)), &"", "the scrape against the poured jar")
 
 
@@ -71,10 +70,12 @@ func test_every_6a_amount_and_6c_bound_passes_feed_limits() -> void:
 	if not require(&"p6d_contracts"):
 		return
 	var bad: PackedStringArray = []
-	var table: FeedAmounts = FeedAmounts.builtin()
-	for id: StringName in table.ids():
+	# 6A's amounts (light 50/50/50, medium 30/60/60, hearty 14/70/70 at 100%, the same ratio through from_preset()
+	# at the other presets) live on in old saves' last_feed, so "Do it for me" must still accept them.
+	var ratios: Dictionary[StringName, float] = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
+	for id: StringName in ratios:
 		for h: StringName in FeedPlanner.HYDRATION_IDS:
-			var a: FeedAction = table.action(id, &"white_bread", FeedPlanner.HYDRATION_PRESETS[h])
+			var a: FeedAction = FeedAction.from_preset(ratios[id], &"white_bread", FeedPlanner.HYDRATION_PRESETS[h])
 			var why: StringName = FeedLimits.check(a, _jar(a.kept_g))
 			if why != &"":
 				bad.append("%s at %s: %s" % [id, h, why])
@@ -384,7 +385,6 @@ func test_jar_draft_survives_resume_is_the_10_minute_rule() -> void:
 		r.to_unix = 1000 + int(row[0])
 		r.reanchored = row[1]
 		check_eq(JarDraft.survives_resume(r), row[2], "%d s away, reanchored %s" % [row[0], row[1]])
-		check_eq(JarDraft.survives_resume(r), FeedDraft.survives_resume(r), "the same rule as 6C")
 
 
 # ------------------------------------------------------------------ VisualMapper.during_jar() (§17.5)

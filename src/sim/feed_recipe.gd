@@ -9,7 +9,7 @@ extends RefCounted
 ##   {"version": 1,
 ##    "first_feed": {"kept_g": 50, "flour_g": {"white_bread": 50}, "water_g": 50, "hooch_choice": "pour_off"},
 ##    "routine_big_ratio": 3.2}
-## Replaces FeedAmounts, which T1's removal commit deletes.
+## Replaces 6A's FeedAmounts (removed in 6D's wave 3).
 
 const FORMAT_VERSION: int = 1
 ## The flour an unknown flour id's grams go to (mechanics §16.3). Defensive only: every canonical flour is on the

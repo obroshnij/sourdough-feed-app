@@ -25,23 +25,12 @@ const T_ENV_MAX: float = 40.0
 ## while the starter's temp_c is more than this from the place's temperature (StarterSnapshot.trend_of).
 const TEMP_TREND_C: float = 2.0
 
-# --- hooch grams and the hand-feed bounds (spec v1.2 §21.3, §21.4; sim.py's HOOCH_MASS_FRAC and HAND, D-094).
-# FeedBounds reads these, so DIFF-01 and HF-01 check one source against the reference model.
+# --- hooch grams (spec v1.2 §21.3; sim.py's HOOCH_MASS_FRAC). FeedLimits.hooch_g() reads it.
 ## Hooch 1 is a third of the column, a bit lighter than paste: hooch_g = HOOCH_MASS_FRAC x hooch x mass_g.
 const HOOCH_MASS_FRAC: float = 0.3
-const HAND_KEPT_MIN: float = 5.0
-const HAND_KEPT_MAX: float = 100.0
-const HAND_FLOUR_MIN: float = 10.0
-const HAND_FLOUR_PER_KEPT_MIN: float = 0.5
-const HAND_HYD_MIN: float = 50.0
-const HAND_HYD_MAX: float = 150.0
-const HAND_TOTAL_MAX: float = 200.0
-## Soft notes, never caps: flour / kept under 1 (thin_feed) or over 10 (big_feed).
-const HAND_NOTE_RATIO_MIN: float = 1.0
-const HAND_NOTE_RATIO_MAX: float = 10.0
 
 # --- 6D free feeding (spec v1.3 §22.1, §22.7; sim.py's FREE dict and P's kept_min_g and culture_hyd_max).
-# FeedLimits and JarDraft read these (architecture §17.3). The HAND_* knobs above go in T1's removal commit.
+# FeedLimits and JarDraft read these (architecture §17.3). 6C's hand-feed bounds (sim.py's HAND) are not ported.
 ## The most the jar holds, every part counted (FREE['capacity_g']). Pours stop at it. Moves to ContainerProfile
 ## when a second container ships (P2).
 const JAR_CAPACITY_G: float = 200.0

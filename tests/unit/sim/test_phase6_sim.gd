@@ -1,6 +1,6 @@
 extends TestCase
-## Phase 6A on the pure sim side: the info line's readings in StarterSnapshot (D-086) and the fixed feed
-## amounts (D-087, FeedAmount and FeedAmounts). Owner: T1.
+## Phase 6A on the pure sim side: the info line's readings in StarterSnapshot (D-086) and the old fixed feed
+## amounts' peaks (D-087; the table itself went in 6D's wave 3). Owner: T1.
 
 ## 2026-11-26 00:00 UTC: a UTC midnight.
 const T0: int = 1795651200
@@ -170,175 +170,25 @@ func test_the_trend_settles_when_the_spec_says() -> void:
 	check_eq(StarterSnapshot.trend_of(long.temp_c, 22.0), &"steady", "200 h at the counter: steady")
 
 
-# ------------------------------------------------------------------ fixed feed amounts (D-087, D-090)
-func _table_dict() -> Dictionary:
-	return {
-		"version": 1, "default": "small", "tour": "big",
-		"amounts": [
-			{"id": "small", "kept_g": 50, "flour_g": 50, "water_g": 50},
-			{"id": "big", "kept_g": 25, "flour_g": 62.5, "water_g": 62.5},
-		],
-	}
-
-
-func _probe(mass_g: float = 100.0) -> StarterState:
-	var s := StarterState.new()
-	s.mass_g = mass_g
-	return s
-
-
-func _odd(kept: float, flour: float) -> FeedAction:
-	var a := FeedAction.new()
-	a.kept_g = kept
-	a.flour_g = {&"white_bread": flour}
-	a.water_g = flour
-	return a
-
-
-func test_builtin_amounts_are_the_slice_presets_as_grams() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var t: FeedAmounts = FeedAmounts.builtin()
-	var ids: Array[StringName] = [&"light", &"medium", &"hearty"]
-	check_eq(t.ids(), ids, "D-090's ids in order")
-	check_eq([t.default_id, t.tour_id], [&"light", &"light"], "the first feed and the tour are light")
-	check_eq(t.heartiest_id(), &"hearty", "hearty has the most flour per starter")
-	# game-designer's table, keep/flour/water in whole grams (roundi, as the sheet shows them).
-	var grams: Dictionary = {
-		&"light": {&"stiff": [58, 58, 35], &"standard": [50, 50, 50], &"loose": [46, 46, 58]},
-		&"medium": {&"stiff": [36, 72, 43], &"standard": [30, 60, 60], &"loose": [27, 54, 68]},
-		&"hearty": {&"stiff": [17, 85, 50], &"standard": [14, 70, 70], &"loose": [12, 60, 75]},
-	}
-	var ratio: Dictionary = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
-	for id: StringName in ids:
-		for h: StringName in FeedPlanner.HYDRATION_IDS:
-			var pct: float = FeedPlanner.HYDRATION_PRESETS[h]
-			var a: FeedAction = t.action(id, &"whole_wheat", pct)
-			var preset: FeedAction = FeedAction.from_preset(ratio[id], &"whole_wheat", pct)
-			check_eq(a.to_dict(), preset.to_dict(), "%s at %s is the old preset, field by field" % [id, h])
-			check_eq([roundi(a.kept_g), roundi(a.flour_total_g()), roundi(a.water_g)], grams[id][h],
-				"%s at %s shows the designer's grams" % [id, h])
-			check_between(a.mass_after_g(), 147.0, 154.0, "%s at %s weighs 147 to 154 g" % [id, h])
-			check_eq(a.validate(_probe(), null, null), &"", "%s at %s is accepted" % [id, h])
-	check(FeedAmounts.from_dict(t.to_dict()) != null, "builtin() passes its own validation")
-
-
-func test_an_amount_gives_its_grams_at_standard_and_keeps_its_ratio_otherwise() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var t: FeedAmounts = FeedAmounts.from_dict(_table_dict())
-	check(t != null, "a valid table parses")
-	var ids: Array[StringName] = [&"small", &"big"]
-	check_eq(t.ids(), ids, "file order")
-	check_eq([t.default_id, t.tour_id], [&"small", &"big"], "default and tour")
-	var std: FeedAction = t.action(&"big", &"rye")
-	check_eq([std.kept_g, std.flour_total_g(), std.water_g], [25.0, 62.5, 62.5], "the file's grams exactly")
-	check_eq(std.flour_g.keys(), [&"rye"], "all of it the flour asked for")
-	var loose: FeedAction = t.action(&"big", &"rye", 125.0)
-	check_close(loose.ratio().x, 2.5, 0.0, 0.05, "125% keeps 1 : 2.5 flour")
-	check_close(loose.hydration_pct(), 125.0, 0.0, 1.0, "and is 125%")
-	check_close(loose.mass_after_g(), FeedAction.TARGET_TOTAL_G, 0.0, FeedAction.MASS_TOLERANCE_G, "about 150 g")
-	check(t.action(&"nope", &"rye") == null and t.find(&"nope") == null, "an unknown id is null")
-	check_eq(t.find(&"small").flour_ratio(), 1.0, "flour ratio")
-
-
-func test_a_light_jar_keeps_all_of_it_and_the_feed_goes_ahead() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	# D-090: a starter lighter than the amount to keep keeps all of it, and its flour and water stay.
-	var t: FeedAmounts = FeedAmounts.builtin()
-	var a: FeedAction = t.action(&"light", &"white_bread", 100.0, 32.0)
-	check_eq([a.kept_g, a.flour_total_g(), a.water_g], [32.0, 50.0, 50.0], "keeps 32 g, adds 50 and 50")
-	check_eq(a.validate(_probe(32.0), null, null), &"", "accepted at 132 g: the lower mass bound is gone")
-	var stiff: FeedAction = t.action(&"light", &"white_bread", 60.0, 40.0)
-	check_eq([stiff.kept_g, stiff.flour_total_g(), stiff.water_g], [40.0, 58.0, 34.8], "the same at 60%")
-	check_eq(stiff.validate(_probe(40.0), null, null), &"", "accepted at 60% too")
-	check_eq(t.action(&"light", &"white_bread", 100.0, 100.0).kept_g, 50.0, "a full jar keeps the amount")
-	var s: StarterState = SimFixtures.mature()
-	s.mass_g = 32.0
-	Sim.feed(s, a.kept_g, a.flour_g, a.water_g, 0.5, false)
-	check_eq(s.mass_g, 132.0, "the sim feeds it: 32 + 50 + 50")
-	# 6D (D-115): validate() checks only FeedLimits' physical limits, 200 g in all.
-	check_eq(_odd(60.0, 50.0).validate(_probe(), null, null), &"", "160 g is fine since 6C")
-	check_eq(_odd(50.0, 75.0).validate(_probe(), null, null), &"", "200 g is at the cap")
-	check_eq(_odd(50.0, 76.0).validate(_probe(), null, null), GameAction.REASON_MASS, "202 g is past the cap")
-	var over: FeedAction = _odd(5.0, 97.0)
-	over.water_g = 99.0
-	check_eq(over.validate(_probe(), null, null), GameAction.REASON_MASS, "5 + 97 + 99 g is over 200 g")
-	check_eq(_odd(20.0, 20.0).validate(_probe(), null, null), &"", "60 g is fine")
-
-
-func test_amount_for_finds_the_nearest_tile_by_the_flour_ratio() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var t: FeedAmounts = FeedAmounts.builtin()
-	for id: StringName in t.ids():
-		for flour: StringName in SimConstants.FLOUR_IDS:
-			for h: StringName in FeedPlanner.HYDRATION_IDS:
-				var a: FeedAction = t.action(id, flour, FeedPlanner.HYDRATION_PRESETS[h])
-				check_eq(t.id_for(a), id, "%s %s %s finds itself" % [id, flour, h])
-	check_eq([t.boundary(0), t.boundary(1)], [1.4, 3.2], "game-designer's boundaries, exact")
-	# A last feed that matches no tile (old or test saves): f < 1.4 light, f < 3.2 medium, else hearty.
-	var cases: Array = [[50.0, 15.0, &"light"], [50.0, 69.5, &"light"], [50.0, 70.0, &"medium"],
-		[25.0, 79.5, &"medium"], [25.0, 80.0, &"hearty"], [3.0, 150.0, &"hearty"], [60.0, 30.0, &"light"]]
-	for c: Array in cases:
-		var feed: FeedAction = _odd(c[0], c[1])
-		check_eq(t.id_for(feed), c[2], "f = %.3f picks %s" % [feed.flour_total_g() / feed.kept_g, c[2]])
-	check_eq(t.id_for(null), &"light", "no feed: the default")
-	check_eq(t.id_for(FeedAction.from_ratio(3.0, 3.0, &"white_bread")), &"medium", "1:3:3 is nearer 1:2:2")
-
-
-func test_a_bad_amounts_table_is_refused_whole() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var bad: Dictionary[String, Callable] = {
-		"wrong version": func(d: Dictionary) -> void: d["version"] = 2,
-		"no amounts": func(d: Dictionary) -> void: d["amounts"] = [],
-		"amounts not a list": func(d: Dictionary) -> void: d["amounts"] = {},
-		"a row not a dictionary": func(d: Dictionary) -> void: (d["amounts"] as Array).append(5),
-		"missing default": func(d: Dictionary) -> void: d.erase("default"),
-		"default not an amount": func(d: Dictionary) -> void: d["default"] = "huge",
-		"tour not an amount": func(d: Dictionary) -> void: d["tour"] = "huge",
-		"duplicate id": func(d: Dictionary) -> void: _row(d, 1)["id"] = "small",
-		"uppercase id": func(d: Dictionary) -> void: _row(d, 0)["id"] = "Small",
-		"id starts with a digit": func(d: Dictionary) -> void: _row(d, 0)["id"] = "1small",
-		"id with a dash": func(d: Dictionary) -> void: _row(d, 0)["id"] = "sm-all",
-		"empty id": func(d: Dictionary) -> void: _row(d, 0)["id"] = "",
-		"missing grams": func(d: Dictionary) -> void: _row(d, 0).erase("water_g"),
-		"grams as text": func(d: Dictionary) -> void: _row(d, 0)["kept_g"] = "50",
-		"water not equal to flour": func(d: Dictionary) -> void: _row(d, 0)["water_g"] = 45,
-		"flour past the 6C cap": func(d: Dictionary) -> void: _row(d, 0).merge({"flour_g": 76, "water_g": 76}, true),
-		"nothing kept": func(d: Dictionary) -> void: _row(d, 0).merge({"kept_g": 0, "flour_g": 75, "water_g": 75}, true),
-		"no flour": func(d: Dictionary) -> void: _row(d, 0).merge({"kept_g": 50, "flour_g": 0, "water_g": 0}, true),
-		"ratios not rising": func(d: Dictionary) -> void: (d["amounts"] as Array).reverse(),
-		"the same ratio twice": func(d: Dictionary) -> void: _row(d, 1).merge(
-			{"kept_g": 50, "flour_g": 50, "water_g": 50}, true),
-	}
-	for why: String in bad:
-		var d: Dictionary = _table_dict().duplicate(true)
-		bad[why].call(d)
-		check(FeedAmounts.from_dict(d) == null, "refused: %s" % why)
-	check(FeedAmounts.from_dict(_table_dict()) != null, "and the untouched table is fine")
-
-
-static func _row(d: Dictionary, i: int) -> Dictionary:
-	var rows: Array = d["amounts"]
-	var row: Dictionary = rows[i]
-	return row
+# ------------------------------------------------------------------ the old feed amounts (D-087, D-090)
+# 6A's table (FeedAmounts, removed in 6D's wave 3) was light 50/50/50, medium 30/60/60 and hearty 14/70/70 at
+# 100%, and the same ratio through FeedAction.from_preset() at the other presets: from_preset() at 1, 2 and 5
+# gives those grams exactly. The sim's calibration against them stays (BT-17).
+const RATIOS: Dictionary[StringName, float] = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
 
 
 func test_the_routine_note_rule_is_unchanged() -> void:
 	if not require(&"p6a_amounts"):
 		return
-	# D-090 keeps game-mechanics §2.2's rule (Session adds "not the heartiest amount"): 3 feeds 20 h or more
-	# apart and a quick peak still give it from the pure preview.
+	# D-090 keeps game-mechanics §2.2's rule: 3 feeds 20 h or more apart and a quick peak still give it from the
+	# pure preview. 6D's counter shows its own note (Session.routine_note_due()); FeedPlanner keeps this one.
 	var h := PlayerHistory.new()
 	h.recent_feed_unix = [T0 - 60 * H, T0 - 40 * H, T0 - 20 * H]
 	var s: StarterState = SimFixtures.mature()
 	SimFixtures.feed_ratio(s)
 	s.sim_time_unix = T0
 	s = Demo.run_to_peak(s, _counter())
-	var p: FeedPreview = FeedPlanner.preview(s, _counter(), h, FeedAmounts.builtin().action(&"light",
+	var p: FeedPreview = FeedPlanner.preview(s, _counter(), h, FeedAction.from_preset(RATIOS[&"light"],
 		&"white_bread"), T0, 0)
 	check(p.routine_hint, "light after a once-a-day rhythm: the note's conditions hold")
 
@@ -349,7 +199,6 @@ func test_the_amounts_peak_inside_their_windows_at_the_counter() -> void:
 	# BT-17 for the amounts (game-mechanics §2.2): at the counter, at maturity 0.2 and 0.6 and every hydration,
 	# light, medium and hearty start at_peak inside 4 to 7 h, 7 to 10 h and 10 to 16 h. Every other place but
 	# the fridge keeps light < medium < hearty. It takes over from the schedule answers' BT-17 test.
-	var t: FeedAmounts = FeedAmounts.builtin()
 	var windows: Dictionary[StringName, Vector2] = {
 		&"light": Vector2(4.0, 7.0), &"medium": Vector2(7.0, 10.0), &"hearty": Vector2(10.0, 16.0),
 	}
@@ -364,10 +213,10 @@ func test_the_amounts_peak_inside_their_windows_at_the_counter() -> void:
 			s.maturity = maturity
 			for h: StringName in FeedPlanner.HYDRATION_IDS:
 				var last_mid_h: float = 0.0
-				for id: StringName in t.ids():
+				for id: StringName in RATIOS:
 					var tag: String = "%s at %s, maturity %.1f, %s" % [id, place, maturity, h]
 					var f: PeakForecast = Forecast.peak_window(s, env,
-						t.action(id, &"white_bread", FeedPlanner.HYDRATION_PRESETS[h]))
+						FeedAction.from_preset(RATIOS[id], &"white_bread", FeedPlanner.HYDRATION_PRESETS[h]))
 					if not check(f.has_window, tag + " has a forecast"):
 						continue
 					var lo_h: float = f.at_peak_start_min_s / H

@@ -8,8 +8,7 @@ extends RefCounted
 ## journal round half away from zero for display only.
 ##
 ## The ops (p6d_core) are pure and return what they accepted, in the same unit. Each sets last_limit. The ops
-## don't check the lid: apply_op() does, for Bus.feed_op. FeedDraft keeps running the 6C hand feed until T3
-## switches and T1's removal commit deletes it.
+## don't check the lid: apply_op() does, for Bus.feed_op. It replaced 6C's FeedDraft (removed in 6D's wave 3).
 
 # --- endings (architecture §16.5, kept for 6D; Bus.hand_feed_ended carries one).
 const ENDING_APPLIED: StringName = &"applied"
@@ -85,7 +84,7 @@ var hooch_g: float = 0.0
 var hooch_state: StringName = HOOCH_NONE
 ## The starter from before the feed still in the jar. Starts at jar_g, and includes the hooch until it is poured.
 var kept_g: float = 0.0
-## Flour in the jar per bag, stirred and loose. Only ids with grams. Not `flour_g`, which is 6C FeedDraft's float.
+## Flour in the jar per bag, stirred and loose. Only ids with grams.
 var flours_g: Dictionary[StringName, float] = {}
 ## Water in the jar.
 var water_g: float = 0.0

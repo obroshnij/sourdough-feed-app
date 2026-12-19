@@ -4,10 +4,10 @@ extends GameAction
 
 const TARGET_TOTAL_G: float = 150.0
 ## How far a ratio preset's total may sit from TARGET_TOTAL_G: game-mechanics §2.3 gives 154 g for 1:5:5 (flour
-## and water rounded to 5 g). Since 6C (D-094) validate() no longer uses it: FeedBounds.check() caps the total at
-## 200 g. Kept for the presets' own tests.
+## and water rounded to 5 g). validate() no longer uses it (6D: FeedLimits.check(), the jar's capacity). Kept for
+## the presets' own tests.
 const MASS_TOLERANCE_G: float = 5.0
-## The pre-6C hydration range. validate() now uses FeedBounds' 50 to 150%. Kept for reference only.
+## The pre-6C hydration range. validate() has no hydration range since 6D (FeedLimits). Kept for reference only.
 const HYDRATION_MIN: float = 40.0
 const HYDRATION_MAX: float = 200.0
 const HOOCH_CHOICES: Array[StringName] = [&"pour_off", &"stir_in"]
@@ -41,8 +41,8 @@ static func from_ratio(f: float, w: float, flour_id: StringName, hydration_pct: 
 
 ## A ratio preset at a hydration preset (P1, game-mechanics §2.1 and §2.3): 1 : f : f x h / 100, total about
 ## 150 g. Keep = round(150 / (1 + f + f x h / 100)), flour = keep x f, water = flour x h / 100; for 1:5:5 and
-## thinner, flour and water are rounded to 5 g. Equal to from_ratio(f, f, flour) at 100%. Every feed amount
-## (FeedAmounts: 1:1:1, 1:2:2, 1:5:5) x HYDRATION_PRESETS lands within MASS_TOLERANCE_G of 150 g:
+## thinner, flour and water are rounded to 5 g. Equal to from_ratio(f, f, flour) at 100%. Every old feed amount
+## (6A's light, medium and hearty: 1:1:1, 1:2:2, 1:5:5) x HYDRATION_PRESETS lands within MASS_TOLERANCE_G of 150 g:
 ##   60%   1:1:1 58/58/34.8   1:2:2 36/72/43.2   1:5:5 17/85/50
 ##   125%  1:1:1 46/46/57.5   1:2:2 27/54/67.5   1:5:5 12/60/75
 static func from_preset(f: float, flour_id: StringName, hydration_pct: float = 100.0) -> FeedAction:

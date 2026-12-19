@@ -1,13 +1,10 @@
 class_name FeedPreview
 extends RefCounted
-## Everything the feed sheet shows before Mix (game-mechanics §2, game-copy §7), from `FeedPlanner`.
+## What a feed would do (game-mechanics §2, game-copy §7), from `FeedPlanner`: the counter's result line reads it.
 ## Built from the state as it is now; applying `action` through `Session.apply()` is what commits it.
 
 ## Ready to apply. Same instance the UI hands to Session.apply() (it may change hooch_choice first).
 var action: FeedAction = null
-## Phase 6 (D-087): the FeedAmounts id this preview is for (Session.preview_amount()), or &"" for any other
-## feed (preview_feed(), such as last time's exact feed).
-var amount_id: StringName = &""
 ## Grams to scrape out before feeding: the jar's mass now minus kept_g, rounded (always shown in grams).
 var discard_g: int = 0
 var kept_g: int = 0
@@ -28,9 +25,9 @@ var timing: StringName = &""
 var note_key: StringName = &""
 ## True when hooch is visible (hooch >= 0.10): the sheet opens on the hooch step, Pour off preselected.
 var hooch_step: bool = false
-## Show the routine note (D-090, narrative's FEED_ROUTINE_NOTE; FEED_ROUTINE_HINT is retired): the last 3 feeds
-## were each 20 h or more apart, this feed peaks in under 10 h, the note wasn't shown in the last 7 days
-## (game-mechanics §2.2), and, from Session, the feed isn't the heartiest amount.
+## 6A's routine note test (D-090): the last 3 feeds were each 20 h or more apart, this feed peaks in under 10 h,
+## and PlayerHistory.routine_hint_unix is 7 days old or more (game-mechanics §2.2). 6D's counter shows its note
+## from Session.routine_note_due() instead, so nothing shows this one.
 var routine_hint: bool = false
 ## &"" when Mix would be accepted, else the reason key Session.apply() would return (MOLD_FEED_BLOCKED...).
 var reason_key: StringName = &""
