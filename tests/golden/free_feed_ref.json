@@ -2886,7 +2886,6 @@
 "hyd": 23.809523809523807,
 "kept_g": 0.349,
 "notes": [
-"big_feed",
 "dry"
 ],
 "state": 38,
@@ -6481,7 +6480,6 @@
 "hyd": 26.472222222222218,
 "kept_g": 10.293,
 "notes": [
-"big_feed",
 "dry"
 ],
 "state": 193,
@@ -6870,9 +6868,7 @@
 },
 "hyd": 61.904761904761905,
 "kept_g": 2.735,
-"notes": [
-"big_feed"
-],
+"notes": [],
 "state": 108,
 "stir_in": false,
 "water_g": 16.41
@@ -11194,9 +11190,7 @@
 },
 "hyd": 121.76923076923076,
 "kept_g": 4.499,
-"notes": [
-"big_feed"
-],
+"notes": [],
 "state": 75,
 "stir_in": true,
 "water_g": 58.487
@@ -14774,7 +14768,6 @@
 "hyd": 281.3286713286713,
 "kept_g": 1.321,
 "notes": [
-"big_feed",
 "runny"
 ],
 "state": 154,
@@ -22413,6 +22406,7 @@
 "free": {
 "capacity_g": 200.0,
 "scrape_g": 5.0,
+"usual_eps": 1e-09,
 "usual_hyd_max": 125.0,
 "usual_hyd_min": 60.0,
 "usual_ratio_max": 10.0,
