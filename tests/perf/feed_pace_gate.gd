@@ -61,12 +61,13 @@ func _initialize() -> void:
 	var rule: int = Line.feed_cap(float(f["hz"]), max_fps)
 	var cap: int = chosen if chosen > 0 else active
 	var even: int = maxi(roundi(float(f["hz"]) / float(maxi(cap, 1))), 1)
+	var even_share: float = Line.share_in(f, cap, even)
+	var cadence: String = ("%.2f%% of frames at %d took %d refresh(es), an even cadence" % [even_share * 100.0, cap,
+		even]) if even_share >= 0.0 else "no frames at %d" % cap
 	print(("PERF_6D %s feed cap %d (the Session's: active fps %d, feed fps %s; D-124 on a %.0f Hz screen with"
-		+ " --max-fps %s: %d); %.2f%% of frames at %d took %d refresh(es), an even cadence (gated at 120 and up:"
-		+ " %.0f%% in one); prop step bar %.1f mm")
+		+ " --max-fps %s: %d); %s (gated at 120 and up: %.0f%% in one); prop step bar %.1f mm")
 		% [mode, cap, active, str(chosen) if chosen > 0 else "not printed", float(f["hz"]),
-		str(max_fps) if max_fps > 0 else "none", rule, Line.share_in(f, cap, even) * 100.0, cap, even,
-		Line.ONE_REFRESH_MIN * 100.0, Line.step_bar_mm(cap)])
+		str(max_fps) if max_fps > 0 else "none", rule, cadence, Line.ONE_REFRESH_MIN * 100.0, Line.step_bar_mm(cap)])
 	var bad: PackedStringArray = Line.failures(f, cap, valid)
 	if bad.is_empty():
 		print("PERF_6D_RESULT PASS %s (Mac estimate)" % mode)
