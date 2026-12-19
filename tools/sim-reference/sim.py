@@ -481,7 +481,8 @@ def hand_feed_notes(kept, flour, water):
 
 # ------------------------------------------------------------------ Phase 6D free feeding (spec §22)
 FREE = dict(capacity_g=200.0, scrape_g=5.0, usual_ratio_min=1.0, usual_ratio_max=10.0,
-            usual_hyd_min=60.0, usual_hyd_max=125.0)
+            usual_hyd_min=60.0, usual_hyd_max=125.0,
+            usual_eps=1e-9)   # §22.7 QA-P6-51: absolute, in the ratio's and the % hydration's own units; float noise only
 DRY_H_EFF = P['dry_zero'] + P['dry_dormant'] * (P['dry_full'] - P['dry_zero'])   # 30: dormant (dry) below this
 RISE_MAX = RANGES['rise'][1]   # 3.0, the clamp in step()
 LINER_TOP_MM = 125.0           # art-direction jar: liner top above the floor; the level is 0.2 mm per gram
@@ -502,22 +503,25 @@ def jar_hydration(s, kept_g, flours, water_g, stir_in=False):
 def usual_notes(s, kept_g, flours, water_g, stir_in=False):
     """Spec §22.7: quiet notes, never limits. Ids in display order: small_feed or big_feed (flour over kept,
     usual 1 to 10, inclusive), then dry, stiff or runny (dry by the sim's own dormant test, otherwise the jar's
-    hydration, usual 60 to 125%, inclusive). Nothing is said until flour or water has gone in."""
+    hydration, usual 60 to 125%, inclusive). Nothing is said until flour or water has gone in. The edges carry an
+    absolute usual_eps (1e-9, QA-P6-51) so float noise from a pour-out (kept 9.999999999999998 g) can't push an
+    edge feed outside; the dry test is the state's own and stays exact. FeedLimits.notes() repeats these operations."""
     flour_g = sum(flours.values())
+    eps = FREE['usual_eps']
     notes = []
     if flour_g > 0.0:
         r = flour_g / _kept(s, kept_g)
-        if r < FREE['usual_ratio_min']:
+        if r < FREE['usual_ratio_min'] - eps:
             notes.append('small_feed')
-        elif r > FREE['usual_ratio_max']:
+        elif r > FREE['usual_ratio_max'] + eps:
             notes.append('big_feed')
     if flour_g > 0.0 or water_g > 0.0:
         n = feed(s, kept_g, flours, water_g, 0.5, stir_in)
         if dry_factor(n) < P['dry_dormant']:
             notes.append('dry')
-        elif n.culture_hydration < FREE['usual_hyd_min']:
+        elif n.culture_hydration < FREE['usual_hyd_min'] - eps:
             notes.append('stiff')
-        elif n.culture_hydration > FREE['usual_hyd_max']:
+        elif n.culture_hydration > FREE['usual_hyd_max'] + eps:
             notes.append('runny')
     return notes
 
@@ -1329,7 +1333,19 @@ def _free(c, base):
         want_h = (kw + w) / (kf + fl) * 100.0
         got_h = jar_hydration(hun36, kept, {W: fl} if fl else {}, w, stir)
         c.within(f'V36 jar hydration {kept:g} g + {fl:g} g + {w:g} g, stir_in {stir}', got_h, want_h - 1e-9, want_h + 1e-9)
-    print("V36 usual-range notes: 17 cases at and around the edges; jar hydration matches feed() with and without stir_in")
+    # V36 QA-P6-51: float noise in the kept grams (as after a pour-out) never pushes an edge feed outside (usual_eps 1e-9),
+    # while a real step past an edge still reads, and so does a value just past eps.
+    for kept, flours, w, want, why in (
+            (50.00000000000001, {W: 50.0}, 50.0, [], 'ratio 0.9999999999999999'),
+            (9.999999999999998, {W: 100.0}, 80.0, [], 'ratio 10.000000000000002'),
+            (9.99999999999998, {W: 10.0}, 4.0, [], 'hydration 59.99999999999998%'),
+            (9.99999999999998, {W: 10.0}, 13.75, [], 'hydration 125.00000000000003%'),
+            (5.0, {W: 4.999}, 4.999, ['small_feed'], 'a 0.001 g step under 1:1'),
+            (10.0, {W: 100.01}, 80.0, ['big_feed'], 'a 0.01 g step over 1:10'),
+            (10.0, {W: 100.0 + 1e-7}, 80.0, ['big_feed'], 'ratio 10 + 1e-8, past eps')):
+        got = usual_notes(start, kept, flours, w)
+        c.true(f'V36 edge tolerance, {why}: notes {want}', got == want, f'got {got}')
+    print("V36 usual-range notes: 17 cases at and around the edges, 7 for the edge tolerance; jar hydration matches feed() with and without stir_in")
 
 
 def _v37(c, base):
