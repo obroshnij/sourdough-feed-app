@@ -42,7 +42,7 @@ func test_bt_31_a_pour_out_only_is_an_adjust() -> void:
 		return
 	check_close(d.pour_out(50.0), 50.0, 0.0, TOL, "50 g poured out")
 	var before: StarterState = h.session.get_starter().copy()
-	if not _adjust(h, d, "pour only"):
+	if not _adjust(h, d, "pour only", {}):
 		return
 	var s: StarterState = h.session.get_starter()
 	check_close(s.mass_g, before.mass_g - 50.0, 0.0, TOL, "pour only: mass_g drops by exactly 50 g")
@@ -61,7 +61,7 @@ func test_bt_31_water_only_is_an_adjust() -> void:
 	var kept: float = d.kept_g
 	check_close(d.pour_water(40.0), 40.0, 0.0, TOL, "40 g of water in")
 	var before: StarterState = h.session.get_starter().copy()
-	if not _adjust(h, d, "water only"):
+	if not _adjust(h, d, "water only", {"key": &"JOURNAL_LOG_ADJUST_WATER", "water_g": 40}):
 		return
 	var s: StarterState = h.session.get_starter()
 	var p: float = kept / (kept + 40.0)
@@ -82,11 +82,28 @@ func test_bt_31_a_stir_only_is_an_adjust() -> void:
 		return
 	d.stir_by(2.0)
 	var before: StarterState = h.session.get_starter().copy()
-	if not _adjust(h, d, "stir only"):
+	if not _adjust(h, d, "stir only", {"key": &"JOURNAL_LOG_ADJUST_STIR"}):
 		return
 	var s: StarterState = h.session.get_starter()
 	check_close(s.mass_g, before.mass_g, 0.0, TOL, "stir only: the mass is unchanged")
 	_same(before, s, _fields(CLOCKS, CONCENTRATIONS), "stir only")
+
+
+## BT-31: a pour-out and water, no flour. One adjust, `_OUT_WATER` with both amounts (game-copy §11 rule 1).
+func test_bt_31_a_pour_out_and_water_is_one_adjust() -> void:
+	if not _ready_for_6d():
+		return
+	var h: SliceHarness = _three_hours_in("out_water")
+	var d: JarDraft = _open(h, "out_water")
+	if d == null:
+		return
+	var mass: float = h.session.get_starter().mass_g
+	check_close(d.pour_out(60.0), 60.0, 0.0, TOL, "60 g poured out")
+	check_close(d.pour_water(25.0), 25.0, 0.0, TOL, "25 g of water in")
+	d.stir_to(1.0)
+	if not _adjust(h, d, "out and water", {"key": &"JOURNAL_LOG_ADJUST_OUT_WATER", "grams": 60, "water_g": 25}):
+		return
+	check_close(h.session.get_starter().mass_g, mass - 60.0 + 25.0, 0.0, TOL, "out and water: the mass is the scale")
 
 
 ## AC-42.26: lid off and on with nothing done is no action.
@@ -180,7 +197,9 @@ func _open(h: SliceHarness, label: String) -> JarDraft:
 
 
 ## Applies the draft as an adjust and checks what every adjust shares. False when it didn't apply.
-func _adjust(h: SliceHarness, d: JarDraft, label: String) -> bool:
+## `line` is the journal line game-copy §11 picks: {"key", and "grams" and "water_g" when the line has them}.
+## Empty while QA-P6-45 is open (a pour-out alone: `_OUT` or `_OUT_STIR`).
+func _adjust(h: SliceHarness, d: JarDraft, label: String, line: Dictionary) -> bool:
 	check_eq(d.commit_kind(), JarDraft.COMMIT_ADJUST, "%s: an adjust" % label)
 	var a: FeedAction = d.to_action()
 	if not check(a != null and a.flour_g.is_empty(), "%s: an action with an empty flour map" % label):
@@ -197,7 +216,14 @@ func _adjust(h: SliceHarness, d: JarDraft, label: String) -> bool:
 	check(after["history"] == payload["history"],
 		"%s: the saved history is unchanged (no feed rule ran): %s" % [label,
 		str(dict_diff(after["history"], payload["history"]))])
-	check_eq(h.journal_of(&"adjust").size(), adjusts + 1, "%s: one adjust entry" % label)
+	var entries: Array[JournalEntry] = h.journal_of(&"adjust")
+	check_eq(entries.size(), adjusts + 1, "%s: one adjust entry" % label)
+	if not line.is_empty() and not entries.is_empty():
+		var e: JournalEntry = entries[entries.size() - 1]
+		check_eq(e.text_key, line["key"], "%s: the journal line (game-copy §11)" % label)
+		for arg: String in ["grams", "water_g"]:
+			if line.has(arg):
+				check_eq(int(e.args.get(arg, -1)), int(line[arg]), "%s: {%s} in whole grams" % [label, arg])
 	check_eq(h.session.get_journal().size(), journal + 1, "%s: and nothing else in the journal" % label)
 	for e: SimEvent in r.events:
 		check(not FEED_EVENTS.has(e.id), "%s: no feed event, got %s" % [label, e.id])
