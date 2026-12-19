@@ -75,8 +75,12 @@ extends Node
 ##   Bus.hand_feed_ended(&"applied"). draft.plan is "Do it for me"'s targets (repeat_feed_action() when the
 ##   counter opened).
 ## - On resumed(summary): JarDraft.survives_resume(summary) decides (T2 and T3 both call it).
-## - Debug only: --max-fps=<n> replaces ACTIVE_FPS (active_fps()); --ignore-focus-loss makes focus out and in no
-##   background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow read too).
+## - Frame cap (D-124): from the Feed tap until the props have left (UiRoot's `ui` hold, then World's `view` hold
+##   until it lets go), the cap is feed_fps(), the screen's refresh rate when it reports 120 Hz or more, else 60.
+##   Every other hold gets active_fps().
+## - Debug only: --max-fps=<n> replaces ACTIVE_FPS and the feed's rate (active_fps(), feed_fps()); --ignore-focus-loss
+##   makes focus out and in no background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow
+##   read too).
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -138,13 +142,25 @@ const ALERT_OFFER_AWAY_MIN_S: int = 86400
 const FEED_RECIPE_PATH: String = "res://data/feed_recipe.json"
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
 const NOT_READY_KEY: StringName = &"REASON_NOT_READY"
-## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction. A debug build's
-## --max-fps=<n> replaces ACTIVE_FPS (active_fps(), architecture §17.7 point 4).
+## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction, and during a feed the
+## screen's rate when it reports 120 Hz or more (feed_fps(), D-124). A debug build's --max-fps=<n> replaces
+## ACTIVE_FPS and the feed's rate (active_fps(), feed_fps(), architecture §17.7 point 4). The idle cap stays 30.
 const ACTIVE_FPS: int = 60
 const IDLE_FPS: int = 30
 const IDLE_AFTER_S: float = 3.0
+## D-124 (OD-65): a feed runs at the screen's refresh rate when the screen reports at least this (rounded Hz)...
+const FEED_FAST_MIN_HZ: int = 120
+## ...and never above this. The iPhone 13 Pro's 120 Hz is the rate measured on a device (D-124).
+const FEED_FPS_MAX: int = 120
+## screen_refresh_hz() before its one DisplayServer read.
+const SCREEN_HZ_UNREAD: int = -2
 ## 6D: the interaction_started/_ended pair's source in the frame-cap set.
 const LEGACY_CAP_SOURCE: StringName = &"legacy"
+## D-124: UiRoot's (T3) source, held from the Feed tap until the feed's ending. Its hold starts the feed's rate.
+const UI_CAP_SOURCE: StringName = &"ui"
+## D-124: World's (T2) source, held while any view animation runs. After the ending, the feed's rate lasts until
+## it lets go, which is when the props have left.
+const VIEW_CAP_SOURCE: StringName = &"view"
 const PAYLOAD_SECTIONS: Array[String] = [
 	"environment", "events", "history", "journal", "memorials", "meta", "rng", "starter",
 ]
@@ -243,6 +259,11 @@ var _flags: DevFlags = DevFlags.new()
 ## 6D (architecture §17.7): the frame-cap sources holding the active rate (Bus.frame_cap_held; the legacy
 ## interaction_started/_ended pair is the source `legacy`). The idle timer starts only when it empties.
 var _cap_held: Dictionary[StringName, bool] = {}
+## D-124: true from UI_CAP_SOURCE's hold until neither UI_CAP_SOURCE nor VIEW_CAP_SOURCE holds (the props have
+## left). While true, every hold gets feed_fps().
+var _feed_cap: bool = false
+## The screen's refresh rate in whole Hz, read once (screen_refresh_hz()), or SCREEN_HZ_UNREAD.
+var _screen_hz: int = SCREEN_HZ_UNREAD
 ## 6D (D-116, QA-P6-40): a feed's save waits for the frame after the commit. True until _save() writes it.
 var _save_pending: bool = false
 var _save_pending_frame: int = 0
@@ -408,12 +429,43 @@ func qa_hand_feed_step() -> StringName:
 	return _flags.qa_hand_feed if OS.is_debug_build() else &""
 
 
-## The frame cap while interacting (architecture §17.7 point 4): ACTIVE_FPS, or a debug build's --max-fps=<n>, so
-## a device run can try 120 without a code change. Release builds always get ACTIVE_FPS.
+## The frame cap while interacting outside a feed (architecture §17.7 point 4): ACTIVE_FPS, or a debug build's
+## --max-fps=<n>, for device test runs. Release builds always get ACTIVE_FPS. Lifting, turning and zooming the jar
+## stay here: they weren't measured at 120 (D-124).
 func active_fps() -> int:
 	if OS.is_debug_build() and _flags.max_fps > 0:
 		return _flags.max_fps
 	return ACTIVE_FPS
+
+
+## D-124 (OD-65): the frame cap from the Feed tap until the props have left. feed_fps_for(screen_refresh_hz()),
+## or a debug build's --max-fps=<n>, which overrides it as it does active_fps().
+func feed_fps() -> int:
+	if OS.is_debug_build() and _flags.max_fps > 0:
+		return _flags.max_fps
+	return feed_fps_for(screen_refresh_hz())
+
+
+## D-124's rule, pure: `refresh_hz` rounded, capped at FEED_FPS_MAX, when it is FEED_FAST_MIN_HZ or more; else
+## ACTIVE_FPS. A display server's -1 or 0 (no screen, headless) gives ACTIVE_FPS. Tests call it directly.
+static func feed_fps_for(refresh_hz: float) -> int:
+	var hz: int = roundi(refresh_hz)
+	if hz >= FEED_FAST_MIN_HZ:
+		return mini(hz, FEED_FPS_MAX)
+	return ACTIVE_FPS
+
+
+## The screen's refresh rate in whole Hz, read from DisplayServer once and kept. -1 or 0 when the display server
+## has no rate (headless reports -1).
+func screen_refresh_hz() -> int:
+	if _screen_hz == SCREEN_HZ_UNREAD:
+		_screen_hz = roundi(DisplayServer.screen_get_refresh_rate())
+	return _screen_hz
+
+
+## Tests only: use `hz` in place of the screen's rate (screen_refresh_hz()). Applies from the next hold.
+func set_screen_refresh_hz(hz: float) -> void:
+	_screen_hz = roundi(hz)
 
 
 ## D-116 (a T1 ask): a debug build's --ignore-focus-loss, on desktop only. True means focus out and in are not a
@@ -2390,23 +2442,42 @@ func _on_interaction_ended() -> void:
 
 
 ## Bus.frame_cap_held (architecture §17.7): `source` holds the active rate while `held`. The 3 s idle timer starts
-## only when no source holds it. Tests call it directly.
+## only when no source holds it. D-124: a UI_CAP_SOURCE hold starts the feed's rate (feed_fps()), and it lasts
+## until neither UI_CAP_SOURCE nor VIEW_CAP_SOURCE holds, then the cap goes back to active_fps() and idles as
+## before. Any hold during that window, the legacy pair's too, keeps the feed's rate. Tests call it directly.
 func on_frame_cap_held(source: StringName, held: bool) -> void:
 	if held:
 		_cap_held[source] = true
-		Engine.max_fps = active_fps()
+		if source == UI_CAP_SOURCE:
+			_feed_cap = true
+		Engine.max_fps = feed_fps() if _feed_cap else active_fps()
 		if _idle_timer != null:
 			_idle_timer.stop()
 		return
 	_cap_held.erase(source)
+	if _feed_cap and not _cap_held.has(UI_CAP_SOURCE) and not _cap_held.has(VIEW_CAP_SOURCE):
+		_end_feed_cap()
 	if _cap_held.is_empty():
 		_start_idle_timer()
 
 
-## Every source lets go at once (the end of a feed, a scene change): the idle timer starts.
+## Every source lets go at once (the end of a feed, a scene change): the feed's rate ends and the idle timer starts.
 func release_frame_caps() -> void:
 	_cap_held.clear()
+	if _feed_cap:
+		_end_feed_cap()
 	_start_idle_timer()
+
+
+## True from the Feed tap until the props have left (D-124): the holds get feed_fps(). Read-only, for tests and
+## the dev overlay.
+func feed_cap_on() -> bool:
+	return _feed_cap
+
+
+func _end_feed_cap() -> void:
+	_feed_cap = false
+	Engine.max_fps = active_fps()
 
 
 ## The sources holding the active rate now, sorted. Read-only, for tests and the dev overlay.
