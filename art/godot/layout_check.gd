@@ -1,18 +1,23 @@
 extends SceneTree
 ## The 6D counter view's layout check (art-direction §24.6, ux §25). Dev only, never part of the game:
 ## art/ carries .gdignore, so Godot never imports this file. Run it windowed:
-##   Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40] [--yaw=-12] [--pitch=30]
+##   Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40] [--min-pt=0] [--fit=t2]
+##     [--yaw=-12] [--pitch=30] [--top-se=156] [--top-pm=198]
 ## It loads assets/3d/jar_v0.glb and assets/3d/kitchen_props.glb straight from disk (no import needed), puts
 ## the jar on the scale and the screw lid at Spot_Lid_Feed, and frames the counter view the way ux §25 asks:
-## the jar on its scale at --frac of the free region's height, centered in it, through the orbit camera's
-## off-axis frustum (33.4 degrees, KEEP_HEIGHT). It renders flat ID colors, no anti-aliasing, at 2 px per pt on
-## the SE and the 17 Pro Max, then measures every touchable prop:
+## the jar on its scale at --frac of the free region's height (but at least --min-pt tall), centered in it,
+## through the orbit camera's off-axis frustum (33.4 degrees, KEEP_HEIGHT). The free regions are T3's built ones
+## (ux §25.3 at 8dff08b, QA-P6-46); --top-se and --top-pm move their tops. The default fit uses the jar's and the
+## scale's mesh points; --fit=t2 fits them the way HandFeedView.counter_pose does (T2's 0d2fdd6: a 12-gon jar
+## and the scale's box), which frames the jar about 1.5% smaller. It renders flat ID colors, no anti-aliasing,
+## at 2 px per pt on the SE and the 17 Pro Max, then measures every touchable prop:
 ## - its visible rect plus 8 pt on each side: at least 60 x 60 pt and inside the free region
 ## - its own area: the part of that rect not under the jar or another touchable's rect, at least 60 x 60 pt
 ## - its gap to the jar's outline, at least 12 pt (the glass wins presses, QA-P6-23)
 ## and the scale's display (fully visible), Spot_Pour_Bowl (the pour lands in sight, in the bowl), the region's
 ## top 24 pt (free of the jar and every prop, rule 6) and, on the Pro Max, the first bag and the jug below the
-## region's top third (rule 7, reach).
+## region's top third (rule 7, reach). It also prints the highest prop pixel against the bottom of the tallest
+## live plate (5 lines, 168 pt, ux §25.7), which must stay above every prop.
 ## Prints RECT and RESULT lines and writes layout_<phone>.png with the rects drawn on the ID image.
 
 const SS: int = 2
@@ -24,10 +29,18 @@ const JAR_CLEAR: float = 12.0
 const TOP_FREE: float = 24.0
 const REACH: Array[String] = ["Prop_Flour_Bag_white_bread", "Prop_Water_Jug"]
 const ON_SCALE: Vector3 = Vector3(0.0, 0.020, 0.0)
-const PHONES: Array[Dictionary] = [
-	{"name": "se", "w": 375, "h": 667, "top": 125.0, "bottom": 507.0},
-	{"name": "promax", "w": 440, "h": 956, "top": 167.0, "bottom": 762.0},
+## The built free regions and the 5-line plate's bottom (ux §25.3 and §25.7 at 8dff08b). ux's estimates were
+## tops 125 and 167 (382 and 595 pt).
+var PHONES: Array[Dictionary] = [
+	{"name": "se", "w": 375, "h": 667, "top": 156.0, "bottom": 507.0, "plate_end": 196.0},
+	{"name": "promax", "w": 440, "h": 956, "top": 198.0, "bottom": 762.0, "plate_end": 238.0},
 ]
+## T2's counter_pose points (HandFeedView, JarGeometry): the jar's outer radius and height, the scale's height
+## and half its footprint.
+const T2_JAR_R: float = 0.042
+const T2_JAR_H: float = 0.170
+const T2_SCALE_H: float = 0.020
+const T2_SCALE_HALF: Vector2 = Vector2(0.07, 0.06)
 const TOUCH: Array[String] = ["Prop_Flour_Bag_white_bread", "Prop_Flour_Bag_whole_wheat", "Prop_Flour_Bag_rye",
 	"Prop_Flour_Bag_spelt", "Prop_Water_Jug", "Prop_Spoon", "Lid"]
 ## Flat ID colors (sRGB, channels 0, 0.5 or 1 so they decode by rounding).
@@ -44,6 +57,8 @@ var frac: float = 0.40
 var yaw: float = -12.0
 var pitch: float = 30.0
 var ok_all: bool = true
+var min_pt: float = 0.0
+var fit_t2: bool = false
 
 
 func _initialize() -> void:
@@ -60,6 +75,14 @@ func _run() -> void:
 			yaw = float(a.trim_prefix("--yaw="))
 		elif a.begins_with("--pitch="):
 			pitch = float(a.trim_prefix("--pitch="))
+		elif a.begins_with("--min-pt="):
+			min_pt = float(a.trim_prefix("--min-pt="))
+		elif a == "--fit=t2":
+			fit_t2 = true
+		elif a.begins_with("--top-se="):
+			PHONES[0]["top"] = float(a.trim_prefix("--top-se="))
+		elif a.begins_with("--top-pm="):
+			PHONES[1]["top"] = float(a.trim_prefix("--top-pm="))
 	if out_dir.is_empty():
 		push_error("layout_check: pass --out=<dir>")
 		quit(1)
@@ -67,7 +90,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	for ph: Dictionary in PHONES:
 		await _phone(ph)
-	print("LAYOUT %s (frac %.2f, yaw %.0f, pitch %.0f)" % ["PASS" if ok_all else "FAIL", frac, yaw, pitch])
+	print("LAYOUT %s (frac %.2f, min %.0f pt, fit %s, yaw %.0f, pitch %.0f, tops %.0f and %.0f)" % ["PASS" if ok_all
+		else "FAIL", frac, min_pt, "t2" if fit_t2 else "mesh", yaw, pitch, PHONES[0]["top"], PHONES[1]["top"]])
 	quit(0 if ok_all else 1)
 
 
@@ -182,7 +206,8 @@ func _phone(ph: Dictionary) -> void:
 		if (n as Node3D).visible:
 			pts.append_array(_points(n as MeshInstance3D, 3))
 	pts.append_array(_points(props.find_child("Prop_Scale", true, false) as MeshInstance3D, 3))
-	var want: float = frac * (bottom - top)
+	var f: float = maxf(frac, min_pt / (bottom - top))
+	var want: float = f * (bottom - top)
 	var dist: float = 1.4
 	var target := Vector3(0.0, 0.10, 0.0)
 	var span := Vector2.ZERO
@@ -194,9 +219,15 @@ func _phone(ph: Dictionary) -> void:
 		var m_per_pt: float = dist * 2.0 * tan(deg_to_rad(FOV) * 0.5) / float(H)
 		target.y -= (mid - center) * m_per_pt / cos(deg_to_rad(pitch))
 		dist *= ext / want
+	if fit_t2:
+		var tp: Array = _t2_pose((bottom - top) / float(H), f)
+		dist = tp[0]
+		target = tp[1]
 	_aim(cam, target, dist)
 	span = _span(cam, pts)
 	var pt_per_m: float = float(H) / (dist * 2.0 * tan(deg_to_rad(FOV) * 0.5))
+	print("FRAME %s region y %.0f..%.0f (%.0f pt), asked %.1f%% (%.1f pt), fit %s" % [ph["name"], top, bottom,
+		bottom - top, 100.0 * f, want, "t2" if fit_t2 else "mesh"])
 	print("VIEW %s %dx%d pt: distance %.3f m, target y %.4f, jar on scale %.1f..%.1f pt (%.1f%% of the region), %.0f pt per m at the jar"
 		% [ph["name"], W, H, dist, target.y, span.x, span.y, 100.0 * (span.y - span.x) / (bottom - top), pt_per_m])
 
@@ -383,6 +414,12 @@ func _measure(ph: Dictionary, img: Image, cam: Camera3D, props: Node3D) -> void:
 	ok = ok and top_ok
 	print("TOP %s highest pixel y %.1f pt (%s), region top %.0f + %.0f -> %s" % [ph["name"], highest, high_id, top,
 		TOP_FREE, "ok" if top_ok else "FAIL"])
+	# ux §25.7: the tallest live plate (5 lines) ends above every prop.
+	var plate_end: float = float(ph["plate_end"])
+	var plate_ok: bool = highest > plate_end
+	ok = ok and plate_ok
+	print("PLATE %s highest pixel y %.1f pt, the 5-line plate ends %.0f (%.1f pt clear) -> %s" % [ph["name"], highest,
+		plate_end, highest - plate_end, "ok" if plate_ok else "FAIL"])
 	# Rule 7: on the Pro Max, the first bag and the jug sit below the region's top third.
 	if ph["name"] == "promax":
 		var third: float = top + (bottom - top) / 3.0
@@ -426,3 +463,44 @@ func _row_gap(alo: PackedInt32Array, ahi: PackedInt32Array, blo: PackedInt32Arra
 			if d < best:
 				best = d
 	return best
+
+
+## HandFeedView.counter_pose (T2, 0d2fdd6) in closed form: the jar and the scale centered on the optical axis
+## (the frustum offset then puts them at the region's center) at `f` of the region. Returns [distance, target].
+func _t2_pose(region_frac: float, f: float) -> Array:
+	var pts := PackedVector3Array()
+	for i: int in 12:
+		var a: float = TAU * float(i) / 12.0
+		pts.append(Vector3(cos(a) * T2_JAR_R, T2_SCALE_H, sin(a) * T2_JAR_R))
+		pts.append(Vector3(cos(a) * T2_JAR_R, T2_SCALE_H + T2_JAR_H, sin(a) * T2_JAR_R))
+	for x: float in [-T2_SCALE_HALF.x, T2_SCALE_HALF.x]:
+		for z: float in [-T2_SCALE_HALF.y, T2_SCALE_HALF.y]:
+			pts.append(Vector3(x, 0.0, z))
+			pts.append(Vector3(x, T2_SCALE_H, z))
+	var want: float = f * clampf(region_frac, 0.05, 1.0)
+	var tan_h: float = tan(deg_to_rad(FOV) * 0.5)
+	var d: float = 1.0
+	var tgt := Vector3(0.0, 0.10, 0.0)
+	for _it: int in 16:
+		var sp: Vector2 = _span_ndc(pts, d, tgt, tan_h)
+		tgt.y += (sp.x + sp.y) * 0.5 * d * tan_h / cos(deg_to_rad(pitch))
+		d *= (sp.y - sp.x) * 0.5 / want
+	return [d, tgt]
+
+
+## The points' lowest and highest screen y in NDC (-1 bottom, +1 top), on the optical axis.
+func _span_ndc(pts: PackedVector3Array, d: float, tgt: Vector3, tan_h: float) -> Vector2:
+	var y: float = deg_to_rad(yaw)
+	var p: float = deg_to_rad(pitch)
+	var back := Vector3(cos(p) * sin(y), sin(p), cos(p) * cos(y))
+	var eye: Vector3 = tgt + back * d
+	var right: Vector3 = Vector3.UP.cross(back).normalized()
+	var up: Vector3 = back.cross(right)
+	var lo: float = INF
+	var hi: float = -INF
+	for q: Vector3 in pts:
+		var dd: Vector3 = q - eye
+		var sv: float = dd.dot(up) / maxf(-dd.dot(back), 1e-4) / tan_h
+		lo = minf(lo, sv)
+		hi = maxf(hi, sv)
+	return Vector2(lo, hi)
