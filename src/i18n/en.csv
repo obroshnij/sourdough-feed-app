@@ -559,7 +559,6 @@ ONBOARD_COUNTER_LID_ON,"Drag the lid back onto the jar, or tap Lid on. That fini
 ONBOARD_COUNTER_POUR_OUT,"Drag the jar sideways until about {keep_g} g is left, or hold Pour out."
 ONBOARD_COUNTER_STIR,"Hold the spoon and draw circles until it’s smooth, or hold Stir."
 ONBOARD_COUNTER_WATER,"Hold the jug to pour in about {water_g} g of water, or hold Water."
-ONBOARD_FEED_AMOUNT,"Keep less, feed more, and the peak comes later."
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.
 ONBOARD_HANDOFF_BODY,"From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you."
