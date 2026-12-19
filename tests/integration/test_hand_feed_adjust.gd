@@ -7,6 +7,8 @@ extends SliceCase
 ##   hooch and dryness reset). Spec §22.2's table holds field by field. `mass_g` drops by exactly the grams poured.
 ##   The saved `history` is equal before and after, so no record_feed, timing class, comeback, routine gap, trait
 ##   bucket or last_feed. The journal gains one `adjust` entry and nothing else, and no feed event fires.
+## - The journal line is the one game-copy §11 picks: `_OUT`, `_OUT_STIR` (QA-P6-45: the Session reads `stirred` from
+##   the draft begin_feed() returned), `_WATER`, `_OUT_WATER` or `_STIR`, with whole-gram args.
 ## - Nothing done and no stir: no action at all.
 ## - A pinch (1 g or 2 g of flour into 150 g) is a feed: the RNG draws, `last_feed` is the pinch, the timing class
 ##   and the day's feed count move, and the journal gains a feed line. It adds no comeback, from 30 starved hours
@@ -42,7 +44,7 @@ func test_bt_31_a_pour_out_only_is_an_adjust() -> void:
 		return
 	check_close(d.pour_out(50.0), 50.0, 0.0, TOL, "50 g poured out")
 	var before: StarterState = h.session.get_starter().copy()
-	if not _adjust(h, d, "pour only", {}):
+	if not _adjust(h, d, "pour only", {"key": &"JOURNAL_LOG_ADJUST_OUT", "grams": 50, "stirred": false}):
 		return
 	var s: StarterState = h.session.get_starter()
 	check_close(s.mass_g, before.mass_g - 50.0, 0.0, TOL, "pour only: mass_g drops by exactly 50 g")
@@ -104,6 +106,20 @@ func test_bt_31_a_pour_out_and_water_is_one_adjust() -> void:
 	if not _adjust(h, d, "out and water", {"key": &"JOURNAL_LOG_ADJUST_OUT_WATER", "grams": 60, "water_g": 25}):
 		return
 	check_close(h.session.get_starter().mass_g, mass - 60.0 + 25.0, 0.0, TOL, "out and water: the mass is the scale")
+
+
+## QA-P6-45: a pour-out, then a stir, no water. `_OUT_STIR` (game-copy §11 rule 3).
+func test_qa_p6_45_a_pour_out_then_a_stir_reads_out_stir() -> void:
+	if not _ready_for_6d():
+		return
+	var h: SliceHarness = _three_hours_in("out_stir")
+	var d: JarDraft = _open(h, "out_stir")
+	if d == null:
+		return
+	check_close(d.pour_out(30.0), 30.0, 0.0, TOL, "30 g poured out")
+	d.stir_by(1.0)
+	check(d.stirred, "out_stir: the draft says stirred")
+	_adjust(h, d, "out and stir", {"key": &"JOURNAL_LOG_ADJUST_OUT_STIR", "grams": 30, "stirred": true})
 
 
 ## AC-42.26: lid off and on with nothing done is no action.
@@ -197,8 +213,9 @@ func _open(h: SliceHarness, label: String) -> JarDraft:
 
 
 ## Applies the draft as an adjust and checks what every adjust shares. False when it didn't apply.
-## `line` is the journal line game-copy §11 picks: {"key", and "grams" and "water_g" when the line has them}.
-## Empty while QA-P6-45 is open (a pour-out alone: `_OUT` or `_OUT_STIR`).
+## `line` is the journal line game-copy §11 picks: {"key", and "grams", "water_g" and "stirred" when it has them}.
+## QA-P6-45 (t1-6d's option C): the Session reads `stirred` from the draft begin_feed() returned, so the test
+## applies that same object, never a copy.
 func _adjust(h: SliceHarness, d: JarDraft, label: String, line: Dictionary) -> bool:
 	check_eq(d.commit_kind(), JarDraft.COMMIT_ADJUST, "%s: an adjust" % label)
 	var a: FeedAction = d.to_action()
@@ -224,6 +241,8 @@ func _adjust(h: SliceHarness, d: JarDraft, label: String, line: Dictionary) -> b
 		for arg: String in ["grams", "water_g"]:
 			if line.has(arg):
 				check_eq(int(e.args.get(arg, -1)), int(line[arg]), "%s: {%s} in whole grams" % [label, arg])
+		if line.has("stirred"):
+			check_eq(e.data.get("stirred", null), line["stirred"], "%s: the entry's data says whether it was stirred" % label)
 	check_eq(h.session.get_journal().size(), journal + 1, "%s: and nothing else in the journal" % label)
 	for e: SimEvent in r.events:
 		check(not FEED_EVENTS.has(e.id), "%s: no feed event, got %s" % [label, e.id])
