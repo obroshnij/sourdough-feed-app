@@ -143,4 +143,5 @@ func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(sh.contains("--max-fps=") and sh.contains('-- --log="$log" --mode="$mode" \\\n\t\t${extra[@]'),
 		"--max-fps reaches the game and the gate alike")
 	var gate_text: String = FileAccess.get_file_as_string(GATE)
-	check(gate_text.contains("Line.feed_cap(") and gate_text.contains("feed fps"), "the gate reads the Session's feed cap and prints D-124's")
+	check(gate_text.contains("var cap: int = rule") and gate_text.contains("D-124 says"),
+		"the gate requires D-124's cap and checks the Session's against it (side branch qa-6d-d124-t1)")

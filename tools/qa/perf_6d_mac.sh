@@ -8,8 +8,8 @@
 #   tools/qa/perf_6d_mac.sh --pace=1         shorter pauses (under IDLE_AFTER_S, so no cap could drop anyway)
 #   tools/qa/perf_6d_mac.sh --max-fps=120    passes T1's debug --max-fps=<n> to the game (a forced feed cap)
 #
-# Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the feed's cap (the Session's, which D-124 makes the
-# screen's rate when it reports 120 Hz or more, else 60; a --max-fps wins), no prop step over 1.5 m/s at that cap
+# Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the feed's cap (D-124's, read from the line's
+# "Hz screen": the screen's rate when it reports 120 Hz or more, else 60; a --max-fps wins), no prop step over 1.5 m/s at that cap
 # (25 mm at 60, 12.5 mm at 120), at 120 and up at least 99% of frames in one refresh, no jar region change before
 # the ending (QA-P6-52, fixed in f32a02b), a run that kept focus (feed_pace gets T1's --ignore-focus-loss).
 # Frame times are printed only.
