@@ -37,6 +37,9 @@ var present: bool = true:
 		_retarget(true)
 ## Overrides the tween length (seconds at time scale 1). Zero or less: TWEEN_S.
 var tween_s: float = 0.0
+## Tests only: every new height or fade tween starts paused and moves only by step(), so the ease is sampled in
+## its own time and a busy machine's long frames can't skip part of it (test_phase5_hud). Never set in the game.
+static var manual_steps: bool = false
 
 ## The height reported while a tween runs; negative means "the natural height".
 var _shown: float = -1.0
@@ -90,7 +93,18 @@ func live_height() -> float:
 
 
 func is_animating() -> bool:
-	return _tween != null and _tween.is_running()
+	if _tween == null or not _tween.is_valid():
+		return false
+	# A held tween (manual_steps) isn't running between steps; it has ended once _end() put _shown back.
+	return _tween.is_running() or (manual_steps and _shown >= 0.0)
+
+
+## Tests only (manual_steps): moves this slot's height tween, then its fade, by `secs`, in the order the tree
+## processes them.
+func step(secs: float) -> void:
+	for t: Tween in [_tween, _fade]:
+		if t != null and t.is_valid():
+			t.custom_step(secs)
 
 
 ## Jumps a running tween to its end state (a sheet opened mid-tween, ux §21.6 "Interruptions").
@@ -150,6 +164,8 @@ func _retarget(content_changed: bool = false) -> void:
 	_tween.tween_callback(func() -> void:
 		_end()
 		settled.emit())
+	if manual_steps:
+		_tween.pause()
 	if content_changed:
 		_fade_row(secs)
 	retargeted.emit(t)
@@ -170,6 +186,8 @@ func _fade_row(secs: float) -> void:
 	else:
 		_fade.tween_property(r, "modulate:a", 0.0, secs * LEAVE_FADE_S / TWEEN_S) \
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	if manual_steps:
+		_fade.pause()
 
 
 func _set_shown(v: float) -> void:

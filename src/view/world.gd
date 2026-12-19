@@ -201,7 +201,6 @@ func _ready() -> void:
 		bus.connect(&"jar_region_changed", _on_jar_region_changed)
 		bus.connect(&"settings_changed", _read_settings)
 		bus.connect(&"feed_moment", _on_feed_moment)
-		bus.connect(&"feed_skipped", audio.on_feed_skip)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
 		bus.connect(&"starter_tapped", _on_starter_tapped)

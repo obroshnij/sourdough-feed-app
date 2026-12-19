@@ -22,9 +22,6 @@ const UI_POOL: int = 2
 const MAX_POPS: int = 2
 ## A full pool stops its oldest voice with this fade, then starts the new sound on that player (§5).
 const STEAL_FADE_S: float = 0.04
-## A Skip (D-083): every pour loop still playing fades out over this, and band_snap starts as the fade ends,
-## 80 ms after the tap.
-const SKIP_FADE_S: float = 0.08
 const PITCH_CYCLE: Array[float] = [1.0, 1.03, 0.97]
 ## At most one stir circle per SPOON_GAP_S: extra ones are dropped, never queued (audio-direction §11.2).
 const SPOON_GAP_S: float = 0.2
@@ -92,8 +89,6 @@ var _ui: Array[Voice] = []
 ## Seconds since this node started, advanced by tick(). Voice books are kept on it.
 var _clock: float = 0.0
 var _pitch_i: Dictionary[String, int] = {}
-## The clock of the last feed_skipped. The settle in the same tick is that Skip's settle. -1 when none.
-var _skip_at: float = -1.0
 ## When a Skip's band_snap starts (tick() starts it). -1 when none waits.
 var _snap_at: float = -1.0
 ## The clock lid_snug last started (SNUG_CLEAR_S), -1 when none.
@@ -375,14 +370,9 @@ func on_lid(event: StringName, cause: StringName) -> void:
 
 
 ## Bus.feed_moment: 6D's only step is the settle, band_snap (D-116). It starts no sooner than SNUG_CLEAR_S after
-## lid_snug (D-111), and the settle right after on_feed_skip() starts it when the Skip's fade ends, SKIP_FADE_S
-## later (D-083).
+## lid_snug (D-111). 6D's Skip lands the rest of "Do it for me" through the draft, so its pours end like any other.
 func on_feed(step: StringName) -> void:
 	if step != &"settle":
-		return
-	if _skip_at >= 0.0 and _skip_at == _clock:
-		_skip_at = -1.0
-		_snap_at = maxf(_clock + SKIP_FADE_S, _snug_clear_at())
 		return
 	if _snug_clear_at() > _clock:
 		_snap_at = _snug_clear_at()
@@ -393,14 +383,6 @@ func on_feed(step: StringName) -> void:
 ## The earliest clock band_snap may start after the last lid_snug (SNUG_CLEAR_S), or -1.
 func _snug_clear_at() -> float:
 	return _snug_at + SNUG_CLEAR_S if _snug_at >= 0.0 else -1.0
-
-
-## Bus.feed_skipped (D-083), sent right before the Skip's settle: every pour loop still playing fades out over
-## SKIP_FADE_S, and one waiting to start after a pool steal never starts.
-func on_feed_skip() -> void:
-	_skip_at = _clock
-	for f: String in LOOPS:
-		stop_loop(f, SKIP_FADE_S)
 
 
 # ------------------------------------------------------------------ the hand feed (audio-direction §10.2, §11.2)
@@ -500,7 +482,6 @@ func _notification(what: int) -> void:
 			v.file = ""
 			v.next = ""
 			v.fade_end = -1.0
-		_skip_at = -1.0
 		_snap_at = -1.0
 		_tick_at = -1.0
 		_snug_at = -1.0

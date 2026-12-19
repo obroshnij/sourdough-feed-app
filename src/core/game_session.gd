@@ -66,20 +66,6 @@ extends Node
 ##   a minute), and resume and erase_all_data emit it, so a trend that settles back to steady arrives on a tick
 ##   too. In the onboarding demo the age is 0 and the day 1. After a long absence the catch-up stops at 14 days
 ##   but the sim clock moves to now, so day_number counts the real calendar days.
-## - Feed sheet (D-087): get_feed_amounts() for the tiles (ids(), default_id, tour_id for B7, action() for
-##   grams without a forecast). Open on amount_for(last_feed_action()) (the nearest amount when last time
-##   matches none, D-090), keep last time's exact feed with preview_feed(last_feed_action()) when it is that
-##   amount's feed, and preview a tile, flour or water change with preview_amount(id, flour, hooch,
-##   hydration_pct). Mix: apply(preview.action). preview.routine_hint shows FEED_ROUTINE_NOTE (D-090).
-
-##
-## Phase 6C call sequences (feed by hand, architecture §16):
-## - "By hand": draft = begin_hand_feed(flour, hydration_pct, amount_id); if draft.is_refused(), show
-##   draft.reason_key. Otherwise HandFeedFlow (T3) holds it, sends Bus.hand_feed_changed(draft,
-##   feed_draft_visuals(draft)) at the start, on every draft change and on every state_changed, and clamps each
-##   Bus.hand_feed_input through the draft. At the lid's &"on" with cause &"player" or &"assist" on close_lid:
-##   draft.step = FeedDraft.STEP_DONE, then apply(draft.to_action()) once, then Bus.hand_feed_ended(&"applied").
-## - On resumed(summary): FeedDraft.survives_resume(summary) decides (T2 and T3 both call it).
 ##
 ## Phase 6D call sequences (free feeding, architecture §17; contracts commit, ops land in p6d_core):
 ## - Feed: draft = begin_feed(); if draft.is_refused(), show draft.reason_key. Otherwise HandFeedFlow (T3) holds
@@ -148,8 +134,6 @@ const ALERT_OFFER_WARNING: StringName = &"warning"
 const ALERT_OFFER_AWAY: StringName = &"away"
 ## The away trigger: a launch or resume that covers at least this much time away (the return summary's span).
 const ALERT_OFFER_AWAY_MIN_S: int = 86400
-## D-087: the feed sheet's fixed amounts, as data (FeedAmounts). read_feed_amounts() parses it.
-const FEED_AMOUNTS_PATH: String = "res://data/feed_amounts.json"
 ## 6D (architecture §17.4): the first feed and the routine ratio, as data (FeedRecipe). read_feed_recipe() parses it.
 const FEED_RECIPE_PATH: String = "res://data/feed_recipe.json"
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
@@ -219,8 +203,6 @@ var _clock: Clock = null
 var _store: SaveStore = null
 var _settings: SettingsStore = null
 var _catalog: SimCatalog = SimCatalog.builtin()
-## Read on the first get_feed_amounts() (FEED_AMOUNTS_PATH, builtin() if that fails).
-var _feed_amounts: FeedAmounts = null
 ## Read on the first get_feed_recipe() (FEED_RECIPE_PATH, builtin() if that fails).
 var _feed_recipe: FeedRecipe = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -418,11 +400,10 @@ func start_qa_save_loop() -> bool:
 	return true
 
 
-## Debug builds only: the step of QA's --qa-hand-feed=<step> run (HF-07b, HF-07c), one of FeedDraft.STEPS or
-## &"commit"; &"" without the flag and always in a release build. Read-only. T3's driver opens the hand feed on
-## the assists, prints `QA_HAND_FEED at <step>` and idles there, or prints `QA_HAND_FEED commit` just before
-## apply(). apply() saves synchronously before it returns or emits (save.tmp, then a rename), so a kill leaves
-## the whole feed or none of it.
+## Debug builds only: the point of QA's --qa-hand-feed=<point> run (HF-07b, HF-07c), one of
+## DevFlags.QA_HAND_FEED_POINTS (`commit` included); &"" without the flag and always in a release build.
+## Read-only. T3's driver opens the counter on the assists, prints `QA_HAND_FEED at <point>` and idles there, or
+## prints `QA_HAND_FEED commit` just before apply(). The applied feed saves on the next frame (D-116, D-121).
 func qa_hand_feed_step() -> StringName:
 	return _flags.qa_hand_feed if OS.is_debug_build() else &""
 
@@ -726,7 +707,6 @@ func apply(action: GameAction) -> ActionResult:
 				Sim.apply_feed(_starter, feed, _rng)
 				main_entry = _adjust_entry(feed, before)
 			else:
-				_note_routine_hint(feed, before)
 				var plan: FeedAction = repeat_feed_action()
 				var had_last: bool = not _history.last_feed.is_empty()
 				var last: FeedAction = FeedAction.from_dict(_history.last_feed) if had_last else null
@@ -1229,59 +1209,10 @@ func forecast_feed(feed: FeedAction) -> PeakForecast:
 	return Forecast.peak_window(_starter, _env, feed)
 
 
-## The feed sheet's preview for a feed the UI already has (last_feed_action(), or an amount's feed): grams,
-## discard, forecast words, notes and the hooch step. Changes nothing. routine_hint is false for the heartiest
-## amount (D-090).
+## A feed's preview (FeedPlanner.preview()): grams, discard, forecast words, notes and the hooch step. Changes
+## nothing. One forecast, so call it once per feed (the counter's result line), not every frame.
 func preview_feed(feed: FeedAction) -> FeedPreview:
-	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
-	p.routine_hint = p.routine_hint and _routine_note_allowed(feed)
-	return p
-
-
-## D-087: the feed sheet's fixed amounts (ids in the sheet's order, default_id, tour_id, grams). Read once from
-## FEED_AMOUNTS_PATH; if the file is missing or invalid, FeedAmounts.builtin() with an error in the log.
-func get_feed_amounts() -> FeedAmounts:
-	if _feed_amounts == null:
-		_feed_amounts = read_feed_amounts(FEED_AMOUNTS_PATH)
-		if _feed_amounts == null:
-			push_error("Feed amounts not read from %s; using the built-in table." % FEED_AMOUNTS_PATH)
-			_feed_amounts = FeedAmounts.builtin()
-	return _feed_amounts
-
-
-## Parses a feed amounts file (FeedAmounts.from_dict). Null when it can't be read, isn't JSON or is invalid.
-## Logs nothing, so tests can try bad files.
-static func read_feed_amounts(path: String) -> FeedAmounts:
-	if not FileAccess.file_exists(path):
-		return null
-	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
-		return null
-	var d: Dictionary = json.data
-	return FeedAmounts.from_dict(d)
-
-
-## D-087: the feed sheet's preview for one of get_feed_amounts()'s amounts, with this flour, hooch choice and
-## hydration preset (a FeedPlanner.HYDRATION_PRESETS value). Grams, discard, forecast words, notes and the
-## hooch step, as preview_feed(); `amount_id` says which amount it is. An unknown id previews the default
-## amount. A starter lighter than the amount to keep keeps all of it: kept_g is its whole mass, discard_g 0
-## (D-090). Changes nothing; Mix is apply(preview.action). One forecast, so call it on open and on a change.
-func preview_amount(amount_id: StringName, flour_id: StringName, hooch_choice: StringName = &"pour_off",
-		hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT) -> FeedPreview:
-	var table: FeedAmounts = get_feed_amounts()
-	var id: StringName = amount_id if table.find(amount_id) != null else table.default_id
-	var feed: FeedAction = table.action(id, flour_id, hydration_pct, _starter.mass_g)
-	feed.hooch_choice = hooch_choice
-	var p: FeedPreview = preview_feed(feed)
-	p.amount_id = id
-	return p
-
-
-## D-090: the amount a feed is closest to by its flour-to-starter ratio (FeedAmounts.id_for): its own amount
-## for any tile's feed at any water, else the nearest (f < 1.4 light, f < 3.2 medium, else hearty). With
-## last_feed_action(), the tile the sheet opens on. Never &"" while there are amounts.
-func amount_for(feed: FeedAction) -> StringName:
-	return get_feed_amounts().id_for(feed)
+	return FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
 
 
 ## "Feed like last time" (AC-05.3): a new FeedAction equal to the last accepted feed field by field, or
@@ -1289,48 +1220,6 @@ func amount_for(feed: FeedAction) -> StringName:
 func last_feed_action() -> FeedAction:
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	return last if last != null else FeedAction.from_ratio(1.0, 1.0, &"white_bread")
-
-
-## 6C (architecture §16.6): a fresh hand-feed draft from the live state, read-only. jar_g and hooch_g are taken
-## now; the target is the amounts table's feed for `target_amount_id` (the default amount for &"" or an unknown
-## id), at `hydration_pct`, keeping all of a lighter jar, as preview_amount() does; its hooch_choice is
-## pour_off. T3 may replace `target` with the sheet's own planned FeedAction (its hooch choice, or "Last time"):
-## FeedDraft.target_g() reads it live. When refused, only reason_key is set: REASON_NOT_READY (not booted,
-## catching up, in the demo), REASON_EMPTY_JAR, MOLD_FEED_BLOCKED, or REASON_FLOUR for a flour id that isn't
-## canonical, checked in that order. Writes nothing. T3's HandFeedFlow holds the draft; nothing saves it.
-func begin_hand_feed(flour_id: StringName, hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT,
-		target_amount_id: StringName = &"") -> FeedDraft:
-	var draft := FeedDraft.new()
-	draft.flour_id = flour_id
-	if not _booted or _job != null or _demo != null:
-		draft.reason_key = NOT_READY_KEY
-	elif _starter.empty:
-		draft.reason_key = GameAction.REASON_EMPTY_JAR
-	elif _starter.moldy:
-		draft.reason_key = GameAction.REASON_MOLDY
-	elif not SimConstants.FLOURS.has(flour_id):
-		draft.reason_key = GameAction.REASON_FLOUR
-	if draft.is_refused():
-		return draft
-	draft.jar_g = _starter.mass_g
-	# The Hooch step shows when there's visible hooch (FeedPreview.hooch_step's test). Until any pours, it's
-	# stirred in; with no Hooch step the choice is pour_off, as on the quick path.
-	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
-		draft.hooch_g = FeedBounds.hooch_g(_starter)
-		draft.hooch_choice = FeedDraft.HOOCH_STIR_IN
-	draft.kept_g = draft.available_g()
-	var table: FeedAmounts = get_feed_amounts()
-	var id: StringName = target_amount_id if table.find(target_amount_id) != null else table.default_id
-	draft.target = table.action(id, flour_id, hydration_pct, _starter.mass_g)
-	return draft
-
-
-## 6C (architecture §16.3): what the jar shows mid-feed, VisualMapper.during_feed() on the live state and
-## environment. Read-only. Without a draft, or on a refused one, the live visuals (get_visuals()).
-func feed_draft_visuals(draft: FeedDraft) -> VisualParams:
-	if draft == null or draft.is_refused():
-		return get_visuals()
-	return VisualMapper.during_feed(_starter, _env, draft)
 
 
 ## 6D (architecture §17.6): a fresh JarDraft from the live state, read-only. Nothing to pick: jar_g,
@@ -2317,25 +2206,6 @@ func _day_one_entry() -> JournalEntry:
 	entry.args = {"name": _starter.name}
 	_history.onboarding_path = &""
 	return entry
-
-
-## The feed sheet showed the routine note (D-090, FEED_ROUTINE_NOTE) for this feed if its conditions held; note
-## when, so it shows at most once a week (game-mechanics §2.2). The cheap checks run before the forecast.
-func _note_routine_hint(feed: FeedAction, before: StarterState) -> void:
-	if not _routine_note_allowed(feed):
-		return
-	var probe := PeakForecast.new()
-	probe.has_window = true
-	if not FeedPlanner.routine_hint(_history, probe, feed.at_unix):
-		return
-	if FeedPlanner.routine_hint(_history, Forecast.peak_window(before, _env, feed), feed.at_unix):
-		_history.routine_hint_unix = feed.at_unix
-
-
-## D-090: the routine note suggests a heartier feed, so never for a feed that is already the heartiest amount.
-func _routine_note_allowed(feed: FeedAction) -> bool:
-	var table: FeedAmounts = get_feed_amounts()
-	return table.id_for(feed) != table.heartiest_id()
 
 
 func _make_entry(kind: StringName, key: StringName, data: Dictionary) -> JournalEntry:

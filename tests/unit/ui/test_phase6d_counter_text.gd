@@ -75,6 +75,29 @@ func test_a_hold_ramps_after_a_second_and_waits_for_the_lead() -> void:
 	check_close(h.pull(), 1.0, 0.0, 0.01, "Stir turns one circle per 0.75 s")
 
 
+func test_a_hold_eases_linearly_in_grams_over_the_last_grams() -> void:
+	# ux §25.11: "The rate eases to 3 g/s over the last 10 g (5 g for the scrape)", linear in grams (QA-P6-50).
+	var secs: float = 0.1
+	var fast: float = HandHold.RATE_FAST_G_S * secs
+	check_close(HandHold.eased(fast, secs, 50.0, HandHold.LIMIT_EASE_G), fast, 0.0, 1e-6, "far from a limit: 30 g/s")
+	check_close(HandHold.eased(fast, secs, 10.0, HandHold.LIMIT_EASE_G), fast, 0.0, 1e-6, "full rate at 10 g left")
+	check_close(HandHold.eased(fast, secs, 5.0, HandHold.LIMIT_EASE_G), 16.5 * secs, 0.0, 1e-6, "half way at 5 g left")
+	check_close(HandHold.eased(fast, secs, 0.001, HandHold.LIMIT_EASE_G), 3.0 * secs, 0.0, 0.001, "about 3 g/s at the end")
+	check_close(HandHold.eased(fast, secs, 2.5, HandHold.SCRAPE_EASE_G), 16.5 * secs, 0.0, 1e-6, "the scrape eases over 5 g")
+	check_close(HandHold.eased(fast, secs, 0.0, HandHold.LIMIT_EASE_G), fast, 0.0, 1e-6,
+		"at the limit the amount is left for the draft to clamp, so it names the limit")
+	check_close(HandHold.eased(0.2, secs, 1.0, HandHold.LIMIT_EASE_G), 0.2, 0.0, 1e-6,
+		"a hold under 3 g/s never speeds up near a limit")
+	var h := HandHold.new()
+	h.now_ms = _clock
+	h.press(JarDraft.OP_POUR_WATER)
+	_ms += HandHold.TAP_MAX_MS + HandHold.HOLD_FAST_MS
+	h.pull()
+	_ms += 100
+	check_close(h.pull(5.0, HandHold.LIMIT_EASE_G), 1.65, 0.0, 0.001, "a pull at 5 g left moves 16.5 g/s")
+	check_close(h.moved, 10.0 + 1.65, 0.0, 0.001, "and counts what it moved")
+
+
 # ------------------------------------------------------------------ CounterNotes (ux §25.7)
 func test_the_last_time_note_shows_at_open_until_something_moves() -> void:
 	var n := CounterNotes.new()

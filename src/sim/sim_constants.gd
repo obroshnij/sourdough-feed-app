@@ -25,23 +25,12 @@ const T_ENV_MAX: float = 40.0
 ## while the starter's temp_c is more than this from the place's temperature (StarterSnapshot.trend_of).
 const TEMP_TREND_C: float = 2.0
 
-# --- hooch grams and the hand-feed bounds (spec v1.2 §21.3, §21.4; sim.py's HOOCH_MASS_FRAC and HAND, D-094).
-# FeedBounds reads these, so DIFF-01 and HF-01 check one source against the reference model.
+# --- hooch grams (spec v1.2 §21.3; sim.py's HOOCH_MASS_FRAC). FeedLimits.hooch_g() reads it.
 ## Hooch 1 is a third of the column, a bit lighter than paste: hooch_g = HOOCH_MASS_FRAC x hooch x mass_g.
 const HOOCH_MASS_FRAC: float = 0.3
-const HAND_KEPT_MIN: float = 5.0
-const HAND_KEPT_MAX: float = 100.0
-const HAND_FLOUR_MIN: float = 10.0
-const HAND_FLOUR_PER_KEPT_MIN: float = 0.5
-const HAND_HYD_MIN: float = 50.0
-const HAND_HYD_MAX: float = 150.0
-const HAND_TOTAL_MAX: float = 200.0
-## Soft notes, never caps: flour / kept under 1 (thin_feed) or over 10 (big_feed).
-const HAND_NOTE_RATIO_MIN: float = 1.0
-const HAND_NOTE_RATIO_MAX: float = 10.0
 
 # --- 6D free feeding (spec v1.3 §22.1, §22.7; sim.py's FREE dict and P's kept_min_g and culture_hyd_max).
-# FeedLimits and JarDraft read these (architecture §17.3). The HAND_* knobs above go in T1's removal commit.
+# FeedLimits and JarDraft read these (architecture §17.3). 6C's hand-feed bounds (sim.py's HAND) are not ported.
 ## The most the jar holds, every part counted (FREE['capacity_g']). Pours stop at it. Moves to ContainerProfile
 ## when a second container ships (P2).
 const JAR_CAPACITY_G: float = 200.0
@@ -52,6 +41,12 @@ const USUAL_RATIO_MIN: float = 1.0
 const USUAL_RATIO_MAX: float = 10.0
 const USUAL_HYD_MIN: float = 60.0
 const USUAL_HYD_MAX: float = 125.0
+## How far past an edge of the usual range a value may sit and still count as on it (FREE['usual_eps'], spec
+## §22.7, QA-P6-51), in the compared value's own unit: the flour / kept ratio, or hydration in %. A pour-out
+## scales every part by a float, so a 150 g jar poured to 50 g keeps 50.00000000000001 g; without this, 50 g of
+## flour on it would read as a small feed. 1e-9 is far above that noise (about 1e-14) and far below any real
+## step (0.001 g on a 5 g keep moves the ratio by 2e-4).
+const USUAL_EPS: float = 1e-9
 ## Spec §22.1's numeric guards: the least culture a feed keeps (g), and the most culture_hydration (%). Not game
 ## limits. Sim.feed(), FeedLimits.check() and JarDraft.hydration_pct() use them.
 const KEPT_MIN_G: float = 0.001

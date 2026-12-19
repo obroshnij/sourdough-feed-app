@@ -6,8 +6,7 @@ extends CounterCase
 ## The at_peak jar's culture is at 100%, so a keep of K holds K/2 flour and K/2 water, and the jar's hydration is
 ## (K/2 + water) / (K/2 + flour). Every case below is worked out by hand from that. The keeps are poured out of
 ## 150 g by a binary fraction (75, 37.5, 18.75, 9.375 g), so the draft's scaling is exact and an edge is the edge.
-## The same edges after a pour-out that leaves float noise (50 g, 10 g) are QA-P6-51, on branch qa-6d-p6-51
-## until T1's and the scientist's fix lands.
+## The same edges after a pour-out that leaves float noise (50 g, 10 g) are QA-P6-51, below.
 ## - Silent inside 1:1 to 1:10 and 60 to 125%, edges included, even from the lid twist.
 ## - Outside, after the settle: 1:0.5 small_feed, 1:12 big_feed, 55% stiff, 130% runny. Never during a pour or
 ##   within SETTLE_S (1 s) after it; never while flour or water is 0, except from the lid twist.
@@ -74,6 +73,24 @@ func test_bt_28_outside_it_shows_after_the_settle_never_during_or_within_1_s() -
 		tick_ms(16)
 		check(_words().is_empty(), "%s: a new pour hides it: %s" % [tag, str(_slot())])
 		_bus().emit_signal(&"feed_manual", false)
+		await _remount()
+
+
+## QA-P6-51: the same inclusive edges after a pour-out whose scaling leaves float noise. 150 g poured out to 50 g
+## keeps 50.00000000000001 g, so 50 g of flour reads 0.9999999999999999 and FeedLimits.notes() says small_feed
+## while the plate draws "1 : 1 : 1"; 10 g keeps 9.999999999999998 g and 1:10 says big_feed. Spec §22.7: "usual
+## 1 to 10, inclusive". sim.py's usual_notes() compares the same way, so the fix belongs in both.
+func test_bt_28_qa_p6_51_the_edges_hold_after_a_pour_out() -> void:
+	if not ready_6d():
+		return
+	for c: Array in [[50.0, 50.0, 50.0, "1:1 at 100%"], [10.0, 100.0, 80.0, "1:10 at 81%"]]:
+		var tag: String = c[3]
+		if not await _mix(float(c[0]), float(c[1]), float(c[2]), tag):
+			return
+		tick_ms(1500)
+		await tree.process_frame
+		check(_words().is_empty(), "%s: no word at the edge (plate: %s; draft kept %.14f g): %s" % [tag,
+			str(ui.counter.plate.line_texts()), draft().kept_g, str(_slot())])
 		await _remount()
 
 

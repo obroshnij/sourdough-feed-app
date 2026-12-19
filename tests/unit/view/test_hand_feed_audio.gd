@@ -150,7 +150,7 @@ func test_a_loops_level_follows_its_streams_rate() -> void:
 	a.free()
 
 
-func test_snug_clear_holds_band_snap_on_the_settle_and_on_the_skip() -> void:
+func test_snug_clear_holds_band_snap_on_the_settle() -> void:
 	await U.tree_ready()
 	var a: JarAudio = _audio()
 	a.on_lid(&"snug", JarLid.CAUSE_PLAYER)
@@ -161,13 +161,11 @@ func test_snug_clear_holds_band_snap_on_the_settle_and_on_the_skip() -> void:
 	check(got.has("band_snap"), "band_snap starts SNUG_CLEAR_S after lid_snug")
 	got.clear()
 	a.tick(1.0)
-	# "Do it for me"'s Skip: its band_snap waits SKIP_FADE_S, and never sooner than the snug clear.
+	# "Do it for me" (and its Skip) screws the lid on as an assist: the settle waits the same snug clear.
 	a.on_lid(&"snug", JarLid.CAUSE_ASSIST)
-	a.on_feed_skip()
 	a.on_feed(&"settle")
-	var wait: float = maxf(JarAudio.SKIP_FADE_S, JarAudio.SNUG_CLEAR_S)
-	a.tick(wait - 0.005)
-	check(not got.has("band_snap"), "the Skip's snap waits")
+	a.tick(JarAudio.SNUG_CLEAR_S - 0.005)
+	check(not got.has("band_snap"), "the settle after an assist's snug waits")
 	a.tick(0.01)
 	check(got.has("band_snap"), "then it plays")
 	a.free()

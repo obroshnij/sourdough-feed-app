@@ -1,9 +1,9 @@
 class_name FeedPlanner
 extends RefCounted
-## The feed sheet's preview (game-mechanics §2.1 to §2.5). Pure: the state, environment and history arrive as
-## arguments, and nothing here mutates them. Session.preview_feed() and preview_amount() wrap preview().
-## The grams come from the fixed amounts (FeedAmounts, D-087, D-090) or from last time's feed. Nothing here
-## ever blocks a feed: a refusal is only reported, in reason_key.
+## A feed's preview (game-mechanics §2.1 to §2.5): the forecast, timing and notes for a given FeedAction. Pure:
+## the state, environment and history arrive as arguments, and nothing here mutates them. Session.preview_feed()
+## wraps preview(); 6D's counter calls it once, at the commit (the result line). Nothing here ever blocks a feed:
+## a refusal is only reported, in reason_key.
 
 ## Flours offered in the slice (D-020). All four exist in the sim; rye and spelt unlock in P1.
 const SLICE_FLOURS: Array[StringName] = [&"white_bread", &"whole_wheat"]

@@ -60,6 +60,11 @@ extends RefCounted
 ##   p6d_qa_child  QA-P6-39, QA-P6-40: --qa-hand-feed=<point> parses DevFlags.QA_HAND_FEED_POINTS (open, pour,
 ##                 flour, blend, water, stir, commit), and a debug build prints `QA_HAND_FEED saved` after the
 ##                 deferred lid-on save. Merge with T3's point driver and QA's rewritten HF-07b and HF-07c
+## 6D's wave 3 (architecture §17.9) deleted the 6A and 6C pieces above that nothing reads any more: FeedAmount,
+## FeedAmounts and data/feed_amounts.json, get_feed_amounts(), read_feed_amounts(), preview_amount(),
+## amount_for() and FeedPreview.amount_id; FeedDraft, FeedBounds, SimConstants.HAND_*, hand_feed_changed,
+## hand_feed_input, VisualMapper.during_feed(), begin_hand_feed(), feed_draft_visuals(), the feed_target haptic
+## and --qa-hand-feed's 6C step ids. Their ids stay listed, so a suite that requires one never starts skipping.
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",

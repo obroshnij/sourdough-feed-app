@@ -315,16 +315,7 @@ Slots: onboarding page title 26 and body 120, coach marks 60, buttons 18, badge 
 | `ONBOARD_COUNTER_WATER` | Hold the jug to pour in about {water_g} g of water, or hold Water. | 70 |
 | `ONBOARD_COUNTER_STIR` | Hold the spoon and draw circles until it's smooth, or hold Stir. | 70 |
 | `ONBOARD_COUNTER_LID_ON` | Drag the lid back onto the jar, or tap Lid on. That finishes the feed. | 70 |
-| `ONBOARD_FEED_DISCARD` | Keep this much and take out the rest. That's the discard. | 60 |
 | `ONBOARD_FEED_AMOUNT` | Keep less, feed more, and the peak comes later. | 60 |
-| `ONBOARD_FEED_BY_HAND` | Now feed it yourself. Tap By hand. | 60 |
-| `ONBOARD_HAND_OPEN` | First, the lid. Twist it off, or just tap it. | 60 |
-| `ONBOARD_HAND_DISCARD` | Now spoon starter into the bowl until {keep_g} g is left. | 60 |
-| `ONBOARD_HAND_FLOUR` | The scale is back at 0. Scoop in {flour_g} g of flour. | 60 |
-| `ONBOARD_HAND_WATER` | Back to 0 again. Now pour in {water_g} g of water. | 60 |
-| `ONBOARD_HAND_STIR` | Stir it smooth. Wipe the glass above it to see the rise. | 60 |
-| `ONBOARD_HAND_BAND` | Slide the band level with the starter. It marks the start. | 60 |
-| `ONBOARD_HAND_CLOSE` | Last step. Screw the lid on loosely, so gas can escape. | 60 |
 | `ONBOARD_FEED_DONE` | Fed. The rubber band marks its new starting line. | 60 |
 | `ONBOARD_HANDOFF_TITLE` | Now, the real clock | 26 |
 | `ONBOARD_HANDOFF_BODY` | From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you. | 120 |
@@ -342,7 +333,7 @@ Phase 6 (D-087): `ONBOARD_FEED_SCHEDULE` is retired with the "When will you chec
 
 Phase 6C (D-088, mechanics §15.8): after the two sheet coaches, `ONBOARD_FEED_BY_HAND` rings By hand. Then one do-coach per step, in the jar band, in place of the step's prompt ([`game-copy.md`](game-copy.md) §7.3). Each one says what to do, and three add why: the scale reads 0 again for flour and water (so no copy needs the word "tare"), the wiped glass shows the rise, and the band marks the start. B7 has no hooch coach, because the tour's starter is at its peak and has none. If it ever had some, the step's own prompt shows. `ONBOARD_FEED_DONE` still follows the close. The tour's grams come from the `light` tile at the player's hydration, so the coaches take `{keep_g}`, `{flour_g}` and `{water_g}` rather than fixed numbers.
 
-**Phase 6D, B7 on the counter (D-115, agreed with ux-designer, ux §25.10, mechanics §16.13).** The 6A sheet coaches and the 6C step coaches above retire with the sheet (`ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND` and the 7 `ONBOARD_HAND_*`; they stay in the table until wave 3 deletes them, [`game-copy.md`](game-copy.md) §7.4). `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay.
+**Phase 6D, B7 on the counter (D-115, agreed with ux-designer, ux §25.10, mechanics §16.13).** The 6A sheet coaches and the 6C step coaches above retired in wave 3 (2026-12-19): `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_BY_HAND` and the 7 `ONBOARD_HAND_*` coaches left the catalog once no code or test read them ([`game-copy.md`](game-copy.md) §7.4). `ONBOARD_FEED_AMOUNT` stays in the table only because lint 14 checks that its scan includes it (`tests/lint/test_lint_14_no_schedule.gd`, qa-engineer). It retires when that check goes. `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay.
 
 | Step | Coach | Points at | Done when |
 |---|---|---|---|
