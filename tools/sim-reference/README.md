@@ -38,9 +38,9 @@ python3 -I tools/sim-reference/sim.py caps --seed 1 --count 10000 --out FILE   #
 
 ## Hand-feed cap sweep (`caps`, for HF-01)
 
-Phase 6C only. 6D retires the §21.4 caps (spec §22.10), so HF-01 retires with `FeedBounds`; the command stays for the 6C record.
+Phase 6C record only. 6D retired the §21.4 caps (spec §22.10), and 6D wave 3 removed 6C's GDScript `FeedBounds` and `FeedDraft`, and 6A's feed amounts, from the game (0135504, D-121). Nothing in the game is checked against `caps` now: HF-01 tests 6D's `FeedLimits` and `JarDraft` against spec §22.1 instead (qa-engineer's test plan). The command stays for the 6C record.
 
-`caps` runs `cap_hand_feed()` and `hand_feed_notes()` (spec §21.4) over many inputs and writes one JSON file, so the GDScript `FeedBounds` can be checked against it.
+`caps` runs `cap_hand_feed()` and `hand_feed_notes()` (spec §21.4) over many inputs and writes one JSON file. In 6C the GDScript `FeedBounds` was checked against it.
 
 - `--seed N --count M`: seeded inputs. 40% are drawn inside the bounds, 40% across the whole domain (jar 1 to 210 g, keep 0 to 250 g, flour 0 to 300 g, water 0 to 400 g), and 20% sit on or next to a bound. Half of the first two groups are whole grams. Seed 1 with 10,000 cases: 5,748 capped, 4,252 unchanged, 184 with under 5 g in the jar, 3,676 at the 200 g total; notes `thin_feed` 4,731, `big_feed` 904, none 4,365. About 0.1 s.
 - `--in FILE`: your own inputs, a JSON list of `{jar_g, kept, flour, water}` or `{"cases": [...]}`. `jar_g` must be at least 1 g.

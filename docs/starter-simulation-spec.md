@@ -758,7 +758,7 @@ d rise gas term × liq_f;   act × thin_f
 
 ### 22.10 What 6D retires from §21.4
 - The 100 g keep cap, the flour floor and top, and the 50 to 150% water band. Only §22.1 remains.
-- `cap_hand_feed()` and `hand_feed_notes()` stay in `sim.py` as the 6C record. V22 and V26 still test the sim inside the 6C box, since those are still valid feeds. HF-01, the cap sweep, retires with `FeedBounds` (qa-engineer's call).
+- `cap_hand_feed()` and `hand_feed_notes()` stay in `sim.py` as the 6C record. V22 and V26 still test the sim inside the 6C box, since those are still valid feeds. HF-01's cap sweep retired with `FeedBounds`, which 6D wave 3 removed from the game along with `FeedDraft` and the feed amounts (D-121). HF-01 now tests `FeedLimits` and `JarDraft` against §22.1 (qa-engineer's call).
 - T25 and T26 don't go through the caps and stay.
 
 ### 22.11 Reference code, vectors and traces
