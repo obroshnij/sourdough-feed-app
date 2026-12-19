@@ -144,6 +144,7 @@ func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
 			continue
 		# B7's feed, then a kill and a relaunch: the tour is over and stays over.
 		check(h.apply(_b7_feed(s, label)).ok, "B7 feed")
+		check(await h.settle_save(), "B7 feed: its save lands within 5 frames (D-116)")
 		h.kill()
 		h.clock.advance(MIN)
 		s = h.launch()

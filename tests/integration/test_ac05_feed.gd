@@ -47,11 +47,14 @@ func test_ac_05_1_every_preset_and_flour() -> void:
 			var e: JournalEntry = r.journal_entry
 			if check(e != null and e.kind == &"feed", label + " the result carries the entry"):
 				check_eq(e.data.get("kept_g"), preset[2], label + " journal kept_g")
-				check_eq(e.args.get("grams"), int(preset[2]), label + " journal grams")
+				# 6D (p6d_core, mechanics §16.11): every feed writes JOURNAL_LOG_FEED_FREE, {keep_g} and {flours}.
+				var free: bool = _T1.landed(&"p6d_core")
+				check_eq(e.args.get("keep_g" if free else "grams"), int(preset[2]), label + " journal grams kept")
 				check_eq(e.args.get("ratio"), "1:%d:%d" % [int(preset[0]), int(preset[1])], label + " journal ratio")
-				check_eq(e.args.get("flour"), String(Keys.flour(flour)), label + " journal flour key")
+				check_eq(e.args.get("flours" if free else "flour"), String(Keys.flour(flour)), label + " journal flour key")
 			check_eq(h.count(&"action_applied"), 1, label + " one action_applied")
 			check_eq(h.count(&"state_changed"), 1, label + " one state_changed")
+			check(await h.settle_save(), label + " the feed's save lands within 5 frames (D-116)")
 			var disk: StarterState = h.disk_starter()
 			check(disk != null and disk.since_feed_s == 0.0 and disk.mass_g == preset[5], label + " the save holds the feed")
 			check_eq(int(h.disk_meta().get("save_count", 0)), saves_before + 1, label + " exactly one save")
@@ -95,7 +98,7 @@ func test_ac_05_6_timing_class_matches_the_state_at_mix() -> void:
 		var e: JournalEntry = r.journal_entry
 		if check(e != null, "%s: a journal entry" % want_state):
 			check_eq(e.data.get("timing"), String(row[2]), "%s: timing class" % want_state)
-			check_eq(e.text_key, row[3], "%s: journal line" % want_state)
+			check_eq(e.text_key, _line_key(row[3]), "%s: journal line" % want_state)
 	# recovering (V9b): 120 h unfed, one feed, then 4 h later it's recovering.
 	var rec: SliceHarness = mature_phone("timing_recovering", SliceHarness.seed_for_draw(0.5))
 	rec.apply(feed_111())
@@ -162,19 +165,23 @@ func test_ac_05_5_hooch_pour_off_vs_stir_in() -> void:
 	check(absf(float(stir[3]) - float(pour[3])) <= 0.01, "peak heights within 0.01x (%.4f vs %.4f)" % [pour[3], stir[3]])
 
 
-## AC-05.8: the process is killed right after Mix (the sequence plays on, nothing else saves). The
-## relaunch has the feed exactly once, in the state and the journal. Killed inside the save at each
-## fault point, the relaunch has it once or not at all, never half, and never a new starter.
+## AC-05.8: the process is killed right after the feed's save (since p6d_core it lands on the next frame, D-116,
+## QA-P6-40; nothing else saves). The relaunch has the feed exactly once, in the state and the journal. Killed
+## inside the save at each fault point, the relaunch has it once or not at all, never half, and never a new
+## starter. Killed in the commit frame itself, before the deferred save, it has the feed whole or not at all.
 func test_ac_05_8_kill_at_mix_never_duplicates_or_half_applies() -> void:
 	if not ready_for_integration():
 		return
-	for fault: StringName in [&""] + SaveStore.FAULT_POINTS:
+	for fault: StringName in [&"", &"commit_frame"] + SaveStore.FAULT_POINTS:
 		var label: String = String(fault) if fault != &"" else "after_the_save"
+		var in_frame: bool = fault == &"commit_frame"
 		var h: SliceHarness = mature_phone("kill_" + label, 3)
 		h.play(2 * HOUR)
 		var id_before: String = h.session.get_starter().id
-		h.store.fault_point = fault
+		h.store.fault_point = &"" if in_frame else fault
 		h.apply(feed_111())
+		if not in_frame:
+			check(await h.settle_save(), label + ": the save ran within 5 frames")
 		h.kill()
 		h.launch()
 		var s: StarterState = h.session.get_starter()
@@ -188,10 +195,23 @@ func test_ac_05_8_kill_at_mix_never_duplicates_or_half_applies() -> void:
 			check(fed_in_state and fed_in_journal == 1, label + ": the feed survived")
 
 
-## CLK-10 and EC-18: the feed sheet is open when the app goes to the background for 8 h. On resume
-## the catch-up runs first, the sheet's preview (forecast_feed) changes, and Mix then applies exactly
-## one feed at grid(now).
-func test_clk_10_feed_sheet_open_across_8_hours_in_the_background() -> void:
+## The journal key a feed writes: from p6d_core every non-rescue feed writes the free line (mechanics §16.11).
+static func _line_key(key_6c: StringName) -> StringName:
+	if not _T1.landed(&"p6d_core"):
+		return key_6c
+	match key_6c:
+		&"JOURNAL_LOG_FEED":
+			return &"JOURNAL_LOG_FEED_FREE"
+		&"JOURNAL_LOG_FEED_AT_PEAK":
+			return &"JOURNAL_LOG_FEED_FREE_AT_PEAK"
+	return key_6c
+
+
+## CLK-10 and EC-18, the Session's half: the app goes to the background for 8 h with Feed in mind. On resume the
+## catch-up runs first, the forecast for the same feed (forecast_feed) changes, and the feed then applies exactly
+## once at grid(now). Since 6D (D-115) an open counter itself ends `expired` after 10 minutes away, with the stop
+## toast (HF-06b): test_hand_feed_endings and test_hand_feed_core check that half.
+func test_clk_10_a_feed_after_8_hours_in_the_background() -> void:
 	if not ready_for_integration():
 		return
 	var h: SliceHarness = mature_phone("clk10", 5)
@@ -203,9 +223,9 @@ func test_clk_10_feed_sheet_open_across_8_hours_in_the_background() -> void:
 	check(preview_before.has_window and preview_after.has_window, "forecast_feed has a window before and after")
 	check_ne([preview_after.at_peak_start_min_s, preview_after.peak_rise_min],
 		[preview_before.at_peak_start_min_s, preview_before.peak_rise_min],
-		"the sheet's preview changes after the catch-up (the starter is hungrier)")
+		"the forecast changes after the catch-up (the starter is hungrier)")
 	var r: ActionResult = h.apply(feed_111())
-	check(r.ok, "Mix after the resume is accepted")
+	check(r.ok, "the feed after the resume is accepted")
 	check_eq(h.session.get_starter().sim_time_unix, Sim.grid(T0 + 8 * HOUR + 17), "applied at grid(now)")
 	check_eq(h.journal_of(&"feed").size(), 1, "exactly one feed")
 	var order: Array[StringName] = h.names()

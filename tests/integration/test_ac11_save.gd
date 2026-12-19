@@ -127,6 +127,8 @@ func test_save_12_every_trigger_writes_and_quiet_ticks_do_not() -> void:
 		h.clock.advance(7)
 		check(h.apply(action).ok, "%s accepted" % action.kind)
 		count += 1
+		# A feed's save waits for the next frame since p6d_core (D-116, QA-P6-40); every other action saves at once.
+		check(await h.settle_save(), "%s: its save lands within 5 frames" % action.kind)
 		check_eq(_save_count(h), count, "%s saves" % action.kind)
 		check_eq(int(h.disk_meta().get("saved_unix", 0)), h.clock.now_unix(), "%s: saved_unix is now" % action.kind)
 	var wrong: PackedStringArray = PackedStringArray()
