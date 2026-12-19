@@ -261,19 +261,21 @@ These come from the director's source review. godot-developer confirms them in t
 
 ## 7. Tap budgets
 
-Counted from the main screen being visible. App-icon taps aren't counted. QA asserts each budget.
+Counted from the main screen being visible. App-icon taps aren't counted. QA asserts each budget. **6D (§25):** Feed opens the counter at once, so the feed rows count the counter's controls: "Do it for me", the lid pill, the four bar buttons and the flour tray. A hold on a bar button or a tray chip is one press, and counts as one tap. The first hold with the lid on takes the lid off by itself, and "Lid on" stirs anything loose first, so neither needs a tap of its own. Counted against T3's counter at cddc6a5.
 
 | Task | Path | Taps | Budget |
 |---|---|---|---|
 | Check the starter's condition | Open the app. Status, hint and jar are on screen | 0 | 0 |
 | Understand the status | Status pill → explainer | 1 | 1 |
-| **Feed like last time** | Feed → Mix ("Mix like last time") | **2** | **3** |
-| Feed like last time after a return | Skip the time-lapse → Feed → Mix | 3 | 3 |
-| Feed from a nudge (`hungry_again`) | (Skip) → Feed now → Mix | 3 | 3 |
-| Feed from `warning_signs`, quick (secondary button) | (Skip) → Feed it now → Mix | 3 | 3 |
-| Feed from `warning_signs`, safe path (primary button) | (Skip) → Look first → Feed now (on the surface result) → Mix | 4 | 4. The extra tap is deliberate: the safety check comes first (scientist's review) |
-| Feed with a different ratio | Feed → ratio option → Mix | 3 | 4 |
-| Feed with a different ratio and flour | Feed → ratio → flour → Mix | 4 | 4 |
+| **Feed like last time** | Feed → Do it for me | **2** | **3** |
+| Feed like last time after a return | Skip the time-lapse → Feed → Do it for me | 3 | 3 |
+| Feed from a nudge (`hungry_again`) | (Skip) → Feed now → Do it for me | 3 | 3 |
+| Feed from `warning_signs`, quick (secondary button) | (Skip) → Feed it now → Do it for me | 3 | 3 |
+| Feed from `warning_signs`, safe path (primary button) | (Skip) → Look first → Feed now (on the surface result) → Do it for me | 4 | 4. The extra tap is deliberate: the safety check comes first (scientist's review) |
+| Feed with a different ratio (the current flour) | Feed → hold Pour out → hold Flour → hold Water → Lid on | 5 | 5 |
+| Feed with a different flour and ratio | Feed → hold Pour out → Flour (opens the tray) → hold a bag's chip → hold Water → Lid on | 6 | 6 |
+| Open the counter and leave | Feed → ✕ | 2 | 2 |
+| Feed by hand | Feed, then gestures on the props (§25.4) | 1 + gestures | No budget. It's the deliberate path |
 | Smell | Smell (the result card appears by itself) | 1 | 1 |
 | Inspect one kind | Inspect → chip | 2 | 2 |
 | Move to the fridge | Place → Fridge (applies instantly) → Done or tap above | 3 | 3 |
@@ -281,8 +283,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Discard a moldy starter (after "Not yet") | Discard card "Discard it" → confirm "Discard" | 2 | 2. The confirmation is deliberate, because discarding can't be undone |
 | Change text size | ⚙ → Large | 2 | 2 |
 | **Phase 4** | | | |
-| Feed with a different flour (or water) | Feed → flour tile → Mix | 3 | 4 |
-| Feed with a different ratio, flour and water | Feed → schedule tile → flour tile → water tile → Mix | 5 | 5. Rare: an experienced baker changing everything |
+| Feed a two-flour blend (6D) | Feed → hold Pour out → Flour → hold a chip → Flour → hold another chip → hold Water → Lid on | 8 | 8. Rare. The tray closes after each pour from it, so the second flour reopens it |
 | Read a faded inspect meaning | Inspect → chip → "What it means" | 3 | 3 |
 | Read a faded smell meaning | Smell → "What it means" | 2 | 2 |
 | Move to the proofing box at 28 °C | Place → Proofing box → + → + → Done | 5 | 5 |
@@ -291,7 +292,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Mute or change the volume | The phone's silent switch or volume buttons, outside the game (D-081) | 0 | 0 |
 | New starter from the empty jar | "Start again" → "Pick for me" | 2 | 2 (D-047) |
 | Moldy to a new starter | "Discard it" → "Discard" → memorial "Continue" → "Start again" → "Pick for me" | 5 | 5 |
-| Onboarding, skip path | "I know starters" → "That's its name" → Mix | 3 | 3 |
+| Onboarding, skip path | "I know starters" → "That's its name" (the counter opens by itself) → Do it for me | 3 | 3. The counter's one read coach, `COUNTER_COACH_FIRST`, is dismissed by that same touch, which goes on to the counter (§25.10) |
 | Onboarding, full tour | §14.4 | 11 | 15 |
 | Leave the tour from any coach mark | "Skip tour" | 1 | 1 |
 | **Phase 5** (§21) | | | |
@@ -2189,13 +2190,13 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
  375 × 667 (SE), 100% text, controls shown. Places from art's layout check (art §24.6.4), drawn roughly
  0 ┌─────────────────────────────────────┐
    │ 9:41                        ▮▮▮ ◔   │  safe top 20. HUD plate tucked
-28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 64 to 89 tall
+28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 72 to 120 tall
    │ │ 1 : 2 : 2 · 100% water      (✕) │ │  ratio · the jar's hydration, ✕ 48
    │ │ Bread flour 70% · Rye 30%       │ │  blend shares, only with 2+ flours
    │ │ stiff                           │ │  note slot: one note at a time
-117│ ╰─────────────────────────────────╯ │
-125│  [spelt]                  [rye]     │  free region 382 pt, fixed for the whole feed
-   │                 ╭─╮                 │  the jar on its scale: 40% of the region
+148│ ╰─────────────────────────────────╯ │
+156│  [spelt]                  [rye]     │  free region 351 pt, fixed for the whole feed
+   │                 ╭─╮                 │  the jar on its scale: 40%, at least 160 pt
    │  [ww]           │ │ ═ band  [jug]   │  spelt and rye against the wall
    │  ╭bowl╮       ╭─┴─┴─╮               │
    │  ╰────╯       │148 g│     [white]   │  the scale's display: the jar's total
@@ -2212,11 +2213,15 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 | Part | SE 375 × 667 | 17 Pro Max 440 × 956 |
 |---|---|---|
-| Live plate, 1 line / 3 lines | y 28 to 92 / 28 to 117 | y 70 to 134 / 70 to 159 |
-| Free region (the composition) | y 125 to 507, 382 pt | y 167 to 762, 595 pt |
+| Live plate, 1 line / 3 lines | y 28 to 100 / 28 to 148 | y 70 to 142 / 70 to 190 |
+| Free region (the composition) | y 156 to 507, 351 pt | y 198 to 762, 564 pt |
 | Pill row | y 519 to 575 | y 774 to 830 |
 | Counter bar | y 587 to 659 | y 842 to 914 |
 | Handle, controls hidden (§25.5) | drawn y 623 to 659, hit 619 to 663 | drawn y 878 to 914 |
+
+- Measured in T3's built scene (`CounterControls.free_region()` and `plate_height()`, QA-P6-46). The region starts 8 pt under a 3-line plate and ends 12 pt over the pill row.
+- The plate is 72 pt with 1 line (12 + ✕ 48 + 12) and 24 pt more per line. ux's first estimate, 64 and 89 pt, made the region 31 pt too tall on both phones (382 and 595 pt). The bottom edge was right.
+- **Floor:** the free region is at least 300 pt tall on both phones at 100% text. T3's layout test checks it.
 
 **The free region never changes** from the end of the entry to the start of the exit: no `jar_region_changed` and no reframe when the controls hide or show, or when the live plate grows (arch-6d; T2 measured 12 reframes in one 6C feed, each a 0.3 s camera move). The controls and the plate lie over space the composition leaves free.
 
@@ -2224,13 +2229,13 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 | # | Rule |
 |---|---|
-| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes **40%** of the free region's height, centered in it. art's layout check passes rules 2 to 8 from 38 to 45% on the SE and from 35 to 42% on the Pro Max, so 39 to 42% works on both. Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
+| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes **40% of the free region's height, but at least 160 pt**, centered in it (T2: `counter_pose`). On the built regions that's 160 pt (45.6%) on the SE and 226 pt (40%) on the Pro Max. art's measured pass ranges for rules 2 to 8 (art §24.6.4 at 74c493b, T2's fit, QA-P6-46):<br>- **SE 43 to 52%.** Below 43%, the jug's own area and spelt's width fail rule 2.<br>- **Pro Max 28 to 43%.** From 44%, the jug enters the top third (rule 7). The side bags leave the region from 46%.<br>- They meet only at 43%, with 1 pt to spare, so the floor is in pt: rule 2 is an absolute size. The SE's window is 151 pt (rule 2) to about 176 pt (the highest prop reaches the 5-line plate's bottom at y 196, §25.7). 160 pt sits inside it.<br>- On the first, estimated regions (382 and 595 pt), 40% passed every rule (00f9896, 8f8f0e6) |
 | 2 | Every touchable prop (each bag, the jug, the spoon, the resting lid, plus the jar and the band) has a projected rect, padded 8 pt, of at least 60 × 60 pt. It's fully inside the free region on both phones, with at least 60 × 60 pt of it not covered by another prop |
 | 3 | Nothing touchable sits behind the jar's silhouette, because the glass wins a press (QA-P6-23). At least 12 pt clear on each side of the jar's outline |
 | 4 | The scale's display stays fully visible |
 | 5 | The bowl only catches. It may crop at the frame's edge, but the tipped jar's pour lands visibly in it |
 | 6 | The region's top 24 pt stays free of the jar's top and every prop, for the live plate's rare 4-line case (§25.7) |
-| 7 | Reach: on the Pro Max, the region's top third (y 167 to 365) is a stretch for one thumb. `white_bread` (the first feed's flour and the nearest bag) and the jug go in the lower two thirds where the layout allows. Every action also has a button in the thumb zone |
+| 7 | Reach: on the Pro Max, the region's top third (y 198 to 386) is a stretch for one thumb. `white_bread` (the first feed's flour and the nearest bag) and the jug go in the lower two thirds where the layout allows. Every action also has a button in the thumb zone |
 | 8 | All four bags stand on the counter from the first feed (D-116): `white_bread`, `whole_wheat`, `rye`, `spelt`, in art's places. art's check measured all four on both phones, so the layout holds with every bag always present |
 
 **The props** (art-6d, 2026-12-18):
@@ -2241,22 +2246,24 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 - The jug, the bowl and the scale stay. During a feed the lid rests front left (`Spot_Lid_Feed`).
 - The band is about 6 mm tall, too thin for its own 60 pt target, so a vertical drag anywhere on the jar moves it (§25.4).
 
-**Measured** (art-director, commits 00f9896 and 8f8f0e6, art §24.6.4; the real GLBs rendered in Godot through the counter view at 40%, `art/godot/layout_check.gd`). Each cell: padded rect (visible + 8 pt), own visible area in pt² (rule 2 needs 3,600), gap to the jar's outline in pt (rule 3 needs 12):
+**Measured** (art-director, art §24.6.4 at 74c493b; the real GLBs in Godot through the counter view with T2's fit, `HandFeedView.counter_pose` at 0d2fdd6, `art/godot/layout_check.gd --fit=t2`; on T3's built regions; a Mac estimate). The framing is rule 1's. Each cell: padded rect (visible + 8 pt a side, rule 2 needs 60 × 60), then its own area in pt² (the part not on the jar and not in another prop's rect, rule 2 needs 3,600):
 
-| Prop, place | SE | 17 Pro Max |
+| Prop, place | SE, 160 pt (45.6%) | 17 Pro Max, 40% |
 |---|---|---|
-| `white_bread`, front right | 76 × 114, 4,599, 38 | 110 × 169, 11,333, >40 |
-| `whole_wheat`, left behind the bowl | 72 × 84, 5,425, >40 | 105 × 122, 11,836, >40 |
-| `rye`, back right | 70 × 72, 4,380, 21 | 99 × 101, 9,556, 31 |
-| `spelt`, back left | 62 × 84, 4,515, >40 | 86 × 120, 9,361, >40 |
-| Jug, right of the jar | 78 × 98, 3,862, 22 | 112 × 143, 9,262, 33 |
-| Spoon, front | 148 × 67, 9,171, 34 | 224 × 97, 20,566, >40 |
-| Lid, front left | 79 × 64, 5,200, >40 | 114 × 92, 10,695, >40 |
+| `white_bread`, front right | 78 × 118, 5,039 | 104 × 159, 9,918 |
+| `whole_wheat`, left behind the bowl | 74 × 87, 5,671 | 99 × 116, 10,640 |
+| `rye`, back right | 72 × 73, 4,658 | 94 × 97, 8,592 |
+| `spelt`, back left | 63 × 86, 4,650 | 83 × 115, 8,601 |
+| Jug, right of the jar | 80 × 100, 4,084 | 107 × 135, 8,192 |
+| Spoon, front | 152 × 69, 9,825 | 209 × 90, 18,018 |
+| Lid, front left | 82 × 66, 5,412 | 108 × 86, 9,483 |
 
-- The scale's display is 98% (SE) and 99% (Pro Max) visible; the rest is its bezel edge.
-- The jar's pour lands on the bowl on both phones.
-- The highest prop pixel is 69 pt (SE) and 110 pt (Pro Max) below the region's top, so rule 6 holds.
-- On the Pro Max, `white_bread` (y 442 to 595) and the jug (y 372 to 499) sit below the top third (rule 7).
+- Every rect sits inside its region.
+- Rule 3: the closest prop to the jar's outline is `rye`, 21.3 pt (SE) and 30.2 pt (Pro Max).
+- The scale's display is fully visible (98% or more; the rest is its bezel edge). The jar's pour lands on the bowl on both phones.
+- Rule 6: the highest prop pixel is `spelt` at SE y 206 and Pro Max y 302.5, under rule 6's lines (y 180 and 222) and the 5-line plate's bottom (y 196 and 238, §25.7).
+- Rule 7: on the Pro Max the jug's top is at y 393.5 and `white_bread`'s at y 458 or lower, both under the top third's end at y 386.
+- At 40% the SE fails rule 2: spelt 58 pt wide, the lid 59 pt tall, the jug's own area 3,243 pt². art §24.6.4 also has 42 and 43%.
 
 ### 25.4 Gestures: touch the thing you'd pick up
 
@@ -2333,7 +2340,7 @@ A player who never touches the jar can feed fully with buttons. Each button runs
   - Hold a chip: pours that flour and makes it current.
   - Tap a chip: makes it current and closes the tray. The current chip shows a ✓ and the accent fill, so it's never color alone.
   - The tray closes on any touch outside it, or when a pour from it ends.
-  - 136 pt tall, 2 rows of 2: SE y 439 to 575, Pro Max y 694 to 830. It covers only the region's bottom 68 pt while open. At 40% the jar and its scale end about 47 pt (SE) and 111 pt (Pro Max) above the tray, so the jar, the scale's display and the pour stay in view. The front props (the spoon, the lid, part of `white_bread`) are covered while it's open, and any touch outside closes it.
+  - 136 pt tall, 2 rows of 2: SE y 439 to 575, Pro Max y 694 to 830. It covers only the region's bottom 68 pt while open. Framed as rule 1 says (§25.3), the jar and its scale (160 pt on the SE, 226 on the Pro Max) end about 28 pt (SE) and 101 pt (Pro Max) above the tray, so the jar, the scale's display and the pour stay in view. The front props (the spoon, the lid, part of `white_bread`) are covered while it's open, and any touch outside closes it.
 
 **The pill row** (2 buttons, half width each, 56 tall):
 
@@ -2372,7 +2379,7 @@ It plays the same ops the buttons run, in the usual order. The camera stays in t
 
 The HUD plate stays tucked for the whole feed, so the pill and the info line never show a draft (§24.6). In its place, a **live plate**:
 - HUD plate style, safe top + 8, full width − 32.
-- Padding 16 at the sides, 10 at the top and bottom.
+- Padding 16 at the sides, 12 at the top and bottom (the HUD plate's own).
 - ✕ is a 48 pt IconButton at the top right.
 
 | Line | Content (game-designer's formats, mechanics §16) | Style | When |
@@ -2392,7 +2399,7 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 | 5 | The usual next move (`COUNTER_HINT_*`, from the draft's `next_hint()`) | After 3 s with no touch. Always shown in B7 | At the next touch |
 
 **A tap on a word explains it** (narrative, game-copy §7.4). While a usual-range word shows, the note slot is a button: its hit area is the plate's full width and at least 44 pt tall, reaching into the plate's bottom padding.
-- A tap swaps the word for its `_TAP` line (90, up to 3 lines) in the same slot.
+- A tap swaps the word for its `_TAP` line (at most 2 lines at 311 pt, §25.13) in the same slot.
 - With two words, the first tap shows the ratio's line, a second tap the hydration's, and a third brings the words back. One line at a time keeps the plate short.
 - The words come back at the next pour, or after 8 s with no touch.
 - The tap is UI, not 3D: it never shows or hides the controls.
@@ -2416,7 +2423,9 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 
 A word added after line 1 (about 85 pt for "small feed") would pass 255, which is why the note has its own line.
 
-**Plate heights at 100%:** 64 pt (1 line; ✕ sets it), 65 (2 lines), 89 (3), 111 (a 4-flour blend with a note), and at most 155 (a 2-line blend with a 3-line `_TAP` line). At 155 the plate ends at SE y 183 and Pro Max y 225, above art's highest prop pixel (SE 194, Pro Max 277) and well above the jar, so nothing reframes (§25.3).
+**Plate heights at 100%** (T3's built plate, QA-P6-46): 72 pt (1 line; ✕ sets it), 96 (2 lines), 120 (3; the free region leaves room for this), 144 (4: a 4-flour blend with a note), and 168 at most (5: a 2-line blend with a 2-line `_TAP` line). At 144 the plate reaches 16 pt into the region, inside the top 24 pt that rule 6 keeps free. At 168 it ends at SE y 196 and Pro Max y 238.
+- art measured the highest prop pixel at SE y 206 and Pro Max y 302.5 (`spelt`, rule 1's framing, art §24.6.4). The tallest plate clears every prop by 10 pt (SE) and 64 pt (Pro Max), stays well above the jar, and nothing reframes (§25.3).
+- **That's why `_TAP` lines stop at 2 lines.** A third line would make a 192 pt plate ending at SE y 220, over the top 14 pt of spelt. Every SE framing that passes rule 2 has the same overlap (8 pt at 43%), so the cap is the fix, not the props.
 
 **The scale's display** shows the jar's total in whole grams: the 6C `Label3D` with `tnum`, the jar tared. Grams live there and in the pour tag, never on the live plate (game-designer).
 
@@ -2538,7 +2547,7 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Feed like last time | 2: Feed, Do it for me |
 | Check on the starter, then feed like last time | 3: Smell, Feed, Do it for me |
 | Open the counter and leave | 2: Feed, ✕ |
-| Buttons only, a custom one-flour feed | 6 presses: Feed, then hold Pour out, Flour, Water and Stir (the first hold opens the lid), then Lid on |
+| Buttons only, a custom feed with the current flour | 5 presses: Feed, then hold Pour out, Flour and Water (the first hold takes the lid off), then Lid on (it stirs anything loose first). With another flour, add 1 tap to open the tray: 6 |
 | By hand | No budget. It's the deliberate path |
 | Bring the controls back | 1 tap, anywhere |
 
@@ -2582,7 +2591,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | `COUNTER_LINE_WATER` | 14 | "{pct}% water". Code adds the " · " joiner, and builds the ratio with " : ". Worst line 1, measured: "1 : <0.1 : <0.1" (105 pt) plus " · 10000% water" (116) is 221 pt, inside 255 |
 | `COUNTER_LINE_SHARE` | 18 | "{flour} {pct}%", joined with " · " by code |
 | `COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`, `_STIFF`, `_RUNNY`, `_DRY` | 18 each | The usual-range words. Two can show joined by " · ". Never "wrong". The scientist checks `_DRY`'s wording: a dry crumb reads `dormant` (cause `dry`) |
-| `COUNTER_NOTE_<word>_TAP` (5) | 90 each, 3 lines | A tap on the word (§25.7) |
+| `COUNTER_NOTE_<word>_TAP` (5) | At most 2 lines at 311 pt, measured (the SE's note width). The longest today, `COUNTER_NOTE_DRY_TAP`, is 86 characters and 576 pt. narr-6d sets the matching character limit in check_copy | A tap on the word (§25.7) |
 | `COUNTER_NOTE_FULL`, `COUNTER_NOTE_SCRAPE` | 40 each | The limits. Never an error. "Scrape" is a banned word in the copy checker, so narrative finds another word |
 | `COUNTER_NOTE_LAST_TIME` | 40 | "Last time: {ratio_text}, {pct}% water" |
 | `COUNTER_NOTE_ROUTINE` | 40 | game-designer's routine note, reworded without "hearty" |
@@ -2612,7 +2621,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 
 | Component | Built from | Size (SE, 100%) | States |
 |---|---|---|---|
-| LivePlate | Plate + IconButton ✕ | Width − 32, 64 to 111 tall | shown |
+| LivePlate | Plate + IconButton ✕ | Width − 32, 72 to 168 tall (§25.7) | shown |
 | CounterBar | The action bar's plate, 4 HoldBarButtons | 72 | shown, hidden |
 | HoldBarButton | ActionBarButton with 6C's hold fill | About 84 × 72 | normal, pressed, holding (the fill tracks the pour), disabled |
 | Pill row | PrimaryButton and SecondaryButton, half width each | 56 | as §17. The emphasis swaps by state (§25.6) |
@@ -2644,7 +2653,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | A live forecast while pouring | **No** (D-116). The result card gives the forecast for the grams poured, compared with last time |
 | ✕ with no confirm | **Accepted** (D-116) |
 | The 1 g tap | **Accepted, on the button path only** (D-116). A tap in 3D never acts |
-| The 40% counter framing and the trapezoid arcs | **Accepted** (D-116). T2 confirms the framing in the running game with the layout matrix |
+| The counter framing (40% of the free region, at least 160 pt) and the trapezoid arcs | **Accepted** (D-116; the 160 pt floor and the 2-line `_TAP` cap for QA-P6-46, 2026-12-19). T2 confirms the framing in the running game with the layout matrix |
 | Sounds | **Done** (sound-designer, 968f256, audio-direction §11). Land sounds follow the motion you see. The stream's volume follows the shown g/s, full from 30 g/s, down to −12 dB. Silent: the tip back, the return arcs, the spoon going in, and the limits. `scale_beep` plays as the display comes on |
 | B7 on the counter | §25.10, agreed with narrative-designer |
 
