@@ -38,6 +38,10 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	&"feed_bound": Vector2(10.0, 0.25),
 	&"stir_circle": Vector2(10.0, 0.25),
 	&"stir_done": Vector2(18.0, 0.35),
+	# Phase 6D (ux §25.11, audio §11.2): a bag, the jug or the spoon bumps the lid while it is on. T2 sends it once
+	# per bump; its sound has the same id. Light, tap's pulse, a placeholder to judge on the iPhone 13 Pro.
+	# feed_target stays until 6C's removal (wave 3).
+	&"lid_bump": Vector2(10.0, 0.25),
 }
 
 var backend: HapticsBackend = null
