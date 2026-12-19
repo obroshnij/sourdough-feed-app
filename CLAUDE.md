@@ -17,7 +17,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 - **6A "Always know" (done, gated at 2534963, approved on the iPhone):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
 - **6B "Hold the jar" (done, gated at 7782299, approved on the iPhone):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
 - **6C "Feed by hand" (code complete, gated at ed4b4df; the user's check on 2026-12-18 sent its flow back, D-115):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
-- **6D "Free feeding" (design done, D-115 to D-122; waves 1 and 2 merged, wave 3 next):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
+- **6D "Free feeding" (design done, D-115 to D-123; waves 1 to 3 merged, the remaining tests and the exit gate next):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -44,7 +44,7 @@ Only commands that have actually been run go here.
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
 # Reference simulation: checks test vectors V1 to V37 against the spec (about 13 s)
-python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1872 run, 0 failed" (V1 to V37, about 13 s), exit 0; exit 1 on any miss (spec v1.3)
+python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1879 run, 0 failed" (V1 to V37, about 13 s), exit 0; exit 1 on any miss (spec v1.3)
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 rows"; diff -rq OUTDIR tests/golden/reference_traces: all 31 traces and manifest.json identical (6D, D-119)
 
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
