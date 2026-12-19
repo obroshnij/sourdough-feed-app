@@ -13,10 +13,10 @@ const KNOWN: Dictionary[String, String] = {}
 ## D-111 and D-112: the hand feed's silent moments. The scale shows every gram, and a sound every 5 g, or a "no"
 ## sound at a bound, would hurt the feel (audio-direction §10.1). Every other moment keeps its sound.
 const SILENT: Array[StringName] = [&"feed_hold", &"feed_tick", &"feed_bound"]
-## D-112: the hand feed's other three moments, played by T2's hand-feed view rather than the feedback id (the same
+## D-112: the hand feed's other moments, played by T2's hand-feed view rather than the feedback id (the same
 ## shape as the lid and the held jar), with the merged files from audio-direction §10.1. Each file must exist.
+## 6C's feed_target is gone (D-121); scale_beep now plays once at the counter's entry, not from a haptic.
 const HAND_FEED_SOUNDS: Dictionary[StringName, Array] = {
-	&"feed_target": ["scale_beep"],
 	&"stir_circle": ["stir_circle_1", "stir_circle_2"],
 	&"stir_done": ["feed_scrape"],
 }

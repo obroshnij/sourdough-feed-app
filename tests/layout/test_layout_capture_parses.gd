@@ -119,6 +119,14 @@ func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> voi
 	check(sh.contains("DEVICES=\"iphone_se_3,iphone_17_pro_max\""), "layout_matrix.sh defaults to the SE 3 and the 17 Pro Max")
 	check(sh.contains("TEXTS=\"1.0\""), "at 100% text")
 	check(sh.contains("--texts=1.0,1.25,1.5") or sh.contains("1.0,1.25,1.5"), "and documents the larger sizes as a flag")
+	# QA-P6-48 (R-11): the windowed runs use this checkout's own user://, the same folder run.sh's Godot uses, so a
+	# layout run never reads or writes another checkout's saves, or the game's real ones.
+	var run_sh: String = FileAccess.get_file_as_string("res://tests/run.sh")
+	check(sh.contains("QA_HOME=\"$ROOT/.godot/qa_home\"") and run_sh.contains("QA_HOME=\"$ROOT/.godot/qa_home\""),
+		"layout_matrix.sh and run.sh share the checkout's .godot/qa_home")
+	check(sh.contains("godot_qa --path \"$ROOT\" res://tests/layout/layout_capture.tscn"),
+		"the windowed capture runs through godot_qa (the checkout's user://)")
+	check(not sh.contains("\t\"$GODOT\" --path"), "no Godot run bypasses godot_qa")
 	# The hooks the driver reads, once T3's line exists (it reads them through get(), so a rename would
 	# otherwise only show in a windowed run).
 	var hud: GDScript = load("res://src/ui/hud/hud.gd") as GDScript

@@ -65,8 +65,11 @@ func ready_6d() -> bool:
 
 ## Boots `fixture`, mounts the UI and wires the flow. With `with_twin`, also boots the twin. False (and a skip or
 ## a failure) when the flow's 6D names aren't all there.
-func mount_counter(fixture: String = FIXTURE, with_twin: bool = false, device: String = DEVICE) -> bool:
-	var path: String = seeded_fixture(fixture)
+## `extra` adds top-level blocks to the seeded copy (as seeded_fixture), such as a "history" with a last_feed;
+## `mass_g` at 0 or more sets the starter's grams (BT-27's 3 g and 230 g jars).
+func mount_counter(fixture: String = FIXTURE, with_twin: bool = false, device: String = DEVICE,
+		extra: Dictionary = {}, mass_g: float = -1.0) -> bool:
+	var path: String = seeded_fixture(fixture, extra, mass_g)
 	var dir: String = "%s/%s_%d" % [TMP, fixture, Time.get_ticks_usec()]
 	clock = FakeClock.new()
 	session = GameSession.new()
@@ -106,13 +109,25 @@ func mount_counter(fixture: String = FIXTURE, with_twin: bool = false, device: S
 
 
 ## A copy of tests/unit/ui/fixtures/<fixture>.json with `"rng": {"sim_seed", "sim_state"}` added as text, so the
-## fixture's own bytes (and floats) are kept exactly. Returns its user:// path.
-static func seeded_fixture(fixture: String) -> String:
+## fixture's own bytes (and floats) are kept exactly, plus each `extra` key as a top-level block (JSON). The
+## fixture boot reads them like a save's sections, so a "history" block (a whole PlayerHistory.to_dict(): a
+## partial one fails to decode and the boot falls back to a new starter) gives "Do it for me" its last time.
+## With `mass_g` at 0 or more, the starter's "mass_g" (once in every fixture) is that many grams. Returns its
+## user:// path.
+static func seeded_fixture(fixture: String, extra: Dictionary = {}, mass_g: float = -1.0) -> String:
 	var text: String = FileAccess.get_file_as_string("%s/%s.json" % [FIXTURES, fixture]).strip_edges()
+	if mass_g >= 0.0:
+		var re := RegEx.create_from_string("\"mass_g\": [0-9.eE+-]+")
+		var hits: Array[RegExMatch] = re.search_all(text)
+		assert(hits.size() == 1, "%s.json has one mass_g" % fixture)
+		text = re.sub(text, "\"mass_g\": %s" % JSON.stringify(mass_g))
 	var r := RandomNumberGenerator.new()
 	r.seed = RNG_SEED
 	text = text.substr(0, text.length() - 1).strip_edges()
-	text += ',\n  "rng": {"sim_seed": "%d", "sim_state": "%d"}\n}\n' % [r.seed, r.state]
+	text += ',\n  "rng": {"sim_seed": "%d", "sim_state": "%d"}' % [r.seed, r.state]
+	for key: Variant in extra:
+		text += ',\n  %s: %s' % [JSON.stringify(str(key)), JSON.stringify(extra[key])]
+	text += '\n}\n'
 	DirAccess.make_dir_recursive_absolute(TMP)
 	var path: String = "%s/seeded_%s_%d.json" % [TMP, fixture, Time.get_ticks_usec()]
 	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)

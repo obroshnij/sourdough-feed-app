@@ -11,8 +11,9 @@ folder (about 2 s, Mac) and searches the .pck for each license file's exact byte
 uncompressed unless pack encryption is on, which these presets don't use.
 
 Checked files: assets/fonts/*/OFL.txt, every LICENSE*, COPYING* or NOTICE* file under third_party/, and every
-data/**/*.json (Phase 6A: data/feed_amounts.json, read with FileAccess at boot, D-087). A missing data file
-doesn't crash: Session logs one push_error and falls back to FeedAmounts.builtin(), so only this check sees it.
+data/**/*.json (6D: data/feed_recipe.json, read with FileAccess on the first get_feed_recipe(); 6A's
+data/feed_amounts.json went in wave 3, D-121). A missing data file doesn't crash: Session logs one push_error
+and falls back to FeedRecipe.builtin(), so only this check sees it.
 Default presets: "iOS" and "iOS (no shader baker)". GODOT overrides the engine path.
 Exit 0 when every file is in every pack, 1 when one is missing, 2 when an export fails.
 """

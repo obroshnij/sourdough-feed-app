@@ -153,31 +153,20 @@ func test_bt_10_same_inputs_same_everything() -> void:
 
 
 ## BT-11: with the environment unchanged, the actual at_peak start falls inside the forecast window for
-## every feed the sheet offers, at the counter and the warm spot, at feed_u 0, 0.5 and the top. Phase 6A
-## (D-087, test-plan §3C.7): the feeds are the amounts table's tiles at every flour and hydration, read through
-## the script (FeedAmounts.builtin()) so this file parses on a tree without T1's p6a_amounts; before it, the
-## old slice presets.
+## the usual feeds, at the counter and the warm spot, at feed_u 0, 0.5 and the top. 6D (D-115, D-121): no
+## tiles any more, so the feeds are "Do it for me"'s first feed (FeedRecipe.builtin()) and 1:1, 1:2 and 1:5
+## (FeedAction.from_preset(), the grams of 6A's light, medium and hearty) at every flour and at 60, 100 and
+## 125% water.
 func test_bt_11_at_peak_starts_inside_the_forecast() -> void:
 	if not require(&"m2_sim"):
 		return
-	var feeds: Array[FeedAction] = []
-	var names: PackedStringArray = PackedStringArray()
-	var flours: Array[StringName] = [&"white_bread", &"whole_wheat"]
-	if _T1.landed(&"p6a_amounts"):
-		flours.assign(SimConstants.FLOURS.keys())
-		var table: Object = (load("res://src/sim/feed_amounts.gd") as GDScript).call(&"builtin")
-		var ids: Array = table.call(&"ids")
-		check_eq(ids.size(), 3, "three tiles")
-		for id: Variant in ids:
-			for flour: StringName in flours:
-				for hyd: float in [60.0, 100.0, 125.0]:
-					feeds.append(table.call(&"action", id, flour, hyd) as FeedAction)
-					names.append("%s %s %d%%" % [id, flour, int(hyd)])
-	else:
-		for preset: Vector2 in [Vector2(1, 1), Vector2(2, 2), Vector2(5, 5)]:
-			for flour: StringName in flours:
-				feeds.append(FeedAction.from_ratio(preset.x, preset.y, flour))
-				names.append("1:%d:%d %s" % [int(preset.x), int(preset.y), flour])
+	var feeds: Array[FeedAction] = [FeedRecipe.builtin().first_feed]
+	var names: PackedStringArray = PackedStringArray(["the recipe's first feed"])
+	for f: float in [1.0, 2.0, 5.0]:
+		for flour: StringName in SimConstants.FLOURS:
+			for hyd: float in [60.0, 100.0, 125.0]:
+				feeds.append(FeedAction.from_preset(f, flour, hyd))
+				names.append("1:%d %s %d%%" % [int(f), flour, int(hyd)])
 	var misses: PackedStringArray = PackedStringArray()
 	var runs: int = 0
 	for place: StringName in [&"counter", &"warm_spot"]:
