@@ -75,7 +75,7 @@ Lengths are checked with each placeholder at its worst case.
 | `{keep_g}`, `{flour_g}`, `{water_g}` | "150" | 3 | the feed preview's whole grams (§7, D-087) |
 | `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
 | `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
-| `{n}`, `{total}` | "8" | 1 each | the hand feed's step counter, `HAND_A11Y_PROGRESS` (§7.3) |
+| `{n}`, `{total}` | "8" | 1 each | no key since 6D wave 3. It was 6C's step counter, `HAND_A11Y_PROGRESS` |
 | `{temp_text}` | "40 °C ↑ cooling down" | 20 | `PLACE_TEMP_C`, or `INFO_TEMP_TREND` with its icon counted as 1 (§3.7, D-091) |
 | `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*`, or `INFO_TREND_*_SHORT` on the last rung (§3.7) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
@@ -773,59 +773,29 @@ Keyed by maturity stage (progression §2), not by state. Overlays win in this or
 
 Phase 5 fix (designer's OD-46 note, scientist-checked 2026-12-03): the stage lines show at any vigor from 0.6 to 1, so they no longer compare rises with the young days (a drop in vigor can undo that). `MATURE_OBS` no longer says "doubles" (rye peaks at about 1.66x, spec V5) or "bounces back" (that's vigor recovery, spec §9, not maturity). `SEASONED_OBS` no longer says "dependable", because `seasoned` has no sim effect.
 
-## 7. Feed sheet
+## 7. Feeding
 
-> **Phase 6D (D-115):** Feed opens the counter (§7.4), and the sheet and 6C's step flow retire. Their keys stay in the catalog until wave 3 deletes them (the list is at the end of §7.4). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE` and the `FLOUR_*` names stay in use.
+> **Phase 6D (D-115):** Feed opens the counter (§7.4). The sheet and 6C's step flow retired in wave 3 (2026-12-19), and their keys left the catalog (the list is at the end of §7.4). The keys in §7 to §7.3 below are the ones still in use, and the notes after them are kept as the reasons behind those keys.
 
-Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix (from Phase 6C, "Do it for me", §7.3).
-
-**Feeding is always now (D-087).** Mix feeds at once, and so does a hand feed when its lid goes back on. The sheet asks how much to feed, never when, and the forecast line says when the peak should come. No string on the sheet suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
+**Feeding is always now (D-087).** A feed happens when the lid goes back on (§7.4), and the forecast line says when the peak should come. No string suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
 
 | Key | Text | Max |
 |---|---|---|
-| `FEED_SHEET_TITLE` | Feed | 26 |
-| `FEED_SAME_AS_LAST` | Same as last time | 18 |
-| `FEED_AMOUNT_QUESTION` | How much to feed? | 26 |
-| `FEED_AMOUNT_LIGHT_TITLE` | Light | 14 |
-| `FEED_AMOUNT_MEDIUM_TITLE` | Medium | 14 |
-| `FEED_AMOUNT_HEARTY_TITLE` | Hearty | 14 |
-| `FEED_AMOUNT_LINE` | Keep {keep_g} g. Add {flour_g} g flour, {water_g} g water. | 60 |
 | `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It picks up once it warms up. | 60 |
 | `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
 | `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
-| `FEED_ROUTINE_NOTE` | Feeding about once a day? A hearty feed lasts longest. | 60 |
-| `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
-| `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
-| `FEED_HOOCH_POUR` | Pour off | 18 |
-| `FEED_HOOCH_STIR` | Stir in | 18 |
-| `FEED_STEP_HOOCH` | Hooch | 14 |
-| `FEED_STEP_FLOUR` | Flour | 14 |
-| `FEED_STEP_HYDRATION` | Water | 14 |
-| `FEED_BTN_BY_HAND` | By hand | 18 |
 | `FEED_BTN_DO_IT` | Do it for me | 18 |
-| `FEED_LAST_TIME_TITLE` | Last time | 14 |
-| `FEED_LAST_TIME_VALUE` | {keep_g} · {flour_g} · {water_g} g | 24 |
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
 
-**Amount tiles (Phase 6, D-087, D-090).** Three tiles, left to right: `light` "Light" (1:1:1), `medium` "Medium" (1:2:2) and `hearty` "Hearty" (1:5:5), about 150 g in all. The ids are UI-only and never saved (game-designer). The key is `FEED_AMOUNT_<ID>_TITLE`, so a new id needs a new title row here. Each tile shows its title over the ratio, a value with no key. The words name the size of the meal next to the starter, so "Hearty" (keep less, feed more) is the one that takes longest to peak. They make no claim about speed, flavor or strength, which the forecast line covers. No tile ever shows a forecast: a time on a tile is the misreading D-087 removes.
-
-| id | Kept / flour / water at 60% | at 100% | at 125% |
-|---|---|---|---|
-| `light` | 58 / 58 / 35 g | 50 / 50 / 50 g | 46 / 46 / 58 g |
-| `medium` | 36 / 72 / 43 g | 30 / 60 / 60 g | 27 / 54 / 68 g |
-| `hearty` | 17 / 85 / 50 g | 14 / 70 / 70 g | 12 / 60 / 75 g |
-
-- **The grams** show in the pinned footer, which is two lines (ux): `FEED_AMOUNT_LINE`, then `FORECAST_LINE`. `{keep_g}`, `{flour_g}` and `{water_g}` are the preview's `kept_g`, `flour_g` and `water_g`, whole grams, so a stiff light feed reads "Keep 58 g. Add 58 g flour, 35 g water." "Keep 50 g" is the discard said the way a baker weighs it, so there is no separate "Take out" line. When the starter weighs no more than the amount to keep, it keeps all of it and the feed goes ahead (D-090), and `kept_g` is what it really keeps.
-- **`FEED_ROUTINE_NOTE`** (D-090) takes the old routine hint's place and condition (mechanics §2.2: the last 3 feeds each at least 20 h apart, this feed's peak under 10 h, at most once a week), and shows only when the selected tile isn't `hearty`. It is advice about amounts, never about when to feed, and it never counts time away. "Hearty" in the line is the tile's word, so the two change together.
-- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It still never blocks Mix. Scientist-checked 2026-12-06 against the reference model: fed and chilled, it still has about half its fresh food after a day, and a fridge-cold jar takes about 3 h to warm to the counter. After about a week the food is gone, and the status says so.
+- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It never blocks a feed. Scientist-checked 2026-12-06 against the reference model: fed and chilled, it still has about half its fresh food after a day, and a fridge-cold jar takes about 3 h to warm to the counter. After about a week the food is gone, and the status says so.
 - `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired with no replacement (D-090): they said a ratio missed a schedule window, and with no window there is nothing to miss.
 
 **Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2). With ux's two-line footer (Phase 6), `FEED_DISCARD_LINE` ("Take out {grams} g first.") and `FEED_DISCARD_NONE` leave too: `FEED_AMOUNT_LINE` says how much to keep. `FEED_SUMMARY` ("Keep {grams} g · {ratio} · {flour}") leaves at the 6A merge, because nothing has used it since the compact sheet (D-095).
 
 Scientist (2026-12-06): `ONBOARD_FEED_AMOUNT` holds (King Arthur's ratio test, science §3; sim at 22 °C: 1:1:1 peaks at 6.2 h, 1:2:2 at 8.3 h, 1:5:5 at 11.2 h). The info line's weight is the starter's mass after the last feed, so no copy calls it exact or says it changes on its own.
 
-Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
+Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect. It only makes the starter a little wetter, so no hooch copy claims a flavor change.
 
 ### 7.1 Flours
 
@@ -835,81 +805,30 @@ Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so 
 | `FLOUR_WHOLE_WHEAT` | Whole wheat | 14 |
 | `FLOUR_RYE` | Rye | 14 |
 | `FLOUR_SPELT` | Spelt | 14 |
-| `FLOUR_WHITE_BREAD_NOTE` | The mildest. A tall, smooth dome. | 60 |
-| `FLOUR_WHOLE_WHEAT_NOTE` | Tan and flecked, with a sourer smell. | 60 |
-| `FLOUR_RYE_NOTE` | The sourest. A lower rise and a cracked top. | 60 |
-| `FLOUR_SPELT_NOTE` | Looser, with a lower, softer dome. | 60 |
 
-Flour notes follow the scientist's v1 flour character (via `game-designer`): white tallest and mildest, whole wheat tan, flecked and sourer, rye sourest with the lowest rise and a cracked or pitted top, spelt looser with a lower dome.
+The four `FLOUR_*_NOTE` lines retired in 6D wave 3 (2026-12-19), unused since the sheet. Each flour's character is in its lesson (§14.2).
 
 ### 7.2 Hydration presets (P1)
 
-Presets from scientist v1: stiff 60%, standard 100%, loose 125%. No speed or flavor claims.
-
-| Key | Text | Max |
-|---|---|---|
-| `HYDRATION_STIFF` | Stiff | 14 |
-| `HYDRATION_STANDARD` | Standard | 14 |
-| `HYDRATION_LOOSE` | Loose | 14 |
-| `HYDRATION_STIFF_NOTE` | Water at 60% of the flour. Thick and firm. | 60 |
-| `HYDRATION_STANDARD_NOTE` | Equal weights of flour and water. The usual. | 60 |
-| `HYDRATION_LOOSE_NOTE` | Water at 125% of the flour. A looser, runnier paste. | 60 |
+Retired in 6D wave 3 (2026-12-19) with the sheet. The counter has no presets. Any proportion goes (D-115), and the usual-range words describe the hydration (§7.4).
 
 ### 7.3 Feed by hand (Phase 6C, D-088)
 
-The whole feed, the way a baker does it (mechanics §15). Slots are ux §24. The sheet stays the plan and ends in two buttons: `FEED_BTN_BY_HAND` (primary) and `FEED_BTN_DO_IT` (today's quick mix). "Do it for me" is also every step's assist, with the same key. The old `FEED_MIX_BTN` and `FEED_MIX_HOLD` were retired (D-095, D-114) because nothing uses them.
-
-**The Last time row** (mechanics §15.6) is a full-width row above the tiles, shown only when the last feed's grams match no tile: `FEED_LAST_TIME_TITLE` over `FEED_LAST_TIME_VALUE`, which reads "20 · 90 · 90 g" (kept, flour, water). Its grams fill the footer like any tile. The value uses `{keep_g}`, `{flour_g}` and `{water_g}`, not `{flour}`, which is the flour's name everywhere else.
-
-**Steps.** Each step has a title, a prompt, an action button that does the motion while held, and "Do it for me", which lands exactly on the target. In the tour, the B7 do-coach (narrative §8.2) takes the prompt's place.
+6C's guided feed (mechanics §15) retired in 6D wave 3 (2026-12-19) with its step titles, prompts, actions, targets and Next. Two of its keys carry over to the counter.
 
 | Key | Text | Max |
 |---|---|---|
-| `HAND_STEP_OPEN_TITLE` | Open | 14 |
-| `HAND_STEP_HOOCH_TITLE` | Hooch | 14 |
-| `HAND_STEP_DISCARD_TITLE` | Discard | 14 |
-| `HAND_STEP_FLOUR_TITLE` | Flour | 14 |
-| `HAND_STEP_WATER_TITLE` | Water | 14 |
-| `HAND_STEP_STIR_TITLE` | Stir | 14 |
-| `HAND_STEP_BAND_TITLE` | Rubber band | 14 |
-| `HAND_STEP_CLOSE_TITLE` | Lid on | 14 |
-| `HAND_STEP_OPEN_PROMPT` | Twist the lid off, or tap it. | 48 |
-| `HAND_STEP_HOOCH_PROMPT` | Pour off the hooch, or tap Next to stir it in. | 48 |
-| `HAND_STEP_HOOCH_POURING_PROMPT` | Keep pouring, or tap Next to pour off the rest. | 48 |
-| `HAND_STEP_DISCARD_PROMPT` | Spoon starter into the bowl until {keep_g} g is left. | 48 |
-| `HAND_STEP_DISCARD_ALL_PROMPT` | Keep all {grams} g this time. Nothing to take out. | 48 |
-| `HAND_STEP_FLOUR_PROMPT` | Scoop in flour until the scale shows {flour_g} g. | 48 |
-| `HAND_STEP_WATER_PROMPT` | Pour in water until the scale shows {water_g} g. | 48 |
-| `HAND_STEP_STIR_PROMPT` | Stir it smooth. Wipe the glass above it clean. | 48 |
-| `HAND_STEP_BAND_PROMPT` | Slide the band level with the starter. | 48 |
-| `HAND_STEP_CLOSE_PROMPT` | Screw the lid on loosely, so gas can escape. | 48 |
-| `HAND_ACTION_HOOCH` | Pour it off | 18 |
-| `HAND_ACTION_DISCARD` | Spoon out | 18 |
-| `HAND_ACTION_FLOUR` | Add flour | 18 |
-| `HAND_ACTION_WATER` | Pour water | 18 |
-| `HAND_ACTION_STIR` | Stir | 18 |
-| `HAND_BTN_NEXT` | Next | 12 |
-| `HAND_TARGET_KEEP` | Keep {grams} g | 14 |
-| `HAND_TARGET_ADD` | Add {grams} g | 14 |
-| `HAND_ON_TARGET` | On target | 12 |
 | `HAND_TOAST_STOPPED` | That feed wasn't finished, so the jar is just as it was. | 60 |
 | `HAND_A11Y_CLOSE` | Stop this feed | 40 |
-| `HAND_A11Y_BACK` | Back to the last step | 40 |
-| `HAND_A11Y_PROGRESS` | Step {n} of {total} | 40 |
 
-- **The scale.** The reading is `INFO_WEIGHT` ("{grams} g", §3.7), whole grams, exactly what the sim gets. The target marker is `HAND_TARGET_KEEP` on the discard step and `HAND_TARGET_ADD` on flour and water (the jar is weighed back to 0 before each). `HAND_ON_TARGET` shows when the scale matches. It says where the scale is, not how well the player did: no grades (mechanics §15.3). No copy uses "tare": the B7 coaches say "back at 0" instead.
-- **The prompts' grams** are the plan's targets, `{keep_g}`, `{flour_g}` and `{water_g}`, as in `FEED_AMOUNT_LINE`. `HAND_STEP_DISCARD_ALL_PROMPT` replaces the discard prompt when the jar holds no more than the amount to keep, with `{grams}` the whole starter.
-- **Hooch.** Pouring is optional. Before any hooch has poured, Next keeps it, to be stirred in at the stir step, and the prompt says so (ux). Once any has poured, Next finishes the pour-off (game-designer, 3508b20), so `HAND_STEP_HOOCH_POURING_PROMPT` replaces the prompt from then on. Both are normal (§7, `FEED_HOOCH_NOTE`), so neither is framed as a mistake. The step only appears when there is hooch.
-- **Stir.** Bakers scrape down the jar's sides after stirring, but "scrape" is a banned word (narrative §4.4), because it must never sit near "mold" as advice. The prompt says "wipe the glass above it clean": the inside, above the starter, as bakers do with a spatula (scientist, SCI §12.4). "Smooth" means no dry flour left (mechanics §15.2).
+**Stopped.** `HAND_TOAST_STOPPED` shows after ✕ when the jar visibly reverts (§7.4), and on return when an unfinished feed was dropped after 10 minutes away (mechanics §15.5). It says nothing was lost, so the missing discard doesn't read as a bug.
+
+Wording rules from the step flow, kept for any copy about the same motions:
+- **Stir.** Bakers scrape down the jar's sides after stirring, but "scrape" is a banned word (narrative §4.4), because it must never sit near "mold" as advice. 6C's prompt said "wipe the glass above it clean", meaning the inside, above the starter, as bakers do with a spatula (scientist, SCI §12.4). "Smooth" means no dry flour left (mechanics §15.2).
 - **Band.** Level with the top of the freshly fed starter, never the top of the jar (SCI §12.4).
-- **Close** is the step that applies the feed. "Loosely" and "so gas can escape" are the scientist's words (#12).
-- **Stopped.** `HAND_TOAST_STOPPED` shows after ✕ at any step, and on return when a draft was dropped after 10 minutes away (ux §24, mechanics §15.5). It says nothing was lost, so the missing discard doesn't read as a bug.
+- **Close.** Putting the lid back on applies the feed. "Loosely" and "so gas can escape" are the scientist's words (#12).
 
-**Notes at the bounds** (mechanics §15.4) were 6C's 10 `HAND_NOTE_*` lines. They retired in 6D wave 3 (2026-12-19) with `sim/feed_draft.gd` (T1, 0135504). The counter's usual-range words and its two limits replace them (§7.4), and the science behind the thin and big feeds stays in mechanics §15.4. `HAND_BTN_MORE_FLOUR` stays until the step flow's keys retire (§7.4's retire list).
-
-| Key | Text | Max |
-|---|---|---|
-| `HAND_BTN_MORE_FLOUR` | Add more flour | 18 |
+**Notes at the bounds** (mechanics §15.4) were 6C's 10 `HAND_NOTE_*` lines, with `HAND_BTN_MORE_FLOUR`. They retired in 6D wave 3 (2026-12-19). The counter's usual-range words and its two limits replace them (§7.4), and the science behind the thin and big feeds stays in mechanics §15.4.
 
 ### 7.4 The counter (Phase 6D, D-115 to D-117)
 
@@ -1021,17 +940,18 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 
 **An adjust** (the lid goes on with no flour, but starter was poured out, water went in, or it was stirred) has no result card. Its journal line (§11, `JOURNAL_LOG_ADJUST_*`) shows as an info toast. A canceled counter (✕, or the lid back on with nothing done) keeps `HAND_TOAST_STOPPED` from 6C, only when the jar visibly reverts (ux §25.9).
 
-**Retire in wave 3 (D-115), listed, not deleted.** Each was checked for uses in `src/` and `tests/` on 2026-12-18. Old journal keys never retire (§11).
+**Retired in wave 3 (D-115).** Each key was checked on local `phase-6-hands-on` at a55eb2b (2026-12-19). The check grepped every file in `src/`, `tests/` and `tools/` for the key, and every `%s` or `+` that builds a key at run time. A key with no reader left the catalog. Old journal keys never retire (§11).
 
-| Keys | Used today by | Notes |
+| Keys | Readers at a55eb2b | Status |
 |---|---|---|
-| `FEED_SHEET_TITLE`, `FEED_SAME_AS_LAST`, `FEED_AMOUNT_QUESTION`, `FEED_AMOUNT_LIGHT_TITLE`, `FEED_AMOUNT_MEDIUM_TITLE`, `FEED_AMOUNT_HEARTY_TITLE`, `FEED_AMOUNT_LINE`, `FEED_HOOCH_NOTE`, `FEED_HOOCH_POUR`, `FEED_HOOCH_STIR`, `FEED_STEP_HOOCH`, `FEED_STEP_FLOUR`, `FEED_STEP_HYDRATION`, `FEED_BTN_BY_HAND`, `FEED_LAST_TIME_TITLE`, `FEED_LAST_TIME_VALUE` | `ui/sheets/feed_sheet.gd` (the tile titles by `FEED_AMOUNT_%s_TITLE`), tests `test_phase6c_hand_feed.gd`, `test_lint_14_no_schedule.gd` | The sheet |
-| `HYDRATION_STIFF`, `HYDRATION_STANDARD`, `HYDRATION_LOOSE` and their `_NOTE` | `feed_sheet.gd` by `HYDRATION_%s` | The presets gate nothing in 6D (progression §3) |
-| `FLOUR_WHITE_BREAD_NOTE`, `FLOUR_WHOLE_WHEAT_NOTE`, `FLOUR_RYE_NOTE`, `FLOUR_SPELT_NOTE`, `FEED_HOOCH_PROMPT` | nothing | Already unused. The `FLOUR_*` names stay |
-| `FEED_ROUTINE_NOTE` | `core/game_session.gd`, `sim/feed_preview.gd`, `feed_sheet.gd`, `test_lint_14_no_schedule.gd` | Replaced by `COUNTER_NOTE_ROUTINE` |
-| `HAND_STEP_*` (8 titles, 10 prompts), `HAND_ACTION_*` (5), `HAND_BTN_NEXT`, `HAND_TARGET_KEEP`, `HAND_TARGET_ADD`, `HAND_ON_TARGET`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_BACK`, `HAND_A11Y_PROGRESS` | `ui/feed/hand_feed_flow.gd`, `ui/feed/hand_step_panel.gd`, `test_phase6c_hand_feed.gd` | 6C's step flow |
-| `HAND_NOTE_*` (10) | nothing after wave 3 | **Retired 2026-12-19**, with `sim/feed_draft.gd` (T1, 0135504) and the 6C draft tests (QA, 4945e8f). Replaced by the usual-range words and the two limits |
-| `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (6 left; `ONBOARD_HAND_FLOUR` retired 2026-12-19) | `ui/overlays/onboarding.gd`, `test_onboarding.gd`, `test_phase6c_hand_feed.gd`, `test_lint_14_no_schedule.gd` | B7's sheet and step coaches ([`narrative.md`](narrative.md) §8.2) |
+| `FEED_SHEET_TITLE`, `FEED_SAME_AS_LAST`, `FEED_AMOUNT_QUESTION`, `FEED_AMOUNT_LIGHT_TITLE`, `FEED_AMOUNT_MEDIUM_TITLE`, `FEED_AMOUNT_HEARTY_TITLE`, `FEED_AMOUNT_LINE`, `FEED_HOOCH_NOTE`, `FEED_HOOCH_POUR`, `FEED_HOOCH_STIR`, `FEED_STEP_HOOCH`, `FEED_STEP_FLOUR`, `FEED_STEP_HYDRATION`, `FEED_BTN_BY_HAND`, `FEED_LAST_TIME_TITLE`, `FEED_LAST_TIME_VALUE` | none. `test_lint_14_no_schedule.gd` still names `FEED_AMOUNT_QUESTION` in the branch that runs only while `feed_sheet.gd` exists, and that file is gone | Retired 2026-12-19 |
+| `HYDRATION_STIFF`, `HYDRATION_STANDARD`, `HYDRATION_LOOSE` and their `_NOTE` | none | Retired 2026-12-19 |
+| `FLOUR_WHITE_BREAD_NOTE`, `FLOUR_WHOLE_WHEAT_NOTE`, `FLOUR_RYE_NOTE`, `FLOUR_SPELT_NOTE`, `FEED_HOOCH_PROMPT` | none. `FLOUR_%s` in `keys.gd` and `counter_text.gd` builds the flour names, never `_NOTE` | Retired 2026-12-19. The `FLOUR_*` names stay |
+| `FEED_ROUTINE_NOTE` | none. Lint 14's `EXEMPT` list still names it, which needs no key | Retired 2026-12-19. `COUNTER_NOTE_ROUTINE` replaces it |
+| `HAND_STEP_*` (8 titles, 10 prompts), `HAND_ACTION_*` (5), `HAND_BTN_NEXT`, `HAND_TARGET_KEEP`, `HAND_TARGET_ADD`, `HAND_ON_TARGET`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_BACK`, `HAND_A11Y_PROGRESS` | none. Lint 14's `"HAND_"` prefix only scans the keys that exist | Retired 2026-12-19 |
+| `HAND_NOTE_*` (10) | none | Retired 2026-12-19, with `sim/feed_draft.gd` (T1, 0135504) and the 6C draft tests (QA, 4945e8f) |
+| `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (7) | none | Retired 2026-12-19 ([`narrative.md`](narrative.md) §8.2) |
+| `ONBOARD_FEED_AMOUNT` | `tests/lint/test_lint_14_no_schedule.gd:101` checks that lint 14b's scan includes it (qa-engineer). Nothing in `src/` shows it | Stays until that check goes |
 
 Not on the list: `FEED_SKIP_ANIM_BTN` ("Skip") stays. It's the text of `Overlays/SkipPill` in `ui/ui_root.tscn`, which after 6D still skips the B6 demo and the return time-lapse (T3, D-119). The counter's own Skip is `COUNTER_BTN_SKIP`. `LID_BTN_CLOSE` stays for the 6B lid pill (`hud.gd`). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE`, `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay in use.
 
@@ -1409,4 +1329,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **QA-P6-46, 2026-12-19:** the plate sits closer to the props than planned, so a `_TAP` line gets at most 2 lines, not 3 (ux §25.7, §25.13, 00e9401). The 5 `_TAP` rows' Max drops from 90 to 86, today's longest (`COUNTER_NOTE_DRY_TAP`). The new line-wrap check measures them: small feed 520 pt, big feed 515, stiff 489, runny 540, dry 579, each 2 lines at 307 pt. A scratch line of 93 characters (Max 120, so only this check could catch it) failed at 3 lines, and a scratch tree without the font failed on every `_TAP` row. `python3 -I tools/i18n/check_copy.py .` reports 901 strings and `OK`.
 
-**Wave 3 retirements, 2026-12-19 (b51acf6):** `ONBOARD_HAND_FLOUR` is retired from [`narrative.md`](narrative.md) §8.2. A grep of every file in `src/`, `tests/` and `tools/` finds no reader, and no code builds `ONBOARD_HAND_` keys at run time. The 10 `HAND_NOTE_*` keys stay, because `sim/feed_draft.gd` still returns them and `test_phase6c_contracts.gd::test_the_draft_keys_are_narratives_copy_keys` (run on b51acf6: PASS, 20 checks) requires each in `en.csv` (§7.4's retire list). The 10 `HAND_NOTE_*` keys then retired too. A scratch merge of b51acf6, 0135504 and 4945e8f (`git merge-tree`, clean, tree ae7cbc69) has no `feed_draft.gd`, `test_phase6c_sim.gd` or `test_prop_hand_feed_draft.gd`, and its trimmed `test_phase6c_contracts.gd` no longer checks `en.csv` for them. Its one `HAND_NOTE_` hit is `GONE_CONSTANTS`, which asserts that `SimConstants.HAND_NOTE_RATIO_MIN` and `_MAX` are gone, and lint 14 only scans whichever `HAND_` keys exist. This removal must merge with or after 0135504, never before it. `check_copy.py` reports 890 strings (narrative 142, events 70, game copy 678). `python3 -I tools/i18n/check_copy.py .` reports 900 strings (narrative 142, events 70, game copy 688) and `OK`.
+**Wave 3 retirements, 2026-12-19 (b51acf6):** `ONBOARD_HAND_FLOUR` is retired from [`narrative.md`](narrative.md) §8.2. A grep of every file in `src/`, `tests/` and `tools/` finds no reader, and no code builds `ONBOARD_HAND_` keys at run time. The 10 `HAND_NOTE_*` keys stay, because `sim/feed_draft.gd` still returns them and `test_phase6c_contracts.gd::test_the_draft_keys_are_narratives_copy_keys` (run on b51acf6: PASS, 20 checks) requires each in `en.csv` (§7.4's retire list). The 10 `HAND_NOTE_*` keys then retired too. A scratch merge of b51acf6, 0135504 and 4945e8f (`git merge-tree`, clean, tree ae7cbc69) has no `feed_draft.gd`, `test_phase6c_sim.gd` or `test_prop_hand_feed_draft.gd`, and its trimmed `test_phase6c_contracts.gd` no longer checks `en.csv` for them. Its one `HAND_NOTE_` hit is `GONE_CONSTANTS`, which asserts that `SimConstants.HAND_NOTE_RATIO_MIN` and `_MAX` are gone, and lint 14 only scans whichever `HAND_` keys exist. This removal must merge with or after 0135504, never before it. `check_copy.py` reports 890 strings (narrative 142, events 70, game copy 678). On local `phase-6-hands-on` at a55eb2b, the rest of the retire list (§7.4) went too: 66 keys, 58 from this file and 8 coaches from [`narrative.md`](narrative.md) §8.2. `ONBOARD_FEED_AMOUNT` stays, because lint 14 requires it (`tests/lint/test_lint_14_no_schedule.gd:101`, qa-engineer). §7 to §7.3 keep only the keys in use and the reasons behind them. `check_copy.py` reports 824 strings (narrative 134, events 70, game copy 620). `python3 -I tools/i18n/check_copy.py .` reports 900 strings (narrative 142, events 70, game copy 688) and `OK`.
