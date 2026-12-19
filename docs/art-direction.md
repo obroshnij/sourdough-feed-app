@@ -1702,7 +1702,7 @@ Each bag is open, its flour 12 mm below the roll with a 4 mm soft heap, in §20'
 
 #### 24.6.4 The counter layout (ux §25.3, measured)
 
-Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the jar on the scale and the lid at `Spot_Lid_Feed`, frames ux's counter view (yaw -12, pitch 30, 33.4 degrees with `KEEP_HEIGHT`, the orbit camera's off-axis frustum, the jar on its scale centered in the free region) and renders flat ID colors at 2 px per pt. With `--fit=t2` it fits the jar the way T2's `HandFeedView.counter_pose` does (0d2fdd6: a 12-gon jar and the scale's box), so those numbers are the game's. Its own mesh fit frames about 1.5% bigger for the same fraction. Pictures at the recommended framing (T2's fit, 160 pt floor): `art/previews/props_v1_layout_se.png` and `props_v1_layout_promax.png` (the rects are drawn in white, the free region's edges in gray).
+Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the jar on the scale and the lid at `Spot_Lid_Feed`, frames ux's counter view (yaw -12, pitch 30, 33.4 degrees with `KEEP_HEIGHT`, the orbit camera's off-axis frustum, the jar on its scale centered in the free region) and renders flat ID colors at 2 px per pt. With `--fit=t2` it fits the jar the way T2's `HandFeedView.counter_pose` does (0d2fdd6: a 12-gon jar and the scale's box), so those numbers are the game's. Its own mesh fit frames about 1.5% bigger for the same fraction. Pictures at the D-122 framing (T2's fit, 160 pt floor): `art/previews/props_v1_layout_se.png` and `props_v1_layout_promax.png` (the rects are drawn in white, the free region's edges in gray).
 
 | Prop | Godot position (x, z) |
 |---|---|
@@ -1747,7 +1747,7 @@ The other rules, same runs:
 - **Pro Max: 28% (the lowest run) to 43%.** Above 43%, the jug enters the top third (rule 7). From 46%, the side bags leave the region.
 - They meet only at 43%, where the margins are 1 pt (spelt's width), 3% (the jug's own area) and 1.5 pt (Pro Max reach). ux's 42 to 43% doesn't hold: 42% fails the SE's jug, and 43% is a knife edge.
 
-**The framing for T2 (recommended): the jar on its scale at 40% of the region, but at least 160 pt tall.** That gives SE 45.6% (1.56 m, target y 0.0855) and leaves the Pro Max at 40% (1.58 m).
+**The framing, decided in D-122 (T2's 797bf05): the jar on its scale at 40% of the region, but at least 160 pt tall.** That gives SE 45.6% (1.56 m, target y 0.0855) and leaves the Pro Max at 40% (1.58 m).
 - Rule 2 binds only on the SE, and it's an absolute size, so the floor is in pt too. In `counter_pose`: `want = maxf(COUNTER_FRAC * region_frac, COUNTER_MIN_PT / screen_h_pt)`.
 - The SE's window is 151 pt (rule 2) to about 176 pt (the highest prop reaches the 5-line plate's y 196). Measured: 151 pt has 16 pt under the plate, 170 pt has 4 and 175 pt has 1.
 - 160 pt sits inside that window: spelt is 63 pt wide, the jug's own area is 4,084 pt², and the highest prop (spelt, y 206) is 10 pt under the 5-line plate and 26 pt under rule 6's line. 165 pt passes too, with 7 pt under the plate.
@@ -1814,7 +1814,7 @@ Without the band trim the cloth set would be 16,218, over budget.
 
 - `art/blender/scripts/build_props.py`: about 100 s with previews, 1 s with `-- --no-preview`. Ends `PASS: props 2594 tris, fill edge hidden True, tip clear True, counter gaps True, pour clear True, wall clear True`.
 - `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb`: the 6D contract, fixed positions, bag extras, counter gaps with the lid at `Spot_Lid_Feed`, the feed sets.
-- `art/godot/layout_check.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40] [--min-pt=160] [--fit=t2] [--top-se=156] [--top-pm=198]`. Windowed, about 3 s. Ends `LAYOUT PASS` (exit 0) or `LAYOUT FAIL` (exit 1). The regions are the built ones (§24.6.4), and `--top-se` and `--top-pm` move their tops. Besides rules 2 to 7 it checks that the highest prop sits under the 5-line plate. Run at the recommended framing: `--frac=0.40 --min-pt=160 --fit=t2`.
+- `art/godot/layout_check.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40] [--min-pt=160] [--fit=t2] [--top-se=156] [--top-pm=198]`. Windowed, about 3 s. Ends `LAYOUT PASS` (exit 0) or `LAYOUT FAIL` (exit 1). The regions are the built ones (§24.6.4), and `--top-se` and `--top-pm` move their tops. Besides rules 2 to 7 it checks that the highest prop sits under the 5-line plate. Run at the D-122 framing: `--frac=0.40 --min-pt=160 --fit=t2`.
 - `art/godot/spoon_capture.gd` (dev only): the spoon at T2's poses and the counter, with the game's shader.
 - Both Godot tools draw with `RenderingServer.force_draw()`: macOS skips frame-loop draws while the window is hidden, and waiting on `frame_post_draw` hung 3 of about 15 runs.
 - Previews: `art/previews/props_v1_counter.png` (the counter view, Cycles), `props_v1_bags.png` (the four bags), `props_v1_spoon.png`, `props_v1_spoon_godot.png`, `props_v1_layout_se.png`, `props_v1_layout_promax.png`. The `props_v0_*` set and `props_v0_check.png` are re-rendered with the 6D props.
