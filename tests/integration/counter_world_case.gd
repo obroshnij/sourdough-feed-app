@@ -31,6 +31,13 @@ var sounds: Array[String] = []
 ## Mounts the World and the UI on `fixture`, taps Feed and waits until the props are in and still. False (with a
 ## skip or a failure) when 6D isn't all there.
 func mount_feed(fixture: String = FEED_FIXTURE, device: String = DEVICE) -> bool:
+	if not await mount_world_ui(fixture, device):
+		return false
+	return await open_feed()
+
+
+## The real World, UI and Session (or `session_script`) at `device`, with no feed open yet.
+func mount_world_ui(fixture: String = FEED_FIXTURE, device: String = DEVICE) -> bool:
 	if not require(&"p6d_core"):
 		return false
 	var mounted: bool = false
@@ -45,6 +52,11 @@ func mount_feed(fixture: String = FEED_FIXTURE, device: String = DEVICE) -> bool
 		return false
 	world.hand_feed.now_ms = func() -> int: return ms
 	world.audio.sound_requested.connect(func(file: String) -> void: sounds.append(file))
+	return true
+
+
+## The Feed tap, then the props in and the camera settled. `flow` is the counter's HandFeedFlow on the case clock.
+func open_feed() -> bool:
 	await tap_action(&"feed")
 	flow = ui.counter.flow if ui.get(&"counter") != null else null
 	if not check(flow != null and flow.draft != null, "Feed opens the counter"):
