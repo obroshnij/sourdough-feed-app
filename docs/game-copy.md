@@ -905,36 +905,11 @@ The whole feed, the way a baker does it (mechanics §15). Slots are ux §24. The
 - **Close** is the step that applies the feed. "Loosely" and "so gas can escape" are the scientist's words (#12).
 - **Stopped.** `HAND_TOAST_STOPPED` shows after ✕ at any step, and on return when a draft was dropped after 10 minutes away (ux §24, mechanics §15.5). It says nothing was lost, so the missing discard doesn't read as a bug.
 
-**Notes at the bounds** (mechanics §15.4). The motion stops or Next waits, and one of these shows in the step's note slot, 2 lines at 150% on the SE. None says "wrong", "too much" or "error", and "Do it for me" always works. `{grams}` is the bound itself, passed by the UI, so the copy never hard-codes the scientist's numbers.
+**Notes at the bounds** (mechanics §15.4) were 6C's 10 `HAND_NOTE_*` lines. They retired in 6D wave 3 (2026-12-19) with `sim/feed_draft.gd` (T1, 0135504). The counter's usual-range words and its two limits replace them (§7.4), and the science behind the thin and big feeds stays in mechanics §15.4. `HAND_BTN_MORE_FLOUR` stays until the step flow's keys retire (§7.4's retire list).
 
 | Key | Text | Max |
 |---|---|---|
-| `HAND_NOTE_KEEP_MIN` | Keep at least {grams} g, so there's starter to feed. | 50 |
-| `HAND_NOTE_KEEP_MAX` | Keep {grams} g or less, to leave room for the feed. | 50 |
-| `HAND_NOTE_FLOUR_MIN` | Add at least {grams} g, so it has enough to eat. | 50 |
-| `HAND_NOTE_FLOUR_MAX` | That's the most flour, with room left for water. | 50 |
-| `HAND_NOTE_WATER_MIN` | Add at least {grams} g, half the flour's weight. | 50 |
-| `HAND_NOTE_WATER_MAX` | That's the most water for this much flour. | 50 |
-| `HAND_NOTE_TOTAL_MIN` | Add a little more. It needs at least {grams} g in all. | 50 |
-| `HAND_NOTE_TOTAL_MAX` | That's all the jar takes. It needs room to rise. | 50 |
-| `HAND_NOTE_THIN` | It'll peak sooner and lower, and be hungry sooner. | 50 |
-| `HAND_NOTE_BIG` | A big meal. It'll take a long time to peak. | 50 |
 | `HAND_BTN_MORE_FLOUR` | Add more flour | 18 |
-
-| Key | `{grams}` | When (mechanics §15.4) |
-|---|---|---|
-| `HAND_NOTE_KEEP_MIN` | 5 | The spoon comes up empty |
-| `HAND_NOTE_KEEP_MAX` | 100 | Over the keep cap, Next waits. A jar holding less keeps all of it, so this never shows then |
-| `HAND_NOTE_FLOUR_MIN` | the larger of 10 and half the kept grams | Below the flour floor, Next waits |
-| `HAND_NOTE_FLOUR_MAX` | none | Scooping stops at the flour cap |
-| `HAND_NOTE_WATER_MIN` | half the flour, rounded up | Below 50% of the flour, Next waits |
-| `HAND_NOTE_WATER_MAX` | none | Pouring stops at 150% of the flour. When the 200 g total stops it first (flour at its cap stops water at 100%), show `HAND_NOTE_TOTAL_MAX` instead (scientist) |
-| `HAND_NOTE_TOTAL_MIN` | 50 | Under 50 g in all, Next on Water waits. `HAND_BTN_MORE_FLOUR` sits inline and goes back to Flour |
-| `HAND_NOTE_TOTAL_MAX` | none | Scooping or pouring stops at 200 g in all |
-| `HAND_NOTE_THIN` | none | Soft: less flour than starter kept (thinner than 1:1). Never blocks |
-| `HAND_NOTE_BIG` | none | Soft: flour more than 10 times the starter kept (past 1:10). Never blocks |
-
-The soft notes are the scientist's: a feed thinner than 1:1 peaks sooner and lower and gets hungry sooner (mechanics §15.4: 100 + 50 + 50 g peaks at 4.2 h at 1.93x and is hungry by 11 h, against 6.2 h and 12.8 h for 1:1:1). A feed past 1:10 takes a long time to peak (15 to 19 h from a healthy starter, about 30 h from a cold one). "Enough to eat" in `HAND_NOTE_FLOUR_MIN` is the reason for the floor: a tiny feed would be `hungry` right after it.
 
 ### 7.4 The counter (Phase 6D, D-115 to D-117)
 
@@ -1055,8 +1030,8 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 | `FLOUR_WHITE_BREAD_NOTE`, `FLOUR_WHOLE_WHEAT_NOTE`, `FLOUR_RYE_NOTE`, `FLOUR_SPELT_NOTE`, `FEED_HOOCH_PROMPT` | nothing | Already unused. The `FLOUR_*` names stay |
 | `FEED_ROUTINE_NOTE` | `core/game_session.gd`, `sim/feed_preview.gd`, `feed_sheet.gd`, `test_lint_14_no_schedule.gd` | Replaced by `COUNTER_NOTE_ROUTINE` |
 | `HAND_STEP_*` (8 titles, 10 prompts), `HAND_ACTION_*` (5), `HAND_BTN_NEXT`, `HAND_TARGET_KEEP`, `HAND_TARGET_ADD`, `HAND_ON_TARGET`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_BACK`, `HAND_A11Y_PROGRESS` | `ui/feed/hand_feed_flow.gd`, `ui/feed/hand_step_panel.gd`, `test_phase6c_hand_feed.gd` | 6C's step flow |
-| `HAND_NOTE_*` (10) | `sim/feed_draft.gd`, `hand_feed_flow.gd` | The 6C bounds. Replaced by the usual-range words and the two limits |
-| `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (7) | `ui/overlays/onboarding.gd`, `test_onboarding.gd`, `test_phase6c_hand_feed.gd`, `test_lint_14_no_schedule.gd` | B7's sheet and step coaches ([`narrative.md`](narrative.md) §8.2) |
+| `HAND_NOTE_*` (10) | nothing after wave 3 | **Retired 2026-12-19**, with `sim/feed_draft.gd` (T1, 0135504) and the 6C draft tests (QA, 4945e8f). Replaced by the usual-range words and the two limits |
+| `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_AMOUNT`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (6 left; `ONBOARD_HAND_FLOUR` retired 2026-12-19) | `ui/overlays/onboarding.gd`, `test_onboarding.gd`, `test_phase6c_hand_feed.gd`, `test_lint_14_no_schedule.gd` | B7's sheet and step coaches ([`narrative.md`](narrative.md) §8.2) |
 
 Not on the list: `FEED_SKIP_ANIM_BTN` ("Skip") stays. It's the text of `Overlays/SkipPill` in `ui/ui_root.tscn`, which after 6D still skips the B6 demo and the return time-lapse (T3, D-119). The counter's own Skip is `COUNTER_BTN_SKIP`. `LID_BTN_CLOSE` stays for the 6B lid pill (`hud.gd`). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE`, `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay in use.
 
@@ -1433,3 +1408,5 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **Phase 6D, 2026-12-18 (D-115 to D-117):** 89 new keys in all. The counter (§7.4) adds 52: 4 bar labels, 3 pills, the handle, 3 live plate lines, 5 usual-range words and their 5 tap lines, 4 limit and context notes, 7 next-move hints, 7 tooltips, 4 pour tags, the skip-path coach, 3 timing comparisons and 5 what-to-expect lines. The dry crumb and the watery starter add 14 (§2's 3 `STATUS_DORMANT_DRY_*`, §5.5's `SMELL_DRY_MEANING`, and §6's 4 crumb observations, 3 `_DORMANT_MEAN_DRY` lines, the crumb's consistency meaning and the 2 watery lines). The journal adds 8 (§11: 2 free feed lines, the flour share, 5 adjust lines) and the lessons 8 (§14.2). Narrative adds the 7 `ONBOARD_COUNTER_*` coaches (§8.2). Reworded in place: the 4 old unlock bodies and `ACH_FLOUR_TOUR_BODY`. New placeholders `{ratio_text}` (15), `{pct}` (5) and `{flours}` (52), and `{ratio}` grows from 5 to 11 for free ratios. `dormant_dry` joins the status coverage list, and three lints are new (above); a scratch run with 4 planted lines raised all 10 expected problems. `python3 -I tools/i18n/check_copy.py .` reports 901 strings (narrative 143, events 70, game copy 688) and `OK`. Nothing is deleted yet. The 6C-only keys that retire in wave 3 are listed at the end of §7.4.
 
 **QA-P6-46, 2026-12-19:** the plate sits closer to the props than planned, so a `_TAP` line gets at most 2 lines, not 3 (ux §25.7, §25.13, 00e9401). The 5 `_TAP` rows' Max drops from 90 to 86, today's longest (`COUNTER_NOTE_DRY_TAP`). The new line-wrap check measures them: small feed 520 pt, big feed 515, stiff 489, runny 540, dry 579, each 2 lines at 307 pt. A scratch line of 93 characters (Max 120, so only this check could catch it) failed at 3 lines, and a scratch tree without the font failed on every `_TAP` row. `python3 -I tools/i18n/check_copy.py .` reports 901 strings and `OK`.
+
+**Wave 3 retirements, 2026-12-19 (b51acf6):** `ONBOARD_HAND_FLOUR` is retired from [`narrative.md`](narrative.md) §8.2. A grep of every file in `src/`, `tests/` and `tools/` finds no reader, and no code builds `ONBOARD_HAND_` keys at run time. The 10 `HAND_NOTE_*` keys stay, because `sim/feed_draft.gd` still returns them and `test_phase6c_contracts.gd::test_the_draft_keys_are_narratives_copy_keys` (run on b51acf6: PASS, 20 checks) requires each in `en.csv` (§7.4's retire list). The 10 `HAND_NOTE_*` keys then retired too. A scratch merge of b51acf6, 0135504 and 4945e8f (`git merge-tree`, clean, tree ae7cbc69) has no `feed_draft.gd`, `test_phase6c_sim.gd` or `test_prop_hand_feed_draft.gd`, and its trimmed `test_phase6c_contracts.gd` no longer checks `en.csv` for them. Its one `HAND_NOTE_` hit is `GONE_CONSTANTS`, which asserts that `SimConstants.HAND_NOTE_RATIO_MIN` and `_MAX` are gone, and lint 14 only scans whichever `HAND_` keys exist. This removal must merge with or after 0135504, never before it. `check_copy.py` reports 890 strings (narrative 142, events 70, game copy 678). `python3 -I tools/i18n/check_copy.py .` reports 900 strings (narrative 142, events 70, game copy 688) and `OK`.
