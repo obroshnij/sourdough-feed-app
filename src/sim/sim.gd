@@ -61,11 +61,18 @@ static func rates(s: StarterState, env: EnvironmentState) -> SimRates:
 		ab += w * f_absorb
 		rt += w * f_retain
 	var h_eff: float = clampf(s.culture_hydration / ab, SimConstants.H_EFF_MIN, SimConstants.H_EFF_MAX)
-	var ext: PackedFloat64Array = hyd_extremes(h_eff)
-	var dry_f: float = ext[0]
-	var liq_f: float = ext[1]
-	var thin_f: float = ext[2]
-	var dry_k: float = dry_ferm(dry_f)
+	# §22.4, §22.5: each factor is exactly 1.0 from an effective 40 to 200%, the usual jar, so the step computes
+	# them only outside that band. Scalars, not an array: no allocation per step (PERF-03).
+	var dry_f: float = 1.0
+	var dry_k: float = 1.0
+	var liq_f: float = 1.0
+	var thin_f: float = 1.0
+	if h_eff < SimConstants.DRY_FULL:
+		dry_f = dry_f_at(h_eff)
+		dry_k = dry_ferm(dry_f)
+	elif h_eff > SimConstants.WET_FROM:
+		liq_f = liq_f_at(h_eff)
+		thin_f = thin_f_at(h_eff)
 	var hyd_speed: float = clampf(pow(h_eff / 100.0, 0.6), 0.6, 1.2)
 	var hyd_ret: float = clampf(pow(100.0 / h_eff, 0.5), 0.6, 1.35)
 	var hyd_acid: float = clampf(pow(100.0 / h_eff, 0.3), 0.85, 1.2)
@@ -89,6 +96,7 @@ static func rates(s: StarterState, env: EnvironmentState) -> SimRates:
 	var gas: float = (s.yeast + SimConstants.LAB_GAS * s.lab) * f * sf * s.vigor * mat_f * dry_k
 	r.gas = gas
 	r.starving = starving
+	r.dry_f = dry_f
 	r.yeast = g_y * s.yeast - SimConstants.DEATH_Y * d * s.yeast * hunger
 	r.lab = g_l * s.lab - SimConstants.DEATH_L * d * s.lab * hunger
 	r.food = -SimConstants.EAT * act * sp
@@ -138,14 +146,18 @@ static func rates(s: StarterState, env: EnvironmentState) -> SimRates:
 
 # ------------------------------------------------------------------ step (spec §7 per-step procedure)
 ## Advances `s` by one grid step, in place. Also advances `sim_time_unix` by dt_s.
-static func step(s: StarterState, env: EnvironmentState, dt_s: float = SimConstants.DT_S) -> void:
+## `pre`: rates already computed for exactly this `s` and `env`, unchanged since (DerivedState.rates from
+## StateDeriver.derive()), so a loop that derives every step computes the rates once per step (PERF-03). Any
+## other caller passes null and the step computes them.
+static func step(s: StarterState, env: EnvironmentState, dt_s: float = SimConstants.DT_S,
+		pre: SimRates = null) -> void:
 	var dt_h: float = dt_s / 3600.0
 	var t_env: float = clampf(env.temperature_c, SimConstants.T_ENV_MIN, SimConstants.T_ENV_MAX)  # 1
 	s.sim_time_unix += int(dt_s)
 	if s.moldy:
 		s.since_feed_s = s.since_feed_s + dt_s
 		return
-	var r: SimRates = rates(s, env)  # 2
+	var r: SimRates = pre if pre != null else rates(s, env)  # 2
 	var old_temp: float = s.temp_c
 	s.food = clampf(s.food + r.food * dt_h, 0.0, 1.0)  # 3, 4
 	s.yeast = clampf(s.yeast + r.yeast * dt_h, SimConstants.POP_FLOOR, SimConstants.CAP)
@@ -244,16 +256,26 @@ static func apply_feed(s: StarterState, action: FeedAction, rng: RandomNumberGen
 
 
 # ------------------------------------------------------------------ hydration ends (spec §22.4, §22.5, §22.9)
-## sim.py's hyd_extremes(): [dry_f, liq_f, thin_f]. Each is exactly 1.0 for an effective 40 to 200%. A 64-bit
-## array on purpose: Vector3 holds 32-bit floats, which put DIFF-01's T31 off by 1e-9 at the wet end.
-static func hyd_extremes(h_eff: float) -> PackedFloat64Array:
-	var dry_f: float = clampf((h_eff - SimConstants.DRY_ZERO) / (SimConstants.DRY_FULL - SimConstants.DRY_ZERO),
-		0.0, 1.0)
+## sim.py's hyd_extremes(), one scalar each (no array, so no allocation per step: PERF-03). Each is exactly 1.0
+## for an effective 40 to 200%. GDScript floats are 64-bit, as in sim.py.
+## dry_f: 0 at an effective 20% and below, 1 from 40% (§22.4).
+static func dry_f_at(h_eff: float) -> float:
+	return clampf((h_eff - SimConstants.DRY_ZERO) / (SimConstants.DRY_FULL - SimConstants.DRY_ZERO), 0.0, 1.0)
+
+
+## liq_f: the share of gas held, 1 up to an effective 200%, down to WET_RET_MIN at 500% (§22.5).
+static func liq_f_at(h_eff: float) -> float:
 	if h_eff <= SimConstants.WET_FROM:
-		return PackedFloat64Array([dry_f, 1.0, 1.0])
-	var liq_f: float = maxf(SimConstants.WET_RET_MIN, 1.0 - (1.0 - SimConstants.WET_RET_MIN)
+		return 1.0
+	return maxf(SimConstants.WET_RET_MIN, 1.0 - (1.0 - SimConstants.WET_RET_MIN)
 		* (h_eff - SimConstants.WET_FROM) / (SimConstants.WET_TO - SimConstants.WET_FROM))
-	return PackedFloat64Array([dry_f, liq_f, (100.0 + h_eff) / SimConstants.THIN_REF])
+
+
+## thin_f: food use per culture gram, 1 up to an effective 200%, then (100 + h_eff) / THIN_REF (§22.5).
+static func thin_f_at(h_eff: float) -> float:
+	if h_eff <= SimConstants.WET_FROM:
+		return 1.0
+	return (100.0 + h_eff) / SimConstants.THIN_REF
 
 
 ## sim.py's dry_ferm(): fermentation's share at the dry end. Exactly dry_f from dry_f 0.6 up; 0 in a crumb
@@ -275,7 +297,7 @@ static func h_eff(s: StarterState) -> float:
 
 ## dry_f for `s`: 0 at an effective 20% and below, 1 from 40% (spec §22.4).
 static func dry_factor(s: StarterState) -> float:
-	return hyd_extremes(h_eff(s))[0]
+	return dry_f_at(h_eff(s))
 
 
 ## Spec §22.9: how much of a crumb the jar shows, 1 - dry_f.

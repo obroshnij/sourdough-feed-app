@@ -29,13 +29,14 @@ static func derive(s: StarterState, env: EnvironmentState) -> DerivedState:
 		d.state = &"moldy"
 		return d
 	var r: SimRates = Sim.rates(s, env)
+	d.rates = r
 	d.rise_rate = r.rise
 	d.gas = r.gas
 	d.activity = clampf(r.gas, 0.0, 1.0)
 	var phase: StringName = rise_phase(s, r.rise)
 	d.rise_phase = phase
 	var cold: bool = d.ferm < SimConstants.DORMANT_COLD_FERM
-	var dry: bool = Sim.is_crumb(s)  # §22.4, v1.3
+	var dry: bool = r.dry_f < SimConstants.DRY_DORMANT  # §22.4, v1.3: Sim.is_crumb(), read off the rates (PERF-03)
 	if s.mold_risk >= SimConstants.MOLD_WARN:
 		d.state = &"unhealthy"
 	elif cold or dry or s.starved_h >= SimConstants.DORMANT_STARVED_H:

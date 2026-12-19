@@ -66,7 +66,9 @@ static func run_with_rules(state: StarterState, env: EnvironmentState, history: 
 		if has_rules:
 			prev.copy_step_fields_from(state)
 		var hooch_before: float = state.hooch
-		Sim.step(state, env)
+		# prev_d was derived from this exact state and env, and nothing since changes either (the history and
+		# the rules only read), so the step reuses its rates (PERF-03).
+		Sim.step(state, env, SimConstants.DT_S, prev_d.rates)
 		var d: DerivedState = StateDeriver.derive(state, env)
 		history.record_step(state, d, prev_d, app_foreground, utc_offset_s, env)
 		var changed: bool = d.state != prev_d.state
