@@ -17,7 +17,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 - **6A "Always know" (done, gated at 2534963, approved on the iPhone):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
 - **6B "Hold the jar" (done, gated at 7782299, approved on the iPhone):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
 - **6C "Feed by hand" (code complete, gated at ed4b4df; the user's check on 2026-12-18 sent its flow back, D-115):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
-- **6D "Free feeding" (design done, D-115 to D-123; waves 1 to 3 merged, the remaining tests and the exit gate next):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
+- **6D "Free feeding" (built, D-115 to D-123; the Mac exit gate passed at 38f2018, the iPhone build and the user's check next):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -52,10 +52,14 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
 # The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
 # so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RESULT: 956 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6C exit, ed4b4df; tests 926.8 s, about 16 min in all)
+tests/run.sh --strict   # "RESULT: 1090 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6D exit, 38f2018; about 16 min in all)
 
 # Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
-tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6C exit)
+tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
+
+# 6D feed checks on the Mac (windowed, never two Godot windows at once). Frame times here are estimates; the iPhone is the real gate (OD-65).
+tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)": hand p95 18.4 ms, cap 60 throughout (6D exit)
+tools/qa/crumb_look_check.sh   # "CRUMB_LOOK_RESULT PASS (Mac estimate)", about 40 s; PORT 0.00 V points against art's prototype (6D exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
 python3 -I tools/i18n/check_copy.py .              # 901 strings, "OK: ... pending CSVs", exit 0
