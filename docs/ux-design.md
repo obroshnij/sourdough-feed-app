@@ -2190,12 +2190,12 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
  375 × 667 (SE), 100% text, controls shown. Places from art's layout check (art §24.6.4), drawn roughly
  0 ┌─────────────────────────────────────┐
    │ 9:41                        ▮▮▮ ◔   │  safe top 20. HUD plate tucked
-28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 64 to 89 tall
+28 │ ╭─────────────────────────────────╮ │  live plate (§25.7): 72 to 120 tall
    │ │ 1 : 2 : 2 · 100% water      (✕) │ │  ratio · the jar's hydration, ✕ 48
    │ │ Bread flour 70% · Rye 30%       │ │  blend shares, only with 2+ flours
    │ │ stiff                           │ │  note slot: one note at a time
-117│ ╰─────────────────────────────────╯ │
-125│  [spelt]                  [rye]     │  free region 382 pt, fixed for the whole feed
+148│ ╰─────────────────────────────────╯ │
+156│  [spelt]                  [rye]     │  free region 351 pt, fixed for the whole feed
    │                 ╭─╮                 │  the jar on its scale: 40% of the region
    │  [ww]           │ │ ═ band  [jug]   │  spelt and rye against the wall
    │  ╭bowl╮       ╭─┴─┴─╮               │
@@ -2213,11 +2213,15 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 | Part | SE 375 × 667 | 17 Pro Max 440 × 956 |
 |---|---|---|
-| Live plate, 1 line / 3 lines | y 28 to 92 / 28 to 117 | y 70 to 134 / 70 to 159 |
-| Free region (the composition) | y 125 to 507, 382 pt | y 167 to 762, 595 pt |
+| Live plate, 1 line / 3 lines | y 28 to 100 / 28 to 148 | y 70 to 142 / 70 to 190 |
+| Free region (the composition) | y 156 to 507, 351 pt | y 198 to 762, 564 pt |
 | Pill row | y 519 to 575 | y 774 to 830 |
 | Counter bar | y 587 to 659 | y 842 to 914 |
 | Handle, controls hidden (§25.5) | drawn y 623 to 659, hit 619 to 663 | drawn y 878 to 914 |
+
+- Measured in T3's built scene (`CounterControls.free_region()` and `plate_height()`, QA-P6-46). The region starts 8 pt under a 3-line plate and ends 12 pt over the pill row.
+- The plate is 72 pt with 1 line (12 + ✕ 48 + 12) and 24 pt more per line. ux's first estimate, 64 and 89 pt, made the region 31 pt too tall on both phones (382 and 595 pt). The bottom edge was right.
+- **Floor:** the free region is at least 300 pt tall on both phones at 100% text. T3's layout test checks it.
 
 **The free region never changes** from the end of the entry to the start of the exit: no `jar_region_changed` and no reframe when the controls hide or show, or when the live plate grows (arch-6d; T2 measured 12 reframes in one 6C feed, each a 0.3 s camera move). The controls and the plate lie over space the composition leaves free.
 
@@ -2225,13 +2229,13 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 
 | # | Rule |
 |---|---|
-| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes **40%** of the free region's height, centered in it. art's layout check passes rules 2 to 8 from 38 to 45% on the SE and from 35 to 42% on the Pro Max, so 39 to 42% works on both. Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
+| 1 | Counter view: yaw −12° (the wall's yaw), pitch about 30°. The jar on its scale takes **40%** of the free region's height, centered in it. art's layout check passes rules 2 to 8 from 38 to 45% on the SE and from 35 to 42% on the Pro Max, so 39 to 42% works on both. Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. These ranges were measured on the estimated regions (382 and 595 pt). art-6d is re-measuring on the built ones (351 and 564 pt, QA-P6-46), and 40% stands until then. The Pro Max is the binding width: its 0.46 aspect with `KEEP_HEIGHT` at 33.4° leaves about ±0.18 m at the jar's depth with a 40% jar, against about ±0.23 m on the SE |
 | 2 | Every touchable prop (each bag, the jug, the spoon, the resting lid, plus the jar and the band) has a projected rect, padded 8 pt, of at least 60 × 60 pt. It's fully inside the free region on both phones, with at least 60 × 60 pt of it not covered by another prop |
 | 3 | Nothing touchable sits behind the jar's silhouette, because the glass wins a press (QA-P6-23). At least 12 pt clear on each side of the jar's outline |
 | 4 | The scale's display stays fully visible |
 | 5 | The bowl only catches. It may crop at the frame's edge, but the tipped jar's pour lands visibly in it |
 | 6 | The region's top 24 pt stays free of the jar's top and every prop, for the live plate's rare 4-line case (§25.7) |
-| 7 | Reach: on the Pro Max, the region's top third (y 167 to 365) is a stretch for one thumb. `white_bread` (the first feed's flour and the nearest bag) and the jug go in the lower two thirds where the layout allows. Every action also has a button in the thumb zone |
+| 7 | Reach: on the Pro Max, the region's top third (y 198 to 386) is a stretch for one thumb. `white_bread` (the first feed's flour and the nearest bag) and the jug go in the lower two thirds where the layout allows. Every action also has a button in the thumb zone |
 | 8 | All four bags stand on the counter from the first feed (D-116): `white_bread`, `whole_wheat`, `rye`, `spelt`, in art's places. art's check measured all four on both phones, so the layout holds with every bag always present |
 
 **The props** (art-6d, 2026-12-18):
@@ -2242,7 +2246,7 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 - The jug, the bowl and the scale stay. During a feed the lid rests front left (`Spot_Lid_Feed`).
 - The band is about 6 mm tall, too thin for its own 60 pt target, so a vertical drag anywhere on the jar moves it (§25.4).
 
-**Measured** (art-director, commits 00f9896 and 8f8f0e6, art §24.6.4; the real GLBs rendered in Godot through the counter view at 40%, `art/godot/layout_check.gd`). Each cell: padded rect (visible + 8 pt), own visible area in pt² (rule 2 needs 3,600), gap to the jar's outline in pt (rule 3 needs 12):
+**Measured** (art-director, commits 00f9896 and 8f8f0e6, art §24.6.4; the real GLBs rendered in Godot through the counter view at 40%, `art/godot/layout_check.gd`). Measured on the estimated regions (SE 382 pt, Pro Max 595 pt). art-6d is re-measuring on the built regions (QA-P6-46). Each cell: padded rect (visible + 8 pt), own visible area in pt² (rule 2 needs 3,600), gap to the jar's outline in pt (rule 3 needs 12):
 
 | Prop, place | SE | 17 Pro Max |
 |---|---|---|
@@ -2257,7 +2261,7 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
 - The scale's display is 98% (SE) and 99% (Pro Max) visible; the rest is its bezel edge.
 - The jar's pour lands on the bowl on both phones.
 - The highest prop pixel is 69 pt (SE) and 110 pt (Pro Max) below the region's top, so rule 6 holds.
-- On the Pro Max, `white_bread` (y 442 to 595) and the jug (y 372 to 499) sit below the top third (rule 7).
+- On the Pro Max, `white_bread` (y 442 to 595) and the jug (y 372 to 499) sat below the top third (y 167 to 365 then; rule 7).
 
 ### 25.4 Gestures: touch the thing you'd pick up
 
@@ -2334,7 +2338,7 @@ A player who never touches the jar can feed fully with buttons. Each button runs
   - Hold a chip: pours that flour and makes it current.
   - Tap a chip: makes it current and closes the tray. The current chip shows a ✓ and the accent fill, so it's never color alone.
   - The tray closes on any touch outside it, or when a pour from it ends.
-  - 136 pt tall, 2 rows of 2: SE y 439 to 575, Pro Max y 694 to 830. It covers only the region's bottom 68 pt while open. At 40% the jar and its scale end about 47 pt (SE) and 111 pt (Pro Max) above the tray, so the jar, the scale's display and the pour stay in view. The front props (the spoon, the lid, part of `white_bread`) are covered while it's open, and any touch outside closes it.
+  - 136 pt tall, 2 rows of 2: SE y 439 to 575, Pro Max y 694 to 830. It covers only the region's bottom 68 pt while open. At 40% the jar and its scale (140 pt on the SE, 226 on the Pro Max) end about 37 pt (SE) and 101 pt (Pro Max) above the tray, so the jar, the scale's display and the pour stay in view. The front props (the spoon, the lid, part of `white_bread`) are covered while it's open, and any touch outside closes it.
 
 **The pill row** (2 buttons, half width each, 56 tall):
 
@@ -2373,7 +2377,7 @@ It plays the same ops the buttons run, in the usual order. The camera stays in t
 
 The HUD plate stays tucked for the whole feed, so the pill and the info line never show a draft (§24.6). In its place, a **live plate**:
 - HUD plate style, safe top + 8, full width − 32.
-- Padding 16 at the sides, 10 at the top and bottom.
+- Padding 16 at the sides, 12 at the top and bottom (the HUD plate's own).
 - ✕ is a 48 pt IconButton at the top right.
 
 | Line | Content (game-designer's formats, mechanics §16) | Style | When |
@@ -2417,7 +2421,7 @@ The HUD plate stays tucked for the whole feed, so the pill and the info line nev
 
 A word added after line 1 (about 85 pt for "small feed") would pass 255, which is why the note has its own line.
 
-**Plate heights at 100%:** 64 pt (1 line; ✕ sets it), 65 (2 lines), 89 (3), 111 (a 4-flour blend with a note), and at most 155 (a 2-line blend with a 3-line `_TAP` line). At 155 the plate ends at SE y 183 and Pro Max y 225, above art's highest prop pixel (SE 194, Pro Max 277) and well above the jar, so nothing reframes (§25.3).
+**Plate heights at 100%** (T3's built plate, QA-P6-46): 72 pt (1 line; ✕ sets it), 96 (2 lines), 120 (3; the free region leaves room for this), 144 (4: a 4-flour blend with a note), and 168 at most with today's copy (5: a 2-line blend with a `_TAP` line, which takes 2 lines). At 144 the plate reaches 16 pt into the region, inside the top 24 pt that rule 6 keeps free. At 168 it ends at SE y 196 and Pro Max y 238. art's highest prop pixel, scaled to the built regions, is about SE y 219 and Pro Max y 302 (an estimate until art-6d re-measures), so the plate stays above every prop and well above the jar, and nothing reframes (§25.3).
 
 **The scale's display** shows the jar's total in whole grams: the 6C `Label3D` with `tnum`, the jar tared. Grams live there and in the pour tag, never on the live plate (game-designer).
 
@@ -2613,7 +2617,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 
 | Component | Built from | Size (SE, 100%) | States |
 |---|---|---|---|
-| LivePlate | Plate + IconButton ✕ | Width − 32, 64 to 111 tall | shown |
+| LivePlate | Plate + IconButton ✕ | Width − 32, 72 to 168 tall (§25.7) | shown |
 | CounterBar | The action bar's plate, 4 HoldBarButtons | 72 | shown, hidden |
 | HoldBarButton | ActionBarButton with 6C's hold fill | About 84 × 72 | normal, pressed, holding (the fill tracks the pour), disabled |
 | Pill row | PrimaryButton and SecondaryButton, half width each | 56 | as §17. The emphasis swaps by state (§25.6) |
