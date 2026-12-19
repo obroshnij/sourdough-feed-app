@@ -1928,7 +1928,7 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 
 | Row | Look | Target | Measured, Tier B / Tier A |
 |---|---|---|---|
-| CR1 | Stiff paste, crumb 0.25 | Reads as the paste: no lumps (V sd within 0.5 of the paste's 3.0 on the side) | Same render as today at crumb 0.25 |
+| CR1 | Stiff paste, crumb 0.25 | Reads as the paste, no lumps. A same-as-today comparison: `c_on` is 0 under crumb 0.35 (§24.7.2), so the 6D shot must match today's shot of the same state. Side and top, the mean of \|V 6d - V today\| over the whole shot is 1 point or less. Don't read the side crop's V sd here: at rise 1.32 the level band sits inside y 390..480, so that crop measures the band (V sd 17.1), not the paste | Same render as today at crumb 0.25. QA (crumb_look_check): 0.19 and 0.05 points |
 | CR2 | Damp crumb, crumb 0.55 | Side V sd at least 5.5 and dark 8 to 20% (paste: 3.0 and 0.2%). Paste H 33 to 40, S 11 to 18%, V 78 to 88% | `#D1C6B5` H 37 S 14% V 82%, V sd 6.9, dark 12.0% / V sd 7.5, dark 13.7% |
 | CR3 | Floury crumb, crumb 1 | Side V sd at least 4.0, dark under 6%, at least as light as CR2 | `#D5CBBB` H 37 S 12% V 84%, V sd 4.9, dark 1.9% / V sd 5.7, dark 3.5% |
 | CR4 | Top, damp and floury | V sd at least 2.5 (paste 2.0); no clear-coat highlight on the cap | 3.5 and 2.9 / 3.7 and 3.8 |
