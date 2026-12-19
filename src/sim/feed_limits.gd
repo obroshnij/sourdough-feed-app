@@ -1,7 +1,7 @@
 class_name FeedLimits
 extends RefCounted
 ## 6D's only limits on a feed (D-115; spec v1.3 §22.1, §22.7; architecture §17.3; data-models §4.3). Pure, never
-## saved. Replaces FeedBounds, which T1's removal commit deletes once nothing reads it.
+## saved. Replaces 6C's FeedBounds (removed in 6D's wave 3).
 ##
 ## The hard limits are physical: the jar holds JAR_CAPACITY_G in all, and a pour-out always leaves SCRAPE_G of the
 ## total. There is no flour minimum, no hydration range and no ratio cap, so a feed with no flour (an adjust) is
@@ -24,7 +24,7 @@ const NOTES: Array[StringName] = [NOTE_SMALL_FEED, NOTE_BIG_FEED, NOTE_DRY, NOTE
 
 
 ## Spec §21.3, sim.py's hooch_g(s): grams of hooch in the jar. Part of mass_g; a pour-off lowers the scale by it.
-## Moved unchanged from FeedBounds.
+## Moved unchanged from 6C's FeedBounds.
 static func hooch_g(s: StarterState) -> float:
 	return SimConstants.HOOCH_MASS_FRAC * s.hooch * s.mass_g
 

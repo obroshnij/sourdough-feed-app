@@ -142,8 +142,9 @@ func test_the_free_feeding_signals_are_declared_as_the_contract_says() -> void:
 			var w: Array = want[i]
 			var g: Dictionary = got[i]
 			check_eq([String(g["name"]), _type_name(g)], [w[0], w[1]], "%s argument %d" % [sig, i])
-	for kept: String in ["hand_feed_changed", "hand_feed_input", "hand_feed_ended"]:
-		check(declared.has(kept), "6C's %s stays until the removal commit" % kept)
+	check(declared.has("hand_feed_ended"), "6C's hand_feed_ended stays for 6D")
+	for gone: String in ["hand_feed_changed", "hand_feed_input"]:
+		check(not declared.has(gone), "6C's %s went in wave 3" % gone)
 
 
 func test_the_signals_carry_their_values_end_to_end() -> void:
@@ -206,8 +207,9 @@ func test_jar_draft_has_its_fields_constants_and_methods() -> void:
 	check_eq([JarDraft.COMMIT_FEED, JarDraft.COMMIT_ADJUST, JarDraft.COMMIT_NONE], [&"feed", &"adjust", &"none"],
 		"commit_kind()'s ids")
 	check_eq([JarDraft.LIMIT_FULL, JarDraft.LIMIT_SCRAPE], [&"full", &"scrape"], "last_limit's ids")
-	check_eq(JarDraft.ENDINGS, FeedDraft.ENDINGS, "the five endings, kept (§16.5)")
-	check_eq(JarDraft.RESUME_MAX_S, FeedDraft.RESUME_MAX_S, "the 10 minutes, kept")
+	check_eq(JarDraft.ENDINGS, [&"applied", &"canceled", &"refused", &"mold", &"expired"],
+		"the five endings, kept (§16.5)")
+	check_eq(JarDraft.RESUME_MAX_S, 600, "the 10 minutes, kept")
 	check_eq(JarDraft.BAND_NOT_MOVED, -1.0, "a band not moved is -1")
 	check_eq(JarDraft.LOOSE_SNAP_G, 0.5, "a loose remainder under 0.5 g snaps to 0")
 	check(JarDraft.STIR_G_PER_CIRCLE > 0.0, "a stir circle mixes something (placeholder %.0f g)" % JarDraft.STIR_G_PER_CIRCLE)

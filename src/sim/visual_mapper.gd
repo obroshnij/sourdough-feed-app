@@ -13,9 +13,9 @@ const MOLD_SHOWN: float = 0.75
 const BIG_BUBBLE_U: float = 0.85
 ## The least crack the jar shows once the top cracks (Inspection.shows_cracks), art-direction §20.2.
 const CRACK_FLOOR: float = 0.35
-## 6C: the feed_u during_feed() feeds its look with. The look right after a feed doesn't depend on it (HF-04).
+## The feed_u during_jar() feeds its look with. The look right after a feed doesn't depend on it (HF-04).
 const FEED_LOOK_U: float = 0.5
-## 6C: the flour and water layers' top (data-models §7), about 150 g at the paste's LEVEL_M_PER_G.
+## The loose flour and water layers' top (data-models §7), about 150 g at the paste's LEVEL_M_PER_G.
 const FEED_LAYER_M_MAX: float = 0.03
 
 
@@ -25,40 +25,8 @@ static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
 	return from_derived(s, env, StateDeriver.derive(s, env))
 
 
-## 6C (architecture §16.3): what the jar shows mid hand feed. Hard rule 2: only the real state and the player's
-## own measured grams, nothing invented.
-## - Before stirring (feed_mix 0): from_state() of the live state, with level_m from the starter left in the jar
-##   (draft.kept_g, which follows the pour and the discard) and hooch_depth thinned by the share poured off.
-## - feed_flour_m and feed_water_m: the flour and water grams at the paste's LEVEL_M_PER_G, up to 0.03 m each,
-##   times (1 - feed_mix). The view may draw dry flour fluffier; that's a look, not a sim number.
-## - feed_mix (draft.stir) blends every other field toward from_state() of the state right after
-##   draft.to_action() (feed_u 0.5): level_m is then (kept + feed_mix x (flour + water)) x LEVEL_M_PER_G. At
-##   feed_mix 1 every field but the feed_* ones equals that look (HF-04), so the commit can't pop. feed_u only
-##   shapes the rates after the feed, so the look right after it doesn't depend on it.
-## A refused draft, no draft, an empty jar or a moldy starter gives from_state(): a moldy starter is never shown
-## being fed (hard rule 5).
-static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft) -> VisualParams:
-	if draft == null or draft.is_refused() or s.empty or s.moldy:
-		return from_state(s, env)
-	var v: VisualParams = from_state(s, env)
-	v.level_m = clampf(draft.kept_g * LEVEL_M_PER_G, 0.0, LEVEL_M_MAX)
-	if draft.hooch_g > 0.0:
-		v.hooch_depth *= clampf(1.0 - draft.hooch_poured_g / draft.hooch_g, 0.0, 1.0)
-	var mix: float = clampf(draft.stir, 0.0, 1.0)
-	if mix > 0.0:
-		var fed: StarterState = s.copy()
-		var a: FeedAction = draft.to_action()
-		Sim.feed(fed, a.kept_g, a.flour_g, a.water_g, FEED_LOOK_U, a.hooch_choice == FeedDraft.HOOCH_STIR_IN)
-		v = _blend_look(v, from_state(fed, env), mix)
-	v.feed_active = true
-	v.feed_mix = mix
-	v.feed_flour_m = clampf(roundf(draft.flour_g) * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX) * (1.0 - mix)
-	v.feed_water_m = clampf(roundf(draft.water_g) * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX) * (1.0 - mix)
-	return v
-
-
-## 6D (architecture §17.5): what the jar shows while the counter is open. Replaces during_feed() once 6C is
-## removed. Hard rule 2: only the real state and the player's own grams.
+## 6D (architecture §17.5): what the jar shows while the counter is open. It replaced 6C's during_feed(). Hard
+## rule 2: only the real state and the player's own grams.
 ## - The body: from_state(s) until draft.body_changed(); after a pour-out or a stir, from_state() of Sim.feed() on
 ##   a copy of s with the kept grams, the stirred part of each flour and of the water, FEED_LOOK_U and the hooch
 ##   choice.
@@ -92,20 +60,6 @@ static func during_jar(s: StarterState, env: EnvironmentState, draft: JarDraft) 
 	v.feed_water_m = clampf(draft.loose_water_g * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX)
 	v.feed_mix = draft.mixed_k()
 	v.feed_active = true
-	return v
-
-
-## Every look uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s,
-## and so do the feed_* fields, which during_feed() sets right after (feed_active is a bool, not a float).
-static func _blend_look(a: VisualParams, b: VisualParams, t: float) -> VisualParams:
-	var v: VisualParams = a.copy()
-	for u: StringName in VisualParams.UNIFORMS:
-		if u == &"tint" or u == &"time_override" or String(u).begins_with("feed_"):
-			continue
-		var x: float = a.get(u)
-		var y: float = b.get(u)
-		v.set(u, x + (y - x) * t)
-	v.tint = a.tint.lerp(b.tint, t)
 	return v
 
 

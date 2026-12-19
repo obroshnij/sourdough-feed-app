@@ -135,31 +135,22 @@ signal lid_requested(open: bool)
 @warning_ignore("unused_signal")
 signal lid_changed(state: StringName, cause: StringName)
 
-## Phase 6C, feed by hand (D-088, D-094, D-107; architecture §16.3, §16.5, §16.6).
-## ui to view. At the start, on every draft change, and on every state_changed during the feed. From the first
-## one until hand_feed_ended, World shows only these visuals (Session.feed_draft_visuals(draft)) and stores the
-## state_changed ones. The draft is T3's one FeedDraft: read it, never change it.
-@warning_ignore("unused_signal")
-signal hand_feed_changed(draft: FeedDraft, visuals: VisualParams)
-## view to ui. A gesture's proposal for `step` (FeedDraft.apply_input says the unit): grams poured in &"hooch",
-## grams removed in &"discard", grams added in &"flour" and &"water", progress added in &"stir", the band's level
-## 0..1 in &"band". T3 clamps it through the draft and answers with hand_feed_changed.
-@warning_ignore("unused_signal")
-signal hand_feed_input(step: StringName, amount: float)
-## ui to view. &"applied" (sent after apply()), &"canceled", &"refused", &"mold" or &"expired" (FeedDraft.ENDINGS,
+## Phase 6C's feed ending, kept for 6D (D-088, D-107; architecture §16.5, §17.7).
+## ui to view. &"applied" (sent after apply()), &"canceled", &"refused", &"mold" or &"expired" (JarDraft.ENDINGS,
 ## §16.5). World goes back to the state_changed visuals the way the ending says, and the props leave.
 @warning_ignore("unused_signal")
 signal hand_feed_ended(ending: StringName)
 
-## Phase 6D, free feeding (D-115, ADR-020; architecture §17.7). The 6C signals above stay until T1's removal commit.
+## Phase 6D, free feeding (D-115, ADR-020; architecture §17.7). 6C's hand_feed_changed and hand_feed_input went in
+## 6D's wave 3.
 ## ui to view. At the start, on every draft change (at most once per frame), and on every state_changed during the
 ## feed. World shows only these visuals (Session.jar_draft_visuals(draft)) from the first one until
-## hand_feed_ended. The draft is T3's one JarDraft: read it, never change it. Replaces hand_feed_changed.
+## hand_feed_ended. The draft is T3's one JarDraft: read it, never change it.
 @warning_ignore("unused_signal")
 signal feed_draft_changed(draft: JarDraft, visuals: VisualParams)
 ## view to ui. A gesture's proposal (JarDraft.OPS): grams for &"pour_out", &"pour_flour" (into the selected bag)
 ## and &"pour_water", circles for &"stir", the level 0..1 for &"band". T3 runs it through JarDraft.apply_op() and
-## answers with feed_draft_changed. &"stir_to" is T3's own, never sent by T2. Replaces hand_feed_input.
+## answers with feed_draft_changed. &"stir_to" is T3's own, never sent by T2.
 @warning_ignore("unused_signal")
 signal feed_op(op: StringName, amount: float)
 ## view to ui. A hold on a bag started, before that hold's first feed_op. T3 calls JarDraft.pick_bag(). A tap on

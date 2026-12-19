@@ -31,16 +31,15 @@ const PATTERNS: Dictionary[StringName, Vector2] = {
 	&"jar_set_down": Vector2(10.0, 0.25),
 	# Phase 6C (D-107, ux §24.8): the hand feed's moments, sent by T2 and T3. Placeholders started at the nearest
 	# existing pulse (light at tap's, selection at tick's, medium at mix's), to judge on the iPhone 13 Pro.
-	# feed_bound is sent twice for "two light". The applied feed keeps the existing settle.
+	# feed_bound is sent twice for "two light". The applied feed keeps the existing settle. 6C's feed_target went
+	# with the targets in 6D's wave 3 (D-121).
 	&"feed_hold": Vector2(10.0, 0.25),
 	&"feed_tick": Vector2(6.0, 0.15),
-	&"feed_target": Vector2(18.0, 0.35),
 	&"feed_bound": Vector2(10.0, 0.25),
 	&"stir_circle": Vector2(10.0, 0.25),
 	&"stir_done": Vector2(18.0, 0.35),
 	# Phase 6D (ux §25.11, audio §11.2): a bag, the jug or the spoon bumps the lid while it is on. T2 sends it once
 	# per bump; its sound has the same id. Light, tap's pulse, a placeholder to judge on the iPhone 13 Pro.
-	# feed_target stays until 6C's removal (wave 3).
 	&"lid_bump": Vector2(10.0, 0.25),
 }
 

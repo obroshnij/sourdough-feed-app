@@ -31,14 +31,14 @@ func _event(id: StringName, tier: StringName, at: int, uid: int, payload: Dictio
 func test_preview_shows_each_amount_and_never_blocks() -> void:
 	if not require(&"p3_contracts"):
 		return
-	# Since D-087 the sheet previews fixed amounts. BT-17 (each amount's peak window at the counter) is
-	# test_phase6_sim's test_the_amounts_peak_inside_their_windows_at_the_counter.
+	# The old fixed amounts (6A's light, medium and hearty, removed in 6D's wave 3) are FeedAction.from_preset()'s
+	# 1:1:1, 1:2:2 and 1:5:5 at 100%, gram for gram: 50/50/50, 30/60/60 and 14/70/70.
 	var s: StarterState = _mature_at_peak()
-	var amounts: FeedAmounts = FeedAmounts.builtin()
+	var ratios: Dictionary[StringName, float] = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
 	var expect: Dictionary[StringName, String] = {&"light": "1:1:1", &"medium": "1:2:2", &"hearty": "1:5:5"}
-	for id: StringName in amounts.ids():
+	for id: StringName in ratios:
 		var p: FeedPreview = FeedPlanner.preview(s, _counter(), PlayerHistory.new(),
-			amounts.action(id, &"white_bread"), T0, 0)
+			FeedAction.from_preset(ratios[id], &"white_bread"), T0, 0)
 		check_eq(p.ratio_text, expect[id], "%s is %s" % [id, expect[id]])
 		check_eq(p.fit_key, &"", "%s: no note at the counter" % id)
 		check_eq(p.discard_g, roundi(s.mass_g - p.action.kept_g), "%s discard in grams" % id)
@@ -46,7 +46,7 @@ func test_preview_shows_each_amount_and_never_blocks() -> void:
 		check_eq(p.reason_key, &"", "%s would be accepted" % id)
 		check_eq(p.timing, &"on_time", "%s is on time at the peak" % id)
 	var fridge: FeedPreview = FeedPlanner.preview(s, EnvironmentState.at_location(&"fridge"), PlayerHistory.new(),
-		amounts.action(&"medium", &"whole_wheat"), T0, 0)
+		FeedAction.from_preset(2.0, &"whole_wheat"), T0, 0)
 	check_eq(fridge.fit_key, &"FEED_FIT_FRIDGE", "the fridge says so")
 	check_eq(fridge.reason_key, &"", "and never blocks")
 	check_eq(fridge.ratio_text, "1:2:2", "the chosen amount stays")

@@ -1,7 +1,7 @@
 extends CoreCase
 ## Phase 6A on GameSession: the info line's readings reach the HUD through state_changed after a move, a feed,
-## a discard and a new day (D-086), and feeding by the fixed amounts (D-087, D-090): the data file, the
-## preview, Mix, the nearest tile, keep-all for a light jar and the routine note. Owner: T1.
+## a discard and a new day (D-086), and preview_feed() and Mix. 6A's fixed amounts (D-087, D-090) went in 6D's
+## wave 3; an old save's last feed and routine note field still load. Owner: T1.
 
 const H: int = 3600
 const DAY: int = 86400
@@ -67,7 +67,7 @@ func test_readings_follow_a_move_and_a_feed() -> void:
 	check_eq(got.back().temperature_c, 25.0, "the new setting")
 	check(s.apply(SetEnvironmentAction.to_location(&"counter")).ok, "back to the counter")
 	var n: int = got.size()
-	var r: ActionResult = s.apply(s.preview_amount(&"medium", &"white_bread").action)
+	var r: ActionResult = s.apply(s.preview_feed(FeedAction.from_preset(2.0, &"white_bread")).action)
 	check(r.ok, "a medium feed")
 	check_eq(got.size(), n + 1, "one state_changed for the feed")
 	check_eq(got.back().mass_g, 150.0, "30 + 60 + 60 g")
@@ -223,89 +223,39 @@ func test_day_n_is_the_real_age_after_a_capped_catch_up() -> void:
 		s.free()
 
 
-# ------------------------------------------------------------------ feeding by amounts (D-087, D-090)
-func test_the_shipped_amounts_file_equals_builtin() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var file: FeedAmounts = GameSession.read_feed_amounts(GameSession.FEED_AMOUNTS_PATH)
-	check(file != null, "data/feed_amounts.json parses and validates")
-	if file == null:
-		return
-	check_eq(JSON.stringify(file.to_dict()), JSON.stringify(FeedAmounts.builtin().to_dict()),
-		"the file and builtin() agree field by field")
-	var s: GameSession = _boot("amounts_file", FakeClock.new(T0))
-	check_eq(JSON.stringify(s.get_feed_amounts().to_dict()), JSON.stringify(file.to_dict()), "Session reads it")
-	s.free()
+# ------------------------------------------------------------------ preview and Mix (D-087, D-090)
+## 6A's light, medium and hearty ratios (FeedAction.from_preset() at 1, 2 and 5 gives their grams).
+const RATIOS: Dictionary[StringName, float] = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
 
 
-func test_bad_amounts_files_read_as_null() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var dir: String = fresh_dir("amounts_bad")
-	check(GameSession.read_feed_amounts(dir + "/missing.json") == null, "a missing file")
-	var cases: Dictionary[String, String] = {
-		"not json": "light 50 50 50",
-		"a list": "[1, 2, 3]",
-		"a valid shape with a bad amount": JSON.stringify({"version": 1, "default": "a", "tour": "a",
-			"amounts": [{"id": "a", "kept_g": 100, "flour_g": 100, "water_g": 100}]}),
-	}
-	for why: String in cases:
-		var path: String = "%s/%s.json" % [dir, why.validate_filename()]
-		write_text(path, cases[why])
-		check(GameSession.read_feed_amounts(path) == null, why)
-
-
-func test_preview_amount_and_mix() -> void:
+func test_preview_feed_and_mix() -> void:
 	if not require(&"p6a_amounts"):
 		return
 	var clock := FakeClock.new(T0)
-	var s: GameSession = _adopted("amount_mix", clock)
-	var table: FeedAmounts = s.get_feed_amounts()
-	check_eq(s.amount_for(s.last_feed_action()), &"light", "the first feed ever opens on light")
-	for id: StringName in table.ids():
+	var s: GameSession = _adopted("preview_mix", clock)
+	for id: StringName in RATIOS:
 		for h: StringName in FeedPlanner.HYDRATION_IDS:
 			var pct: float = FeedPlanner.HYDRATION_PRESETS[h]
-			var p: FeedPreview = s.preview_amount(id, &"whole_wheat", &"pour_off", pct)
-			var want: FeedAction = table.action(id, &"whole_wheat", pct)
-			check_eq(p.amount_id, id, "%s %s: the amount" % [id, h])
-			check_eq(p.action.to_dict(), want.to_dict(), "%s %s: the table's grams" % [id, h])
+			var want: FeedAction = FeedAction.from_preset(RATIOS[id], &"whole_wheat", pct)
+			var p: FeedPreview = s.preview_feed(want)
+			check_eq(p.action.to_dict(), want.to_dict(), "%s %s: the same action" % [id, h])
 			check_eq([p.kept_g, p.flour_g, p.water_g], [roundi(want.kept_g), roundi(want.flour_total_g()),
-				roundi(want.water_g)], "%s %s: whole grams" % [id, h])
+				roundi(want.water_g)], "%s %s: whole grams for display" % [id, h])
 			check_eq(p.discard_g, roundi(s.get_starter().mass_g - want.kept_g), "%s %s: discard" % [id, h])
 			check_eq(p.reason_key, &"", "%s %s: Mix would accept it" % [id, h])
 			check(p.window_key.begins_with("WINDOW_"), "%s %s: forecast words" % [id, h])
-			check_eq(p.window_key, s.preview_feed(want).window_key, "%s %s: the same forecast" % [id, h])
-	check_eq(s.preview_amount(&"nope", &"white_bread").amount_id, table.default_id, "an unknown id: the default")
-	check_eq(s.preview_amount(&"light", &"white_bread", &"stir_in").action.hooch_choice, &"stir_in", "hooch")
-	var mix: FeedPreview = s.preview_amount(&"medium", &"rye", &"pour_off", 125.0)
+	var mix: FeedPreview = s.preview_feed(FeedAction.from_preset(RATIOS[&"medium"], &"rye", 125.0))
 	var r: ActionResult = s.apply(mix.action)
 	check(r.ok, "Mix applies the preview's action")
 	check_eq(s.get_starter().mass_g, mix.action.mass_after_g(), "the starter weighs what was mixed")
 	check_eq(s.last_feed_action().to_dict(), mix.action.to_dict(), "feed like last time is that feed")
-	check_eq(s.amount_for(s.last_feed_action()), &"medium", "the sheet opens on medium next time")
 	check(s.apply(SetEnvironmentAction.to_location(&"fridge")).ok, "to the fridge")
-	var cold: FeedPreview = s.preview_amount(&"light", &"white_bread")
+	var cold: FeedPreview = s.preview_feed(FeedAction.from_preset(RATIOS[&"light"], &"white_bread"))
 	check_eq([cold.fit_key, cold.window_key], [&"FEED_FIT_FRIDGE", &""], "the fridge: its note, no forecast")
 	s.free()
 
 
-func test_a_light_jar_keeps_all_of_it() -> void:
-	if not require(&"p6a_amounts"):
-		return
-	var clock := FakeClock.new(T0)
-	var fed: GameSession = _adopted("light_jar", clock)
-	var s: GameSession = _from_payload(fed, "light_jar_32", clock, {"starter": {"mass_g": 32.0}})
-	var p: FeedPreview = s.preview_amount(&"light", &"white_bread")
-	check_eq([p.kept_g, p.discard_g, p.flour_g, p.water_g], [32, 0, 50, 50], "keeps all 32 g, discards nothing")
-	check_eq(p.reason_key, &"", "and Mix accepts it")
-	check(s.apply(p.action).ok, "fed")
-	check_eq(s.get_starter().mass_g, 132.0, "132 g in the jar")
-	check_eq(s.get_snapshot().mass_g, 132.0, "the info line says so")
-	fed.free()
-	s.free()
-
-
-func test_an_old_save_opens_on_its_tile() -> void:
+func test_an_old_save_keeps_its_last_feed_and_routine_field() -> void:
 	if not require(&"p6a_amounts"):
 		return
 	var s := GameSession.new()
@@ -313,39 +263,31 @@ func test_an_old_save_opens_on_its_tile() -> void:
 	s.boot_from_fixture(V1_FIXTURE)
 	var last: FeedAction = s.last_feed_action()
 	check_eq(last.ratio_text(), "1:2:2", "v1_slice's last feed was 1:2:2 whole wheat")
-	check_eq(s.amount_for(last), &"medium", "it opens on medium")
+	check_eq([last.kept_g, last.flour_total_g(), last.water_g], [30.0, 60.0, 60.0], "6A's medium, gram for gram")
 	check_eq(s.get_history().routine_hint_unix, 0, "the routine note field loads")
 	s.free()
 
 
-## Feeds `id` every 21 h at the counter, three times, so the next feed meets the old once-a-day condition.
-func _once_a_day(case_name: String, clock: FakeClock, id: StringName) -> GameSession:
+## Feeds light every 21 h at the counter, three times, so the next feed meets the old once-a-day condition.
+func _once_a_day(case_name: String, clock: FakeClock) -> GameSession:
 	var s: GameSession = _adopted(case_name, clock)
 	for i: int in 3:
-		check(s.apply(s.preview_amount(id, &"white_bread").action).ok, "feed %d" % (i + 1))
+		check(s.apply(FeedAction.from_preset(RATIOS[&"light"], &"white_bread")).ok, "feed %d" % (i + 1))
 		s.on_background()
 		clock.advance(21 * H)
 		s.on_resume()
 	return s
 
 
-func test_the_routine_note_never_suggests_hearty_to_a_hearty_feed() -> void:
+func test_a_feed_no_longer_writes_the_old_routine_note_time() -> void:
 	if not require(&"p6a_amounts"):
 		return
+	# Architecture §17.6, data-models §6: PlayerHistory.routine_hint_unix is still read and never written. 6D's
+	# counter keeps its own note time in SettingsStore.routine_note_unix (Session.routine_note_due()).
 	var clock := FakeClock.new(T0)
-	var s: GameSession = _once_a_day("routine", clock, &"light")
-	var light: FeedPreview = s.preview_amount(&"light", &"white_bread")
-	check(light.routine_hint, "light after three feeds 21 h apart: the routine note shows")
-	check(s.preview_feed(s.last_feed_action()).routine_hint, "and on last time's exact feed")
-	check(not s.preview_amount(&"hearty", &"white_bread").routine_hint, "never on hearty (D-090)")
-	var hearty_feed: FeedAction = s.preview_amount(&"hearty", &"white_bread").action
-	check(not s.preview_feed(hearty_feed).routine_hint, "nor on hearty's exact feed")
-	check(s.apply(hearty_feed).ok, "a hearty feed")
-	check_eq(s.get_history().routine_hint_unix, 0, "a hearty feed never notes the routine note as shown")
+	var s: GameSession = _once_a_day("routine", clock)
+	var light: FeedAction = FeedAction.from_preset(RATIOS[&"light"], &"white_bread")
+	check(s.preview_feed(light).routine_hint, "the pure preview's old conditions still hold")
+	check(s.apply(light).ok, "a light feed")
+	check_eq(s.get_history().routine_hint_unix, 0, "and nothing notes it as shown")
 	s.free()
-	var t: GameSession = _once_a_day("routine_light", clock, &"light")
-	clock.advance(60)
-	check(t.preview_amount(&"light", &"white_bread").routine_hint, "the conditions hold again")
-	check(t.apply(t.preview_amount(&"light", &"white_bread").action).ok, "a light feed")
-	check_eq(t.get_history().routine_hint_unix, clock.now_unix(), "noted, so it waits a week")
-	t.free()
