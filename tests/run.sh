@@ -21,6 +21,10 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 export GODOT
 RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-1200}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
+# The engine's exit report (leaks), which 4.7.2 can print on stdout after RESULT, for example "ERROR: 39 RID
+# allocations of type ... were leaked at exit.". runner_last_line skips it, so it never hides RESULT; the leak
+# guard judges it instead. Any other line after RESULT still fails the run (case r6_output_after_result).
+EXIT_REPORT_RE='leaked at exit|still in use at exit|in use exist at exit|^[[:space:]]+at: '
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
 # Set when tests/perf/ failed and its one retry passed (OD-39). Shown on the RUN line, never hidden.
@@ -81,6 +85,11 @@ if ! qa_home_setup; then
   exit 1
 fi
 
+# The runner's own last line in FILE, past the engine's exit report (EXIT_REPORT_RE).
+runner_last_line() {
+  grep -vE "$EXIT_REPORT_RE" "$1" | tail -n 1 | tr -d '\r'
+}
+
 # Runs Godot with an outer alarm. SIGALRM survives exec, so a hang exits 142 (R-6).
 # Never use --quit-after as a watchdog: it exits 0 on a hang.
 godot_timed() {
@@ -138,7 +147,7 @@ retry_perf() {
     code=${PIPESTATUS[0]}
     cat "$rerr" >&2
   fi
-  line="$(tail -n 1 "$rout" | tr -d '\r')"
+  line="$(runner_last_line "$rout")"
   if [ $code -eq 0 ] && [[ "$line" =~ $RESULT_RE ]] && [ "${BASH_REMATCH[2]}" -eq 0 ] \
       && [ "${BASH_REMATCH[1]}" -gt 0 ]; then
     SUITE_P=$((SUITE_P - pp + ${BASH_REMATCH[1]}))
@@ -200,7 +209,7 @@ run_suite() {
     code=${PIPESTATUS[0]}
     cat "$err" >&2
   fi
-  line="$(tail -n 1 "$out" | tr -d '\r')"
+  line="$(runner_last_line "$out")"
   if [ $code -eq 142 ]; then
     echo "TIMEOUT: the runner was killed after ${limit} s (a hang, or a runtime error in _init)"
     return 1
@@ -222,7 +231,8 @@ run_suite() {
     echo "FAIL no test passed: an empty run is a failure"
     return 1
   fi
-  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr. Under --strict any
+  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr and sometimes stdout
+  # (the DummyTexture RID line). Under --strict any
   # "leaked at exit" or "still in use at exit" line fails the run, so a new leak shows in the commit that
   # adds it. Without --strict it is a WARN.
   local leaks
