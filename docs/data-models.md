@@ -227,7 +227,7 @@ All three pure, in `src/sim/` (T1). None is ever saved. `architecture.md` §17.2
 | After a pour-out, `total_g() >= min(SCRAPE_G, total before)` | The scrape always stays |
 | `kept_g` never rises; flour and water fall only by a pour-out, by the same share as `kept_g` | Proportional pour-out (`architecture.md` §17.2) |
 | `hooch_state`: `none` stays `none`; `on_top` goes to `poured` (the first pour-out) or `stirred` (the first stir), and then never changes | One hooch decision per feed |
-| `bag` is in `bags`, which are the unlocked flours | A bag you can't buy can't pour |
+| `bag` is in `bags`, which are all four flours (D-116) | Only a bag on the counter can pour |
 | Every gram is a 64-bit float, never rounded. The scale and the journal round half away from zero for display only | Exact grams in the action (D-115 supersedes D-109) |
 | `hydration_pct()` equals the `culture_hydration` `Sim.feed()` stores for `to_action()`, within 1e-9 | The live line shows what the starter will be (sci-6d) |
 
