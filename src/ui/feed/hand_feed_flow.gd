@@ -603,14 +603,29 @@ func _end_pour() -> void:
 	_pour_hooch = false
 
 
+## How far a held gram op is from its limit, for the ease (ux §25.8, §25.11): x the grams left, y the grams over
+## which the rate eases (0: none). Flour and water ease over the last 10 g of room; a pour-out over the last 5 g
+## above the scrape, once any hooch on top has gone (it pours first, as in the view).
+func _limit_left(op: StringName) -> Vector2:
+	match op:
+		JarDraft.OP_POUR_FLOUR, JarDraft.OP_POUR_WATER:
+			return Vector2(draft.room_g(), HandHold.LIMIT_EASE_G)
+		JarDraft.OP_POUR_OUT:
+			if draft.hooch_state != JarDraft.HOOCH_ON_TOP:
+				return Vector2(draft.total_g() - SimConstants.SCRAPE_G, HandHold.SCRAPE_EASE_G)
+	return Vector2(INF, 0.0)
+
+
 ## A held button: the grams (or circles) since the last frame, with its haptics. The lid's wait moves nothing.
+## Near a limit the grams ease down (_limit_left()).
 func _pull_hold() -> void:
 	if not hold.held or hold.stopped or _lid_wait:
 		return
 	if hold.is_holding() and not hold.lead_set:
 		hold.lead_set = true
 		hold.lead_ms = _prop_lead_ms(hold.op, draft.bag if hold.op == JarDraft.OP_POUR_FLOUR else &"", 0.0)
-	var amount: float = hold.pull()
+	var left: Vector2 = _limit_left(hold.op)
+	var amount: float = hold.pull(left.x, left.y)
 	if not amount > 0.0:
 		return
 	if POUR_OPS.has(hold.op) and not notes.is_pouring():
