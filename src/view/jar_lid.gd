@@ -14,6 +14,9 @@ extends RefCounted
 ##   1/8 or more since the last snug), set (t reaches 1 from above after 1.1 or more: it seats on the mouth),
 ##   rest (t reaches 2 after 1.9 or less: it lands on its spot), rattle (a refused open), knock (the
 ##   rattle's two light taps). A reduce-motion cut makes one event for where it ends (sound-designer).
+## - 6D's hover (architecture §17.5, D-120): while World sets `hover` (the feed's draft has something loose), a lid
+##   the player carries to the mouth holds HOVER_M above it, ignores touches, makes `hover` once and waits. It
+##   seats (`set`, then the screw wait) when `hover` clears, or after HOVER_WAIT_S on its own.
 ## The times are placeholders until tuned on the iPhone 13 Pro (D-096). ux's one-tap assist (0.8 s) and the
 ## architecture's automatic trip (0.7 s) are different trips and keep their own constants (D-101 QA-P6-17).
 
@@ -65,6 +68,11 @@ const REST_FADE_M: float = 0.004
 ## Within this of 0, 1 or 2, t is at that end (QA-P6-26). Float drift from many small drags must never strand
 ## the lid a hair short of an end with its snug, free, set or rest event unplayed. 1e-5 of a turn is 0.004 degrees.
 const END_EPS: float = 1e-5
+## 6D's hover over the mouth while anything is loose (architecture §17.5): its height, the longest it waits for
+## the close stir before it seats anyway, and how long it takes to rise to it or drop from it.
+const HOVER_M: float = 0.020
+const HOVER_WAIT_S: float = 2.0
+const HOVER_EASE_S: float = 0.12
 
 ## From the lid's GLB extras (art §24.1). The defaults match art's build.
 var unscrew_turns: float = 1.0
@@ -106,6 +114,18 @@ var _knocks_done: int = 0
 var _hi_since_snug: float = 0.0
 var _lo_since_rest: float = 0.0
 var _hi_above_seat: float = 0.0
+## Set by World each frame of the feed: something is loose, so a carried lid hovers instead of seating.
+var hover: bool = false
+## The hover's height now, 0..1 of HOVER_M.
+var hover_k: float = 0.0
+## Seconds the lid has hovered at the mouth, -1 when it isn't.
+var _hover_held: float = -1.0
+## The hover ran out (HOVER_WAIT_S) on this trip: it won't hover again until the lid is back at its spot.
+var _hover_spent: bool = false
+## The lid reached the mouth while hovering: `set` and the screw wait come when it drops onto it.
+var _set_owed: bool = false
+## The hover is up on this carry back to the jar.
+var _hover_up: bool = false
 
 
 ## Reads unscrew_turns, thread_pitch_m, seat_gap_m and lift_clear_m from the lid node's GLB extras.
@@ -154,9 +174,19 @@ func has_other_holder() -> bool:
 	return false
 
 
-## A lid gesture (a twist, a carry, a tap's assist) can start now.
+## A lid gesture (a twist, a carry, a tap's assist) can start now. Never while it hovers (D-120, OD-64).
 func can_gesture() -> bool:
-	return not blocked and not has_other_holder() and _goal < 0.0
+	return not blocked and not has_other_holder() and _goal < 0.0 and not hovering()
+
+
+## Held over the mouth, or dropping onto it from the hover.
+func hovering() -> bool:
+	return _hover_held >= 0.0 or _set_owed
+
+
+## The hover applies now: World asks for it and it hasn't run out on this trip.
+func _hover_on() -> bool:
+	return hover and not _hover_spent
 
 
 func clear_events() -> void:
@@ -275,6 +305,10 @@ func carry(progress: float) -> bool:
 	if to == t:
 		return true
 	_dir = -1 if to < t else 1
+	# The player's own trip (6D's hover rises on it while anything is loose). One from the spot is a new trip.
+	_cause = CAUSE_PLAYER
+	if t >= 2.0 - END_EPS:
+		_hover_spent = false
 	_move(to, CAUSE_PLAYER)
 	_update_state(CAUSE_PLAYER)
 	return true
@@ -293,7 +327,8 @@ func release_carry(seat: bool) -> void:
 			_move(1.0, CAUSE_PLAYER)
 			_dir = -1
 			_cause = CAUSE_PLAYER
-			_screw_wait = AUTO_SCREW_WAIT_S
+			if not _set_owed:
+				_screw_wait = AUTO_SCREW_WAIT_S
 			_update_state(CAUSE_PLAYER)
 			return
 		_animate(1.0, 1.0, maxf(t - 1.0, 0.001) / CARRY_BACK_S, CAUSE_PLAYER)
@@ -329,6 +364,11 @@ func snap_on() -> bool:
 	_lo_since_rest = 0.0
 	_hi_above_seat = 0.0
 	_dir = -1
+	hover_k = 0.0
+	_hover_held = -1.0
+	_hover_spent = false
+	_set_owed = false
+	_hover_up = false
 	_update_state(CAUSE_SNAP)
 	return changed
 
@@ -336,6 +376,7 @@ func snap_on() -> bool:
 # ------------------------------------------------------------------ time
 
 func step(dt: float) -> void:
+	_step_hover(dt)
 	if _rattle_t >= 0.0:
 		_rattle_t += dt
 		while _knocks_done < KNOCKS_S.size() and _rattle_t >= KNOCKS_S[_knocks_done]:
@@ -376,14 +417,48 @@ func step(dt: float) -> void:
 	if t == _goal:
 		var landed_seat: bool = is_equal_approx(_goal, 1.0) and _cause == CAUSE_PLAYER and _dir < 0
 		_goal = -1.0
-		if landed_seat:
+		if landed_seat and not _set_owed:
 			_screw_wait = AUTO_SCREW_WAIT_S
 	_update_state(_cause)
+
+
+## The hover (architecture §17.5): rises while World asks for it, holds a lid that reached the mouth and makes
+## `hover` once, runs out after HOVER_WAIT_S, and drops when it ends. A lid that drops onto the mouth seats:
+## `set`, then the screw wait.
+func _step_hover(dt: float) -> void:
+	if t >= 2.0 - END_EPS and _goal < 0.0:
+		_hover_spent = false
+	var at_mouth: bool = _set_owed and t <= 1.0 + END_EPS and _goal < 0.0
+	if at_mouth and _hover_on():
+		if _hover_held < 0.0:
+			_hover_held = 0.0
+			_event(&"hover", CAUSE_PLAYER)
+		_hover_held += dt
+		if _hover_held >= HOVER_WAIT_S:
+			_hover_spent = true
+	else:
+		_hover_held = -1.0
+	# It rises only on a carry back toward the jar (never on a twist off or the trip out), and stays up until
+	# the hover ends, the lid is back on its spot, or it starts screwing on (an assist through the hover).
+	if not _hover_on() or t >= 2.0 - END_EPS or t < 1.0 - END_EPS:
+		_hover_up = false
+	elif _set_owed or (_cause == CAUSE_PLAYER and _dir < 0 and t > 1.0 + END_EPS):
+		_hover_up = true
+	var want: float = 1.0 if _hover_up else 0.0
+	hover_k = move_toward(hover_k, want, dt / HOVER_EASE_S) if not reduce_motion else want
+	if _set_owed and not _hover_on() and hover_k <= 0.0 and t <= 1.0 + END_EPS and _goal < 0.0:
+		_set_owed = false
+		_event(&"set", CAUSE_PLAYER)
+		_screw_wait = AUTO_SCREW_WAIT_S
 
 
 func _animate(goal: float, rate_screw: float, rate_carry: float, why: StringName) -> void:
 	if t == goal and _goal < 0.0:
 		return
+	if goal < 1.0 and _set_owed:
+		# Screwed on from the hover (an assist, mold): it seats on the way, without the hover's `set`.
+		_set_owed = false
+		_hover_held = -1.0
 	_dir = 1 if goal > t else -1
 	_cause = why
 	if reduce_motion:
@@ -442,7 +517,10 @@ func _move(to: float, why: StringName) -> void:
 	if from < 1.0 and to >= 1.0:
 		_event(&"free", why)
 	if from > 1.0 and to <= 1.0 and _hi_above_seat >= 1.1:
-		_event(&"set", why)
+		if _hover_on() and why == CAUSE_PLAYER:
+			_set_owed = true
+		else:
+			_event(&"set", why)
 	if from < 2.0 and to >= 2.0 and _lo_since_rest <= 1.9:
 		_event(&"rest", why)
 		_lo_since_rest = 2.0
@@ -498,9 +576,10 @@ func seat_offset(at_t: float) -> Transform3D:
 ## now, moving with the jar) up to the end of the lift, then carried over to rest_world (its spot on the
 ## counter, fixed): out and a little up first, then down, set down upright.
 func world_pose(at_t: float, seated_world: Transform3D, rest_world: Transform3D) -> Transform3D:
+	var up := Vector3(0.0, HOVER_M * _smooth(hover_k), 0.0)
 	if at_t <= 1.0 + LIFT_U:
-		return seated_world * seat_offset(at_t)
-	var start: Transform3D = seated_world * seat_offset(1.0 + LIFT_U)
+		return Transform3D(Basis.IDENTITY, up) * seated_world * seat_offset(at_t)
+	var start: Transform3D = Transform3D(Basis.IDENTITY, up) * seated_world * seat_offset(1.0 + LIFT_U)
 	var s: float = clampf((at_t - 1.0 - LIFT_U) / (1.0 - LIFT_U), 0.0, 1.0)
 	var kxz: float = _smooth(clampf(s / CARRY_XZ_U, 0.0, 1.0))
 	var high: float = start.origin.y + ARC_H_M

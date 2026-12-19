@@ -1,9 +1,9 @@
 class_name HandFeedProps
 extends RefCounted
-## The 6C hand-feed props (art-direction.md §24.4 and art-director's contract of 2026-12-17): the loader and
-## the placeholders. load_root() returns kitchen_props.glb when it is in the build, else placeholder meshes
-## built here with the same node names, origins, extras and vertex codes, so the GLB drops in with no code
-## change. Every mesh takes the one shared material, M_Prop (props.gdshader).
+## The hand-feed props (art-direction.md §24.4, and §24.6's 6D contract): the loader and the placeholders.
+## load_root() returns kitchen_props.glb when it is in the build, else placeholder meshes built here with the
+## same node names, origins, extras and vertex codes, so the GLB drops in with no code change. Every mesh takes
+## the one shared material, M_Prop (props.gdshader).
 ## Nodes are flat and translation only in the GLB (the §12 rules), so a pose a prop takes in the hand feed is
 ## HandFeedView's, on top of the rest position here.
 
@@ -14,35 +14,79 @@ const OAK: String = "res://assets/textures/lid_oak_detail.png"
 const SCALE: StringName = &"Prop_Scale"
 const BOWL: StringName = &"Prop_Discard_Bowl"
 const FILL: StringName = &"Prop_Discard_Fill"
-const CANISTER: StringName = &"Prop_Flour_Canister"
-const SCOOP: StringName = &"Prop_Flour_Scoop"
 const JUG: StringName = &"Prop_Water_Jug"
 const SPOON: StringName = &"Prop_Spoon"
-const MESHES: Array[StringName] = [SCALE, BOWL, FILL, CANISTER, SCOOP, JUG, SPOON]
+## One open bag per canonical flour (art §24.6.3), named by its flour id.
+const BAG_PREFIX: String = "Prop_Flour_Bag_"
+const BAG_WHITE_BREAD: StringName = &"Prop_Flour_Bag_white_bread"
+const BAG_WHOLE_WHEAT: StringName = &"Prop_Flour_Bag_whole_wheat"
+const BAG_RYE: StringName = &"Prop_Flour_Bag_rye"
+const BAG_SPELT: StringName = &"Prop_Flour_Bag_spelt"
+const BAGS: Array[StringName] = [BAG_WHITE_BREAD, BAG_WHOLE_WHEAT, BAG_RYE, BAG_SPELT]
+const MESHES: Array[StringName] = [SCALE, BOWL, FILL, BAG_WHITE_BREAD, BAG_WHOLE_WHEAT, BAG_RYE, BAG_SPELT, JUG, SPOON]
 
 const SPOT_SCALE_TOP: StringName = &"Spot_Scale_Top"
 const SPOT_TIP_PIVOT: StringName = &"Spot_Tip_Pivot"
 const SPOT_POUR_BOWL: StringName = &"Spot_Pour_Bowl"
 const SPOT_DISPLAY: StringName = &"Spot_Scale_Display"
 const SPOT_SPOUT: StringName = &"Spot_Jug_Spout"
-const SPOTS: Array[StringName] = [SPOT_SCALE_TOP, SPOT_TIP_PIVOT, SPOT_POUR_BOWL, SPOT_DISPLAY, SPOT_SPOUT]
+## Where the screw lid rests on the counter during the feed (art §24.6.6), not the 6B Spot_Lid.
+const SPOT_LID_FEED: StringName = &"Spot_Lid_Feed"
+const SPOTS: Array[StringName] = [SPOT_SCALE_TOP, SPOT_TIP_PIVOT, SPOT_POUR_BOWL, SPOT_DISPLAY, SPOT_SPOUT, SPOT_LID_FEED]
 
-## Rest positions (Godot, counter top y 0): art §24.4, with art-director's changes (the tip pivot at the
-## center of the jar's rounded base edge; the fill at the bowl's inner bottom; the new spots and the spoon).
+## Rest positions (Godot, counter top y 0): art §24.4 and §24.6.6.
 const POS: Dictionary[StringName, Vector3] = {
 	SCALE: Vector3(0.0, 0.0, 0.0),
 	BOWL: Vector3(-0.150, 0.0, 0.0),
 	FILL: Vector3(-0.150, 0.0, 0.0),
-	CANISTER: Vector3(-0.105, 0.0, -0.140),
-	SCOOP: Vector3(-0.1144, 0.1323, -0.1366),
-	JUG: Vector3(0.120, 0.0, 0.070),
-	SPOON: Vector3(-0.1444, 0.0259, 0.0021),
+	BAG_WHITE_BREAD: Vector3(0.117, 0.0, 0.090),
+	BAG_WHOLE_WHEAT: Vector3(-0.128, 0.0, -0.120),
+	BAG_RYE: Vector3(0.212, 0.0, -0.380),
+	BAG_SPELT: Vector3(-0.080, 0.0, -0.398),
+	JUG: Vector3(0.140, 0.0, -0.080),
+	SPOON: Vector3(-0.035, 0.008417, 0.120),
 	SPOT_SCALE_TOP: Vector3(0.0, 0.020, 0.0),
 	SPOT_TIP_PIVOT: Vector3(-0.035, 0.027, 0.0),
 	SPOT_POUR_BOWL: Vector3(-0.142, 0.050, 0.0),
 	SPOT_DISPLAY: Vector3(-0.0125, 0.0175, 0.0587),
-	SPOT_SPOUT: Vector3(0.0795, 0.1115, 0.0464),
+	SPOT_SPOUT: Vector3(0.0993, 0.1115, -0.0567),
+	SPOT_LID_FEED: Vector3(-0.130, 0.01095, 0.130),
 }
+## The jug's spout direction (art §24.6.6): the jug turns this toward the jar to pour.
+const SPOUT_DIR: Vector3 = Vector3(-0.86824, 0.0, 0.49614)
+## The spoon's extras (art §24.6.6): from the bowl along the handle, out of the bowl, and its length.
+const SPOON_HANDLE_DIR: Vector3 = Vector3(0.74303, -0.01769, 0.66903)
+const SPOON_UP_DIR: Vector3 = Vector3(0.01315, 0.99984, 0.01184)
+const SPOON_LENGTH_M: float = 0.2017
+## The bags' extras (art §24.6.3), by flour id: footprint (u, w) and height, the mouth's half size, its axes,
+## the pour lip, the flour's top and the grip, as in the GLB.
+const BAG_SPECS: Dictionary[StringName, Dictionary] = {
+	&"white_bread": {"height_m": 0.129, "footprint_m": [0.074, 0.052], "mouth_half_m": [0.0354, 0.0244],
+		"mouth_u": [-0.97587, 0.0, -0.21835], "lip": [-0.00594, 0.0, 0.02654], "flour_y_m": 0.117,
+		"grip_y_m": 0.0774, "yaw": -12.61, "color": "F2EBDD"},
+	&"whole_wheat": {"height_m": 0.107, "footprint_m": [0.078, 0.056], "mouth_half_m": [0.0374, 0.0264],
+		"mouth_u": [-0.98649, 0.0, -0.1638], "lip": [-0.00478, 0.0, 0.02881], "flour_y_m": 0.095,
+		"grip_y_m": 0.0642, "yaw": -9.43, "color": "C4A47C"},
+	&"rye": {"height_m": 0.080, "footprint_m": [0.088, 0.062], "mouth_half_m": [0.0424, 0.0294],
+		"mouth_u": [-0.97627, 0.0, -0.21657], "lip": [-0.00697, 0.0, 0.03144], "flour_y_m": 0.068,
+		"grip_y_m": 0.048, "yaw": -12.51, "color": "9A7D5E"},
+	&"spelt": {"height_m": 0.0975, "footprint_m": [0.080, 0.080], "mouth_half_m": [0.034, 0.034],
+		"mouth_u": [-0.99415, 0.0, -0.108], "lip": [-0.004, 0.0, 0.03678], "flour_y_m": 0.0855,
+		"grip_y_m": 0.0585, "yaw": -6.2, "color": "E3D8C3"},
+}
+
+
+## The bag node for a flour id (Prop_Flour_Bag_<id>).
+static func bag_node(flour_id: StringName) -> StringName:
+	return StringName(BAG_PREFIX + String(flour_id))
+
+
+## The flour id of a bag node, or &"" when the name is not a bag.
+static func bag_flour(node_name: StringName) -> StringName:
+	var n: String = String(node_name)
+	return StringName(n.substr(BAG_PREFIX.length())) if n.begins_with(BAG_PREFIX) else &""
+
+
 ## The label's basis on the display (art-director): +Z out of the glass, +Y along it away from the home
 ## camera, +X along the text.
 static func display_basis() -> Basis:
@@ -60,7 +104,11 @@ const FOOT: Color = Color("CDBB98")
 const SAGE: Color = Color("8E9F86")
 const GLASS: Color = Color("3B3732")
 const JUG_CREAM: Color = Color("F0E9DC")
-const CANISTER_CREAM: Color = Color("EEE6D6")
+## The flours' dry colors (art §9 and §24.6.3), the bags' flour and the stream's.
+const FLOUR_DRY: Dictionary[StringName, Color] = {
+	&"white_bread": Color("F4EFE6"), &"whole_wheat": Color("D9C6A6"), &"rye": Color("C8B9A5"),
+	&"spelt": Color("EDE1C6"),
+}
 
 
 ## The props' root: the GLB's scene when it is in the build, else the placeholders. Named HandFeedProps.
@@ -127,24 +175,54 @@ static func build_placeholders() -> Node3D:
 	var root := Node3D.new()
 	root.set_meta(&"placeholder", true)
 	_mesh(root, SCALE, _scale_mesh(), {})
-	_mesh(root, BOWL, _bowl_mesh(), {})
+	_mesh(root, BOWL, _bowl_mesh(), {"rim_y_m": 0.0497, "inner_radius_m": 0.0578})
 	_mesh(root, FILL, _fill_mesh(), {"fill_scale_table": [[1.0, 0.3], [25.0, 0.55], [100.0, 0.85], [200.0, 1.0]]})
-	_mesh(root, CANISTER, _canister_mesh(), {})
-	var scoop_dir: Vector3 = Vector3(0.42, 0.75, 0.52).normalized()
-	_mesh(root, SCOOP, _scoop_mesh(scoop_dir), {"handle_dir": [scoop_dir.x, scoop_dir.y, scoop_dir.z]})
-	_mesh(root, JUG, _jug_mesh(), {})
-	var spoon_dir: Vector3 = Vector3(-0.5, 0.55, 0.67).normalized()
-	_mesh(root, SPOON, _spoon_mesh(spoon_dir), {"handle_dir": [spoon_dir.x, spoon_dir.y, spoon_dir.z]})
+	for flour: StringName in BAG_SPECS:
+		_mesh(root, bag_node(flour), _bag_mesh(flour), bag_extras(flour))
+	var spout: Array = [SPOUT_DIR.x, SPOUT_DIR.y, SPOUT_DIR.z]
+	_mesh(root, JUG, _jug_mesh(), {"spout_dir": spout})
+	_mesh(root, SPOON, _spoon_mesh(SPOON_HANDLE_DIR), {
+		"handle_dir": [SPOON_HANDLE_DIR.x, SPOON_HANDLE_DIR.y, SPOON_HANDLE_DIR.z],
+		"up_dir": [SPOON_UP_DIR.x, SPOON_UP_DIR.y, SPOON_UP_DIR.z], "length_m": SPOON_LENGTH_M,
+	})
 	for s: StringName in SPOTS:
 		var m := Marker3D.new()
 		m.name = String(s)
 		m.position = POS[s]
 		root.add_child(m)
-	# As the GLB: spout_dir on the jug, dir on its spout Empty.
-	var spout: Array = [-0.8638, 0.0, -0.5039]
-	find(root, JUG).set_meta(&"extras", {"spout_dir": spout})
+	# As the GLB: dir on the spout Empty.
 	find(root, SPOT_SPOUT).set_meta(&"extras", {"dir": spout})
 	return root
+
+
+## A bag's extras as the GLB has them (art §24.6.3), in Godot space from its rest position.
+static func bag_extras(flour: StringName) -> Dictionary:
+	var spec: Dictionary = BAG_SPECS[flour]
+	var at: Vector3 = POS[bag_node(flour)]
+	var h: float = float(spec["height_m"])
+	var u: Vector3 = _v3(spec["mouth_u"] as Array)
+	var w := Vector3(u.z, 0.0, -u.x)
+	var mouth: Vector3 = at + Vector3(0.0, h, 0.0)
+	var lip: Vector3 = mouth + _v3(spec["lip"] as Array)
+	return {
+		"flour": String(flour), "mouth_center_m": [mouth.x, mouth.y, mouth.z],
+		"mouth_half_m": spec["mouth_half_m"], "mouth_u": [u.x, u.y, u.z], "mouth_w": [w.x, w.y, w.z],
+		"pour_lip_m": [lip.x, lip.y, lip.z], "flour_y_m": spec["flour_y_m"],
+		"grip_m": [at.x, float(spec["grip_y_m"]), at.z], "height_m": h, "footprint_m": spec["footprint_m"],
+		"front_yaw_deg": spec["yaw"],
+	}
+
+
+## A Vector3 from an extras array ([x, y, z]), or ZERO.
+static func v3(a: Variant) -> Vector3:
+	if not (a is Array) or (a as Array).size() < 3:
+		return Vector3.ZERO
+	var arr: Array = a as Array
+	return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+
+
+static func _v3(a: Array) -> Vector3:
+	return v3(a)
 
 
 static func _mesh(root: Node3D, node_name: StringName, mesh: ArrayMesh, ex: Dictionary) -> void:
@@ -279,28 +357,29 @@ static func _fill_mesh() -> ArrayMesh:
 	return _merge(parts)
 
 
-static func _canister_mesh() -> ArrayMesh:
-	var parts: Array[Part] = [
-		Part.new(_cyl(0.05, 0.05, 0.12, 28, false, true), _at(Vector3(0.0, 0.06, 0.0)), CANISTER_CREAM, CODE_PLAIN, 0.7, 0.3),
-		Part.new(_cyl(0.0503, 0.0503, 0.012, 28, false, false), _at(Vector3(0.0, 0.088, 0.0)), SAGE, CODE_PLAIN, 0.7),
-		Part.new(_cyl(0.046, 0.046, 0.016, 28, false, false), _at(Vector3(0.0, 0.112, 0.0)), CANISTER_CREAM, CODE_PLAIN, 0.7, 0.0, true),
-		Part.new(_cyl(0.046, 0.046, 0.001, 28, true, false), _at(Vector3(0.0, 0.1045, 0.0)), Color.WHITE, CODE_FLOUR),
-		Part.new(_ring(0.046, 0.05), _at(Vector3(0.0, 0.120, 0.0)), CANISTER_CREAM, CODE_PLAIN, 0.7),
-	]
-	return _merge(parts)
-
-
-static func _scoop_mesh(handle_dir: Vector3) -> ArrayMesh:
-	var parts: Array[Part] = [
-		Part.new(_cyl(0.017, 0.015, 0.018, 16, false, true), _at(Vector3(0.0, -0.009, 0.0)), Color.WHITE, CODE_OAK),
-		Part.new(_cyl(0.0155, 0.0135, 0.016, 16, false, true), _at(Vector3(0.0, -0.008, 0.0)), Color(0.85, 0.85, 0.85), CODE_OAK, 0.5, 0.0, true),
-		Part.new(_box(Vector3(0.055, 0.007, 0.011)), _at(handle_dir * (0.017 + 0.0275), _along(handle_dir)), Color.WHITE, CODE_OAK),
-	]
+## A bag: a box (a sack for spelt) facing the counter view, its flour 12 mm below the top, plain code.
+static func _bag_mesh(flour: StringName) -> ArrayMesh:
+	var spec: Dictionary = BAG_SPECS[flour]
+	var h: float = float(spec["height_m"])
+	var fp: Array = spec["footprint_m"] as Array
+	var yaw := Basis(Vector3.UP, deg_to_rad(float(spec["yaw"])))
+	var color := Color(String(spec["color"]))
+	var top: Color = FLOUR_DRY.get(flour, Color.WHITE)
+	var fy: float = float(spec["flour_y_m"])
+	var parts: Array[Part] = []
+	if flour == &"spelt":
+		var r: float = float(fp[0]) * 0.5
+		parts.append(Part.new(_cyl(r * 0.9, r, h, 14, false, true), _at(Vector3(0.0, h * 0.5, 0.0)), color, CODE_PLAIN, 0.8, 0.3))
+		parts.append(Part.new(_cyl(r * 0.85, r * 0.85, 0.001, 14, true, false), _at(Vector3(0.0, fy, 0.0)), top, CODE_PLAIN, 0.9, 0.5))
+	else:
+		var size := Vector3(float(fp[0]), h, float(fp[1]))
+		parts.append(Part.new(_box(size), _at(Vector3(0.0, h * 0.5, 0.0), yaw), color, CODE_PLAIN, 0.8, 0.3))
+		parts.append(Part.new(_box(Vector3(size.x * 0.92, 0.001, size.z * 0.9)), _at(Vector3(0.0, fy, 0.0), yaw), top, CODE_PLAIN, 0.9, 0.5))
 	return _merge(parts)
 
 
 static func _jug_mesh() -> ArrayMesh:
-	var to_jar: Vector3 = Vector3(-0.8638, 0.0, -0.5039)
+	var to_jar: Vector3 = SPOUT_DIR
 	var spout_c: Vector3 = to_jar * 0.040 + Vector3(0.0, 0.103, 0.0)
 	var parts: Array[Part] = [
 		Part.new(_cyl(0.036, 0.0425, 0.110, 28, false, true), _at(Vector3(0.0, 0.055, 0.0)), JUG_CREAM, CODE_PLAIN, 0.3, 0.2),

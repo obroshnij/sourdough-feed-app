@@ -47,7 +47,8 @@ var _window_label: String = ""
 var _window_end_us: int = -1
 var _window_ms: PackedFloat64Array = PackedFloat64Array()
 var _window_caps: Vector2i = Vector2i.ZERO
-## The hand feed being traced (from its first Bus.hand_feed_changed to the end of the exit), or null.
+## The feed being traced (from its first Bus.feed_draft_changed, the Feed tap's frame, to the end of the exit),
+## or null.
 var _feed: FeedFrameTrace = null
 var _feed_ending: StringName = &""
 var _feed_counts: Dictionary[String, int] = {}
@@ -73,7 +74,7 @@ func _ready() -> void:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
 		bus.connect(&"sheet_closed", _on_sheet_closed)
 		bus.connect(&"jar_region_changed", _on_region)
-		bus.connect(&"hand_feed_changed", _on_hand_feed_changed)
+		bus.connect(&"feed_draft_changed", _on_feed_draft_changed)
 		bus.connect(&"hand_feed_ended", _on_hand_feed_ended)
 
 
@@ -136,7 +137,7 @@ func _on_post_draw() -> void:
 			_log_render(_render_ms)
 	if _feed != null:
 		var r: Vector2 = FeedFrameTrace.render_ms(get_viewport())
-		_feed.record(now, _delta_s, Engine.max_fps, world.hand_feed.step,
+		_feed.record(now, _delta_s, Engine.max_fps, world.hand_feed.phase(),
 			FeedFrameTrace.prop_positions(world.hand_feed), {}, r.x, r.y)
 	if _window_end_us >= 0:
 		_window_ms.append(interval_ms)
@@ -217,7 +218,7 @@ func _on_region(region: Rect2) -> void:
 		_feed.region_changes += 1
 
 
-func _on_hand_feed_changed(_draft: FeedDraft, _visuals: VisualParams) -> void:
+func _on_feed_draft_changed(_draft: JarDraft, _visuals: VisualParams) -> void:
 	if _feed == null and world.hand_feed.active:
 		_feed = FeedFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
 		_feed_ending = &""
@@ -225,6 +226,8 @@ func _on_hand_feed_changed(_draft: FeedDraft, _visuals: VisualParams) -> void:
 
 
 func _on_hand_feed_ended(ending: StringName) -> void:
+	if _feed != null and ending == JarDraft.ENDING_APPLIED:
+		_feed.mark_commit()
 	if _feed != null:
 		_feed_ending = ending
 

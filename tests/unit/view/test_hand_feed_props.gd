@@ -1,7 +1,7 @@
 extends TestCase
-## The hand feed's props (art §24.4 and art-director's contract): the node names, rest positions and extras
-## the code reads, the vertex codes, one shared material, and the budget (Mac estimate, placeholders until
-## kitchen_props.glb lands). With the GLB in the build, the same checks run on it.
+## The hand feed's props (art §24.4 and §24.6's 6D contract): the node names, rest positions and extras the
+## code reads, the vertex codes, one shared material, and the budget (Mac estimate). The same checks run on
+## the placeholders and on kitchen_props.glb.
 
 const BUDGET_TRIS: int = 2600
 
@@ -26,13 +26,13 @@ func _check_root(root: Node3D, what: String) -> void:
 		if not check(mi != null and mi.mesh != null, "%s: %s is a mesh" % [what, n]):
 			continue
 		check(mi.transform.basis.is_equal_approx(Basis.IDENTITY), "%s: %s has no rotation or scale" % [what, n])
-		if n != HandFeedProps.SCOOP and n != HandFeedProps.SPOON:
-			check(mi.position.distance_to(HandFeedProps.POS[n]) < 0.002, "%s: %s rests at %s (%s)" % [what, n, HandFeedProps.POS[n], mi.position])
+		check(mi.position.distance_to(HandFeedProps.POS[n]) < 0.002, "%s: %s rests at %s (%s)" % [what, n, HandFeedProps.POS[n], mi.position])
 		tris += _tris(mi)
 		surfaces += mi.mesh.get_surface_count()
 	for s: StringName in HandFeedProps.SPOTS:
 		var spot: Node3D = HandFeedProps.find(root, s)
-		check(spot != null, "%s: %s" % [what, s])
+		if check(spot != null, "%s: %s" % [what, s]):
+			check(spot.position.distance_to(HandFeedProps.POS[s]) < 0.002, "%s: %s at %s (%s)" % [what, s, HandFeedProps.POS[s], spot.position])
 	var tip: Node3D = HandFeedProps.find(root, HandFeedProps.SPOT_TIP_PIVOT)
 	if tip != null:
 		check(tip.position.distance_to(Vector3(-0.035, 0.027, 0.0)) < 0.001, "%s: the tip pivot at the fillet center" % what)
@@ -41,10 +41,26 @@ func _check_root(root: Node3D, what: String) -> void:
 	var table: Array = fill.get("fill_scale_table", []) as Array
 	check_close(HandFeedProps.fill_scale(table, 200.0), 1.0, 0.0, 1e-4, "%s: s is 1 at 200 g" % what)
 	check_eq(HandFeedProps.fill_scale(table, 0.5), 0.0, "%s: hidden under 1 g" % what)
-	for n: StringName in [HandFeedProps.SCOOP, HandFeedProps.SPOON]:
-		check(HandFeedProps.extras(HandFeedProps.find(root, n)).has("handle_dir"), "%s: %s handle_dir" % [what, n])
-	check(HandFeedProps.extras(HandFeedProps.find(root, HandFeedProps.JUG)).has("spout_dir"), "%s: the jug's spout_dir" % what)
+	var spoon: Dictionary = HandFeedProps.extras(HandFeedProps.find(root, HandFeedProps.SPOON))
+	for k: String in ["handle_dir", "up_dir", "length_m"]:
+		check(spoon.has(k), "%s: the spoon's %s" % [what, k])
+	check(HandFeedProps.v3(spoon.get("handle_dir")).distance_to(HandFeedProps.SPOON_HANDLE_DIR) < 0.01,
+			"%s: the spoon's handle_dir is the contract's" % what)
+	var spout: Vector3 = HandFeedProps.v3(HandFeedProps.extras(HandFeedProps.find(root, HandFeedProps.JUG)).get("spout_dir"))
+	check(spout.distance_to(HandFeedProps.SPOUT_DIR) < 0.01, "%s: the jug's spout_dir %s" % [what, spout])
 	check(HandFeedProps.extras(HandFeedProps.find(root, HandFeedProps.SPOT_SPOUT)).has("dir"), "%s: the spout's dir" % what)
+	for flour: StringName in [&"white_bread", &"whole_wheat", &"rye", &"spelt"]:
+		var bag: Node3D = HandFeedProps.find(root, HandFeedProps.bag_node(flour))
+		var ex: Dictionary = HandFeedProps.extras(bag)
+		check_eq(String(ex.get("flour", "")), String(flour), "%s: the %s bag's flour" % [what, flour])
+		check_eq(HandFeedProps.bag_flour(HandFeedProps.bag_node(flour)), flour, "bag_flour() reads %s back" % flour)
+		var want: Dictionary = HandFeedProps.bag_extras(flour)
+		for k: String in ["mouth_center_m", "pour_lip_m", "grip_m", "mouth_u", "mouth_w"]:
+			var got: Vector3 = HandFeedProps.v3(ex.get(k))
+			check(got.distance_to(HandFeedProps.v3(want[k])) < 0.002, "%s: %s %s %s (contract %s)" % [what, flour, k, got, want[k]])
+		check_close(float(ex.get("flour_y_m", 0.0)), float(want["flour_y_m"]), 0.0, 0.002, "%s: %s flour_y_m" % [what, flour])
+	check(HandFeedProps.find(root, &"Prop_Flour_Canister") == null and HandFeedProps.find(root, &"Prop_Flour_Scoop") == null,
+			"%s: no canister or scoop (art §24.6.6)" % what)
 	check(tris <= BUDGET_TRIS, "%s: %d triangles, within %d (PERF-6C, Mac estimate)" % [what, tris, BUDGET_TRIS])
 	check_eq(surfaces, HandFeedProps.MESHES.size(), "%s: one surface per prop, %d draw calls before the reading" % [what, surfaces])
 	print("PROPS %s: %d triangles, %d surfaces + 1 Label3D" % [what, tris, surfaces])
@@ -59,19 +75,17 @@ func test_placeholders_meet_the_contract() -> void:
 		var cols: PackedColorArray = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray
 		for c: Color in cols:
 			codes[roundi(c.a * 4.0)] = 1
-	for want: int in [0, 1, 2, 4]:
+	# Code 0.5 stays in the shader's contract, unused since the bags' flour is plain (art §24.6.6).
+	for want: int in [0, 1, 4]:
 		check(codes.has(want), "vertex code %.2f is used" % (float(want) / 4.0))
 	root.free()
 
 
-func test_the_glb_meets_the_contract_when_it_lands() -> void:
-	if not ResourceLoader.exists(HandFeedProps.GLB):
-		var stand_in: Node3D = HandFeedProps.load_root()
-		check(HandFeedProps.is_placeholder(stand_in), "kitchen_props.glb not in the build yet: placeholders stand in")
-		check_eq(String(stand_in.name), "HandFeedProps", "named HandFeedProps either way")
-		stand_in.free()
+func test_the_glb_meets_the_contract() -> void:
+	if not check(ResourceLoader.exists(HandFeedProps.GLB), "kitchen_props.glb is in the build"):
 		return
 	var root: Node3D = HandFeedProps.load_root()
+	check_eq(String(root.name), "HandFeedProps", "named HandFeedProps")
 	check(not HandFeedProps.is_placeholder(root), "load_root() takes the GLB")
 	_check_root(root, "kitchen_props.glb")
 	root.free()

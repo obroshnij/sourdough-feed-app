@@ -72,4 +72,3 @@ func test_a_bound_stops_it_until_the_next_press() -> void:
 	h.release()
 	h.press()
 	check(_run(h, 0.5, INF) > 0.0, "a new press moves again")
-	check_eq(HandFeedView.HOLD_CATCH_S, float(HandFeedHold.CATCH_MS) / 1000.0, "HOLD_CATCH_S matches CATCH_MS")

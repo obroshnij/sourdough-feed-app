@@ -64,40 +64,24 @@ func test_snap_fields_only_jumps_those_fields() -> void:
 	check_close(e.shown.dome, 0.8, 0.0, 1e-6, "dome still eases")
 
 
-func test_feed_discard_then_settle_band_overshoots_six_percent() -> void:
+## 6D keeps the settle only (D-116): its band snap overshoots 6%, ends with the band, and a stray quick-feed beat
+## starts nothing.
+func test_the_settle_band_overshoots_six_percent_and_the_old_beats_do_nothing() -> void:
 	var f := FeedMoment.new()
-	f.begin(&"discard")
-	for i: int in 36:
+	for stray: StringName in [&"hooch", &"discard", &"scoop", &"pour", &"stir"]:
+		f.begin(stray)
 		f.step(DT)
-	check_close(f.rise_mul, FeedMoment.DISCARD_TO, 0.0, 0.01, "level drops over 0.6 s")
-	f.begin(&"scoop")
-	var dust_at: float = -1.0
-	for i: int in 60:
-		f.step(DT)
-		if f.dust and dust_at < 0.0:
-			dust_at = float(i + 1) * DT
-	check_close(dust_at, 0.45, 0.0, 0.02, "flour dust lands at scoop + 0.45 s")
-	f.begin(&"pour")
+		check(not f.active(), "%s starts nothing" % stray)
 	f.begin(&"settle")
+	check(f.settling(), "the settle is on")
 	var peak: float = 0.0
 	for i: int in 60:
 		f.step(DT)
 		peak = maxf(peak, f.band_t)
 	check_close(peak, 1.06, 0.0, 0.01, "band snap overshoots about 6%%")
-	for i: int in 120:
-		f.step(DT)
-	check(not f.active(), "the feed sequence ends")
-	check_eq(f.rise_mul, 1.0, "level back to the sim's")
-	check(not f.settling(), "and the settle is over, so World lets go of the lid (JarLid)")
-
-
-func test_feed_without_a_state_times_out() -> void:
-	var f := FeedMoment.new()
-	f.begin(&"discard")
-	for i: int in int(11.0 / DT):
-		f.step(DT)
-	check(not f.active(), "eases back after the timeout")
-	check_eq(f.rise_mul, 1.0, "no stuck level")
+	check(not f.active(), "the settle ends with the band (%.2f s)" % FeedMoment.BAND_S)
+	check_eq(f.band_t, 1.0, "the band rests at the new level")
+	check(not f.settling(), "and the settle is over")
 
 
 func test_pops_are_deterministic_and_come_only_from_params() -> void:

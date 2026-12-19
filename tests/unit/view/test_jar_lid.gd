@@ -167,6 +167,61 @@ func test_lid_01_the_carry_seats_and_screws_itself_on() -> void:
 	check_close(l.t, left, 0.0, 1e-6, "a twist cancels the self-screw; it stays where the finger left it")
 
 
+## 6D (architecture §17.5, D-120): while anything is loose, a lid carried back to the mouth hovers HOVER_M above it,
+## makes `hover` once, takes no gesture and makes no `set` yet. When the hover ends it drops, seats with `set`,
+## and screws itself on after the wait. A hover that runs HOVER_WAIT_S seats anyway.
+func test_6d_the_lid_hovers_over_the_mouth_while_anything_is_loose() -> void:
+	var l := JarLid.new()
+	l.assist(true)
+	_until(l, func() -> bool: return l.is_off(), 2.0)
+	l.hover = true
+	_run(l, 0.2)
+	check_eq(l.hover_k, 0.0, "nothing rises at rest on its spot")
+	l.clear_events()
+	l.carry(0.5)
+	_run(l, JarLid.HOVER_EASE_S + DT)
+	check_close(l.hover_k, 1.0, 0.0, 1e-6, "a carry back toward the jar rises to the hover")
+	l.carry(1.0)
+	l.release_carry(true)
+	_run(l, DT)
+	check(l.hovering(), "held over the mouth")
+	check(not l.can_gesture(), "no gesture while it hovers (OD-64)")
+	check_eq(_others(l).count(&"hover"), 1, "hover once: %s" % [l.events])
+	check(not _others(l).has(&"set"), "no set yet")
+	_run(l, 1.0)
+	check(l.hovering() and l.t == 1.0, "still waiting at 1 s")
+	l.hover = false
+	var took: float = _until(l, func() -> bool: return _others(l).has(&"set"), 1.0)
+	check_between(took, 0.0, JarLid.HOVER_EASE_S + 2.0 * DT, "it drops and seats in %.2f s" % JarLid.HOVER_EASE_S)
+	check(not l.hovering(), "no longer hovering")
+	took = _until(l, func() -> bool: return l.is_on(), 3.0)
+	check_close(took, JarLid.AUTO_SCREW_WAIT_S + JarLid.AUTO_SCREW_S, 0.0, 3.0 * DT, "then screws itself on")
+	check(_others(l).has(&"snug"), "snug")
+	# A hover that never clears seats after HOVER_WAIT_S.
+	l.assist(true)
+	_until(l, func() -> bool: return l.is_off(), 2.0)
+	l.hover = true
+	l.clear_events()
+	l.carry(1.0)
+	l.release_carry(true)
+	took = _until(l, func() -> bool: return _others(l).has(&"set"), 4.0)
+	check_close(took, JarLid.HOVER_WAIT_S + JarLid.HOVER_EASE_S, 0.0, 3.0 * DT, "the wait runs out and it seats")
+	# A twist off is never a hover, and the assist screws on through it.
+	_until(l, func() -> bool: return l.is_on(), 3.0)
+	l.twist(10000.0)
+	l.release_twist()
+	_run(l, 0.1)
+	check_eq(l.hover_k, 0.0, "a lid going off doesn't rise")
+	_until(l, func() -> bool: return l.is_off(), 2.0)
+	l.carry(1.0)
+	l.release_carry(true)
+	_run(l, 0.3)
+	check(l.hovering(), "hovering again on a new trip")
+	check(l.assist(false), "the assist puts it on")
+	check(_until(l, func() -> bool: return l.is_on(), 3.0) >= 0.0, "on, straight through the hover")
+	check_eq(l.hover_k, 0.0, "and the hover is down")
+
+
 func test_qa_p6_25_a_carry_let_go_at_or_past_the_mouth_screws_itself_on() -> void:
 	for rm: bool in [false, true]:
 		for progress: float in [1.0, 1.2, 0.999999, 0.97]:

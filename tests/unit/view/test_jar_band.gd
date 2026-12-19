@@ -9,6 +9,9 @@ extends SliceUiCase
 const OC := preload("res://tests/unit/view/test_orbit_camera.gd")
 const DT: float = 1.0 / 60.0
 const SHEETS: Array[StringName] = [&"feed", &"environment", &"inspect"]
+## 6D (D-115): the feed button opens the counter, not a sheet. The feed row runs only while 6C's feed sheet
+## exists; the counter's fixed region (ux §25.3) is checked in test_hand_feed_world.gd.
+const FEED_SHEET_PATH: String = "res://src/ui/sheets/feed_sheet.gd"
 ## The matrix's three text sizes. The 160 pt minimum band itself is covered in test_orbit_camera.gd,
 ## because the bands here depend on how the sheets lay out headless.
 const TEXTS: Array[float] = [1.0, 1.25, 1.5]
@@ -53,6 +56,8 @@ func _check_device(device: String) -> void:
 		var main: Rect2 = ui.jar_region()
 		check(main.size.y > 160.0, "%s %d%%: a main region arrived" % [device, roundi(text * 100.0)])
 		for id: StringName in SHEETS:
+			if id == &"feed" and not ResourceLoader.exists(FEED_SHEET_PATH):
+				continue
 			var tag: String = "%s %d%% %s" % [device, roundi(text * 100.0), id]
 			await tap_action(id)
 			if not check(ui.sheets.has_open_sheet() and ui.sheets.current_id() == id, "%s: the sheet opened" % tag):

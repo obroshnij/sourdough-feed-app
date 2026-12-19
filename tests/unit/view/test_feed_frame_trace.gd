@@ -1,7 +1,8 @@
 extends TestCase
 ## FeedFrameTrace, the [feed] line's numbers (DeviceProbe on the iPhone, feed_pace on the Mac): intervals from
-## the first recorded frame, the entry window, the PERF-6C bars, the time at each frame cap, each interval in
-## display refreshes, and how far each prop moved between two frames.
+## the first recorded frame, the entry window, PERF-6D's bars (33.4 ms), the time at each frame cap, each interval
+## in display refreshes, how far each prop moved between two frames (every prop by name, QA-P6-35), and the
+## commit's frame kept apart.
 
 const US: int = 1000
 
@@ -32,9 +33,9 @@ func test_the_first_frame_only_starts_the_clock() -> void:
 func test_summary_entry_bars_and_caps() -> void:
 	var iv: Array[float] = []
 	var caps: Array[int] = []
-	# The entry at 60 with one 40 ms hitch (past 0.6 s by its 36th frame), then 30 fps frames, one of 55 ms, then
-	# 60 again.
-	for i: int in 36:
+	# The entry at 60 with one 40 ms hitch (691 ms by its 40th frame, inside ENTRY_S 0.7), then 30 fps frames,
+	# one of 55 ms, then 60 again.
+	for i: int in 40:
 		iv.append(40.0 if i == 5 else 16.7)
 		caps.append(60)
 	for i: int in 10:
@@ -45,17 +46,20 @@ func test_summary_entry_bars_and_caps() -> void:
 		caps.append(60)
 	var t: FeedFrameTrace = _trace(iv, caps)
 	var s: Dictionary = t.summary()
-	check_eq(int(s["frames"]), 66, "every interval")
+	check_eq(int(s["frames"]), 70, "every interval")
 	check_close(float(s["entry_max"]), 40.0, 0.0, 0.01, "the entry's hitch")
 	check_eq(int(s["over_50"]), 1, "one frame over 50 ms after the entry")
-	check_eq(int(s["over_34"]), 1, "33.3 ms frames are not over 34")
+	check_eq(int(s["over_33"]), 1, "33.3 ms frames are not over PERF-6D's 33.4")
 	check_eq(int(s["over_17"]), 10, "the 30 fps frames all missed 60")
 	check_close(float(s["max"]), 55.0, 0.0, 0.01, "max")
 	check_eq(t.cap_changes(), 2, "60, 30, 60")
 	var secs: Dictionary[int, float] = t.cap_seconds()
 	check_close(secs[30], (9.0 * 33.3 + 55.0) / 1000.0, 0.0, 1e-4, "seconds at 30")
-	check_close(float(s["spoon_max_mm"]), 1.0, 0.0, 1e-4, "the spoon moved 1 mm a frame")
-	check(t.line().begins_with("[feed] test: 66 frames"), "the line: %s" % t.line())
+	check_close(float(s["prop_max_mm"]), 1.0, 0.0, 1e-4, "the spoon moved 1 mm a frame")
+	check_eq(s["prop_max_id"], HandFeedProps.SPOON, "and it was the spoon")
+	check(t.line().begins_with("[feed] test: 70 frames"), "the line: %s" % t.line())
+	check(t.line().contains("over 33.4 ms 1"), "PERF-6D's bar in the line")
+	check(t.line().contains("commit n/a"), "no commit in this trace")
 	check(t.line().contains("GPU n/a"), "no GPU time, as on Metal")
 
 
@@ -71,3 +75,44 @@ func test_percentile_is_nearest_rank() -> void:
 	check_eq(FeedFrameTrace.percentile(v, 0.5), 3.0, "p50")
 	check_eq(FeedFrameTrace.percentile(v, 0.95), 100.0, "p95 of 5 is the last")
 	check_eq(FeedFrameTrace.percentile(PackedFloat64Array(), 0.5), 0.0, "empty is 0")
+
+
+## QA-P6-35: every prop by its node name (the four bags, the jug, the spoon), the fastest one named.
+func test_every_prop_is_tracked_and_the_fastest_is_named() -> void:
+	var t := FeedFrameTrace.new("props", 60.0)
+	var pos: Dictionary[StringName, Vector3] = {}
+	for n: StringName in HandFeedProps.BAGS + [HandFeedProps.JUG, HandFeedProps.SPOON]:
+		pos[n] = Vector3.ZERO
+	t.record(0, 0.0, 60, &"counter", pos)
+	pos[HandFeedProps.BAG_RYE] = Vector3(0.021, 0.0, 0.0)
+	pos[HandFeedProps.JUG] = Vector3(0.0, 0.004, 0.0)
+	t.record(16667, 0.0167, 60, &"pour_flour", pos)
+	check_close(float(t.prop_max_mm[HandFeedProps.BAG_RYE]), 21.0, 0.0, 1e-6, "the rye bag moved 21 mm")
+	check_close(float(t.prop_max_mm[HandFeedProps.JUG]), 4.0, 0.0, 1e-6, "the jug 4 mm")
+	var fastest: Array = t.prop_step_max()
+	check_eq(fastest[0], HandFeedProps.BAG_RYE, "the bag is the fastest")
+	check_close(float(fastest[1]), 21.0, 0.0, 1e-4, "at 21 mm")
+	check(t.line().contains("prop step max 21.0 mm (%s)" % HandFeedProps.BAG_RYE), "named in the line: %s" % t.line())
+
+
+## QA-P6-35: the commit's frame (the first drawn after mark_commit) is printed on its own and kept out of the
+## percentiles.
+func test_the_commit_frame_is_kept_apart() -> void:
+	var t := FeedFrameTrace.new("commit", 60.0)
+	var pos: Dictionary[StringName, Vector3] = {}
+	var now: int = 0
+	t.record(now, 0.0, 60, &"counter", pos)
+	for i: int in 10:
+		now += 16667
+		t.record(now, 0.0167, 60, &"counter", pos)
+	t.mark_commit()
+	now += 58000
+	t.record(now, 0.058, 60, &"counter", pos)
+	for i: int in 5:
+		now += 16667
+		t.record(now, 0.0167, 60, &"exit", pos)
+	var s: Dictionary = t.summary()
+	check_close(float(s["commit_ms"]), 58.0, 0.0, 1e-3, "the commit's 58 ms frame")
+	check_eq(int(s["frames"]), 15, "kept out of the frames")
+	check(float(s["max"]) < 17.0, "and out of the max (%.1f)" % float(s["max"]))
+	check(t.line().contains("commit 58.0 ms"), "on its own in the line: %s" % t.line())

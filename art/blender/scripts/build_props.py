@@ -1,17 +1,20 @@
-"""Sourdough: the 6C hand-feed props (art-direction §24.4), built procedurally.
+"""Sourdough: the hand-feed props (art-direction §24.4, 6D changes in §24.6), built procedurally.
 
 Run headless from the repo root:
   /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_props.py
 Options after "--": --no-preview, --preview-samples N (default 64), --check-only
 
 Writes:
-  assets/3d/kitchen_props.glb      7 props and 5 Empties. Flat, translation only, meters, one material M_Prop
+  assets/3d/kitchen_props.glb      9 props (4 of them flour bags) and 6 Empties. Flat, translation only, meters,
+                                   one material M_Prop
   art/blender/kitchen_props.blend  the props with the preview set (jar on the scale, counter, wall, lights)
   art/previews/props_v0_*.png      the step framings and a check sheet
+  art/previews/props_v1_*.png      6D: the bags, the spoon close up
 
 The vertex contract for M_Prop (T2 rebuilds the material as a shader, the GLB's is a placeholder):
   COLOR.a    1.0 oak (lid_oak_detail.png, triplanar in object space, as on the lid)
-             0.5 the flour surface in the canister, tinted by `flour_tint`
+             0.5 a flour surface tinted by `flour_tint` (kept in the contract; no 6D prop uses it: each bag's
+                 flour is plain, in its own flour's color)
              0.25 the discard in the bowl, tinted by `fill_tint` (the starter's tint)
              0.0 plain
              Every face carries one code, so a code is never interpolated. Decode with 0.75 / 0.375 / 0.125.
@@ -40,6 +43,7 @@ import build_jar as bj  # noqa: E402
 import bake_kitchen_set as bks  # noqa: E402  (oak detail node, PNG writer)
 import bake_kitchen_wall as bkw  # noqa: E402  (wall mesh, camera placement, render to array)
 import build_places as bp  # noqa: E402  (jar objects, counter material, light presets)
+import verify_glb as vg  # noqa: E402  (the counter gap check, shared with the GLB's)
 
 REPO = bj.REPO
 GLB_OUT = os.path.join(REPO, "assets", "3d", "kitchen_props.glb")
@@ -52,18 +56,27 @@ OAK, FLOUR, FILL, PLAIN = 1.0, 0.5, 0.25, 0.0
 # name: (albedo sRGB hex or None for coded faces, code, roughness, speckle)
 LOOKS = {
     "enamel": ("#EFE7D8", PLAIN, 0.32, 0.0),    # scale body, as the tight lid's enamel
-    "oak":    (None, OAK, 0.50, 0.0),           # scale platter, scoop, spoon (the shader's oak path)
+    "oak":    (None, OAK, 0.50, 0.0),           # scale platter, spoon (the shader's oak path)
     "glass":  ("#3B3732", PLAIN, 0.08, 0.0),    # display glass, dark and warm
     "bezel":  ("#3B3732", PLAIN, 0.45, 0.0),    # the display recess walls
     "tare":   ("#8E9F86", PLAIN, 0.50, 0.0),    # tare button, the set's sage
     "glaze":  ("#E6DCCA", PLAIN, 0.34, 1.0),    # discard bowl, oat glaze with speckle
     "foot":   ("#CDBB98", PLAIN, 0.85, 0.5),    # unglazed stoneware
     "fill":   (None, FILL, 0.28, 0.0),          # the discard, wet and soft
-    "can":    ("#ECE3D2", PLAIN, 0.58, 0.3),    # canister, matte cream
-    "sage":   ("#8E9F86", PLAIN, 0.50, 0.15),   # canister band
-    "flour":  (None, FLOUR, 0.95, 0.0),         # flour surface
+    "flour":  (None, FLOUR, 0.95, 0.0),         # a tinted flour surface (contract only, unused in 6D)
     "jug":    ("#F0E8DA", PLAIN, 0.24, 0.3),    # jug, cream glaze
     "jug_in": ("#8E9F86", PLAIN, 0.28, 0.2),    # sage inside the lip
+    # 6D flour bags (§24.6): paper and linen, told apart by shape and print as well as color (hard rule 7)
+    "paper_white": ("#F2EBDD", PLAIN, 0.86, 0.08),   # white_bread: tall bleached-paper bag
+    "kraft":       ("#C4A47C", PLAIN, 0.86, 0.12),   # whole_wheat: kraft paper
+    "kraft_dark":  ("#9A7D5E", PLAIN, 0.88, 0.12),   # rye: darker kraft, squat
+    "linen":       ("#E3D8C3", PLAIN, 0.92, 0.18),   # spelt: a round linen sack
+    "print_sage":  ("#8E9F86", PLAIN, 0.72, 0.0),    # printed band and sack stripes
+    "print_cream": ("#F3EADB", PLAIN, 0.72, 0.0),    # printed label and stripes
+    "flour_white_bread": ("#F4EFE6", PLAIN, 0.95, 0.0),   # each flour in its own color (FLOUR_TINTS),
+    "flour_whole_wheat": ("#D9C6A6", PLAIN, 0.95, 0.75),  # speckle as bran
+    "flour_rye":         ("#C8B9A5", PLAIN, 0.95, 0.45),
+    "flour_spelt":       ("#EDE1C6", PLAIN, 0.95, 0.20),
 }
 LOOK_NAMES = list(LOOKS)
 SPECK_HEX = "#7A6A55"
@@ -72,12 +85,25 @@ FILL_TINT_WHITE = "#F5EBD6"     # the starter's signed-off white_bread tint (Sim
 FLOUR_TINTS = {"white_bread": "#F4EFE6", "whole_wheat": "#D9C6A6", "rye": "#C8B9A5", "spelt": "#EDE1C6"}
 
 # --- Placement (Godot meters, counter top y 0; the jar's axis at x = z = 0) ----------------------------
+# 6D (§24.6): the canister and the scoop are gone (each bag pours), the jug moved to free the front right
+# for the first bag, the spoon rests on the counter in front, and the lid has its own spot for the feed.
+# Every touchable prop's place comes from the counter-view layout check (art/godot/layout_check.gd).
 POS = {
     "Prop_Scale": (0.0, 0.0, 0.0),
     "Prop_Discard_Bowl": (-0.150, 0.0, 0.0),
-    "Prop_Flour_Canister": (-0.105, 0.0, -0.140),
-    "Prop_Water_Jug": (0.120, 0.0, 0.070),
+    "Prop_Water_Jug": (0.140, 0.0, -0.080),
 }
+# flour id: (Godot x, z of the footprint center, extra turn in degrees from facing the counter camera)
+BAG_POS = {
+    "white_bread": (0.117, 0.090, 6.0),
+    "whole_wheat": (-0.128, -0.120, -4.0),
+    "rye":         (0.212, -0.380, 4.0),
+    "spelt":       (-0.080, -0.398, 0.0),
+}
+SPOON_REST = (-0.035, 0.120)      # Godot x, z of the spoon bowl's rim center at rest, on the counter in front
+SPOON_HANDLE_YAW = 48.0           # Godot yaw of the handle at rest (from +Z toward +X): toward the front right
+LID_FEED = (-0.130, 0.130)        # Godot x, z where the lid rests during the hand feed (Spot_Lid_Feed)
+COUNTER_CAM = (-12.0, 30.0, 1.40) # yaw, pitch, distance of the counter view (ux §25): bags face this camera
 SCALE_TOP = 0.020                       # the platter's top: the jar's floor while it's on the scale
 PIVOT = (-(bj.JAR_OUTER_R - bj.BASE_CORNER_R), SCALE_TOP + bj.BASE_CORNER_R, 0.0)   # base fillet center
 POUR_SPOT = (-0.142, 0.050, 0.0)
@@ -97,30 +123,35 @@ DIGIT_CAP_M = 0.009                           # Label3D cap height
 FIGTREE_CAP_EM = 0.700                        # Figtree capHeight / unitsPerEm (700 / 1000)
 
 # --- Bowl and the discard ------------------------------------------------------------------------
-BOWL_SEG = 24
+BOWL_SEG = 28
 BOWL_PROF = [(0.0400, 0.0000), (0.0425, 0.0060), (0.0545, 0.0160), (0.0605, 0.0320), (0.0625, 0.0460),
              (0.0604, 0.0497), (0.0578, 0.0455), (0.0510, 0.0290), (0.0340, 0.0145), (0.0, 0.0100)]
 BOWL_LOOKS = ["foot"] + ["glaze"] * 8
 BOWL_LIP = 5          # index of the lip top in BOWL_PROF
 BOWL_IN = 6           # first interior point
-FILL_SEG = 24
+FILL_SEG = 28
 FILL_MAX_G = 200.0    # s = 1. The bowl takes the discard (at most 195 g) and any hooch
 FILL_VISUAL = 0.65    # the mound shows 65% of the true volume (1 g taken as 1 ml), so it never looks brimful
 FILL_GRAMS = [1, 5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200]
 
-# --- Canister and scoop ---------------------------------------------------------------------------
-CAN_SEG = 32
-CAN_PROF = [(0.0500, 0.0000), (0.0500, 0.0740), (0.0500, 0.0860), (0.0500, 0.1165), (0.0486, 0.1200),
-            (0.0460, 0.1186), (0.0460, 0.1050), (0.0250, 0.1066), (0.0, 0.1072)]
-CAN_LOOKS = ["can", "sage", "can", "can", "can", "can", "flour", "flour"]
-SCOOP_SEG = 14
-SCOOP_PROF = [(0.0, -0.0270), (0.0190, -0.0170), (0.0210, 0.0000), (0.0185, 0.0000), (0.0140, -0.0190),
-              (0.0, -0.0235)]
-SCOOP_HANDLE_YAW = 290.0     # Godot yaw of the handle (from +Z toward +X): -X, turned 20 degrees toward the front
-SCOOP_HANDLE_ELEV = 20.0
-SCOOP_HANDLE_LEN = 0.048
-SCOOP_OFFSET = 0.010         # cup center from the canister axis, toward the handle
-SCOOP_SINK = 0.0017          # cup bottom into the flour
+# --- Flour bags (§24.6) --------------------------------------------------------------------------
+# Paper bags: a rounded-rectangle section (3 points per corner, 12 around), the top rolled down into a soft
+# cuff, the flour a little below it. The spelt sack is round (14 around) with a folded top.
+#   W, D: footprint (m), RC: corner radius, H: body height below the roll, ROLL: the roll's height
+BAGS = {
+    "white_bread": dict(kind="paper", W=0.074, D=0.052, RC=0.009, H=0.118, ROLL=0.011, look="paper_white",
+                        prints=[("band", "print_sage", 0.050, 0.066)]),
+    "whole_wheat": dict(kind="paper", W=0.078, D=0.056, RC=0.009, H=0.096, ROLL=0.011, look="kraft",
+                        prints=[("label", "print_cream", 0.050, 0.042, 0.034)]),
+    "rye":         dict(kind="paper", W=0.088, D=0.062, RC=0.010, H=0.070, ROLL=0.010, look="kraft_dark",
+                        prints=[("band", "print_cream", 0.024, 0.030), ("band", "print_cream", 0.037, 0.043)]),
+    "spelt":       dict(kind="sack", R=0.040, H=0.086, look="linen",
+                        prints=[("stripes", "print_sage", 3, 0.0040, 0.0060, 0.012, 0.074)]),
+}
+BAG_FLOUR_DROP = 0.012       # flour surface below the top of the roll
+BAG_MOUND = 0.004            # the flour's soft heap in the middle
+BAG_PRINT_OFF = 0.0004       # printed decals sit this far off the paper
+SACK_SEG = 14
 
 # --- Jug ------------------------------------------------------------------------------------------
 JUG_SEG = 24
@@ -128,20 +159,31 @@ JUG_PROF = [(0.0, 0.0025), (0.0330, 0.0000), (0.0385, 0.0060), (0.0425, 0.0320),
             (0.0345, 0.0960), (0.0362, 0.1075), (0.0346, 0.1100), (0.0326, 0.1072), (0.0318, 0.0880),
             (0.0, 0.0640)]
 JUG_LOOKS = ["foot", "jug", "jug", "jug", "jug", "jug", "jug", "jug_in", "jug_in", "jug_in"]
-JUG_HANDLE = [(0.0330, 0.0920), (0.0450, 0.0965), (0.0590, 0.0935), (0.0675, 0.0805), (0.0690, 0.0620),
-              (0.0640, 0.0450), (0.0530, 0.0350), (0.0395, 0.0300)]
+JUG_HANDLE = [(0.0330, 0.0920), (0.0500, 0.0962), (0.0645, 0.0880), (0.0690, 0.0680), (0.0650, 0.0470),
+              (0.0530, 0.0350), (0.0395, 0.0300)]
+JUG_HANDLE_SIDES = 8        # a round handle (6C's was a flat hexagon)
 
-# --- Spoon ----------------------------------------------------------------------------------------
-SPOON_SEG = 10
-SPOON_A, SPOON_B = 0.025, 0.0175        # bowl half length and half width
-SPOON_HANDLE_YAW = 250.0                # Godot yaw of the handle: -X, turned 20 degrees toward the back
-SPOON_C = -0.006                        # spoon bowl center from the bowl axis, along the handle direction
+# --- Spoon (6D, §24.6) ----------------------------------------------------------------------------
+# One continuous loft along local +X (toward the handle end), +Z out of the bowl, origin at the bowl's rim
+# center. Every section has 2 * SPOON_M + 2 points: the bowl's underside, a soft rim and the dish on top, then
+# the same points on a round handle, so the bowl flows into the handle with smooth normals and no caps.
+SPOON_M = 5
+SPOON_A_TIP, SPOON_A_BACK, SPOON_B = 0.0265, 0.0290, 0.0178    # bowl half lengths (tip, neck side), half width
+SPOON_DEPTH, SPOON_DISH, SPOON_RIM = 0.0088, 0.0060, 0.0016     # underside depth, dish depth, rim width
+SPOON_TIP_DEG = (15.0, 31.0, 47.0, 63.0, 78.0, 90.0)            # bowl stations, tip side (ellipse angles):
+SPOON_BACK_DEG = (18.0, 38.0, 56.0, 73.0)                       # and on the neck side. 20 degree steps at most,
+                                                                # so the outline stays round in the stir view
+SPOON_NECK_DEG, SPOON_NECK_BLEND = 70.0, 0.6                    # neck stations blend toward a round section
+# handle stations: (x, half width, half height, center z)
+SPOON_HANDLE = [(0.0335, 0.0041, 0.0030, -0.0030), (0.1250, 0.0052, 0.0033, -0.0025),
+                (0.1660, 0.0058, 0.0035, -0.0021), (0.1726, 0.0045, 0.0028, -0.0021)]
+SPOON_END = 0.1752
 
 AO_RAYS = 64
 AO_DIST = 0.03
 AO_STRENGTH = 0.6
 
-BUDGET_TRIS = 2300
+BUDGET_TRIS = 2600          # D-112 feed set under 16k with every cover; QA's props test caps 2,600
 TRAPZ = getattr(np, "trapezoid", None) or np.trapz
 
 
@@ -438,7 +480,7 @@ def build_scale(coll, mat):
     # The tare button, a low dome sitting in the top face.
     tc = gdir(TARE_THETA) * TARE_POS_R
     lathe(pm, [(TARE_R, BODY_TOP - 0.0002), (TARE_R * 0.75, BODY_TOP + 0.0010), (0.0, BODY_TOP + 0.0014)],
-          ["tare"] * 2, 8, center=(tc.x, tc.y), custom=False)
+          ["tare"] * 2, 12, center=(tc.x, tc.y), custom=False)
     ob = finish(pm, coll, POS["Prop_Scale"], mat=mat)
     disp = gc + Vector((0.0, 0.0, 0.0003))
     em = 1000.0 * DIGIT_CAP_M / FIGTREE_CAP_EM
@@ -544,31 +586,9 @@ def build_fill(coll, mat, prof):
     return finish(pm, coll, (bx, 0.0, bz), counter=False, mat=mat)
 
 
-def build_canister(coll, mat):
-    pm = PropMesh("Prop_Flour_Canister")
-    lathe(pm, CAN_PROF, CAN_LOOKS, CAN_SEG, hard=(0, 6),
-          fixed={1: (1, 0), 2: (1, 0), 3: (1, 0), 5: (-1, 0), 8: (0, 1)})
-    ob = finish(pm, coll, POS["Prop_Flour_Canister"], counter_weight=0.5, mat=mat)
-    ob["rim_y_m"] = CAN_PROF[4][1]
-    ob["flour_y_m"] = CAN_PROF[6][1]
-    ob["inner_radius_m"] = CAN_PROF[5][0]
-    return ob
-
-
-def scoop_origin():
-    h = gdir(SCOOP_HANDLE_YAW)
-    cx, _, cz = POS["Prop_Flour_Canister"]
-    c = g2b(cx, 0.0, cz) + h * SCOOP_OFFSET
-    flour = np.interp(SCOOP_OFFSET, [0.0, CAN_PROF[7][0], CAN_PROF[6][0]],
-                      [CAN_PROF[8][1], CAN_PROF[7][1], CAN_PROF[6][1]])
-    c.z = flour - SCOOP_SINK - SCOOP_PROF[0][1]
-    return c, h
-
-
-def tube(pm, path, sections, look, cap_end=False, cap_start=False, binormal=None):
-    """A prism along `path` (Blender points). sections[k] = (half width, half thickness); width runs
-    along `binormal` (or the horizontal perpendicular), thickness in the path's own plane."""
-    n = 6
+def tube(pm, path, sections, look, cap_end=False, cap_start=False, binormal=None, n=6):
+    """A prism along `path` (Blender points) with n sides. sections[k] = (half width, half thickness); width
+    runs along `binormal` (or the horizontal perpendicular), thickness in the path's own plane."""
     rings = []
     for k, p in enumerate(path):
         t = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
@@ -598,22 +618,6 @@ def tube(pm, path, sections, look, cap_end=False, cap_start=False, binormal=None
     return rings
 
 
-def build_scoop(coll, mat):
-    pm = PropMesh("Prop_Flour_Scoop")
-    lathe(pm, SCOOP_PROF, ["oak"] * 5, SCOOP_SEG, custom=False)
-    c, h = scoop_origin()
-    e = math.radians(SCOOP_HANDLE_ELEV)
-    axis = (h * math.cos(e) + Vector((0.0, 0.0, math.sin(e)))).normalized()
-    p0 = h * 0.0200 + Vector((0.0, 0.0, -0.0030))
-    path = [p0, p0 + axis * (SCOOP_HANDLE_LEN * 0.5), p0 + axis * SCOOP_HANDLE_LEN]
-    tube(pm, path, [(0.0045, 0.0030), (0.0040, 0.0027), (0.0036, 0.0025)], "oak", cap_end=True)
-    ob = finish(pm, coll, b2g(c), counter=False, mat=mat)
-    ob["handle_dir"] = r4(b2g(axis))
-    ob["cup_radius_m"] = SCOOP_PROF[2][0]
-    ob["cup_depth_m"] = -SCOOP_PROF[0][1]
-    return ob
-
-
 def build_jug(coll, mat):
     pm = PropMesh("Prop_Water_Jug")
     jx, _, jz = POS["Prop_Water_Jug"]
@@ -635,98 +639,247 @@ def build_jug(coll, mat):
     hdir = -to_jar
     path = [hdir * rho + Vector((0.0, 0.0, z)) for rho, z in JUG_HANDLE]
     bn = Vector((0.0, 0.0, 1.0)).cross(hdir).normalized()
-    tube(pm, path, [(0.0070, 0.0036)] * len(path), "jug", binormal=bn)
+    tube(pm, path, [(0.0062, 0.0040)] * len(path), "jug", binormal=bn, n=JUG_HANDLE_SIDES)
     ob = finish(pm, coll, POS["Prop_Water_Jug"], mat=mat)
     ob["spout_dir"] = r4(b2g(to_jar))
     ob["spout_tip_m"] = r4(b2g(tip))
     return ob, tip
 
 
-def spoon_local():
-    """Spoon points in its own frame: +X toward the handle end, +Z out of the bowl, origin at the bowl's
-    rim center. Returns (rings, handle path, sections) as plain vectors."""
-    prof = [(0.0, -0.0085, 0.0), (0.64, -0.0072, 0.0015), (1.0, -0.0012, 0.0015), (1.0, 0.0, 0.0),
-            (0.62, -0.0040, 0.0), (0.0, -0.0055, 0.0)]
-    rings = []
-    for f, z, grow in prof:
-        if f == 0.0:
-            rings.append([Vector((0.0, 0.0, z))])
-            continue
-        rings.append([Vector(((SPOON_A + grow) * f * math.cos(2 * math.pi * i / SPOON_SEG),
-                              (SPOON_B + grow) * f * math.sin(2 * math.pi * i / SPOON_SEG), z))
-                      for i in range(SPOON_SEG)])
-    path = [Vector((0.0235, 0.0, -0.0035)), Vector((0.075, 0.0, -0.0030)), Vector((0.175, 0.0, -0.0020))]
-    secs = [(0.0035, 0.0025), (0.0042, 0.0031), (0.0050, 0.0037)]
-    return rings, path, secs
+def spoon_sections():
+    """The spoon's sections in its own frame (+X toward the handle end, +Z out of the bowl, origin at the
+    bowl's rim center), each with 2 * SPOON_M + 2 points in the same order: the bowl's underside from +Y to
+    -Y, then the dish from -Y back to +Y. Handle sections put the same points round an ellipse, so the loft
+    never changes topology. Returns (sections, tip pole, end pole)."""
+    M = SPOON_M
+
+    def bowl(x, w, dmin=0.0):
+        f = w / SPOON_B
+        d = max(0.001 + (SPOON_DEPTH - 0.001) * f ** 0.7, dmin)
+        dish = SPOON_DISH * f ** 1.1
+        rim = min(SPOON_RIM, 0.45 * w)
+        pts = [Vector((x, w * math.cos(math.pi * i / M), -0.0010 - (d - 0.0010) * math.sin(math.pi * i / M)))
+               for i in range(M + 1)]
+        pts += [Vector((x, -(w - rim) * math.cos(math.pi * j / M), -dish * math.sin(math.pi * j / M)))
+                for j in range(M + 1)]
+        return pts
+
+    def ellipse(x, hw, hh, zc):
+        pts = []
+        for k in range(2 * M + 2):
+            if k <= M:
+                a = -math.pi * (k + 0.5) / (M + 1)
+            else:
+                a = math.pi - math.pi * (k - M - 1 + 0.5) / (M + 1)
+            pts.append(Vector((x, hw * math.cos(a), zc + hh * math.sin(a))))
+        return pts
+
+    secs = []
+    for deg in SPOON_TIP_DEG:
+        t = math.radians(deg)
+        secs.append(bowl(-SPOON_A_TIP * math.cos(t), SPOON_B * math.sin(t)))
+    for deg in SPOON_BACK_DEG:
+        t = math.radians(deg)
+        x, w = SPOON_A_BACK * math.sin(t), SPOON_B * math.cos(t)
+        # Toward the neck the bowl never gets thinner than the handle: a side view showed a waist there.
+        _, _, hh, zc = SPOON_HANDLE[0]
+        sec = bowl(x, w, hh - zc)
+        if deg >= SPOON_NECK_DEG:
+            # The neck: most of the way from the bowl's dished section to the handle's round one, so the top
+            # goes from concave to convex over two stations, not one (a side view showed a crease there).
+            rnd = ellipse(x, w, hh, zc)
+            sec = [a.lerp(b, SPOON_NECK_BLEND) for a, b in zip(sec, rnd)]
+        secs.append(sec)
+    for x, hw, hh, zc in SPOON_HANDLE:
+        secs.append(ellipse(x, hw, hh, zc))
+    tip = Vector((-SPOON_A_TIP, 0.0, -0.0009))
+    end = Vector((SPOON_END, 0.0, SPOON_HANDLE[-1][3]))
+    return secs, tip, end
 
 
-def spoon_pose(alpha_deg, c):
-    """Rotation and origin (Blender, relative to the bowl's base center) of the spoon tipped by alpha,
-    dropped into the bowl until it touches."""
+def spoon_rest():
+    """The spoon lying on the counter: turned to SPOON_HANDLE_YAW and tilted until the bowl's underside and
+    the handle's end both touch. Returns (rotation, lift of the origin above the counter, tilt in degrees)."""
+    secs, tip, end = spoon_sections()
+    pts = [p for sec in secs for p in sec] + [tip, end]
     h = gdir(SPOON_HANDLE_YAW)
-    rot = Matrix.Rotation(math.atan2(h.y, h.x), 3, "Z") @ Matrix.Rotation(-math.radians(alpha_deg), 3, "Y")
-    rings, path, secs = spoon_local()
-    pts = [p for r in rings for p in r]
-    for (hw, ht), p in zip(secs, path):
-        for i in range(6):
-            a = 2.0 * math.pi * i / 6
-            pts.append(p + Vector((0.0, hw * math.cos(a), ht * math.sin(a))))
-    for k in range(len(path) - 1):         # extra samples under the handle, where it meets the lip
-        for t in np.linspace(0.0, 1.0, 24):
-            p = path[k].lerp(path[k + 1], t)
-            ht = secs[k][1] + (secs[k + 1][1] - secs[k][1]) * t
-            pts.append(p - Vector((0.0, 0.0, ht)))
-    base = h * c
-    need_in, need_lip = -1.0, -1.0
-    lip_r0, lip_r1 = BOWL_PROF[BOWL_IN][0], BOWL_PROF[BOWL_LIP - 1][0]
-    lip_pts = BOWL_PROF[BOWL_LIP - 1:BOWL_IN + 1][::-1]
-    for p in pts:
-        q = rot @ p + base
-        r = math.hypot(q.x, q.y)
-        if r <= lip_r0:
-            need_in = max(need_in, bowl_interior(r) - q.z)
-        elif r <= lip_r1:
-            need_lip = max(need_lip, float(np.interp(r, [x[0] for x in lip_pts], [x[1] for x in lip_pts])) - q.z)
-    return rot, base, need_in, need_lip
+    yaw = Matrix.Rotation(math.atan2(h.y, h.x), 3, "Z")
 
+    def gap(beta):
+        r = Matrix.Rotation(-math.radians(beta), 3, "Y")
+        q = [r @ p for p in pts]
+        zb = min(v.z for v, p in zip(q, pts) if p.x < 0.04)
+        zh = min(v.z for v, p in zip(q, pts) if p.x > 0.10)
+        return zb - zh
 
-def solve_spoon():
-    """The tip angle at which the spoon rests on both the bowl's floor and its lip."""
-    lo, hi = 5.0, 50.0
-    for _ in range(40):
+    lo, hi = -12.0, 12.0
+    for _ in range(50):
         mid = 0.5 * (lo + hi)
-        _, _, a, b = spoon_pose(mid, SPOON_C)
-        if b > a:       # the handle sits lower on the lip than the bowl on the floor: tip it more
+        if gap(mid) > 0.0:
             lo = mid
         else:
             hi = mid
-    alpha = 0.5 * (lo + hi)
-    rot, base, a, b = spoon_pose(alpha, SPOON_C)
-    base.z += max(a, b)
-    return alpha, rot, base
+    beta = 0.5 * (lo + hi)
+    rot = yaw @ Matrix.Rotation(-math.radians(beta), 3, "Y")
+    lift = -min((rot @ p).z for p in pts)
+    return rot, lift, beta
 
 
 def build_spoon(coll, mat):
     pm = PropMesh("Prop_Spoon")
-    alpha, rot, base = solve_spoon()
-    rings, path, secs = spoon_local()
-    vr = []
-    for r in rings:
-        verts = [pm.v(rot @ p) for p in r]
-        vr.append(verts * SPOON_SEG if len(verts) == 1 else verts)
-    for k in range(len(vr) - 1):
-        for i in range(SPOON_SEG):
-            j = (i + 1) % SPOON_SEG
-            pm.face([vr[k][i], vr[k][j], vr[k + 1][j], vr[k + 1][i]], "oak")
-    pm.mark_ring_sharp(vr[3])
-    tube(pm, [rot @ p for p in path], secs, "oak", cap_end=True, cap_start=True,
-         binormal=(rot @ Vector((0.0, 1.0, 0.0))).normalized())
-    bx, _, bz = POS["Prop_Discard_Bowl"]
-    origin = g2b(bx, 0.0, bz) + base
-    ob = finish(pm, coll, b2g(origin), counter=False, mat=mat)
+    rot, lift, beta = spoon_rest()
+    secs, tip, end = spoon_sections()
+    n = len(secs[0])
+    ring = [[pm.v(rot @ p) for p in sec] for sec in secs]
+    # The loop's turning sense, so each quad's outward normal is known from its section edge.
+    loop = secs[3]
+    area = sum(loop[i].y * loop[(i + 1) % n].z - loop[(i + 1) % n].y * loop[i].z for i in range(n))
+    sgn = 1.0 if area > 0.0 else -1.0
+    for k in range(len(secs) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            e = (secs[k][j] - secs[k][i]) + (secs[k + 1][j] - secs[k + 1][i])
+            want = rot @ Vector((0.0, sgn * e.z, -sgn * e.y))
+            pm.face([ring[k][i], ring[k][j], ring[k + 1][j], ring[k + 1][i]], "oak", want=want)
+    vt, ve = pm.v(rot @ tip), pm.v(rot @ end)
+    for i in range(n):
+        j = (i + 1) % n
+        pm.face([vt, ring[0][j], ring[0][i]], "oak", want=rot @ Vector((-1.0, 0.0, 0.0)))
+        pm.face([ve, ring[-1][i], ring[-1][j]], "oak", want=rot @ Vector((1.0, 0.0, 0.0)))
+    sx, sz = SPOON_REST
+    ob = finish(pm, coll, (sx, lift, sz), mat=mat)
     ob["handle_dir"] = r4(b2g(rot @ Vector((1.0, 0.0, 0.0))))
-    ob["length_m"] = round(path[-1].x + SPOON_A + 0.0015, 4)
-    ob["rest_tilt_deg"] = round(alpha, 1)
+    ob["up_dir"] = r4(b2g(rot @ Vector((0.0, 0.0, 1.0))))
+    ob["length_m"] = round(SPOON_END + SPOON_A_TIP, 4)
+    ob["bowl_m"] = [round(SPOON_A_TIP + SPOON_A_BACK, 4), round(2.0 * SPOON_B, 4)]
+    ob["rest_tilt_deg"] = round(beta, 2)
+    return ob
+
+
+# =============================================================================
+# THE FLOUR BAGS (6D, §24.6)
+# =============================================================================
+def counter_cam_xz():
+    yaw, pitch, dist = COUNTER_CAM
+    h = dist * math.cos(math.radians(pitch))
+    return h * math.sin(math.radians(yaw)), h * math.cos(math.radians(yaw))
+
+
+def bag_axes(flour):
+    """Blender (u, w): w is the bag's front normal (toward the counter camera, plus its turn), u along its
+    width, with u x w = +Z so rounded_rect() runs counterclockwise from above."""
+    x, z, turn = BAG_POS[flour]
+    cx, cz = counter_cam_xz()
+    face = math.degrees(math.atan2(cx - x, cz - z)) + turn
+    return gdir(face - 90.0), gdir(face), face
+
+
+def build_bag(coll, mat, flour):
+    spec = BAGS[flour]
+    pm = PropMesh("Prop_Flour_Bag_" + flour)
+    u, w, face = bag_axes(flour)
+    up = Vector((0.0, 0.0, 1.0))
+    o = Vector((0.0, 0.0, 0.0))
+    look = spec["look"]
+    if spec["kind"] == "paper":
+        W, D, RC, H, ROLL = spec["W"], spec["D"], spec["RC"], spec["H"], spec["ROLL"]
+        top = H + ROLL
+        # (offset from the footprint's outline, height): bottom edge, body top, the roll, its top, the flour
+        prof = [(0.0, 0.0), (0.0006, H), (0.0032, H + ROLL * 0.45), (0.0012, top), (-0.0016, top - BAG_FLOUR_DROP)]
+
+        def ring_at(off, zz):
+            return [pm.v(p) for p in rounded_rect(o + up * zz, u, w, W / 2 + off, D / 2 + off, RC + off)]
+        mouth_half = [W / 2 - 0.0016, D / 2 - 0.0016]
+        lip_out = D / 2 + 0.0012
+    else:
+        R, H = spec["R"], spec["H"]
+        top = H + 0.0115
+        prof = [(R - 0.0045, 0.0), (R, 0.032), (R - 0.0045, H), (R - 0.0005, H + 0.0060), (R - 0.0030, top),
+                (R - 0.0060, top - BAG_FLOUR_DROP)]
+        phase = math.atan2(w.y, w.x)
+
+        def ring_at(r, zz):
+            return [pm.v((math.cos(phase + 2 * math.pi * i / SACK_SEG) * r,
+                          math.sin(phase + 2 * math.pi * i / SACK_SEG) * r, zz)) for i in range(SACK_SEG)]
+        mouth_half = [R - 0.0060, R - 0.0060]
+        lip_out = R - 0.0030
+    rings = [ring_at(a, b) for a, b in prof]
+    n = len(rings[0])
+    for k in range(len(rings) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            q = [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]
+            ctr = sum((v.co for v in q), Vector()) / 4.0
+            inside = k == len(rings) - 2          # the inner wall faces the bag's axis
+            want = Vector((-ctr.x, -ctr.y, 0.0)) if inside else Vector((ctr.x, ctr.y, 0.0))
+            pm.face(q, look, want=want)
+    pm.face(list(reversed(rings[0])), look, [-up] * n, want=-up)
+    fz = prof[-1][1]
+    pole = pm.v((0.0, 0.0, fz + BAG_MOUND))
+    for i in range(n):
+        j = (i + 1) % n
+        pm.face([pole, rings[-1][i], rings[-1][j]], "flour_" + flour, want=up)
+    pm.mark_ring_sharp(rings[0])
+    pm.mark_ring_sharp(rings[-1])
+
+    # Prints: decals a hair off the paper, never words (hard rule 3).
+    for pr in spec["prints"]:
+        if pr[0] == "band":
+            _, plook, z0, z1 = pr
+            ra = [pm.v(p) for p in rounded_rect(o + up * z0, u, w, W / 2 + 0.0006 * z0 / H + BAG_PRINT_OFF,
+                                                D / 2 + 0.0006 * z0 / H + BAG_PRINT_OFF, RC + BAG_PRINT_OFF)]
+            rb = [pm.v(p) for p in rounded_rect(o + up * z1, u, w, W / 2 + 0.0006 * z1 / H + BAG_PRINT_OFF,
+                                                D / 2 + 0.0006 * z1 / H + BAG_PRINT_OFF, RC + BAG_PRINT_OFF)]
+            for i in range(len(ra)):
+                j = (i + 1) % len(ra)
+                ctr = (ra[i].co + ra[j].co) * 0.5
+                pm.face([ra[i], ra[j], rb[j], rb[i]], plook, want=Vector((ctr.x, ctr.y, 0.0)))
+        elif pr[0] == "label":
+            _, plook, zc, lw, lh = pr
+            c = o + up * zc + w * (D / 2 + 0.0006 * zc / H + BAG_PRINT_OFF)
+            pts = rounded_rect(c, u, up, lw / 2, lh / 2, 0.0045)
+            pm.face([pm.v(p) for p in pts], plook, [w] * len(pts), want=w)
+        elif pr[0] == "stripes":
+            _, plook, count, sw, gap, z0, z1 = pr
+            # On the sack's facets: the radius of the faceted surface at angle a from the front vertex.
+            seg = 2.0 * math.pi / SACK_SEG
+
+            def facet_r(r, a):
+                m = (math.floor(a / seg) + 0.5) * seg
+                return r * math.cos(seg / 2.0) / math.cos(a - m)
+
+            def prof_r(zz):
+                zs = [p[1] for p in prof[:3]]
+                return float(np.interp(zz, zs, [p[0] for p in prof[:3]]))
+            for s_i in range(count):
+                ac = (s_i - (count - 1) / 2.0) * (sw + gap) / R
+                cols = []
+                for a in (ac - 0.5 * sw / R, ac + 0.5 * sw / R):
+                    col = []
+                    for zz in (z0, prof[1][1], z1):
+                        r = facet_r(prof_r(zz), a % (2.0 * math.pi)) + BAG_PRINT_OFF
+                        col.append(pm.v((math.cos(phase + a) * r, math.sin(phase + a) * r, zz)))
+                    cols.append(col)
+                for k in range(2):
+                    q = [cols[0][k], cols[1][k], cols[1][k + 1], cols[0][k + 1]]
+                    ctr = sum((v.co for v in q), Vector()) / 4.0
+                    pm.face(q, plook, want=Vector((ctr.x, ctr.y, 0.0)))
+
+    x, z, _ = BAG_POS[flour]
+    ob = finish(pm, coll, (x, 0.0, z), mat=mat)
+    base = Vector((x, 0.0, z))
+    gu, gw = Vector(b2g(u)), Vector(b2g(w))
+    ob["flour"] = flour
+    ob["mouth_center_m"] = r4(base + Vector((0.0, top, 0.0)))
+    ob["mouth_half_m"] = [round(mouth_half[0], 4), round(mouth_half[1], 4)]
+    ob["mouth_u"] = r4(gu)
+    ob["mouth_w"] = r4(gw)
+    ob["pour_lip_m"] = r4(base + Vector((0.0, top, 0.0)) + gw * lip_out)
+    ob["flour_y_m"] = round(fz, 4)
+    ob["grip_m"] = r4(base + Vector((0.0, 0.6 * top, 0.0)))
+    ob["height_m"] = round(top + 0.0, 4)
+    ob["footprint_m"] = ([spec["W"], spec["D"]] if spec["kind"] == "paper" else [2 * spec["R"], 2 * spec["R"]])
+    ob["front_yaw_deg"] = round(face, 2)
     return ob
 
 
@@ -855,18 +1008,74 @@ def tip_check(glass, bowl, scale):
     return lowest, clear, b2g(low)
 
 
-def footprint_gaps():
-    lid = (bj.LID_SPOT[0], -bj.LID_SPOT[1])
-    disks = {"scale": ((0.0, 0.0), SCALE_R), "bowl": ((-0.150, 0.0), BOWL_PROF[4][0]),
-             "canister": ((-0.105, -0.140), CAN_PROF[0][0]), "jug": ((0.120, 0.070), 0.0425),
-             "lid spot": (lid, bj.LID_R)}
-    out = {}
-    names = list(disks)
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            (pa, ra), (pb, rb) = disks[a], disks[b]
-            out["%s - %s" % (a, b)] = round(1000.0 * (math.dist(pa, pb) - ra - rb), 1)
+def world_tris(ob):
+    """An object's triangles in Godot world space, for verify_glb's counter gap check."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    me = ev.to_mesh()
+    me.calc_loop_triangles()
+    mw = ob.matrix_world
+    co = [b2g(mw @ v.co) for v in me.vertices]
+    out = [tuple(co[i] for i in t.vertices) for t in me.loop_triangles]
+    ev.to_mesh_clear()
     return out
+
+
+def footprint_gaps(objs):
+    """Plan-view gaps (mm) between the props on the counter and the lid at Spot_Lid_Feed, height by height
+    (verify_glb.counter_gaps, the same check the GLB gets)."""
+    gaps = vg.counter_gaps({n: world_tris(o) for n, o in objs.items()})
+    return {"%s - %s" % k: (round(1000.0 * v, 1) if v <= vg.GAP_NEAR else ">30") for k, v in
+            sorted(gaps.items(), key=lambda kv: kv[1])}
+
+
+WALL_GAP_MIN = 0.004              # every prop stays this far in front of the curved kitchen wall, in plan
+
+
+def wall_gap(ob):
+    """The smallest plan distance (m) from a prop to the kitchen wall's arc (bake_kitchen_wall: a circle of
+    WALL_R about Godot z WALL_CZ). Negative means the prop goes through the wall."""
+    best = 1e9
+    for t in world_tris(ob):
+        for x, _, z in t:
+            best = min(best, bkw.WALL_R - math.hypot(x, z - bkw.WALL_CZ))
+    return best
+
+
+POUR_TIPS = (100.0, 125.0)        # tip angles (deg) the pour check tries: past level, so the flour slides out
+POUR_INSET = 0.010                # the lip sits this far inside the mouth's inner edge, in plan
+POUR_LIFT = 0.010                 # and this far above the rim
+
+
+def pour_check(ob):
+    """ux §25.3's pour, as geometry: the bag turned so its lip faces the mouth's center, tipped about the lip,
+    the lip POUR_INSET inside the mouth and POUR_LIFT above the rim. For each tip angle, returns the lowest
+    bag point above the rim (m, must stay > 0 so nothing touches the glass). The stream falls from the lip,
+    POUR_INSET inside the mouth's inner edge. A recommendation for T2's motion, not a measurement of it."""
+    mouth_r = bj.NECK_R - bj.WALL
+    rim_y = SCALE_TOP + bj.JAR_H
+    lip = Vector(ob["pour_lip_m"])
+    w = Vector(ob["mouth_w"])
+    u = Vector(ob["mouth_u"])
+    pts = [Vector(c) for t in world_tris(ob) for c in t]
+    side = Vector((lip.x, 0.0, lip.z))
+    side = side.normalized() if side.length > 1e-6 else Vector((1.0, 0.0, 0.0))
+    target = Vector((0.0, rim_y + POUR_LIFT, 0.0)) + side * (mouth_r - POUR_INSET)
+    # Yaw so the front (w) points at the jar's axis, in plan.
+    yaw = math.atan2(-side.x, -side.z) - math.atan2(w.x, w.z)
+    out = []
+    for tip in POUR_TIPS:
+        q_yaw = Matrix.Rotation(yaw, 3, Vector((0.0, 1.0, 0.0)))
+        u2 = q_yaw @ u
+        w2 = q_yaw @ w
+        # Tip about the lip's axis so up goes toward the front: R(up) = cos t up + sin t w.
+        axis = Vector((0.0, 1.0, 0.0)).cross(w2).normalized() * -1.0
+        q_tip = Matrix.Rotation(math.radians(tip), 3, axis)
+        if (q_tip @ Vector((0.0, 1.0, 0.0))).dot(w2) < 0.0:
+            q_tip = Matrix.Rotation(-math.radians(tip), 3, axis)
+        low = min((q_tip @ (q_yaw @ (pt - lip))).y for pt in pts) + target.y - rim_y
+        out.append((tip, low))
+    return out, target
 
 
 # =============================================================================
@@ -877,7 +1086,7 @@ def preview_set(coll):
     for n, o in objs.items():
         if n != "Jar_Lid_Loose":
             o.location.z += SCALE_TOP
-    objs["Jar_Lid_Loose"].location = (bj.LID_SPOT[0], bj.LID_SPOT[1], bj.LID_SKIRT - bj.LID_SEAT_GAP)
+    objs["Jar_Lid_Loose"].location = g2b(LID_FEED[0], bj.LID_SKIRT - bj.LID_SEAT_GAP, LID_FEED[1])
     bj.build_counter(coll, (bp.mat_oak_counter(),))
     img = bpy.data.images.load(bkw.WALL_PNG)
     img.colorspace_settings.name = "sRGB"
@@ -961,6 +1170,43 @@ STEP_BAND = (0.06, 0.50)                                  # the 3D stays in this
 DEVICES = [("SE", 375, 667, 172, 587), ("13 Pro", 390, 844, 199, 730), ("17 Pro Max", 440, 956, 214, 842)]
 
 
+def bag_camera(cam, flour, dist, pitch):
+    """A close look at one bag, from the counter camera's side."""
+    x, z, _ = BAG_POS[flour]
+    _, _, face = bag_axes(flour)
+    spec = BAGS[flour]
+    h = spec["H"] + spec.get("ROLL", 0.0115)
+    cam.data.shift_y = 0.0
+    bkw.place_camera(cam, face - 8.0, pitch, dist, (x, 0.48 * h, z))
+
+
+def v1_previews(sc, cam, samples, fill, table):
+    """6D: the counter view, the four bags and the spoon close up."""
+    set_fill(fill, table, 0.0)
+    cam.data.shift_y = 0.0
+    yaw, pitch, _ = COUNTER_CAM
+    bkw.place_camera(cam, yaw, pitch, 0.88, (0.0, 0.075, -0.045))
+    render(sc, os.path.join(PREV, "props_v1_counter.png"), 720, 1280, samples)
+    tiles = []
+    for fl in BAGS:
+        bag_camera(cam, fl, 0.36, 22.0)
+        tiles.append(render(sc, os.path.join(bpy.app.tempdir, "bag_big_%s.png" % fl), 480, 480, samples))
+    gap = 6
+    sheet = np.ones((2 * 480 + gap, 2 * 480 + gap, 3), np.float32)
+    for i, t in enumerate(tiles):
+        r, c = divmod(i, 2)
+        sheet[r * (480 + gap):r * (480 + gap) + 480, c * (480 + gap):c * (480 + gap) + 480] = t
+    out = os.path.join(PREV, "props_v1_bags.png")
+    bks._png(out, np.clip(np.round(sheet * 255.0), 0, 255).astype(np.uint8), 2)
+    print("WROTE %s, reserved hues %.3f%%" % (os.path.relpath(out, REPO), 100 * bp.reserved_share(sheet)))
+    sx, sz = SPOON_REST
+    h = gdir(SPOON_HANDLE_YAW)
+    mid = Vector(b2g(h)) * 0.06 + Vector((sx, 0.004, sz))
+    bkw.place_camera(cam, SPOON_HANDLE_YAW - 80.0, 38.0, 0.30, tuple(mid))
+    render(sc, os.path.join(PREV, "props_v1_spoon.png"), 900, 700, samples)
+    set_fill(fill, table, 60.0)
+
+
 def previews(samples, objs, rig, mat_t, fill, table):
     sc = bpy.context.scene
     cam = sc.camera
@@ -973,8 +1219,7 @@ def previews(samples, objs, rig, mat_t, fill, table):
         ("on_scale", 0.0, 60.0, -12.0, 28.0, 0.50, (0.0, 0.085, 0.012), False),
         # The hooch step at §24.4's 13 Pro starting framing: 3D between 6% and 50% of the screen height
         ("bowl", TIP_MAX_DEG, 5.0, HOOCH_13PRO[0], HOOCH_13PRO[1], HOOCH_13PRO[2], HOOCH_13PRO[3], True),
-        ("canister", 0.0, 60.0, -28.0, 25.0, 0.60, (-0.055, 0.125, -0.060), False),
-        ("jug", 0.0, 60.0, 14.0, 25.0, 0.58, (0.060, 0.115, 0.035), False),
+        ("jug", 0.0, 60.0, 14.0, 25.0, 0.58, (0.070, 0.100, -0.050), False),
     ]
     starter = [objs[n] for n in ("Starter_Body", "Starter_Liner") if n in objs]
     for name, tip, grams, yaw, pitch, dist, target, step in shots:
@@ -998,6 +1243,7 @@ def previews(samples, objs, rig, mat_t, fill, table):
     set_tip(rig, 0.0)
     for o in starter:
         o.hide_render = False
+    v1_previews(sc, cam, samples, fill, table)
 
     # The check sheet: the home frame on three phones (the jar on the scale, the target 20 mm higher),
     # a plan view, the four flour tints and the discard at four weights.
@@ -1022,11 +1268,9 @@ def previews(samples, objs, rig, mat_t, fill, table):
     plan = render(sc, os.path.join(bpy.app.tempdir, "plan.png"), 600, 600, s_samples)
     cam.data.type = "PERSP"
     row2 = []
-    for fl, hexc in FLOUR_TINTS.items():
-        flour_tint.default_value = bj.hexcol(hexc)
-        bkw.place_camera(cam, -12.0, 38.0, 0.30, (-0.105, 0.108, -0.140))
-        row2.append(render(sc, os.path.join(bpy.app.tempdir, "flour_%s.png" % fl), 372, 300, s_samples))
-    flour_tint.default_value = bj.hexcol(FLOUR_TINTS["white_bread"])
+    for fl in BAGS:
+        bag_camera(cam, fl, 0.34, 24.0)
+        row2.append(render(sc, os.path.join(bpy.app.tempdir, "bag_%s.png" % fl), 372, 300, s_samples))
     row3 = []
     for g in (10.0, 50.0, 120.0, 200.0):
         set_fill(fill, table, g)
@@ -1079,11 +1323,10 @@ def main():
     fill["rule"] = ("Scale uniformly (s, s, s) from this origin, s from fill_scale_table by grams in the bowl "
                     "(discard plus any hooch), linear in between. Hide under 1 g. Never above 1.")
     fill["visual_share"] = FILL_VISUAL
-    can = build_canister(coll, mat)
-    scoop = build_scoop(coll, mat)
     jug, tip = build_jug(coll, mat)
     spoon = build_spoon(coll, mat)
-    props = [scale, bowl, fill, can, scoop, jug, spoon]
+    bags = [build_bag(coll, mat, fl) for fl in BAGS]
+    props = [scale, bowl, fill, jug, spoon] + bags
 
     jx, _, jz = POS["Prop_Water_Jug"]
     spout_g = Vector(b2g(tip)) + Vector((jx, 0.0, jz))
@@ -1101,6 +1344,10 @@ def main():
               meaning="the scale's Label3D: position here, rotation_degrees (-90, -12, 0), pixel_size = em_m / font_size"),
         empty(coll, "Spot_Jug_Spout", tuple(spout_g), dir=r4(b2g((Vector((-jx, jz, 0.0))).normalized())),
               meaning="the jug's spout tip at rest: the water stream starts here (it moves with the jug)"),
+        empty(coll, "Spot_Lid_Feed", (LID_FEED[0], bj.LID_SKIRT - bj.LID_SEAT_GAP, LID_FEED[1]), lid="Jar_Lid_Loose",
+              meaning="where the screw lid rests on the counter during the hand feed (as Spot_Lid in jar_v0.glb: "
+                      "the lid's origin here, right side up). Spot_Lid's 6B place is too close to the jar "
+                      "in the counter view"),
     ]
     total = 0
     print("%-20s %-28s %6s %6s" % ("node", "Godot position (m)", "verts", "tris"))
@@ -1111,8 +1358,12 @@ def main():
     for e in empties:
         print("%-20s %-28s" % (e.name, "(%.4f, %.4f, %.4f)" % b2g(e.location)))
     print("TOTAL props tris %d (cap %d), mesh surfaces %d" % (total, BUDGET_TRIS, len(props)))
-    print("FOOTPRINT gaps (mm):", footprint_gaps())
-    print("SPOON rests tipped %.1f degrees" % spoon["rest_tilt_deg"])
+    print("SPOON rests tilted %.2f degrees, handle_dir %s, up_dir %s" % (spoon["rest_tilt_deg"], list(spoon["handle_dir"]),
+                                                                         list(spoon["up_dir"])))
+    for b in bags:
+        print("BAG %-12s front %6.1f deg, mouth %s half %s, pour lip %s, flour y %.4f, tris %d"
+              % (b["flour"], b["front_yaw_deg"], list(b["mouth_center_m"]), list(b["mouth_half_m"]),
+                 list(b["pour_lip_m"]), b["flour_y_m"], tri_count(b)))
 
     os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)
     if "--check-only" not in argv:
@@ -1127,11 +1378,27 @@ def main():
         o.visible_shadow = False        # Godot draws no shadow maps; the counter shader fakes the jar's only
     bj.setup_render(samples, 100)
     sc.camera.data.dof.use_dof = False
+    counter = {o.name: o for o in [scale, bowl, jug, spoon] + bags}
+    counter["lid (feed spot)"] = objs["Jar_Lid_Loose"]
+    gaps = footprint_gaps(counter)
+    print("FOOTPRINT gaps (mm):", gaps)
+    gap_ok = all(v == ">30" or v >= 1000.0 * vg.GAP_MIN for v in gaps.values())
     lowest, clear, low_lip = tip_check(objs["Jar_Glass"], bowl, scale)
     print("TIP 0 to %.0f deg about (%.4f, %.4f, %.4f): lowest glass point y %.5f (scale top %.3f), "
           "glass to bowl %.1f mm at %.0f deg, low lip at (%.4f, %.4f, %.4f)"
           % (TIP_MAX_DEG, PIVOT[0], PIVOT[1], PIVOT[2], lowest, SCALE_TOP, 1000.0 * clear, TIP_MAX_DEG, *low_lip))
     tip_ok = lowest >= SCALE_TOP - 1e-5 and clear > 0.002
+    walls = {o.name: wall_gap(o) for o in [scale, bowl, jug, spoon] + bags}
+    wall_ok = all(v >= WALL_GAP_MIN for v in walls.values())
+    print("WALL nearest: " + ", ".join("%s %.1f mm" % (n, 1000.0 * v) for n, v in
+                                       sorted(walls.items(), key=lambda kv: kv[1])[:3]))
+    pour_ok = True
+    for b in bags:
+        tips, target = pour_check(b)
+        pour_ok = pour_ok and all(low > 0.0 for _, low in tips)
+        print("POUR %-12s lip at (%.4f, %.4f, %.4f), %.0f mm inside the mouth; lowest bag point above the rim: %s"
+              % (b["flour"], *target, 1000.0 * POUR_INSET,
+                 ", ".join("%.1f mm at %.0f deg" % (1000.0 * low, t) for t, low in tips)))
     set_fill(fill, table, 60.0)
     bpy.context.preferences.filepaths.save_version = 0
     if "--check-only" not in argv:
@@ -1139,9 +1406,9 @@ def main():
         print("SAVED", os.path.relpath(BLEND_OUT, REPO))
     if "--no-preview" not in argv and "--check-only" not in argv:
         previews(samples, objs, rig, mat_t, fill, table)
-    ok = total <= BUDGET_TRIS and worst <= 0.0 and tip_ok
-    print("%s: props %d tris, fill edge hidden %s, tip clear %s" % ("PASS" if ok else "FAIL", total,
-                                                                    worst <= 0.0, tip_ok))
+    ok = total <= BUDGET_TRIS and worst <= 0.0 and tip_ok and gap_ok and pour_ok and wall_ok
+    print("%s: props %d tris, fill edge hidden %s, tip clear %s, counter gaps %s, pour clear %s, wall clear %s" % (
+        "PASS" if ok else "FAIL", total, worst <= 0.0, tip_ok, gap_ok, pour_ok, wall_ok))
     print("DONE in %.1fs" % (time.time() - t0))
     if not ok:
         sys.exit(1)

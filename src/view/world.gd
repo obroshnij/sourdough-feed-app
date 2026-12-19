@@ -22,6 +22,9 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 ## before the camera leaves, so the lid is out of the way before the camera passes the rim. Checked frame
 ## by frame in tests/unit/view/test_lid_sight.gd.
 const LID_LEAD_T: float = 1.5
+## T1's frame cap hold (Bus.frame_cap_held, wave 2) and the view's source name in it.
+const FRAME_CAP_HELD: StringName = &"frame_cap_held"
+const FRAME_CAP_SOURCE: StringName = &"view"
 ## How often interaction_started is re-sent while the view is busy (Session idles IDLE_AFTER_S after the last).
 const BUSY_PING_S: float = 0.5
 ## D-104: Bus.feedback moments for the lift and the landing (Haptics.PATTERNS, T1). Their sounds play from
@@ -138,8 +141,15 @@ var _lid_jar_shown: Transform3D = Transform3D()
 var _lid_moved: bool = false
 var _lid_state_shown: StringName = JarLid.ON
 var _moldy: bool = false
-## 6C: the hand feed's props, gestures and scale (architecture §16; QA seam). Its node is "HandFeed".
+## 6D: the counter's props, gestures and scale (architecture §17; QA seam). Its node is "HandFeed".
 var hand_feed: HandFeedView
+## The free region's share of the screen height, for the counter view (HandFeedView.counter_pose).
+var _region_frac: float = 0.6
+## The screen height in pt the region was measured against (the counter view's 160 pt minimum).
+var _region_screen_h_pt: float = 0.0
+## The lid's rest and hover last shown (they move during the feed: Spot_Lid_Feed, the hover).
+var _lid_rest_shown: Transform3D = Transform3D()
+var _lid_hover_shown: float = 0.0
 ## The sim's visuals that arrived during a hand feed: shown when it ends, never during it (architecture §16.3).
 var _hf_stored: VisualParams = null
 ## The visuals shown before the hand feed began (a feed that ends without a state change goes back to them).
@@ -203,7 +213,7 @@ func _ready() -> void:
 		bus.connect(&"jar_hold_nudge", _on_hold_nudge)
 		bus.connect(&"jar_hold_allowed", _on_hold_allowed)
 		bus.connect(&"lid_requested", _on_lid_requested)
-		bus.connect(&"hand_feed_changed", _on_hand_feed_changed)
+		bus.connect(&"feed_draft_changed", _on_feed_draft_changed)
 		bus.connect(&"hand_feed_ended", _on_hand_feed_ended)
 	if follow_session:
 		bind_session(get_node_or_null(^"/root/Session") as GameSession)
@@ -565,11 +575,12 @@ func _route_press(pos: Vector2) -> StringName:
 func _press_route(pos: Vector2) -> StringName:
 	if not hold.is_on_counter():
 		return OrbitCamera.ROUTE_HELD if hold.is_held() else OrbitCamera.ROUTE_NONE
-	# 6C: a touch on the jar is the step's action; orbit and pinch are off (ux §24.2). Open and Close keep the
-	# lid's own gestures.
+	# 6D (ux §25.4): every press at the counter is the view's; orbit and pinch are off. It picks the target once:
+	# the lid, then the prop the ray meets first, the jar, a prop's rect, else the counter.
 	var feeding: bool = hand_feed != null and hand_feed.active
-	if feeding and not hand_feed.lid_step():
-		return OrbitCamera.ROUTE_FEED if hand_feed.wants_press(pos, jar_hit_rect()) else OrbitCamera.ROUTE_NONE
+	if feeding:
+		hand_feed.press_target = feed_target(pos)
+		return OrbitCamera.ROUTE_FEED
 	if _lid_gestures_ok():
 		if lid_hit_rect().has_point(pos):
 			return OrbitCamera.ROUTE_LID_TWIST
@@ -579,18 +590,36 @@ func _press_route(pos: Vector2) -> StringName:
 			var where: StringName = hit_test(rig.ray_origin(pos), rig.ray_normal(pos))
 			if where != &"starter" and where != &"glass":
 				return OrbitCamera.ROUTE_LID_CARRY
-	return OrbitCamera.ROUTE_NONE if feeding else OrbitCamera.ROUTE_ORBIT
+	return OrbitCamera.ROUTE_ORBIT
+
+
+## The counter's target under a press (FeedTouch's ids, ux §25.4). The lid comes first, never while it hovers
+## (D-120); the resting lid only where the glass isn't in front of it (QA-P6-23).
+func feed_target(pos: Vector2) -> StringName:
+	if _lid_gestures_ok():
+		if lid_hit_rect().has_point(pos):
+			return FeedTouch.LID
+		if lid_rest_hit_rect().has_point(pos):
+			var where: StringName = hit_test(rig.ray_origin(pos), rig.ray_normal(pos))
+			if where != &"starter" and where != &"glass":
+				return FeedTouch.LID
+	var origin: Vector3 = rig.ray_origin(pos)
+	var dir: Vector3 = rig.ray_normal(pos)
+	var inv: Transform3D = jar.global_transform.affine_inverse()
+	var t_jar: float = _ray_cylinder(inv * origin, (inv.basis * dir).normalized(), JarGeometry.OUTER_RADIUS_M, 0.0,
+			JarGeometry.HEIGHT_M)
+	return hand_feed.pick(pos, t_jar, jar_hit_rect())
 
 
 ## A lid gesture (a twist, a carry, a tap's assist) can start: on the counter and still, nothing owns the
 ## screen (D-099), and the lid isn't held by anything but the player or moving by itself (§15.7). A locked
 ## lid (mold, empty) still takes the gesture, to rattle.
 func _lid_gestures_ok() -> bool:
-	# 6C (architecture §16.5): T3 holds jar_hold_allowed false for the whole hand feed, and the lid's gestures
-	# follow the step instead, live only on Open and Close.
+	# 6D (architecture §17.5): T3 holds jar_hold_allowed false for the whole feed, and the lid's twist and carry
+	# stay live at the counter (in any order, D-115).
 	var allowed: bool = hold_allowed
 	if hand_feed != null and hand_feed.active:
-		allowed = hand_feed.lid_step()
+		allowed = true
 	lid.blocked = not (allowed and hold.is_on_counter() and not hold.is_moving() and _sheets_open == 0 \
 			and time_lapse == null and not covered and _move_t < 0.0 and rig.focus_target == &"")
 	return jar.lid_cover() != &"" and lid.can_gesture()
@@ -602,7 +631,7 @@ func _on_tapped(screen_pos: Vector2) -> void:
 	if rig.route == OrbitCamera.ROUTE_LID_TWIST or rig.route == OrbitCamera.ROUTE_LID_CARRY:
 		_lid_tap_pending = true
 		return
-	# 6C: a tap on the jar is a step's 1 g, not a poke or a tink.
+	# 6D: the view classifies the counter's taps itself (Bus.feed_tapped), no pokes or tinks.
 	if hand_feed.active:
 		return
 	var origin: Vector3 = rig.ray_origin(screen_pos)
@@ -834,7 +863,19 @@ func _carry_path() -> PackedVector2Array:
 	var cam: Camera3D = rig.camera
 	var j: Transform3D = jar.transform
 	var seat: Transform3D = j * jar.seated_lid(cover) * lid.seat_offset(1.0) if cover != &"" else j
-	return PackedVector2Array([cam.unproject_position(jar.lid_spot.origin), cam.unproject_position(seat.origin)])
+	return PackedVector2Array([cam.unproject_position(lid_rest().origin), cam.unproject_position(seat.origin)])
+
+
+## Where the lid rests now: Spot_Lid, or during the feed Spot_Lid_Feed (art §24.6.8), moving with the props.
+func lid_rest() -> Transform3D:
+	if hand_feed == null or not hand_feed.showing():
+		return jar.lid_spot
+	var k: float = hand_feed.lid_spot_k()
+	if k <= 0.0:
+		return jar.lid_spot
+	var feed_spot: Transform3D = hand_feed.lid_feed_spot()
+	feed_spot.basis = jar.lid_spot.basis
+	return jar.lid_spot.interpolate_with(feed_spot, k)
 
 
 ## 0 at the spot to 1 over the mouth: the finger's move since the carry began, along the path on screen.
@@ -875,13 +916,15 @@ func _on_lid_requested(open: bool) -> void:
 func _apply_lid_pose() -> void:
 	var j: Transform3D = jar.transform
 	var rattle: float = lid.rattle_deg()
-	if is_equal_approx(lid.t, _lid_t_shown) and j.is_equal_approx(_lid_jar_shown) and rattle == 0.0 and not lid.is_rattling():
+	var rest: Transform3D = lid_rest()
+	if is_equal_approx(lid.t, _lid_t_shown) and j.is_equal_approx(_lid_jar_shown) and rattle == 0.0 and not lid.is_rattling() \
+			and rest.is_equal_approx(_lid_rest_shown) and lid.hover_k == _lid_hover_shown:
 		return
-	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown)
+	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown) or lid.hover_k != _lid_hover_shown
 	_lid_t_shown = lid.t
 	_lid_jar_shown = j
-	# Spot_Lid whole (art §24.1: no yaw today; a yaw on the Empty would show).
-	var rest: Transform3D = jar.lid_spot
+	_lid_rest_shown = rest
+	_lid_hover_shown = lid.hover_k
 	var poses: Dictionary[StringName, Transform3D] = {}
 	for cover: StringName in JarView.LID_COVERS:
 		if not jar.covers.has(cover):
@@ -905,7 +948,13 @@ func _apply_lid_pose() -> void:
 func _step_lid(delta: float) -> void:
 	lid.reduce_motion = reduce_motion
 	_lid_moved = false
+	# 6D (architecture §17.5): with anything loose a carried lid hovers over the mouth for the close stir.
+	lid.hover = hand_feed != null and hand_feed.active and hand_feed.draft != null and hand_feed.draft.loose_g() > 0.0
 	lid.step(delta)
+	if hand_feed != null:
+		# The mouth is clear once the lid is lifted off the neck (a carry, or at rest on its spot).
+		hand_feed.lid_off = lid.t >= 1.0 + JarLid.LIFT_U - 1e-4 and not lid.hovering()
+		hand_feed.lid_hover = lid.hovering()
 	_apply_lid_pose()
 	if _view_letting_go and (not rig.is_animating() or not sight_crosses(lid_zone())):
 		_view_letting_go = false
@@ -944,6 +993,10 @@ func _drain_lid_events() -> void:
 	for i: int in lid.events.size():
 		var e: StringName = lid.events[i]
 		var why: StringName = lid.event_causes[i]
+		if e == &"hover":
+			# The carried lid reached the mouth with something loose: T3 runs the close stir (§17.5).
+			_bus_emit(&"feed_close_held")
+			continue
 		audio.on_lid(e, why)
 		var hands: bool = why == JarLid.CAUSE_PLAYER or why == JarLid.CAUSE_ASSIST
 		var moment: StringName = &""
@@ -1208,12 +1261,7 @@ func _process(delta: float) -> void:
 	_poll_night(delta)
 	var was_active: bool = feed.active()
 	feed.step(delta)
-	if feed.dust and dust != null and not reduce_effects:
-		if lid.is_off() or lid.locked:
-			dust.restart()
-		else:
-			_dust_pending = true
-	if easer.is_settled() and not feed.active() and not was_active:
+	if easer.is_settled() and not feed.active() and not was_active and not hand_feed.visuals_moving():
 		return
 	_show(easer.step(delta))
 
@@ -1236,11 +1284,10 @@ func _show(p: VisualParams) -> void:
 	var shown: VisualParams = p
 	var band_level: float = -1.0
 	if hand_feed != null and hand_feed.active:
+		# The level, the loose layers and the hooch eased toward the draft's (ux §25.11 rule 7).
+		shown = hand_feed.shown_visuals(p)
 		band_level = hand_feed.band_level_m()
 	elif feed.active():
-		shown = p.copy()
-		shown.rise = p.rise * feed.rise_mul
-		shown.lumps = clampf(p.lumps + feed.lumps_add, 0.0, 1.0)
 		if _band_from >= 0.0:
 			band_level = lerpf(_band_from, p.level_m, feed.band_t)
 	else:
@@ -1290,10 +1337,10 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 
 func _on_resumed(summary: CatchUpResult) -> void:
 	_live = true
-	# 6C (architecture §16.5): a background of RESUME_MAX_S or more drops the hand feed. T3 sends expired too;
+	# 6D (architecture §17.5): a background of RESUME_MAX_S or more drops the feed. T3 sends expired too;
 	# whichever comes first ends it, the other finds it ended.
-	if hand_feed.active and not FeedDraft.survives_resume(summary):
-		_on_hand_feed_ended(FeedDraft.ENDING_EXPIRED)
+	if hand_feed.active and not JarDraft.survives_resume(summary):
+		_on_hand_feed_ended(JarDraft.ENDING_EXPIRED)
 	start_time_lapse(summary)
 
 
@@ -1358,10 +1405,18 @@ func is_busy() -> bool:
 			or hold.is_moving() or lid.is_busy() or _lid_tap_pending or _spoon_waiting
 
 
-## Bus.interaction_started while any view animation runs (re-sent every BUSY_PING_S, so a gesture's end
-## can't start Session's idle timer mid-animation), interaction_ended once when it all stops.
+## T1's frame cap (6D, Bus.frame_cap_held): the view holds source `view` while any view animation runs and
+## lets go once when it all stops; Session idles only when no source holds it. On a Bus without that signal,
+## the older pair: interaction_started while busy (re-sent every BUSY_PING_S, so a gesture's end can't start
+## Session's idle timer mid-animation), interaction_ended once when it all stops.
 func _report_busy(delta: float) -> void:
 	var busy: bool = is_busy()
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus != null and bus.has_signal(FRAME_CAP_HELD):
+		if busy != _busy:
+			bus.emit_signal(FRAME_CAP_HELD, FRAME_CAP_SOURCE, busy)
+		_busy = busy
+		return
 	if busy:
 		_busy_ping -= delta
 		if not _busy or _busy_ping <= 0.0:
@@ -1440,6 +1495,9 @@ func _request_place(id: StringName) -> void:
 
 
 func _on_feed_moment(step: StringName) -> void:
+	# 6D keeps only the settle (D-116); the quick feed's beats retired with the sequence.
+	if step != FeedMoment.SETTLE:
+		return
 	if not hold.is_on_counter():
 		_put_back_then(&"feed", _on_feed_moment.bind(step))
 		return
@@ -1451,8 +1509,6 @@ func _on_feed_moment(step: StringName) -> void:
 	if not feed.active():
 		_band_from = easer.shown.level_m
 	feed.begin(step)
-	if not feed.settling():
-		lid.hold(&"feed_moment")
 	_update_pop_mute()
 
 
@@ -1639,6 +1695,12 @@ func _on_jar_region_changed(region: Rect2) -> void:
 	if h_pt <= 0.0:
 		h_pt = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
 	rig.set_jar_region(region, h_pt)
+	_region_frac = clampf(region.size.y / maxf(h_pt, 1.0), 0.05, 1.0)
+	_region_screen_h_pt = h_pt
+	_update_counter_pose()
+	# The counter view follows a new region (ux §25.3); the stir view keeps its own framing.
+	if hand_feed.active and not hand_feed.stir_view():
+		rig.feed_frame(hand_feed.counter, HandFeedView.STIR_VIEW_S)
 
 
 ## Hides every 3D node of the world (and the sky) while covered. Processing goes on, so the jar's
@@ -1653,7 +1715,7 @@ func set_covered(on: bool) -> void:
 	_update_pop_mute()
 
 
-# ------------------------------------------------------------------ 6C, the hand feed (architecture §16)
+# ------------------------------------------------------------------ 6D, the counter (architecture §17)
 
 func _make_hand_feed() -> void:
 	hand_feed = HandFeedView.new()
@@ -1661,55 +1723,106 @@ func _make_hand_feed() -> void:
 	hand_feed.rig = rig
 	hand_feed.audio = audio
 	hand_feed.floor_y = jar.floor_y
-	hand_feed.feed_input.connect(_on_hand_feed_input)
-	hand_feed.feedback.connect(_on_hand_feed_feedback)
+	# Built once at launch, under the launch cover (ux §25.11 rule 8).
+	hand_feed.build()
+	hand_feed.op.connect(_bus_emit_args.bind(&"feed_op"))
+	hand_feed.bag_picked.connect(func(flour_id: StringName) -> void: _bus_emit_args([flour_id], &"feed_bag_picked"))
+	hand_feed.manual.connect(func(on: bool) -> void: _bus_emit_args([on], &"feed_manual"))
+	hand_feed.tapped.connect(func(target: StringName, at: Vector2) -> void: _bus_emit_args([target, at], &"feed_tapped"))
+	hand_feed.feedback.connect(func(moment: StringName) -> void: _bus_emit_args([moment], &"feedback"))
+	hand_feed.lid_dragged.connect(_on_lid_dragged)
+	hand_feed.lid_released.connect(_on_lid_released)
 	rig.feed_pressed.connect(hand_feed.on_pressed)
 	rig.feed_dragged.connect(hand_feed.on_dragged)
 	rig.feed_released.connect(hand_feed.on_released)
 
 
-## QA seam: a hand feed is on (from the first Bus.hand_feed_changed to hand_feed_ended).
+## feed_op's two arguments come as (op, amount, signal); the others as ([args], signal).
+func _bus_emit_args(a: Variant, b: Variant, c: Variant = null) -> void:
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	var sig: StringName
+	var args: Array = []
+	if c != null:
+		sig = c as StringName
+		args = [a, b]
+	else:
+		sig = b as StringName
+		args = a as Array
+	if bus == null or not bus.has_signal(sig):
+		return
+	bus.callv(&"emit_signal", [sig] + args)
+
+
+func _exit_tree() -> void:
+	# T1's frame cap (architecture §17.7): never leave a hold behind.
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus != null and bus.has_signal(FRAME_CAP_HELD):
+		bus.emit_signal(FRAME_CAP_HELD, FRAME_CAP_SOURCE, false)
+	_busy = false
+
+
+## QA seam: a feed is on (from the first Bus.feed_draft_changed to hand_feed_ended).
 func hand_feed_active() -> bool:
 	return hand_feed != null and hand_feed.active
 
 
-## QA seam: the visuals on screen now (the draft's during a hand feed).
+## QA seam: the visuals on screen now (the draft's, smoothed, during a feed).
 func shown_visuals() -> VisualParams:
+	if hand_feed != null and hand_feed.active:
+		return hand_feed.shown_visuals(easer.shown)
 	return easer.shown
 
 
-## QA seam: a prop's projected rect in viewport units, plus 8 pt: scale, bowl, flour, scoop, jug, spoon, or
-## band (the jar's band). Rect2() when hidden or outside a hand feed.
+## QA seam: a target's projected rect in viewport units, plus 8 pt: jar, lid, band (the jar's band), scale, bowl,
+## jug, spoon or bag_<flour_id>. Rect2() when hidden or outside a feed.
 func prop_rect(id: StringName) -> Rect2:
 	if hand_feed == null or not hand_feed.showing():
 		return Rect2()
-	if id == &"band":
-		if jar.band == null or not jar.band.is_visible_in_tree():
-			return Rect2()
-		var r: float = JarGeometry.OUTER_RADIUS_M + 0.002
-		var y: float = jar.band.position.y
-		return _projected_rect(jar.global_transform, AABB(Vector3(-r, y - 0.003, -r), Vector3(2.0 * r, 0.006, 2.0 * r)))
+	match id:
+		&"jar":
+			return jar_hit_rect()
+		&"lid":
+			var on: Rect2 = lid_hit_rect()
+			return on if on.has_area() else lid_rest_hit_rect()
+		&"band":
+			if jar.band == null or not jar.band.is_visible_in_tree():
+				return Rect2()
+			var r: float = JarGeometry.OUTER_RADIUS_M + 0.002
+			var y: float = jar.band.position.y
+			return _projected_rect(jar.global_transform, AABB(Vector3(-r, y - 0.003, -r), Vector3(2.0 * r, 0.006, 2.0 * r)))
 	return hand_feed.prop_rect(id)
 
 
-## QA seam: &"counter" while a hand feed shows the counter's set away from the jar's real place, else &"".
+## T3's lead for the controls (architecture §17.7): how long until the prop for `op` is in place and flowing.
+## It starts the prop's approach now.
+func prop_lead_s(op: StringName, flour_id: StringName) -> float:
+	return hand_feed.prop_lead_s(op, flour_id) if hand_feed != null else 0.0
+
+
+## QA seam: &"counter" while a feed shows the counter's set away from the jar's real place, else &"".
 ## `place` stays the real place.
 func staged_place() -> StringName:
 	return &"counter" if _staged_from != &"" else &""
 
 
-## Bus.hand_feed_changed (T3, ui to view). The first one begins the feed: the props come in, the jar goes onto
-## the scale and the camera to the first step (ux §24.8, 600 ms). Every one shows the draft's visuals at once.
-func _on_hand_feed_changed(draft: FeedDraft, visuals: VisualParams) -> void:
-	if draft == null or draft.is_refused():
+## The counter view for the free region now (ux §25.3).
+func _update_counter_pose() -> void:
+	if hand_feed != null:
+		hand_feed.counter = HandFeedView.counter_pose(_region_frac, rig.fov_deg, rig.frame_scale, rig.home_dist,
+				_region_screen_h_pt)
+
+
+## Bus.feed_draft_changed (T3, ui to view). The first one begins the feed: the props come in, the jar goes onto
+## the scale and the camera to the counter view (ux §25.11). Every one shows the draft's visuals, smoothed.
+func _on_feed_draft_changed(draft: JarDraft, visuals: VisualParams) -> void:
+	if draft == null:
 		return
 	if not hand_feed.active:
+		if draft.is_refused():
+			return
 		_begin_hand_feed(draft, visuals)
 	else:
-		var was: StringName = hand_feed.step
 		hand_feed.update(draft, visuals)
-		if hand_feed.step != was:
-			rig.feed_frame(hand_feed.framing(hand_feed.step, rig), OrbitCamera.FEED_STEP_S)
 	if visuals != null:
 		easer.set_goal(visuals)
 		easer.snap()
@@ -1717,7 +1830,7 @@ func _on_hand_feed_changed(draft: FeedDraft, visuals: VisualParams) -> void:
 	_jar_dirty = true
 
 
-func _begin_hand_feed(draft: FeedDraft, visuals: VisualParams) -> void:
+func _begin_hand_feed(draft: JarDraft, visuals: VisualParams) -> void:
 	_hf_stored = null
 	_hf_before = easer.goal.copy() if easer.goal != null else null
 	if not hold.is_on_counter():
@@ -1728,35 +1841,37 @@ func _begin_hand_feed(draft: FeedDraft, visuals: VisualParams) -> void:
 		_stage_counter()
 	hand_feed.begin(draft, visuals, easer.shown.level_m if easer.shown != null else -1.0)
 	rig.set_feed_mode(true)
-	rig.feed_frame(hand_feed.framing(draft.step, rig), OrbitCamera.FEED_ENTRY_S)
+	_update_counter_pose()
+	rig.feed_frame(hand_feed.counter, HandFeedView.ENTRY_S)
 	_update_pop_mute()
 
 
-## Bus.hand_feed_ended (architecture §16.5). Applied: the camera goes home and the props out with the jar off
-## the scale (600 ms), and the stored state shows (eased). Canceled, refused and mold: a crossfade, everything
-## back at once, the lid closing on its own (cause auto). Expired: a cut, the lid snapped on (cause snap).
+## Bus.hand_feed_ended (architecture §17.5). Applied: the camera goes home and the props out with the jar off the
+## scale, and the stored state shows (eased). Canceled, refused and mold: a crossfade, everything back at once,
+## the lid closing on its own (cause auto). Expired: a cut, the lid snapped on (cause snap).
 func _on_hand_feed_ended(ending: StringName) -> void:
 	if not hand_feed.active:
 		return
 	rig.set_feed_mode(false)
+	lid.hover = false
 	var shown: VisualParams = _hf_stored if _hf_stored != null else _hf_before
 	_hf_stored = null
 	_hf_before = null
-	if ending == FeedDraft.ENDING_APPLIED and _staged_from == &"":
+	if ending == JarDraft.ENDING_APPLIED and _staged_from == &"":
 		hand_feed.end(ending, true)
 		rig.feed_frame(rig.home_pose(), HandFeedView.EXIT_S)
 		if shown != null:
 			follow_visuals(shown)
 	else:
-		_on_cut(ENDING_FADE_S if ending != FeedDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)
+		_on_cut(ENDING_FADE_S if ending != JarDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)
 		hand_feed.end(ending, false)
 		rig.feed_frame(rig.home_pose(), 0.0)
 		if shown != null:
 			set_visuals(shown)
-		if ending == FeedDraft.ENDING_EXPIRED:
+		if ending == JarDraft.ENDING_EXPIRED:
 			if lid.snap_on():
 				_lid_t_shown = -1.0
-		elif ending != FeedDraft.ENDING_APPLIED:
+		elif ending != JarDraft.ENDING_APPLIED:
 			lid.force_close()
 		# Bus.lid_changed goes out in this frame.
 		_step_lid(0.0)
@@ -1766,18 +1881,6 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 	_apply_jar_transform()
 	_refresh_lock()
 	_update_pop_mute()
-
-
-func _on_hand_feed_input(for_step: StringName, amount: float) -> void:
-	var bus: Node = get_node_or_null(^"/root/Bus")
-	if bus != null:
-		bus.emit_signal(&"hand_feed_input", for_step, amount)
-
-
-func _on_hand_feed_feedback(moment: StringName) -> void:
-	var bus: Node = get_node_or_null(^"/root/Bus")
-	if bus != null:
-		bus.emit_signal(&"feedback", moment)
 
 
 ## The hand feed's props are the counter's (art §24.4): away from the counter the set and lights cut to the
