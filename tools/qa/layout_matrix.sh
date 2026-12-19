@@ -51,10 +51,44 @@ done
 OUT="$ROOT/build/qa/layout/$(date +%Y%m%d-%H%M%S)-mac-estimate"
 mkdir -p "$OUT"
 SUMMARY="$OUT/summary.txt"
-echo "Layout matrix, Mac estimate (not a device result). $(date '+%Y-%m-%d %H:%M')" | tee "$SUMMARY"
-echo "godot: $("$GODOT" --version 2>/dev/null | head -1)  fixture: $FIXTURE  texts: $TEXTS  scale: $SCALE" | tee -a "$SUMMARY"
 
-if ! "$GODOT" --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
+# This checkout's own user:// (QA-P6-48, test-plan R-11), the same folder tests/run.sh uses: every worktree has
+# the same project name, so a run here and a run in another checkout would read and write the same saves. Godot
+# on macOS ignores XDG_DATA_HOME, so Godot sees HOME as .godot/qa_home (git ignores .godot/), whose Godot folder
+# links every entry of the real one except app_userdata. Keep this in step with run.sh's qa_home_setup.
+QA_HOME="$ROOT/.godot/qa_home"
+if [ "$(uname -s)" = Darwin ]; then
+	QA_REAL_DATA="$HOME/Library/Application Support/Godot"
+	QA_DATA="$QA_HOME/Library/Application Support/Godot"
+	QA_ENV="HOME=$QA_HOME"
+else
+	QA_REAL_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/godot"
+	QA_DATA="$QA_HOME/share/godot"
+	QA_ENV="XDG_DATA_HOME=$QA_HOME/share"
+fi
+qa_home_setup() {
+	local entry name
+	mkdir -p "$QA_DATA/app_userdata" || return 1
+	[ -d "$QA_REAL_DATA" ] || return 0
+	for entry in "$QA_REAL_DATA"/*; do
+		[ -e "$entry" ] || continue
+		name="$(basename "$entry")"
+		[ "$name" = app_userdata ] && continue
+		[ -e "$QA_DATA/$name" ] && [ ! -L "$QA_DATA/$name" ] && continue
+		ln -sfn "$entry" "$QA_DATA/$name" || return 1
+	done
+}
+if ! qa_home_setup; then
+	echo "FAIL no user:// folder for this checkout in $QA_DATA (QA-P6-48)"
+	exit 2
+fi
+godot_qa() { env "$QA_ENV" "$GODOT" "$@"; }
+
+echo "Layout matrix, Mac estimate (not a device result). $(date '+%Y-%m-%d %H:%M')" | tee "$SUMMARY"
+echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  texts: $TEXTS  scale: $SCALE" | tee -a "$SUMMARY"
+echo "user:// in $QA_DATA/app_userdata (QA-P6-48)" | tee -a "$SUMMARY"
+
+if ! godot_qa --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
 	echo "FAIL import (see $OUT/import.log)" | tee -a "$SUMMARY"
 	exit 2
 fi
@@ -63,7 +97,7 @@ fi
 run_one() {
 	local d="$1" t="$2" pct="$3"
 	local log="$OUT/${d}_t${pct}.log"
-	"$GODOT" --path "$ROOT" res://tests/layout/layout_capture.tscn -- --device="$d" --out="$OUT" \
+	godot_qa --path "$ROOT" res://tests/layout/layout_capture.tscn -- --device="$d" --out="$OUT" \
 		--texts="$t" --fixture="$FIXTURE" --scale="$SCALE" > "$log" 2>&1
 	local rc=$?
 	grep -E '^(LAYOUT_ENV|LAYOUT |CHECK FAIL|NOTE )|^LAYOUT_TAP .* opened=false' "$log" | tee -a "$SUMMARY"
