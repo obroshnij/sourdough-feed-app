@@ -77,7 +77,8 @@
   "usual_ratio_min": 1.0,
   "usual_ratio_max": 10.0,
   "usual_hyd_min": 60.0,
-  "usual_hyd_max": 125.0
+  "usual_hyd_max": 125.0,
+  "usual_eps": 1e-09
  },
  "flours": {
   "white_bread": [
