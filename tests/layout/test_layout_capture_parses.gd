@@ -68,8 +68,8 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 	# 6D (D-115): Feed opens the counter, so the feed sheet's view is gone and the counter's measures ux §25.3.
 	check(not views.has("feed"), "the feed sheet view is retired (6D)")
 	var region: Dictionary = consts.get("COUNTER_REGION", {})
-	check(region.get("iphone_se_3", Vector2.ZERO) == Vector2(125, 507)
-		and region.get("iphone_17_pro_max", Vector2.ZERO) == Vector2(167, 762),
+	check(region.get("iphone_se_3", Vector2.ZERO) == Vector2(156, 507)
+		and region.get("iphone_17_pro_max", Vector2.ZERO) == Vector2(198, 762),
 		"the counter view checks ux §25.3's free region on the SE and the Pro Max: %s" % str(region))
 	check_eq(float(consts.get("PLATE_REGION_GAP", 0.0)), 8.0, "the region starts 8 pt under the 3-line plate (ux §25.3)")
 	check(FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh").contains("main counter environment"),

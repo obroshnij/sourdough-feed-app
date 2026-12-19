@@ -77,12 +77,12 @@ const VIEWS: Array[String] = ["main", "counter", "environment", "inspect", "sett
 ## flow's ✕. Every size: the live plate's top is safe top + 8, the bar's bottom is safe bottom + 8, and the free
 ## region starts 8 pt under the 3-line plate (ux §25.3's rule, from the real plate: plate_height(1) must be the live
 ## plate's height when it shows 1 line). At 100% text on the D-109 phones the region's bottom must be ux §25.3's
-## [region top, region bottom] y. The top in that table came from a 64 pt plate estimate: the built plate is taller
-## (QA-P6-46, 2026-12-19: 156 and 198 measured, ux's 125 and 167), so a different top prints a NOTE, not a FAIL,
-## until ux-designer settles it.
+## [region top, region bottom] y. QA-P6-46 (decided 2026-12-19, option A): the table's first tops (125 and 167) came
+## from a 64 pt plate estimate; the built 3-line plate is taller, so §25.3 takes the measured tops, 156 and 198
+## (regions of 351 and 564 pt, over the 300 pt floor).
 const COUNTER_VIEW: String = "counter"
 const COUNTER_REGION: Dictionary[String, Vector2] = {
-	"iphone_se_3": Vector2(125, 507), "iphone_17_pro_max": Vector2(167, 762),
+	"iphone_se_3": Vector2(156, 507), "iphone_17_pro_max": Vector2(198, 762),
 }
 const PLATE_REGION_GAP: float = 8.0
 ## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06). held_coach is the first lift
@@ -937,10 +937,8 @@ func _measure_counter(tag: String, counter: Control, device: String, screen: Vec
 		_fail(tag, "the counter bar is not shown")
 	if absf(text - 1.0) < 0.001 and COUNTER_REGION.has(device):
 		var want: Vector2 = COUNTER_REGION[device]
+		_expect(tag, "free region top (ux §25.3, QA-P6-46)", free.position.y, want.x)
 		_expect(tag, "free region bottom", free.end.y, want.y)
-		if absf(free.position.y - want.x) > EPS:
-			print("NOTE %s: free region top %.1f, ux §25.3 says %.1f (%.1f pt of region, ux %.1f; QA-P6-46)" % [tag,
-				free.position.y, want.x, free.size.y, want.y - want.x])
 	return "free=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] jar_share=%.1f%% plate=%s bar=%s" % [free.position.y,
 		free.end.y, free.size.y, jar.x, jar.y, (jar.y - jar.x) / maxf(free.size.y, 1.0) * 100.0,
 		_rect(plate.get_global_rect()) if plate != null else "none", _rect(bar.get_global_rect()) if bar != null else "none"]
