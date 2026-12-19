@@ -640,7 +640,6 @@ ONBOARD_HANDOFF_TITLE,"Now, the real clock"
 ONBOARD_HAND_BAND,Slide the band level with the starter. It marks the start.
 ONBOARD_HAND_CLOSE,"Last step. Screw the lid on loosely, so gas can escape."
 ONBOARD_HAND_DISCARD,Now spoon starter into the bowl until {keep_g} g is left.
-ONBOARD_HAND_FLOUR,The scale is back at 0. Scoop in {flour_g} g of flour.
 ONBOARD_HAND_OPEN,"First, the lid. Twist it off, or just tap it."
 ONBOARD_HAND_STIR,Stir it smooth. Wipe the glass above it to see the rise.
 ONBOARD_HAND_WATER,Back to 0 again. Now pour in {water_g} g of water.
