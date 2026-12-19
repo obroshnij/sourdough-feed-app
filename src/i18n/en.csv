@@ -256,16 +256,6 @@ HAND_ACTION_STIR,Stir
 HAND_ACTION_WATER,Pour water
 HAND_BTN_MORE_FLOUR,Add more flour
 HAND_BTN_NEXT,Next
-HAND_NOTE_BIG,A big meal. It’ll take a long time to peak.
-HAND_NOTE_FLOUR_MAX,"That’s the most flour, with room left for water."
-HAND_NOTE_FLOUR_MIN,"Add at least {grams} g, so it has enough to eat."
-HAND_NOTE_KEEP_MAX,"Keep {grams} g or less, to leave room for the feed."
-HAND_NOTE_KEEP_MIN,"Keep at least {grams} g, so there’s starter to feed."
-HAND_NOTE_THIN,"It’ll peak sooner and lower, and be hungry sooner."
-HAND_NOTE_TOTAL_MAX,That’s all the jar takes. It needs room to rise.
-HAND_NOTE_TOTAL_MIN,Add a little more. It needs at least {grams} g in all.
-HAND_NOTE_WATER_MAX,That’s the most water for this much flour.
-HAND_NOTE_WATER_MIN,"Add at least {grams} g, half the flour’s weight."
 HAND_ON_TARGET,On target
 HAND_STEP_BAND_PROMPT,Slide the band level with the starter.
 HAND_STEP_BAND_TITLE,Rubber band
