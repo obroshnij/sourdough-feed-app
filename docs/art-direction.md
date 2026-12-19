@@ -1702,7 +1702,7 @@ Each bag is open, its flour 12 mm below the roll with a 4 mm soft heap, in §20'
 
 #### 24.6.4 The counter layout (ux §25.3, measured)
 
-Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the jar on the scale and the lid at `Spot_Lid_Feed`, frames ux's counter view (yaw -12, pitch 30, 33.4 degrees with `KEEP_HEIGHT`, the orbit camera's off-axis frustum, the jar on its scale centered in the free region) and renders flat ID colors at 2 px per pt. Pictures: `art/previews/props_v1_layout_se.png` and `props_v1_layout_promax.png` (the rects are drawn in white, the free region's edges in gray).
+Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the jar on the scale and the lid at `Spot_Lid_Feed`, frames ux's counter view (yaw -12, pitch 30, 33.4 degrees with `KEEP_HEIGHT`, the orbit camera's off-axis frustum, the jar on its scale centered in the free region) and renders flat ID colors at 2 px per pt. With `--fit=t2` it fits the jar the way T2's `HandFeedView.counter_pose` does (0d2fdd6: a 12-gon jar and the scale's box), so those numbers are the game's. Its own mesh fit frames about 1.5% bigger for the same fraction. Pictures at the recommended framing (T2's fit, 160 pt floor): `art/previews/props_v1_layout_se.png` and `props_v1_layout_promax.png` (the rects are drawn in white, the free region's edges in gray).
 
 | Prop | Godot position (x, z) |
 |---|---|
@@ -1714,21 +1714,45 @@ Measured by `art/godot/layout_check.gd`. It loads both GLBs in Godot, puts the j
 | `Prop_Spoon` | (-0.035, 0.120): in front, handle to the front right |
 | `Spot_Lid_Feed` | (-0.130, 0.130): front left |
 
-Rects at 40% (visible size, then padded by 8 pt; "own" is the padded rect's area not on the jar and not in another prop's rect; "jar gap" is the closest pixel to the jar's outline):
+**The free regions are T3's built ones** (QA-P6-46, ux §25.3 at 8dff08b): SE y 156 to 507 (351 pt), Pro Max y 198 to 762 (564 pt). The tallest live plate (5 lines, 168 pt, ux §25.7) ends at y 196 and y 238. ux's first estimates were 382 and 595 pt. At those, 40% passed every rule (00f9896, 8f8f0e6), and the same check at 40% on them still passes rules 2 to 8 today.
 
-| Prop | SE visible | SE +8 pt | SE own | SE jar gap | Pro Max visible | Pro Max +8 pt | Pro Max own | Pro Max jar gap |
-|---|---|---|---|---|---|---|---|---|
-| white_bread | 60 x 98 | 76 x 114 | 4,599 | 38 | 95 x 153 | 110 x 169 | 11,333 | > 40 |
-| whole_wheat | 57 x 69 | 72 x 84 | 5,425 | > 40 | 89 x 107 | 105 x 122 | 11,836 | > 40 |
-| rye | 54 x 56 | 70 x 72 | 4,380 | 21 | 83 x 85 | 99 x 101 | 9,556 | 31 |
-| spelt | 46 x 68 | 62 x 84 | 4,515 | > 40 | 71 x 104 | 86 x 120 | 9,361 | > 40 |
-| Jug | 63 x 82 | 78 x 98 | 3,862 | 22 | 96 x 127 | 112 x 143 | 9,262 | 33 |
-| Spoon | 133 x 51 | 148 x 67 | 9,171 | 34 | 208 x 81 | 224 x 97 | 20,566 | > 40 |
-| Lid | 63 x 48 | 79 x 64 | 5,200 | > 40 | 99 x 77 | 114 x 92 | 10,695 | > 40 |
+Rule 2 at the built regions, T2's fit. Each cell gives the padded rect (visible size plus 8 pt a side, 60 x 60 needed), then its own area in pt² (the part not on the jar and not in another prop's rect, 3,600 needed). **Bold** fails.
 
-All in pt (pt² for "own"; 3,600 needed). Also measured: the scale's display 98% (SE) and 99% (Pro Max) visible (the rest is the bezel edge at 2 px); `Spot_Pour_Bowl` lands on the bowl's pixels, in the region, on both; the highest prop pixel is 69 pt (SE) and 110 pt (Pro Max) below the region's top, past rule 6's 24 pt; on the Pro Max the white bag (y 442 to 595) and the jug (y 372 to 499) sit below the top third (ends y 365).
+| Prop | SE 40% | SE 42% | SE 43% | SE 160 pt (45.6%) | Pro Max 40% | Pro Max 43% |
+|---|---|---|---|---|---|---|
+| white_bread | 70 x 104, 3,676 | 72 x 109, 4,106 | 74 x 112, 4,393 | 78 x 118, 5,039 | 104 x 159, 9,918 | 111 x 170, 11,444 |
+| whole_wheat | 68 x 78, 4,618 | 70 x 82, 5,055 | 72 x 83, 5,209 | 74 x 87, 5,671 | 99 x 116, 10,640 | 105 x 123, 12,052 |
+| rye | 66 x 68, 3,926 | 68 x 70, 4,120 | 69 x 70, 4,249 | 72 x 73, 4,658 | 94 x 97, 8,592 | 100 x 102, 9,659 |
+| spelt | **58** x 78, 3,863 | 60 x 81, 4,108 | 61 x 82, 4,237 | 63 x 86, 4,650 | 83 x 115, 8,601 | 88 x 120, 9,486 |
+| Jug | 73 x 91, **3,243** | 76 x 94, **3,520** | 76 x 96, 3,712 | 80 x 100, 4,084 | 107 x 135, 8,192 | 113 x 144, 9,421 |
+| Spoon | 135 x 62, 7,637 | 141 x 64, 8,405 | 144 x 66, 8,715 | 152 x 69, 9,825 | 209 x 90, 18,018 | 224 x 97, 20,580 |
+| Lid | 73 x **59**, 4,384 | 76 x 62, 4,774 | 78 x 63, 4,914 | 82 x 66, 5,412 | 108 x 86, 9,483 | 115 x 93, 10,904 |
 
-**The framing for T2:** the jar on its scale centered in the region at 40% needs the target at y 0.085 and 1.61 m on the SE, 1.48 m on the Pro Max. Every rule passes from **38 to 45% on the SE** and **35 to 42% on the Pro Max**, so **39 to 42%** works on both (40% recommended). Below 38% the SE's jug and spelt drop under 60 pt; above 42% the Pro Max's side bags leave the screen. T2's `FIT_DIST_MAX` of 1.5 m caps the SE at about 43%, which still passes on the SE.
+Every rect sits inside its region. The Pro Max passes at 42% too (smallest: spelt 86 x 119, the jug's own area 8,854). A 160 pt floor leaves the Pro Max at 40%, since 40% of 564 pt is 225.6 pt.
+
+The other rules, same runs:
+
+| Check | SE 40% | SE 42% | SE 43% | SE 160 pt | Pro Max 40% | Pro Max 43% |
+|---|---|---|---|---|---|---|
+| Closest prop to the jar's outline, pt (rule 3, 12 needed) | 19.5 jug | 20.5 jug | 20.9 rye | 21.3 rye | 30.2 rye | 30.8 rye |
+| Scale display visible (rule 4) | full | full | full | full | full | full |
+| `Spot_Pour_Bowl` on the bowl's pixels (rule 5) | yes | yes | yes | yes | yes | yes |
+| Highest prop pixel, y (rule 6 needs 180 on the SE, 222 on the Pro Max; the 5-line plate ends 196 and 238) | 219.0 rye | 214.5 rye | 212.0 rye | 206.0 spelt | 302.5 spelt | 292.0 spelt |
+| Jug's top against the top third's end at y 386 (rule 7, Pro Max) | | | | | 393.5 | 387.5 |
+
+"Full" is 98% or more of the display's pixels, the rest being its bezel edge at 2 px. On the Pro Max the white bag's top stays at y 458 or more in every run, well under the top third. With the mesh fit the verdicts are the same, except that at 43% the Pro Max's jug top lands at y 385.5, 0.5 pt into the top third.
+
+**Pass ranges at the built regions** (T2's fit, swept from 28 to 58%):
+- **SE: 43 to 52% for rules 2 to 8.** Below 43%, rule 2 fails on the jug's own area and spelt's width. By 54%, the spoon leaves the region's bottom (53% wasn't run). The 5-line plate caps the SE lower, at about 50% (176 pt, below).
+- **Pro Max: 28% (the lowest run) to 43%.** Above 43%, the jug enters the top third (rule 7). From 46%, the side bags leave the region.
+- They meet only at 43%, where the margins are 1 pt (spelt's width), 3% (the jug's own area) and 1.5 pt (Pro Max reach). ux's 42 to 43% doesn't hold: 42% fails the SE's jug, and 43% is a knife edge.
+
+**The framing for T2 (recommended): the jar on its scale at 40% of the region, but at least 160 pt tall.** That gives SE 45.6% (1.56 m, target y 0.0855) and leaves the Pro Max at 40% (1.58 m).
+- Rule 2 binds only on the SE, and it's an absolute size, so the floor is in pt too. In `counter_pose`: `want = maxf(COUNTER_FRAC * region_frac, COUNTER_MIN_PT / screen_h_pt)`.
+- The SE's window is 151 pt (rule 2) to about 176 pt (the highest prop reaches the 5-line plate's y 196). Measured: 151 pt has 16 pt under the plate, 170 pt has 4 and 175 pt has 1.
+- 160 pt sits inside that window: spelt is 63 pt wide, the jug's own area is 4,084 pt², and the highest prop (spelt, y 206) is 10 pt under the 5-line plate and 26 pt under rule 6's line. 165 pt passes too, with 7 pt under the plate.
+- `OrbitCamera` doesn't clamp the feed pose's zoom (home_dist / distance) at 0d2fdd6, so these distances need no other change.
+- ux §25.7's estimate puts the SE's highest prop pixel at about y 219. That is the 40% frame, which fails rule 2. With the floor it's y 206.
 
 **The jar and the band** are on ux's touchable list too. The jar's rect is far over 60 x 60. The band is about 6 mm tall, so it can't have its own 60 pt rect; architecture §17.7 picks the band by the jar's first 10 pt move, which this layout doesn't change.
 
@@ -1790,7 +1814,7 @@ Without the band trim the cloth set would be 16,218, over budget.
 
 - `art/blender/scripts/build_props.py`: about 100 s with previews, 1 s with `-- --no-preview`. Ends `PASS: props 2594 tris, fill edge hidden True, tip clear True, counter gaps True, pour clear True, wall clear True`.
 - `python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb`: the 6D contract, fixed positions, bag extras, counter gaps with the lid at `Spot_Lid_Feed`, the feed sets.
-- `art/godot/layout_check.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40]`. Windowed, about 3 s. Ends `LAYOUT PASS`.
+- `art/godot/layout_check.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/layout_check.gd -- --out=<dir> [--frac=0.40] [--min-pt=160] [--fit=t2] [--top-se=156] [--top-pm=198]`. Windowed, about 3 s. Ends `LAYOUT PASS` (exit 0) or `LAYOUT FAIL` (exit 1). The regions are the built ones (§24.6.4), and `--top-se` and `--top-pm` move their tops. Besides rules 2 to 7 it checks that the highest prop sits under the 5-line plate. Run at the recommended framing: `--frac=0.40 --min-pt=160 --fit=t2`.
 - `art/godot/spoon_capture.gd` (dev only): the spoon at T2's poses and the counter, with the game's shader.
 - Both Godot tools draw with `RenderingServer.force_draw()`: macOS skips frame-loop draws while the window is hidden, and waiting on `frame_post_draw` hung 3 of about 15 runs.
 - Previews: `art/previews/props_v1_counter.png` (the counter view, Cycles), `props_v1_bags.png` (the four bags), `props_v1_spoon.png`, `props_v1_spoon_godot.png`, `props_v1_layout_se.png`, `props_v1_layout_promax.png`. The `props_v0_*` set and `props_v0_check.png` are re-rendered with the 6D props.
