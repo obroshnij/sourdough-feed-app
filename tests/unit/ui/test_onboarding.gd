@@ -132,5 +132,8 @@ func test_mid_tour_skip_keeps_unlocks_closed() -> void:
 	flow.done_button.pressed.emit()
 	await wait(0.5)
 	check_eq(session.get_history().onboarding_path, &"skip", "the skip path")
-	check(not session.is_unlocked(SimConstants.FLOUR_IDS[2]), "a mid-tour skip opens no unlocks (D-062)")
+	# D-116: all four flours are open from the start (flour lessons aren't gates), so D-062 is checked on unlocks
+	# that are still earned: a location and an inspection.
+	check(not session.is_unlocked(&"window_sill") and not session.is_unlocked(&"consistency"),
+		"a mid-tour skip opens no unlocks (D-062)")
 	check(ui.feed_sheet.is_open(), "then the feed sheet with no coaches")
