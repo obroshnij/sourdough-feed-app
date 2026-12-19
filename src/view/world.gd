@@ -145,6 +145,8 @@ var _moldy: bool = false
 var hand_feed: HandFeedView
 ## The free region's share of the screen height, for the counter view (HandFeedView.counter_pose).
 var _region_frac: float = 0.6
+## The screen height in pt the region was measured against (the counter view's 160 pt minimum).
+var _region_screen_h_pt: float = 0.0
 ## The lid's rest and hover last shown (they move during the feed: Spot_Lid_Feed, the hover).
 var _lid_rest_shown: Transform3D = Transform3D()
 var _lid_hover_shown: float = 0.0
@@ -1694,6 +1696,7 @@ func _on_jar_region_changed(region: Rect2) -> void:
 		h_pt = float(DisplayServer.window_get_size().y) / maxf(DisplayServer.screen_get_scale(), 0.01)
 	rig.set_jar_region(region, h_pt)
 	_region_frac = clampf(region.size.y / maxf(h_pt, 1.0), 0.05, 1.0)
+	_region_screen_h_pt = h_pt
 	_update_counter_pose()
 	# The counter view follows a new region (ux §25.3); the stir view keeps its own framing.
 	if hand_feed.active and not hand_feed.stir_view():
@@ -1805,7 +1808,8 @@ func staged_place() -> StringName:
 ## The counter view for the free region now (ux §25.3).
 func _update_counter_pose() -> void:
 	if hand_feed != null:
-		hand_feed.counter = HandFeedView.counter_pose(_region_frac, rig.fov_deg, rig.frame_scale, rig.home_dist)
+		hand_feed.counter = HandFeedView.counter_pose(_region_frac, rig.fov_deg, rig.frame_scale, rig.home_dist,
+				_region_screen_h_pt)
 
 
 ## Bus.feed_draft_changed (T3, ui to view). The first one begins the feed: the props come in, the jar goes onto

@@ -207,12 +207,12 @@ func _visuals() -> VisualParams:
 	return v
 
 
-func _new_world() -> void:
+func _new_world(screen: Vector2i = Vector2i(390, 844), region: Rect2 = REGION) -> void:
 	world = (load("res://src/view/world.tscn") as PackedScene).instantiate() as WorldView
 	world.follow_session = false
-	world.screen_h_pt = SCREEN_H_PT
+	world.screen_h_pt = float(screen.y)
 	vp = SubViewport.new()
-	vp.size = Vector2i(390, 844)
+	vp.size = screen
 	(Engine.get_main_loop() as SceneTree).root.add_child(vp)
 	vp.add_child(world)
 	for n: Node in [world, world.rig, world.audio, world.jar.pops, world.wisps]:
@@ -221,7 +221,7 @@ func _new_world() -> void:
 	world.hand_feed.now_ms = func() -> int: return _ms
 	world.set_visuals(StateLooks.look_for(&"at_peak"))
 	world.rig.now_ms = func() -> int: return _ms
-	world._on_jar_region_changed(REGION)
+	world._on_jar_region_changed(region)
 	world.rig.set_pose(OrbitCamera.HOME_YAW, OrbitCamera.HOME_PITCH, world.rig.home_dist, world.rig.home_target)
 	world.audio.sound_requested.connect(_on_sound)
 	_frame()
@@ -328,6 +328,65 @@ func _count(list: Array, value: Variant) -> int:
 
 
 # ------------------------------------------------------------------ entry
+
+## QA-P6-46 (art §24.6.4 at 74c493b): on T3's built regions the jar on its scale is 40% of the free region but at
+## least COUNTER_MIN_PT (160 pt) tall. The SE 3 (y 156 to 507, 351 pt) goes to 45.6%, the 17 Pro Max (y 198 to 762,
+## 564 pt) stays at 40%, and every touchable prop meets rule 2 inside the region. Headless, so the rects are
+## projected bounds plus 8 pt; art's layout_check.gd measures the visible pixels (LAYOUT PASS at --min-pt=160).
+func test_qa_p6_46_the_counter_keeps_160_pt_on_the_se_and_40_percent_on_the_pro_max() -> void:
+	check_close(HandFeedView.counter_share(351.0 / 667.0, 667.0) * 667.0 / 351.0, 160.0 / 351.0, 0.0, 1e-6,
+			"SE: %.1f%% of its region" % (16000.0 / 351.0))
+	check_close(HandFeedView.counter_share(564.0 / 956.0, 956.0) * 956.0 / 564.0, HandFeedView.COUNTER_FRAC, 0.0, 1e-6,
+			"Pro Max: 40%, since 40% of 564 pt is 225.6 pt")
+	check_close(HandFeedView.counter_share(0.5, 0.0), 0.5 * HandFeedView.COUNTER_FRAC, 0.0, 1e-6,
+			"an unknown screen height leaves out the floor")
+	var phones: Array[Array] = [["SE 3", Vector2i(375, 667), 156.0, 507.0, 160.0],
+			["17 Pro Max", Vector2i(440, 956), 198.0, 762.0, 0.40 * 564.0]]
+	for phone: Array in phones:
+		var tag: String = phone[0] as String
+		var size: Vector2i = phone[1] as Vector2i
+		var region := Rect2(0.0, phone[2] as float, float(size.x), (phone[3] as float) - (phone[2] as float))
+		_new_world(size, region)
+		_begin(0.0, false)
+		_frames(HandFeedView.ENTRY_S + 0.3)
+		var span: float = _counter_span_pt()
+		print("    %s: the jar on its scale %.1f pt (%.1f%% of the %.0f pt region), Mac estimate" % [tag, span,
+				100.0 * span / region.size.y, region.size.y])
+		check_close(span, phone[4] as float, 0.0, 1.0, "%s: the jar on its scale is %.1f pt (%.2f)"
+				% [tag, phone[4] as float, span])
+		for id: StringName in [&"jar", &"lid", &"jug", &"spoon", &"bag_white_bread", &"bag_whole_wheat", &"bag_rye",
+				&"bag_spelt"]:
+			var r: Rect2 = world.prop_rect(id)
+			check(region.grow(0.5).encloses(r), "%s: prop_rect(%s) %s is inside the region %s" % [tag, id, r, region])
+			check(r.size.x >= 60.0 and r.size.y >= 60.0, "%s: %s is at least 60 x 60 pt: %s" % [tag, id, r.size])
+		vp.free()
+		vp = null
+		world = null
+
+
+## The jar on its scale's height on screen in pt, through the camera, from the points counter_pose fits: a
+## 12-gon of the jar's outer radius at its foot and top, and the scale's box.
+func _counter_span_pt() -> float:
+	var cam: Camera3D = world.rig.camera
+	var to_world: Transform3D = world.jar.global_transform
+	var pts: Array[Vector3] = []
+	for i: int in 12:
+		var a: float = TAU * float(i) / 12.0
+		var r: float = JarGeometry.OUTER_RADIUS_M
+		pts.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
+		pts.append(Vector3(cos(a) * r, JarGeometry.HEIGHT_M, sin(a) * r))
+	for x: float in [-0.07, 0.07]:
+		for z: float in [-0.06, 0.06]:
+			pts.append(Vector3(x, -HandFeedView.SCALE_H_M, z))
+			pts.append(Vector3(x, 0.0, z))
+	var lo: float = INF
+	var hi: float = -INF
+	for q: Vector3 in pts:
+		var y: float = cam.unproject_position(to_world * q).y
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	return hi - lo
+
 
 func test_entry_lifts_the_jar_onto_the_scale_brings_the_props_and_frames_the_counter() -> void:
 	_new_world()

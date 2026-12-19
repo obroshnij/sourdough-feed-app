@@ -39,8 +39,11 @@ const LIFT_HIGH_M: float = 0.030
 ## The camera, home to the counter view and back (ux §25.11).
 const ENTRY_S: float = 0.7
 const EXIT_S: float = 0.6
-## The counter view (ux §25.3): the jar on its scale fills this share of the free region's height.
+## The counter view (ux §25.3): the jar on its scale fills this share of the free region's height,
 const COUNTER_FRAC: float = 0.40
+## but is never shorter than this (QA-P6-46's smaller regions, art §24.6.4 at 74c493b): on the SE 3's 351 pt
+## region it is 45.6%, so every prop keeps rule 2's 60 pt. The Pro Max's 564 pt region stays at 40%.
+const COUNTER_MIN_PT: float = 160.0
 const COUNTER_YAW: float = -12.0
 const COUNTER_PITCH: float = 30.0
 ## The stir view (D-114): the 6C Stir framing, entered and left over STIR_VIEW_S; the return waits STIR_BACK_S.
@@ -708,11 +711,21 @@ func lid_spot_k() -> float:
 
 # ------------------------------------------------------------------ the camera
 
-## The counter view (ux §25.3): yaw -12, pitch 30, the jar on its scale at COUNTER_FRAC of the free region,
+## The jar on its scale's share of the screen height in the counter view: COUNTER_FRAC of the free region, at
+## least COUNTER_MIN_PT tall. `screen_h_pt` 0 (unknown) leaves out the minimum.
+static func counter_share(region_frac: float, screen_h_pt: float) -> float:
+	var want: float = COUNTER_FRAC * clampf(region_frac, 0.05, 1.0)
+	if screen_h_pt > 0.0:
+		want = maxf(want, COUNTER_MIN_PT / screen_h_pt)
+	return want
+
+
+## The counter view (ux §25.3): yaw -12, pitch 30, the jar on its scale at counter_share() of the screen,
 ## centered (art's layout_check fit, done in closed form). `region_frac` is the region's share of the screen
 ## height and `home_dist` the camera's home distance for that region (OrbitCamera.set_jar_region), so the zoom
 ## is right once the region's reframe ends.
-static func counter_pose(region_frac: float, fov_deg: float, frame_scale: float, home_dist: float) -> OrbitCamera.Pose:
+static func counter_pose(region_frac: float, fov_deg: float, frame_scale: float, home_dist: float,
+		screen_h_pt: float = 0.0) -> OrbitCamera.Pose:
 	var pts := PackedVector3Array()
 	for i: int in 12:
 		var a: float = TAU * float(i) / 12.0
@@ -724,7 +737,7 @@ static func counter_pose(region_frac: float, fov_deg: float, frame_scale: float,
 		for z: float in [-0.06, 0.06]:
 			pts.append(Vector3(x, 0.0, z))
 			pts.append(Vector3(x, SCALE_H_M, z))
-	var want: float = COUNTER_FRAC * clampf(region_frac, 0.05, 1.0)
+	var want: float = counter_share(region_frac, screen_h_pt)
 	var tan_h: float = tan(deg_to_rad(fov_deg) * 0.5) * maxf(frame_scale, 0.01)
 	var dist: float = 1.0
 	var target := Vector3(0.0, 0.10, 0.0)
