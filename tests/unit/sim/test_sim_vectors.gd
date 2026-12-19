@@ -208,11 +208,16 @@ func test_v11_tiny_keeps() -> void:
 	Sim.feed(b, 1.0, {&"white_bread": 50.0}, 50.0, 0.5, false)
 	within("V11 1:1:1 like V2 22 C", [trace(a, 30.0, counter()).peak_t], 6.1, 6.3, TOL_T)
 	about("V11 1:50:50 peak time", [trace(b, 30.0, counter()).peak_t], 18.0, TOL_T)
-	var zero := FeedAction.new()
-	zero.kept_g = 0.0
-	zero.flour_g = {&"white_bread": 75.0}
-	zero.water_g = 75.0
-	check_eq(zero.validate(base, counter(), SimCatalog.builtin()), GameAction.REASON_KEEP_RANGE, "V11 keep 0 rejected")
+	# Spec v1.3 V11: keep 0 is the input layer's to stop (JarDraft's 5 g scrape); the sim clamps it to 0.001 g.
+	var zero: StarterState = base.copy()
+	Sim.feed(zero, 0.0, {&"white_bread": 75.0}, 75.0, 0.5, false)
+	check_eq(zero.mass_g, 0.001 + 150.0, "V11 keep 0 feeds 0.001 g (V33)")
+	var d := JarDraft.new()
+	d.jar_g = base.mass_g
+	d.kept_g = base.mass_g
+	d.lid_off = true
+	d.pour_out(1000.0)
+	check_eq(d.kept_g, SimConstants.SCRAPE_G, "V11 a pour-out stops at the 5 g scrape")
 
 
 func test_v12_hot() -> void:

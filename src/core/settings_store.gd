@@ -46,6 +46,14 @@ var hold_coach_seen: bool = false
 ## screen after the tour with bubbles at the glass), so it shows only once. The same rules as hold_coach_seen:
 ## optional on load, no save version bump, and "Erase all data" sets it back to false.
 var hold_invite_seen: bool = false
+## 6D (architecture §17.6, §17.8). Real time (unix seconds) when T3 last showed the counter's routine note
+## (COUNTER_NOTE_ROUTINE), 0 never. Session.routine_note_due() reads it for the 7-day rule; a time later than now
+## is stale and reads as never (QA-P6-36). The same rules as hold_coach_seen: optional on load, not in the save,
+## and "Erase all data" sets it back to 0.
+var routine_note_unix: int = 0
+## 6D (a T3 ask). How many times the counter has opened, counted by T3. The same rules: optional on load, not in
+## the save, and "Erase all data" sets it back to 0.
+var counter_visits: int = 0
 
 
 func _init(file_path: String = "user://settings.cfg") -> void:
@@ -84,6 +92,8 @@ func _read(cfg: ConfigFile) -> void:
 		alert_offer = StringName(str(offer))
 	hold_coach_seen = _bool(cfg, "hold_coach_seen", false)
 	hold_invite_seen = _bool(cfg, "hold_invite_seen", false)
+	routine_note_unix = _int(cfg, "routine_note_unix", 0)
+	counter_visits = _int(cfg, "counter_visits", 0)
 
 
 func save_settings() -> Error:
@@ -99,6 +109,8 @@ func save_settings() -> Error:
 	cfg.set_value(SECTION, "alert_offer", String(alert_offer))
 	cfg.set_value(SECTION, "hold_coach_seen", hold_coach_seen)
 	cfg.set_value(SECTION, "hold_invite_seen", hold_invite_seen)
+	cfg.set_value(SECTION, "routine_note_unix", routine_note_unix)
+	cfg.set_value(SECTION, "counter_visits", counter_visits)
 	return cfg.save(path)
 
 
@@ -114,6 +126,15 @@ func erase() -> Error:
 	if not FileAccess.file_exists(path):
 		return OK
 	return DirAccess.remove_absolute(path)
+
+
+## A whole number of 0 or more; a missing, negative or non-integer value gives `fallback`.
+func _int(cfg: ConfigFile, key: String, fallback: int) -> int:
+	var v: Variant = cfg.get_value(SECTION, key, fallback)
+	if typeof(v) == TYPE_INT:
+		var n: int = v
+		return n if n >= 0 else fallback
+	return fallback
 
 
 func _bool(cfg: ConfigFile, key: String, fallback: bool) -> bool:

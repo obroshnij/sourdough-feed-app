@@ -25,7 +25,7 @@ func _init() -> void:
 
 
 func evaluate(ctx: EventContext) -> SimEvent:
-	if ctx.last_action == null or ctx.last_action.kind != &"feed":
+	if ctx.last_action == null or not ctx.last_action.is_feed():
 		return null
 	if ctx.history.consecutive_early_feeds < EARLY_FEEDS:
 		return null

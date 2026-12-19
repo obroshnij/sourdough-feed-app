@@ -173,6 +173,25 @@ func test_apply_op_needs_the_lid_off_except_the_band() -> void:
 	check_eq(d.apply_op(&"stir", 0.1), 0.1, "stir in circles")
 	check_close(d.apply_op(&"pour_out", 20.0), 20.0, EPS, EPS, "pour_out")
 	check_eq(d.apply_op(&"pour_water", -4.0), 0.0, "a negative amount accepts 0")
+	# QA-P6-42: a stir_to (or stir) of 0, less or NaN changes nothing, so a canceled feed never becomes an adjust.
+	var h: JarDraft = _open(5.0, 0.1)
+	for bad: float in [0.0, -19.2, NAN]:
+		for op: StringName in [&"stir_to", &"stir"]:
+			check_eq(h.apply_op(op, bad), 0.0, "%s(%s) accepts 0" % [op, bad])
+	check_eq([h.stirred, h.hooch_state, h.commit_kind()], [false, JarDraft.HOOCH_ON_TOP, JarDraft.COMMIT_NONE],
+		"nothing stirred, the hooch still on top, nothing to commit")
+	# QA-P6-43: a NaN band is ignored.
+	h.set_band(0.3)
+	check_eq(h.apply_op(&"band", NAN), 0.0, "a NaN band accepts 0")
+	check_eq(h.band_k, 0.3, "and keeps where it was")
+	# QA-P6-44: hooch the jar doesn't show stays in the keep, so a jar over 200 g can still commit a stir.
+	var big: JarDraft = _open(230.0)
+	big.state_at_open.hooch = 0.05
+	big.stir_to(0.93)
+	var a: FeedAction = big.to_action()
+	check_eq([a.kept_g, a.hooch_choice], [230.0, &"pour_off"], "kept 230 g, pour_off")
+	check_eq(FeedLimits.jar_g(big.state_at_open, &"pour_off"), 230.0, "no hooch taken off below HOOCH_VISIBLE")
+	check_eq(FeedLimits.check(a, big.state_at_open), &"", "check() passes the stir")
 
 
 func test_the_landings_are_exact_and_one_way() -> void:

@@ -56,9 +56,28 @@ static func format(text_key: StringName, args: Dictionary, utc_offset_s: int = 0
 			resolved[DATE_ARGS[arg_name]] = format_date(int(DictReader.float_of(v)), utc_offset_s)
 		if typeof(v) == TYPE_STRING and key_shape.search(String(v)) != null:
 			resolved[k] = TranslationServer.translate(StringName(String(v)))
+		elif typeof(v) == TYPE_ARRAY:
+			var rows: Array = v
+			resolved[k] = share_list(rows)
 		else:
 			resolved[k] = v
 	return String(TranslationServer.translate(text_key)).format(resolved)
+
+
+## 6D (game-copy §11): a blend's {flours}, from [[pct, "FLOUR_<ID>"], ...] as saved: one JOURNAL_FLOUR_SHARE per
+## row in the given order, joined with ", ". A pct read back from JSON as a float prints as a whole number.
+static func share_list(rows: Array) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for row: Variant in rows:
+		if typeof(row) != TYPE_ARRAY:
+			continue
+		var r: Array = row
+		if r.size() < 2:
+			continue
+		var pct: int = roundi(DictReader.float_of(r[0])) if _is_number(r[0]) or typeof(r[0]) == TYPE_STRING else 0
+		var name: String = String(TranslationServer.translate(StringName(str(r[1]))))
+		parts.append(String(TranslationServer.translate(&"JOURNAL_FLOUR_SHARE")).format({"pct": pct, "flour": name}))
+	return ", ".join(parts)
 
 
 ## A local clock time, "11:30 PM" ({time}, game-copy §1.3). The words are tr keys (TIME_AM, TIME_PM). The

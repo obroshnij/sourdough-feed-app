@@ -53,10 +53,26 @@ const USUAL_RATIO_MAX: float = 10.0
 const USUAL_HYD_MIN: float = 60.0
 const USUAL_HYD_MAX: float = 125.0
 ## Spec §22.1's numeric guards: the least culture a feed keeps (g), and the most culture_hydration (%). Not game
-## limits. FeedLimits.check() and JarDraft.hydration_pct() use them now; Sim.feed() adopts them in T1's 6D core
-## (p6d_core), replacing its 1 g floor.
+## limits. Sim.feed(), FeedLimits.check() and JarDraft.hydration_pct() use them.
 const KEPT_MIN_G: float = 0.001
 const CULTURE_HYD_MAX: float = 10000.0
+## Spec §22.3 feed strength q: full at a fresh flour share of this (about 1:0.33 at 100%).
+const FRESH_FULL: float = 0.40
+## Spec §22.4: the effective hydration (culture_hydration / the mix's absorb) as the rates read it, clamped.
+const H_EFF_MIN: float = 1.0
+const H_EFF_MAX: float = 1000.0
+## Spec §22.4 dry end: dry_f is 0 at an effective 20%, 1 from 40%; dormant (dry) and a crumb below dry_f 0.5;
+## fermentation fades in over dry_f 0.5 to 0.6 (an effective 30 to 32%, sci's 3d2ad3e).
+const DRY_ZERO: float = 20.0
+const DRY_FULL: float = 40.0
+const DRY_DORMANT: float = 0.5
+const DRY_RAMP: float = 0.1
+## Spec §22.5 wet end: the gas held falls from an effective 200% to 500% (to WET_RET_MIN), and food use per culture
+## gram is (100 + h_eff) / THIN_REF above 200%.
+const WET_FROM: float = 200.0
+const WET_TO: float = 500.0
+const WET_RET_MIN: float = 0.1
+const THIN_REF: float = 300.0
 
 # --- rates (spec §7, §19)
 const MU_Y: float = 0.405

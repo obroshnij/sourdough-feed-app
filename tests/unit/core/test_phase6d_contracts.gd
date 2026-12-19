@@ -48,7 +48,8 @@ const JAR_DRAFT_METHODS: Array[String] = [
 	"to_action() -> FeedAction",
 	"copy() -> JarDraft",
 ]
-## The stubs' parameters start with "_" until p6d_core; the names compare without it.
+## The contracts commit's stubs had parameters starting with "_"; the names compare without it, so the real
+## methods from p6d_core match the same list.
 const OTHER_METHODS: Dictionary[String, Array] = {
 	"res://src/sim/feed_limits.gd": [
 		"static hooch_g(s: StarterState) -> float",
@@ -257,9 +258,10 @@ func test_the_recipe_file_equals_builtin() -> void:
 	check_eq(file.to_dict(), code.to_dict(), "builtin() equals the file field by field")
 	check_eq(file.first_feed.journal_facts(), {"kept_g": 50.0, "flour_g": {"white_bread": 50.0}, "water_g": 50.0,
 		"hooch_choice": "pour_off"}, "the first feed: 50 g kept, 50 g white_bread, 50 g water, pour off (§16.3)")
-	# Mechanics §11 and progression §5: the 3.2 boundary. Traits takes its own 3.2 in p6d_core, and this test then
-	# pins the two equal too.
+	# Mechanics §11 and progression §5: the 3.2 boundary. Traits keeps its own copy (sim code reads no file), and
+	# the two are pinned equal here.
 	check_eq(file.routine_big_ratio, 3.2, "routine_big_ratio is mechanics' 3.2")
+	check_eq(Traits.ROUTINE_RATIO, file.routine_big_ratio, "Traits' energetic and patient split is the same 3.2")
 	check(GameSession.read_feed_recipe("res://data/no_such_recipe.json") == null, "a missing file reads as null")
 	var s := GameSession.new()
 	check_eq(s.get_feed_recipe().to_dict(), code.to_dict(), "Session reads the file once")
@@ -273,7 +275,7 @@ func test_the_recipe_file_equals_builtin() -> void:
 func test_visual_params_carry_crumb_and_liquid_at_rest() -> void:
 	if not require(&"p6d_contracts"):
 		return
-	check_eq(VisualParams.PENDING_FIELDS, [&"crumb", &"liquid"], "the two 6D fields, pending")
+	check_eq(VisualParams.PENDING_FIELDS, [&"crumb", &"liquid"], "the two 6D fields, pending until T2's shader")
 	for f: StringName in VisualParams.PENDING_FIELDS:
 		check(not VisualParams.UNIFORMS.has(f) and not VisualParams.PENDING_UNIFORMS.has(f),
 			"%s isn't set on any shader until T2 declares it" % f)
@@ -286,9 +288,14 @@ func test_visual_params_carry_crumb_and_liquid_at_rest() -> void:
 	var d: Dictionary = v.to_dict()
 	check_eq([d.get("crumb"), d.get("liquid")], [0.5, 0.25], "to_dict() carries them")
 	check(not StarterUniforms.values(v).has(&"crumb"), "StarterUniforms never sets them yet")
-	for s: StarterState in [SimFixtures.mature(), _dry(), _soup()]:
-		var look: VisualParams = VisualMapper.from_state(s, EnvironmentState.new())
-		check_eq([look.crumb, look.liquid], [0.0, 0.0], "from_state() leaves them 0 until p6d_core")
+	# p6d_core maps them (art §24.7.2): 0 on a usual paste, the crumb at 15%, the soup at its end.
+	var env := EnvironmentState.new()
+	var paste: VisualParams = VisualMapper.from_state(SimFixtures.mature(), env)
+	check_eq([paste.crumb, paste.liquid], [0.0, 0.0], "a usual paste: both 0")
+	var dry: VisualParams = VisualMapper.from_state(_dry(), env)
+	check_eq([dry.crumb, dry.liquid], [1.0, 0.0], "15%: a full crumb")
+	var soup: VisualParams = VisualMapper.from_state(_soup(), env)
+	check_eq([soup.crumb, soup.liquid], [0.0, 1.0], "the soup: all liquid")
 
 
 static func _dry() -> StarterState:
@@ -372,17 +379,18 @@ func test_begin_feed_measures_the_jar_and_writes_nothing() -> void:
 	check_eq([d.lid_off, d.was_opened, d.band_k, d.last_limit], [false, false, JarDraft.BAND_NOT_MOVED, &""],
 		"lid on, band where it was")
 	check_eq(d.bags, s.counter_bags(), "the counter's bags")
-	var unlocked: Array[StringName] = []
-	for id: StringName in SimConstants.FLOUR_IDS:
-		if Unlocks.is_open(s.get_history().unlocks, id):
-			unlocked.append(id)
-	check_eq(s.counter_bags(), unlocked, "the unlocked flours in canonical order (all four from p6d_core, D-116)")
+	check_eq(s.counter_bags(), SimConstants.FLOUR_IDS, "all four flours in canonical order from the first feed (D-116)")
 	check_eq(d.plan.to_dict(), s.repeat_feed_action().to_dict(), "the plan is the repeat plan")
 	check(d.bags.has(d.bag) and d.bag == d.plan.main_flour(), "the bag is the plan's main flour")
 	check(d.state_at_open != null and d.state_at_open.mass_g == st.mass_g, "a copy of the opening state")
 	check_eq(d.commit_kind(), JarDraft.COMMIT_NONE, "a fresh draft commits nothing")
 	check_eq(d.hydration_pct(), st.culture_hydration, "and its hydration is the starter's")
-	check_eq(s.jar_draft_visuals(d).to_dict(), s.get_visuals().to_dict(), "the jar looks as it is")
+	var look: Dictionary = s.jar_draft_visuals(d).to_dict()
+	check_eq([look.get("feed_active"), look.get("feed_mix")], [true, 1.0], "the counter is open, nothing loose")
+	var plain: Dictionary = s.get_visuals().to_dict()
+	look["feed_active"] = plain.get("feed_active")
+	look["feed_mix"] = plain.get("feed_mix")
+	check_eq(look, plain, "the jar looks as it is")
 	check_eq(payload_text(s.build_payload()), before, "begin_feed() and the reads change nothing")
 	s.free()
 
@@ -436,8 +444,8 @@ func test_max_fps_flag_is_debug_only_and_replaces_the_active_cap() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/core/game_session.gd")
 	check(src.contains("func active_fps() -> int:\n\tif OS.is_debug_build() and _flags.max_fps > 0:"),
 		"active_fps() reads the flag only in a debug build")
-	check(src.contains("func _on_interaction_started() -> void:\n\tEngine.max_fps = active_fps()"),
-		"the interaction cap goes through active_fps()")
+	check(src.contains("\t\t_cap_held[source] = true\n\t\tEngine.max_fps = active_fps()"),
+		"the interaction cap goes through active_fps() (every held source, legacy included)")
 
 
 func test_ignore_focus_loss_flag_keeps_a_windowed_run_in_the_foreground() -> void:

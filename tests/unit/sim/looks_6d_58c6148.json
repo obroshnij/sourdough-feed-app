@@ -1,0 +1,639 @@
+{
+ "looks": {
+  "crumb_20": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "dormant"
+  },
+  "crumb_20_moldy": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 1.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4,
+    "mold": 0.75,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.5065256957982971,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "moldy"
+  },
+  "crumb_20_rye": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.08000000000000002,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.24,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.7258000000000001,
+     0.6452,
+     0.5478000000000001
+    ]
+   },
+   "state": "dormant"
+  },
+  "crumb_20_unhealthy": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 1.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.5065256957982971,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "unhealthy"
+  },
+  "crumb_20_watch": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 0.14461832598441,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.3961859069528945,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "dormant"
+  },
+  "crumb_20_ww": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.09200000000000003,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.48,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.8698,
+     0.7772,
+     0.6446000000000001
+    ]
+   },
+   "state": "dormant"
+  },
+  "crumb_29": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 0.5500000000000002,
+    "dome": 0.044999999999999984,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.022241379310344825,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "dormant"
+  },
+  "crumb_35": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.42719022483302027,
+    "big_bubble": 0.0,
+    "bubble_density": 0.4131116911080672,
+    "bubble_size": 0.27491019106233816,
+    "crack": 0.0,
+    "crumb": 0.25,
+    "dome": 0.20618264329675362,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.019285714285714285,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 1.3248332119729138,
+    "rise": 1.3248332119729138,
+    "sheen": 0.14217290604762994,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "active"
+  },
+  "crumb_flour_only": {
+   "cause": "dry",
+   "proposed": {
+    "activity": 0.0,
+    "big_bubble": 0.0,
+    "bubble_density": 0.0,
+    "bubble_size": 0.1,
+    "crack": 0.0,
+    "crumb": 1.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.024999999999999998,
+    "liquid": 0.0,
+    "lumps": 0.4947346982656289,
+    "mold": 0.0,
+    "peak_line": 0.0,
+    "rise": 1.0,
+    "sheen": 0.0,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.013362950226218735,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "dormant"
+  },
+  "normal_100_48h": {
+   "cause": null,
+   "proposed": {
+    "activity": 2.379717790650572e-98,
+    "big_bubble": 0.0,
+    "bubble_density": 0.05,
+    "bubble_size": 0.4056376672128522,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": -1.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.6939622716617769,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.15,
+    "mold": 0.0,
+    "peak_line": 2.1766299292088456,
+    "rise": 1.010469953395297,
+    "sheen": 0.3528188336064261,
+    "streak_amount": 0.5,
+    "surface_dryness": 0.27593412972487,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "hungry"
+  },
+  "normal_100_fed": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.32751565618669354,
+    "big_bubble": 0.0,
+    "bubble_density": 0.3283883077586895,
+    "bubble_size": 0.11898293880843208,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.11898293880843208,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.6951605481499834,
+    "mold": 0.0,
+    "peak_line": 1.0352540292156596,
+    "rise": 1.0352540292156596,
+    "sheen": 0.359491469404216,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.0016802165909320889,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "freshly_fed"
+  },
+  "normal_100_peak": {
+   "cause": null,
+   "peak_h": 6.25,
+   "proposed": {
+    "activity": 0.25180238985419817,
+    "big_bubble": 0.0,
+    "bubble_density": 0.26403203137606845,
+    "bubble_size": 0.7336026512082733,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.7330231586005903,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.03,
+    "liquid": 0.0,
+    "lumps": 0.15135131789535938,
+    "mold": 0.0,
+    "peak_line": 2.1766299292088456,
+    "rise": 2.1764753978467968,
+    "sheen": 0.6667433763433683,
+    "streak_amount": 0.0004120836321301151,
+    "surface_dryness": 0.04116928629410581,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "at_peak"
+  },
+  "runny_167_48h": {
+   "cause": null,
+   "proposed": {
+    "activity": 1.5987768422349406e-104,
+    "big_bubble": 0.0,
+    "bubble_density": 0.05,
+    "bubble_size": 0.3525928373857972,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": -0.6163843964332051,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 1.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 0.25925925925925947,
+    "lumps": 0.07777777777777775,
+    "mold": 0.0,
+    "peak_line": 1.925342293074452,
+    "rise": 1.0094838049994823,
+    "sheen": 0.520693579209283,
+    "streak_amount": 0.5,
+    "surface_dryness": 0.27593412972487,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "hungry"
+  },
+  "runny_167_fed": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.2499749340864456,
+    "big_bubble": 0.0,
+    "bubble_density": 0.2624786939734788,
+    "bubble_size": 0.09671833746887135,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.06255824380965294,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 0.25925925925925947,
+    "lumps": 0.3604536175592505,
+    "mold": 0.0,
+    "peak_line": 1.0206573644472574,
+    "rise": 1.0206573644472574,
+    "sheen": 0.5232561761766502,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.0016802165909320889,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "freshly_fed"
+  },
+  "runny_167_peak": {
+   "cause": null,
+   "peak_h": 6.5,
+   "proposed": {
+    "activity": 0.2708248262529626,
+    "big_bubble": 0.0,
+    "bubble_density": 0.2802011023150182,
+    "bubble_size": 0.5207088524522715,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.33679891733083084,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 0.25925925925925947,
+    "lumps": 0.07832347052189553,
+    "mold": 0.0,
+    "peak_line": 1.925342293074452,
+    "rise": 1.925342293074452,
+    "sheen": 0.7307408962749099,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.042780329567169706,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "at_peak"
+  },
+  "watery_300_48h": {
+   "cause": null,
+   "proposed": {
+    "activity": 2.675182684286724e-115,
+    "big_bubble": 0.0,
+    "bubble_density": 0.05,
+    "bubble_size": 0.19377473431211958,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": -0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 1.0,
+    "level_m": 0.023999999999999997,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.3847350044893068,
+    "rise": 1.004735709692957,
+    "sheen": 0.85,
+    "streak_amount": 0.5,
+    "surface_dryness": 0.27593412972487,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "hungry"
+  },
+  "watery_300_fed": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.16741604602725804,
+    "big_bubble": 0.0,
+    "bubble_density": 0.19230363912316933,
+    "bubble_size": 0.052015268404649484,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.023999999999999997,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.007485282645841,
+    "rise": 1.007485282645841,
+    "sheen": 0.85,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.0016802165909320889,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "freshly_fed"
+  },
+  "watery_300_peak": {
+   "cause": null,
+   "peak_h": 6.5,
+   "proposed": {
+    "activity": 0.20203330273262854,
+    "big_bubble": 0.0,
+    "bubble_density": 0.22172830732273424,
+    "bubble_size": 0.15358250120865952,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.023999999999999997,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.3847350044893068,
+    "rise": 1.3847350044893068,
+    "sheen": 0.85,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.042780329567169706,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "at_peak"
+  },
+  "watery_567_48h": {
+   "cause": null,
+   "proposed": {
+    "activity": 1.2934111985662152e-132,
+    "big_bubble": 0.0,
+    "bubble_density": 0.05,
+    "bubble_size": 0.06268242959329678,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 1.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.0339677600279025,
+    "rise": 1.0005245421259392,
+    "sheen": 0.85,
+    "streak_amount": 0.05573869650327209,
+    "surface_dryness": 0.27593412972487,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "hungry"
+  },
+  "watery_567_fed": {
+   "cause": null,
+   "proposed": {
+    "activity": 0.10080679382286098,
+    "big_bubble": 0.0,
+    "bubble_density": 0.13568577474943183,
+    "bubble_size": 0.05017306228520594,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.000642802773622,
+    "rise": 1.000642802773622,
+    "sheen": 0.85,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.0016802165909320889,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "freshly_fed"
+  },
+  "watery_567_peak": {
+   "cause": null,
+   "peak_h": 6.166666666666667,
+   "proposed": {
+    "activity": 0.12718245148373086,
+    "big_bubble": 0.0,
+    "bubble_density": 0.15810508376117122,
+    "bubble_size": 0.059144338275530325,
+    "crack": 0.0,
+    "crumb": 0.0,
+    "dome": 0.0,
+    "dullness": 0.0,
+    "fleck": 0.0,
+    "hooch_depth": 0.0,
+    "level_m": 0.039999999999999994,
+    "liquid": 1.0,
+    "lumps": 0.0,
+    "mold": 0.0,
+    "peak_line": 1.0339646850233983,
+    "rise": 1.0339646850233983,
+    "sheen": 0.85,
+    "streak_amount": 0.0,
+    "surface_dryness": 0.0406316695488466,
+    "tint": [
+     0.961,
+     0.922,
+     0.839
+    ]
+   },
+   "state": "hungry"
+  }
+ },
+ "source": "art/godot/looks_6d.json at 58c6148 (art-6d, regenerated against sim.py 3d2ad3e): each look's 'proposed' row, the mapper with art \u00a724.7.2's terms. Copied by T1 for test_phase6d_looks.gd; regenerate with art's looks_6d.py, never by hand."
+}

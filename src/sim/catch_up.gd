@@ -73,7 +73,7 @@ static func run_with_rules(state: StarterState, env: EnvironmentState, history: 
 		if changed:
 			res.transitions.append({
 				"at_unix": state.sim_time_unix, "from": String(prev_d.state), "to": String(d.state),
-				"cause": String(d.dormant_cause),
+				"cause": String(StateDeriver.copy_cause(state, d)),
 			})
 		if state.rise > peak_rise:
 			peak_rise = state.rise

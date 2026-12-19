@@ -7,9 +7,10 @@ extends RefCounted
 ##   --capture=<png>     capture a frame and quit (T2)
 ##   --qa-save-loop      QA's kill-mid-save run (AC-31.6, MAN-P5.4): saves in a loop to user://saves_qa_kill,
 ##                       never the real save, until the app is killed (Session.start())
-##   --qa-hand-feed=<step>  QA's hand-feed kill runs (HF-07b, HF-07c): one of FeedDraft.STEPS, or `commit`. The
-##                       game runs on user://saves_qa_hand_feed, never the real save; T3's driver reads the step
-##                       through Session.qa_hand_feed_step(). Any other value is ignored.
+##   --qa-hand-feed=<step>  QA's hand-feed kill runs (HF-07b, HF-07c): one of QA_HAND_FEED_POINTS (6D,
+##                       QA-P6-39), one of FeedDraft.STEPS (6C, until the removal), or `commit`. The game runs on
+##                       user://saves_qa_hand_feed, never the real save; T3's driver reads the point through
+##                       Session.qa_hand_feed_step(). Any other value is ignored.
 ##   --max-fps=<n>       6D (architecture §17.7 point 4): the frame cap while interacting, in place of
 ##                       GameSession.ACTIVE_FPS (Session.active_fps()), for the 120 fps device test. A whole number
 ##                       from 1 to MAX_FPS_LIMIT; anything else is ignored. The idle cap stays IDLE_FPS.
@@ -22,13 +23,17 @@ var time_scale: float = 1.0
 var perf_log: String = ""
 var capture: String = ""
 var qa_save_loop: bool = false
-## &"" or one of FeedDraft.STEPS or QA_HAND_FEED_COMMIT.
+## &"" or one of QA_HAND_FEED_POINTS, FeedDraft.STEPS or QA_HAND_FEED_COMMIT.
 var qa_hand_feed: StringName = &""
 ## 0 = no override, else the active frame cap.
 var max_fps: int = 0
 var ignore_focus_loss: bool = false
 
 const QA_HAND_FEED_COMMIT: StringName = &"commit"
+## 6D (QA-P6-39, a T3 ask): the points T3's driver stops at, in a feed's usual order. `blend` is a second flour.
+const QA_HAND_FEED_POINTS: Array[StringName] = [
+	&"open", &"pour", &"flour", &"blend", &"water", &"stir", QA_HAND_FEED_COMMIT,
+]
 ## The highest --max-fps accepted: twice the 13 Pro's 120 Hz display link.
 const MAX_FPS_LIMIT: int = 240
 
@@ -59,7 +64,7 @@ static func parse_args(args: PackedStringArray, debug: bool) -> DevFlags:
 			f.qa_save_loop = true
 		elif arg.begins_with("--qa-hand-feed="):
 			var step: StringName = StringName(arg.trim_prefix("--qa-hand-feed="))
-			if FeedDraft.STEPS.has(step) or step == QA_HAND_FEED_COMMIT:
+			if QA_HAND_FEED_POINTS.has(step) or FeedDraft.STEPS.has(step):
 				f.qa_hand_feed = step
 		elif arg.begins_with("--max-fps="):
 			var n: String = arg.trim_prefix("--max-fps=")

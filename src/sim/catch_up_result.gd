@@ -27,7 +27,8 @@ var capped: bool = false
 ## The clock was more than 6 h behind the anchor and was re-anchored (architecture §5.3).
 var reanchored: bool = false
 var steps: int = 0
-## Each {"at_unix": int, "from": String, "to": String, "cause": String}.
+## Each {"at_unix": int, "from": String, "to": String, "cause": String}. `cause` is the copy's cause
+## (StateDeriver.copy_cause(), D-119: &"dry" for a dormant crumb).
 var transitions: Array[Dictionary] = []
 var events: Array[SimEvent] = []
 ## At most 30, evenly spaced (Phase 2 field; the time-lapse plays `keyframes`).

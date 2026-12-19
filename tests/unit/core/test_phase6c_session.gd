@@ -151,6 +151,8 @@ func test_begin_hand_feed_with_visible_hooch_starts_stirred_in() -> void:
 
 
 # ------------------------------------------------------------------ the journal line (architecture §16.6, D-110)
+## From p6d_core every feed writes 6D's free line (game-copy §11, mechanics §16.11), whether it came from the 6C
+## sheet, a hand feed or the counter: the _GRAMS lines are no longer written. The sheet's "Last time" rule stays.
 func test_hand_feed_journal_lines() -> void:
 	if not require(&"p6c_core"):
 		return
@@ -158,30 +160,31 @@ func test_hand_feed_journal_lines() -> void:
 	var s: GameSession = _adopted("journal", clock)
 	var peak: ActionResult = _hand_feed(s, 5.0, 97.0, 98.0)
 	check(peak.ok, "5 + 97 + 98 g applies")
-	check_eq(peak.journal_entry.text_key, &"JOURNAL_LOG_FEED_GRAMS_AT_PEAK", "fed at its peak, by grams")
-	check_eq(peak.journal_entry.args, {"flour": "FLOUR_WHITE_BREAD", "keep_g": 5, "flour_g": 97, "water_g": 98},
-		"whole grams")
+	check_eq(peak.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE_AT_PEAK", "fed at its peak")
+	var pct: int = roundi(s.get_starter().culture_hydration)
+	check_eq(peak.journal_entry.args, {"ratio": "1:19:20", "pct": pct, "flours": "FLOUR_WHITE_BREAD", "keep_g": 5},
+		"the ratio by §16.4's rounding, the jar's hydration after, the flour and the keep")
 	check_eq(s.get_history().last_feed_timing, &"on_time", "on time")
 	clock.advance(30 * 60)
 	var early: ActionResult = _hand_feed(s, 25.0, 13.0, 12.0)
 	check(early.ok, "25 + 13 + 12 g applies")
-	check_eq(early.journal_entry.text_key, &"JOURNAL_LOG_FEED_GRAMS", "an early feed, by grams")
+	check_eq(early.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE", "an early feed")
 	check_eq(early.journal_entry.args.get("keep_g"), 25, "keep_g")
 	check(not s.get_feed_amounts().matches_any(s.last_feed_action()), "so the sheet offers Last time")
 	clock.advance(30 * 60)
 	var quick: ActionResult = s.apply(s.preview_amount(&"medium", &"white_bread").action)
-	check_eq(quick.journal_entry.text_key, &"JOURNAL_LOG_FEED", "a quick feed keeps its ratio line")
+	check_eq(quick.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE", "a quick feed, the same line")
 	check_eq(quick.journal_entry.args.get("ratio"), "1:2:2", "{ratio}")
 	clock.advance(30 * 60)
 	var same: ActionResult = _hand_feed(s, 30.0, 60.0, 60.0)
-	check_eq(same.journal_entry.text_key, &"JOURNAL_LOG_FEED", "a hand feed of an amount's grams reads as that amount")
+	check_eq(same.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE", "a hand feed, the same line")
 	var light_jar: GameSession = _edited(s, "journal_light", clock, {"mass_g": 32.0})
 	var keep_all: ActionResult = light_jar.apply(light_jar.preview_amount(&"light", &"white_bread").action)
-	check(keep_all.ok and keep_all.journal_entry.text_key == &"JOURNAL_LOG_FEED",
-		"D-110: a keep-all of a 32 g jar is light, by ratio (%s)" % keep_all.journal_entry.text_key)
+	check(keep_all.ok and keep_all.journal_entry.text_key == &"JOURNAL_LOG_FEED_FREE",
+		"a keep-all of a 32 g jar (%s)" % keep_all.journal_entry.text_key)
 	check(light_jar.get_feed_amounts().matches_any(light_jar.last_feed_action()), "and no Last time after it")
 	var text: String = s.format_text(peak.journal_entry.text_key, peak.journal_entry.args)
-	check(text.contains("Kept 5 g, added 97 g flour, 98 g water"), "the line reads: " + text)
+	check(text.begins_with("Fed at its peak. 1:19:20 at %d%% water, " % pct), "the line reads: " + text)
 	light_jar.free()
 	s.free()
 

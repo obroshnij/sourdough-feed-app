@@ -28,7 +28,7 @@ func _init(stage_id: StringName = &"mature") -> void:
 
 
 func evaluate(ctx: EventContext) -> SimEvent:
-	if ctx.last_action == null or ctx.last_action.kind != &"feed":
+	if ctx.last_action == null or not ctx.last_action.is_feed():
 		return null
 	var s: StarterState = ctx.state
 	if s.empty or SimConstants.maturity_stage(s.maturity) != stage:

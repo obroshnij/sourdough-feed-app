@@ -215,17 +215,23 @@ func pick_bag(id: StringName) -> bool:
 	return true
 
 
-## Slides the band to `k` (0..1), lid on or off. Returns the band accepted.
+## Slides the band to `k` (0..1), lid on or off. Returns the band accepted. NaN is ignored: band_k keeps its value
+## and 0 is returned (QA-P6-43).
 func set_band(k: float) -> float:
 	last_limit = &""
+	if is_nan(k):
+		return 0.0
 	band_k = clampf(k, 0.0, 1.0)
 	return band_k
 
 
 ## The one entry for Bus.feed_op. An unknown op, a LID_OFF_OPS op with the lid on, or an amount that isn't above
-## 0 (the band takes 0) accepts 0.
+## 0 (NaN included; the band takes 0 to 1) accepts 0 and changes nothing (QA-P6-42: a stray stir_to 0 must never
+## turn a canceled feed into an adjust).
 func apply_op(op: StringName, amount: float) -> float:
 	if not OPS.has(op) or (LID_OFF_OPS.has(op) and not lid_off):
+		return 0.0
+	if op != OP_BAND and not amount > 0.0:
 		return 0.0
 	match op:
 		OP_POUR_OUT:

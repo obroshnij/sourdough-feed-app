@@ -7,9 +7,7 @@ extends RefCounted
 ## total. There is no flour minimum, no hydration range and no ratio cap, so a feed with no flour (an adjust) is
 ## valid. The usual range (flour / kept 1 to 10, the jar's hydration 60 to 125%) only ever gives soft notes.
 ##
-## Contracts commit (p6d_contracts): check(), hooch_g() and jar_g() are real. FeedAction.validate() calls check()
-## from T1's 6D core (p6d_core), and notes() becomes real there too, because it runs Sim.feed() from spec §22
-## and Sim.dry_factor(), which arrive with that commit.
+## FeedAction.validate() ends with check(). notes() runs Sim.feed() from spec §22 on a copy.
 
 ## check()'s float tolerance on every limit (architecture §17.3).
 const CHECK_TOL_G: float = 0.01
@@ -31,9 +29,11 @@ static func hooch_g(s: StarterState) -> float:
 	return SimConstants.HOOCH_MASS_FRAC * s.hooch * s.mass_g
 
 
-## The jar a feed starts from: mass_g, less hooch_g() after a pour-off. Moved unchanged from FeedBounds.
+## The jar a feed starts from: mass_g, less hooch_g() after a pour-off of hooch the jar shows. Hooch under
+## CatchUp.HOOCH_VISIBLE stays in the keep, as begin_feed() leaves it (QA-P6-44: otherwise a jar over 200 g with
+## a trace of hooch refused every commit).
 static func jar_g(s: StarterState, hooch_choice: StringName) -> float:
-	if hooch_choice == &"pour_off":
+	if hooch_choice == &"pour_off" and s.hooch >= CatchUp.HOOCH_VISIBLE:
 		return s.mass_g - hooch_g(s)
 	return s.mass_g
 
@@ -65,7 +65,24 @@ static func check(action: FeedAction, state: StarterState) -> StringName:
 ## usual range are inclusive. No ratio note without flour, and nothing at all before flour or water goes in.
 ## Mirrors usual_notes() in sim.py by running Sim.feed() on a copy, so a note never disagrees with the jar.
 ## Never a block.
-## Contracts stub: empty until p6d_core, which brings Sim.feed() from spec §22 and Sim.dry_factor().
-static func notes(_s: StarterState, _action: FeedAction) -> Array[StringName]:
+static func notes(s: StarterState, action: FeedAction) -> Array[StringName]:
 	var out: Array[StringName] = []
+	var flour: float = action.flour_total_g()
+	if flour > 0.0:
+		var r: float = flour / Sim.kept(s, action.kept_g)
+		if r < SimConstants.USUAL_RATIO_MIN:
+			out.append(NOTE_SMALL_FEED)
+		elif r > SimConstants.USUAL_RATIO_MAX:
+			out.append(NOTE_BIG_FEED)
+	if flour <= 0.0 and action.water_g <= 0.0:
+		return out
+	var n: StarterState = s.copy()
+	if not Sim.feed(n, action.kept_g, action.flour_g, action.water_g, 0.5, action.hooch_choice == &"stir_in"):
+		return out
+	if Sim.is_crumb(n):
+		out.append(NOTE_DRY)
+	elif n.culture_hydration < SimConstants.USUAL_HYD_MIN:
+		out.append(NOTE_STIFF)
+	elif n.culture_hydration > SimConstants.USUAL_HYD_MAX:
+		out.append(NOTE_RUNNY)
 	return out

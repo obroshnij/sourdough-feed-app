@@ -181,7 +181,9 @@ func test_unlocks_follow_progression_and_outlive_the_starter() -> void:
 		return
 	var none: Dictionary[StringName, int] = {}
 	check(Unlocks.is_open(none, &"white_bread") and Unlocks.is_open(none, &"fridge"), "the base set is open")
-	check(not Unlocks.is_open(none, &"rye") and not Unlocks.is_open(none, &"consistency"), "P1 is earned")
+	check(not Unlocks.is_open(none, &"consistency"), "P1 is earned")
+	# 6D (D-116, progression §3): the flours and hydration are open from the first feed; only their lesson waits.
+	check_eq(Unlocks.is_open(none, &"rye"), Milestones.has(&"p6d_core"), "rye: earned before 6D, open from 6D")
 	check_eq(Unlocks.due(none, 0.2, false, false), [] as Array[StringName], "a young starter, nothing yet")
 	check_eq(Unlocks.due(none, 0.2, true, false), [&"whole_wheat"] as Array[StringName], "the first peak")
 	check_eq(Unlocks.due(none, 0.2, false, true), [&"window_sill"] as Array[StringName], "a fridge wake")

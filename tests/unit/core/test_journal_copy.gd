@@ -34,7 +34,20 @@ func test_every_journal_entry_renders() -> void:
 	s.apply(feed)
 	clock.advance(2 * 3600)
 	s.apply(FeedAction.from_ratio(2.0, 2.0, &"white_bread"))
-	clock.advance(3 * 3600)
+	clock.advance(3600)
+	# 6D: a blend (a share list in {flours}) and an adjust (pour-out with no flour, kind `adjust`).
+	var blend := FeedAction.new()
+	blend.kept_g = 40.0
+	blend.flour_g[&"white_bread"] = 35.0
+	blend.flour_g[&"rye"] = 15.0
+	blend.water_g = 50.0
+	s.apply(blend)
+	clock.advance(3600)
+	var out := FeedAction.new()
+	out.kept_g = s.get_starter().mass_g - 10.0
+	out.water_g = 0.0
+	s.apply(out)
+	clock.advance(3600)
 	s.apply(SmellAction.new())
 	for kind: StringName in SimConstants.INSPECT_KINDS:
 		s.apply(InspectAction.new(kind))
@@ -71,9 +84,10 @@ func test_every_journal_entry_renders() -> void:
 		keys[e.text_key] = true
 		_check_rendered(e)
 	for kind: StringName in [&"feed", &"environment", &"smell", &"inspect", &"state_change", &"rename", &"memorial",
-			&"hooch", &"milestone"]:
+			&"hooch", &"milestone", &"adjust"]:
 		check(kinds.has(kind), "the script wrote a %s entry" % kind)
-	for key: StringName in [&"JOURNAL_LOG_FEED", &"JOURNAL_LOG_FEED_AT_PEAK", &"JOURNAL_LOG_FEED_RESCUE",
+	for key: StringName in [&"JOURNAL_LOG_FEED_FREE", &"JOURNAL_LOG_FEED_FREE_AT_PEAK", &"JOURNAL_LOG_FEED_RESCUE",
+			&"JOURNAL_LOG_ADJUST_OUT",
 			&"JOURNAL_LOG_MOVE_FRIDGE", &"JOURNAL_LOG_MOVE_PROOFING_BOX", &"STATUS_DORMANT_COLD_WORD",
 			&"STATUS_DORMANT_STARVED_WORD", &"JOURNAL_LOG_HOOCH_STIRRED", &"JOURNAL_DAY_ONE_TITLE",
 			&"EVENT_OFF_TO_NAP_JOURNAL_TITLE"]:
@@ -122,7 +136,8 @@ func test_feed_and_smell_args_use_the_copy_names() -> void:
 	var s: GameSession = session(fresh_dir("args"), clock)
 	s.boot()
 	var r: ActionResult = s.apply(FeedAction.from_ratio(1.0, 1.0, &"whole_wheat"))
-	check_eq(r.journal_entry.args, {"ratio": "1:1:1", "flour": "FLOUR_WHOLE_WHEAT", "grams": 50}, "feed args")
+	check_eq(r.journal_entry.args, {"ratio": "1:1:1", "pct": 100, "flours": "FLOUR_WHOLE_WHEAT", "keep_g": 50},
+		"feed args (6D's free line, game-copy §11)")
 	check_eq(Keys.format(r.journal_entry.text_key, r.journal_entry.args).contains(String(TranslationServer.translate(&"FLOUR_WHOLE_WHEAT"))),
 		true, "the flour's display name is shown")
 	clock.advance(600)

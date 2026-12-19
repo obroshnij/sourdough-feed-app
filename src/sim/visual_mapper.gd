@@ -57,8 +57,6 @@ static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft
 	return v
 
 
-## Every look uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s,
-## and so do the feed_* fields, which during_feed() sets right after (feed_active is a bool, not a float).
 ## 6D (architecture §17.5): what the jar shows while the counter is open. Replaces during_feed() once 6C is
 ## removed. Hard rule 2: only the real state and the player's own grams.
 ## - The body: from_state(s) until draft.body_changed(); after a pour-out or a stir, from_state() of Sim.feed() on
@@ -68,12 +66,37 @@ static func during_feed(s: StarterState, env: EnvironmentState, draft: FeedDraft
 ##   the loose grams at LEVEL_M_PER_G (up to FEED_LAYER_M_MAX each); feed_mix = draft.mixed_k(); feed_active.
 ## - No pop (HF-04): with nothing loose and no hooch on top, it equals from_state() of the state after
 ##   apply(draft.to_action()) with FEED_LOOK_U, within 0.001 per field.
-## A refused draft, no draft or a moldy starter gives from_state() (hard rule 5).
-## Contracts stub (p6d_contracts): from_state(s, env) for every draft until p6d_core.
-static func during_jar(s: StarterState, env: EnvironmentState, _draft: JarDraft) -> VisualParams:
-	return from_state(s, env)
+## A refused draft, no draft, an empty jar or a moldy starter gives from_state() (hard rule 5).
+static func during_jar(s: StarterState, env: EnvironmentState, draft: JarDraft) -> VisualParams:
+	if draft == null or draft.is_refused() or s.empty or s.moldy:
+		return from_state(s, env)
+	var v: VisualParams
+	if draft.body_changed():
+		var fed: StarterState = s.copy()
+		var flours: Dictionary[StringName, float] = {}
+		for id: StringName in draft.flours_g:
+			var stirred: float = draft.flours_g[id] - draft.loose_flours_g.get(id, 0.0)
+			if stirred > 0.0:
+				flours[id] = stirred
+		var water: float = maxf(draft.water_g - draft.loose_water_g, 0.0)
+		Sim.feed(fed, draft.kept_g, flours, water, FEED_LOOK_U,
+			draft.to_action().hooch_choice == JarDraft.CHOICE_STIR_IN)
+		v = from_state(fed, env)
+	else:
+		v = from_state(s, env)
+	v.hooch_depth = clampf(s.hooch, 0.0, 1.0) if draft.hooch_state == JarDraft.HOOCH_ON_TOP else 0.0
+	var loose_flour: float = 0.0
+	for id: StringName in draft.loose_flours_g:
+		loose_flour += draft.loose_flours_g[id]
+	v.feed_flour_m = clampf(loose_flour * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX)
+	v.feed_water_m = clampf(draft.loose_water_g * LEVEL_M_PER_G, 0.0, FEED_LAYER_M_MAX)
+	v.feed_mix = draft.mixed_k()
+	v.feed_active = true
+	return v
 
 
+## Every look uniform of `a` moved toward `b` by `t` (tint per channel). cover and time_override stay `a`'s,
+## and so do the feed_* fields, which during_feed() sets right after (feed_active is a bool, not a float).
 static func _blend_look(a: VisualParams, b: VisualParams, t: float) -> VisualParams:
 	var v: VisualParams = a.copy()
 	for u: StringName in VisualParams.UNIFORMS:
@@ -114,26 +137,39 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	var stiff: float = maxf(firm, 0.0)
 	var loose: float = maxf(-firm, 0.0)
 	dome *= _blend(s, SimCatalog.DOME_K) * (1.0 - 0.4 * loose)
+	# 6D, art §24.7.2 (D-116, D-118): the dry crumb and the wet end. crumb is 1 - dry_f in every state, mold
+	# included (it draws on top); liquid is smoothstep(125, 250, h_eff). Both are 0 on a usual paste, so every
+	# earlier look is unchanged. c_on switches off pops and breathing once the crumb shows (art CR8).
+	var crumb: float = Sim.crumb_amount(s)
+	var liquid: float = smoothstep(125.0, 250.0, _h_eff(s))
+	var c_on: float = smoothstep(0.35, 0.5, crumb)
+	v.crumb = crumb
+	v.liquid = liquid
+	dome *= (1.0 - crumb) * (1.0 - liquid)
 	v.dome = clampf(dome, -1.0, 1.0)
 	# Phase 4: rye's cracked top (spec v1.1 §14). Above 0 exactly when Inspection lists `cracked` or
 	# `sunken_cracked` (Inspection.shows_cracks), with a visible floor at the thresholds so the jar and the text
 	# always agree (tech-architect, hard rule 2). Floor and ramp ends are first values for art-director to tune.
 	if Inspection.shows_cracks(s, d):
 		v.crack = CRACK_FLOOR + (1.0 - CRACK_FLOOR) * smoothstep(0.5, 0.8, rye) * smoothstep(1.3, 1.5, s.rise)
-	v.activity = 0.0 if s.moldy else d.activity
-	v.bubble_density = 0.0 if s.moldy else clampf(0.05 + 0.85 * d.activity, 0.0, 1.0)
-	v.bubble_size = clampf((0.1 + 0.7 * up + 0.3 * fallen) * _blend(s, SimCatalog.SIZE_K), 0.0, 1.0)
+	v.activity = (0.0 if s.moldy else d.activity) * (1.0 - c_on)
+	v.bubble_density = (0.0 if s.moldy else clampf(0.05 + 0.85 * d.activity, 0.0, 1.0)) * (1.0 - c_on)
+	v.bubble_size = clampf((0.1 + 0.7 * up + 0.3 * fallen) * _blend(s, SimCatalog.SIZE_K) * (1.0 - 0.5 * liquid),
+		0.0, 1.0)
 	v.peak_line = s.peak_rise if s.peak_rise > 1.0 else 0.0
 	# art-direction §6: about 0.8 while collapsing, 0.5 once hungry (the residue dries over about 6 h from
 	# hunger onset, near 5 weighted starved hours at the counter), 0.6 at unhealthy and moldy (crusted).
 	# Continuous, so a step never pops (PROP-10).
 	var streak: float = 0.8 - 0.3 * clampf((s.starved_h - 5.0) / 6.0, 0.0, 1.0) + 0.1 * dull
 	v.streak_amount = streak * clampf((s.peak_rise - s.rise) / 0.3, 0.0, 1.0)
-	v.lumps = clampf((0.15 + 0.7 * fresh + 0.25 * stiff) * (1.0 - 0.5 * loose), 0.0, 1.0)
+	v.lumps = clampf((0.15 + 0.7 * fresh + 0.25 * stiff) * (1.0 - 0.5 * loose) * (1.0 - liquid), 0.0, 1.0)
 	v.hooch_depth = clampf(s.hooch, 0.0, 1.0)
 	v.surface_dryness = clampf(s.dryness, 0.0, 1.0)
+	# dullness stays on mold_risk only: never the crumb or the hydration (D-118, QA's ask 7).
 	v.dullness = dull
-	v.sheen = clampf((0.35 + 0.35 * up) * (1.0 - 0.85 * dull) * (1.0 - 0.35 * stiff + 0.25 * loose), 0.0, 1.0)
+	var gloss: float = (0.35 + 0.35 * up) * (1.0 - 0.35 * stiff + 0.25 * loose)
+	gloss += (0.85 - gloss) * liquid
+	v.sheen = clampf(gloss * (1.0 - 0.85 * dull) * (1.0 - smoothstep(0.0, 0.5, crumb)), 0.0, 1.0)
 	v.tint = _tint(s)
 	v.fleck = _fleck(s)
 	v.mold = MOLD_SHOWN if s.moldy else 0.0

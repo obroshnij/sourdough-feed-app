@@ -16,8 +16,8 @@ const UNIFORMS: Array[StringName] = [
 ## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
-## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Always 0 until
-## T1's 6D core (p6d_core) maps them, so every existing look, trace and golden is unchanged.
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. VisualMapper maps
+## them from p6d_core (art §24.7.2); both stay 0 on every usual paste, so the existing looks and goldens hold.
 ## 6D (D-116, OD-21; spec v1.3 §22.9; art-6d's request): the dry crumb and the wet end.
 const PENDING_FIELDS: Array[StringName] = [&"crumb", &"liquid"]
 
