@@ -22,3 +22,7 @@ var intensities: Dictionary[StringName, float] = {}
 var check: StringName = &""
 ## With check &"faint": &"cold" (ferm(temp_c) < 0.30, a fridge-cold jar) or &"mild". Else &"".
 var faint_cause: StringName = &""
+## 6D (game-copy §5.5): the starter is a dry crumb (Sim.is_crumb(), dry_f < 0.5). The card's meaning line is then
+## SMELL_DRY_MEANING for any primary but musty and for a faint `mild` result (not a faint `cold` one), and it
+## never fades. meaning_key already says so for a primary.
+var crumb: bool = false

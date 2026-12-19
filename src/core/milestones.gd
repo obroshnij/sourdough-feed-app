@@ -48,11 +48,20 @@ extends RefCounted
 ##                 VisualParams.crumb and liquid (pending fields, 0); VisualMapper.during_jar() (a stub);
 ##                 Session.begin_feed(), repeat_feed_action(), get_feed_recipe(), jar_draft_visuals(); the
 ##                 debug flags --max-fps=<n> and --ignore-focus-loss
+##   p6d_core      Spec v1.3 §22 in Sim (feed_strength(), the dry and wet ends with dry_k, the 0.001 g floor, the
+##                 10,000% cap, an empty flour map; DIFF-01 replays all 31 traces); JarDraft's ops, landings,
+##                 notes(), next_hint() and assist_ops(); FeedLimits.notes(); FeedAction.validate() through
+##                 FeedLimits and is_feed(); VisualMapper's crumb and liquid (art §24.7.2) and during_jar();
+##                 the free journal line (FeedAction.share_pcts()) and the `adjust` kind; D-117's readouts and
+##                 STATUS_DORMANT_DRY_* (StateDeriver.copy_cause()), SmellReadout.crumb; all four flours with
+##                 LESSON_* lines (Unlocks.LESSONS); Traits.feed_changed() and the 3.2 split; Session's
+##                 feed_compare() at the commit's feed_u, routine_note_due(), counter_bags(), Bus.frame_cap_held
+##                 with release_frame_caps(), and the lid-on save on the next frame (QA_HAND_FEED saved)
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
-	&"p6c_core", &"p6c_qa_child", &"p6d_contracts",
+	&"p6c_core", &"p6c_qa_child", &"p6d_contracts", &"p6d_core",
 ]
 
 

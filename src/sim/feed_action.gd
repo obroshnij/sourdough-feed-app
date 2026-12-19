@@ -78,6 +78,78 @@ func ratio_text() -> String:
 	return "1:%d:%d" % [roundi(r.x), roundi(r.y)]
 
 
+## 6D (mechanics §16.4, game-copy §11's {ratio}): "1:2:2", "1:0.5:0.5", "1:19:20", "1:<0.1:2". The parts are
+## flour and water per gram kept: one decimal under 10, whole from 10 up, half away from zero, no trailing ".0",
+## and "<0.1" for a part above 0 that rounds to 0.
+func ratio_text_free() -> String:
+	var k: float = maxf(kept_g, SimConstants.KEPT_MIN_G)
+	return "1:%s:%s" % [ratio_part(flour_total_g() / k), ratio_part(water_g / k)]
+
+
+## One part of ratio_text_free().
+static func ratio_part(x: float) -> String:
+	if x <= 0.0:
+		return "0"
+	var tenths: int = roundi(x * 10.0)
+	if tenths >= 100:
+		return str(roundi(x))
+	if tenths == 0:
+		return "<0.1"
+	if tenths % 10 == 0:
+		@warning_ignore("integer_division")
+		return str(tenths / 10)
+	@warning_ignore("integer_division")
+	return "%d.%d" % [tenths / 10, tenths % 10]
+
+
+## 6D (mechanics §16.4): each flour's whole-percent share of `flours` (id to grams), largest first: they sum to 100
+## by largest remainder, and any flour present gets at least 1%. Ties keep SimConstants.FLOUR_IDS order. Each row
+## is [pct: int, id: StringName]. Empty with no flour. JarDraft's live plate and the journal line read the same.
+static func share_pcts(flours: Dictionary) -> Array[Array]:
+	var out: Array[Array] = []
+	var ids: Array[StringName] = []
+	var total: float = 0.0
+	for id: StringName in SimConstants.FLOUR_IDS:
+		var g: float = float(flours.get(id, flours.get(String(id), 0.0)))
+		if g > 0.0:
+			ids.append(id)
+			total += g
+	if ids.is_empty():
+		return out
+	var pct: Array[int] = []
+	var frac: Array[float] = []
+	var sum: int = 0
+	for id: StringName in ids:
+		var raw: float = float(flours.get(id, flours.get(String(id), 0.0))) / total * 100.0
+		var whole: int = maxi(1, floori(raw))
+		pct.append(whole)
+		frac.append(raw - floorf(raw) if floori(raw) >= 1 else -1.0)
+		sum += whole
+	var by_rem: Array[int] = []
+	for i: int in ids.size():
+		by_rem.append(i)
+	by_rem.sort_custom(func(a: int, b: int) -> bool: return frac[a] > frac[b] or (frac[a] == frac[b] and a < b))
+	var n: int = 0
+	while sum < 100:
+		pct[by_rem[n % by_rem.size()]] += 1
+		sum += 1
+		n += 1
+	while sum > 100:
+		var top: int = 0
+		for i: int in ids.size():
+			if pct[i] > pct[top] or (pct[i] == pct[top] and frac[i] < frac[top]):
+				top = i
+		pct[top] -= 1
+		sum -= 1
+	var order: Array[int] = []
+	for i: int in ids.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return pct[a] > pct[b] or (pct[a] == pct[b] and a < b))
+	for i: int in order:
+		out.append([pct[i], ids[i]])
+	return out
+
+
 ## The flour with the most grams (the {flour} of the journal line). white_bread when there is none.
 func main_flour() -> StringName:
 	var main: StringName = &"white_bread"
@@ -110,7 +182,8 @@ func copy() -> FeedAction:
 
 
 ## Rebuilds a feed from `to_dict()` (as PlayerHistory.last_feed stores it). Numbers may be JSON numbers or
-## D-040 hex strings. Returns null on anything malformed; validation still happens in Session.apply().
+## D-040 hex strings. An empty flour map is an adjust (6D, architecture §17.8). Returns null on anything
+## malformed; validation still happens in Session.apply().
 static func from_dict(d: Dictionary) -> FeedAction:
 	var r := DictReader.new(d)
 	var a := FeedAction.new()
@@ -118,20 +191,19 @@ static func from_dict(d: Dictionary) -> FeedAction:
 	a.water_g = r.num("water_g")
 	a.hooch_choice = r.id("hooch_choice")
 	var flours: Dictionary[StringName, float] = r.num_map("flour_g")
-	if not r.ok or flours.is_empty():
+	if not r.ok:
 		return null
 	a.flour_g = flours
 	return a
 
 
-## 6C (D-094, architecture §16.2): the moldy and canonical-id checks here, then the hand-feed bounds through
-## FeedBounds.check() (keep, flour, water and the 200 g total). The 150 +/- 5 g rule is gone, so no feed inside
-## the bounds is refused when the lid closes, and every 6A amount at every hydration preset still passes.
+## 6D (D-115, data-models §4.3): not moldy; flour ids canonical, each >= 0, and the map may be empty (an adjust);
+## water >= 0; the hooch choice canonical; then FeedLimits.check()'s physical limits (the keep from 0.001 g to
+## mass_g, the total from min(5 g, the jar) to 200 g). No flour minimum, no hydration range and no ratio cap, so
+## every 6A amount, every 6C hand feed and every JarDraft.to_action() passes.
 func validate(state: StarterState, _env: EnvironmentState, _catalog: SimCatalog) -> StringName:
 	if state.moldy:
 		return REASON_MOLDY
-	if flour_g.is_empty():
-		return REASON_FLOUR
 	for k: StringName in flour_g:
 		if not SimConstants.FLOURS.has(k) or flour_g[k] < 0.0:
 			return REASON_FLOUR
@@ -139,7 +211,12 @@ func validate(state: StarterState, _env: EnvironmentState, _catalog: SimCatalog)
 		return REASON_WATER
 	if not HOOCH_CHOICES.has(hooch_choice):
 		return REASON_HOOCH_CHOICE
-	return FeedBounds.check(self, state)
+	return FeedLimits.check(self, state)
+
+
+## True when flour went in: a feed for every rule. False is an adjust (mechanics §16.7, architecture §17.6).
+func is_feed() -> bool:
+	return flour_total_g() > 0.0
 
 
 func to_dict() -> Dictionary:

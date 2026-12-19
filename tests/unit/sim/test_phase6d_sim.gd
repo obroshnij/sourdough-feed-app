@@ -86,19 +86,35 @@ func test_every_6a_amount_and_6c_bound_passes_feed_limits() -> void:
 	check(bad.is_empty(), "every 6A amount and 6C extreme passes:\n    " + "\n    ".join(bad))
 
 
-func test_feed_limits_notes_wait_for_the_core() -> void:
+## sim.py's usual_notes() (spec §22.7): at most one ratio note, then dry, stiff or runny from the fed copy. Both
+## ends of the usual range are inclusive, and nothing is said before flour or water goes in.
+func test_feed_limits_notes_are_usual_notes() -> void:
 	if not require(&"p6d_contracts"):
 		return
 	check_eq(FeedLimits.NOTES, [&"small_feed", &"big_feed", &"dry", &"stiff", &"runny"],
 		"sim.py's usual_notes() ids in display order")
 	check_eq(FeedLimits.CHECK_TOL_G, 0.01, "check()'s tolerance (architecture §17.3)")
-	if Milestones.has(&"p6d_core"):
-		return
-	check_eq(FeedLimits.notes(_jar(50.0), _feed(50.0, {&"white_bread": 2.0}, 2.0)), [] as Array[StringName],
-		"a stub until p6d_core")
+	var cases: Array[Array] = [
+		# [kept, flours, water, notes]: the jar is 100 g at 100%, white_bread.
+		[50.0, {&"white_bread": 2.0}, 2.0, [&"small_feed"]],
+		[10.0, {&"white_bread": 120.0}, 0.0, [&"big_feed", &"dry"]],
+		[50.0, {&"white_bread": 50.0}, 20.0, []],
+		[50.0, {&"white_bread": 50.0}, 10.0, [&"stiff"]],
+		[50.0, {&"white_bread": 500.0}, 500.0, []],
+		[50.0, {&"white_bread": 50.0}, 68.75, []],
+		[50.0, {&"white_bread": 50.0}, 69.0, [&"runny"]],
+		[50.0, {}, 100.0, [&"runny"]],
+		[30.0, {}, 0.0, []],
+		[50.0, {&"white_bread": 25.0, &"rye": 25.0}, 0.0, [&"stiff"]],
+	]
+	for c: Array in cases:
+		var flours: Dictionary[StringName, float] = {}
+		flours.assign(c[1])
+		var want: Array[StringName] = []
+		want.assign(c[3])
+		check_eq(FeedLimits.notes(_jar(100.0), _feed(c[0], flours, c[2])), want, "%s" % [c.slice(0, 3)])
 
 
-# ------------------------------------------------------------------ FeedRecipe (architecture §17.4, HF-16)
 func test_hf16_repeat_first_feed_and_hooch_choice() -> void:
 	if not require(&"p6d_contracts"):
 		return
@@ -299,8 +315,8 @@ func test_jar_draft_commit_kinds_and_hooch_choice() -> void:
 		check_eq(d.to_action().hooch_choice, want[st], "hooch %s gives %s" % [st, want[st]])
 
 
-## data-models §4.3: hydration_pct() equals the culture_hydration Sim.feed() stores for to_action(). Sim.feed()
-## takes spec §22 in p6d_core; until then the cases keep at least 1 g, where 6C's Sim.feed() agrees.
+## data-models §4.3: hydration_pct() equals the culture_hydration Sim.feed() stores for to_action(), spec §22's
+## 0.001 g floor included.
 func test_jar_draft_hydration_equals_sim_feed() -> void:
 	if not require(&"p6d_contracts"):
 		return
@@ -371,26 +387,9 @@ func test_jar_draft_survives_resume_is_the_10_minute_rule() -> void:
 		check_eq(JarDraft.survives_resume(r), FeedDraft.survives_resume(r), "the same rule as 6C")
 
 
-func test_jar_draft_ops_and_hints_are_stubs_until_the_core() -> void:
-	if not require(&"p6d_contracts"):
-		return
-	if Milestones.has(&"p6d_core"):
-		return
-	var d: JarDraft = _draft()
-	d.lid_off = true
-	var before: Dictionary = {"total": d.total_g(), "loose": d.loose_g(), "bag": d.bag, "band": d.band_k}
-	var accepted: Array[float] = [d.pour_out(5.0), d.pour_flour(5.0), d.pour_water(5.0), d.stir_by(1.0),
-		d.stir_to(1.0), d.set_band(0.5), d.apply_op(&"pour_flour", 5.0), d.pour_out_to_kept(10.0),
-		d.pour_flour_to(&"rye", 40.0), d.pour_water_to(80.0)]
-	check_eq(accepted, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] as Array[float], "every op accepts 0")
-	check(not d.pick_bag(&"rye"), "pick_bag() changes nothing")
-	check_eq({"total": d.total_g(), "loose": d.loose_g(), "bag": d.bag, "band": d.band_k}, before, "the jar is as it was")
-	check_eq(d.next_hint(), &"", "no hint yet")
-	check(d.assist_ops().is_empty() and d.notes().is_empty(), "no assist and no notes yet")
-
-
 # ------------------------------------------------------------------ VisualMapper.during_jar() (§17.5)
-func test_during_jar_shows_the_live_jar_until_the_core() -> void:
+## The fuller during_jar() tests (HF-04, the loose layers) are in test_phase6d_looks.gd.
+func test_during_jar_shows_the_live_jar_before_anything_changes() -> void:
 	if not require(&"p6d_contracts"):
 		return
 	var env := EnvironmentState.new()
@@ -403,4 +402,8 @@ func test_during_jar_shows_the_live_jar_until_the_core() -> void:
 	var fresh := JarDraft.new()
 	fresh.jar_g = s.mass_g
 	fresh.kept_g = s.mass_g
-	check_eq(VisualMapper.during_jar(s, env, fresh).to_dict(), plain, "before anything changes (§17.5)")
+	var live: Dictionary = VisualMapper.during_jar(s, env, fresh).to_dict()
+	check_eq([live.get("feed_active"), live.get("feed_mix")], [true, 1.0], "the counter is open, nothing loose")
+	live["feed_active"] = plain.get("feed_active")
+	live["feed_mix"] = plain.get("feed_mix")
+	check_eq(live, plain, "and otherwise the jar as it is (§17.5)")

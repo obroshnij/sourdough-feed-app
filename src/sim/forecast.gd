@@ -8,6 +8,8 @@ const JITTERS: Array[float] = [0.95, 1.05]
 const NO_WINDOW_STATES: Array[StringName] = [&"dormant", &"unhealthy", &"moldy", &"hungry"]
 ## spec §14.1 `warm_and_quick`: the reference run is the same feed at 22 C.
 const REFERENCE_TEMP_C: float = 22.0
+## mechanics §16.8: a difference under this many hours either way reads FEED_COMPARE_SAME.
+const COMPARE_SAME_UNDER_H: float = 0.5
 
 
 ## warm_and_quick's reference (spec §14.1, T4): seconds from a feed to its first at_peak step if the jar sat
@@ -90,4 +92,51 @@ static func peak_window(state: StarterState, env: EnvironmentState, feed: FeedAc
 			out.peak_rise_min = minf(out.peak_rise_min, peak)
 			out.peak_rise_max = maxf(out.peak_rise_max, peak)
 	out.has_window = true
+	return out
+
+
+## 6D (mechanics §16.8, E2): seconds from `feed` to its highest rise, fed from `before` with exactly `feed_u` (so
+## the jitter is the draw's, not 0.95 and 1.05), stepping in `env` as peak_window() does. -1 when the feed is
+## refused or there is no at_peak within HORIZON_STEPS.
+static func peak_s_at(before: StarterState, env: EnvironmentState, feed: FeedAction, feed_u: float) -> float:
+	var s: StarterState = before.copy()
+	if not Sim.feed(s, feed.kept_g, feed.flour_g, feed.water_g, feed_u, feed.hooch_choice == &"stir_in"):
+		return -1.0
+	var at_peak_s: float = -1.0
+	var peak_s: float = 0.0
+	var peak: float = s.rise
+	for i: int in HORIZON_STEPS:
+		var d: DerivedState = StateDeriver.derive(s, env)
+		var t: float = i * SimConstants.DT_S
+		if d.rise_phase == &"at_peak" and at_peak_s < 0.0:
+			at_peak_s = t
+		if s.rise > peak:
+			peak = s.rise
+			peak_s = t
+		if at_peak_s >= 0.0 and d.rise_phase == &"collapsing":
+			break
+		Sim.step(s, env)
+	return peak_s if at_peak_s >= 0.0 else -1.0
+
+
+## 6D (mechanics §16.8): the result card's timing comparison. This feed's peak against `plan`'s ("Do it for me",
+## FeedRecipe.repeat() with its clamps), both from `before` in `env` with the same `feed_u`, so the difference is
+## the recipe alone. {"key": FEED_COMPARE_SAME, _LATER or _SOONER, "hours": whole hours, 0 for SAME}. The key is
+## &"" when either has no peak. Whether to compare at all (the change rule, the fridge, a crumb, a first feed) is
+## the caller's.
+static func compare(before: StarterState, env: EnvironmentState, feed: FeedAction, plan: FeedAction,
+		feed_u: float) -> Dictionary:
+	var out: Dictionary = {"key": &"", "hours": 0}
+	if feed == null or plan == null:
+		return out
+	var a: float = peak_s_at(before, env, feed, feed_u)
+	var b: float = peak_s_at(before, env, plan, feed_u)
+	if a < 0.0 or b < 0.0:
+		return out
+	var delta_h: float = (a - b) / 3600.0
+	if absf(delta_h) < COMPARE_SAME_UNDER_H:
+		out["key"] = &"FEED_COMPARE_SAME"
+		return out
+	out["key"] = &"FEED_COMPARE_LATER" if delta_h > 0.0 else &"FEED_COMPARE_SOONER"
+	out["hours"] = maxi(1, roundi(absf(delta_h)))
 	return out

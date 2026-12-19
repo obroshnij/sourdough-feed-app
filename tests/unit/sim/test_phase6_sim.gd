@@ -258,10 +258,10 @@ func test_a_light_jar_keeps_all_of_it_and_the_feed_goes_ahead() -> void:
 	s.mass_g = 32.0
 	Sim.feed(s, a.kept_g, a.flour_g, a.water_g, 0.5, false)
 	check_eq(s.mass_g, 132.0, "the sim feeds it: 32 + 50 + 50")
-	# 6C (D-094): the 155 g cap is gone; validate() checks the hand-feed bounds (FeedBounds.check), 200 g in all.
+	# 6D (D-115): validate() checks only FeedLimits' physical limits, 200 g in all.
 	check_eq(_odd(60.0, 50.0).validate(_probe(), null, null), &"", "160 g is fine since 6C")
 	check_eq(_odd(50.0, 75.0).validate(_probe(), null, null), &"", "200 g is at the cap")
-	check_eq(_odd(50.0, 76.0).validate(_probe(), null, null), GameAction.REASON_FLOUR, "flour past (200 - 50) / 2")
+	check_eq(_odd(50.0, 76.0).validate(_probe(), null, null), GameAction.REASON_MASS, "202 g is past the cap")
 	var over: FeedAction = _odd(5.0, 97.0)
 	over.water_g = 99.0
 	check_eq(over.validate(_probe(), null, null), GameAction.REASON_MASS, "5 + 97 + 99 g is over 200 g")

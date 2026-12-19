@@ -72,7 +72,7 @@ func test_new_game_start_names_the_gifted_starter() -> void:
 	check(fed.ok and day_one.kind == &"milestone" and day_one.text_key == &"JOURNAL_DAY_ONE_TITLE", "Day one page")
 	check_eq(day_one.body_key(), &"JOURNAL_DAY_ONE_SKIP_BODY", "the skip path's body")
 	check_eq(day_one.args, {"name": "Bramble"}, "{name}")
-	check_eq(fed.journal_entry.text_key, &"JOURNAL_LOG_FEED_AT_PEAK", "fed at its peak")
+	check_eq(fed.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE_AT_PEAK", "fed at its peak (6D's free line)")
 	again.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
 	var count: int = 0
 	for e: JournalEntry in again.get_journal():

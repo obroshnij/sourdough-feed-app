@@ -157,7 +157,10 @@ func test_skip_opens_every_unlock_and_end_demo_restores_the_jar() -> void:
 	var clock2 := FakeClock.new(T0)
 	var early: GameSession = _session(fresh_dir("tour_unlocks"), clock2)
 	early.apply(AdoptStarterAction.new("Bramble", &"tour"))
-	check(early.is_unlocked(&"white_bread") and not early.is_unlocked(&"whole_wheat"), "the tour earns them")
+	check(early.is_unlocked(&"white_bread") and not early.is_unlocked(&"consistency"), "the tour earns them")
+	# 6D (D-116, progression §3): the flours are open from the first feed; only their lesson waits for its moment.
+	check_eq(early.is_unlocked(&"whole_wheat"), Milestones.has(&"p6d_core"), "whole wheat open from 6D")
+	check(not early.get_history().unlocks.has(&"whole_wheat"), "its lesson not given yet")
 	var lines: Array[JournalEntry] = []
 	early.journal_appended.connect(func(e: JournalEntry) -> void: lines.append(e))
 	early.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
@@ -165,15 +168,20 @@ func test_skip_opens_every_unlock_and_end_demo_restores_the_jar() -> void:
 	clock2.advance(9 * H)
 	early.on_resume()
 	check(early.is_unlocked(&"whole_wheat"), "whole wheat after the first real peak")
+	check(early.get_history().unlocks.has(&"whole_wheat"), "given at the old moment")
+	# 6D (progression §3): a flour's line is now its lesson, LESSON_<ID>_LINE with data.lesson.
+	var lesson: bool = Milestones.has(&"p6d_core")
+	var id_field: String = "lesson" if lesson else "unlock"
 	var unlock: JournalEntry = null
 	for e: JournalEntry in lines:
-		if e.kind == &"milestone" and str(e.data.get("unlock", "")) == "whole_wheat":
+		if e.kind == &"milestone" and str(e.data.get(id_field, "")) == "whole_wheat":
 			unlock = e
 	check(unlock != null, "one journal line, sent with journal_appended")
 	if unlock != null:
-		check_eq(unlock.text_key, &"UNLOCK_WHOLE_WHEAT_TOAST", "its toast key")
+		check_eq(unlock.text_key, &"LESSON_WHOLE_WHEAT_LINE" if lesson else &"UNLOCK_WHOLE_WHEAT_TOAST", "its key")
 		check_ne(TranslationServer.translate(unlock.text_key), String(unlock.text_key), "a catalog string")
-		check_eq(str(unlock.data.get("body_key", "")), "UNLOCK_WHOLE_WHEAT_BODY", "and its body")
+		check_eq(str(unlock.data.get("body_key", "")),
+			"LESSON_WHOLE_WHEAT_BODY" if lesson else "UNLOCK_WHOLE_WHEAT_BODY", "and its body")
 	early.free()
 
 
@@ -441,7 +449,7 @@ func test_od_29_old_saves_get_the_unlocks_they_earned() -> void:
 	check(m.is_unlocked(&"whole_wheat"), "the slice offered whole wheat")
 	for id: StringName in [&"window_sill", &"rye", &"hydration", &"consistency", &"development"]:
 		check(m.is_unlocked(id), "steady earned %s" % id)
-	check(not m.is_unlocked(&"spelt") and not m.is_unlocked(&"proofing_box"), "not mature yet")
+	check(not m.get_history().unlocks.has(&"spelt") and not m.is_unlocked(&"proofing_box"), "not mature yet")
 	for e: JournalEntry in m.get_journal():
 		check(str(e.data.get("milestone", "")) != "unlock", "no unlock lines for old news")
 	check(m.get_history().take_new_unlocks().is_empty(), "nothing queued to journal")

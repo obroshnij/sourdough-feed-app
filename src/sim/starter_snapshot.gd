@@ -5,7 +5,8 @@ extends RefCounted
 var name: String = ""
 var state: StringName = &""
 var rise_phase: StringName = &""
-## &"cold" or &"starved" when dormant, else &"". Copy picks _COLD or _STARVED lines from it.
+## &"cold", &"dry" or &"starved" when dormant, else &"". Copy picks STATUS_DORMANT_<CAUSE>_* from it. It is the
+## copy's cause (StateDeriver.copy_cause(), D-119): a dormant crumb reads &"dry" even in the fridge.
 var dormant_cause: StringName = &""
 var since_feed_s: float = 0.0
 ## unhealthy or moldy.
@@ -63,7 +64,7 @@ static func make(s: StarterState, d: DerivedState, env: EnvironmentState, utc_of
 	snap.day_number = day_number_of(s, utc_offset_s)
 	snap.state = d.state
 	snap.rise_phase = d.rise_phase
-	snap.dormant_cause = d.dormant_cause
+	snap.dormant_cause = StateDeriver.copy_cause(s, d)
 	snap.since_feed_s = s.since_feed_s
 	snap.is_warning = d.state == &"unhealthy" or d.state == &"moldy"
 	snap.can_feed = not s.moldy

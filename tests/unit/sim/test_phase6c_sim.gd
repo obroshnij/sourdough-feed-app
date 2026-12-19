@@ -455,21 +455,25 @@ func test_hf03_every_quick_feed_and_every_cap_passes_validate() -> void:
 		a.water_g = c[2]
 		refused += 1 if a.validate(_probe_state(jar), env, catalog) != &"" else 0
 	check_eq(refused, 0, "every cap() result of 5,000 passes validate()")
-	# And outside the bounds, the reasons in validate's order.
+	# 6D (D-115): outside the 6C box only FeedLimits' physical limits refuse (the box's own reasons are gone).
 	var out := FeedAction.new()
 	out.flour_g = {&"white_bread": 50.0}
 	out.water_g = 50.0
 	out.kept_g = 101.0
-	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_KEEP_RANGE, "keep 101 g")
+	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_MASS, "101 + 50 + 50 is over 200 g")
+	out.kept_g = 151.0
+	out.water_g = 0.0
+	out.flour_g = {}
+	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_KEEP_RANGE, "a keep over the jar")
 	out.kept_g = 50.0
-	out.water_g = 24.0
-	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_WATER, "water under 50%")
-	out.water_g = 76.0
-	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_WATER, "water over 150%")
+	for w: float in [24.0, 76.0]:
+		out.flour_g = {&"white_bread": 50.0}
+		out.water_g = w
+		check_eq(out.validate(_probe_state(150.0), env, catalog), &"", "water %d g is the player's call" % w)
 	out.flour_g = {&"white_bread": 9.0}
 	out.kept_g = 5.0
 	out.water_g = 9.0
-	check_eq(out.validate(_probe_state(150.0), env, catalog), GameAction.REASON_FLOUR, "flour under 10 g")
+	check_eq(out.validate(_probe_state(150.0), env, catalog), &"", "9 g of flour is a feed")
 	var moldy: StarterState = _probe_state(150.0)
 	moldy.moldy = true
 	check_eq(_light().validate(moldy, env, catalog), GameAction.REASON_MOLDY, "moldy first")

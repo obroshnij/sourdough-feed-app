@@ -144,6 +144,11 @@ func record_action(action: GameAction, before: StarterState, derived_before: Der
 	if action.kind != &"feed":
 		return
 	var feed: FeedAction = action
+	# 6D (architecture §17.6): an adjust (no flour) runs no feed rule: no timing, comeback, routine gap, trait
+	# bucket or last_feed. Only the unlocks that are due open.
+	if not feed.is_feed():
+		_open_due(before, after)
+		return
 	_record_feed_bucket(feed, before, derived_before, utc_offset_s)
 	var timing: StringName = feed_timing_class(derived_before)
 	if timing == &"early":
@@ -169,7 +174,7 @@ func record_action(action: GameAction, before: StarterState, derived_before: Der
 		feed_ref_at_peak_s = Forecast.reference_at_peak_s(after)
 		if dominant_trait == &"" and not after.moldy and after.maturity >= Unlocks.STEADY:
 			_set_trait(Traits.leader(daily), before.sim_time_unix)
-	_open_due(before, after)
+	_open_due(before, after, Unlocks.lesson_flours(unlocks, feed))
 
 
 ## Called after every grid step (live and catch-up), before the event rules see that step.
@@ -292,12 +297,13 @@ func _record_feed_bucket(feed: FeedAction, before: StarterState, derived_before:
 		utc_offset_s: int) -> void:
 	var b: DailyBucket = _bucket(before.sim_time_unix, utc_offset_s)
 	b.feeds += 1
-	b.ratio_sum += feed.ratio().x
-	if derived_before.state == &"unhealthy" or before.starved_h >= Traits.COMEBACK_STARVED_H:
+	b.ratio_sum += feed.flour_total_g() / maxf(feed.kept_g, SimConstants.KEPT_MIN_G)
+	# architecture §17.6: a comeback claims a recovery, so it takes a feed at full strength (fresh share 0.40+).
+	var full: bool = Sim.feed_strength(before, feed.kept_g, feed.flour_total_g()) >= 1.0
+	if full and (derived_before.state == &"unhealthy" or before.starved_h >= Traits.COMEBACK_STARVED_H):
 		b.comebacks += 1
 	var last: FeedAction = FeedAction.from_dict(last_feed) if not last_feed.is_empty() else null
-	if last != null and (last.main_flour() != feed.main_flour() or last.ratio_text() != feed.ratio_text()
-			or absf(last.hydration_pct() - feed.hydration_pct()) >= Traits.HYDRATION_CHANGE_PCT):
+	if Traits.feed_changed(last, feed):
 		b.changes += 1
 
 
@@ -329,13 +335,19 @@ func _set_trait(id: StringName, at_unix: int) -> void:
 
 
 ## Opens the unlocks whose conditions hold for `after` (or `before` when null), at before's grid time.
-func _open_due(before: StarterState, after: StarterState) -> void:
+## `poured`: the flour lessons this feed gives (Unlocks.lesson_flours()), merged with the due ids in EARNED order.
+func _open_due(before: StarterState, after: StarterState, poured: Array[StringName] = []) -> void:
 	var s: StarterState = after if after != null else before
 	if s.empty:
 		return
-	for id: StringName in Unlocks.due(unlocks, s.maturity, peaks > 0 and real_feeds > 0, fridge_left_unix > 0):
-		unlocks[id] = before.sim_time_unix
-		_new_unlocks.append(id)
+	var ids: Array[StringName] = Unlocks.due(unlocks, s.maturity, peaks > 0 and real_feeds > 0, fridge_left_unix > 0)
+	for id: StringName in poured:
+		if not ids.has(id):
+			ids.append(id)
+	for id: StringName in Unlocks.EARNED:
+		if ids.has(id):
+			unlocks[id] = before.sim_time_unix
+			_new_unlocks.append(id)
 
 
 ## Increments and returns the new count.

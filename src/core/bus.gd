@@ -84,11 +84,16 @@ signal time_lapse_finished()
 @warning_ignore("unused_signal")
 signal starter_tapped(where: StringName)
 
-## Both directions. Drives the frame cap (architecture.md §11).
+## Both directions. Drives the frame cap (architecture.md §11). Session counts them as one held source, `legacy`.
 @warning_ignore("unused_signal")
 signal interaction_started()
 @warning_ignore("unused_signal")
 signal interaction_ended()
+## 6D (architecture §17.7, with t2-smooth): a source (`view`, `ui`, `camera`) holds the active frame cap while
+## `held` is true. Session keeps the set of held sources and starts the 3 s idle timer only when it empties, so one
+## source letting go never drops another's frames. Send held=false on exit (World's _exit_tree).
+@warning_ignore("unused_signal")
+signal frame_cap_held(source: StringName, held: bool)
 
 ## Phase 5 (ux-design §21.2 and §21.11, D-076). ui to view: T3's full-screen cover, at launch and on "Erase all
 ## data". covered is true when it goes up, with secs its fade in (0 for the launch cover, which is up from the

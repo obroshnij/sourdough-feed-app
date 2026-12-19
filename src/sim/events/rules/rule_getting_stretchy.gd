@@ -24,7 +24,7 @@ func _init() -> void:
 
 
 func evaluate(ctx: EventContext) -> SimEvent:
-	if ctx.last_action == null or ctx.last_action.kind != &"feed":
+	if ctx.last_action == null or not ctx.last_action.is_feed():
 		return null
 	var s: StarterState = ctx.state
 	if s.maturity < SimConstants.MATURITY_STAGE_MIN[STEADY_STAGE]:
