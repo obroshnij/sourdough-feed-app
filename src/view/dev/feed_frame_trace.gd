@@ -44,6 +44,9 @@ var prop_mm := PackedFloat64Array()
 var prop_max_mm: Dictionary[StringName, float] = {}
 ## The commit's frame interval (ms), -1 until one is recorded.
 var commit_ms: float = -1.0
+## The starter's look when the trace ends, look_text()'s "crumb 1.00 liquid 0.00" (QA-P6-55). Empty leaves it
+## off the line (feed_pace).
+var look: String = ""
 var cpu_ms_list := PackedFloat64Array()
 var gpu_ms_list := PackedFloat64Array()
 ## The CSV rows, only when `keep_rows` (the Mac tool): flags and render times the summary doesn't need.
@@ -76,6 +79,11 @@ func frames() -> int:
 ## The commit happened this frame (Bus.hand_feed_ended applied): the next drawn frame is its own.
 func mark_commit() -> void:
 	_commit_next = true
+
+
+## A commit is marked and its frame not drawn yet. A caller that ends the trace waits for it (QA-P6-53).
+func commit_pending() -> bool:
+	return _commit_next
 
 
 ## The feed ended (Bus.hand_feed_ended, any ending). Frames go on to the end of the props' exit; region changes
@@ -242,10 +250,17 @@ func line() -> String:
 		commit_text, float(s["entry_max"]), int(s["over_17"]), int(s["over_33"]), int(s["over_50"]),
 		", ".join(caps_text), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
 		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", region_changes,
-		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)]
+		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)] \
+		+ (", " + look if not look.is_empty() else "")
 
 
 ## "GPU p50 .. ms" when the driver gave any GPU time, else "GPU n/a" (Metal: no timestamp queries).
+## The jar's dry crumb and wet end as shown (VisualParams, art §24.7.2), for DeviceProbe's lines (QA-P6-55):
+## PERF-6D point 7 needs a feed that ends with crumb over 0.35, where the lumps' hashing is on.
+static func look_text(v: VisualParams) -> String:
+	return "crumb %.2f liquid %.2f" % [v.crumb, v.liquid]
+
+
 static func gpu_text(s: Dictionary) -> String:
 	if float(s["gpu_max"]) <= 0.0:
 		return "GPU n/a"
