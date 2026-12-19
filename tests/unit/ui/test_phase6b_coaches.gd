@@ -177,7 +177,7 @@ func test_the_invite_never_covers_the_bar_and_lets_touches_through() -> void:
 	await _touch(ui.hud.bar_button(&"feed").get_global_rect().get_center())
 	check(not hc.is_shown(), "a press dismisses it")
 	await tap_action(&"feed")
-	check_eq(ui.sheets.current_id(), &"feed", "and Feed opens")
+	check(ui.hand_feeding(), "and Feed opens the counter (6D)")
 
 
 func test_the_invite_waits_for_a_quiet_screen_and_a_rising_starter() -> void:

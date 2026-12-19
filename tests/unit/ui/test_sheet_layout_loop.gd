@@ -9,19 +9,20 @@ extends SliceUiCase
 const SE: String = "iphone_se_375x667"
 
 
-## The exact sequence that crashed, through the HUD buttons like a finger.
-func test_feed_then_place_at_150_on_the_se_settles() -> void:
+## The sequence that crashed, through the HUD buttons like a finger. The feed sheet went with 6D (D-115), so the
+## full journal sheet stands in for it before Place.
+func test_full_sheet_then_place_at_150_on_the_se_settles() -> void:
 	await boot("at_peak", SE)
 	ui.set_text_scale(1.5)
 	await H.settle(tree, 3)
-	await tap_action(&"feed")
-	check(ui.sheets.current_id() == &"feed", "the feed sheet opened")
-	check(ui.sheets.sheet(&"feed").height_kind == Sheet.Height.FULL, "the feed sheet is full at 150% on the SE")
+	await tap_action(&"journal")
+	check(ui.sheets.current_id() == &"journal", "the journal sheet opened")
+	check(ui.sheets.sheet(&"journal").height_kind == Sheet.Height.FULL, "the journal sheet is full")
 	ui.sheets.close_current()
 	await wait(0.4)
 	await tap_action(&"environment")
 	var place: Sheet = ui.sheets.sheet(&"environment")
-	if not check(ui.sheets.current_id() == &"environment", "the place sheet opened after the feed sheet"):
+	if not check(ui.sheets.current_id() == &"environment", "the place sheet opened after the full sheet"):
 		return
 	await _until_settled(place)
 	var h: float = place.panel.size.y
@@ -40,7 +41,7 @@ func test_content_keeps_its_width_whether_or_not_it_scrolls() -> void:
 			await boot("at_peak", device)
 			ui.set_text_scale(sc)
 			await H.settle(tree, 3)
-			for id: StringName in [&"feed", &"environment", &"inspect", &"journal", &"settings"]:
+			for id: StringName in [&"environment", &"inspect", &"journal", &"settings"]:
 				var tag: String = "%s %d%% %s" % [device, roundi(sc * 100.0), id]
 				ui.open_sheet(id)
 				var sheet: Sheet = ui.sheets.sheet(id)

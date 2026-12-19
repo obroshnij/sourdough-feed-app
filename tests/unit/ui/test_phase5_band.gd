@@ -3,7 +3,8 @@ extends SliceUiCase
 ## top, on the first open of each sheet, on every harness device at 100%, 125% and 150% text. A fit sheet
 ## whose content settles after the open frame (the place grid, wrapped card text) re-sends the band. Owner: T3.
 
-const SHEETS: Array[StringName] = [&"environment", &"feed", &"inspect", &"journal", &"settings"]
+## The feed sheet went with 6D (D-115): the counter's region is test_phase6d_counter.gd's.
+const SHEETS: Array[StringName] = [&"environment", &"inspect", &"journal", &"settings"]
 
 
 func _boot_unlocked(device: String, text_scale: float) -> void:

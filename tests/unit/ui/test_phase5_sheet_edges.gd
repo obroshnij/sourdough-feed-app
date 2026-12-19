@@ -4,7 +4,8 @@ extends SliceUiCase
 ## padding (20 pt from the sheet's edge), the content is inner_width() wide, and the bar sits in the padding.
 ## Checked for still sheets and scrolling ones on every harness device at 100% and 150%. Owner: T3.
 
-const SHEETS: Array[StringName] = [&"environment", &"inspect", &"feed", &"journal", &"settings"]
+## The feed sheet went with 6D (D-115).
+const SHEETS: Array[StringName] = [&"environment", &"inspect", &"journal", &"settings"]
 const SCALES: Array[float] = [1.0, 1.5]
 
 
@@ -48,12 +49,7 @@ func _check_edges(sheet: Sheet, tag: String) -> int:
 	check_close(sheet.content.size.x, sheet.content_width(), 0.0, 0.5, "%s: the content is content_width() wide" % tag)
 	check_close(sheet.content_width(), sheet.inner_width(), 0.0, 0.01, "%s: content_width() is inner_width()" % tag)
 	if sheet.done_button.is_visible_in_tree():
-		# 6C (ux §24.1): the feed sheet's two finishes share a row; its last button ends at the padding.
-		var footer_button: Control = sheet.done_button
-		var feed: FeedSheet = sheet as FeedSheet
-		if feed != null and feed.by_hand_button.is_visible_in_tree():
-			footer_button = feed.by_hand_button
-		check_close(_right(footer_button), edge, 0.0, 0.5, "%s: the footer button ends at the padding" % tag)
+		check_close(_right(sheet.done_button), edge, 0.0, 0.5, "%s: the footer button ends at the padding" % tag)
 	if sheet.footer_box.is_visible_in_tree():
 		check_close(_right(sheet.footer_box), edge, 0.0, 0.5, "%s: the footer ends at the padding" % tag)
 	if not sheet.is_scrolling():
