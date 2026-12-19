@@ -1,6 +1,6 @@
 # Architecture
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. §17.9 records what 6D's wave 3 deleted (2026-12-19, T1's 0135504). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
 Related: [`data-models.md`](data-models.md) (every type named here), [`technical-decisions.md`](technical-decisions.md) (why, with evidence).
 
 Claims about Godot 4.7.2 are marked **[ran]** (verified with a headless run in a scratch project, details in `technical-decisions.md`), **[src]** (read in the 4.7.2-stable source), or **[unverified]**.
@@ -51,7 +51,7 @@ src/
                          starter_presets.gd  demo.gd  sim_fixtures.gd  local_day.gd
                readouts: smell_model.gd  smell_readout.gd  inspection.gd  inspection_readout.gd
                          forecast.gd  peak_forecast.gd  forecast_window.gd  feed_planner.gd  feed_preview.gd
-                         feed_amount.gd  feed_amounts.gd   (6A, D-087)
+                         jar_draft.gd  feed_limits.gd  feed_recipe.gd   (6D, D-115; 6A's amounts went in wave 3)
                          catch_up.gd  catch_up_result.gd  time_lapse_keyframe.gd
                records:  player_history.gd  daily_bucket.gd  journal_entry.gd  memorial.gd  dict_reader.gd
   sim/events/  sim_event.gd  event_context.gd  event_rule.gd  event_rules.gd
@@ -66,7 +66,8 @@ src/
   view/        T2: world.tscn, jar, camera, shaders, VFX, time-lapse player, dev/ (scrubber, look probe)
   ui/          T3: ui_root.tscn, theme/, hud/, sheets/, components/
   i18n/        en.csv (generated)  pending_core.csv  pending_view.csv  pending_ui.csv   (*.translation git-ignored)
-data/          feed_amounts.json only (6A, D-087; read by core, listed in the export include_filter). Sim
+data/          feed_recipe.json only (6D, D-115; read by core, listed in the export include_filter). It replaced
+               6A's feed_amounts.json in 6D's wave 3 (§17.9). Sim
                numbers live in SimConstants, mirroring tools/sim-reference/sim.py, and SimCatalog.builtin()
                builds the profiles in code (data-models.md §3, D-042)
 assets/3d/     jar_v0.glb (art-director)
@@ -182,7 +183,7 @@ UI builds FeedAction ──► Session.apply(action) ──► ActionResult
 - A rejected action stops at step 2: no mutation, journal entry or save. The step 1 sync may still have advanced the state to `grid(now)`, which is time passing, not the action's effect.
 - Actions: `FeedAction`, `SetEnvironmentAction`, `SmellAction`, `InspectAction`, `RenameAction`, `AckEventAction`, `DiscardStarterAction` (after `moldy`: memorial, then a new starter, one save, D-047), `AdoptStarterAction` (names the gifted starter of a new game). Fields are in `data-models.md` §4.
 - While moldy, feed, smell and place are refused (D-043). Inspect, journal and the discard flow stay open.
-- Read-only helpers the sheets call, which never mutate: `get_feed_amounts()`, `preview_amount()`, `preview_feed(feed)`, `amount_for()` and `last_feed_action()` (`FeedPreview`, `data-models.md` §4.1; `plan_feed()` and the schedule answers are removed by D-087), `get_forecast_window_key()`, `preview_memorial()`, `restart_preset()`, `name_suggestion_key()`, `format_text()`, `get_return_summary()`, `get_pending_events()`.
+- Read-only helpers the sheets call, which never mutate: `preview_feed(feed)` and `last_feed_action()` (`FeedPreview`, `data-models.md` §4.1; D-087 removed `plan_feed()` and the schedule answers, and 6D's wave 3 removed 6A's `get_feed_amounts()`, `preview_amount()` and `amount_for()`, §17.9), the counter's calls in §17.6, `get_forecast_window_key()`, `preview_memorial()`, `restart_preset()`, `name_suggestion_key()`, `format_text()`, `get_return_summary()`, `get_pending_events()`.
 - Actions apply at `grid(now)`, the last 60 s grid point at or before now. The journal records the real `at_unix`.
 
 ## 5. Time, stepping and catch-up
@@ -704,7 +705,7 @@ T1 added these seven to `bus.gd`: six in the 6B contracts commit (3ce57af), and 
 
 ## 16. 6C: Feed by hand (D-088)
 
-> **6D supersedes part of this section** (§17, D-115). The step machine (§16.1), `FeedDraft` and `FeedBounds` (§16.2), the 6C signals and `begin_hand_feed()` (§16.6), the whole grams and the feed sheet go. Rule 2 (§16.3), real time (§16.4) and the endings, resume and kill safety (§16.5) still hold. The 6C code stays until T1's removal commit (§17.9).
+> **6D supersedes part of this section** (§17, D-115). The step machine (§16.1), `FeedDraft` and `FeedBounds` (§16.2), the 6C signals and `begin_hand_feed()` (§16.6), the whole grams and the feed sheet go. Rule 2 (§16.3), real time (§16.4) and the endings, resume and kill safety (§16.5) still hold. 6D's wave 3 deleted the 6C code (T1, 0135504, §17.9).
 
 The player opens the lid, deals with any hooch, discards down to what they keep, weighs flour and water on the kitchen scale, adds them, stirs, slides the band, and closes the lid. The sim gets the grams actually measured, once, when the lid goes back on. Inputs: game-mechanics §15, the scientist's spec §21 and `cap_hand_feed()` in the reference model, ux-design §23, art §24.
 
@@ -890,18 +891,18 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 | Mold blocks a feed: refused at the start, ended mid-feed by `state_changed` with `can_feed` false | Kept | T1, T3 |
 | The counter staged away from the counter (ux §24.12), the props, the jar on the scale, `JarLid` and its causes | Kept | T2 |
 | The endings `applied`, `canceled`, `refused`, `mold`, `expired` and `Bus.hand_feed_ended` | Kept. A lid put on with nothing done and no stir ends `canceled` with no toast. The ✕ toast shows only when the jar visibly reverts: some grams moved, or a stir (ux §25) | T3 |
-| `FeedDraft` (steps, `can_advance()`, `back_step()`, `target_g()`, `finish_hooch()`) | Replaced by `JarDraft` (§17.2) | T1 |
-| `FeedBounds` (ratio caps, `cap()`, `HAND_*` knobs) | Replaced by `FeedLimits` (§17.3) | T1 |
-| `FeedAmounts`, `FeedAmount`, `data/feed_amounts.json`, `matches_any()`, `preview_amount()`, `amount_for()`, `get_feed_amounts()`, `FeedPreview.amount_id`, the `_GRAMS` journal keys | Deleted. `FeedRecipe` and `data/feed_recipe.json` hold the first feed and the routine ratio (§17.4) | T1 |
+| `FeedDraft` (steps, `can_advance()`, `back_step()`, `target_g()`, `finish_hooch()`) | Replaced by `JarDraft` (§17.2). Deleted in wave 3 (§17.9) | T1 |
+| `FeedBounds` (ratio caps, `cap()`, `HAND_*` knobs) | Replaced by `FeedLimits` (§17.3). Deleted in wave 3 (§17.9) | T1 |
+| `FeedAmounts`, `FeedAmount`, `data/feed_amounts.json`, `matches_any()`, `preview_amount()`, `amount_for()`, `get_feed_amounts()`, `FeedPreview.amount_id`, the `_GRAMS` journal keys | Deleted in wave 3 (§17.9). New entries never use the `_GRAMS` keys, which stay in the catalog for saved ones (§17.6). `FeedRecipe` and `data/feed_recipe.json` hold the first feed and the routine ratio (§17.4) | T1 |
 | The feed sheet (tiles, "Last time", "By hand", Mix) | Deleted: Feed opens the counter | T3 |
 | The step panel, the step dots, Next, ‹, the target marker and its catch pause | Deleted. The controls and the live line (ux §25) replace them | T3, T2 |
-| The `feed_target` haptic and its beep | Deleted, with no targets. `scale_beep` stays only if ux keeps a tare beep | T1, T2 |
-| The quick feed's Mix sequence (`play_feed_sequence`'s beats, `Bus.feed_skipped`, `FeedMoment`'s hooch, scoop, pour and stir beats) | Deleted. `Bus.feed_moment(&"settle")` stays, because the applied ending still settles (D-083) | T3, T1, T2 |
+| The `feed_target` haptic and its beep | Deleted with the targets. T1 deleted the haptic in wave 3 (D-121). `scale_beep` stays only if ux keeps a tare beep | T1, T2 |
+| The quick feed's Mix sequence (`play_feed_sequence`'s beats, `Bus.feed_skipped`, `FeedMoment`'s hooch, scoop, pour and stir beats) | Deleted. `Bus.feed_moment(&"settle")` stays, because the applied ending still settles (D-083). `Bus.feed_skipped` has no sender now, and stays while T2's `world.gd` connects it (§17.9) | T3, T1, T2 |
 | Whole grams in the action (D-109, D-113) | Gone. The action carries the draft's exact grams, and the scale and the journal round for display | T1 |
 
 ### 17.2 `JarDraft`: the jar's contents, not a step
 
-`JarDraft` (`src/sim/jar_draft.gd`, pure, T1) is a new class, not a rewrite of `FeedDraft`, so the 6C flow keeps working until T3 switches and T1's removal commit deletes it (§17.9). It holds what is in the jar. The draft has no step: any op may follow any other.
+`JarDraft` (`src/sim/jar_draft.gd`, pure, T1) is a new class, not a rewrite of `FeedDraft`, so the 6C flow kept working until T3 switched in wave 2. Wave 3 deleted `FeedDraft` (§17.9). It holds what is in the jar. The draft has no step: any op may follow any other.
 
 | Field | Type | Unit | Notes |
 |---|---|---|---|
@@ -1001,7 +1002,7 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
 
 ### 17.5 What the jar shows mid-feed (rule 2)
 
-`VisualMapper.during_jar(s, env, draft: JarDraft) -> VisualParams` (T1) replaces `during_feed()` once 6C is removed:
+`VisualMapper.during_jar(s, env, draft: JarDraft) -> VisualParams` (T1) replaced `during_feed()`, which wave 3 deleted (§17.9):
 - **The body.**
   - Until `body_changed()`, it is `from_state(s)`: the starter under any loose layers is untouched. Before anything changes, `during_jar()` equals `from_state(s)` within 0.001 per field (a T1 test).
   - After a pour-out or a stir, it is `from_state()` of `Sim.feed(copy of s, kept, the stirred part of each flour, the stirred water, FEED_LOOK_U, hooch stirred)`. With spec §22's feed strength, that one call covers every case. The first spoonful out deflates the starter, a stir-down degasses it, and stirred-in flour and water make the fed paste.
@@ -1039,15 +1040,15 @@ Feed opens the counter with the jar on the scale, and there is nothing to pick. 
   - T1 adds a pure `Sim.feed_strength(s, kept_g, flour_g) -> float`, mirroring `feed_strength()` in `sim.py` (spec §22.3): the fresh flour share over `FRESH_FULL` 0.40, clamped to 0..1. `Sim.feed()` uses the same function.
   - `PlayerHistory._record_feed_bucket()` counts a comeback only when it returns 1.0 (a fresh share of 0.40 or more).
 - **Journal (gd-6d).** One feed line format fits any grams: the ratio with one decimal under 10, the hydration, the flours with shares and the kept grams. The keys are narrative's. `_feed_entry()` loses the `matches_any()` branch, and the rescue line stays as it is. Old entries keep the `_GRAMS` keys they were saved with, so those keys stay in the catalog: the user's phone holds 6C entries.
-- **Removed** (in T1's removal commit, §17.9, once nothing reads them):
+- **Removed in wave 3** (T1, 0135504, §17.9):
   - `begin_hand_feed()`, `feed_draft_visuals()`;
   - `get_feed_amounts()`, `read_feed_amounts()`, `preview_amount()`, `amount_for()`, `FEED_AMOUNTS_PATH`;
-  - `_routine_note_allowed()`'s amount test.
-  - `FeedPlanner.HYDRATION_PRESETS` and `FeedAction.from_preset()` stay for the golden traces and tests.
+  - the old sheet's routine-note write, `_note_routine_hint()` and `_routine_note_allowed()`. No feed writes `PlayerHistory.routine_hint_unix` any more.
+- **Kept:** `preview_feed()`, `forecast_feed()`, `last_feed_action()`, `FeedPlanner` and `FeedPreview`. `FeedPreview.routine_hint` is still computed, and nothing shows it. `FeedPlanner.HYDRATION_PRESETS` and `FeedAction.from_preset()` stay for the golden traces and tests.
 
 ### 17.7 Bus, the controls rule and the frame rate
 
-**Bus additions (T1, `src/core/bus.gd`).** The 6C signals stay until the removal commit.
+**Bus additions (T1, `src/core/bus.gd`).** Wave 3 deleted 6C's `hand_feed_changed` and `hand_feed_input` (§17.9). `hand_feed_ended` stays, because the 6D endings use it.
 
 | Signal | Direction | Meaning |
 |---|---|---|
@@ -1112,9 +1113,9 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 | `src/sim/jar_draft.gd`, `feed_limits.gd`, `feed_recipe.gd` (new); `data/feed_recipe.json` (new; numbers game-designer's) | T1 | §17.2 to §17.4 |
 | `src/sim/feed_action.gd` (`is_feed()`, `validate()` through `FeedLimits`, an empty flour map allowed), `sim.gd` (spec §22: `feed_strength()`, `dry_factor()`, the dry and wet ends, the guards and the 0.001 g floor), `sim_constants.gd` (`JAR_CAPACITY_G`, `SCRAPE_G`, `USUAL_*`), `visual_mapper.gd` (`during_jar()`), `journal_entry.gd` (`adjust`), `player_history.gd`, `traits.gd`, `feed_planner.gd`, `feed_preview.gd` | T1 | §17.3, §17.5, §17.6 |
 | `src/core/bus.gd`, `game_session.gd` (also honors `--max-fps`), `settings_store.gd`, `haptics.gd` (drop `feed_target`), `milestones.gd` (`p6d_contracts`, `p6d_core`), `src/core/dev/dev_flags.gd` | T1 | §17.6, §17.7 |
-| Deleted by T1's removal commit: `src/sim/feed_draft.gd`, `feed_bounds.gd`, `feed_amounts.gd`, `feed_amount.gd`, `data/feed_amounts.json`, the `HAND_*` constants, the 6C Bus signals | T1 | |
+| Deleted in wave 3 (0135504): `src/sim/feed_draft.gd`, `feed_bounds.gd`, `feed_amounts.gd`, `feed_amount.gd` and their `.uid` files, `data/feed_amounts.json`, `SimConstants.HAND_*`, `VisualMapper.during_feed()` and `_blend_look()`, `FeedPreview.amount_id`, the 6C and 6A `Session` calls (§17.6), `Bus.hand_feed_changed` and `hand_feed_input`, the `feed_target` haptic, and `--qa-hand-feed`'s 6C step ids | T1 | Done |
 | `src/view/hand_feed_view.gd` (op gestures, the bag pick, the touch classification, the stir view), `world.gd` (`is_busy()`, forwarding the new signals), `jar_lid.gd` (the 20 mm hold above the mouth while anything is loose), `world.tscn`, `feed_moment.gd` (the settle only), `jar_audio.gd`, `touch_gestures.gd`, `orbit_camera.gd`, the shaders (loose layers) | T2 | §17.5, §17.7 |
-| `src/ui/feed/hand_feed_flow.gd` (rewritten on `JarDraft`: ops, assists, the close stir, the commit, the controls' visibility), the controls and the live line (new files under `src/ui/feed/`), `hand_feed_qa.gd` (points); deleted: `hand_step_panel.gd`, `hand_step_dots.gd`, `hand_scale_bar.gd` if ux drops it, `src/ui/sheets/feed_sheet.gd` and its node in `ui_root.tscn`; `ui_root.gd` (Feed opens the counter, the Mix path goes, touch-down `interaction_started`), `onboarding.gd` (B7 on the counter), the HUD | T3 | §17.4, §17.7 |
+| `src/ui/feed/hand_feed_flow.gd` (rewritten on `JarDraft`: ops, assists, the close stir, the commit, the controls' visibility), the controls and the live line (new files under `src/ui/feed/`), `hand_feed_qa.gd` (points); deleted in wave 2: `hand_step_panel.gd`, `hand_step_dots.gd`, `hand_scale_bar.gd` if ux drops it, `src/ui/sheets/feed_sheet.gd` and its node in `ui_root.tscn`; `ui_root.gd` (Feed opens the counter, the Mix path goes, touch-down `interaction_started`), `onboarding.gd` (B7 on the counter), the HUD | T3 | §17.4, §17.7 |
 | `src/i18n/pending_{core,view,ui}.csv`; `tests/unit/{sim,core,view,ui}/**` | each track its own | |
 | `tests/integration/**`, `tests/perf/**`, `tests/lint/**` | QA | §17.10 |
 | `assets/3d/**`, `art/**` (the round spoon, a bag per flour) | art | |
@@ -1134,7 +1135,10 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
    - T1's core: the ops, `validate()` through `FeedLimits`, `Sim.feed()` from spec §22, `during_jar()`, the journal and the adjust.
    - T2's view and T3's flow, which merge back to back, because the rewritten view no longer draws 6C's signals.
    - QA's new tests.
-3. **Wave 3.** T1's removal commit, in the same merge as QA retiring the 6C tests (§17.10). It deletes the 6C classes, signals, Session calls and constants once a grep shows nothing reads them.
+3. **Wave 3.** T1's removal commit (0135504, branch `t1-6d-wave3`), in the same merge as QA retiring the 6C tests (§17.10). A grep of `src/`, `tests/` and `tools/` showed that only 6C, the quick feed and the paired tests read what it deletes (the table above).
+   - **Kept on purpose:** `FeedPlanner`, `FeedPreview`, `preview_feed()`, `forecast_feed()`, `last_feed_action()`, `FeedAction.from_preset()`, `VisualMapper.FEED_LOOK_U`, `Bus.hand_feed_ended`, and every id in `Milestones.LANDED`, so a suite that requires one never starts skipping. `PlayerHistory.routine_hint_unix` still loads and is no longer written.
+   - **In the same merge:** T1 retires `test_phase6c_sim.gd`. QA retires `test_ac39_feed_amounts` and `test_prop_hand_feed_draft`, and updates `test_ac13_onboarding`, BT-11, `test_ac21_haptics` and `tests/lib/t1_api.gd`, which still name the deleted code at 0135504.
+   - **Left for T2:** `Bus.feed_skipped` has no sender. It stays while `world.gd` connects it to `JarAudio.on_feed_skip`. Once T2 drops that connection, T1 deletes the signal. `orbit_camera.gd`'s comment still names `hand_feed_input`.
 
 ### 17.10 Tests that change (for QA; `docs/test-plan.md` is QA's)
 
