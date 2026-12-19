@@ -30,9 +30,9 @@ const HANDLE_ICON: int = 16
 const HANDLE_WORD_VISITS: int = 3
 const HANDLE_PULSE_S: float = 0.4
 const HANDLE_PULSE: float = 1.06
-## The pour tag stays this long after the pour, then fades (§25.7). A tooltip shows for TIP_S.
+## The pour tag stays this long after the pour, then fades (§25.7). A tooltip shows for TOOLTIP_S.
 const TAG_STAY_S: float = 0.8
-const TIP_S: float = 1.5
+const TOOLTIP_S: float = 1.5
 ## Tooltip keys by 3D target (§25.5). Bags read COUNTER_TIP_BAG with the flour's name; the lid by where it is.
 const TIP_KEYS: Dictionary[StringName, StringName] = {
 	&"jar": &"COUNTER_TIP_JAR", &"jug": &"COUNTER_TIP_JUG", &"spoon": &"COUNTER_TIP_SPOON",
@@ -372,7 +372,7 @@ func _on_tapped(target: StringName, _at: Vector2) -> void:
 	_tip_prop = target
 	var region: Rect2 = free_region()
 	tip_tag.show_text(text, _rect(target), region, Vector2(region.get_center().x, region.position.y + 40.0))
-	tip_tag.hide_later(TIP_S)
+	tip_tag.hide_later(TOOLTIP_S)
 
 
 ## The tooltip for a 3D target, or "" for a target that has none (the counter, the scale, the bowl).

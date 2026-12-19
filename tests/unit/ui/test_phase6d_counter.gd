@@ -116,6 +116,27 @@ func test_the_background_reaches_the_flow_through_the_ui() -> void:
 	check_eq(heard(&"hand_feed_ended").size(), 0, "quietly, with no ending")
 
 
+func test_the_ui_holds_the_frame_cap_while_the_counter_is_open() -> void:
+	# Bus.frame_cap_held is T1's (50a7a41); before that merge the test adds a stand-in user signal.
+	var bus: Node = _bus()
+	var added: bool = not bus.has_signal(&"frame_cap_held")
+	if added:
+		bus.add_user_signal("frame_cap_held", [{"name": "source", "type": TYPE_STRING_NAME}, {"name": "held", "type": TYPE_BOOL}])
+	var seen: Array[bool] = []
+	var on_cap: Callable = func(source: StringName, held: bool) -> void:
+		if source == &"ui":
+			seen.append(held)
+	bus.connect(&"frame_cap_held", on_cap)
+	await _open()
+	check_eq(seen, [true] as Array[bool], "held once when the counter opens")
+	_flow().cancel()
+	await tree.process_frame
+	check_eq(seen, [true, false] as Array[bool], "let go once when it ends")
+	bus.disconnect(&"frame_cap_held", on_cap)
+	if added:
+		bus.remove_user_signal("frame_cap_held")
+
+
 # ------------------------------------------------------------------ the controls rule (ux §25.5)
 func test_a_manual_press_hides_the_controls_and_only_a_tap_brings_them_back() -> void:
 	await _open()

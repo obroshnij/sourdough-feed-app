@@ -155,6 +155,7 @@ var _counter_touches: int = 0
 var _last_journal: JournalEntry = null
 ## An expired hand feed shows its toast after the return flow (ux §24.6).
 var _hand_expired_toast: bool = false
+var _frame_cap_held: bool = false
 
 
 func _ready() -> void:
@@ -1412,6 +1413,22 @@ func session_qa_hand_feed() -> StringName:
 
 ## Feed (ux §25.2): the counter opens at once. A refusal shows as a toast and nothing moves. Returns &"" when the
 ## counter opened (or already was), else the refusal's key. The tour sets hand_flow.tour before it calls this.
+## T1's frame cap (Bus.frame_cap_held): the UI holds full frame rate while the counter is open and lets it go on
+## every ending and when the UI leaves the tree. A Bus without the signal is skipped.
+func _hold_frame_cap(held: bool) -> void:
+	if _frame_cap_held == held:
+		return
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus == null or not bus.has_signal(&"frame_cap_held"):
+		return
+	_frame_cap_held = held
+	bus.emit_signal(&"frame_cap_held", &"ui", held)
+
+
+func _exit_tree() -> void:
+	_hold_frame_cap(false)
+
+
 func open_counter() -> StringName:
 	if hand_feeding():
 		return &""
@@ -1441,6 +1458,7 @@ func open_counter() -> StringName:
 	_emit_main_region()
 	hand_flow.begin(d)
 	_hand_starting = false
+	_hold_frame_cap(true)
 	counter.refresh()
 	_sync_hold_allowed()
 	if onboarding != null:
@@ -1503,6 +1521,7 @@ func _input(event: InputEvent) -> void:
 
 ## architecture §17.6 and ux §25.9: what each ending shows. The counter goes and the bar comes back in every case.
 func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: FeedPreview) -> void:
+	_hold_frame_cap(false)
 	counter.close()
 	_counter_touches = 0
 	var d: JarDraft = hand_flow.last_draft
