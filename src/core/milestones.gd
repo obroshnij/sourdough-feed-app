@@ -57,11 +57,14 @@ extends RefCounted
 ##                 LESSON_* lines (Unlocks.LESSONS); Traits.feed_changed() and the 3.2 split; Session's
 ##                 feed_compare() at the commit's feed_u, routine_note_due(), counter_bags(), Bus.frame_cap_held
 ##                 with release_frame_caps(), and the lid-on save on the next frame (QA_HAND_FEED saved)
+##   p6d_qa_child  QA-P6-39, QA-P6-40: --qa-hand-feed=<point> parses DevFlags.QA_HAND_FEED_POINTS (open, pour,
+##                 flour, blend, water, stir, commit), and a debug build prints `QA_HAND_FEED saved` after the
+##                 deferred lid-on save. Merge with T3's point driver and QA's rewritten HF-07b and HF-07c
 
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
-	&"p6c_core", &"p6c_qa_child", &"p6d_contracts", &"p6d_core",
+	&"p6c_core", &"p6c_qa_child", &"p6d_contracts", &"p6d_core", &"p6d_qa_child",
 ]
 
 
