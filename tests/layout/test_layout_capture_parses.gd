@@ -72,6 +72,13 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 		and region.get("iphone_17_pro_max", Vector2.ZERO) == Vector2(198, 762),
 		"the counter view checks ux §25.3's free region on the SE and the Pro Max: %s" % str(region))
 	check_eq(float(consts.get("PLATE_REGION_GAP", 0.0)), 8.0, "the region starts 8 pt under the 3-line plate (ux §25.3)")
+	# QA-P6-46 (decided 2026-12-19, art 74c493b, T2's COUNTER_MIN_PT): art's measured framing at 100% text.
+	var framing: Dictionary = consts.get("COUNTER_FRAMING", {})
+	check(framing.get("iphone_se_3", Vector2.ZERO) == Vector2(45.6, 206.0)
+		and framing.get("iphone_17_pro_max", Vector2.ZERO) == Vector2(40.0, 302.5),
+		"the counter view checks art's jar share and highest prop on the SE and the Pro Max: %s" % str(framing))
+	check_eq(float(consts.get("FRAMING_SHARE_TOL_PCT", 0.0)), 1.0, "the jar share is checked within 1 point")
+	check_eq(float(consts.get("FRAMING_TOP_TOL_PT", 0.0)), 3.0, "the highest prop is checked within 3 pt")
 	check(FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh").contains("main counter environment"),
 		"layout_matrix.sh runs the counter view")
 	# Phase 6B (AC-41.9): the held, lid-off and first-lift coach views run last, after every sheet, so earlier rows
