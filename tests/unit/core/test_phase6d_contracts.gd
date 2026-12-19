@@ -275,10 +275,10 @@ func test_the_recipe_file_equals_builtin() -> void:
 func test_visual_params_carry_crumb_and_liquid_at_rest() -> void:
 	if not require(&"p6d_contracts"):
 		return
-	check_eq(VisualParams.PENDING_FIELDS, [&"crumb", &"liquid"], "the two 6D fields, pending until T2's shader")
-	for f: StringName in VisualParams.PENDING_FIELDS:
-		check(not VisualParams.UNIFORMS.has(f) and not VisualParams.PENDING_UNIFORMS.has(f),
-			"%s isn't set on any shader until T2 declares it" % f)
+	check(VisualParams.PENDING_FIELDS.is_empty(), "no field waits for a shader any more")
+	for f: StringName in [&"crumb", &"liquid"]:
+		check(VisualParams.UNIFORMS.has(f) and not VisualParams.PENDING_UNIFORMS.has(f),
+			"%s is a uniform since T2's shader declares it" % f)
 	var v := VisualParams.new()
 	check_eq([v.crumb, v.liquid], [0.0, 0.0], "both 0 by default")
 	v.crumb = 0.5
@@ -287,7 +287,8 @@ func test_visual_params_carry_crumb_and_liquid_at_rest() -> void:
 	check_eq([c.crumb, c.liquid], [0.5, 0.25], "copy() carries them")
 	var d: Dictionary = v.to_dict()
 	check_eq([d.get("crumb"), d.get("liquid")], [0.5, 0.25], "to_dict() carries them")
-	check(not StarterUniforms.values(v).has(&"crumb"), "StarterUniforms never sets them yet")
+	var vals: Dictionary[StringName, Variant] = StarterUniforms.values(v)
+	check_eq([vals.get(&"crumb"), vals.get(&"liquid")], [0.5, 0.25], "StarterUniforms sets them")
 	# p6d_core maps them (art §24.7.2): 0 on a usual paste, the crumb at 15%, the soup at its end.
 	var env := EnvironmentState.new()
 	var paste: VisualParams = VisualMapper.from_state(SimFixtures.mature(), env)

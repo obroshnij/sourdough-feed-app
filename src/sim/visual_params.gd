@@ -9,6 +9,7 @@ const UNIFORMS: Array[StringName] = [
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
 	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
+	&"crumb", &"liquid",
 ]
 ## Fields the starter shaders declare that T1 hasn't moved into UNIFORMS yet. StarterUniforms.apply() sets them,
 ## and T2's test_starter_uniforms checks them against the shaders (since fb6163a). copy() and to_dict() carry
@@ -16,10 +17,9 @@ const UNIFORMS: Array[StringName] = [
 ## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
-## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. VisualMapper maps
-## them from p6d_core (art §24.7.2); both stay 0 on every usual paste, so the existing looks and goldens hold.
-## 6D (D-116, OD-21; spec v1.3 §22.9; art-6d's request): the dry crumb and the wet end.
-const PENDING_FIELDS: Array[StringName] = [&"crumb", &"liquid"]
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Empty again since
+## 6D's crumb and liquid (D-116, OD-21; spec v1.3 §22.9; art §24.7.2) moved into UNIFORMS with T2's shader.
+const PENDING_FIELDS: Array[StringName] = []
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
