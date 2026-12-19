@@ -77,14 +77,29 @@ const VIEWS: Array[String] = ["main", "counter", "environment", "inspect", "sett
 ## flow's ✕. Every size: the live plate's top is safe top + 8, the bar's bottom is safe bottom + 8, and the free
 ## region starts 8 pt under the 3-line plate (ux §25.3's rule, from the real plate: plate_height(1) must be the live
 ## plate's height when it shows 1 line). At 100% text on the D-109 phones the region's bottom must be ux §25.3's
-## [region top, region bottom] y. The top in that table came from a 64 pt plate estimate: the built plate is taller
-## (QA-P6-46, 2026-12-19: 156 and 198 measured, ux's 125 and 167), so a different top prints a NOTE, not a FAIL,
-## until ux-designer settles it.
+## [region top, region bottom] y. QA-P6-46 (decided 2026-12-19, option A): the table's first tops (125 and 167) came
+## from a 64 pt plate estimate; the built 3-line plate is taller, so §25.3 takes the measured tops, 156 and 198
+## (regions of 351 and 564 pt, over the 300 pt floor).
 const COUNTER_VIEW: String = "counter"
 const COUNTER_REGION: Dictionary[String, Vector2] = {
-	"iphone_se_3": Vector2(125, 507), "iphone_17_pro_max": Vector2(167, 762),
+	"iphone_se_3": Vector2(156, 507), "iphone_17_pro_max": Vector2(198, 762),
 }
 const PLATE_REGION_GAP: float = 8.0
+## QA-P6-46's framing (decided 2026-12-19; art 74c493b, T2's COUNTER_MIN_PT): the jar on its scale takes 40% of the
+## free region but at least 160 pt, so art measured [the jar on its scale as % of the region, the highest prop's
+## top y in pt] at 100% text, Mac estimates. "The jar on its scale" is the shape art and T2 fit (art §24.4): a
+## 12-gon of the glass at its outer radius and height (no lid), on a 140 x 120 x 20 mm scale box under it, here
+## projected through the live camera. The highest prop is the highest projected mesh vertex of the bowl, jug, spoon
+## and bags. Both are asserted within the tolerances below once the view has HandFeedView.counter_share().
+const COUNTER_FRAMING: Dictionary[String, Vector2] = {
+	"iphone_se_3": Vector2(45.6, 206.0), "iphone_17_pro_max": Vector2(40.0, 302.5),
+}
+const FRAMING_SHARE_TOL_PCT: float = 1.0
+const FRAMING_TOP_TOL_PT: float = 3.0
+const COUNTER_PROPS: Array[StringName] = [&"bowl", &"jug", &"spoon", &"bag_white_bread", &"bag_whole_wheat",
+	&"bag_rye", &"bag_spelt"]
+## The scale's height (art §24.4; HandFeedView.SCALE_H_M).
+const SCALE_H_M: float = 0.020
 ## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06). held_coach is the first lift
 ## with hold_coach_seen false (ux §23.7's HOLD_COACH_HELD, the director's ask). It runs last, so the other rows
 ## never see a coach.
@@ -201,6 +216,8 @@ func _ready() -> void:
 			if view != "main":
 				await _open(ui, view, px_per_pt)
 			await _settle(float(_arg("settle", "0.8")))
+			if view == COUNTER_VIEW:
+				await _until_props_in()
 			# Tag by the size the driver set, and fail if the UI no longer reports it (t2-view saw lines
 			# tagged t100 with a 150% layout on the Pro Max).
 			var want_text: float = t.to_float()
@@ -905,6 +922,17 @@ func _jar_extent_pt(world: WorldView) -> Vector2:
 # ------------------------------------------------------------------ the 6B views (AC-41.9)
 
 ## The view's hold or lid state, or "" when t2-view's names aren't there.
+## Waits (up to 3 s) until the counter's props have finished sliding in (HandFeedView.phase() past "entry").
+func _until_props_in() -> void:
+	var hf: Object = _world.get(&"hand_feed") as Object if _world != null else null
+	if hf == null or not hf.has_method(&"phase"):
+		return
+	var end_ms: int = Time.get_ticks_msec() + 3000
+	while StringName(hf.call(&"phase")) == &"entry" and Time.get_ticks_msec() < end_ms:
+		await get_tree().process_frame
+	await _settle(0.2)
+
+
 func _counter_open(ui: UiRoot) -> bool:
 	return ui.has_method(&"hand_feeding") and bool(ui.call(&"hand_feeding"))
 
@@ -937,13 +965,76 @@ func _measure_counter(tag: String, counter: Control, device: String, screen: Vec
 		_fail(tag, "the counter bar is not shown")
 	if absf(text - 1.0) < 0.001 and COUNTER_REGION.has(device):
 		var want: Vector2 = COUNTER_REGION[device]
+		_expect(tag, "free region top (ux §25.3, QA-P6-46)", free.position.y, want.x)
 		_expect(tag, "free region bottom", free.end.y, want.y)
-		if absf(free.position.y - want.x) > EPS:
-			print("NOTE %s: free region top %.1f, ux §25.3 says %.1f (%.1f pt of region, ux %.1f; QA-P6-46)" % [tag,
-				free.position.y, want.x, free.size.y, want.y - want.x])
-	return "free=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] jar_share=%.1f%% plate=%s bar=%s" % [free.position.y,
-		free.end.y, free.size.y, jar.x, jar.y, (jar.y - jar.x) / maxf(free.size.y, 1.0) * 100.0,
+	var framing: String = _check_counter_framing(tag, device, text, free)
+	return "free=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] jar_share=%.1f%% %s plate=%s bar=%s" % [free.position.y,
+		free.end.y, free.size.y, jar.x, jar.y, (jar.y - jar.x) / maxf(free.size.y, 1.0) * 100.0, framing,
 		_rect(plate.get_global_rect()) if plate != null else "none", _rect(bar.get_global_rect()) if bar != null else "none"]
+
+
+## QA-P6-46's framing at the counter view: the jar on its scale's share of the free region and the highest prop's
+## top, against art's numbers (COUNTER_FRAMING) at 100% text on the D-109 phones. Returns the detail for the line.
+## Before T2's COUNTER_MIN_PT (no HandFeedView.counter_share()) it only reports.
+func _check_counter_framing(tag: String, device: String, text: float, free: Rect2) -> String:
+	var hf: Object = _world.get(&"hand_feed") as Object if _world != null else null
+	var props: Node3D = hf.get(&"props") as Node3D if hf != null else null
+	if props == null:
+		return "framing=n/a"
+	var cam: Camera3D = _world.rig.camera
+	var base: Vector3 = _world.jar.global_transform.origin
+	var pts: Array[Vector3] = []
+	for i: int in 12:
+		var a: float = TAU * float(i) / 12.0
+		var ring := Vector3(cos(a) * JarGeometry.OUTER_RADIUS_M, 0.0, sin(a) * JarGeometry.OUTER_RADIUS_M)
+		pts.append(base + ring)
+		pts.append(base + ring + Vector3(0.0, JarGeometry.HEIGHT_M, 0.0))
+	for x: float in [-0.07, 0.07]:
+		for z: float in [-0.06, 0.06]:
+			pts.append(base + Vector3(x, -SCALE_H_M, z))
+			pts.append(base + Vector3(x, 0.0, z))
+	var lo: float = INF
+	var hi: float = -INF
+	for q: Vector3 in pts:
+		var sp: Vector2 = cam.unproject_position(q)
+		lo = minf(lo, sp.y)
+		hi = maxf(hi, sp.y)
+	var share: float = (hi - lo) / maxf(free.size.y, 1.0) * 100.0
+	var top: float = INF
+	var top_id: StringName = &""
+	# The prop ids' node names, from the view itself (HandFeedView.PROP_IDS, the map prop_rect() reads).
+	var nodes: Dictionary = (hf.get_script() as Script).get_script_constant_map().get("PROP_IDS", {})
+	for id: StringName in COUNTER_PROPS:
+		if not nodes.has(id):
+			continue
+		var y: float = _mesh_top(cam, HandFeedProps.find(props, StringName(nodes[id])) as MeshInstance3D)
+		if y < top:
+			top = y
+			top_id = id
+	var detail: String = "jar_on_scale=[%.1f..%.1f] %.1fpt share=%.1f%% top_prop=%s@%.1f" % [lo, hi, hi - lo, share,
+		top_id, top]
+	if absf(text - 1.0) > 0.001 or not COUNTER_FRAMING.has(device) or not hf.has_method(&"counter_share"):
+		return detail
+	var want: Vector2 = COUNTER_FRAMING[device]
+	if absf(share - want.x) > FRAMING_SHARE_TOL_PCT:
+		_fail(tag, "the jar on its scale is %.1f%% of the free region, art measured %.1f%% (QA-P6-46, 160 pt floor)" % [
+			share, want.x])
+	if top == INF or absf(top - want.y) > FRAMING_TOP_TOL_PT:
+		_fail(tag, "the highest prop (%s) tops at y %.1f, art measured %.1f (QA-P6-46)" % [top_id, top, want.y])
+	return detail
+
+
+## The highest projected vertex of a visible prop's mesh, in pt (INF when hidden or missing).
+func _mesh_top(cam: Camera3D, mi: MeshInstance3D) -> float:
+	if mi == null or not mi.is_visible_in_tree() or mi.mesh == null:
+		return INF
+	var top: float = INF
+	var xf: Transform3D = mi.global_transform
+	for k: int in mi.mesh.get_surface_count():
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			top = minf(top, cam.unproject_position(xf * v).y)
+	return top
 
 
 ## Leaves the counter with its ✕ (nothing was done, so it ends `canceled` with no toast) and waits for it to close.
