@@ -12,6 +12,8 @@ const RESET: StringName = &"reset"
 const NONE: StringName = &"none"
 ## How far the camera is turned away from home before each pair, so a reset is visible (deg of yaw).
 const AWAY_PT: float = 60.0
+## 6C's feed sheet. Once T3's counter lands it is gone, and Feed opens the counter instead.
+const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
 
 
 ## AC-41.6: the double tap table at its edges. Each pair starts with the jar on the counter and the camera
@@ -156,10 +158,21 @@ func test_hold_04_stop_controls_never_reach_the_jar() -> void:
 	var main: Dictionary[String, Control] = {
 		"name block": ui.hud.name_block, "status pill": ui.hud.status_pill, "gear": ui.hud.settings_button,
 	}
-	for id: StringName in [&"feed", &"smell", &"inspect", &"environment", &"journal"]:
+	# 6D: Feed opens the counter (T3's HandFeedFlow), which hides the action bar and frames the jar for the feed
+	# on purpose (HOLD-05). So Feed goes last, only its press is checked, and the counter is canceled after it.
+	var counter_6d: bool = not FileAccess.file_exists(FEED_SHEET)
+	var bar_ids: Array[StringName] = [&"smell", &"inspect", &"environment", &"journal"]
+	if counter_6d:
+		bar_ids.append(&"feed")
+	else:
+		bar_ids.push_front(&"feed")
+	for id: StringName in bar_ids:
 		main["bar " + String(id)] = ui.hud.bar_button(id)
 	for label: String in main:
-		await _check_stop(label, main[label], true)
+		await _check_stop(label, main[label], not (counter_6d and label == "bar feed"))
+	if counter_6d:
+		check(await until(func() -> bool: return ui.hud.bar_button(&"smell").is_visible_in_tree(), 3.0),
+			"the action bar is back once the counter is canceled")
 	# The readings card, then a toast.
 	ui.hud.readings_pressed.emit()
 	if check(await until(func() -> bool: return ui.card.is_shown(), 2.0), "the readings card shows"):
@@ -543,7 +556,12 @@ func _check_stop(label: String, c: Control, pairs: bool) -> void:
 
 
 ## A touch on a bar button may still open its sheet on some engine paths; close whatever opened so the next
-## check starts on the main screen.
+## check starts on the main screen. In 6D a tap on Feed opens the counter instead of a sheet: cancel it (the ✕).
 func _close_anything() -> void:
-	if ui != null and ui.sheets.has_open_sheet():
+	if ui == null:
+		return
+	if ui.sheets.has_open_sheet():
 		ui.sheets.close_current()
+	var flow: Object = ui.get(&"hand_flow") as Object
+	if flow != null and flow.has_method(&"is_active") and bool(flow.call(&"is_active")):
+		flow.call(&"cancel")
