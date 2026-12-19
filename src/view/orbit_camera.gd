@@ -40,8 +40,8 @@ signal zoom_limit_reached()
 ## Reduce motion: a move was made as a cut. The view crossfades from the old frame over fade_s
 ## (ux-design §16: 200 ms for inspect and "Show me", 150 ms for the double-tap reset).
 signal cut(fade_s: float)
-## 6C, a hand feed (ux §24.2): a press on the jar that World routed to ROUTE_FEED, its one-finger drags and its
-## release. Positions in viewport units, the drag in pt. HandFeedView turns them into hand_feed_input.
+## A hand feed (ux §25.4): a press at the counter that World routed to ROUTE_FEED, its one-finger drags and its
+## release. Positions in viewport units, the drag in pt. HandFeedView classifies them (FeedTouch) into its gestures.
 signal feed_pressed(pos: Vector2)
 signal feed_dragged(delta_pt: Vector2, pos: Vector2)
 signal feed_released(pos: Vector2)
