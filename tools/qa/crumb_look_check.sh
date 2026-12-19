@@ -1,26 +1,28 @@
 #!/usr/bin/env bash
-# AC-42.29's look side (test-plan EC-61, art-direction §24.7.6, D-118): art's look_6d_capture.gd with --game-6d,
-# so the "6d" shots use the game's own starter shader, then tools/qa/crumb_look_metrics.gd measures them against
-# §24.7.6's rows (CR1 to CR6, W1, LF2, S1) and lists the rows a person judges from the sheets (CR7, CR9, W2, LF1,
-# CR4's cap). Every number is a Mac estimate, never a device result. Not part of tests/run.sh. Owner: qa-engineer.
+# AC-42.29's look side (test-plan EC-61, art-direction §24.7.6, D-118): art's look_6d_capture.gd twice, with
+# --game-6d (the "6d" shots use the game's own starter shader) and without (art's prototype). Then
+# tools/qa/crumb_look_metrics.gd measures the game's shots against §24.7.6's rows (CR1 to CR6, W1, LF2, S1) and
+# against the prototype's, shot for shot (PORT), which carries the rows art judged on the prototype's sheets (CR7,
+# CR9, W2, LF1) over to the game. Every number is a Mac estimate, never a device result. Not part of tests/run.sh.
+# Owner: qa-engineer.
 #
 #   tools/qa/crumb_look_check.sh
 #
 # Needs a window (the headless renderer draws nothing) and the Mac unlocked and awake. Runs in this checkout's own
-# user:// (QA-P6-48). Writes build/qa/looks/<stamp>-mac-estimate/ (gitignored): shots/, sheets/, capture.log,
-# metrics.log and summary.txt. Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, the capture, missing shots).
+# user:// (QA-P6-48). About 40 s. Writes build/qa/looks/<stamp>-mac-estimate/ (gitignored): shots/, sheets/,
+# proto/, capture.log, proto.log, metrics.log and summary.txt. Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, the capture, missing shots).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 TIMEOUT_S=180
 case "${1:-}" in
-	-h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+	-h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 	"") ;;
 	*) echo "unknown argument: $1 (try --help)"; exit 2 ;;
 esac
 
 OUT="$ROOT/build/qa/looks/$(date +%Y%m%d-%H%M%S)-mac-estimate"
-mkdir -p "$OUT/shots" "$OUT/sheets"
+mkdir -p "$OUT/shots" "$OUT/sheets" "$OUT/proto"
 SUMMARY="$OUT/summary.txt"
 
 # This checkout's own user:// (QA-P6-48), as tools/qa/layout_matrix.sh and tests/run.sh do. Keep in step.
@@ -77,7 +79,19 @@ if ! grep -q '6d_shader=game' "$OUT/capture.log"; then
 	exit 2
 fi
 
-godot_qa --headless --path "$ROOT" -s "$ROOT/tools/qa/crumb_look_metrics.gd" -- --shots="$OUT/shots" > "$OUT/metrics.log" 2>&1
+perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "crumb_look_check.sh: cannot exec $ARGV[0]: $!\n"' \
+	"$TIMEOUT_S" env "$QA_ENV" "$GODOT" --path "$ROOT" -s "$ROOT/art/godot/look_6d_capture.gd" -- \
+	--looks="$ROOT/art/godot/looks_6d.json" --out="$OUT/proto" > "$OUT/proto.log" 2>&1
+prc=$?
+pshots=$(grep -c '^SHOT .* err=0' "$OUT/proto.log" | tr -d ' ')
+echo "prototype capture: exit=$prc shots=$pshots $(grep -m1 '^ENV ' "$OUT/proto.log")" | tee -a "$SUMMARY"
+if [ "$prc" != 0 ] || [ "$pshots" != "$shots" ] || ! grep -q '6d_shader=proto' "$OUT/proto.log"; then
+	echo "CRUMB_LOOK_RESULT ERROR the prototype capture failed (see $OUT/proto.log)" | tee -a "$SUMMARY"
+	exit 2
+fi
+
+godot_qa --headless --path "$ROOT" -s "$ROOT/tools/qa/crumb_look_metrics.gd" -- --shots="$OUT/shots" \
+	--proto="$OUT/proto" > "$OUT/metrics.log" 2>&1
 mrc=$?
 grep -E '^CRUMB_LOOK' "$OUT/metrics.log" | tee -a "$SUMMARY"
 if [ "$errors" != 0 ] && [ "$mrc" = 0 ]; then

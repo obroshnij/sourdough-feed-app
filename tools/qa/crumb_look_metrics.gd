@@ -2,7 +2,9 @@ extends SceneTree
 ## QA, 6D (test-plan AC-42.29's look side, EC-61; art-direction §24.7.6; D-118): measures art's look_6d_capture
 ## shots (taken with --game-6d, so the "6d" shots are the game's own shader) against §24.7.6's rows. Mac estimate.
 ## tools/ carries .gdignore, so run it by absolute path, headless (it only reads PNGs):
-##   Godot --headless --path . -s <abs>/tools/qa/crumb_look_metrics.gd -- --shots=<dir>
+##   Godot --headless --path . -s <abs>/tools/qa/crumb_look_metrics.gd -- --shots=<dir> [--proto=<dir>]
+## --proto is a capture without --game-6d: then every "6d" shot must match art's prototype (PORT, mean |V| within
+## 0.5 points), which carries the rows art judged on the prototype's sheets (CR7, CR9, W2, LF1) over to the game.
 ## tools/qa/crumb_look_check.sh runs the capture, then this. Prints a CRUMB_LOOK line per row, MANUAL lines for the
 ## rows a person judges from the sheets, and `CRUMB_LOOK_RESULT PASS|FAIL`. Exit 0 PASS, 1 FAIL, 2 missing shots.
 ##
@@ -28,6 +30,7 @@ class Look:
 
 
 var shots: String = ""
+var proto: String = ""
 var fails: PackedStringArray = PackedStringArray()
 var missing: PackedStringArray = PackedStringArray()
 
@@ -36,6 +39,8 @@ func _initialize() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			shots = a.trim_prefix("--shots=")
+		elif a.begins_with("--proto="):
+			proto = a.trim_prefix("--proto=")
 	if shots == "" or not DirAccess.dir_exists_absolute(shots):
 		print("CRUMB_LOOK_RESULT ERROR no shots folder (pass --shots=<dir>)")
 		quit(2)
@@ -113,12 +118,38 @@ func _rows() -> void:
 					if d > 1.0:
 						fails.append("LF2 %s %s differs from today by %.2f V points (want 1 or less)" % [n, g, d])
 	_pink()
+	if proto != "":
+		_port()
 	for m: String in ["CR7 moldy crumb: the moldy tells over the lumps (starter_6d_crumb_check.png)",
 			"CR9 home pose: lumps, not a paste (starter_6d_home_check.png)",
 			"W2 batter edge: about 1.5 mm up the glass (starter_6d_wet_check.png, top)",
 			"LF1 5, 10, 20 g: one edge, no second ring (starter_6d_lowfill_check.png)",
 			"CR4 no clear-coat highlight on the cap (starter_6d_crumb_check.png, top)"]:
-		print("CRUMB_LOOK MANUAL " + m)
+		print("CRUMB_LOOK MANUAL %s%s" % [m, ", the same pixels as the prototype's (PORT)" if proto != "" else ""])
+
+
+## PORT: the game shader draws what art's prototype drew, shot for shot.
+func _port() -> void:
+	var worst: float = 0.0
+	var worst_at: String = ""
+	var count: int = 0
+	for f: String in DirAccess.get_files_at(shots):
+		if not f.ends_with(".png") or not f.contains("_6d_"):
+			continue
+		if not FileAccess.file_exists(proto.path_join(f)):
+			missing.append("prototype " + f)
+			continue
+		var d: float = _diff_paths(shots.path_join(f), proto.path_join(f))
+		count += 1
+		if d > worst:
+			worst = d
+			worst_at = f
+		if d > 0.5:
+			fails.append("PORT %s differs from the prototype by %.2f V points (want 0.5 or less)" % [f, d])
+	print("CRUMB_LOOK PORT game shader against art's prototype: worst %.2f V points (%s) over %d shots %s" % [worst,
+		worst_at if worst_at != "" else "none", count, "PASS" if worst <= 0.5 and count > 0 else "FAIL"])
+	if count == 0:
+		missing.append("any prototype shot in " + proto)
 
 
 ## S1: no pink on any crop of any "6d" shot.
@@ -227,9 +258,13 @@ func _diff(a: String, b: String) -> float:
 	if not FileAccess.file_exists(pa) or not FileAccess.file_exists(pb):
 		missing.append(a if not FileAccess.file_exists(pa) else b)
 		return -1.0
+	return _diff_paths(pa, pb)
+
+
+static func _diff_paths(pa: String, pb: String) -> float:
 	var ia: Image = Image.load_from_file(pa)
 	var ib: Image = Image.load_from_file(pb)
-	if ia.get_size() != ib.get_size():
+	if ia == null or ib == null or ia.get_size() != ib.get_size():
 		return 100.0
 	var total: float = 0.0
 	for y: int in ia.get_height():
