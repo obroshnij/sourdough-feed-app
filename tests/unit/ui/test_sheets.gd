@@ -56,15 +56,16 @@ func test_one_sheet_at_a_time_and_bus_signals() -> void:
 	if bus != null:
 		bus.connect(&"sheet_opened", func(id: StringName) -> void: events.append("open:" + id))
 		bus.connect(&"sheet_closed", func(id: StringName) -> void: events.append("close:" + id))
-	_ui.hud.bar_button(&"feed").activated.emit(&"feed")
+	# 6D: Feed opens the counter, not a sheet (D-115), so Place stands in for a bar button's sheet.
+	_ui.hud.bar_button(&"environment").activated.emit(&"environment")
 	await _wait(0.35)
-	check_eq(_ui.sheets.current_id(), &"feed", "Feed opens the feed sheet")
-	check(_ui.hud.bar_button(&"feed").is_open, "the Feed button shows open")
+	check_eq(_ui.sheets.current_id(), &"environment", "Place opens the place sheet")
+	check(_ui.hud.bar_button(&"environment").is_open, "the Place button shows open")
 	_ui.hud.settings_button.pressed.emit()
 	await _wait(0.35)
-	check_eq(_ui.sheets.current_id(), &"settings", "settings replaced the feed sheet")
-	check(not _ui.sheets.sheet(&"feed").is_open(), "the feed sheet closed first (no stacks)")
-	check(not _ui.hud.bar_button(&"feed").is_open, "no bar button shows open under settings")
+	check_eq(_ui.sheets.current_id(), &"settings", "settings replaced the place sheet")
+	check(not _ui.sheets.sheet(&"environment").is_open(), "the place sheet closed first (no stacks)")
+	check(not _ui.hud.bar_button(&"environment").is_open, "no bar button shows open under settings")
 	var settings: Sheet = _ui.sheets.sheet(&"settings")
 	check_eq(settings.scrim.mouse_filter, Control.MOUSE_FILTER_STOP, "the scrim blocks the 3D view")
 	check_close(settings.scrim.get_global_rect().size.y, 844.0, 0.0, EPS, "the scrim covers the screen")
@@ -72,7 +73,8 @@ func test_one_sheet_at_a_time_and_bus_signals() -> void:
 	await _wait(0.35)
 	check(not _ui.sheets.has_open_sheet(), "Android back closes the open sheet")
 	if bus != null:
-		check_eq(events, ["open:feed", "close:feed", "open:settings", "close:settings"], "Bus sheet signals in order")
+		check_eq(events, ["open:environment", "close:environment", "open:settings", "close:settings"],
+			"Bus sheet signals in order")
 	else:
 		check(true, "no Bus autoload in this run")
 
@@ -113,8 +115,8 @@ func test_sheet_motion_and_reduce_motion() -> void:
 	# Reduce motion: the panel never slides; it sits at its final place and fades.
 	_ui = H.mount(_tree.root, "iphone_17e_390x844")
 	await H.settle(_tree)
-	var s: Sheet = _ui.sheets.sheet(&"feed")
-	_ui.sheets.open(&"feed")
+	var s: Sheet = _ui.sheets.sheet(&"environment")
+	_ui.sheets.open(&"environment")
 	await _tree.process_frame
 	var final_top: float = 844.0 - s.sheet_height()
 	check_close(s.panel.get_global_rect().position.y, final_top, 0.0, EPS, "reduce motion: no slide")
@@ -125,7 +127,7 @@ func test_sheet_motion_and_reduce_motion() -> void:
 	s.close()
 	await _wait(0.3)
 	UiMotion.reduce = false
-	_ui.sheets.open(&"feed")
+	_ui.sheets.open(&"environment")
 	await _tree.process_frame
 	check(s.panel.get_global_rect().position.y > final_top + 1.0, "full motion: the sheet slides up")
 	await _wait(0.45)
@@ -139,11 +141,11 @@ func test_sheet_heights_follow_the_spec() -> void:
 	var inspect: Sheet = _ui.sheets.sheet(&"inspect")
 	check_close(inspect.sheet_height(), maxf(844.0 * 0.42, inspect.sheet_height()), 0.0, EPS, "peek 42%, or the grid if taller")
 	check(inspect.sheet_height() >= 844.0 * 0.42 - EPS, "never under 42%")
-	var feed: Sheet = _ui.sheets.sheet(&"feed")
-	check_close(feed.sheet_height(), minf(feed.fit_height(), feed.max_height()), 0.0, EPS, "the feed sheet fits its content")
+	var place: Sheet = _ui.sheets.sheet(&"environment")
+	check_close(place.sheet_height(), minf(place.fit_height(), place.max_height()), 0.0, EPS, "the place sheet fits its content")
 	check_close(_ui.sheets.sheet(&"journal").sheet_height(), 844.0 - insets.top - 12.0, 0.0, EPS, "full")
 	# D-062: every non-full sheet leaves at least 160 pt of jar below safe top + 8.
-	check_close(feed.max_height(), 844.0 - insets.top - 168.0, 0.0, EPS, "the cap is screen - safe top - 168 (629 on the 17e)")
+	check_close(place.max_height(), 844.0 - insets.top - 168.0, 0.0, EPS, "the cap is screen - safe top - 168 (629 on the 17e)")
 	for s: Sheet in _ui.sheets.sheets():
 		if s.height_kind != Sheet.Height.FULL:
 			check(844.0 - s.sheet_height() >= insets.top + 8.0 + 160.0 - EPS, "%s leaves the 160 pt jar band" % s.sheet_id)

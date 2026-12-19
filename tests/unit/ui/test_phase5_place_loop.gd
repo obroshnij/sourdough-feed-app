@@ -53,16 +53,18 @@ func _check_band(tag: String) -> void:
 		band.end.y, top])
 
 
-## The exact sequence from T2's repro and QA's test_jar_band.
-func test_place_after_the_full_feed_sheet_on_the_se_at_150() -> void:
+## The sequence from T2's repro and QA's test_jar_band, with 6D's counter in place of the full feed sheet: Feed
+## opens the counter, ✕ closes it, then Place.
+func test_place_after_the_counter_on_the_se_at_150() -> void:
 	await boot("at_peak", "iphone_se_375x667")
 	ui.set_text_scale(1.5)
 	await H.settle(tree, 3)
 	_watch_place()
 	await tap_action(&"feed")
-	check_eq(ui.feed_sheet.height_kind, Sheet.Height.FULL, "the feed sheet opens full at 150% on the SE")
-	ui.sheets.close_current()
+	check(ui.hand_feeding(), "Feed opens the counter at 150% on the SE")
+	ui.counter.plate.close_button.pressed.emit()
 	await wait(0.4)
+	check(not ui.hand_feeding() and ui.hud.action_bar.visible, "✕ closes it and the bar is back")
 	_flips = 0
 	await tap_action(&"environment")
 	await H.settle(tree, 3)
@@ -83,7 +85,8 @@ func test_card_heights_ignore_the_scrollbar_on_every_device_and_size() -> void:
 			await H.settle(tree, 3)
 			_watch_place()
 			await tap_action(&"feed")
-			ui.sheets.close_current()
+			# 6D: Feed opens the counter (D-115); ✕ closes it.
+			ui.counter.plate.close_button.pressed.emit()
 			await wait(0.4)
 			_flips = 0
 			await tap_action(&"environment")

@@ -3,7 +3,7 @@ extends Control
 ## The UI layer (architecture.md §3.2 and §9.1). Owns the one Theme, the safe areas, text size, reduce
 ## motion and the night palette, and wires the HUD, overlays and sheets to the Session and the Bus.
 ## It reads Session outputs only and changes the game only through Session.apply() (CLAUDE.md rule 2).
-## Moments it runs itself: the smell moment (ux §9) and the feed sequence (ux §8). The one card above the
+## Moments it runs itself: the smell moment (ux §9) and the feed's settle (ux §25.9). The one card above the
 ## bar (`card`) carries the explainer, smell, feed result, nudge, away summary and discard cards.
 ## Tests drive it without a Session: apply_snapshot(), set_insets_override(), set_text_scale(),
 ## set_night_blend(); with one, bind_session().
@@ -11,18 +11,19 @@ extends Control
 ## states on the Bus. This layer swaps the hold bar in, sends the hold region, says when holding is allowed,
 ## shows the "Put lid on" pill, keeps events waiting while the jar is held, holds the mold sheet until the lid
 ## is on, and runs the two hold coach marks (HoldCoach).
-## 6C, feed by hand (ux §24, architecture §16): the feed sheet's By hand starts HandFeedFlow (it owns the one
-## FeedDraft and the commit). While it runs, the step panel replaces the action bar, the plate stays tucked,
-## the jar region runs from safe top + 8 to the panel's top, and events, holding and the lid pill wait. The
-## applied feed settles 0.6 s after the commit, then the result card shows, as after "Do it for me".
+## 6D, free feeding (ux §25, architecture §17, D-115): Feed opens the counter at once (no sheet). HandFeedFlow owns
+## the one JarDraft and the commit. While it runs, the counter's live plate replaces the HUD plate, its controls
+## replace the action bar, the free region is sent once at the entry, and events, holding and the lid pill wait.
+## An applied feed settles 0.6 s after the commit, then the result card shows; an adjust shows its journal line.
 
 signal smell_finished(card: SmellCardText)
 signal feed_sequence_finished()
 ## 6B: the view's Bus.jar_hold_changed, after this layer has applied it (the hold coach listens).
 signal hold_changed(state: StringName)
 
+## Feed opens the counter, not a sheet (ux §25.2).
 const SHEET_FOR_ACTION: Dictionary[StringName, StringName] = {
-	&"feed": &"feed", &"inspect": &"inspect", &"environment": &"environment", &"journal": &"journal",
+	&"inspect": &"inspect", &"environment": &"environment", &"journal": &"journal",
 }
 const CARD_GAP: float = 12.0
 const TOAST_GAP: float = 8.0
@@ -34,12 +35,6 @@ const SMELL_REDUCED_S: float = 0.6
 const SMELL_HUD_DIM: float = 0.6
 ## Result cards auto-hide after 8 s unless "keep messages on screen" is on (ux §9).
 const CARD_HOLD_S: float = 8.0
-## ux §8 beats after Mix (s). The first feed runs about 6 s (D-023), later ones about 4.2 s.
-const FEED_BEATS: Array[Array] = [[&"discard", 0.8], [&"scoop", 0.9], [&"pour", 0.8], [&"stir", 1.2]]
-const FEED_HOOCH_S: float = 0.6
-const FEED_SETTLE_S: float = 0.5
-const FEED_REDUCED_S: float = 0.6
-const FIRST_FEED_STRETCH: float = 6.0 / 4.2
 
 @onready var hud: Hud = $Hud
 @onready var card_slot: Control = $Overlays/CardSlot
@@ -50,7 +45,6 @@ const FIRST_FEED_STRETCH: float = 6.0 / 4.2
 @onready var skip_pill: SdButton = $Overlays/SkipPill
 @onready var sheets: SheetHost = $Sheets
 @onready var settings_sheet: SettingsSheet = $Sheets/Settings
-@onready var feed_sheet: FeedSheet = $Sheets/Feed
 @onready var inspect_sheet: InspectSheet = $Sheets/Inspect
 @onready var place_sheet: PlaceSheet = $Sheets/Environment
 @onready var journal_sheet: JournalSheet = $Sheets/Journal
@@ -64,8 +58,9 @@ var smell_running: bool = false
 var feed_running: bool = false
 ## The return flow (time-lapse, then the away card) holds events until it's done (ux §12).
 var return_running: bool = false
-## ux §22.1: from Mix to the feed's settle beat the HUD keeps showing the reading from before the feed (the
-## sim applied it at Mix, before the jar shows it). The latest snapshot waits here, then lands at the settle.
+## ux §22.1: from the commit to the feed's settle beat the HUD keeps showing the reading from before the feed
+## (the sim applied it at the commit, before the jar shows it). The latest snapshot waits here, then lands at the
+## settle.
 var hud_held: bool = false
 var _held_snapshot: StarterSnapshot = null
 var presenter: EventPresenter = null
@@ -87,7 +82,6 @@ var _night_override: float = -1.0
 var _region: Rect2 = Rect2()
 var _base_region: Rect2 = Rect2()
 var _clock: Timer = null
-var _feed_skipped: bool = false
 ## The feed's one settle beat has been sent (D-083).
 var _feed_settled: bool = false
 var _ready_poll: Timer = null
@@ -148,15 +142,19 @@ var _explainer_focus: bool = false
 ## When a mold_found sheet started waiting for the lid (ms), or -1.
 var _mold_wait_ms: int = -1
 
-## 6C: the hand feed's flow and its step panel (ux §24.3).
+## 6D: the feed's flow and the counter's UI (ux §25).
 var hand_flow: HandFeedFlow = null
-var step_panel: HandStepPanel = null
-## The hand feed applied: the settle beat waits this long after the commit (T2's camera and props move first).
+var counter: CounterControls = null
+## The feed applied: the settle beat waits this long after the commit (T2's camera and props move first).
 const HAND_SETTLE_DELAY_S: float = 0.6
-## The feed sheet closes in the same frame a hand feed starts: the plate stays tucked through it.
+## The counter opens in this frame: the plate stays tucked through it.
 var _hand_starting: bool = false
+## Fingers down while the counter is open (a touch-down is an interaction, architecture §17).
+var _counter_touches: int = 0
+## The last journal line the Session appended (an adjust's toast, ux §25.9).
 ## An expired hand feed shows its toast after the return flow (ux §24.6).
 var _hand_expired_toast: bool = false
+var _frame_cap_held: bool = false
 
 
 func _ready() -> void:
@@ -176,15 +174,9 @@ func _ready() -> void:
 	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
-	feed_sheet.mixed.connect(func(_r: ActionResult, p: FeedPreview) -> void: play_feed_sequence(p))
-	# D-086: the sim applies the feed at Mix; the info line keeps the old weight until the jar settles.
-	feed_sheet.mix_started.connect(func() -> void: hold_hud(true))
-	feed_sheet.mix_refused.connect(func() -> void: hold_hud(false))
-	# AC-35.4: the feed preview's forecast is computed on touch-down, not in the sheet's opening frame.
-	hud.bar_button(&"feed").button_down.connect(feed_sheet.prewarm)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	inspect_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
-	inspect_sheet.feed_requested.connect(func() -> void: open_sheet(&"feed"))
+	inspect_sheet.feed_requested.connect(func() -> void: open_counter())
 	inspect_sheet.hold_requested.connect(_on_pick_it_up)
 	hud.hold_bar.nudge_requested.connect(func(a: StringName) -> void: _bus_emit(&"jar_hold_nudge", a))
 	hud.hold_bar.put_back_requested.connect(func() -> void: _bus_emit(&"jar_hold_requested", false))
@@ -192,7 +184,7 @@ func _ready() -> void:
 	place_sheet.refused.connect(func(k: StringName) -> void: toast.show_key(k))
 	card.dismissed.connect(_on_card_dismissed)
 	flow_sheet.look_first.connect(func() -> void: inspect_sheet.open_to(&"surface", true))
-	flow_sheet.feed_now.connect(func() -> void: open_sheet(&"feed"))
+	flow_sheet.feed_now.connect(func() -> void: open_counter())
 	flow_sheet.finished.connect(_on_flow_finished)
 	flow_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	flow_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
@@ -277,7 +269,9 @@ func _process(delta: float) -> void:
 func is_animating() -> bool:
 	if feed_running or smell_running or card.is_animating() or toast.is_animating() or hud.is_animating():
 		return true
-	if hand_flow != null and (hand_flow.is_busy() or hand_flow.hold.held):
+	# A finger on the counter, a hold, an assist or the close stir keep the frame rate up (architecture §17).
+	if hand_flow != null and hand_flow.is_active() and (_counter_touches > 0 or hand_flow.is_busy() \
+			or hand_flow.hold.held):
 		return true
 	if onboarding != null and onboarding.coach.is_animating():
 		return true
@@ -309,6 +303,11 @@ func _emit_busy(signal_name: StringName) -> void:
 
 func _notification(what: int) -> void:
 	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
+			# The flow handles these itself; this also reaches it when only the UI is told (QA's seam). Both
+			# suspend() and drop() are safe to run twice.
+			if hand_flow != null:
+				hand_flow.notification(what)
 		NOTIFICATION_APPLICATION_RESUMED:
 			if is_node_ready():
 				_relayout()
@@ -484,7 +483,7 @@ func _on_flow_finished(outcome: StringName) -> void:
 		&"adopted":
 			var line: String = session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name})
 			if onboarding.adopt_opens_feed():
-				# The skip path opens the feed sheet at once, as before (the plate stays tucked behind it).
+				# The skip path opens the counter at once (the plate stays tucked behind it).
 				toast.show_text(line)
 				onboarding.on_adopted()
 			else:
@@ -535,7 +534,7 @@ func _present_event_card(e: SimEvent) -> void:
 		_ack_nudge(&"act")
 		card.dismiss(true)
 		if e.id == &"hungry_again":
-			open_sheet(&"feed"))
+			open_counter())
 	var later := SdButton.new(e.key_for("DISMISS"), SdButton.Variant.TEXT)
 	later.name = "EventLater"
 	later.pressed.connect(func() -> void:
@@ -792,6 +791,10 @@ func apply_settings() -> void:
 
 
 func open_sheet(sheet_id: StringName) -> void:
+	if sheet_id == &"feed":
+		# 6D: there is no feed sheet; every "feed now" opens the counter (ux §25.2).
+		open_counter()
+		return
 	card.dismiss()
 	toast.dismiss()
 	sheets.open(sheet_id)
@@ -898,12 +901,17 @@ func _on_action(action_id: StringName) -> void:
 	_dismiss_card_on_action()
 	if action_id == &"smell":
 		start_smell()
+	elif action_id == &"feed":
+		open_counter()
 	elif SHEET_FOR_ACTION.has(action_id):
 		open_sheet(SHEET_FOR_ACTION[action_id])
 
 
 ## D-043: a locked button shows its reason. Smell shows the "Best not" card, the others a toast.
 func _on_locked(action_id: StringName, reason_key: StringName) -> void:
+	if action_id == &"feed" and hand_flow != null:
+		# A locked Feed opens no counter: the refusal reads the same as open_counter()'s (QA's seam).
+		hand_flow.last_refusal = reason_key
 	if action_id == &"smell" and reason_key != Hud.EMPTY_REASON:
 		card.present(&"smell", tr(&"SMELL_MOLDY_TITLE"), tr(&"SMELL_MOLDY_BODY"), "", [], true, CARD_HOLD_S)
 	else:
@@ -1112,78 +1120,82 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 		tr(&"SMELL_NEW_RIBBON") if first_time else "")
 
 
-# ------------------------------------------------------------------ feed sequence (ux §8)
-## Runs after Mix: Bus.feed_moment at each beat, a Skip pill from the second feed on, then the result card.
-## The sim has already changed (Session.apply ran at Mix); this is presentation only. Every feed ends with
-## exactly one settle (D-083): after the stir beat, at once on Skip, or alone after reduce motion's crossfade.
-func play_feed_sequence(preview: FeedPreview) -> void:
-	feed_running = true
-	_feed_skipped = false
-	_feed_settled = false
-	var first: bool = session == null or session.get_history().real_feeds <= 1
-	var stretch: float = FIRST_FEED_STRETCH if first else 1.0
-	skip_pill.visible = not first
-	if UiMotion.reduce:
-		await _sleep(FEED_REDUCED_S)
-	else:
-		if preview != null and preview.hooch_step:
-			_bus_emit(&"feed_moment", &"hooch")
-			await _sleep(FEED_HOOCH_S * stretch)
-		for beat: Array in FEED_BEATS:
-			if _feed_skipped:
-				break
-			var step: StringName = beat[0]
-			var secs: float = beat[1]
-			_bus_emit(&"feed_moment", step)
-			await _sleep(secs * stretch)
-		if not _feed_skipped:
-			_settle_feed()
-			await _sleep(FEED_SETTLE_S * stretch)
-	# Reduce motion settles here, at the end of its crossfade. After a Skip or the stir beat this does nothing.
-	_settle_feed()
-	skip_pill.visible = false
-	feed_running = false
-	_present_feed_result(preview)
-	feed_sequence_finished.emit()
-
-
-func _present_feed_result(preview: FeedPreview) -> void:
-	var body: String = ""
+# ------------------------------------------------------------------ the feed's ending (ux §25.9)
+## The result card (ux §25.9): the forecast for the grams fed, then how its timing compares with last time
+## (Session.feed_compare(), D-116), then one thing to expect. At most 3 copy lines.
+func _present_feed_result(preview: FeedPreview, d: JarDraft = null) -> void:
+	var lines := PackedStringArray()
 	if preview != null and preview.window_key != &"":
-		body = session.format_text(&"FORECAST_LINE", {"window": String(preview.window_key)})
+		lines.append(session.format_text(&"FORECAST_LINE", {"window": String(preview.window_key)}))
 	elif preview != null and preview.fit_key != &"":
-		body = tr(preview.fit_key)
-	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, "", [], true, CARD_HOLD_S)
+		lines.append(tr(preview.fit_key))
+	var compare: String = _compare_line()
+	if compare != "":
+		lines.append(compare)
+	var notes: Array[StringName] = []
+	if d != null:
+		notes = d.notes()
+	var expect: StringName = expect_key(notes)
+	if expect != &"":
+		lines.append(tr(expect))
+	while lines.size() > RESULT_MAX_LINES:
+		lines.remove_at(lines.size() - 1)
+	var body: String = lines[0] if lines.size() > 0 else ""
+	var extra: String = "\n".join(lines.slice(1)) if lines.size() > 1 else ""
+	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, extra, [], true, CARD_HOLD_S)
 
 
-## Waits `seconds`, returning early when the feed sequence is skipped.
+## The result card's copy lines at most (ux §25.9).
+const RESULT_MAX_LINES: int = 3
+## FEED_EXPECT_* by FeedLimits note, in the order one is picked: dry first, then the size, then the hydration.
+const EXPECT_ORDER: Array[StringName] = [
+	FeedLimits.NOTE_DRY, FeedLimits.NOTE_SMALL_FEED, FeedLimits.NOTE_BIG_FEED, FeedLimits.NOTE_STIFF,
+	FeedLimits.NOTE_RUNNY,
+]
+
+
+## The one FEED_EXPECT_* key for a feed's notes, or &"".
+static func expect_key(notes: Array[StringName]) -> StringName:
+	for n: StringName in EXPECT_ORDER:
+		if notes.has(n):
+			return StringName("FEED_EXPECT_%s" % String(n).to_upper())
+	return &""
+
+
+## FEED_COMPARE_* from the Session (D-116), or "" (no history, or T1's API not there yet).
+func _compare_line() -> String:
+	if session == null or not session.has_method(&"feed_compare"):
+		return ""
+	var c: Variant = session.call(&"feed_compare")
+	if not (c is Dictionary):
+		return ""
+	var key: StringName = StringName(str((c as Dictionary).get("key", "")))
+	if key == &"":
+		return ""
+	return session.format_text(key, {"hours": int((c as Dictionary).get("hours", 0))})
+
+
+## Waits `seconds` (scaled like every UI time).
 func _sleep(seconds: float) -> void:
 	var end_ms: int = Time.get_ticks_msec() + int(seconds * UiMotion.time_scale * 1000.0)
-	while Time.get_ticks_msec() < end_ms and not (feed_running and _feed_skipped):
+	while Time.get_ticks_msec() < end_ms:
 		await get_tree().process_frame
 
 
-## The feed's settle beat, sent at most once per feed (D-083): the band snaps and the lid lowers
-## (feed_moment), and the firm haptic plays (feedback; its sound is band_snap from the beat).
+## The feed's settle beat, sent at most once per feed (D-083): feed_moment(&"settle"). No Bus.feedback here (D-120:
+## the view's settle carries its own sound and haptic).
 func _settle_feed() -> void:
 	if _feed_settled:
 		return
 	_feed_settled = true
 	_bus_emit(&"feed_moment", &"settle")
-	_bus_emit(&"feedback", &"settle")
 	hold_hud(false)
 
 
-## Skip ends the feed sequence, or asks the view to end the time-lapse (it then sends time_lapse_finished).
-## A Skip before the settle beat sends feed_skipped, then the settle at once (D-083); after it, nothing more.
+## The Skip pill (FEED_SKIP_ANIM_BTN) skips the B6 demo or asks the view to end the time-lapse (it then sends
+## time_lapse_finished). The counter's Skip is its own pill (ux §25.6).
 func _on_skip() -> void:
-	if feed_running:
-		var settle_now: bool = not _feed_skipped and not _feed_settled
-		_feed_skipped = true
-		if settle_now:
-			_bus_emit(&"feed_skipped")
-			_settle_feed()
-	elif onboarding.demo_running:
+	if onboarding.demo_running:
 		onboarding.skip_demo()
 	elif return_running:
 		# The view ends playback and then sends time_lapse_finished; the away card waits for that.
@@ -1348,33 +1360,29 @@ func _event_waits(e: SimEvent) -> bool:
 	return now - _mold_wait_ms < int(MOLD_LID_WAIT_MAX_S * 1000.0 * UiMotion.time_scale)
 
 
-# ------------------------------------------------------------------ 6C: feed by hand (ux §24, architecture §16)
+# ------------------------------------------------------------------ 6D: free feeding (ux §25, architecture §17)
 func _setup_hand_feed() -> void:
 	hand_flow = HandFeedFlow.new()
 	hand_flow.name = "HandFeedFlow"
 	add_child(hand_flow)
-	step_panel = HandStepPanel.new()
-	step_panel.name = "StepPanel"
-	step_panel.flow = hand_flow
-	add_child(step_panel)
-	# Under the sheets and the overlays' coach marks, over the HUD's bar.
-	move_child(step_panel, sheets.get_index())
-	hand_flow.changed.connect(step_panel.refresh)
-	hand_flow.note_pulsed.connect(step_panel.pulse_note)
+	counter = CounterControls.new()
+	add_child(counter)
+	# Under the sheets and the overlays' coach marks, over the HUD.
+	move_child(counter, sheets.get_index())
+	counter.bind(hand_flow)
+	counter.close_pressed.connect(func() -> void: hand_flow.cancel())
 	hand_flow.ended.connect(_on_hand_feed_ended)
-	step_panel.resized.connect(func() -> void:
-		if hand_feeding():
-			_emit_main_region())
-	feed_sheet.by_hand.connect(_on_by_hand)
-	var qa_step: StringName = session_qa_hand_feed() if OS.is_debug_build() else &""
-	if qa_step != &"":
+	var qa_point: StringName = session_qa_hand_feed() if OS.is_debug_build() else &""
+	if qa_point != &"":
 		hand_flow.qa_lines = true
 		var qa := HandFeedQa.new()
 		qa.name = "HandFeedQa"
 		qa.ui = self
-		qa.target = qa_step
+		qa.target = qa_point
 		add_child(qa)
-		qa.run.call_deferred()
+		(func() -> void:
+			qa.answer_lid = _world() == null
+			qa.run()).call_deferred()
 
 
 ## QA's seam (HF-07b): the HandFeedFlow node, there whether or not a feed is open.
@@ -1382,23 +1390,17 @@ func hand_feed_flow() -> HandFeedFlow:
 	return hand_flow
 
 
-## A hand feed is open (or starting in this frame).
+## A feed is open at the counter (or opening in this frame).
 func hand_feeding() -> bool:
 	return _hand_starting or (hand_flow != null and hand_flow.is_active())
 
 
-## ux §24.3: from safe top + 8 (the plate is tucked) to the step panel's top edge.
+## ux §25.3: the free region, under a 3-line live plate and over the pill row. Sent once at the entry.
 func hand_region() -> Rect2:
-	var top: float = _insets.hud_top()
-	return Rect2(Vector2(0.0, top), Vector2(size.x, maxf(step_panel_top() - top, 0.0)))
+	return counter.free_region()
 
 
-## The step panel's top edge in this control's space (the panel's content height above the screen's bottom).
-func step_panel_top() -> float:
-	return size.y - step_panel.panel_height()
-
-
-## The --qa-hand-feed step, or &"" (Session's dev flag; debug builds only).
+## The --qa-hand-feed point, or &"" (Session's dev flag; debug builds only).
 func session_qa_hand_feed() -> StringName:
 	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
 	if s == null or not s.has_method(&"qa_hand_feed_step"):
@@ -1406,25 +1408,35 @@ func session_qa_hand_feed() -> StringName:
 	return s.call(&"qa_hand_feed_step") as StringName
 
 
-## By hand (ux §24.1): the Session's check first, so a refusal shows in the sheet and nothing moves. Then the
-## sheet closes (Bus.sheet_closed) before the first Bus.hand_feed_changed, so the view's 3D input is back for
-## the jar gestures, and the panel takes the bar's place.
-func _on_by_hand(plan: FeedAction, flour_id: StringName, hydration_pct: float, amount_id: StringName) -> void:
-	if session == null or hand_feeding():
+## Feed (ux §25.2): the counter opens at once. A refusal shows as a toast and nothing moves. Returns &"" when the
+## counter opened (or already was), else the refusal's key. The tour sets hand_flow.tour before it calls this.
+## T1's frame cap (Bus.frame_cap_held): the UI holds full frame rate while the counter is open and lets it go on
+## every ending and when the UI leaves the tree. A Bus without the signal is skipped.
+func _hold_frame_cap(held: bool) -> void:
+	if _frame_cap_held == held:
 		return
-	_start_or_refuse(session.begin_hand_feed(flour_id, hydration_pct, amount_id), plan)
+	var bus: Node = get_node_or_null(^"/root/Bus")
+	if bus == null or not bus.has_signal(&"frame_cap_held"):
+		return
+	_frame_cap_held = held
+	bus.emit_signal(&"frame_cap_held", &"ui", held)
 
 
-## A refused draft's reason shows in the feed sheet's note line and nothing starts; else the feed begins.
-func _start_or_refuse(d: FeedDraft, plan: FeedAction) -> void:
+func _exit_tree() -> void:
+	_hold_frame_cap(false)
+
+
+func open_counter() -> StringName:
+	if hand_feeding():
+		return &""
+	if session == null or not session.is_booted() or session.is_catching_up():
+		return GameSession.NOT_READY_KEY
+	var d: JarDraft = session.begin_feed()
 	if d == null or d.is_refused():
-		feed_sheet.show_refusal(d.reason_key if d != null else GameSession.NOT_READY_KEY)
-		return
-	begin_hand_feed(d, plan)
-
-
-## Starts the flow on a draft the Session gave (the feed sheet's By hand, the QA driver).
-func begin_hand_feed(d: FeedDraft, plan: FeedAction) -> void:
+		var key: StringName = d.reason_key if d != null and d.reason_key != &"" else GameSession.NOT_READY_KEY
+		hand_flow.last_refusal = key
+		toast.show_key(key)
+		return key
 	_hand_starting = true
 	card.dismiss(true)
 	toast.dismiss()
@@ -1433,42 +1445,123 @@ func begin_hand_feed(d: FeedDraft, plan: FeedAction) -> void:
 	hold_hud(true)
 	hud.set_tucked(true)
 	hud.action_bar.visible = false
-	step_panel.set_insets(_insets)
-	step_panel.visible = true
-	hand_flow.begin(d, plan, lid_state)
-	_hand_starting = false
-	step_panel.refresh()
+	counter.apply_insets(_insets)
+	_count_visit()
+	counter.prop_rect = _world_method(&"prop_rect")
+	hand_flow.prop_lead = _world_method(&"prop_lead_s")
+	hand_flow.lid_state = lid_state
+	counter.open()
+	# The region first, so the view frames the counter before the props come out (ux §25.3).
 	_emit_main_region()
+	hand_flow.begin(d)
+	_hand_starting = false
+	_hold_frame_cap(true)
+	counter.refresh()
 	_sync_hold_allowed()
+	if onboarding != null:
+		onboarding.on_counter_opened(counter.visit)
+	return &""
 
 
-## architecture §16.5: what each ending shows. The panel goes and the bar comes back in every case.
+## The counter visit count (the handle says "Tap for buttons" for the first 3, and pulses the first time ever).
+## SettingsStore.counter_visits when T1's store has it, else the feeds so far.
+func _count_visit() -> void:
+	var visits: int = 0
+	if &"counter_visits" in settings:
+		visits = int(settings.get(&"counter_visits")) + 1
+		settings.set(&"counter_visits", visits)
+		_save_settings()
+	else:
+		var history: PlayerHistory = session.get_history() if session != null else null
+		visits = (history.real_feeds if history != null else 0) + 1
+	counter.visit = visits
+	counter.pulse_handle = visits == 1
+
+
+## A WorldView method as a Callable (prop_rect, prop_lead_s), or an empty one without the view.
+func _world_method(method: StringName) -> Callable:
+	var w: Node = _world()
+	return Callable(w, method) if w != null and w.has_method(method) else Callable()
+
+
+## The view's World node: a sibling of this layer's scene (main.tscn), or null in a harness.
+func _world() -> Node:
+	var at: Node = self
+	while at != null:
+		var w: Node = at.get_node_or_null(^"World")
+		if w != null and w != self:
+			return w
+		at = at.get_parent()
+	return null
+
+
+## A finger down at the counter keeps the frame rate up until it lifts (Bus.interaction_started, architecture §17).
+func _input(event: InputEvent) -> void:
+	if not hand_feeding():
+		_counter_touches = 0
+		return
+	var touch := event as InputEventScreenTouch
+	var mb := event as InputEventMouseButton
+	var down: int = 0
+	if touch != null:
+		down = 1 if touch.pressed else -1
+	elif mb != null and mb.button_index == MOUSE_BUTTON_LEFT:
+		down = 1 if mb.pressed else -1
+	if down == 0:
+		return
+	_counter_touches = maxi(_counter_touches + down, 0)
+	if down > 0 and not _busy:
+		_busy = true
+		_busy_ping = BUSY_PING_S
+		_emit_busy(&"interaction_started")
+
+
+## architecture §17.6 and ux §25.9: what each ending shows. The counter goes and the bar comes back in every case.
 func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: FeedPreview) -> void:
-	step_panel.visible = false
-	if ending == FeedDraft.ENDING_APPLIED:
+	_hold_frame_cap(false)
+	counter.close()
+	_counter_touches = 0
+	var d: JarDraft = hand_flow.last_draft
+	if ending == JarDraft.ENDING_APPLIED:
+		var adjust: bool = d != null and d.commit_kind() == JarDraft.COMMIT_ADJUST
 		feed_running = true
-		_feed_skipped = false
 		_feed_settled = false
 		await get_tree().create_timer(HAND_SETTLE_DELAY_S * UiMotion.time_scale).timeout
 		_settle_feed()
 		_restore_bar()
 		feed_running = false
-		_present_feed_result(preview)
+		if adjust:
+			_present_adjust(result.journal_entry if result != null else null)
+		else:
+			_present_feed_result(preview, d)
 		feed_sequence_finished.emit()
 		return
 	hold_hud(false)
 	_restore_bar()
 	match ending:
-		FeedDraft.ENDING_CANCELED:
-			toast.show_key(&"HAND_TOAST_STOPPED")
-		FeedDraft.ENDING_REFUSED:
+		JarDraft.ENDING_CANCELED:
+			# Only when the jar visibly goes back (grams moved, or a stir).
+			if d != null and d.commit_kind() != JarDraft.COMMIT_NONE:
+				toast.show_key(&"HAND_TOAST_STOPPED")
+		JarDraft.ENDING_REFUSED:
 			var key: StringName = result.reason_key if result != null and result.reason_key != &"" \
 				else &"HAND_TOAST_STOPPED"
 			toast.show_key(key)
-		FeedDraft.ENDING_EXPIRED:
+		JarDraft.ENDING_EXPIRED:
 			# Shown after the return flow (_on_session_ready).
 			_hand_expired_toast = true
 		# Mold: no toast. mold_found waits for the lid (_event_waits).
+
+
+## An adjust (ux §25.9): no result card, its journal line as a toast.
+## The adjust's own line (ActionResult.journal_entry), never the newest journal line: the same commit can append
+## unlock, lesson or stage lines after it.
+func _present_adjust(e: JournalEntry) -> void:
+	if e == null or session == null:
+		return
+	var args: Dictionary = e.data.duplicate()
+	args.merge(e.args, true)
+	toast.show_text(session.format_text(e.text_key, args))
 
 
 func _restore_bar() -> void:

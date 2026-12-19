@@ -1,7 +1,8 @@
 extends SliceUiCase
-## Phase 4 exit rows for T3 (test-plan §3A.15, D-069): 13.10, 13.13, 14.7, 23.3 (UI half), 24.2, 24.7, plus
+## Phase 4 exit rows for T3 (test-plan §3A.15, D-069): 13.10, 13.13, 23.3 (UI half), 24.7, plus
 ## the tour-page gear, the trait row and the HUD variant ease. The 28 pt volume thumb went with the Volume row
-## (D-081).
+## (D-081). 14.7 (the water preset's forecast) and 24.2 (the feed sheet's scroll on the SE) went with the feed
+## sheet (6D, D-115, D-116).
 
 
 func _boot_unlocked(device: String = "iphone_17e_390x844") -> void:
@@ -53,7 +54,8 @@ func test_13_13_tour_minimum_taps() -> void:
 	check(await _until(func() -> bool: return ob.beat == &"b7", 2.0), "B7")
 	await tap_action(&"feed")
 	taps += 1
-	ui.feed_sheet.done_button.pressed.emit()
+	# 6D: "Do it for me" at the counter (ux §25.10).
+	await do_it_at_counter()
 	taps += 1
 	check(await _until(func() -> bool: return flow.is_open() and flow.page == &"handoff", 6.0), "B8 page")
 	flow.done_button.pressed.emit()
@@ -77,7 +79,7 @@ func test_13_10_relaunch_resumes_b7_only_at_peak() -> void:
 	await H.settle(tree, 3)
 	check(ui2.onboarding.active and ui2.onboarding.beat == &"b7", "a relaunch resumes at B7")
 	check_eq(ui2.onboarding.coach.label.text, tr(&"ONBOARD_FEED_COACH"), "with its coach")
-	check(ui2.feed_sheet.tour, "and the feed sheet in tour mode")
+	check(ui2.hand_feed_flow().tour, "and the counter in tour mode")
 	ui2.onboarding.finish()
 	ui2.get_parent().queue_free()
 	clock.advance(8 * 3600)
@@ -108,42 +110,6 @@ func test_13_10_no_resume_after_skip_or_feed() -> void:
 	check(session.apply(AdoptStarterAction.new("Bramble", &"tour")).ok, "named on the tour path")
 	check(session.apply(session.last_feed_action()).ok, "the B7 feed")
 	check(not ui.onboarding.resume_if_needed(), "after the first feed the tour never resumes")
-
-
-## 14.7: the forecast in the result block follows the water preset.
-func test_14_7_forecast_follows_the_water_preset() -> void:
-	await _boot_unlocked()
-	ui.open_sheet(&"feed")
-	await wait(0.4)
-	var sheet: FeedSheet = ui.feed_sheet
-	sheet.water_tiles[&"standard"].button_pressed = true
-	await H.settle(tree, 2)
-	var standard_peak: float = sheet.preview.forecast.peak_min_s
-	sheet.water_tiles[&"stiff"].button_pressed = true
-	await H.settle(tree, 2)
-	check(not is_equal_approx(sheet.preview.forecast.peak_min_s, standard_peak), "a stiff feed forecasts a different peak")
-	check_eq(sheet.forecast_label.text, session.format_text(&"FORECAST_LINE", {"window": String(sheet.preview.window_key)}),
-		"and the result block shows the new forecast")
-
-
-## 24.2: on the iPhone SE, everything unlocked plus hooch scrolls; Mix and the result block stay pinned.
-func test_24_2_se_scrolls_with_hooch_and_pins_mix() -> void:
-	await _boot_unlocked("iphone_se_375x667")
-	session.on_background()
-	clock.advance(30 * 3600)
-	session.on_resume()
-	await wait(1.0)
-	ui.card.dismiss(true)
-	ui.open_sheet(&"feed")
-	await wait(0.5)
-	var sheet: FeedSheet = ui.feed_sheet
-	check(sheet.preview.hooch_step, "a day unfed leaves hooch, so the Hooch row shows")
-	check(sheet.is_scrolling(), "on the SE the tiles scroll (ux §8.1: everything + hooch)")
-	check(sheet.sheet_height() <= sheet.max_height() + 0.5, "the sheet stays under the 160 pt jar band")
-	var screen := Rect2(Vector2.ZERO, H.device_size("iphone_se_375x667"))
-	check(screen.encloses(sheet.done_button.get_global_rect()), "Mix is on screen")
-	var scroll_end: float = sheet.scroll.get_global_rect().end.y
-	check(sheet.amount_label.get_global_rect().position.y >= scroll_end - 0.5, "the result block is below the scroll area, pinned")
 
 
 ## 24.7: every hint the slot can show is one line at 360 pt and 100% text, the forecast hint with every window.

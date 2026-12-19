@@ -12,7 +12,6 @@
 [ext_resource type="Script" path="res://src/ui/sheets/sheet_host.gd" id="10_host"]
 [ext_resource type="Script" path="res://src/ui/components/sheet.gd" id="11_sheet"]
 [ext_resource type="Script" path="res://src/ui/sheets/settings_sheet.gd" id="12_settings"]
-[ext_resource type="Script" path="res://src/ui/sheets/feed_sheet.gd" id="13_feed"]
 [ext_resource type="Script" path="res://src/ui/sheets/inspect_sheet.gd" id="14_inspect"]
 [ext_resource type="Script" path="res://src/ui/sheets/place_sheet.gd" id="15_place"]
 [ext_resource type="Script" path="res://src/ui/components/sd_button.gd" id="16_sd"]
@@ -179,10 +178,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("10_host")
-
-[node name="Feed" type="Control" parent="Root/Sheets"]
-layout_mode = 1
-script = ExtResource("13_feed")
 
 [node name="Inspect" type="Control" parent="Root/Sheets"]
 layout_mode = 1

@@ -301,12 +301,19 @@ func test_a_real_feed_holds_the_reading_until_the_settle_beat() -> void:
 	await boot("collapsing")
 	var before: String = ui.hud.info_text()
 	await tap_action(&"feed")
-	ui.feed_sheet.done_button.pressed.emit()
+	# 6D: the counter holds the HUD from the open to the settle (ux §25.9).
+	check(ui.hand_feeding() and ui.hud_held, "the HUD is held while the counter is open")
+	var f: HandFeedFlow = ui.hand_feed_flow()
+	var bus: Node = tree.root.get_node(^"Bus")
+	bus.emit_signal(&"lid_changed", &"off", &"player")
+	for st: Dictionary in f.draft.assist_ops():
+		f.land(st)
+	bus.emit_signal(&"lid_changed", &"on", &"player")
 	await tree.process_frame
-	check(ui.feed_running, "the feed sequence runs")
-	check(ui.hud_held, "the HUD is held while the beats play")
-	check_eq(ui.hud.info_text(), before, "the line still shows the reading from before Mix")
-	check_eq(ui.hud.status_pill.state_id, &"collapsing", "and the pill its state from before Mix")
+	check(ui.feed_running, "the feed applied and its settle waits for the props")
+	check(ui.hud_held, "the HUD stays held until the settle")
+	check_eq(ui.hud.info_text(), before, "the line still shows the reading from before the feed")
+	check_eq(ui.hud.status_pill.state_id, &"collapsing", "and the pill its state from before the feed")
 	await ui.feed_sequence_finished
 	check(heard(&"feed_moment").has(&"settle"), "the settle beat was sent")
 	check(not ui.hud_held, "released at the settle")

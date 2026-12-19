@@ -10,9 +10,10 @@ func _note() -> FlowSheet:
 	return flow
 
 
+## "Do it for me" at the counter (6D, ux §25.10), then the feed's settle.
 func _mix_and_finish() -> void:
-	ui.feed_sheet.done_button.pressed.emit()
-	await wait(1.2)
+	await do_it_at_counter()
+	await wait(0.3)
 
 
 func test_full_tour_b1_to_b8() -> void:
@@ -78,11 +79,10 @@ func test_full_tour_b1_to_b8() -> void:
 	check_eq(ob.beat, &"b7", "B7 first feed")
 	check_eq(ob.coach.label.text, tr(&"ONBOARD_FEED_COACH"), "the feed coach")
 	await tap_action(&"feed")
-	check(ui.feed_sheet.is_open() and ui.feed_sheet.tour, "the tour feed sheet")
-	check(not (ui.feed_sheet.content.get_node(^"Flours") as Control).visible, "the amount tiles only")
-	check_eq(ui.feed_sheet.amount, session.get_feed_amounts().tour_id, "the tour amount preselected (D-087)")
-	check_eq(ob.coach.label.text, tr(&"ONBOARD_FEED_DISCARD"), "the discard read coach in the band")
-	check(not ob.catcher.visible, "it never blocks Mix")
+	check(ui.hand_feeding() and ui.hand_feed_flow().tour, "Feed opens the counter in tour mode (6D)")
+	check_eq(ob.coach.label.text, tr(&"ONBOARD_COUNTER_INTRO"), "the counter's intro read coach")
+	check(not ob.catcher.visible, "it never blocks the counter")
+	check(ui.counter.left_pill.is_visible_in_tree(), "Do it for me shows")
 	await _mix_and_finish()
 	check_eq(session.get_history().real_feeds, 1, "the first feed")
 	check_eq(ob.coach.label.text, tr(&"ONBOARD_FEED_DONE"), "then the done coach")
@@ -112,10 +112,10 @@ func test_skip_path_is_three_taps() -> void:
 	await wait(0.5)
 	check_eq(session.get_history().onboarding_path, &"skip", "the skip path")
 	check(session.is_unlocked(SimConstants.FLOUR_IDS[2]), "every P1 option unlocks (progression §3)")
-	check(ui.feed_sheet.is_open(), "the feed sheet opens by itself, with no coaches")
-	check(not ui.onboarding.coach.is_shown(), "no coach")
+	check(ui.hand_feeding(), "the counter opens by itself, with no tour coaches")
+	check_eq(ui.onboarding.coach.label.text, tr(&"COUNTER_COACH_FIRST"), "only the first-visit read coach")
 	await _mix_and_finish()
-	check_eq(session.get_history().real_feeds, 1, "3 taps: I know starters, That's its name, Mix")
+	check_eq(session.get_history().real_feeds, 1, "3 taps: I know starters, That's its name, Do it for me")
 	check_eq(ui.toast.label.text, tr(&"ONBOARD_SKIP_DONE"), "the skip toast")
 	check(not ui.onboarding.active, "the tour is over")
 
@@ -136,4 +136,4 @@ func test_mid_tour_skip_keeps_unlocks_closed() -> void:
 	# that are still earned: a location and an inspection.
 	check(not session.is_unlocked(&"window_sill") and not session.is_unlocked(&"consistency"),
 		"a mid-tour skip opens no unlocks (D-062)")
-	check(ui.feed_sheet.is_open(), "then the feed sheet with no coaches")
+	check(ui.hand_feeding(), "then the counter with no tour coaches")
