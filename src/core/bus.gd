@@ -23,18 +23,10 @@ signal smell_moment_started()
 @warning_ignore("unused_signal")
 signal smell_moment_finished()
 
-## ui to view. The feed sequence's beats, in order: &"hooch" (only when FeedPreview.hooch_step), &"discard",
-## &"scoop", &"pour", &"stir", then &"settle", the band-snap beat that lowers the lid. Every feed ends with
-## exactly one &"settle" (D-083): after &"stir", at once on Skip (right after feed_skipped), or alone under
-## reduce motion at the end of the 600 ms crossfade.
+## ui to view. A feed's beat. 6D sends only &"settle" (D-083, D-116), the band-snap beat that lowers the lid, at
+## most once per applied feed. The quick feed's other beats and its Skip signal (feed_skipped) went in 6D's wave 3.
 @warning_ignore("unused_signal")
 signal feed_moment(step: StringName)
-
-## D-083. ui to view: the player tapped Skip during the feed sequence. Sent once, right before that feed's
-## &"settle", and never after it. JarAudio fades every feed sound still playing over 80 ms and starts
-## band_snap as the fade ends (audio-direction §5).
-@warning_ignore("unused_signal")
-signal feed_skipped()
 
 ## Phase 4 (D-056, D-059). ui to view and core: a feedback moment, such as &"tap" (buttons, the status pill,
 ## a long-press popup), &"tick" (chips, steppers, the zoom limit), &"toggle_on", &"toggle_off", &"mix" (the
