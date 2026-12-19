@@ -14,7 +14,10 @@ extends SliceUiCase
 ## flow is read through get() and call(), so this file parses on 6C's flow and a test skips until T3's counter
 ## lands (the gate: src/ui/sheets/feed_sheet.gd is gone, t3-6d).
 ##
-## The twin: a second Session booted from the same fixture with its own FakeClock at the same time and its own
+## Every counter phone boots from a copy of its UI fixture with a fixed `rng` block (RNG_SEED). The fixtures have
+## none, so each boot would draw its own seed and two phones would draw different feed_u (seen on T1's f5d38ea).
+##
+## The twin: a second Session booted from the same seeded copy with its own FakeClock at the same time and its own
 ## saves. A test repeats on the twin, through Session.begin_feed() and JarDraft directly, what it did through the
 ## flow, and applies the twin's draft.to_action(). Same fixture and seed, so the starters must be equal: that is
 ## ADR-018's "exactly the grams the scale showed", with no UI in the oracle.
@@ -27,6 +30,7 @@ const FLOW_PROPS: Array[StringName] = [&"now_ms", &"draft", &"last_draft", &"las
 	&"last_refusal"]
 ## The fixture the counter tests open on by default: MATURE at its peak, 150 g at 100%, no hooch.
 const FIXTURE: String = "at_peak"
+const RNG_SEED: int = 20_261_219
 
 var flow: Node = null
 ## The fake ms clock behind HandFeedFlow.now_ms. tick_ms() moves it and ticks the flow.
@@ -62,7 +66,16 @@ func ready_6d() -> bool:
 ## Boots `fixture`, mounts the UI and wires the flow. With `with_twin`, also boots the twin. False (and a skip or
 ## a failure) when the flow's 6D names aren't all there.
 func mount_counter(fixture: String = FIXTURE, with_twin: bool = false, device: String = DEVICE) -> bool:
-	await boot(fixture, device)
+	var path: String = seeded_fixture(fixture)
+	var dir: String = "%s/%s_%d" % [TMP, fixture, Time.get_ticks_usec()]
+	clock = FakeClock.new()
+	session = GameSession.new()
+	tree.root.add_child(session)
+	session.setup(clock, SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"))
+	session.boot_from_fixture(path)
+	ui = H.mount(tree.root, device)
+	ui.bind_session(session)
+	await H.settle(tree, 3)
 	flow = ui.get(&"hand_flow") as Node
 	if not check(flow != null, "UiRoot.hand_flow exists"):
 		return false
@@ -85,11 +98,27 @@ func mount_counter(fixture: String = FIXTURE, with_twin: bool = false, device: S
 		twin_clock.set_now(clock.now_unix())
 		twin = GameSession.new()
 		tree.root.add_child(twin)
-		var dir: String = "%s/twin_%s_%d" % [TMP, fixture, Time.get_ticks_usec()]
-		twin.setup(twin_clock, SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"))
-		twin.boot_from_fixture("%s/%s.json" % [FIXTURES, fixture])
+		var twin_dir: String = "%s/twin_%s_%d" % [TMP, fixture, Time.get_ticks_usec()]
+		twin.setup(twin_clock, SaveStore.new(twin_dir), SettingsStore.new(twin_dir + "/settings.cfg"))
+		twin.boot_from_fixture(path)
 		check(starters_equal(), "The twin boots to the same starter")
 	return true
+
+
+## A copy of tests/unit/ui/fixtures/<fixture>.json with `"rng": {"sim_seed", "sim_state"}` added as text, so the
+## fixture's own bytes (and floats) are kept exactly. Returns its user:// path.
+static func seeded_fixture(fixture: String) -> String:
+	var text: String = FileAccess.get_file_as_string("%s/%s.json" % [FIXTURES, fixture]).strip_edges()
+	var r := RandomNumberGenerator.new()
+	r.seed = RNG_SEED
+	text = text.substr(0, text.length() - 1).strip_edges()
+	text += ',\n  "rng": {"sim_seed": "%d", "sim_state": "%d"}\n}\n' % [r.seed, r.state]
+	DirAccess.make_dir_recursive_absolute(TMP)
+	var path: String = "%s/seeded_%s_%d.json" % [TMP, fixture, Time.get_ticks_usec()]
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+	return path
 
 
 # ------------------------------------------------------------------ reading
