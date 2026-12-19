@@ -45,6 +45,7 @@ func after_each() -> void:
 	UiMotion.reduce = false
 	UiMotion.time_scale = 1.0
 	Toast.keep_messages = false
+	ClipSlot.manual_steps = false
 	for link: Array in _links:
 		var node: Node = link[0]
 		var sig_name: StringName = link[1]

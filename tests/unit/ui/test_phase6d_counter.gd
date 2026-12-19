@@ -214,6 +214,38 @@ func test_the_hold_rates_and_the_prop_lead() -> void:
 	check(not heard(&"feedback").has(&"success"), "no success haptic from the UI (D-120)")
 
 
+## Holds `button` in 16 ms frames until `done` holds; returns how long the last gram before the limit took, in ms.
+func _hold_to_limit(f: HandFeedFlow, button: StringName, left: Callable, limit_ms: int = 30000) -> int:
+	f.press(button)
+	var last_gram_at: int = -1
+	var spent: int = 0
+	while float(left.call()) > 1e-6 and spent < limit_ms:
+		_advance(16)
+		spent += 16
+		if last_gram_at < 0 and float(left.call()) <= 1.0:
+			last_gram_at = _ms
+	var took: int = _ms - last_gram_at if last_gram_at >= 0 else -1
+	f.release(button)
+	return took
+
+
+func test_a_held_button_eases_into_the_full_and_scrape_limits() -> void:
+	# ux §25.8: "Over the last 10 g, the pour eases down to 3 g/s ... The hold buttons stop the same way" (QA-P6-50).
+	await _open()
+	var f: HandFeedFlow = _flow()
+	await _lid(&"off", &"player")
+	var took: int = _hold_to_limit(f, &"water", func() -> float: return f.draft.room_g())
+	check_close(f.draft.total_g(), SimConstants.JAR_CAPACITY_G, 0.0, 0.001, "the water stops at 200 g")
+	# 30 g/s eased linearly to 3 g/s over the last 10 g: the last gram takes about 240 ms (48 ms uneased).
+	check(took >= 200 and took <= 300, "the last gram before 200 g takes about 240 ms: %d ms" % took)
+	check_eq(_count(&"feedback", &"feed_bound"), 1, "one feed_bound at the full jar")
+	took = _hold_to_limit(f, &"pour_out", func() -> float: return f.draft.total_g() - SimConstants.SCRAPE_G)
+	check_close(f.draft.total_g(), SimConstants.SCRAPE_G, 0.0, 0.001, "the pour-out stops at the scrape")
+	# 30 g/s eased to 3 g/s over the last 5 g: the last gram takes about 176 ms.
+	check(took >= 150 and took <= 250, "the last gram before the scrape takes about 176 ms: %d ms" % took)
+	check_eq(_count(&"feedback", &"feed_bound"), 2, "one feed_bound at the scrape")
+
+
 func test_flour_tap_opens_the_tray_and_a_chip_picks_the_bag() -> void:
 	await _open()
 	var f: HandFeedFlow = _flow()
