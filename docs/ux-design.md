@@ -261,19 +261,21 @@ These come from the director's source review. godot-developer confirms them in t
 
 ## 7. Tap budgets
 
-Counted from the main screen being visible. App-icon taps aren't counted. QA asserts each budget.
+Counted from the main screen being visible. App-icon taps aren't counted. QA asserts each budget. **6D (§25):** Feed opens the counter at once, so the feed rows count the counter's controls: "Do it for me", the lid pill, the four bar buttons and the flour tray. A hold on a bar button or a tray chip is one press, and counts as one tap. The first hold with the lid on takes the lid off by itself, and "Lid on" stirs anything loose first, so neither needs a tap of its own. Counted against T3's counter at cddc6a5.
 
 | Task | Path | Taps | Budget |
 |---|---|---|---|
 | Check the starter's condition | Open the app. Status, hint and jar are on screen | 0 | 0 |
 | Understand the status | Status pill → explainer | 1 | 1 |
-| **Feed like last time** | Feed → Mix ("Mix like last time") | **2** | **3** |
-| Feed like last time after a return | Skip the time-lapse → Feed → Mix | 3 | 3 |
-| Feed from a nudge (`hungry_again`) | (Skip) → Feed now → Mix | 3 | 3 |
-| Feed from `warning_signs`, quick (secondary button) | (Skip) → Feed it now → Mix | 3 | 3 |
-| Feed from `warning_signs`, safe path (primary button) | (Skip) → Look first → Feed now (on the surface result) → Mix | 4 | 4. The extra tap is deliberate: the safety check comes first (scientist's review) |
-| Feed with a different ratio | Feed → ratio option → Mix | 3 | 4 |
-| Feed with a different ratio and flour | Feed → ratio → flour → Mix | 4 | 4 |
+| **Feed like last time** | Feed → Do it for me | **2** | **3** |
+| Feed like last time after a return | Skip the time-lapse → Feed → Do it for me | 3 | 3 |
+| Feed from a nudge (`hungry_again`) | (Skip) → Feed now → Do it for me | 3 | 3 |
+| Feed from `warning_signs`, quick (secondary button) | (Skip) → Feed it now → Do it for me | 3 | 3 |
+| Feed from `warning_signs`, safe path (primary button) | (Skip) → Look first → Feed now (on the surface result) → Do it for me | 4 | 4. The extra tap is deliberate: the safety check comes first (scientist's review) |
+| Feed with a different ratio (the current flour) | Feed → hold Pour out → hold Flour → hold Water → Lid on | 5 | 5 |
+| Feed with a different flour and ratio | Feed → hold Pour out → Flour (opens the tray) → hold a bag's chip → hold Water → Lid on | 6 | 6 |
+| Open the counter and leave | Feed → ✕ | 2 | 2 |
+| Feed by hand | Feed, then gestures on the props (§25.4) | 1 + gestures | No budget. It's the deliberate path |
 | Smell | Smell (the result card appears by itself) | 1 | 1 |
 | Inspect one kind | Inspect → chip | 2 | 2 |
 | Move to the fridge | Place → Fridge (applies instantly) → Done or tap above | 3 | 3 |
@@ -281,8 +283,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Discard a moldy starter (after "Not yet") | Discard card "Discard it" → confirm "Discard" | 2 | 2. The confirmation is deliberate, because discarding can't be undone |
 | Change text size | ⚙ → Large | 2 | 2 |
 | **Phase 4** | | | |
-| Feed with a different flour (or water) | Feed → flour tile → Mix | 3 | 4 |
-| Feed with a different ratio, flour and water | Feed → schedule tile → flour tile → water tile → Mix | 5 | 5. Rare: an experienced baker changing everything |
+| Feed a two-flour blend (6D) | Feed → hold Pour out → Flour → hold a chip → Flour → hold another chip → hold Water → Lid on | 8 | 8. Rare. The tray closes after each pour from it, so the second flour reopens it |
 | Read a faded inspect meaning | Inspect → chip → "What it means" | 3 | 3 |
 | Read a faded smell meaning | Smell → "What it means" | 2 | 2 |
 | Move to the proofing box at 28 °C | Place → Proofing box → + → + → Done | 5 | 5 |
@@ -291,7 +292,7 @@ Counted from the main screen being visible. App-icon taps aren't counted. QA ass
 | Mute or change the volume | The phone's silent switch or volume buttons, outside the game (D-081) | 0 | 0 |
 | New starter from the empty jar | "Start again" → "Pick for me" | 2 | 2 (D-047) |
 | Moldy to a new starter | "Discard it" → "Discard" → memorial "Continue" → "Start again" → "Pick for me" | 5 | 5 |
-| Onboarding, skip path | "I know starters" → "That's its name" → Mix | 3 | 3 |
+| Onboarding, skip path | "I know starters" → "That's its name" (the counter opens by itself) → Do it for me | 3 | 3. The counter's one read coach, `COUNTER_COACH_FIRST`, is dismissed by that same touch, which goes on to the counter (§25.10) |
 | Onboarding, full tour | §14.4 | 11 | 15 |
 | Leave the tour from any coach mark | "Skip tour" | 1 | 1 |
 | **Phase 5** (§21) | | | |
@@ -2538,7 +2539,7 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Feed like last time | 2: Feed, Do it for me |
 | Check on the starter, then feed like last time | 3: Smell, Feed, Do it for me |
 | Open the counter and leave | 2: Feed, ✕ |
-| Buttons only, a custom one-flour feed | 6 presses: Feed, then hold Pour out, Flour, Water and Stir (the first hold opens the lid), then Lid on |
+| Buttons only, a custom feed with the current flour | 5 presses: Feed, then hold Pour out, Flour and Water (the first hold takes the lid off), then Lid on (it stirs anything loose first). With another flour, add 1 tap to open the tray: 6 |
 | By hand | No budget. It's the deliberate path |
 | Bring the controls back | 1 tap, anywhere |
 
