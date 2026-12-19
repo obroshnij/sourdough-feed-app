@@ -12,7 +12,10 @@ extends SliceCase
 
 const FLOUR: StringName = &"white_bread"
 
-static var _near_mold: Array[StarterState] = []
+## The last 30 minutes before mold, filled by _before_mold(). An instance var on purpose: a `static var` here
+## (even empty, never run) kept this script and every script SliceCase reaches alive at exit, which is the
+## "leaked at exit" that failed --strict from 1eafd00 on (366 ObjectDB instances, 224 resources).
+var _near_mold: Array[StarterState] = []
 
 
 func _ready_for_6d() -> bool:
@@ -132,8 +135,8 @@ func _open_and_feed(h: SliceHarness, label: String) -> JarDraft:
 	return d
 
 
-## MATURE stepped at the counter, `minutes` minutes before it turns moldy. Computed once per run.
-static func _before_mold(minutes: int) -> StarterState:
+## MATURE stepped at the counter, `minutes` minutes before it turns moldy. Computed once per test instance.
+func _before_mold(minutes: int) -> StarterState:
 	if _near_mold.is_empty():
 		var s: StarterState = SimFixtures.mature()
 		var counter: EnvironmentState = EnvironmentState.at_location(&"counter")
