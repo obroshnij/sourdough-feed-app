@@ -9,7 +9,7 @@ extends Node
 ##   Godot --path . res://tests/layout/layout_capture.tscn -- --device=iphone_17_pro --out=build/qa/layout/x
 ##     --fixture=res://tests/unit/ui/fixtures/at_peak.json   read by Session (DevFlags), the starter shown
 ##     --texts=1.0,1.5                                       text sizes (TypeScale.SCALES)
-##     --views=main,feed,environment,inspect,settings,journal,held,lid_off
+##     --views=main,counter,environment,inspect,settings,journal,held,lid_off
 ##     --scale=auto|1|2   window px per pt. auto = the screen's scale if the tallest window fits, else 1
 ##     --first-tap-repro=held|motion|stall|focus_out   QA-P6-27's repro: the boot's first sheet tap uses the
 ##                        old held tap (see _tap), with that event between the press and the release
@@ -70,8 +70,21 @@ const DEVICES: Dictionary[String, Array] = {
 const UX_REGION: Dictionary[String, Vector2] = {
 	"iphone_se_3": Vector2(415, 406), "iphone_17e": Vector2(531, 522), "iphone_17_pro_max": Vector2(628, 619),
 }
-const VIEWS: Array[String] = ["main", "feed", "environment", "inspect", "settings", "journal", "held", "lid_off",
+const VIEWS: Array[String] = ["main", "counter", "environment", "inspect", "settings", "journal", "held", "lid_off",
 	"held_coach"]
+## 6D (D-115, ux §25.3): Feed opens the counter, not a sheet. The view taps Feed like the sheets, waits for
+## UiRoot.hand_feeding(), measures CounterControls (ui.counter, read through get() and call()) and leaves with the
+## flow's ✕. Every size: the live plate's top is safe top + 8, the bar's bottom is safe bottom + 8, and the free
+## region starts 8 pt under the 3-line plate (ux §25.3's rule, from the real plate: plate_height(1) must be the live
+## plate's height when it shows 1 line). At 100% text on the D-109 phones the region's bottom must be ux §25.3's
+## [region top, region bottom] y. The top in that table came from a 64 pt plate estimate: the built plate is taller
+## (QA-P6-46, 2026-12-19: 156 and 198 measured, ux's 125 and 167), so a different top prints a NOTE, not a FAIL,
+## until ux-designer settles it.
+const COUNTER_VIEW: String = "counter"
+const COUNTER_REGION: Dictionary[String, Vector2] = {
+	"iphone_se_3": Vector2(125, 507), "iphone_17_pro_max": Vector2(167, 762),
+}
+const PLATE_REGION_GAP: float = 8.0
 ## The 6B views: opened through Bus, not a sheet (agreed with t3-ui, 2026-12-06). held_coach is the first lift
 ## with hold_coach_seen false (ux §23.7's HOLD_COACH_HELD, the director's ask). It runs last, so the other rows
 ## never see a coach.
@@ -195,6 +208,8 @@ func _ready() -> void:
 			await _shoot("%s/%s_t%d_%s.png" % [out, device, roundi(want_text * 100.0), view])
 			if VIEWS_6B.has(view):
 				await _close_6b(view)
+			elif view == COUNTER_VIEW:
+				await _close_counter(ui)
 			elif view != "main":
 				ui.sheets.close_current()
 				await _settle(0.5)
@@ -228,10 +243,14 @@ func _open(ui: UiRoot, view: String, px_per_pt: float) -> void:
 		await _open_6b(view)
 		return
 	if _arg("open", "tap") == "call":
-		ui.open_sheet(StringName(view))
+		if view == COUNTER_VIEW:
+			ui.call(&"open_counter")
+		else:
+			ui.open_sheet(StringName(view))
 		await _until_open(ui, view)
 		return
-	var target: Control = ui.hud.settings_button if view == "settings" else ui.hud.bar_button(StringName(view))
+	var target: Control = ui.hud.settings_button if view == "settings" else ui.hud.bar_button(
+		&"feed" if view == COUNTER_VIEW else StringName(view))
 	if target == null:
 		_fail(view, "no HUD button opens %s" % view)
 		return
@@ -320,6 +339,10 @@ func _mouse_button(at: Vector2, pressed: bool) -> void:
 ## True once the sheet host reports `view` open, checked each frame for up to OPEN_WAIT_S of wall time.
 func _until_open(ui: UiRoot, view: String) -> bool:
 	var end_ms: int = Time.get_ticks_msec() + roundi(OPEN_WAIT_S * 1000.0)
+	if view == COUNTER_VIEW:
+		while not _counter_open(ui) and Time.get_ticks_msec() < end_ms:
+			await get_tree().process_frame
+		return _counter_open(ui)
 	while ui.sheets.current_id() != StringName(view) and Time.get_ticks_msec() < end_ms:
 		await get_tree().process_frame
 	return ui.sheets.current_id() == StringName(view)
@@ -387,6 +410,14 @@ func _measure(device: String, pt: Vector2i, safe: Vector2, text: float, view: St
 		detail = _measure_lid_off(tag, ui, world, Vector2(w, h), safe, text)
 	elif view == "held_coach":
 		detail = _measure_held_coach(tag, ui, Vector2(w, h), safe, jar)
+	elif view == COUNTER_VIEW:
+		var counter: Control = ui.get(&"counter") as Control
+		if counter == null or not _counter_open(ui):
+			_fail(tag, "the counter did not open%s" % ((". " + _last_tap) if _last_tap != "" else ""))
+			_line(tag, "counter missing")
+			return
+		scope = counter
+		detail = _measure_counter(tag, counter, device, Vector2(w, h), safe, text, region, jar)
 	else:
 		var s: Sheet = ui.sheets.sheet(StringName(view))
 		if s == null or ui.sheets.current_id() != StringName(view):
@@ -874,6 +905,58 @@ func _jar_extent_pt(world: WorldView) -> Vector2:
 # ------------------------------------------------------------------ the 6B views (AC-41.9)
 
 ## The view's hold or lid state, or "" when t2-view's names aren't there.
+func _counter_open(ui: UiRoot) -> bool:
+	return ui.has_method(&"hand_feeding") and bool(ui.call(&"hand_feeding"))
+
+
+## ux §25.3 at the counter view: the jar inside the free region, which the view frames (ui.jar_region()); at 100%
+## on the SE and the Pro Max, the region, the live plate's top (safe top + 8) and the bar's bottom (safe bottom
+## + 8) where the fixed geometry puts them.
+func _measure_counter(tag: String, counter: Control, device: String, screen: Vector2, safe: Vector2, text: float,
+		region: Rect2, jar: Vector2) -> String:
+	var free: Rect2 = counter.call(&"free_region")
+	var plate: Control = counter.get(&"plate") as Control
+	var bar: Control = counter.get(&"bar") as Control
+	if absf(region.position.y - free.position.y) > EPS or absf(region.end.y - free.end.y) > EPS:
+		_fail(tag, "the view frames %s but the counter's free region is %s" % [_rect(region), _rect(free)])
+	_check_jar_inside(tag, free, jar)
+	if plate != null and plate.is_visible_in_tree():
+		var plate_top: float = plate.get_global_rect().position.y
+		_expect(tag, "live plate top", plate_top, safe.x + 8.0)
+		var one: float = float(counter.call(&"plate_height", 1))
+		var note: Control = plate.get(&"note_label") as Control
+		if note == null or not note.visible or String(note.get(&"text")).is_empty():
+			_expect(tag, "the 1-line plate's height (plate_height(1))", plate.size.y, one)
+		_expect(tag, "free region top (8 pt under the 3-line plate)", free.position.y,
+			plate_top + float(counter.call(&"plate_height", 3)) + PLATE_REGION_GAP)
+	else:
+		_fail(tag, "the live plate is not shown")
+	if bar != null and bar.is_visible_in_tree():
+		_expect(tag, "counter bar bottom", bar.get_global_rect().end.y, screen.y - (safe.y + 8.0))
+	else:
+		_fail(tag, "the counter bar is not shown")
+	if absf(text - 1.0) < 0.001 and COUNTER_REGION.has(device):
+		var want: Vector2 = COUNTER_REGION[device]
+		_expect(tag, "free region bottom", free.end.y, want.y)
+		if absf(free.position.y - want.x) > EPS:
+			print("NOTE %s: free region top %.1f, ux §25.3 says %.1f (%.1f pt of region, ux %.1f; QA-P6-46)" % [tag,
+				free.position.y, want.x, free.size.y, want.y - want.x])
+	return "free=[%.1f..%.1f] %.1fpt jar=[%.1f..%.1f] jar_share=%.1f%% plate=%s bar=%s" % [free.position.y,
+		free.end.y, free.size.y, jar.x, jar.y, (jar.y - jar.x) / maxf(free.size.y, 1.0) * 100.0,
+		_rect(plate.get_global_rect()) if plate != null else "none", _rect(bar.get_global_rect()) if bar != null else "none"]
+
+
+## Leaves the counter with its ✕ (nothing was done, so it ends `canceled` with no toast) and waits for it to close.
+func _close_counter(ui: UiRoot) -> void:
+	var flow: Object = (ui.call(&"hand_feed_flow") as Object) if ui.has_method(&"hand_feed_flow") else null
+	if flow != null:
+		flow.call(&"cancel")
+	var t_end: int = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and _counter_open(ui):
+		await get_tree().process_frame
+	await _settle(0.5)
+
+
 func _state_6b(view: String) -> StringName:
 	var part: Object = _world.get(&"lid" if view == "lid_off" else &"hold") as Object
 	return StringName(part.get(&"state")) if part != null else &""

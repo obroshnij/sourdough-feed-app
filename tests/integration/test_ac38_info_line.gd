@@ -7,6 +7,8 @@ extends SliceUiCase
 
 const DEVICE: String = "iphone_17e_390x844"
 const MAX_FRAMES: int = 20000
+## 6D (D-115): Feed opens the counter. AC-38.4 feeds there once T3's counter has replaced this sheet.
+const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
 
 
 func before_each() -> void:
@@ -56,10 +58,13 @@ func test_ac38_3_a_move_never_shows_a_mixed_reading() -> void:
 	check(ui.hud.info_text().contains(tr(Keys.location(&"counter"))), "the counter again")
 
 
-## AC-38.4: through a real Mix, every frame shows the weight before (M0) or after (M1), the line changes once,
+## AC-38.4: through a real feed (since 6D the lid on at the counter), every frame shows the weight before (M0) or after (M1), the line changes once,
 ## and on the same frame as the pill. Then with reduce motion, it ends on M1.
 func test_ac38_4_mix_changes_the_line_once_with_the_pill() -> void:
-	if not _ready_6a():
+	if not _ready_6a() or not require(&"p6d_core"):
+		return
+	if FileAccess.file_exists(FEED_SHEET):
+		skip("waits for T3's counter (6D wave 2): %s is still in the tree" % FEED_SHEET)
 		return
 	for reduce: bool in [false, true]:
 		var tag: String = "reduce motion" if reduce else "full motion"
@@ -79,18 +84,20 @@ func test_ac38_4_mix_changes_the_line_once_with_the_pill() -> void:
 		var before: String = ui.hud.info_text()
 		var pill0: StringName = ui.hud.status_pill.state_id
 		await tap_action(&"feed")
-		# 40/30/30 matches no tile, so since 6C the sheet preselects "Last time" (AC-42.7), which would repeat it
-		# and leave 100 g. Pick the light tile the way a finger does, so the quick path applies a tile again.
-		var light: ChoiceTile = ui.feed_sheet.amount_tiles[&"light"]
-		light.button_down.emit()
-		light.button_up.emit()
-		light.button_pressed = true
-		light.pressed.emit()
-		check_eq(ui.feed_sheet.amount, &"light", "%s: the light tile is the amount" % tag)
-		check(ui.feed_sheet.get(&"last_time") != true, "%s: Last time is no longer chosen" % tag)
+		# 6D: Feed opens the counter. "Do it for me" would repeat 40/30/30 and leave 100 g, so play the view on the
+		# Bus instead: lid off, pour out to 50 g, 50 g white flour, 50 g water, lid on. 150 g, so the weight moves.
+		if not check(bool(ui.call(&"hand_feeding")), "%s: Feed opened the counter" % tag):
+			continue
+		var flow: Object = ui.call(&"hand_feed_flow") as Object
+		var bus: Node = tree.root.get_node(^"Bus")
+		bus.emit_signal(&"lid_changed", &"off", &"player")
+		flow.call(&"apply_op", JarDraft.OP_POUR_OUT, 50.0)
+		flow.call(&"pick_bag", &"white_bread")
+		flow.call(&"apply_op", JarDraft.OP_POUR_FLOUR, 50.0)
+		flow.call(&"apply_op", JarDraft.OP_POUR_WATER, 50.0)
 		var done: Array[bool] = [false]
 		ui.feed_sequence_finished.connect(func() -> void: done[0] = true, CONNECT_ONE_SHOT)
-		ui.feed_sheet.done_button.pressed.emit()
+		bus.emit_signal(&"lid_changed", &"on", &"player")
 		var texts: Array[String] = []
 		var pills: Array[StringName] = []
 		var frames: int = 0
@@ -121,9 +128,9 @@ func test_ac38_4_mix_changes_the_line_once_with_the_pill() -> void:
 		check_eq(flips, 1 if text_flip > 0 else 0, "%s: the line changes once" % tag)
 		check_eq(ui.hud.info_text(), after, "%s: it ends on M1" % tag)
 		if not reduce:
-			check(text_flip > 0, "%s: the line held M0 for %d frames after Mix" % [tag, text_flip])
+			check(text_flip > 0, "%s: the line held M0 for %d frames after the lid on" % [tag, text_flip])
 		check_eq(text_flip, pill_flip, "%s: the line and the pill change on the same frame" % tag)
-		print("[info line] %s: Mix, %d frames, the line and pill changed at frames %d and %d" % [tag, frames,
+		print("[info line] %s: lid on, %d frames, the line and pill changed at frames %d and %d" % [tag, frames,
 			text_flip, pill_flip])
 		ui.get_parent().free()
 		ui = null

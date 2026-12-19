@@ -42,6 +42,7 @@ func test_hf_09_one_commit_applies_exactly_the_grams_once() -> void:
 		return
 	check_eq(_grams(d), _grams(t), "The flow's draft holds exactly the twin's grams")
 	var journal: int = session.get_journal().size()
+	var twin_journal: int = twin.get_journal().size()
 	var got: Array[Dictionary] = await lid_on()
 	if not check_eq(got.size(), 1, "One ending: %s" % str(got)):
 		return
@@ -53,10 +54,21 @@ func test_hf_09_one_commit_applies_exactly_the_grams_once() -> void:
 		session.get_starter().to_dict(), twin.get_starter().to_dict()))
 	check(session.get_history().last_feed == twin.get_history().last_feed,
 		"last_feed equals the twin's: %s" % str(session.get_history().last_feed))
-	check_eq(session.get_journal().size(), journal + 1, "One journal entry")
-	var mine: JournalEntry = session.get_journal()[session.get_journal().size() - 1]
-	var theirs: JournalEntry = twin.get_journal()[twin.get_journal().size() - 1]
-	check(mine.text_key == theirs.text_key and mine.data == theirs.data, "The journal's line and facts equal the twin's")
+	# One feed line. A first feed can also write milestone and event lines (lessons, unlocks, stage, trait), as the twin
+	# writes, so the new lines are compared with the twin's, line for line.
+	var added: Array[JournalEntry] = session.get_journal().slice(journal)
+	var twin_added: Array[JournalEntry] = twin.get_journal().slice(twin_journal)
+	var feeds: Array[JournalEntry] = added.filter(func(e: JournalEntry) -> bool: return e.kind == &"feed")
+	var listed: String = str(added.map(func(e: JournalEntry) -> String: return "%s %s" % [e.kind, e.text_key]))
+	check_eq(feeds.size(), 1, "One feed line (new lines: %s)" % listed)
+	check(added.all(func(e: JournalEntry) -> bool: return e.kind in [&"feed", &"milestone", &"event"]),
+		"Every other new line is a milestone or event line: %s" % listed)
+	if check_eq(added.size(), twin_added.size(), "As many new lines as the twin"):
+		for i: int in added.size():
+			check(added[i].kind == twin_added[i].kind and added[i].text_key == twin_added[i].text_key
+				and added[i].data == twin_added[i].data, "New line %d equals the twin's: %s %s" % [i,
+				added[i].text_key, str(added[i].data)])
+	var lines: int = session.get_journal().size()
 	check(session.get_starter().mass_g == t.total_g(), "The jar weighs what the scale showed (==): %s and %s" % [
 		show(session.get_starter().mass_g), show(t.total_g())])
 	# A second "on" (a stray twist, a duplicate signal) applies nothing.
@@ -65,7 +77,7 @@ func test_hf_09_one_commit_applies_exactly_the_grams_once() -> void:
 	var again: Array[Dictionary] = await lid_on()
 	check(again.is_empty(), "A second lid on ends nothing: %s" % str(again))
 	check_eq(ending_count(), count, "The ending count holds")
-	check_eq(session.get_journal().size(), journal + 1, "Still one journal entry")
+	check_eq(session.get_journal().size(), lines, "No new journal line")
 	check(session.get_starter().to_dict() == before, "The starter is unchanged by the second lid on")
 
 
