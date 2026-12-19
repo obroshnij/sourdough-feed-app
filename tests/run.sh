@@ -225,18 +225,24 @@ run_lint() {
 }
 
 # The committed DIFF-01 traces must equal a fresh run of the reference model. Catches a
-# sim.py change that nobody regenerated the traces for (test-plan §2.2).
+# sim.py change that nobody regenerated the traces for (test-plan §2.2). The same goes for
+# QA's free-feed table (tests/golden/free_feed_ref.json, test-plan §3C.10), which
+# tools/qa/free_feed_ref.py writes from sim.py's notes, hydration and dry factor.
 lint_golden_fresh() {
   local fresh="$WORK/fresh_traces" committed="$ROOT/tests/golden/reference_traces"
+  local table="$WORK/free_feed_ref.json" committed_table="$ROOT/tests/golden/free_feed_ref.json"
   if ! command -v python3 >/dev/null 2>&1; then
     echo "SKIP lint golden-fresh: python3 not found"; LINT_S=$((LINT_S + 1)); return
   fi
   if (cd "$ROOT" && python3 -I tools/sim-reference/sim.py trace "$fresh") >"$WORK/golden.txt" 2>&1 \
-      && diff -rq "$fresh" "$committed" >"$WORK/golden_diff.txt" 2>&1; then
-    echo "PASS lint golden-fresh: tests/golden/reference_traces equals a fresh sim.py trace"
+      && diff -rq "$fresh" "$committed" >"$WORK/golden_diff.txt" 2>&1 \
+      && (cd "$ROOT" && python3 -I tools/qa/free_feed_ref.py "$table") >>"$WORK/golden.txt" 2>&1 \
+      && cmp "$table" "$committed_table" >>"$WORK/golden_diff.txt" 2>&1; then
+    echo "PASS lint golden-fresh: tests/golden/reference_traces and free_feed_ref.json equal a fresh sim.py run"
     LINT_P=$((LINT_P + 1))
   else
-    echo "FAIL lint golden-fresh: tests/golden/reference_traces differs from python3 -I tools/sim-reference/sim.py trace"
+    echo "FAIL lint golden-fresh: tests/golden/reference_traces or free_feed_ref.json differs from a fresh run of" \
+      "python3 -I tools/sim-reference/sim.py trace or python3 -I tools/qa/free_feed_ref.py"
     sed 's/^/    /' "$WORK/golden.txt" "$WORK/golden_diff.txt" | tail -n 30
     LINT_F=$((LINT_F + 1))
   fi
