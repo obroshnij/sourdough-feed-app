@@ -49,12 +49,15 @@ var gpu_ms_list := PackedFloat64Array()
 ## The CSV rows, only when `keep_rows` (the Mac tool): flags and render times the summary doesn't need.
 var keep_rows: bool = false
 var rows: PackedStringArray = PackedStringArray()
+## Bus.jar_region_changed between the feed's start and its ending (PERF-6D: 0). The main region coming back
+## after the ending belongs to the way home, not to the feed (QA-P6-52), so region_changed() stops counting there.
 var region_changes: int = 0
 
 var _start_us: int = -1
 var _last_us: int = -1
 var _last_pos: Dictionary[StringName, Vector3] = {}
 var _commit_next: bool = false
+var _ended: bool = false
 
 
 func _init(p_label: String = "", p_refresh_hz: float = 60.0) -> void:
@@ -73,6 +76,22 @@ func frames() -> int:
 ## The commit happened this frame (Bus.hand_feed_ended applied): the next drawn frame is its own.
 func mark_commit() -> void:
 	_commit_next = true
+
+
+## The feed ended (Bus.hand_feed_ended, any ending). Frames go on to the end of the props' exit; region changes
+## stop counting.
+func mark_ending() -> void:
+	_ended = true
+
+
+func ended() -> bool:
+	return _ended
+
+
+## A Bus.jar_region_changed: counted only until the ending.
+func region_changed() -> void:
+	if not _ended:
+		region_changes += 1
 
 
 ## One drawn frame at `now_us`. `pos` holds the props' global positions by name (missing ones skip). `flags`

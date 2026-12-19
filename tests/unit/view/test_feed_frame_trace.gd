@@ -116,3 +116,29 @@ func test_the_commit_frame_is_kept_apart() -> void:
 	check_eq(int(s["frames"]), 15, "kept out of the frames")
 	check(float(s["max"]) < 17.0, "and out of the max (%.1f)" % float(s["max"]))
 	check(t.line().contains("commit 58.0 ms"), "on its own in the line: %s" % t.line())
+
+
+## QA-P6-52: region changes count from the feed's start to its ending (applied or canceled), not through the
+## props' exit after it, where the main region coming back is the way home (PERF-6D: 0 during the feed).
+func test_region_changes_stop_at_the_ending() -> void:
+	for ending: StringName in [JarDraft.ENDING_APPLIED, JarDraft.ENDING_CANCELED]:
+		var t := FeedFrameTrace.new(String(ending), 60.0)
+		var pos: Dictionary[StringName, Vector3] = {}
+		var now: int = 0
+		t.record(now, 0.0, 60, &"counter", pos)
+		for i: int in 5:
+			now += 16667
+			t.record(now, 0.0167, 60, &"counter", pos)
+		t.region_changed()
+		check_eq(t.region_changes, 1, "%s: one during the feed counts" % ending)
+		check(not t.ended(), "%s: not ended yet" % ending)
+		if ending == JarDraft.ENDING_APPLIED:
+			t.mark_commit()
+		t.mark_ending()
+		check(t.ended(), "%s: ended" % ending)
+		for i: int in 5:
+			now += 16667
+			t.record(now, 0.0167, 60, &"exit", pos)
+		t.region_changed()
+		check_eq(t.region_changes, 1, "%s: the main region coming back after it doesn't" % ending)
+		check(t.line().contains("jar region changes 1;"), "%s: the line says 1: %s" % [ending, t.line()])

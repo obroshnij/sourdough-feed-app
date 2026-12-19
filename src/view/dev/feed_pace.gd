@@ -74,12 +74,14 @@ func _ready() -> void:
 	bus.connect(&"feed_draft_changed", _on_draft)
 	bus.connect(&"hand_feed_ended", func(e: StringName) -> void:
 		_ending = e
-		if trace != null and e == JarDraft.ENDING_APPLIED:
-			trace.mark_commit()
+		if trace != null:
+			if e == JarDraft.ENDING_APPLIED:
+				trace.mark_commit()
+			trace.mark_ending()
 		_ended = true)
 	bus.connect(&"jar_region_changed", func(_r: Rect2) -> void:
 		if trace != null:
-			trace.region_changes += 1)
+			trace.region_changed())
 	_run.call_deferred()
 
 

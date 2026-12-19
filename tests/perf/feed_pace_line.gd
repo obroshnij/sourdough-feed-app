@@ -7,10 +7,9 @@ extends RefCounted
 
 ## ux §25.11: no prop moves more than 25 mm in one frame.
 const STEP_MAX_MM: float = 25.0
-## The trace counts region changes up to the end of the props' exit, so it also counts the main region coming back
-## when the counter closes after the ending (seen on every run, QA-P6-52). 1 is that one; any change during the
-## feed makes 2 or more. Drop to 0 once the trace counts only up to the ending.
-const REGION_CHANGES_MAX: int = 1
+## PERF-6D: the jar region never changes during a feed. The trace counts region changes only until the feed's
+## ending (t2's f32a02b, QA-P6-52), so the main region coming back after it doesn't count.
+const REGION_CHANGES_MAX: int = 0
 const NUMBER: String = "(-?[0-9]+(?:\\.[0-9]+)?)"
 
 
@@ -75,8 +74,7 @@ static func failures(f: Dictionary, active: int, valid: bool) -> PackedStringArr
 	if float(f["step_mm"]) > STEP_MAX_MM:
 		out.append("prop step %.1f mm on %s (want %.0f mm or less)" % [float(f["step_mm"]), f["step_prop"], STEP_MAX_MM])
 	if int(f["region_changes"]) > REGION_CHANGES_MAX:
-		out.append("jar region changes %d (want %d, the main region's return after the ending)" % [
-			int(f["region_changes"]), REGION_CHANGES_MAX])
+		out.append("jar region changes %d (want %d)" % [int(f["region_changes"]), REGION_CHANGES_MAX])
 	if int(f["frames"]) < 60:
 		out.append("only %d frames" % int(f["frames"]))
 	return out
