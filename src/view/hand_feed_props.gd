@@ -23,9 +23,6 @@ const BAG_WHOLE_WHEAT: StringName = &"Prop_Flour_Bag_whole_wheat"
 const BAG_RYE: StringName = &"Prop_Flour_Bag_rye"
 const BAG_SPELT: StringName = &"Prop_Flour_Bag_spelt"
 const BAGS: Array[StringName] = [BAG_WHITE_BREAD, BAG_WHOLE_WHEAT, BAG_RYE, BAG_SPELT]
-## 6C names, gone from the GLB (art §24.6.6). Kept only until the 6D view replaces the 6C one in wave 2.
-const CANISTER: StringName = &"Prop_Flour_Canister"
-const SCOOP: StringName = &"Prop_Flour_Scoop"
 const MESHES: Array[StringName] = [SCALE, BOWL, FILL, BAG_WHITE_BREAD, BAG_WHOLE_WHEAT, BAG_RYE, BAG_SPELT, JUG, SPOON]
 
 const SPOT_SCALE_TOP: StringName = &"Spot_Scale_Top"

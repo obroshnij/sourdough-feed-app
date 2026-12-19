@@ -1,33 +1,35 @@
 class_name FeedFrameTrace
 extends RefCounted
-## Debug only: the frames of one hand feed, from the props coming in to the end of their exit (PERF-6C, the
-## 6D smoothness check). DeviceProbe keeps one per feed on the device and prints its `[feed]` line; the
+## Debug only: the frames of one feed at the counter, from its first Bus.feed_draft_changed (T3 sends it in the
+## Feed tap's frame) to the end of the props' exit (PERF-6D, QA-P6-35). DeviceProbe keeps one per feed on the device and prints its `[feed]` line; the
 ## feed_pace dev scene uses the same class on the Mac and also writes every frame to a CSV. Numbers from the Mac
 ## are estimates (D-004); only the iPhone's are device numbers.
 ##
-## Each frame records the interval between drawn frames, the process delta, the frame cap (Engine.max_fps), the
-## step, what moved (the camera's move or reframe, the props' entry, the props' own motion) and how far the
-## spoon, scoop and jug moved since the last frame. The `[feed]` line reads:
-##   p50/p95/p99/max     frame intervals over the whole window
-##   entry max           the worst frame in the first ENTRY_S (the props' first draw, PERF-6C allows one hitch)
-##   after entry         frames over 17.5 ms (a missed 60 fps frame), 34 ms and 50 ms (PERF-6C's bars)
+## Each frame records the interval between drawn frames, the process delta, the frame cap (Engine.max_fps), a
+## phase label, what moved (the camera's move or reframe, the props' entry, the props' own motion) and how far
+## each prop moved since the last frame (HandFeedView.tracked_points(): each bag's pour lip, the jug's spout, the
+## spoon's bowl). The commit's frame (the first after mark_commit()) is kept apart. The `[feed]` line reads:
+##   p50/p95/p99/max     frame intervals over the whole window, without the commit's frame
+##   commit              the commit's frame on its own, in ms
+##   entry max           the worst frame in the first ENTRY_S (the props' first draw, PERF-6D allows one hitch)
+##   after entry         frames over 17.5 ms (a missed 60 fps frame), 33.4 ms and 50 ms (PERF-6D's bars)
 ##   at cap              seconds spent at each Engine.max_fps value, and how often it changed
 ##   refreshes           each interval in display refreshes (DisplayServer.screen_get_refresh_rate()), by cap:
 ##                       an even cadence puts every frame in one bucket, mixed buckets are judder
-##   prop step           the largest per-frame move of the spoon, scoop and jug, in mm
+##   prop step           the largest per-frame move of any prop, and which one, in mm (25 mm is ux §25.11's bound)
 ##   render              the viewport's measured render CPU ms per frame (RenderingServer's render time, on
 ##                       while the trace runs), p50, p95 and max. GPU ms only where the driver has timestamp
 ##                       queries: Godot 4.7.2's Metal driver has none (timestamp_query_pool_get_results zeroes
 ##                       the results), so on the Mac and the iPhone the line says "GPU n/a"
 
-## The props' entry: ENTRY_S of HandFeedView, the frames PERF-6C lets hitch once.
-const ENTRY_S: float = 0.6
+## The props' entry: the counter view's 700 ms (HandFeedView.ENTRY_S), the frames PERF-6D lets hitch once.
+const ENTRY_S: float = 0.7
 ## A frame over this missed 60 fps (16.7 ms plus timer slack).
 const MISS_60_MS: float = 17.5
-## PERF-6C's bars (test-plan §7): p95 34 ms or less, no frame over 50 ms after the entry.
-const BAR_P95_MS: float = 34.0
+## PERF-6D's bars (test-plan §7): p95 33.4 ms or less, no frame over 50 ms after the entry.
+const BAR_P95_MS: float = 33.4
 const BAR_MAX_MS: float = 50.0
-const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,spoon_mm,scoop_mm,jug_mm,jar_y_mm,cpu_ms,gpu_ms"
+const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,prop,prop_mm,jar_y_mm,cpu_ms,gpu_ms"
 
 var label: String = ""
 var refresh_hz: float = 60.0
@@ -37,9 +39,11 @@ var interval_ms := PackedFloat64Array()
 var delta_ms := PackedFloat64Array()
 var caps := PackedInt32Array()
 var steps: Array[StringName] = []
-var spoon_mm := PackedFloat64Array()
-var scoop_mm := PackedFloat64Array()
-var jug_mm := PackedFloat64Array()
+## The largest per-frame move of any prop each frame (mm), and each prop's own largest.
+var prop_mm := PackedFloat64Array()
+var prop_max_mm: Dictionary[StringName, float] = {}
+## The commit's frame interval (ms), -1 until one is recorded.
+var commit_ms: float = -1.0
 var cpu_ms_list := PackedFloat64Array()
 var gpu_ms_list := PackedFloat64Array()
 ## The CSV rows, only when `keep_rows` (the Mac tool): flags and render times the summary doesn't need.
@@ -50,6 +54,7 @@ var region_changes: int = 0
 var _start_us: int = -1
 var _last_us: int = -1
 var _last_pos: Dictionary[StringName, Vector3] = {}
+var _commit_next: bool = false
 
 
 func _init(p_label: String = "", p_refresh_hz: float = 60.0) -> void:
@@ -65,6 +70,11 @@ func frames() -> int:
 	return interval_ms.size()
 
 
+## The commit happened this frame (Bus.hand_feed_ended applied): the next drawn frame is its own.
+func mark_commit() -> void:
+	_commit_next = true
+
+
 ## One drawn frame at `now_us`. `pos` holds the props' global positions by name (missing ones skip). `flags`
 ## and the render times go into the CSV row only.
 func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictionary[StringName, Vector3],
@@ -77,29 +87,45 @@ func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictio
 	var t: float = float(now_us - _start_us) / 1000.0
 	var iv: float = float(now_us - _last_us) / 1000.0
 	_last_us = now_us
+	var worst: float = 0.0
+	var worst_id: StringName = &""
+	for n: StringName in pos:
+		if not _last_pos.has(n):
+			continue
+		var d: float = (pos[n] - _last_pos[n]).length() * 1000.0
+		prop_max_mm[n] = maxf(float(prop_max_mm.get(n, 0.0)), d)
+		if d > worst:
+			worst = d
+			worst_id = n
+	_last_pos = pos.duplicate()
+	if _commit_next:
+		_commit_next = false
+		commit_ms = iv
+		return
 	t_ms.append(t)
 	interval_ms.append(iv)
 	delta_ms.append(delta_s * 1000.0)
 	caps.append(cap)
 	steps.append(step)
-	var moved: Dictionary[StringName, float] = {}
-	for n: StringName in [HandFeedProps.SPOON, HandFeedProps.SCOOP, HandFeedProps.JUG]:
-		var d: float = 0.0
-		if pos.has(n) and _last_pos.has(n):
-			d = (pos[n] - _last_pos[n]).length() * 1000.0
-		moved[n] = d
-	spoon_mm.append(moved[HandFeedProps.SPOON])
-	scoop_mm.append(moved[HandFeedProps.SCOOP])
-	jug_mm.append(moved[HandFeedProps.JUG])
+	prop_mm.append(worst)
 	cpu_ms_list.append(cpu_ms)
 	gpu_ms_list.append(gpu_ms)
-	_last_pos = pos.duplicate()
 	if keep_rows:
-		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f" % [t, iv, delta_s * 1000.0,
+		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%s,%.2f,%.2f,%.3f,%.3f" % [t, iv, delta_s * 1000.0,
 			cap, String(step), float(flags.get("props_in", 0.0)), int(flags.get("cam_move", false)),
 			int(flags.get("reframe", false)), int(flags.get("hf_anim", false)), int(flags.get("busy", false)),
-			moved[HandFeedProps.SPOON], moved[HandFeedProps.SCOOP], moved[HandFeedProps.JUG],
-			float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms])
+			String(worst_id), worst, float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms])
+
+
+## The prop that moved farthest in one frame, and how far (mm): [id, mm], [&"", 0] when none moved.
+func prop_step_max() -> Array:
+	var best: StringName = &""
+	var mm: float = 0.0
+	for n: StringName in prop_max_mm:
+		if prop_max_mm[n] > mm:
+			mm = prop_max_mm[n]
+			best = n
+	return [best, mm]
 
 
 ## Nearest-rank percentile of `values` (0 when empty).
@@ -167,9 +193,8 @@ func summary() -> Dictionary:
 		"frames": interval_ms.size(), "total_s": total / 1000.0,
 		"p50": percentile(interval_ms, 0.50), "p95": percentile(interval_ms, 0.95),
 		"p99": percentile(interval_ms, 0.99), "max": percentile(interval_ms, 1.0),
-		"entry_max": percentile(entry, 1.0), "over_17": over.x, "over_34": over.y, "over_50": over.z,
-		"spoon_max_mm": percentile(spoon_mm, 1.0), "scoop_max_mm": percentile(scoop_mm, 1.0),
-		"jug_max_mm": percentile(jug_mm, 1.0),
+		"entry_max": percentile(entry, 1.0), "over_17": over.x, "over_33": over.y, "over_50": over.z,
+		"prop_max_mm": float(prop_step_max()[1]), "prop_max_id": prop_step_max()[0], "commit_ms": commit_ms,
 		"gpu_p50": percentile(gpu_ms_list, 0.50), "gpu_p95": percentile(gpu_ms_list, 0.95),
 		"gpu_max": percentile(gpu_ms_list, 1.0), "cpu_p50": percentile(cpu_ms_list, 0.50),
 		"cpu_p95": percentile(cpu_ms_list, 0.95), "cpu_max": percentile(cpu_ms_list, 1.0),
@@ -190,12 +215,14 @@ func line() -> String:
 		for k: int in bk:
 			parts.append("%dx%d" % [k, b[k]])
 		caps_text.append("cap %d %.1f s (refreshes %s)" % [c, secs[c], " ".join(parts)])
-	return ("[feed] %s: %d frames in %.1f s, p50 %.1f p95 %.1f p99 %.1f max %.1f ms, entry max %.1f ms, after entry"
-		+ " over 17.5 ms %d, over 34 ms %d, over 50 ms %d; %s; cap changes %d; %.0f Hz screen; prop step max spoon"
-		+ " %.1f scoop %.1f jug %.1f mm; jar region changes %d; render CPU p50 %.2f p95 %.2f max %.2f ms, %s") % [label, int(s["frames"]), float(s["total_s"]),
-		float(s["p50"]), float(s["p95"]), float(s["p99"]), float(s["max"]), float(s["entry_max"]), int(s["over_17"]),
-		int(s["over_34"]), int(s["over_50"]), ", ".join(caps_text), cap_changes(), refresh_hz,
-		float(s["spoon_max_mm"]), float(s["scoop_max_mm"]), float(s["jug_max_mm"]), region_changes,
+	var commit_text: String = "commit %.1f ms" % commit_ms if commit_ms >= 0.0 else "commit n/a"
+	return ("[feed] %s: %d frames in %.1f s, p50 %.1f p95 %.1f p99 %.1f max %.1f ms, %s, entry max %.1f ms, after"
+		+ " entry over 17.5 ms %d, over 33.4 ms %d, over 50 ms %d; %s; cap changes %d; %.0f Hz screen; prop step max"
+		+ " %.1f mm (%s); jar region changes %d; render CPU p50 %.2f p95 %.2f max %.2f ms, %s") % [label,
+		int(s["frames"]), float(s["total_s"]), float(s["p50"]), float(s["p95"]), float(s["p99"]), float(s["max"]),
+		commit_text, float(s["entry_max"]), int(s["over_17"]), int(s["over_33"]), int(s["over_50"]),
+		", ".join(caps_text), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
+		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", region_changes,
 		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)]
 
 
@@ -229,13 +256,13 @@ static func set_measuring(vp: Viewport, on: bool) -> void:
 	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), on)
 
 
-## The props' global positions for record(): the spoon, scoop and jug of a showing hand feed.
+## The props' points for record(), by node name: each bag's pour lip, the jug's spout and the spoon's bowl
+## (HandFeedView.tracked_points(), the points ux §25.11's 25 mm bound is measured at), in global space.
 static func prop_positions(hf: HandFeedView) -> Dictionary[StringName, Vector3]:
 	var out: Dictionary[StringName, Vector3] = {}
 	if hf == null or hf.props == null or not hf.showing():
 		return out
-	for n: StringName in [HandFeedProps.SPOON, HandFeedProps.SCOOP, HandFeedProps.JUG]:
-		var node: Node3D = HandFeedProps.find(hf.props, n)
-		if node != null:
-			out[n] = node.global_position
+	var pts: Dictionary[StringName, Vector3] = hf.tracked_points()
+	for n: StringName in pts:
+		out[n] = hf.props.global_transform * pts[n]
 	return out

@@ -5,6 +5,8 @@ extends Node3D
 ## Everything inside the glass is opaque (D-009): the starter, the liner (alpha scissor) and the band.
 
 const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
+## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
+const STARTER_FOOT_TOP_M: float = 0.004
 const LINER_SHADER: String = "res://src/view/shaders/liner.gdshader"
 const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
@@ -106,9 +108,12 @@ func _make_materials() -> void:
 		var extras: Dictionary = starter.get_meta("extras", {}) as Dictionary
 		var authored: float = float(extras.get("starter_authored_height_m", JarGeometry.STARTER_AUTHORED_H_M))
 		var radius: float = float(extras.get("starter_radius_m", JarGeometry.STARTER_RADIUS_M))
+		# 6D low fills (art §24.7.4): the foot's top, where the clamp's corner fillet sits.
+		var foot: float = float(extras.get("starter_foot_top_m", STARTER_FOOT_TOP_M))
 		for m: ShaderMaterial in starter_materials():
 			m.set_shader_parameter(&"authored_h", authored)
 			m.set_shader_parameter(&"starter_r", radius)
+			m.set_shader_parameter(&"foot_top_m", foot)
 	if liner != null:
 		liner.material_override = liner_mat
 		liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
