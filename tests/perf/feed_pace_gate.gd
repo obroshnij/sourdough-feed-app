@@ -3,10 +3,10 @@ extends SceneTree
 ## run). Prints `PERF_6D <mode> ...` with the [feed] line's numbers (Mac estimate) and `PERF_6D_RESULT PASS|FAIL`.
 ##   Godot --headless --path . -s res://tests/perf/feed_pace_gate.gd -- --log=<abs path> --mode=<hand|assist>
 ##     [--max-fps=<n>]   the --max-fps the run was given, if any (D-124: it wins over the screen's rate)
-## The cap the feed must hold is D-124's, from the line's own "Hz screen" (feed_pace_line.gd feed_cap()): the
-## screen's rate when it reports 120 Hz or more, else 60, and a --max-fps wins. Its bars follow that cap. When the
-## FEED_PACE done line also says "feed fps N" (the cap the Session chose), N must equal it. Merges with T1's D-124
-## commit (D-123): before it, a no-flag run on a 120 Hz screen holds 60 and fails here.
+## The cap the feed must hold is the Session's own "feed fps N" from the FEED_PACE done line (t2-smooth's 5c025cc),
+## and D-124's rule from the line's "Hz screen" (feed_pace_line.gd feed_cap(): the screen's rate when it reports
+## 120 Hz or more, at most 120, else 60, and a --max-fps wins) when the line has no "feed fps". N must equal the
+## rule either way. The prop step is judged per refresh when the [feed] line has it, else per frame (OD-67).
 ## Exit 0 on PASS, 1 on FAIL, 2 when the log has no [feed] line or can't be read.
 
 const Line := preload("res://tests/perf/feed_pace_line.gd")
@@ -59,15 +59,21 @@ func _initialize() -> void:
 	if max_fps <= 0 and active != GameSession.ACTIVE_FPS:
 		max_fps = active
 	var rule: int = Line.feed_cap(float(f["hz"]), max_fps)
-	var cap: int = rule
+	var cap: int = chosen if chosen > 0 else rule
 	var even: int = maxi(roundi(float(f["hz"]) / float(maxi(cap, 1))), 1)
 	var even_share: float = Line.share_in(f, cap, even)
+	var step: Array = Line.judged_step(f, cap)
 	var cadence: String = ("%.2f%% of frames at %d took %d refresh(es), an even cadence" % [even_share * 100.0, cap,
 		even]) if even_share >= 0.0 else "no frames at %d" % cap
 	print(("PERF_6D %s feed cap %d (D-124's; the Session's: active fps %d, feed fps %s; on a %.0f Hz screen with"
-		+ " --max-fps %s: %d); %s (gated at 120 and up: %.0f%% in one); prop step bar %.1f mm")
+		+ " --max-fps %s: %d); %s (gated at 120 and up: %.0f%% in one); prop step judged %s: %.1f mm on %s, bar"
+		+ " %.1f mm; staged %s")
 		% [mode, cap, active, str(chosen) if chosen > 0 else "not printed", float(f["hz"]),
-		str(max_fps) if max_fps > 0 else "none", rule, cadence, Line.ONE_REFRESH_MIN * 100.0, Line.step_bar_mm(cap)])
+		str(max_fps) if max_fps > 0 else "none", rule, cadence, Line.ONE_REFRESH_MIN * 100.0, step[3], float(step[0]),
+		step[1], float(step[2]), ["no", "yes"][int(f["staged"])] if int(f["staged"]) >= 0 else "not printed"])
+	var slip: String = Line.slip_note(f, cap)
+	if not slip.is_empty():
+		print("PERF_6D %s note: %s" % [mode, slip])
 	var bad: PackedStringArray = Line.failures(f, cap, valid)
 	if chosen > 0 and chosen != rule:
 		bad.append("the Session chose %d for the feed on a %.0f Hz screen (D-124 says %d)" % [chosen, float(f["hz"]), rule])
