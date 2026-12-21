@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115).
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011).
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -18,7 +18,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 008 | Accessibility and the 4.8 upgrade | D-012 | accepted, with a device-test gate |
 | 009 | Dependency policy | | accepted |
 | 010 | Export and toolchain | D-016, D-044 | **accepted** for Android; iOS simulator boot-only (D-044) |
-| 011 | Performance and battery | | **accepted** for phone defaults and the evidence protocol (director ruling); phone numbers in Phase 5. 6D: the feed holds 60 fps throughout (ADR-020) |
+| 011 | Performance and battery | | **accepted** for phone defaults and the evidence protocol (director ruling); phone numbers in Phase 5. 6D: the feed holds its cap throughout, 120 on a 120 Hz screen, else 60 (ADR-020, D-124) |
 | 012 | Layers, two autoloads, contracts commit | D-032, D-046 | accepted; Phase 3: `project.godot` in Godot's own form |
 | 013 | Events: pure scheduler, no RNG in events | D-030, D-048 | accepted (agreed with `game-designer` and the scientist); Phase 3: stateless shared registry, tie order |
 | 014 | Localization: generated `en.csv` plus per-track pending CSVs | D-003 | **accepted** (confirmed by `narrative-designer`) |
@@ -27,7 +27,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 017 | 6B: one owner for the lid, with holders and causes | D-079, D-088, D-096 | **accepted** |
 | 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094, D-096 | **accepted** (the lid exception is in spec §21.5 and mechanics §14) |
 | 019 | Screen rays go through `OrbitCamera`, never `Camera3D.project_ray_normal()` (a 4.7.2 trap) | D-102 | **accepted** (**[ran]**; HOLD-07 in the gate; LINT-16 on QA's branch) |
-| 020 | 6D: the draft is the jar's contents, the limits are physical, the feed holds 60 fps | D-115 | **accepted** for the interfaces (agreed with ux, the game designer, the scientist and t2-smooth); **proposed** for the frame rate until PERF-6D runs on the iPhone 13 Pro |
+| 020 | 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (120 on a 120 Hz screen, else 60) | D-115, D-124 | **accepted** for the interfaces (agreed with ux, the game designer, the scientist and t2-smooth) and for the frame rate (D-124, measured on the iPhone 13 Pro (device)) |
 
 ---
 
@@ -200,7 +200,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Evidence protocol.** On the Mac, take GPU time from Vulkan (MoltenVK) only, plus frame time on Metal and Compatibility, because Metal, opengl3 and ANGLE report no GPU time in 4.7.2 [spike]. Label every number "Mac estimate". Re-measure on a phone as soon as one exists (D-004).
 - **Evidence.** CPU is negligible: 0.12 to 0.16 ms p50 in every combo. GPU is 3.6 ms (Tier A) and 4.8 ms (Tier B) at p50 on an M4 at native iPhone 17 Pro resolution [spike, Mac estimate]. No phone numbers until a phone exists (D-004). `godot-developer` cautions that a 2021 mid-range phone could be several times slower.
 - **Revisit if** idle at 30 fps looks choppy in the breathing animation (try 40), or Phase 5 phones have GPU headroom (raise the scale toward 1.0).
-- **6D amendment (ADR-020, D-115).** A feed is not idle. The counter holds `ACTIVE_FPS` from the Feed tap until the props have left (`World.is_busy()`), and any touch-down on the UI raises the cap. On iOS `max_fps` doesn't sleep: it sets the drawables' minimum present time, so a switch from 30 to 60 first drains up to three queued 33 ms frames **[src, t2-smooth]**. The idle 30 still applies everywhere else.
+- **6D amendment (ADR-020, D-115).** A feed is not idle. The counter holds `ACTIVE_FPS` from the Feed tap until the props have left (`World.is_busy()`), and any touch-down on the UI raises the cap. On iOS `max_fps` doesn't sleep: it sets the drawables' minimum present time, so a switch from 30 to 60 first drains up to three queued 33 ms frames **[src, t2-smooth]**. The idle 30 still applies everywhere else. **D-124:** on a screen that reports at least 120 Hz, the feed's cap is the refresh rate (`architecture.md` §17.7 point 4).
 
 ## ADR-012 Layers, two autoloads, contracts commit
 - **Decision.** The four layers and the dependency rule in `architecture.md` §1. Exactly two autoloads (`Bus`, `Session`). Clock, store and settings are injected objects. Phase 2 opens with a contracts commit (T1) that freezes the public classes, `GameSession` API, `Bus` signals and `project.godot`. Then the parallel tracks in §14.
@@ -278,7 +278,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Status.** Accepted (D-102). The fix is merged (4600383). LINT-16 is on QA's branch (e0f9571) and guards the rule once it merges.
 - **Revisit if** a Godot upgrade makes `project_ray_normal()` follow `frustum_offset` (HOLD-07's canary then fails), or the camera stops using an off-axis frustum. Re-check with ADR-010's pass on the move to 4.8.
 
-## ADR-020 6D: the draft is the jar's contents, the limits are physical, the feed holds 60 fps (D-115)
+## ADR-020 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (D-115, D-124)
 - **Context.** D-115, the user's 6C check:
   - Feed goes straight to the counter, and "Do it for me" repeats the last feed.
   - Pour out, add flour or water, and stir in any order, as often as wanted. The lid on finishes the feed.
@@ -300,7 +300,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - (1) 6C's rule: 30 fps after 3 s without a touch, even mid-feed.
   - (2) Hold `ACTIVE_FPS` (60) from the Feed tap until the props leave.
   - (3) 120 fps during the feed.
-- **Decision.** (c), (ii), (y) and (2). Also:
+- **Decision.** (c), (ii), (y) and (2), and (3) on a screen that reports at least 120 Hz (D-124, 2026-12-19). From the Feed tap until the props leave, the cap is the refresh rate on such a screen, else 60. Also:
   - Before the lid seats, a 1.0 s close stir mixes in anything loose (sci-6d, ux §25). The sim stores no mixing field, so the after-look is always the sim's.
   - The controls hide on `Bus.feed_manual(true)` and come back on a 3D tap or on the handle. They never move the camera.
   - Details: `architecture.md` §17, `data-models.md` §4.3.
@@ -308,14 +308,14 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Why not (i).** The user asked for "only physical limits".
 - **Why not (x).** A second action means a second sim path with its own vectors, and a cliff between 0 g and 0.1 g of flour. (y) is one path, with no draw from the RNG when no flour is added.
 - **Why not (1).** It is the likeliest cause of "not smooth" on the phone. Every pause between touches drops to 30, and the first 50 to 100 ms of the next motion samples time unevenly while the queue drains **[src, t2-smooth]**.
-- **Why not (3), yet.** A frame that misses one 8.3 ms refresh at 120 alternates 8 and 17 ms, which looks worse than a steady 60. Godot 4.7.2 can't measure GPU time on Metal **[src, t2-smooth]**, so a debug `--max-fps=120` device run decides it (`architecture.md` §17.7, point 4).
+- **(3) waited for a device run.** A frame that misses one 8.3 ms refresh at 120 alternates 8 and 17 ms, which looks worse than a steady 60. Godot 4.7.2 can't measure GPU time on Metal **[src, t2-smooth]**, so a debug `--max-fps=120` device run decided it. It held one refresh on 99.45% of an applied feed's frames, and the user found it smoother with the phone cool (D-124, Evidence). It covers only the feed. Lifting, turning and zooming stay at 60 until measured.
 - **Consequences.**
   - `FeedAction` loses the flour minimum, and `validate()` goes through `FeedLimits`.
   - `Sim.feed()` gains q, and its kept floor drops from 1 g to 0.001 g so the sim's mass always equals the scale. Every feed at about 1:0.33 or richer has q = 1, so V1 to V26 and T1 to T26 stay byte-equal. **[ran]** on `sim.py` v1.3 as committed (7cbcaf1, README fix 659efcc), in a scratch copy: `vectors` ends "== Checks: 1851 run, 0 failed", exit 0. `trace` writes 31 traces and 4,619 rows. `diff -rq` against `tests/golden/reference_traces` shows T01 to T26 identical, `manifest.json` changed (the new parameters), and T27 to T31 new (QA's call to copy in). New vectors V27 to V36 cover the new paths (spec §22.11). **[ran]** again at 3d2ad3e (the scientist's crumb fix: `dry_k` gates fermentation below an effective 30 to 32% hydration, so a crumb never rises): `vectors` ends "== Checks: 1872 run, 0 failed" (D-117 added 14 checks and the fix 7). All 31 traces are identical to 659efcc's. Against that commit's `tests/golden/reference_traces`, which already holds T27 to T31, only `manifest.json` differs, by the new `dry_ramp` 0.1.
   - One new journal kind, `adjust`, with no save version bump (`data-models.md` §9.5). No migration: blends already fit `last_feed`.
   - The action carries exact grams, so D-109's whole grams lapse.
   - `FeedBounds`, `FeedAmounts`, the feed sheet, the step panel and the Mix sequence go. T3's went in wave 2 and T1's in wave 3 (0135504, `architecture.md` §17.9).
-  - A feed costs minutes of 60 fps instead of mostly 30. The idle cap returns 3 s after the props leave.
+  - A feed costs a minute or two at its cap (120 on a 120 Hz screen, else 60) instead of mostly 30. The idle cap returns 3 s after the props leave.
   - The comeback counts take only a feed at full strength (q = 1), so a pinch of flour can't earn `resilient` (gd-6d).
 - **Evidence.**
   - Read in the code:
@@ -330,6 +330,11 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
     - The Metal layer keeps 3 drawables.
   - **Read in the build output:** `build/ios-device/Sourdough/Sourdough-Info.plist` from the last device build has `CADisableMinimumFrameDurationOnPhone` true.
   - **iPhone 13 Pro (device), as reported by t2-smooth from the 6C build's sheet line:** at the 60 cap, 37 frames in 617 ms, p95 16.9 ms, max 18.8 ms. I haven't run it.
+  - **iPhone 13 Pro (device), build 5278b89, 2026-12-19, fed by the user, lines saved by the director in QA's PERF-6D row (`test-plan.md` §7).** I haven't run it.
+    - `--max-fps=120`, applied: 2,904 frames in 24.3 s, p50 8.3, p95 9.5, p99 11.5, max 16.2 ms; over 17.5 ms 0; refreshes 1x2888 2x16 (99.45% in the 120 Hz bucket); 0 cap changes; largest prop step 11.5 mm. Canceled: 99.3%, 6.7 mm.
+    - The 60 cap, applied: 5,867 frames in 97.8 s; refreshes 1x1 2x5866, so every frame but one took 2 refreshes of the 120 Hz screen; over 33.4 ms 0; 0 cap changes; largest prop step 22.5 mm.
+    - GPU time: n/a. Metal still reports 0 in 4.7.2 (above), so neither run has a GPU number.
+    - The user's check at 120: "Smoother, phone cool" (D-124).
   - **Mac estimate (M4, Metal, Forward Mobile, 120 Hz screen, 6C code at cc44a23), as reported by t2-smooth:**
     - An assisted feed with no pauses: 643 frames in 10.7 s, p50 16.7, p95 18.8, p99 20.2, max 52.4 ms, at cap 60 throughout.
     - The same feed with a 4 s pause before each step: 2,230 frames in 39.9 s, p50 16.7, p95 33.2, p99 33.9, max 48.1 ms. It spent 4.9 s at cap 30 with 14 cap changes, and every step began with one 33 to 37 ms frame.
@@ -342,11 +347,13 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
     - `OS_AppleEmbedded::iterate()` (`drivers/apple_embedded/os_apple_embedded.mm`, line 221) processes events and calls `Main::iteration()`, and never `add_frame_delay`. So `max_fps` doesn't sleep on iOS.
 - **Status.**
   - **Accepted** for the interfaces in `architecture.md` §17. ux-6d, gd-6d, sci-6d and t2-smooth agreed them by message on 2026-12-18.
-  - **Proposed** for the frame rate until t2-smooth's `[feed]` DeviceProbe line meets PERF-6D on the iPhone 13 Pro. The Mac numbers already show the cost of 6C's idle drop mid-feed.
+  - **Accepted** for the frame rate (D-124, 2026-12-19). The `[feed]` line met PERF-6D at 60 (points 1 to 4, 6 and 7) and QA's 120 bars at 120 on the iPhone 13 Pro (device), and the user chose 120 for the feed. PERF-6D point 5, the commit frame, waits on QA-P6-53.
   - The limits and the feed strength are the scientist's, in spec §22 v1.3, committed at 7cbcaf1 (§22.1 to §22.3, §22.7). §22.1 matches `FeedLimits.check()` as written here.
 - **Revisit if:**
-  - a `--max-fps=120` device run holds one refresh on nearly every feed frame (then ship 120 during the feed);
-  - PERF-6D misses at 60;
+  - a 120 Hz device misses QA's 120 bars in a feed (99% of frames in one refresh, no prop step over 12.5 mm), or runs hot;
+  - a device run measures lifting, turning and zooming at 120 (they may join the feed);
+  - PERF-6D misses at 60 on a 60 Hz screen;
+  - a later Godot reports GPU time on Metal (then budget the feed by GPU time too);
   - the q-scaled resets give odd states at extreme ratios in play;
   - players expect a pour-out before stirring to take the dry flour off the top first (then the loose layers need their own pour rule);
   - a second container ships (the capacity moves to `ContainerProfile`).
