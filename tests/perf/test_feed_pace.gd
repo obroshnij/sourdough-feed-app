@@ -12,6 +12,8 @@ const SCRIPT_SH: String = "res://tools/qa/perf_6d_mac.sh"
 ## The iPhone 13 Pro's --max-fps=120 applied feed (build 5278b89, 2026-12-19), rebuilt in the trace's format from
 ## the numbers in test-plan §7 PERF-6D (the 0 counts over 33.4 and 50 ms follow from 0 over 17.5 ms). OD-65's bars.
 const DEVICE_120_LINE: String = "[feed] device 120, rebuilt from test-plan §7: 2904 frames in 24.3 s, p50 8.3 p95 9.5 p99 11.5 max 16.2 ms, commit n/a, entry max 12.9 ms, after entry over 17.5 ms 0, over 33.4 ms 0, over 50 ms 0; cap 120 24.3 s (refreshes 1x2888 2x16); cap changes 0; 120 Hz screen; prop step max 11.5 mm (Prop_Jug); jar region changes 0; render CPU p50 0.33 p95 0.45 max 0.81 ms, GPU n/a"
+## t2-smooth's synthetic sample of the 5c025cc line (OD-67), as sent through the director on 2026-12-21.
+const T2_OD67_LINE: String = "[feed] applied #1: 1 frames in 0.0 s, p50 16.7 p95 16.7 p99 16.7 max 16.7 ms, commit n/a, staged yes, entry max 16.7 ms, after entry over 17.5 ms 0, over 33.4 ms 0, over 50 ms 0; cap 120 0.0 s (refreshes 2x1); cap changes 0; 120 Hz screen; prop step max 22.0 mm (Prop_Jug); prop step per refresh max 11.0 mm (Prop_Jug); jar region changes 0; render CPU p50 0.00 p95 0.00 max 0.00 ms, GPU n/a, crumb 1.00 liquid 0.00"
 const MAC_LINE: String = "[feed] paced hand, 4.0 s pauses, ended applied: 2673 frames in 44.5 s, p50 16.7 p95 18.4 p99 19.3 max 50.6 ms, commit 54.0 ms, entry max 21.1 ms, after entry over 17.5 ms 460, over 33.4 ms 1, over 50 ms 1; cap 60 44.5 s (refreshes 1x16 2x2651 3x5 6x1); cap changes 0; 120 Hz screen; prop step max 20.8 mm (Prop_Spoon); jar region changes 0; render CPU p50 0.37 p95 0.46 max 0.62 ms, GPU n/a (Mac estimate)"
 
 
@@ -53,7 +55,9 @@ func test_perf_6d_mac_reads_feed_frame_traces_own_line() -> void:
 func test_perf_6d_mac_applies_d124s_cap_and_its_bars() -> void:
 	check_eq(Line.feed_cap(120.0), 120, "a 120 Hz screen: 120")
 	check_eq(Line.feed_cap(119.6), 120, "a screen reporting 119.6 Hz rounds to 120")
-	check_eq(Line.feed_cap(144.0), 144, "a 144 Hz screen: 144")
+	check_eq(Line.feed_cap(144.0), 120, "a 144 Hz screen: 120 (T1's ceiling, the rate measured on a device)")
+	for hz: float in [-1.0, 0.0, 60.0, 90.0, 119.4, 119.6, 119.88, 120.0, 144.0, 240.0]:
+		check_eq(Line.feed_cap(hz), GameSession.feed_fps_for(hz), "QA's rule and T1's agree at %.2f Hz" % hz)
 	check_eq(Line.feed_cap(90.0), GameSession.ACTIVE_FPS, "a 90 Hz screen: 60 (D-124 starts at 120)")
 	check_eq(Line.feed_cap(60.0), GameSession.ACTIVE_FPS, "a 60 Hz screen: 60")
 	check_eq(Line.feed_cap(-1.0), GameSession.ACTIVE_FPS, "headless, no rate: 60")
@@ -126,12 +130,64 @@ func test_perf_6d_mac_judges_a_real_mac_line_and_each_gate_fails_when_it_should(
 	check(Line.failures({}, 60, true).size() == 1, "no line fails")
 
 
+## OD-67 (decided 2026-12-21): the gate judges the prop step per refresh when the [feed] line has t2-smooth's field
+## (5c025cc), and per frame when it doesn't. A step that is over the bar per frame only because its frame slipped a
+## refresh is the slip, logged as a note, not a speed bug.
+func test_perf_6d_mac_judges_the_step_per_refresh_when_the_line_has_it() -> void:
+	var s: Dictionary = Line.parse(T2_OD67_LINE)
+	if not check(not s.is_empty(), "t2-smooth's sample parses"):
+		return
+	check_close(float(s["step_mm"]), 22.0, 0.0, 0.001, "the per-frame step still reads 22.0")
+	check_close(float(s["step_refresh_mm"]), 11.0, 0.0, 0.001, "the per-refresh step reads 11.0")
+	check_eq(s["step_refresh_prop"], "Prop_Jug", "and its prop")
+	check_eq(s["staged"], 1, "staged yes")
+	check_eq(s["region_changes"], 0, "the fields after it still read")
+	check_eq(s["gpu"], "GPU n/a", "the GPU text stops before the look")
+	check_close(Line.step_refresh_bar_mm(120.0), 12.5, 0.0, 0.0001, "12.5 mm per refresh on a 120 Hz screen")
+	check_close(Line.step_refresh_bar_mm(60.0), 25.0, 0.0, 0.0001, "25 mm per refresh on a 60 Hz screen")
+	var no_step: Callable = func(bad: PackedStringArray) -> bool:
+		for b: String in bad:
+			if b.contains("prop step"):
+				return false
+		return true
+	check(no_step.call(Line.failures(s, 120, true)), "11.0 mm per refresh passes the step bar: %s" % str(Line.failures(s, 120, true)))
+	var old: Dictionary = Line.parse(T2_OD67_LINE.replace("prop step per refresh max 11.0 mm (Prop_Jug); ", "").replace(" staged yes,", ""))
+	check_eq(old["step_refresh_mm"], -1.0, "an older line has no per-refresh step")
+	check_eq(old["staged"], -1, "and no staged field")
+	check(not no_step.call(Line.failures(old, 120, true)), "so its 22.0 mm per frame fails at 120: %s" % str(Line.failures(old, 120, true)))
+	# FeedFrameTrace's own line at 120: 11 mm a refresh, and one slipped frame that carries 22 mm.
+	var t := FeedFrameTrace.new("qa od-67", 120.0)
+	var us: int = 1_000_000
+	var x: float = 0.0
+	for i: int in 200:
+		var slip: bool = i == 150
+		var step_us: int = 16_667 if slip else 8_333
+		us += step_us
+		x += 0.022 if slip else 0.011
+		var pos: Dictionary[StringName, Vector3] = {&"Prop_Spoon": Vector3(x, 0.0, 0.0)}
+		t.record(us, float(step_us) / 1_000_000.0, 120, &"qa", pos)
+	var f: Dictionary = Line.parse(t.line())
+	if not check(not f.is_empty(), "the OD-67 trace's line parses: %s" % t.line()):
+		return
+	check_close(float(f["step_mm"]), 22.0, 0.0, 0.05, "22 mm in the slipped frame")
+	check_close(float(f["step_refresh_mm"]), 11.0, 0.0, 0.05, "11 mm per refresh")
+	check_eq(f["staged"], 0, "staged no")
+	check(Line.failures(f, 120, true).is_empty(), "it passes at 120, judged per refresh: %s" % str(Line.failures(f, 120, true)))
+	var note: String = Line.slip_note(f, 120)
+	check(note.contains("a slipped frame") and note.contains("22.0 mm"), "and the gate notes the slip: %s" % note)
+	check_eq(Line.slip_note(Line.parse(DEVICE_120_LINE), 120), "", "no note when the per-refresh step is absent")
+	var fast: PackedStringArray = Line.failures(Line.parse(t.line().replace("per refresh max 11.0 mm", "per refresh max 13.0 mm")), 120, true)
+	check(fast.size() == 1 and fast[0].contains("13.0 mm") and fast[0].contains("per refresh"),
+		"13 mm per refresh fails, a speed bug: %s" % str(fast))
+
+
 func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(ResourceLoader.exists(SCENE), "feed_pace.tscn exists")
 	var gate: GDScript = load(GATE) as GDScript
 	check(gate != null and gate.can_instantiate(), "feed_pace_gate.gd parses")
 	var pace: String = FileAccess.get_file_as_string("res://src/view/dev/feed_pace.gd")
-	for flag: String in ["--pace=", "--mode=", "--csv=", "FEED_PACE done", "active fps", "NOT VALID", "trace.line()"]:
+	for flag: String in ["--pace=", "--mode=", "--csv=", "FEED_PACE done", "active fps", "feed fps", "NOT VALID",
+			"trace.line()"]:
 		check(pace.contains(flag), "feed_pace.gd still has %s" % flag)
 	var sh: String = FileAccess.get_file_as_string(SCRIPT_SH)
 	check(sh.contains("res://src/view/dev/feed_pace.tscn"), "perf_6d_mac.sh runs feed_pace")
@@ -143,5 +199,7 @@ func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(sh.contains("--max-fps=") and sh.contains('-- --log="$log" --mode="$mode" \\\n\t\t${extra[@]'),
 		"--max-fps reaches the game and the gate alike")
 	var gate_text: String = FileAccess.get_file_as_string(GATE)
-	check(gate_text.contains("var cap: int = rule") and gate_text.contains("D-124 says"),
-		"the gate requires D-124's cap and checks the Session's against it (side branch qa-6d-d124-t1)")
+	check(gate_text.contains("var cap: int = chosen if chosen > 0 else rule") and gate_text.contains("D-124 says"),
+		"the gate takes the Session's feed fps when printed, else D-124's rule, and checks one against the other")
+	check(gate_text.contains("Line.judged_step(") and gate_text.contains("Line.slip_note("),
+		"and judges the prop step per refresh when the line has it (OD-67)")
