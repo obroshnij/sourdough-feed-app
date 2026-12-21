@@ -1057,6 +1057,9 @@ func _probe_commit_at(cap: int) -> void:
 			check(flushed_at >= 0, "%s: the trace flushes" % tag)
 			check_eq(trace.look, FeedFrameTrace.look_text(world.jar.visuals), "%s: QA-P6-55, the look at the flush" % tag)
 			check(trace.line().ends_with(", " + trace.look), "%s: after the GPU: %s" % [tag, trace.line()])
+			check_eq(trace.staged, place != &"counter", "%s: staged only away from the counter" % tag)
+			check(trace.line().contains(", staged %s, " % ("yes" if place != &"counter" else "no")),
+					"%s: the line says where it ran" % tag)
 			if ending == JarDraft.ENDING_APPLIED:
 				check(trace.commit_ms >= 0.0, "%s: the commit frame is recorded (%s)" % [tag, trace.line()])
 				check(trace.line().contains("commit ") and not trace.line().contains("commit n/a"),

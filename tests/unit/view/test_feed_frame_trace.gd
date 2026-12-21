@@ -174,3 +174,43 @@ func test_the_look_goes_last_after_the_gpu_times() -> void:
 	t.look = FeedFrameTrace.look_text(v)
 	check_eq(t.look, "crumb 1.00 liquid 0.00", "the look's text")
 	check(t.line().ends_with("GPU n/a, crumb 1.00 liquid 0.00"), "last, after the GPU: %s" % t.line())
+
+
+## OD-67: at 120 a frame that slips one refresh carries two refreshes' motion. The per-refresh step reads it as a
+## speed (22 mm over 2 refreshes is 11 mm, under 12.5), while "prop step max" stays the raw per-frame step. The
+## feed says where it ran ("staged no" unless the caller sets it), and QA's parser reads the new line the same.
+func test_od_67_the_prop_step_per_refresh_and_where_the_feed_ran() -> void:
+	check_eq(FeedFrameTrace.refreshes(8.3, 120.0), 1, "8.3 ms is one refresh at 120")
+	check_eq(FeedFrameTrace.refreshes(16.7, 120.0), 2, "16.7 ms is two")
+	check_eq(FeedFrameTrace.refreshes(0.1, 60.0), 1, "never under one")
+	var t := FeedFrameTrace.new("od67", 120.0)
+	var pos: Dictionary[StringName, Vector3] = {HandFeedProps.JUG: Vector3.ZERO, HandFeedProps.SPOON: Vector3.ZERO}
+	t.record(0, 0.0, 120, &"counter", pos)
+	pos[HandFeedProps.SPOON] = Vector3(0.010, 0.0, 0.0)
+	t.record(8333, 0.0083, 120, &"stir", pos)
+	pos[HandFeedProps.JUG] = Vector3(0.0, 0.022, 0.0)
+	t.record(25000, 0.0167, 120, &"stir", pos)
+	check_close(t.prop_refresh_max_mm, 11.0, 0.0, 1e-4, "the slip's 22 mm over 2 refreshes")
+	check_eq(t.prop_refresh_max_id, HandFeedProps.JUG, "the jug's")
+	check(t.line().contains("prop step max 22.0 mm (%s); prop step per refresh max 11.0 mm (%s);"
+			% [HandFeedProps.JUG, HandFeedProps.JUG]), "both in the line: %s" % t.line())
+	check(t.line().contains("commit n/a, staged no, entry max"), "staged no by default: %s" % t.line())
+	t.staged = true
+	check(t.line().contains(", staged yes, "), "staged yes: %s" % t.line())
+	var f: Dictionary = preload("res://tests/perf/feed_pace_line.gd").parse(t.line())
+	check(not f.is_empty(), "QA's parser reads the line")
+	if not f.is_empty():
+		check_close(float(f["step_mm"]), 22.0, 0.0, 0.05, "and its prop step max is the raw step")
+		check_eq(String(f["step_prop"]), String(HandFeedProps.JUG), "named")
+		check_eq(int(f["region_changes"]), 0, "the fields after it still read")
+
+
+## D-124: feed_pace's done line keeps "active fps N" and adds "feed fps N" from Session.feed_fps() when there is one.
+func test_feed_pace_done_line_carries_the_feed_fps() -> void:
+	var pace: GDScript = load("res://src/view/dev/feed_pace.gd")
+	var line: String = pace.call(&"done_line", "/tmp/x.csv", 60, 120, 0)
+	check_eq(line, "FEED_PACE done /tmp/x.csv, active fps 60, feed fps 120", "with the feed's cap")
+	check_eq(String(pace.call(&"done_line", "/tmp/x.csv", 60, -1, 2)),
+			"FEED_PACE done /tmp/x.csv, active fps 60 (NOT VALID: focus lost 2 times)", "without one, and not valid")
+	var session: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"Session")
+	check(session != null and session.has_method(&"feed_fps"), "the Session has feed_fps()")
