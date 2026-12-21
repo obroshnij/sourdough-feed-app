@@ -42,6 +42,14 @@ var steps: Array[StringName] = []
 ## The largest per-frame move of any prop each frame (mm), and each prop's own largest.
 var prop_mm := PackedFloat64Array()
 var prop_max_mm: Dictionary[StringName, float] = {}
+## OD-67: the largest step of any prop divided by the display refreshes its frame took, and that prop. At 120 a
+## frame that slips one refresh carries two refreshes' motion: this reads it as a speed, against the 60 fps bar
+## per refresh at any cap (12.5 mm on a 120 Hz screen).
+var prop_refresh_max_mm: float = 0.0
+var prop_refresh_max_id: StringName = &""
+## The feed ran away from the counter, staged there (World.staged_place()): its ending is a cut, the props go at
+## once. The caller sets it; the line says "staged yes" or "staged no".
+var staged: bool = false
 ## The commit's frame interval (ms), -1 until one is recorded.
 var commit_ms: float = -1.0
 ## The starter's look when the trace ends, look_text()'s "crumb 1.00 liquid 0.00" (QA-P6-55). Empty leaves it
@@ -125,6 +133,10 @@ func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictio
 			worst = d
 			worst_id = n
 	_last_pos = pos.duplicate()
+	var per_refresh: float = worst / float(refreshes(iv, refresh_hz))
+	if per_refresh > prop_refresh_max_mm:
+		prop_refresh_max_mm = per_refresh
+		prop_refresh_max_id = worst_id
 	if _commit_next:
 		_commit_next = false
 		commit_ms = iv
@@ -167,11 +179,15 @@ static func percentile(values: PackedFloat64Array, p: float) -> float:
 ## Each interval in whole display refreshes (at least 1), counted: {refreshes: count}.
 static func refresh_buckets(intervals: PackedFloat64Array, hz: float) -> Dictionary[int, int]:
 	var out: Dictionary[int, int] = {}
-	var period: float = 1000.0 / maxf(hz, 1.0)
 	for iv: float in intervals:
-		var k: int = maxi(roundi(iv / period), 1)
+		var k: int = refreshes(iv, hz)
 		out[k] = int(out.get(k, 0)) + 1
 	return out
+
+
+## The display refreshes an interval of `iv_ms` took on an `hz` screen, at least 1.
+static func refreshes(iv_ms: float, hz: float) -> int:
+	return maxi(roundi(iv_ms * maxf(hz, 1.0) / 1000.0), 1)
 
 
 ## The intervals recorded while the cap was `cap`.
@@ -222,6 +238,7 @@ func summary() -> Dictionary:
 		"p99": percentile(interval_ms, 0.99), "max": percentile(interval_ms, 1.0),
 		"entry_max": percentile(entry, 1.0), "over_17": over.x, "over_33": over.y, "over_50": over.z,
 		"prop_max_mm": float(prop_step_max()[1]), "prop_max_id": prop_step_max()[0], "commit_ms": commit_ms,
+		"prop_refresh_max_mm": prop_refresh_max_mm, "prop_refresh_max_id": prop_refresh_max_id, "staged": staged,
 		"gpu_p50": percentile(gpu_ms_list, 0.50), "gpu_p95": percentile(gpu_ms_list, 0.95),
 		"gpu_max": percentile(gpu_ms_list, 1.0), "cpu_p50": percentile(cpu_ms_list, 0.50),
 		"cpu_p95": percentile(cpu_ms_list, 0.95), "cpu_max": percentile(cpu_ms_list, 1.0),
@@ -243,13 +260,15 @@ func line() -> String:
 			parts.append("%dx%d" % [k, b[k]])
 		caps_text.append("cap %d %.1f s (refreshes %s)" % [c, secs[c], " ".join(parts)])
 	var commit_text: String = "commit %.1f ms" % commit_ms if commit_ms >= 0.0 else "commit n/a"
-	return ("[feed] %s: %d frames in %.1f s, p50 %.1f p95 %.1f p99 %.1f max %.1f ms, %s, entry max %.1f ms, after"
-		+ " entry over 17.5 ms %d, over 33.4 ms %d, over 50 ms %d; %s; cap changes %d; %.0f Hz screen; prop step max"
-		+ " %.1f mm (%s); jar region changes %d; render CPU p50 %.2f p95 %.2f max %.2f ms, %s") % [label,
+	return ("[feed] %s: %d frames in %.1f s, p50 %.1f p95 %.1f p99 %.1f max %.1f ms, %s, staged %s, entry max %.1f"
+		+ " ms, after entry over 17.5 ms %d, over 33.4 ms %d, over 50 ms %d; %s; cap changes %d; %.0f Hz screen; prop"
+		+ " step max %.1f mm (%s); prop step per refresh max %.1f mm (%s); jar region changes %d; render CPU p50 %.2f"
+		+ " p95 %.2f max %.2f ms, %s") % [label,
 		int(s["frames"]), float(s["total_s"]), float(s["p50"]), float(s["p95"]), float(s["p99"]), float(s["max"]),
-		commit_text, float(s["entry_max"]), int(s["over_17"]), int(s["over_33"]), int(s["over_50"]),
-		", ".join(caps_text), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
-		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", region_changes,
+		commit_text, "yes" if staged else "no", float(s["entry_max"]), int(s["over_17"]), int(s["over_33"]),
+		int(s["over_50"]), ", ".join(caps_text), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
+		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", prop_refresh_max_mm,
+		String(prop_refresh_max_id) if prop_refresh_max_id != &"" else "none", region_changes,
 		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)] \
 		+ (", " + look if not look.is_empty() else "")
 

@@ -105,10 +105,17 @@ func _session_ignores_focus_loss() -> bool:
 	return s != null and s.has_method(&"ignores_focus_loss") and bool(s.call(&"ignores_focus_loss"))
 
 
-## The cap a feed should hold (Session.active_fps(), 60 unless a debug --max-fps).
+## The main screen's active cap (Session.active_fps(), 60 unless a debug --max-fps). Not the feed's since D-124.
 func _active_fps() -> int:
 	var s: Node = _session()
 	return int(s.call(&"active_fps")) if s != null and s.has_method(&"active_fps") else 60
+
+
+## The cap the Session picks for a feed (D-124's Session.feed_fps(): the screen's rate on a 120 Hz screen, else
+## the active cap). -1 when the Session has none, and the done line leaves it off.
+func _feed_fps() -> int:
+	var s: Node = _session()
+	return int(s.call(&"feed_fps")) if s != null and s.has_method(&"feed_fps") else -1
 
 
 func _on_draft(d: JarDraft, _v: VisualParams) -> void:
@@ -117,6 +124,8 @@ func _on_draft(d: JarDraft, _v: VisualParams) -> void:
 		trace = FeedFrameTrace.new("paced %s, %.1f s pauses" % [mode, pace_s], DisplayServer.screen_get_refresh_rate())
 		trace.keep_rows = true
 		FeedFrameTrace.set_measuring(get_viewport(), true)
+	if trace != null and world != null and world.staged_place() != &"":
+		trace.staged = true
 
 
 func _on_post_draw() -> void:
@@ -262,10 +271,17 @@ func _finish() -> void:
 		var path: String = "user://" + csv_name
 		trace.write_csv(path)
 		FeedFrameTrace.set_measuring(get_viewport(), false)
-		print("FEED_PACE done %s, active fps %d%s" % [ProjectSettings.globalize_path(path), _active_fps(),
-			"" if _focus_lost == 0 else " (NOT VALID: focus lost %d times)" % _focus_lost])
+		print(done_line(ProjectSettings.globalize_path(path), _active_fps(), _feed_fps(), _focus_lost))
 	if not keep_open:
 		get_tree().quit()
+
+
+## The FEED_PACE done line. QA's gate (tests/perf/feed_pace_gate.gd) reads "active fps N", and "feed fps N" when
+## the Session gives one (`feed_fps` -1 leaves it off).
+static func done_line(csv_path: String, active_fps: int, feed_fps: int, focus_lost: int) -> String:
+	return "FEED_PACE done %s, active fps %d%s%s" % [csv_path, active_fps,
+		", feed fps %d" % feed_fps if feed_fps > 0 else "",
+		"" if focus_lost == 0 else " (NOT VALID: focus lost %d times)" % focus_lost]
 
 
 func _bus_emit(sig: StringName, args: Array) -> void:

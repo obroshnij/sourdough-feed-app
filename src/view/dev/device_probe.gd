@@ -231,6 +231,9 @@ func _on_feed_draft_changed(_draft: JarDraft, _visuals: VisualParams) -> void:
 		_feed = FeedFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
 		_feed_ending = &""
 		FeedFrameTrace.set_measuring(get_viewport(), true)
+	# World begins the feed (and stages it) on this same signal, before this probe hears it.
+	if _feed != null and world.staged_place() != &"":
+		_feed.staged = true
 
 
 func _on_hand_feed_ended(ending: StringName) -> void:
