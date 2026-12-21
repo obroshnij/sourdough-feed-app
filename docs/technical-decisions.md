@@ -315,7 +315,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - One new journal kind, `adjust`, with no save version bump (`data-models.md` §9.5). No migration: blends already fit `last_feed`.
   - The action carries exact grams, so D-109's whole grams lapse.
   - `FeedBounds`, `FeedAmounts`, the feed sheet, the step panel and the Mix sequence go. T3's went in wave 2 and T1's in wave 3 (0135504, `architecture.md` §17.9).
-  - A feed costs a minute or two at its cap (120 on a 120 Hz screen, else 60) instead of mostly 30. The idle cap returns 3 s after the props leave.
+  - A feed costs a minute or two at its cap (120 on a 120 Hz screen, else 60) instead of mostly 30. The idle cap returns 3 s after the props leave. T1 built the cap in 122ccd3 as `GameSession.feed_fps()`, with the pure rule `feed_fps_for(refresh_hz)` (`architecture.md` §17.7 point 4).
   - The comeback counts take only a feed at full strength (q = 1), so a pinch of flour can't earn `resilient` (gd-6d).
 - **Evidence.**
   - Read in the code:
