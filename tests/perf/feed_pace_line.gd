@@ -1,21 +1,29 @@
 extends RefCounted
 ## QA, 6D (test-plan §7 PERF-6D-mac, QA-P6-35): reads FeedFrameTrace's `[feed]` line, as feed_pace prints it, and
-## judges it by what the Mac can show honestly: 0 cap changes and one cap, the active one; no prop step over
-## 25 mm (ux §25.11); no jar region change before the ending (REGION_CHANGES_MAX); a run that kept the window's
-## focus. Frame times are Mac estimates and are only printed: the 20% regression rule needs a baseline run first
-## (test-plan §7). Used by feed_pace_gate.gd (tools/qa/perf_6d_mac.sh) and tested headless by test_feed_pace.gd.
+## judges it by what the Mac can show honestly: 0 cap changes and one cap, the feed's (D-124: the screen's refresh
+## rate when it reports 120 Hz or more, else 60, and a debug --max-fps wins); no prop step over 1.5 m/s at that cap
+## (ux §25.11: 25 mm at 60, 12.5 mm at 120, OD-65); no jar region change before the ending (REGION_CHANGES_MAX); a
+## run that kept the window's focus; at a cap of 120 or more, at least 99% of frames in one refresh (D-124's bar,
+## measured on this Mac at 99.89 to 99.96% with --max-fps=120, Mac estimate). Frame times are Mac estimates and are
+## only printed: the 20% regression rule needs a baseline run first (test-plan §7).
+## Used by feed_pace_gate.gd (tools/qa/perf_6d_mac.sh) and tested headless by test_feed_pace.gd.
 
-## ux §25.11: no prop moves more than 25 mm in one frame.
+## ux §25.11: no prop moves more than 25 mm in one frame at 60 fps, which is 1.5 m/s (HandFeedView.PROP_STEP_MAX_MM).
 const STEP_MAX_MM: float = 25.0
+const STEP_SPEED_MM_S: float = STEP_MAX_MM * 60.0
 ## PERF-6D: the jar region never changes during a feed. The trace counts region changes only until the feed's
 ## ending (t2's f32a02b, QA-P6-52), so the main region coming back after it doesn't count.
 const REGION_CHANGES_MAX: int = 0
+## D-124: a feed runs at the screen's rate when the screen reports at least this many Hz.
+const FEED_HZ_MIN: int = 120
+## D-124 and OD-65, the bar at 120: at least 99% of a feed's frames take one refresh. Gated at FEED_HZ_MIN and up.
+const ONE_REFRESH_MIN: float = 0.99
 const NUMBER: String = "(-?[0-9]+(?:\\.[0-9]+)?)"
 
 
 ## The line's fields: label, frames, total_s, p50, p95, p99, max_ms, commit_ms (-1 for n/a), entry_max_ms,
-## over_17, over_33, over_50, caps ({cap: seconds}), cap_changes, hz, step_mm, step_prop, region_changes,
-## cpu_p50, cpu_p95, cpu_max, gpu. Empty when the line isn't a `[feed]` line.
+## over_17, over_33, over_50, caps ({cap: seconds}), refreshes ({cap: {refreshes: frames}}), cap_changes, hz,
+## step_mm, step_prop, region_changes, cpu_p50, cpu_p95, cpu_max, gpu. Empty when the line isn't a `[feed]` line.
 static func parse(line: String) -> Dictionary:
 	var at: int = line.find("[feed] ")
 	if at < 0:
@@ -51,15 +59,55 @@ static func parse(line: String) -> Dictionary:
 	out["step_mm"] = step.get_string(1).to_float()
 	out["step_prop"] = step.get_string(2)
 	var caps: Dictionary = {}
-	for c: RegExMatch in RegEx.create_from_string("cap ([0-9]+) %s s \\(refreshes" % NUMBER).search_all(s):
-		caps[int(c.get_string(1))] = c.get_string(2).to_float()
+	var refreshes: Dictionary = {}
+	var bucket := RegEx.create_from_string("([0-9]+)x([0-9]+)")
+	for c: RegExMatch in RegEx.create_from_string("cap ([0-9]+) %s s \\(refreshes([^)]*)\\)" % NUMBER).search_all(s):
+		var cap: int = int(c.get_string(1))
+		caps[cap] = c.get_string(2).to_float()
+		var b: Dictionary = {}
+		for k: RegExMatch in bucket.search_all(c.get_string(3)):
+			b[k.get_string(1).to_int()] = k.get_string(2).to_int()
+		refreshes[cap] = b
 	out["caps"] = caps
+	out["refreshes"] = refreshes
 	out["gpu"] = s.substr(s.rfind("GPU"))
 	return out
 
 
-## What fails the Mac gate for one run, empty when it passes. `active` is the cap the feed must hold.
-static func failures(f: Dictionary, active: int, valid: bool) -> PackedStringArray:
+## D-124: the cap a feed holds on a screen that reports `hz`. A debug --max-fps=<n> (`max_fps` above 0) wins.
+## Otherwise the screen's rate, rounded, when it is FEED_HZ_MIN or more, else ACTIVE_FPS. Headless reports no rate
+## (FeedFrameTrace then says 60), so it gets ACTIVE_FPS.
+static func feed_cap(hz: float, max_fps: int = 0) -> int:
+	if max_fps > 0:
+		return max_fps
+	var r: int = roundi(hz)
+	return r if r >= FEED_HZ_MIN else GameSession.ACTIVE_FPS
+
+
+## The largest prop step allowed at `cap`, in mm: the same 1.5 m/s (25 mm at 60, 12.5 mm at 120).
+static func step_bar_mm(cap: int) -> float:
+	return STEP_SPEED_MM_S / float(maxi(cap, 1))
+
+
+## The share of the frames at `cap` that took exactly one refresh, 0 to 1 (-1 when the line has none at that cap).
+static func one_refresh_share(f: Dictionary, cap: int) -> float:
+	return share_in(f, cap, 1)
+
+
+## The share of the frames at `cap` that took exactly `refreshes` refreshes, 0 to 1 (-1 when there are none at `cap`).
+## An even cadence at `cap` puts them all in roundi(hz / cap): 1 at 120 on a 120 Hz screen, 2 at 60 on it.
+static func share_in(f: Dictionary, cap: int, refreshes: int) -> float:
+	var all: Dictionary = f.get("refreshes", {})
+	var b: Dictionary = all.get(cap, {})
+	var total: int = 0
+	for k: int in b:
+		total += int(b[k])
+	return float(int(b.get(refreshes, 0))) / float(total) if total > 0 else -1.0
+
+
+## What fails the Mac gate for one run, empty when it passes. `cap` is the cap the feed must hold (feed_cap()),
+## and the prop step bar and, at 120 and up, the one-refresh bar follow it.
+static func failures(f: Dictionary, cap: int, valid: bool) -> PackedStringArray:
 	var out := PackedStringArray()
 	if f.is_empty():
 		out.append("no [feed] line")
@@ -69,10 +117,14 @@ static func failures(f: Dictionary, active: int, valid: bool) -> PackedStringArr
 	if int(f["cap_changes"]) != 0:
 		out.append("cap changes %d (want 0)" % int(f["cap_changes"]))
 	var caps: Dictionary = f["caps"]
-	if caps.size() != 1 or not caps.has(active):
-		out.append("caps %s (want only %d)" % [str(caps), active])
-	if float(f["step_mm"]) > STEP_MAX_MM:
-		out.append("prop step %.1f mm on %s (want %.0f mm or less)" % [float(f["step_mm"]), f["step_prop"], STEP_MAX_MM])
+	if caps.size() != 1 or not caps.has(cap):
+		out.append("caps %s (want only %d)" % [str(caps), cap])
+	var bar: float = step_bar_mm(cap)
+	if float(f["step_mm"]) > bar + 0.001:
+		out.append("prop step %.1f mm on %s (want %.1f mm or less at %d)" % [float(f["step_mm"]), f["step_prop"], bar, cap])
+	var share: float = one_refresh_share(f, cap)
+	if cap >= FEED_HZ_MIN and share >= 0.0 and share < ONE_REFRESH_MIN:
+		out.append("one refresh %.2f%% of frames at %d (want %.0f%% or more)" % [share * 100.0, cap, ONE_REFRESH_MIN * 100.0])
 	if int(f["region_changes"]) > REGION_CHANGES_MAX:
 		out.append("jar region changes %d (want %d)" % [int(f["region_changes"]), REGION_CHANGES_MAX])
 	if int(f["frames"]) < 60:

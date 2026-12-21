@@ -6,9 +6,12 @@
 #   tools/qa/perf_6d_mac.sh                  hand, then assist, 4 s pauses, the at_peak fixture
 #   tools/qa/perf_6d_mac.sh --modes=hand     one mode
 #   tools/qa/perf_6d_mac.sh --pace=1         shorter pauses (under IDLE_AFTER_S, so no cap could drop anyway)
+#   tools/qa/perf_6d_mac.sh --max-fps=120    passes T1's debug --max-fps=<n> to the game (a forced feed cap)
 #
-# Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the active cap, no prop step over 25 mm, no jar
-# region change before the ending (QA-P6-52, fixed in f32a02b), a run that kept focus (feed_pace gets T1's --ignore-focus-loss).
+# Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the feed's cap (D-124's, read from the line's
+# "Hz screen": the screen's rate when it reports 120 Hz or more, else 60; a --max-fps wins), no prop step over 1.5 m/s at that cap
+# (25 mm at 60, 12.5 mm at 120), at 120 and up at least 99% of frames in one refresh, no jar region change before
+# the ending (QA-P6-52, fixed in f32a02b), a run that kept focus (feed_pace gets T1's --ignore-focus-loss).
 # Frame times are printed only.
 # Needs a window: the Mac unlocked and awake (a locked Mac stalls a windowed run, test-plan §9.3). The game runs on
 # user://saves_qa_hand_feed in this checkout's own user:// (QA-P6-48), booted from the fixture, so no real save
@@ -21,13 +24,15 @@ FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 MODES="hand assist"
 PACE=4
 TIMEOUT_S=240
+MAX_FPS=""
 
 for a in "$@"; do
 	case "$a" in
 		--modes=*) MODES="${a#--modes=}"; MODES="${MODES//,/ }" ;;
 		--pace=*) PACE="${a#--pace=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
-		-h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		--max-fps=*) MAX_FPS="${a#--max-fps=}" ;;
+		-h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -66,7 +71,7 @@ fi
 godot_qa() { env "$QA_ENV" "$GODOT" "$@"; }
 
 echo "PERF-6D-mac, Mac estimate (not a device result). $(date '+%Y-%m-%d %H:%M')" | tee "$SUMMARY"
-echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  modes: $MODES  pace: $PACE s" | tee -a "$SUMMARY"
+echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  modes: $MODES  pace: $PACE s  max-fps: ${MAX_FPS:-none}" | tee -a "$SUMMARY"
 echo "machine: $(sysctl -n machdep.cpu.brand_string 2>/dev/null)  load: $(sysctl -n vm.loadavg 2>/dev/null)" | tee -a "$SUMMARY"
 
 if ! godot_qa --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
@@ -77,17 +82,19 @@ fi
 worst=0
 for mode in $MODES; do
 	log="$OUT/$mode.log"
+	extra=()
+	[ -n "$MAX_FPS" ] && extra=(--max-fps="$MAX_FPS")
 	# An outer alarm, as in tests/run.sh: SIGALRM survives exec, so a hang exits 142.
 	perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "perf_6d_mac.sh: cannot exec $ARGV[0]: $!\n"' \
 		"$TIMEOUT_S" env "$QA_ENV" "$GODOT" --path "$ROOT" res://src/view/dev/feed_pace.tscn -- \
 		--fixture="$FIXTURE" --qa-hand-feed=open --pace="$PACE" --mode="$mode" --csv="feed_pace_${mode}_${PACE}.csv" \
-		--ignore-focus-loss > "$log" 2>&1
+		--ignore-focus-loss ${extra[@]+"${extra[@]}"} > "$log" 2>&1
 	rc=$?
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error' "$log" | tr -d ' ')
 	echo "$mode: exit=$rc script_errors=$errors log=$log" | tee -a "$SUMMARY"
 	grep -E '^FEED_PACE (no|the lid never)' "$log" | tee -a "$SUMMARY"
 	godot_qa --headless --path "$ROOT" -s res://tests/perf/feed_pace_gate.gd -- --log="$log" --mode="$mode" \
-		> "$OUT/$mode.gate.log" 2>&1
+		${extra[@]+"${extra[@]}"} > "$OUT/$mode.gate.log" 2>&1
 	grc=$?
 	grep -E '^PERF_6D' "$OUT/$mode.gate.log" | tee -a "$SUMMARY"
 	if [ "$errors" != 0 ] && [ "$grc" = 0 ]; then
