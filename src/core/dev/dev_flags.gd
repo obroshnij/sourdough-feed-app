@@ -11,9 +11,10 @@ extends RefCounted
 ##                       QA-P6-39), `commit` included. The game runs on user://saves_qa_hand_feed, never the real
 ##                       save; T3's driver reads the point through Session.qa_hand_feed_step(). Any other value,
 ##                       6C's step ids included, is ignored.
-##   --max-fps=<n>       6D (architecture §17.7 point 4): the frame cap while interacting, in place of
-##                       GameSession.ACTIVE_FPS (Session.active_fps()), for the 120 fps device test. A whole number
-##                       from 1 to MAX_FPS_LIMIT; anything else is ignored. The idle cap stays IDLE_FPS.
+##   --max-fps=<n>       6D (architecture §17.7 point 4): the frame cap while interacting and during a feed, in
+##                       place of GameSession.ACTIVE_FPS and the feed's screen rate (Session.active_fps(),
+##                       Session.feed_fps(), D-124), for device test runs. A whole number from 1 to MAX_FPS_LIMIT;
+##                       anything else is ignored. The idle cap stays IDLE_FPS.
 ##   --ignore-focus-loss  D-116: on desktop, focus out and in are not a background or a resume
 ##                       (Session.ignores_focus_loss()), so a windowed QA run behind other windows stays valid.
 ## In release builds every field stays empty: parse_args() ignores every flag unless `debug` is true.
@@ -25,7 +26,7 @@ var capture: String = ""
 var qa_save_loop: bool = false
 ## &"" or one of QA_HAND_FEED_POINTS (QA_HAND_FEED_COMMIT is one).
 var qa_hand_feed: StringName = &""
-## 0 = no override, else the active frame cap.
+## 0 = no override, else the active and the feed's frame cap.
 var max_fps: int = 0
 var ignore_focus_loss: bool = false
 

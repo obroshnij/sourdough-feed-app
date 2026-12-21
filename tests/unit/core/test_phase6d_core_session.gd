@@ -229,8 +229,9 @@ func test_frame_cap_sources() -> void:
 	var was: int = Engine.max_fps
 	var s := GameSession.new()
 	s.on_frame_cap_held(&"view", true)
-	s.on_frame_cap_held(&"ui", true)
 	check_eq(Engine.max_fps, s.active_fps(), "a held source raises the cap")
+	s.on_frame_cap_held(&"ui", true)
+	check_eq(Engine.max_fps, s.feed_fps(), "the feed's hold raises it to the feed's rate (D-124)")
 	s.on_frame_cap_held(&"view", false)
 	check_eq(s.frame_cap_sources(), [&"ui"] as Array[StringName], "one letting go keeps the other")
 	s.on_frame_cap_held(GameSession.LEGACY_CAP_SOURCE, true)
@@ -248,6 +249,86 @@ func test_frame_cap_sources() -> void:
 			var args: Array = sig["args"]
 			check_eq([args.size(), args[0]["name"], args[1]["name"]], [2, "source", "held"], "its arguments")
 	check(found, "Bus.frame_cap_held exists")
+
+
+## D-124 (OD-65): the rule, pure. The screen's rate, rounded and capped at 120, when it is 120 Hz or more.
+func test_d124_feed_fps_for_the_screen_rate() -> void:
+	if not require(&"p6d_core"):
+		return
+	var cases: Array[Array] = [
+		[60.0, 60], [90.0, 60], [119.4, 60], [119.88, 120], [120.0, 120], [144.0, 120], [240.0, 120],
+		[-1.0, 60], [0.0, 60],
+	]
+	for c: Array in cases:
+		check_eq(GameSession.feed_fps_for(float(c[0])), int(c[1]), "%.2f Hz" % float(c[0]))
+	var s := GameSession.new()
+	var hz: int = roundi(DisplayServer.screen_get_refresh_rate())
+	check_eq(s.screen_refresh_hz(), hz, "the display server's rate, rounded (%d here)" % hz)
+	check_eq(s.feed_fps(), GameSession.feed_fps_for(hz), "feed_fps() applies the rule to it")
+	s.set_screen_refresh_hz(120.0)
+	check_eq(s.feed_fps(), 120, "a 120 Hz screen: 120")
+	s.set_screen_refresh_hz(60.0)
+	check_eq(s.feed_fps(), GameSession.ACTIVE_FPS, "a 60 Hz screen: 60")
+	s.free()
+
+
+## D-124: from the Feed tap (UiRoot's `ui` hold) until the props have left (World's `view` hold lets go after
+## the ending), every hold gets the feed's rate. Before and after, and on a 60 Hz screen, active_fps().
+func test_d124_the_feed_window_holds_the_screen_rate() -> void:
+	if not require(&"p6d_core"):
+		return
+	var was: int = Engine.max_fps
+	var s := GameSession.new()
+	s.set_screen_refresh_hz(120.0)
+	s.on_frame_cap_held(GameSession.LEGACY_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "a touch before the feed: 60")
+	s.on_frame_cap_held(GameSession.VIEW_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "a view animation before the feed: 60")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	check(s.feed_cap_on(), "the Feed tap starts the feed's window")
+	check_eq(Engine.max_fps, 120, "the Feed tap: 120")
+	s.on_frame_cap_held(GameSession.LEGACY_CAP_SOURCE, false)
+	s.on_frame_cap_held(GameSession.LEGACY_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, 120, "a touch-down during the feed keeps 120")
+	s.on_frame_cap_held(GameSession.LEGACY_CAP_SOURCE, false)
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, false)
+	check(s.feed_cap_on(), "the ending, with the props still leaving: still the feed's window")
+	check_eq(Engine.max_fps, 120, "still 120 while the props leave")
+	s.on_frame_cap_held(GameSession.VIEW_CAP_SOURCE, false)
+	check(not s.feed_cap_on(), "the props have left: the window ends")
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "back to active_fps(), then idle as before")
+	check(s.frame_cap_sources().is_empty(), "nothing holds")
+	s.on_frame_cap_held(GameSession.VIEW_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "a lift or turn after the feed: 60")
+	s.on_frame_cap_held(GameSession.VIEW_CAP_SOURCE, false)
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, false)
+	check(not s.feed_cap_on(), "an ending with no view hold ends the window at once")
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "60")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	s.on_frame_cap_held(GameSession.VIEW_CAP_SOURCE, true)
+	s.release_frame_caps()
+	check(not s.feed_cap_on(), "release_frame_caps() ends the window")
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "60")
+	s.set_screen_refresh_hz(60.0)
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, GameSession.ACTIVE_FPS, "a feed on a 60 Hz screen: 60")
+	s.release_frame_caps()
+	s.free()
+	Engine.max_fps = was
+
+
+## D-124's window reads T3's and T2's source names. If either renames its source, the feed's rate would never
+## start or would end with the counter, so this pins them.
+func test_d124_the_cap_sources_match_the_ui_and_the_view() -> void:
+	if not require(&"p6d_core"):
+		return
+	var ui: String = FileAccess.get_file_as_string("res://src/ui/ui_root.gd")
+	check(ui.contains("bus.emit_signal(&\"frame_cap_held\", &\"%s\", held)" % GameSession.UI_CAP_SOURCE),
+		"UiRoot holds the counter's cap as `%s`" % GameSession.UI_CAP_SOURCE)
+	var world: String = FileAccess.get_file_as_string("res://src/view/world.gd")
+	check(world.contains("const FRAME_CAP_SOURCE: StringName = &\"%s\"" % GameSession.VIEW_CAP_SOURCE),
+		"World holds the view's cap as `%s`" % GameSession.VIEW_CAP_SOURCE)
 
 
 func test_the_lid_on_save_waits_only_inside_the_tree() -> void:

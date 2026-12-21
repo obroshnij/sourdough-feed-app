@@ -440,18 +440,31 @@ func test_max_fps_flag_is_debug_only_and_replaces_the_active_cap() -> void:
 	for bad: String in ["0", "-30", "241", "120.5", "fast", ""]:
 		check_eq(DevFlags.parse_args(["--max-fps=" + bad], true).max_fps, 0, "--max-fps=%s is ignored" % bad)
 	check_eq(DevFlags.parse_args(["--max-fps=240"], true).max_fps, DevFlags.MAX_FPS_LIMIT, "up to 240")
+	var was: int = Engine.max_fps
 	var s := GameSession.new()
 	check_eq(s.active_fps(), GameSession.ACTIVE_FPS, "no flag: ACTIVE_FPS")
 	s._flags = DevFlags.parse_args(["--max-fps=120"], true)
 	check_eq(s.active_fps(), 120, "the flag replaces it")
 	s._on_interaction_started()
 	check_eq(Engine.max_fps, 120, "and an interaction raises the cap to it")
+	# D-124: the flag overrides the feed's rate too, on any screen.
+	s.set_screen_refresh_hz(60.0)
+	check_eq(s.feed_fps(), 120, "the flag replaces the feed's rate on a 60 Hz screen")
+	s._flags = DevFlags.parse_args(["--max-fps=90"], true)
+	s.set_screen_refresh_hz(120.0)
+	check_eq(s.feed_fps(), 90, "and on a 120 Hz screen")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	check_eq(Engine.max_fps, 90, "a feed's hold raises the cap to it")
 	s.free()
+	Engine.max_fps = was
 	var src: String = FileAccess.get_file_as_string("res://src/core/game_session.gd")
 	check(src.contains("func active_fps() -> int:\n\tif OS.is_debug_build() and _flags.max_fps > 0:"),
 		"active_fps() reads the flag only in a debug build")
-	check(src.contains("\t\t_cap_held[source] = true\n\t\tEngine.max_fps = active_fps()"),
-		"the interaction cap goes through active_fps() (every held source, legacy included)")
+	check(src.contains("func feed_fps() -> int:\n\tif OS.is_debug_build() and _flags.max_fps > 0:"),
+		"feed_fps() reads the flag only in a debug build (D-124)")
+	check(src.contains("\t\t_cap_held[source] = true\n\t\tif source == UI_CAP_SOURCE:\n\t\t\t_feed_cap = true\n"
+		+ "\t\tEngine.max_fps = feed_fps() if _feed_cap else active_fps()"),
+		"every held source, legacy included, gets feed_fps() during a feed and active_fps() otherwise")
 
 
 func test_ignore_focus_loss_flag_keeps_a_windowed_run_in_the_foreground() -> void:
