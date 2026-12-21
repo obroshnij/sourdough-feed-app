@@ -1001,3 +1001,97 @@ func test_the_scale_reading_stays_inside_the_display() -> void:
 	_changed()
 	check(hf.label.pixel_size < HandFeedView.LABEL_PIXEL_M, "4 digits shrink")
 	check(hf.label_width_m(hf.label.pixel_size) <= HandFeedView.LABEL_MAX_W_M + 1e-5, "and fit")
+
+
+# ------------------------------------------------------------------ QA-P6-53: DeviceProbe's commit frame
+
+## One drawn frame in the device's order: World's _process (where the lid's snug sends T3's commit, so the ending
+## arrives here), then DeviceProbe's own _process (it's World's child), then RenderingServer.frame_post_draw.
+func _device_frame(probe: DeviceProbe, ending: StringName = &"", dt: float = DT) -> void:
+	_frame(dt)
+	if ending != &"":
+		_bus().emit_signal(&"hand_feed_ended", ending)
+	probe._process(dt)
+	probe._on_post_draw()
+
+
+## QA-P6-53: every applied feed's [feed] line has its commit frame, wherever the jar stands (at the counter the
+## props go out over EXIT_S; staged elsewhere they cut at once), at 60 and at 120. A canceled feed has none and
+## still flushes. The trace is read through the probe's own reference before the flush drops it.
+func test_qa_p6_53_device_probe_records_the_commit_frame_before_its_flush() -> void:
+	var cap_was: int = Engine.max_fps
+	for cap: int in [60, 120]:
+		_probe_commit_at(cap)
+	Engine.max_fps = cap_was
+
+
+func _probe_commit_at(cap: int) -> void:
+	Engine.max_fps = cap
+	var dt: float = 1.0 / float(cap)
+	for place: StringName in [&"counter", &"window_sill"]:
+		for ending: StringName in [JarDraft.ENDING_APPLIED, JarDraft.ENDING_CANCELED]:
+			var tag: String = "%d fps, %s, %s" % [cap, place, ending]
+			_new_world()
+			if place != &"counter":
+				world.set_place(place, false)
+			var probe := DeviceProbe.new(world)
+			world.add_child(probe)
+			probe.set_process(false)
+			_begin(0.0, false)
+			_changed()
+			for i: int in 30:
+				_device_frame(probe, &"", dt)
+			var trace: FeedFrameTrace = probe._feed
+			if not check(trace != null, "%s: the probe keeps a trace" % tag):
+				vp.free()
+				vp = null
+				world = null
+				continue
+			_device_frame(probe, ending, dt)
+			var flushed_at: int = -1
+			for i: int in int((HandFeedView.exit_s() + 0.5) / dt):
+				if probe._feed == null:
+					flushed_at = i
+					break
+				_device_frame(probe, &"", dt)
+			check(flushed_at >= 0, "%s: the trace flushes" % tag)
+			check_eq(trace.look, FeedFrameTrace.look_text(world.jar.visuals), "%s: QA-P6-55, the look at the flush" % tag)
+			check(trace.line().ends_with(", " + trace.look), "%s: after the GPU: %s" % [tag, trace.line()])
+			if ending == JarDraft.ENDING_APPLIED:
+				check(trace.commit_ms >= 0.0, "%s: the commit frame is recorded (%s)" % [tag, trace.line()])
+				check(trace.line().contains("commit ") and not trace.line().contains("commit n/a"),
+						"%s: the line has it: %s" % [tag, trace.line()])
+			else:
+				check(trace.line().contains("commit n/a"), "%s: no commit on a cancel" % tag)
+			vp.free()
+			vp = null
+			world = null
+
+
+## QA-P6-54: the crossfade cut's frame (staging at the feed's start and end, the lid's reduce-motion jumps) reads
+## back from an opaque viewport as RGB8. The texture made from it is RGBA8, so the GPU never gets RGB8 to convert.
+func test_qa_p6_54_the_cut_frame_texture_is_rgba8() -> void:
+	var img: Image = Image.create_empty(8, 4, false, Image.FORMAT_RGB8)
+	img.fill(Color(0.25, 0.5, 0.75))
+	var tex: ImageTexture = WorldView.cut_texture(img)
+	check_eq(tex.get_format(), Image.FORMAT_RGBA8, "the texture is RGBA8")
+	check_eq(Vector2i(tex.get_size()), Vector2i(8, 4), "same size")
+	check_close(img.get_pixel(3, 2).b, 0.75, 0.0, 0.01, "the color stays")
+	check_close(img.get_pixel(3, 2).a, 1.0, 0.0, 1e-6, "opaque")
+	var rgba: Image = Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	check_eq(WorldView.cut_texture(rgba).get_format(), Image.FORMAT_RGBA8, "an RGBA8 frame passes as it is")
+
+
+## QA-P6-55: the [render] main line ends with the jar's shown crumb and liquid (a dry crumb here).
+func test_qa_p6_55_the_render_line_ends_with_the_crumb_and_liquid() -> void:
+	_new_world()
+	var probe := DeviceProbe.new(world)
+	world.add_child(probe)
+	probe.set_process(false)
+	var v: VisualParams = StateLooks.look_for(&"at_peak").copy()
+	v.crumb = 0.8
+	v.liquid = 0.1
+	world.set_visuals(v)
+	var line: String = probe.render_line(PackedFloat64Array([16.7, 16.7, 16.7]))
+	check(line.begins_with("[render] main "), "the render line: %s" % line)
+	check(line.ends_with(", crumb 0.80 liquid 0.10"), "ends with the look: %s" % line)

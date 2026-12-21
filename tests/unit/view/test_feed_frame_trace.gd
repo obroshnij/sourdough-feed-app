@@ -142,3 +142,35 @@ func test_region_changes_stop_at_the_ending() -> void:
 		t.region_changed()
 		check_eq(t.region_changes, 1, "%s: the main region coming back after it doesn't" % ending)
 		check(t.line().contains("jar region changes 1;"), "%s: the line says 1: %s" % [ending, t.line()])
+
+
+## QA-P6-53: a marked commit stays pending until the next drawn frame records it, so DeviceProbe holds its flush
+## for it. The frame before any start isn't the commit's.
+func test_the_commit_is_pending_until_its_frame_is_recorded() -> void:
+	var t := FeedFrameTrace.new("pending", 120.0)
+	var pos: Dictionary[StringName, Vector3] = {}
+	check(not t.commit_pending(), "nothing marked")
+	t.mark_commit()
+	check(t.commit_pending(), "marked")
+	t.record(0, 0.0, 120, &"counter", pos)
+	check(t.commit_pending(), "the trace's first frame only starts the clock")
+	t.record(8333, 0.0083, 120, &"exit", pos)
+	check(not t.commit_pending(), "recorded")
+	check_close(t.commit_ms, 8.333, 0.0, 1e-3, "the commit's frame at 120 fps")
+	check(t.line().contains("commit 8.3 ms"), "in the line: %s" % t.line())
+
+
+## QA-P6-55: DeviceProbe's look goes last, after the GPU times, so feed_pace_line.gd reads the rest unchanged.
+## Without one (feed_pace) the line is as before.
+func test_the_look_goes_last_after_the_gpu_times() -> void:
+	var t := FeedFrameTrace.new("look", 120.0)
+	var pos: Dictionary[StringName, Vector3] = {}
+	t.record(0, 0.0, 120, &"counter", pos)
+	t.record(8333, 0.0083, 120, &"counter", pos)
+	check(t.line().ends_with("GPU n/a"), "no look unless one is set: %s" % t.line())
+	var v := VisualParams.new()
+	v.crumb = 1.0
+	v.liquid = 0.0
+	t.look = FeedFrameTrace.look_text(v)
+	check_eq(t.look, "crumb 1.00 liquid 0.00", "the look's text")
+	check(t.line().ends_with("GPU n/a, crumb 1.00 liquid 0.00"), "last, after the GPU: %s" % t.line())

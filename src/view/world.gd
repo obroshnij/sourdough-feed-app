@@ -1221,9 +1221,18 @@ func _on_cut(fade_s: float) -> void:
 		_cut_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cut_layer.add_child(_cut_rect)
 		add_child(_cut_layer)
-	_cut_rect.texture = ImageTexture.create_from_image(img)
+	_cut_rect.texture = cut_texture(img)
 	_cut_rect.modulate.a = 1.0
 	_cut_layer.visible = true
+
+
+## The cut's frame as a texture, always RGBA8 (QA-P6-54). An opaque viewport reads back as RGB8, which Metal
+## and Vulkan can't sample: Godot converted it on upload with a "not supported by hardware" warning, 2 to 6
+## times a feed on the iPhone. Converting here is the same CPU work without the warning.
+static func cut_texture(img: Image) -> ImageTexture:
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	return ImageTexture.create_from_image(img)
 
 
 func _step_cut(delta: float) -> void:
