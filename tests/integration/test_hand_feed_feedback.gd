@@ -53,11 +53,16 @@ func test_ac_42_18_a_whole_feed_by_hand_sends_each_moment_and_its_sound() -> voi
 			circle_files += 1
 	check_eq(circle_files, 2, "a stir_circle_1 or _2 file with each: %s" % str(sounds.slice(s_stir)))
 	check(sounds.slice(s_stir).has(JarAudio.SCRAPE), "feed_scrape on the way out: %s" % str(sounds.slice(s_stir)))
-	# Water to the top by the jug: feed_bound once at the stop.
+	# Water to the top by the jug: feed_bound once at the stop. The room is staged down to its last 15 g through
+	# the flow's own op path first (the jug's 30 g/s would take about 25 s to fill the brim's 776.5 g, D-128), so
+	# only the last grams and the stop are poured by the held jug.
+	flow.apply_op(JarDraft.OP_POUR_WATER, maxf(draft().room_g() - 15.0, 0.0))
+	await frames(10)
+	check_between(draft().room_g(), 2.0, 16.0, "at most 15 g of room left before the jug's last pour")
 	var f_full: int = order.size()
 	await _hold(&"jug", 0, "", func() -> bool: return draft().room_g() <= 1e-6, 8.0)
 	await frames(10)
-	check_eq(_moments(f_full).count(&"feed_bound"), 1, "feed_bound once at the 200 g stop: %s" % str(_moments(f_full)))
+	check_eq(_moments(f_full).count(&"feed_bound"), 1, "feed_bound once at the capacity's stop: %s" % str(_moments(f_full)))
 	# Lid on: the close stir, then the applied ending's moment as the lid snugs.
 	var f_end: int = order.size()
 	ui.counter.right_pill.pressed.emit()
