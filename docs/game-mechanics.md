@@ -932,12 +932,14 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 
 A small wordmark is allowed.
 
+**Words the card never uses** (sci-p8, SCI §14.3 to §14.5, proposed): "safe", "healthy", "ready to bake" or "ready to eat", health or probiotic claims, pH, smell lines, "older is better" or "immortal". "Doubled" only when `peak_rise` ≥ 1.85, and `peak_rise` resets at every action. Age is a record of care, not a ranking: King Arthur's bakers (2024) say age doesn't make a starter better, care does. The picture and every word come from the same state.
+
 **When sharing is offered:**
 
 | Situation | Share | The card |
 |---|---|---|
 | Every state not listed below | Yes | As above |
-| `unhealthy` | Yes | The true pill ("Needs care" with its icon). The stage word and Best rise are hidden, and there's no celebratory frame. "Mature" or "ready to bake" never sits next to warning signs (progression §4.1). |
+| `unhealthy`, or the watch stage in any state (`mold_risk` ≥ `SimConstants.MOLD_WATCH`, 0.3; sci-p8) | Yes | The true pill ("Needs care" with its icon when `unhealthy`), and only the warning signs the jar really shows. The stage word and Best rise are hidden. No badge, confetti, celebratory frame or praise. "Mature" or "ready to bake" never sits next to warning signs (progression §4.1). Locking these too is an option (game-design §12.5, choice 3). |
 | `moldy` | **No.** It's locked with a reason toast, like Feed. | Nothing ever renders a moldy jar to an image (rule 5). |
 | The empty jar | No. It's locked with a reason. | |
 | During the tour, before naming, or at the counter during a feed | No entry | |
@@ -1028,12 +1030,12 @@ If art's budget is tight, the minimum is the column at the brim, the ooze and th
 
 **The event** `rose_over_top` (new id, GD-P8-3; narrative owns the final id):
 - `info` tier, trigger type `threshold_cross`.
-- It fires on the first step since the last action where the brim caps the mass (`spilled_g` crosses 0 upward).
+- It fires on the first step since the last action where `spilled_g` reaches 5 g (sci-p8's tuned threshold). A few grams make only the smear, with no event and no journal line.
 - Once per rise cycle.
 - It fires in catch-up too, and goes in the return summary at "other info" priority.
 
 **The journal:**
-- One line per rise cycle: "About {g} g ran down the jar.", rounded to 10 g. Under 10 g it reads "A little ran down the jar."
+- One line per rise cycle that spilled 5 g or more: "About {g} g ran down the jar.", rounded to 10 g. From 5 g to under 10 g it reads "A little ran down the jar."
 - It's written when the cycle's spill is over: when `rise_phase` leaves `at_peak` (a starter can't rise again without a feed), or at the next commit, whichever comes first.
 - Its tap line gives real practice: wipe the rim, the threads, the lid and the outside. What ran out is discard, never scooped back in.
 
@@ -1054,13 +1056,14 @@ If art's budget is tight, the minimum is the column at the brim, the ooze and th
 | Entry | Settings, "Start a new starter", above "Erase all data" (ux-p7) |
 | Hidden | During the tour, before naming, and on the empty jar, where "Start again" is already on the main screen. Unreachable during a feed. |
 | `moldy` | The row opens today's mold discard flow (cause `mold`) instead, so the safety copy and the mold memorial always run (rule 5). |
-| Confirm | One step, with "Keep {name}" as the primary button and a 500 ms guard on the other. The copy (narrative) says the starter will be poured away and a new one started, and that the journal, what you've learned and your settings stay. No guilt, and no "abandon". |
+| Confirm | One step, with "Keep {name}" as the primary button and a 500 ms guard on the other. The copy (narrative) says the starter will be poured away and a new one started, and that the journal, what you've learned and your settings stay. No guilt, and no "abandon". It may honestly say that hunger, hooch, a stay in the fridge and even `unhealthy` come back with feeding (spec V31). It never implies the old starter was unsafe: only fuzz, or pink, orange or red streaks, means discard, and that's the mold flow (sci-p8). |
 | What happens | The same discard as after mold:<br>1. The jar is emptied and washed, with today's animation.<br>2. A memorial page with `cause = retired` (new id, GD-P8-4) closes the chapter.<br>3. ux §14.5's restart path follows: the restart page, naming with "Pick for me", then the new starter.<br>The restart page needs a start-over body. `RESTART_BODY_FIRST` and `_LATER` talk about a loss. "Not today" leaves the empty jar, as after mold. |
 | The new starter | Always a friend's spoonful at its peak (preset `restart`): `at_peak`, maturity 0.2, at the counter, Day 1.<br>`restart_preset()` counts only `mold` memorials, so M.'s spare stays the rescue after a first loss (§8.2).<br>Why not M.'s spare: that's a cold rescue framed as help after a loss, and a chosen fresh start should be ready to feed. |
 | The `retired` memorial | The same stats: days together, feeds, peaks, best rise and trait. There's no "unfed" line (`MEMORIAL_CAUSE_UNFED`) and no mourning. Narrative writes a farewell. `cause` is optional on load, and defaults to `mold`. |
 | Reset | Exactly what a mold restart resets:<br>- the starter: a new id and name, Day 1, maturity 0.2, stage lines and trait reveal;<br>- its history (`PlayerHistory.reset_for_new_starter()`): feeds, peaks, best rise, early feeds, and the routine and fridge marks;<br>- the place, back to the counter;<br>- the old starter's waiting events, and the pending notifications, which are planned again. |
 | Kept | - The journal, with the old chapter closed<br>- memorials<br>- unlocks and lessons<br>- `last_feed`, the player's recipe, so "Do it for me" repeats it<br>- the 14-day trait ring, which belongs to the player (D-064)<br>- achievements<br>- settings<br>- tour and coach flags<br>- notification decisions and the share reminder's state<br>- training-wheel fades |
 | Erase all data | Unchanged (D-062). It's still the way to wipe everything, back to M.'s note. |
+| Real practice | Throw out all of it and wash the jar. Day N goes back to Day 1, and no sim value carries over to the new starter (sci-p8). A gifted starter is fed like unfed storage starter, and it's ready once it reliably doubles within about 8 h (King Arthur 2021). The `restart` preset matches this. A starter from scratch (5 to 14 days with a false rise) would be new sim scope, and isn't proposed for Phase 8 (sci-p8's open decision). |
 | Not a loss | No sim cost, no rescue framing, and nothing held against the player. It doesn't count toward the share backoff. `long_haul` (100 days with one starter) needs a starter that lives 100 days, and a start over honestly ends that count. |
 
 **Why it's separate from Erase all data:** today, the only ways to a new starter are mold, or wiping everything, the journal and what the player has learned included. A start over keeps the player's history and skill (game-design §5: the player's skill isn't lost).
@@ -1088,10 +1091,10 @@ For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12
 |---|---|---|
 | BT-33 | The brim stop (§17.4) | Scripted gestures: adding stops at 776.5 g and nowhere earlier, and pouring out still stops at 5 g. "Do it for me" never commits more than 776.5 g. Water alone, flour alone and blends all stop at the same grams. |
 | BT-34 | The spill (§17.4) | At 22 °C, the counter, `MATURE`:<br>- A brim-full 1:1:1 starts spilling within 60 min, and ends with 357 g ± 5 g in the jar and 420 g ± 5 g spilled.<br>- 50 + 100 + 100 never spills.<br>- 50 + 250 + 250 starts spilling at 5.4 h ± 0.2 h and spills 237 g ± 5 g.<br>Against a run with an unlimited brim, every state label, `vigor`, `mold_risk`, `maturity` and `starved_h` is identical at every step. |
-| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once per rise cycle, in catch-up too. One journal line per cycle, rounded to 10 g, written before the feed's own line when the player feeds at the peak. The smear flag clears at the next commit (a feed or an adjust). |
+| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once per rise cycle at 5 g spilled, in catch-up too, and never for a cycle that spills under 5 g. One journal line per such cycle, rounded to 10 g, written before the feed's own line when the player feeds at the peak. The smear flag clears at the next commit (a feed or an adjust). |
 | BT-36 | Existing results (§17.4) | Vectors V1 to V37 pass, with V33's capacity value updated. All 31 golden traces are byte-identical, and only `manifest.json`'s `capacity_g` differs. |
 | BT-37 | The room-to-rise note (§17.4) | Shown after the settle and at the twist for 260 g and above, silent at 258 g and below. Never during a pour, and never blocks the lid. |
-| BT-38 | Share locks (§17.2) | `moldy` and the empty jar: no preview opens, a reason toast shows, and nothing renders. `unhealthy`: the card shows the true pill, with no stage word or Best rise. No preview opens over a waiting `attention` sheet. |
+| BT-38 | Share locks (§17.2) | `moldy` and the empty jar: no preview opens, a reason toast shows, and nothing renders. `unhealthy`, and any state with `mold_risk` ≥ 0.3: the card shows the true pill, with no stage word or Best rise. No preview opens over a waiting `attention` sheet. |
 | BT-39 | The nudge plan (§17.3), as a pure function over a matrix | At most 1 pending. It fires at the set time, never from 22:00 to 08:00. Each skip rule moves the nudge to the next day:<br>- a share within 20 h;<br>- `unhealthy` or `moldy` at the fire time by the forward run;<br>- `fridge`;<br>- empty;<br>- the warning on the same local day;<br>- the offer not seen;<br>- the setting off;<br>- no permission.<br>3 delivered with no share leads to a 7-day pause, and a share resets it. |
 | BT-40 | Away for 14 days (§17.3) | After one backgrounding with both kinds allowed, the device gets at most 1 share nudge and at most 1 warning alert, never on the same local day. |
 | BT-41 | Start over (§17.5) | From each non-`moldy` state:<br>- a memorial with `retired`, and a new starter from `restart` (`at_peak`, 0.2, the counter, Day 1);<br>- kept: unlocks, lessons, earlier chapters, memorials, `last_feed`, the trait ring, settings and coach flags;<br>- reset: the per-starter history;<br>- `moldy` opens the mold flow (cause `mold`).<br>After retired memorials only, the first mold loss still uses `first_restart`. |
@@ -1103,7 +1106,8 @@ For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12
 |---|---|---|
 | `BRIM_ML`, `PASTE_G_PER_ML`, `BRIM_G` | 723 ml, 1.074 g/ml, 776.5 g | art-director (volume), scientist (density) |
 | The room-to-rise threshold | BRIM ÷ 3 = 258.8 g | scientist |
-| Spill journal rounding, and the "a little" floor | 10 g, under 10 g | design |
+| Spill event and journal threshold | 5 g (tuned) | scientist |
+| Spill journal rounding, and the "a little" line | 10 g, from 5 g to under 10 g | design |
 | Share nudge time | 18:00. From 08:00 to 21:30, in 30 min steps | ux + design |
 | Recent-share skip | 20 h | design |
 | Backoff | 3 delivered, then a 7-day pause | design |
