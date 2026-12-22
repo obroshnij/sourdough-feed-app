@@ -1,0 +1,18 @@
+/* Direction A, "Sage and Honey": today's anatomy, made richer and crisper. Contrast in ux §26.3. */
+body {
+  --surface: #FFFBF3; --surface-alt: #F3EAD8; --ink: #2A1D14; --ink-muted: #5C4A3B; --outline: #8B7763;
+  --accent: #2F6B3A; --on-accent: #FFFFFF; --accent-tint: #E1EDDA; --honey: #EFBE45;
+  --good: #2F7D45; --good-tint: #E1EDDA; --watch: #8C6A00; --care: #6E4F12; --stop: #9B2C22; --rest: #3D6A8E;
+  --plate: rgba(255, 251, 243, .93); --plate-r: 26px; --shadow: 0 8px 22px rgba(42, 29, 20, .18);
+  --name-w: 700; --name-s: 25px; --name-var: "opsz" 48, "SOFT" 50; --title-w: 700;
+  --ib-bg: #F3EAD8; --btn2-bg: #FFFBF3; --sb: #2A1D14;
+  --scrim: rgba(42, 29, 20, .34); --sheet: #FFFBF3; --group-bg: #FFFFFF; --group-r: 18px; --sep: #EADFCB;
+  --group-shadow: 0 1px 0 #E6D9C2;
+  --tg-on: #2F6B3A; --tg-off: #F3EAD8; --card: #FFFBF3; --card-r: 22px; --tag-bg: #2A1D14; --tag-ink: #FFFBF3;
+  --standin: linear-gradient(#6E8C68 0 52%, #C9A066 52% 100%);
+}
+.pill { --tone: var(--good); --tone-tint: var(--good-tint); }
+.slot.feed { color: var(--on-accent); }
+.slot.feed .tile { position: absolute; top: 6px; width: 64px; height: 60px; border-radius: 20px; background: var(--accent); box-shadow: 0 4px 10px rgba(47, 107, 58, .35); z-index: -1; }
+.slot { position: relative; z-index: 0; }
+.btn.primary { box-shadow: 0 4px 12px rgba(47, 107, 58, .3); }
