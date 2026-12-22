@@ -468,7 +468,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 | No unfed line | `MEMORIAL_CAUSE_UNFED` is the mold cause and never shows on a retired page. |
 | No tip | `MEMORIAL_TIP` (the fridge tip) is about avoiding mold, so a retired page leaves it out. |
 | Epitaph | The usual pick (§9.3): the trait's epitaph if one was revealed, else `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`. All seven read true for a starter that retired. No `MEMORIAL_EPITAPH_RETIRED` (agreed with T1, 2026-12-22). |
-| No restart page | The confirm page's body (`START_OVER_BODY`) already told the new starter's story, a friend's spoonful at its peak. Naming opens next, in its restart version. |
+| No restart page | The confirm page's body (`START_OVER_BODY`) already told the new starter's story: a friend's starter, freshly fed, at its peak. Naming opens next, in its restart version. |
 | Safety | While `moldy`, the Settings row opens the mold flow instead, so the mold sheet, its "discard" lines and the mold memorial always run (rule 5). |
 
 "Bakers do that now and then" keeps the page warm without sympathy. Starting fresh is ordinary kitchen practice: throw it all out, wash the jar, begin again (mechanics §17.5, sci-p8). The memorial lint (`MEMORIAL_`, game-copy §16) and the start-over lint both cover the line.
@@ -481,3 +481,5 @@ OD-N1 (traits), OD-N2 (the M. frame) and OD-N5 (renaming, P1) were accepted in D
 - OD-N6: the share reminder gets a third variant, `round_day` (Day 7, 30, 100 or 365), ahead of `at_peak` (game-copy §15.1). It needs T1's `ShareNudgePlan.variant` to add the id. Until then, round days use the plain line.
 - OD-N7: the share reminder still fires on a watch-stage day (`mold_risk` ≥ 0.3 in a state that isn't `unhealthy`), when the card is the honest one. The copy is written to stay true then. Skipping those days too, as the card already treats them as warning days, is game-designer's call.
 - OD-N8: the `rose_over_top` toast has no journal entry to open at fire time, because the spill line is written at the next action. Narrative's assumption: a tap on it only dismisses it (events-catalog §4.12). ux to confirm.
+- OD-N9: a brim-full feed fires the `rose_over_top` toast about 3 minutes after the feed (spec §23.3), so the player may still be on the result card. Where it shows then is ux's call (events-catalog §4.12).
+- OD-N10: where the result card has no forecast (the fridge, a crumb), narrative assumes it has no spill line either, and the toast and the journal tell a spill (game-copy §7.4). ux and T3b to confirm.

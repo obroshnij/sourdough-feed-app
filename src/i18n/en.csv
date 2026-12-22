@@ -47,7 +47,6 @@ CARD_RIBBON_365,First year
 CARD_RIBBON_7,First week
 CARD_SINCE,since {start_date}
 CARD_STAGE_MATURE,Mature
-CARD_STAGE_SEASONED,Seasoned
 CARD_STAGE_STEADY,Steady
 CARD_STAGE_YOUNG,Young
 CARD_STAT_LAST_FEED,Last feed
@@ -698,7 +697,7 @@ SHARE_OFFER_OFF,"No reminder, then. It’s in Settings if you change your mind."
 SHARE_OFFER_ON,Reminder on. You can change it any time in Settings.
 SHARE_OFFER_TITLE,Want a share reminder?
 SHARE_OFFER_YES,Turn on reminder
-SHARE_REASON_MOLD,No card while there’s mold. Please discard it.
+SHARE_REASON_MOLD,No card while there’s mold. Please discard the starter.
 SHARE_TITLE,Share {name}
 SMELL_ACETONE_1,"Sharp and solvent, like nail polish remover."
 SMELL_ACETONE_2,"Sharp and chemical. Nail polish remover, clearly."
@@ -776,7 +775,7 @@ SMELL_YOGURT_3,Like a freshly opened tub of yogurt.
 SMELL_YOGURT_MEANING,The bacteria are at work. Lactic acid gives that yogurt note.
 SMELL_YOGURT_NOTE,yogurt
 SMELL_YOGURT_TITLE,Yogurt
-START_OVER_BODY,"{name} retires. It’s poured away, and the jar is washed. Then a friend’s spoonful of starter comes home, at its peak and ready for its first feed."
+START_OVER_BODY,"{name} retires. It’s poured away, and the jar is washed. Then a friend’s starter, freshly fed, comes home at its peak, ready for your first feed."
 START_OVER_ERASE_HINT,"To wipe everything instead, use Erase all data."
 START_OVER_FRESH_1,"The starter, from Day 1"
 START_OVER_FRESH_2,The jar goes back on the counter
