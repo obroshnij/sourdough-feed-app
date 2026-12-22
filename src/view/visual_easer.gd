@@ -16,11 +16,13 @@ var _vel: Dictionary[StringName, float] = {}
 var _tint_vel: Vector3 = Vector3.ZERO
 
 
-## Fields the spring moves (every float uniform; tint is handled per channel).
+## Fields the spring moves (every float uniform; tint is handled per channel). A bool (6C's feed_active)
+## copies straight through.
 static func eased_fields() -> Array[StringName]:
 	var out: Array[StringName] = []
+	var probe := VisualParams.new()
 	for u: StringName in VisualParams.UNIFORMS:
-		if u != &"tint" and u != &"time_override":
+		if u != &"tint" and u != &"time_override" and typeof(probe.get(u)) == TYPE_FLOAT:
 			out.append(u)
 	return out
 
@@ -29,6 +31,7 @@ func set_goal(p: VisualParams) -> void:
 	goal = p.copy()
 	shown.cover = goal.cover
 	shown.time_override = goal.time_override
+	shown.feed_active = goal.feed_active
 
 
 ## Jump straight to the goal (first show, scrubber, end of a time-lapse).
@@ -69,6 +72,7 @@ func step(dt: float) -> VisualParams:
 	_tint_vel = Vector3(cr.y, cg.y, cb.y)
 	shown.cover = goal.cover
 	shown.time_override = goal.time_override
+	shown.feed_active = goal.feed_active
 	return shown
 
 

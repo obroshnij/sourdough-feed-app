@@ -7,6 +7,9 @@ extends Node
 ## - One tier at a time, except a toast may show while a card is up. Toasts keep a 1.2 s gap.
 ## - event_withdrawn hides a queued or shown card (for example hungry_again after a feed).
 ## - The one-time warning-alert offer (ux §21.10) is a UI-only card ranked after attention and before nudge.
+## - 6B, a held jar (architecture §15.6, ux §23.5): `info` and `nudge` wait, as for an open sheet. An `attention`
+##   event asks for the jar to be put back (hold_release_needed), waits for it to be on the counter, then the
+##   usual 600 ms. `waits` holds back one event by itself: mold_found while the lid is off (UiRoot).
 ## Toasts need no acknowledgement. Cards and sheets are acknowledged through Session.apply(AckEventAction).
 
 signal present_sheet(event: SimEvent)
@@ -15,6 +18,9 @@ signal present_toast(event: SimEvent)
 signal withdraw_shown(uid: int)
 ## The one-time warning-alert offer (ux §21.10): a UI-only item, not a SimEvent. `kind` is &"warning" or &"away".
 signal present_offer(kind: StringName)
+## 6B: an attention event is queued while the jar is off the counter. Emitted every frame until it's back;
+## UiRoot sends Bus.jar_hold_requested(false) once.
+signal hold_release_needed()
 
 const IDLE_DELAY_S: float = 0.6
 const TOAST_GAP_S: float = 1.2
@@ -32,6 +38,10 @@ var sheet_up: Callable = func() -> bool: return false
 var toast_up: Callable = func() -> bool: return false
 ## Session.alert_offer_pending(): &"warning", &"away" or &"" (ux §21.10). Asked at most every OFFER_POLL_S.
 var offer_pending: Callable = func() -> StringName: return &""
+## 6B: true while the jar isn't on the counter (lifting, held or being set down).
+var jar_away: Callable = func() -> bool: return false
+## True while this event must not show yet even on an idle screen (mold_found until the lid is on, ux §23.6).
+var waits: Callable = func(_e: SimEvent) -> bool: return false
 
 var queue: Array[SimEvent] = []
 var shown_uid: int = 0
@@ -76,6 +86,11 @@ func _process(_delta: float) -> void:
 		return
 	_offer_idle_since_ms = -1
 	var now: int = Time.get_ticks_msec()
+	if jar_away.call():
+		_idle_since_ms = -1
+		if has_attention():
+			hold_release_needed.emit()
+		return
 	if is_busy.call():
 		_idle_since_ms = -1
 		return
@@ -88,6 +103,8 @@ func _process(_delta: float) -> void:
 		var pb: int = PRIORITY.get(b.presentation(), 2)
 		return pa < pb if pa != pb else a.uid < b.uid)
 	var next: SimEvent = queue[0]
+	if waits.call(next):
+		return
 	match next.presentation():
 		SimEvent.PRESENT_SHEET:
 			if sheet_up.call():
@@ -111,9 +128,17 @@ func _process(_delta: float) -> void:
 			present_toast.emit(next)
 
 
+## An attention event (shown as a sheet) is queued.
+func has_attention() -> bool:
+	for q: SimEvent in queue:
+		if q.presentation() == SimEvent.PRESENT_SHEET:
+			return true
+	return false
+
+
 ## Nothing queued: the offer still waits for 600 ms of idle main screen.
 func _offer_when_idle() -> void:
-	if is_busy.call():
+	if is_busy.call() or jar_away.call():
 		_offer_idle_since_ms = -1
 		return
 	var now: int = Time.get_ticks_msec()

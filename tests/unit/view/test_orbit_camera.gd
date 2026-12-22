@@ -87,13 +87,25 @@ func test_no_orbit_during_pinch_and_back_to_orbit_after() -> void:
 	check_close(rig.yaw - OrbitCamera.HOME_YAW, -10.0 * 0.30, 0.01, 0.0, "one finger left: orbit resumes without a jump")
 
 
-func test_double_tap_eases_home() -> void:
+## 6B (architecture §15.2): the rig forwards a double tap to World, which lifts the jar, puts it back, or
+## calls go_home(true) for today's 350 ms reset.
+func test_double_tap_is_forwarded_and_go_home_eases() -> void:
 	rig.set_pose(40.0, 30.0, 0.3, OrbitCamera.HOME_TARGET)
+	var got: Array[Vector2] = []
+	rig.double_tapped.connect(func(a: Vector2, b: Vector2) -> void:
+		got.append(a)
+		got.append(b))
 	var g: TouchGestures = rig.gestures
 	g.press(0, Vector2(200, 400), 1000)
 	g.release(0, Vector2(200, 400), 1060)
 	g.press(0, Vector2(205, 402), 1200)
 	g.release(0, Vector2(205, 402), 1260)
+	check_eq(got.size(), 2, "one double_tapped with both presses")
+	var u: float = rig._pt_per_unit()
+	check(got.size() == 2 and got[0].is_equal_approx(Vector2(200, 400) / u) and got[1].is_equal_approx(Vector2(205, 402) / u),
+			"both presses in viewport units")
+	check(not rig.is_animating(), "the rig no longer goes home by itself")
+	rig.go_home(true)
 	check(rig.is_animating(), "reset animates")
 	_step(0.36)
 	check_close(rig.yaw, OrbitCamera.HOME_YAW, 0.0, 0.1, "yaw home")

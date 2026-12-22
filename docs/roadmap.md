@@ -1,6 +1,6 @@
 # Roadmap
 
-Owner: director. Phases 2 to 5, built from [`mvp-scope.md`](mvp-scope.md), [`architecture.md`](architecture.md) §14 and [`test-plan.md`](test-plan.md). Each phase works on its own branch, and merging waits for the user's review (D-014).
+Owner: director. Phases 2 to 6, built from [`mvp-scope.md`](mvp-scope.md), [`architecture.md`](architecture.md) §14 and [`test-plan.md`](test-plan.md). Each phase works on its own branch, and merging waits for the user's review (D-014).
 
 ## How every phase runs
 
@@ -116,6 +116,43 @@ Owner: director. Phases 2 to 5, built from [`mvp-scope.md`](mvp-scope.md), [`arc
 - Offline and airplane mode, a killed app mid-save, and clock changes on device.
 - Battery and thermals over a 15-minute session. These need a real phone; until there is one, the numbers stay labeled as estimates (D-004).
 - Store readiness: icons, a privacy statement (no data collected), age rating.
+
+## Phase 6: Hands-on starter care (branch `phase-6-hands-on`, D-085)
+
+The user's list, after playing Phase 5 on the iPhone. iOS only, free provisioning. Three milestones, each ending with the full gate on a fresh clone and a build on the user's iPhone.
+
+### 6A "Always know" (built first)
+
+- **The info line (D-086):** the temperature where the jar is (with the place's name), the starter's age in days, and its weight in grams, always on the main screen. One quiet line, no panel, never color alone.
+- **Feeding is always now (D-087):** the "When will you check next?" question and its three tiles go. The sheet asks how much to feed, in grams, and the forecast stays as the result. Onboarding B7 changes with it.
+- **Owners:** game-designer (the amounts), ux-designer (the line and the sheet), narrative-designer (copy), T1 (snapshot fields and the feed amounts in `Session`), T3 (HUD and feed sheet), QA (rows and tests).
+- **Done when:** the acceptance rows pass, the line fits all 4 iPhone sizes at 100, 125 and 150% text (the layout matrix), and the user sees it on the phone.
+
+### 6B "Hold the jar"
+
+- **Lift, turn and zoom (D-088, D-089):** today's view and orbit stay as they are. A double tap on the jar lifts it off the counter; while held, a drag turns it all the way around and a pinch zooms in on any part of it. A double tap puts it back. The jar turns, not the camera, so the kitchen wall still covers the view.
+- **The screw lid:** unscrew it with a twist, set it down, screw it back on. Smell and inspect-surface use the open lid instead of lifting it on their own.
+- **Owners:** game-designer and ux-designer (gestures and feel), tech-architect (jar handling and input routing), art-director (the screw lid and close-up detail), sourdough-scientist (what a screwed lid means for the starter), sound-designer (thread and lid sounds), T2 (view), T3 (UI hand-offs), T1 (any `Bus` or `Session` additions), QA.
+- **Done when:** every gesture has a button alternative, the close-up holds up at full zoom on the iPhone, and frame times stay within the Phase 5 numbers on the device.
+
+### 6C "Feed by hand"
+
+- **The whole feed by hand (D-088):** open the lid, deal with hooch, discard down to what you keep, weigh flour and water on a kitchen scale, add them, stir, slide the band to the level, close the lid. The sim gets the measured grams once, when the lid closes.
+- **Help, never failure:** a suggested amount on the scale, a one-tap "do it for me" on every step, sane bounds from the scientist, and a quick way to feed like last time.
+- **Owners:** everyone. New art (scale, flour containers, water jug, discard bowl), new sounds (pours, scale, stirring), a new onboarding feed step, and a save rule for a feed cut short.
+- **Done when:** a whole feed works by hand and by assists, the sim result matches the measured grams, a feed cut short applies nothing, and the user feeds by hand on the iPhone.
+
+### 6D "Free feeding" (D-115, replaces 6C's guided flow)
+
+- **Straight to the counter:** Feed opens the counter with the jar on the scale. There is nothing to pick first. "Do it for me" repeats the last feed (Light the first time).
+- **Any order, any proportion:** with the lid off, pour out starter, add flour or water, and stir in any order, as often as you like. Twisting the lid on finishes the feed. A small hint can suggest the usual next move, and nothing waits for it.
+- **Mix flours:** switch bags any time and pour some of each. The sim gets every flour's grams.
+- **Only physical limits:** the jar can't overfill (about 200 g fits), and a thin scrape of starter always stays. Inside that, any ratio is allowed, and the starter behaves the way that ratio would in real life.
+- **Manual or buttons, never both:** the buttons and controls hide when the player starts doing something by hand, and a tap brings them back.
+- **Live proportions, not targets:** a line shows starter : flour : water and the hydration as they change, with a soft note on the usual range.
+- **Polish:** smooth motion at the full frame rate through the whole feed, and a round spoon.
+- **Owners:** ux-designer (lead: the counter, the controls rule, the live line), game-designer (the usual range, "Do it for me", the journal line), sourdough-scientist (the sim for any ratio, blends, the scrape, the jar's capacity), tech-architect (the free-order draft, ADR-018 updated), art-director (the spoon, a bag per flour), narrative-designer (copy), sound-designer (if a new sound is needed), T1, T2, T3, QA.
+- **Done when:** a feed in any order and any proportion inside the jar works by hand and by buttons, the sim result matches the measured grams, nothing stops the player except the jar's capacity, the scrape and mold, the feed holds the PERF-6C bar on the iPhone, and the user feeds freely on the iPhone.
 
 ## Top risks
 

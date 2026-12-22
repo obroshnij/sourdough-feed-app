@@ -2,7 +2,22 @@
 
 Owner: `sourdough-scientist`. This is the authority for every starter number. Science claims behind it live in [`sourdough-science.md`](sourdough-science.md) (cited as **SCI §n**).
 
-**Status:** v1.1, Phase 4. Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
+**Status:** v1.3, Phase 6D. Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
+
+**v1.3 changes (2026-12-18), Phase 6D free feeding (D-115).** A feed may be any grams, in any order, with mixed flours; only the jar's size and a 5 g scrape are hard limits. Inside the v1.2 domain (effective hydration 40 to 200%, fresh flour share 0.40 or more) every new factor is exactly 1 (or 0), so V1 to V26 and traces T01 to T26 are byte-identical (checked: `diff -rq` against `tests/golden/reference_traces` differs only in `manifest.json`, which now says v1.3 and lists the new parameters). Five traces are added for qa-engineer: T27 to T31.
+- §22 (new): physical limits, one action for every change to the jar, feed strength q, the dry end (a crumb reads `dormant`, cause `dry`), the wet end, blends, the usual range and the live line, stirring, readouts at the extremes, and what 6D retires from §21.4.
+- §1, §2.1: the keep floor is a 0.001 g guard; `culture_hydration` is guarded at 10,000%. §5, §6, §7, §10: the q-scaled resets and the dry and wet factors. §12.2: `dormant_cause` `dry`. §13: `alcohol` and `acetone` × dry_f. §14: two `consistency` keys. §17: no draw without flour. §18: V27 to V36. §19: new knobs. §20: four simplifications.
+
+**D-116 update (2026-12-18), no number changed.** The director accepted the `dormant` cause `dry` and the `consistency` keys `dry_crumb` and `watery` (§12.2, §14, §22.9). All four flours are offered from the first feed (OD-17); the sim never had flour availability, so no vector, trace or calibration changes (§22.6). The crumb's look is built in 6D (OD-21), driven by `dry_f` (§22.9). **D-117:** the `surface` key `crumbly` is accepted (§14, §22.9), with vector V37 and two pure helpers, `crumb_amount()` and `is_crumb()`. No number or trace changed.
+
+**Crumb fix (2026-12-18, art-6d's check).** v1.3 said a crumb can't ferment, but its rates read `dry_f`, so a crumb between 20 and 30% still rose (1.10x at 2 h at h_eff 29, 1.58x by 17 h at 29.6%). The rates now read `dry_k = dry_f × clamp((dry_f − 0.5) / 0.1)` (§22.4): 0 in any crumb, fading in from h_eff 30 to 32, exactly `dry_f` from 32 up. New knob `dry_ramp` 0.1 (§19). Seven new V37 checks. Nothing at 32% or more changes: V1 to V36 and every trace (T01 to T31) are identical; only the trace manifest gains `dry_ramp`.
+
+**Edge tolerance (2026-12-19, QA-P6-51).** The usual-range notes compare with an absolute `usual_eps` = 1e-9 (§22.7), agreed with T1 so `FeedLimits.notes()` matches. Seven new V36 checks. No trace changes; the trace manifest and QA's `free_feed_ref.json` gain `usual_eps`, and 5 of its 1,600 cases (exact 1:10 feeds that float noise had flagged `big_feed`) lose that note.
+
+**v1.2 changes (2026-12-06), Phase 6 hands-on care.** No change to any stored variable, rate, feed rule or state rule, so golden traces T01 to T24 (DIFF-01) are byte-identical (checked). Two traces are added for qa-engineer: T25 (hand feeds at the 200 g total) and T26 (at the 50 g total), so a port is tested away from 150 g.
+- §21 (new): the info line's weight and temperature, the `temp_trend` readout, `hooch_g`, the hand-feed bounds and the cap rule, the screw lid and the open jar, a feed in real time, and the hand-feed safety rules.
+- §1, §2.1, §2.2, §6: pointers to §21.
+- §18: vectors V22 to V26 (V26: hand feeds at the 50 g and 200 g totals, for QA). §19: three knobs. §20: three simplifications.
 
 **v1.1 changes (2026-11-27).** No change to any stored variable, rate or state rule, so the golden traces (DIFF-01) are unchanged.
 - §13: the `pleasantly_tangy` curve now falls to 0 at acid 0.80 (was 0.72).
@@ -42,8 +57,8 @@ Conventions: grams, °C, seconds in data; rates below are written **per hour**, 
 | `moldy` | bool | | stored | Latched when `mold_risk` reaches 1.0. Never cleared. |
 | `temp_c` | °C | 0..40 | stored | Temperature of the starter itself. Lags the environment. |
 | `since_feed_s` | s | ≥ 0 | stored | Time since the last feed. |
-| `mass_g` | g | ≥ 1 | stored | Starter in the jar. Changes only at feeds. |
-| `culture_hydration` | % | 40..200 | stored | Water ÷ flour of the culture, blended at each feed. |
+| `mass_g` | g | ≥ 0.001 | stored | Starter in the jar, hooch included. Changes only at feeds and other actions (§22.2). The info line shows it (§21.1). |
+| `culture_hydration` | % | 0..10000 | stored | Water ÷ flour of the culture, blended at each action. v1.2 feeds kept it within 40 to 200; free feeds (§22) can go anywhere, guarded at 10,000. |
 | `flour_mix` | share per flour id | sums to 1 | stored | Flour composition of the culture, blended at each feed. |
 | `feed_u` | 0..1 | [0, 1) | stored | The uniform draw made at the last feed (§17). |
 | `feed_jitter` | × | 0.95..1.05 | stored | Per-feed rate multiplier, = 0.95 + 0.10 × `feed_u` (§17). |
@@ -57,7 +72,7 @@ No rolling windows. All history lives in the scalar accumulators above.
 ## 2. Inputs
 
 ### 2.1 Feed (`FeedAction`)
-`kept_g` (≥ 1, ≤ `mass_g`), `flour_g` per flour id, `water_g`, `hooch_choice` (`pour_off` or `stir_in`). Ratio and hydration are derived: ratio = kept : Σflour : water, hydration = water ÷ Σflour × 100. A feed on a `moldy` starter is refused (no change).
+`kept_g` (≤ `mass_g`; the sim's floor is a 0.001 g guard, the 5 g scrape is the UI's, §22.1), `flour_g` per flour id (any number of flours, or none), `water_g` (≥ 0), `hooch_choice` (`pour_off` or `stir_in`). An action with no flour is not a feed but goes through the same rule (§22.2). Ratio and hydration are derived: ratio = kept : Σflour : water, hydration = water ÷ Σflour × 100. A feed on a `moldy` starter is refused (no change). Since v1.3 any grams are valid to the sim (V34). Free feeding (6D) keeps only the physical limits of §22.1. The 6C bounds of §21.4 are retired (§22.10).
 
 ### 2.2 Environment
 | Location | Temp °C | RH % | Source |
@@ -78,6 +93,8 @@ RH is a fixed per-location property, not a player control (game-designer R6).
 | | | `fermentation_vessel` | 0.3 |
 
 Covers and containers affect **only** `dryness` (and through it, mold speed, capped at +40%). All values are tuned. Container values were not exercised in the script, but they fall inside the tested range of the cover factor.
+
+The 6B screw lid, closed short of snug so gas escapes, is `loose_lid`. `tight_lid` means sealed, and the game never seals a jar with a living starter in it. The lid off for minutes is not modeled (§21.5).
 
 ## 3. Temperature response
 
@@ -125,11 +142,12 @@ hyd_ret   = clamp((100/h_eff)^0.5, 0.6, 1.35)     stiffer paste traps more gas
 hyd_acid  = clamp((100/h_eff)^0.3, 0.85, 1.2)     firm sourdough builds more total acid (SCI §4, Di Cagno 2014)
 hyd_hooch = clamp((h_eff - 55)/45, 0, 1.6)        stiff starters make almost no hooch
 ```
+v1.3: the rates read `h_eff` clamped to [1, 1000] (a numeric guard), and three factors act only outside 40 to 200%: `dry_f` below 40 (§22.4), `liq_f` and `thin_f` above 200 (§22.5).
 Result (22 °C, 1:1:1): 60% peaks 6.9 h at 2.35x, 100% peaks 6.3 h at 2.18x, 125% peaks 6.1 h at 2.11x. Direction sourced, magnitude **tuned**.
 
 ## 6. Feeding (ratio as dilution)
 
-Evaluated before the reset. Maturity first: if `peak_rise ≥ 1.5` and `vigor ≥ 0.6`, then `maturity += 0.01024 × w × (1 - maturity)`, where `w = min(2.5, log2(total / kept_g) / log2(3))` is the number of microbial generations this new feed buys, relative to a 1:1:1 feed (§9).
+Evaluated before the reset. q is the feed strength from §22.3 (1 for every v1.2 feed, 0 with no flour). Maturity first: if `peak_rise ≥ 1.5` and `vigor ≥ 0.6`, then `maturity += 0.01024 × w × (1 - maturity)`, where `w = q × min(2.5, log2(total / kept_g) / log2(3))` is the number of microbial generations this new feed buys, relative to a 1:1:1 feed (§9).
 ```
 total       = kept_g + flour_g + water_g
 p           = kept_g / total                               inoculum fraction
@@ -138,14 +156,17 @@ if stir_in:   kept_water += 5 × hooch × kept_flour / 100   (+5 hydration point
 food        = (kept_flour × food + flour_g) / (kept_flour + flour_g)
 yeast, lab  = max(0.001, x × p)
 acid        = acid × p
-culture_hydration = (kept_water + water_g) / (kept_flour + flour_g) × 100
+culture_hydration = min(10000, (kept_water + water_g) / (kept_flour + flour_g) × 100)
 flour_mix   = flour-weighted blend;  mass_g = total
-reset: rise = 1, peak_rise = 1, peak_rate = 0, hooch = 0, dryness = 0, starved_h = 0, since_feed_s = 0
-mold_risk   = 0.3 × mold_risk                           (only if not moldy)
-food_at_feed = food;  vigor_at_feed = vigor;  feed_u, feed_jitter = rng draw (§17)
+stir reset (every action): rise = 1, peak_rise = 1, peak_rate = 0, hooch = 0, dryness = 0
+starved_h   = starved_h × (1 - q)                         v1.2: 0
+mold_risk   = mold_risk × (0.3 + 0.7 × (1 - q))           v1.2: × 0.3 (never on a moldy starter: the feed is refused)
+food_at_feed  = (1 - q) × food_at_feed + q × food;  vigor_at_feed = (1 - q) × vigor_at_feed + q × vigor
+only if flour_g > 0: since_feed_s = 0;  feed_u, feed_jitter = rng draw (§17)
 ```
-`pour_off` and `stir_in` both end with hooch = 0. `pour_off` has no other sim effect (journal only). `stir_in` adds a little water: at hooch 0.46 it raised culture hydration from 100.0 to 100.8% and changed the next peak by under 0.03 h (V20). Neither choice changes acid or flavor.
-Minimum keep is 1 g; it is simply a big dilution (1 g + 50 g flour + 50 g water peaks in about 18 h at 22 °C). The sim clamps `kept_g` to [1, mass_g] defensively; rejecting a 0 g keep is the input layer's job (V11). Maximum mass is the container's job (UI rule), not the sim's.
+At q = 1 each line gives exactly the v1.2 value (written so that floats match too: `x × (0.3 + 0.7 × 0.0)` is exactly `x × 0.3`).
+`pour_off` and `stir_in` both end with hooch = 0. `pour_off` has no other sim effect (journal only). Its grams leave the jar, so a scale reads `hooch_g` less (§21.3). The keep comes from what's left. `stir_in` adds a little water: at hooch 0.46 it raised culture hydration from 100.0 to 100.8% and changed the next peak by under 0.03 h (V20). Neither choice changes acid or flavor.
+A small keep is simply a big dilution (1 g + 50 g flour + 50 g water peaks in about 18 h at 22 °C). v1.3: the sim clamps `kept_g` to [0.001, mass_g], a numeric guard, so `mass_g` always equals the scale; the 5 g scrape and the 200 g capacity are the UI's (§22.1).
 
 ## 7. Rate equations (per hour)
 
@@ -154,7 +175,7 @@ sf      = food / (0.03 + food)                      Monod food term
 hunger  = max(0, 1 - sf × 1.03)                     0 while fed, 1 when food = 0
 starving= food < 0.10
 mat_f   = 0.7 + 0.3 × min(1, maturity / 0.5)
-k       = vigor × speed × hyd_speed × feed_jitter × mat_f
+k       = vigor × speed × hyd_speed × feed_jitter × mat_f × dry_k          dry_k, liq_f, thin_f: §22.4, §22.5
 inh_l   = max(0, 1 - (acid/0.95)^4)                 LAB stop near pH 3.8 (SCI §2)
 inh_y   = max(0, 1 - (acid/1.15)^3)                 yeast more acid tolerant (SCI §2)
 
@@ -163,15 +184,16 @@ g_l = 0.540 × phi_l × k × sf × inh_l × (1 - lab/1.5)
 d yeast = g_y × yeast - 0.012 × dec × yeast × hunger
 d lab   = g_l × lab   - 0.006 × dec × lab × hunger
 
-act     = (yeast + 0.6 lab) × ferm × sf × min(1, 0.5 + 0.5 vigor)
+act     = (yeast + 0.6 lab) × ferm × sf × min(1, 0.5 + 0.5 vigor) × dry_k × thin_f
 d food  = -0.16 × act × speed
-gas     = (yeast + 0.35 lab) × ferm × sf × vigor × mat_f          (0.35: LAB also make CO2, SCI §2)
-d rise  = 0.45 × gas × retain × hyd_ret - 0.085 × (rise - 1) × (1 + 0.5 acid)
-d acid  = (0.22 × lab × ferm × sf + 0.02 × lab × ferm × hunger) × acid_f × hyd_acid × (1 - acid)
-d starved_h = dec if starving else 0
+gas     = (yeast + 0.35 lab) × ferm × sf × vigor × mat_f × dry_k  (0.35: LAB also make CO2, SCI §2)
+d rise  = 0.45 × gas × retain × hyd_ret × liq_f × dry_k - 0.085 × (rise - 1) × (1 + 0.5 acid)
+d acid  = (0.22 × lab × ferm × sf + 0.02 × lab × ferm × hunger) × acid_f × hyd_acid × (1 - acid) × dry_k
+d starved_h = dec if starving, else dec × (1 - dry_f)          (a crumb can't reach its food, §22.4)
 d hooch = 0.022 × ferm × hyd_hooch × hunger      only when starved_h > 6
 d vigor = -0.0075 × dec                           if starving and starved_h > 8
-        = +0.11 × (1 - vigor) × sf × min(1, phi_y + phi_l)   if not starving
+        = +0.11 × (1 - vigor) × sf × min(1, phi_y + phi_l) × dry_k
+          - 0.0075 × dec × (1 - dry_f) [only if starved_h > 8]  if not starving
 d dryness = 0.045 × cover_dry × container_dry × (1 - RH/100) × (1 - dryness) × min(1.5, dec)
 d mold_risk: see §10
 ```
@@ -218,9 +240,12 @@ The real causes are long unfed time at room temperature (no stirring, no fresh a
 if starving and starved_h > 24:
     mult = min(2.2, mold_t(temp_c) × (1 + 0.4 × dryness))
     d mold_risk = 0.0070 × mult × (1 - 0.6 × mold_risk)
+elif not starving and dry_f < 1:                 v1.3, the dry crumb (§22.4)
+    d mold_risk = [0.0070 × mult × (1 - 0.6 × mold_risk) × (1 - dry_f) if starved_h > 24] - 0.02 × sf × dry_k
 elif not starving:
     d mold_risk = -0.02 × sf
-feed: mold_risk × 0.3      moldy = true when mold_risk ≥ 1.0 (latched; feeds refused)
+feed: mold_risk × (0.3 + 0.7 × (1 - q))     q = 1 for a full feed (§22.3)
+moldy = true when mold_risk ≥ 1.0 (latched; feeds refused)
 ```
 | Stage | `mold_risk` | What the player can notice |
 |---|---|---|
@@ -256,12 +281,12 @@ A skin forms on an undisturbed surface: fast under `cloth` in dry air, slowly un
 |---|---|---|---|
 | 1 | `moldy` | `moldy` latched | discard |
 | 2 | `unhealthy` | mold_risk ≥ 0.5 | warning, fixable by feeding |
-| 3 | `dormant` | ferm(temp_c) < 0.30 (below about 11 °C) or starved_h ≥ 60 | calm |
+| 3 | `dormant` | ferm(temp_c) < 0.30 (below about 11 °C), or dry_f < 0.5 (effective hydration under 30%, §22.4), or starved_h ≥ 60 | calm |
 | 4 | `hungry` | rise_phase = `hungry` | calm |
 | 5 | `recovering` | vigor < 0.6 or vigor_at_feed < 0.75 | calm |
 | 6 | rise phase | `freshly_fed`, `developing`, `active`, `near_peak`, `at_peak`, `collapsing` | calm |
 
-`dormant_cause` (derived): `cold` if ferm(temp_c) < 0.30, otherwise `starved`. Cold wins when both hold. Copy uses it to pick `_COLD` or `_STARVED` lines. It is null unless the state is `dormant`. When `moldy`, both `rise_phase` and `dormant_cause` are null.
+`dormant_cause` (derived): `cold` if ferm(temp_c) < 0.30, else `dry` if dry_f < 0.5 (v1.3), otherwise `starved`. Cold wins, then dry. Copy uses it to pick `_COLD`, `_DRY` or `_STARVED` lines (`dry` accepted in D-116). It is null unless the state is `dormant`. When `moldy`, both `rise_phase` and `dormant_cause` are null.
 
 Typical day at 22 °C after a 1:1:1 feed: freshly_fed 0 to 0.3 h, developing to 1.0 h, active to 4.9 h, near_peak to 6.1 h, at_peak to 7.5 h, collapsing to 12.8 h, hungry after that. Counter neglect: dormant from 3.1 days, unhealthy from 4.5 days, moldy at 8.9 days.
 
@@ -278,8 +303,8 @@ fresh_yeasty     = gas_n × clamp(yeast/0.5)
 yogurt           = tri(acid; 0.25, 0.45, 0.70) × clamp(0.3 + gas_n)
 pleasantly_tangy = tri(acid; 0.40, 0.58, 0.80)      v1.1: was 0.72
 strongly_acidic  = clamp((acid - 0.66)/0.15)
-alcohol          = 0.8 × clamp(starved_h/10) + 0.2 × hooch
-acetone          = clamp((starved_h - 14)/24)
+alcohol          = (0.8 × clamp(starved_h/10) + 0.2 × hooch) × dry_k       v1.3: × dry_k (§22.9)
+acetone          = clamp((starved_h - 14)/24) × dry_k
 cheesy           = clamp((0.33 - maturity)/0.13) × (0.5 + 0.5 gas_n)
 musty            = 0 if mold_risk < 0.3, else max(0.2, clamp((mold_risk - 0.2)/0.5))
 cold damping: every intensity except musty × clamp(0.35 + 0.65 × ferm(temp_c))
@@ -346,9 +371,9 @@ Readout keys are proposals; narrative-designer may key copy by state instead, as
 | Kind | Reveals | Keys in first-match order |
 |---|---|---|
 | `bubbles` | gas, rise_phase | 1 `none`: gas_n < 0.05 and state is hungry, dormant or unhealthy, and rise < 1.1 (v1.1: a risen starter keeps its bubbles even when cold). 2 `popped_craters`: rise_phase is collapsing or hungry. 3 `large_at_top`: rise_phase is near_peak or at_peak. 4 `few_tiny`: rise < 1.15. 5 `many_small`: otherwise. |
-| `consistency` | h_eff, acid, phase | 1 `stiff_dough`: h_eff < 75. 2 `slack_soupy`: rise_phase is collapsing or hungry, or state is dormant (starved) or unhealthy, with acid ≥ 0.66. 3 `airy_webby`: rise_phase is active, near_peak or at_peak. 4 `loose_batter`: h_eff ≥ 110. 5 `thick_batter`: otherwise. Cold dormant: `firm_cold` replaces 3 to 5. **Rye (v1.1):** when the rye share is ≥ 0.5 (the `surface` `cracked` test), `airy_pasty` replaces `airy_webby`, and copy for near_peak, at_peak and collapsing must not mention strands, stretch or a web. Rye has little functional gluten, so a rye starter rises as a bubbly paste, not a stretchy web (SCI §5). |
+| `consistency` | h_eff, acid, phase | 1 `stiff_dough`: h_eff < 75. 2 `slack_soupy`: rise_phase is collapsing or hungry, or state is dormant (starved) or unhealthy, with acid ≥ 0.66. 3 `airy_webby`: rise_phase is active, near_peak or at_peak. 4 `loose_batter`: h_eff ≥ 110. 5 `thick_batter`: otherwise. Cold dormant: `firm_cold` replaces 3 to 5. **v1.3 (accepted, D-116):** `dry_crumb` comes first, before rule 1, when dry_f < 0.5 (`Sim.dry_factor()`, the same test as `dormant` (`dry`), but read whatever the state: a crumb in the fridge is `dormant` (`cold`) and one at mold_risk ≥ 0.5 is `unhealthy`, and both are still crumbs). It means a dry, floury crumb with no bubbles. `watery` comes after rule 2 and before rule 3 when h_eff ≥ 250 (thin as a pouring batter; it holds few bubbles). Both also win over `firm_cold` (§22.9). **Rye (v1.1):** when the rye share is ≥ 0.5 (the `surface` `cracked` test), `airy_pasty` replaces `airy_webby`, and copy for near_peak, at_peak and collapsing must not mention strands, stretch or a web. Rye has little functional gluten, so a rye starter rises as a bubbly paste, not a stretchy web (SCI §5). |
 | `height` | rise, rise_rate, peak_rise | level: `at_mark` < 1.1, `a_little` < 1.5, `nearly_doubled` < 1.85, `doubled` < 2.4, `more_than_doubled` ≥ 2.4. trend: `rising`, `falling`, else `steady`. `streak_line` when peak_rise - rise ≥ 0.2. |
-| `surface` | rise_phase, hooch, dryness, mold_risk, flour_mix | shape: 1 `fuzzy_spots` if moldy. 2 rye cracks (v1.1): rye share ≥ 0.5, rise ≥ 1.3 and state not `unhealthy`: `sunken_cracked` if rise_phase is collapsing or hungry, else `cracked`. 3 `sunken`: rise_phase collapsing. 4 `flat_bubbly`: at_peak. 5 `domed`: rising and rise ≥ 1.3. 6 `smooth_flat`. hooch (separate line): `hooch_dark` if hooch ≥ 0.8, or hooch ≥ 0.1 with mold_risk ≥ 0.3; `hooch_layer` ≥ 0.4; `hooch_thin` ≥ 0.1. skin (separate line): `crust` ≥ 0.7, `skin` ≥ 0.3. |
+| `surface` | rise_phase, hooch, dryness, mold_risk, flour_mix | shape: 1 `fuzzy_spots` if moldy. 1b `crumbly` (accepted, D-117) when dry_f < 0.5, in every state, the same test as `dry_crumb`: a dry, floury crumb. 2 rye cracks (v1.1): rye share ≥ 0.5, rise ≥ 1.3 and state not `unhealthy`: `sunken_cracked` if rise_phase is collapsing or hungry, else `cracked`. 3 `sunken`: rise_phase collapsing. 4 `flat_bubbly`: at_peak. 5 `domed`: rising and rise ≥ 1.3. 6 `smooth_flat`. hooch (separate line): `hooch_dark` if hooch ≥ 0.8, or hooch ≥ 0.1 with mold_risk ≥ 0.3; `hooch_layer` ≥ 0.4; `hooch_thin` ≥ 0.1. skin (separate line): `crust` ≥ 0.7, `skin` ≥ 0.3. |
 | `development` | maturity, vigor, vigor_at_feed | stage: young, steady, mature, seasoned (§9). strength: `strong` vigor ≥ 0.85, `steady` ≥ 0.6, `weakened` below. **Only these.** The sim keeps no record of past rises, so development can't report "how reliable recent rises were". |
 
 **`surface` from the watch stage on (v1.1).** When `mold_risk` ≥ 0.3 and the starter is not moldy, the `surface` readout is a warning (`is_warning` true), whatever the state. Its meaning line states the check rule: fuzz, or pink or orange color, means discard, and none means feed (`INSPECT_SURFACE_UNHEALTHY_MEAN` already says this). The observation lines stay as they are. Before v1.1, `surface` was a warning only at `unhealthy` or with `hooch_dark`. A stiff (60%) whole wheat or rye starter makes almost no hooch, so at the watch stage it read "Flat and still. Run down after a long wait." right after a musty smell (script: 75.5 h unfed, surface `smooth_flat` and `skin`, not a warning).
@@ -451,7 +476,7 @@ Script run, jitter 1.0, mature (maturity 0.6), `white_bread` 100%, `loose_lid`, 
 
 ## 17. Randomness
 
-One draw per feed: `feed_u = rng.randf()` in [0, 1) from the passed-in seeded `RandomNumberGenerator` (never `randfn`), stored. `feed_jitter = 0.95 + 0.10 × feed_u` scales growth and shifts peak times by up to ±0.5 h. `big_bubble` reuses `feed_u` (§14.1), so it needs no RNG of its own. Nothing else is random: mold onset, smells, the smell check (§13.1), readouts and trait inputs (§14.2) are deterministic. Every test vector below holds for every seed.
+One draw per feed, and only when flour goes in (v1.3: water, a pour-out or a stir draws nothing, §22.2): `feed_u = rng.randf()` in [0, 1) from the passed-in seeded `RandomNumberGenerator` (never `randfn`), stored. `feed_jitter = 0.95 + 0.10 × feed_u` scales growth and shifts peak times by up to ±0.5 h. `big_bubble` reuses `feed_u` (§14.1), so it needs no RNG of its own. Nothing else is random: mold onset, smells, the smell check (§13.1), readouts and trait inputs (§14.2) are deterministic. Every test vector below holds for every seed.
 
 ## 18. Test vectors (golden tests)
 
@@ -479,7 +504,7 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | V9 | unfed at the counter, loose lid, 14 d | hungry 12.4 to 12.8 h. dormant 74 to 77 h. watch (0.3) 72 to 80 h. unhealthy 104 to 111 h. moldy 207 to 219 h. Gap from warning to mold ≥ 72 h; from watch to mold ≥ 96 h. |
 | V9b | V9 to 120 h (unhealthy), then 1:1:1 | out of unhealthy right after the feed (mold_risk < 0.3). recovering at 2 to 12 h. Peak 12.8 to 13.3 h at about 1.76x. Rise at peak ≥ 0.95 × normal by feed 3. |
 | V10 | 12 feeds of 1:1:1, 10 min apart | all variables in range. yeast and lab at or near the floor of 0.001. state freshly_fed or developing. Next peak about 25 h later at about 2.6x. |
-| V11 | keep 1 g + 1 g + 1 g; keep 1 g + 50 g + 50 g; keep 0 g | 1:1:1 behaves like V2 at 22 °C. 1:50:50 peaks about 18 h. Keep 0 is rejected by the input validation (not a feed). |
+| V11 | keep 1 g + 1 g + 1 g; keep 1 g + 50 g + 50 g; keep 0 g | 1:1:1 behaves like V2 at 22 °C. 1:50:50 peaks about 18 h. Keep 0 is the input layer's to stop (the 5 g scrape, §22.1); since v1.3 the sim clamps it to 0.001 g (V33). |
 | V12 | 1:1:1 at 32 °C and 35 °C | peaks 4.5 to 4.6 h and 5.0 to 5.2 h (slower above the optimum). At 48 h: dormant with mold stage watch and musty first. |
 | V13 | counter, unfed, 30 days away | catch-up caps at 14 d. moldy (latched) at about 8.9 d. Fridge variant: dormant, vigor 0.6 to 0.7, mold < 0.3. |
 | V14 | moldy, then feed | the feed is refused. State stays moldy, every field unchanged except since_feed_s. |
@@ -488,6 +513,22 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | V17 | catch-up split | any split of a 5-day run equals the unsplit run exactly (same build). |
 | V20 | 1:1:1 at 22 °C, 36 h unfed (hooch about 0.46), then 1:1:1 with `pour_off` vs `stir_in` | both: hooch 0 after the feed. Hydration 100.0% vs 100.8%. Peaks within 0.05 h and 0.01x of each other (about 7.4 h, 2.06x). Acid identical. |
 | V21 | Smell check (§13.1), sampled every minute unless noted | 1:1:1 at 22 °C: no check in 48 h. `window_sill` 1:1:1: `faint` (`mild`) at 3.0 h, the span starting at 2.2 to 2.8 h and ending at 3.6 to 4.1 h, none after 6 h. Fed straight into the fridge (hourly): none at 1 h, `faint` (`cold`) at 24 h and 47 h. Unfed at the counter, 14 d (every 10 min): `musty` starts on the same sample as mold_risk ≥ 0.3 (72 to 80 h) and holds until moldy, never `faint`; moldy gives none. `MATURE` at 4 °C with mold_risk 0.3: `musty`, not `faint`. Rye 60% after 3 conversion feeds, 1:1:1 at 22 °C: no check in 24 h. |
+| V22 | Hand-feed bounds (§21.4). Start states `MATURE`, young (maturity 0.2), 36 h unfed, 120 h unfed (unhealthy), 14 d in the fridge, rye 60% (3 conversion feeds). Corners: keep 5, 50, 100 g × least and most flour × 50% and 150% water (total capped at 200 g), white_bread and rye, feed_u 0 and 1. Then 24 h at the counter. Also `cap_hand_feed` and the notes. | Every feed: culture hydration 50 to 150%, food ≥ 0.4 right after, not `hungry` 1 h after, every variable in range. From `MATURE` and young: every peak within 24 h. Tallest peak ≤ 110 mm in classic_jar (measured 103 mm; the liner top is 125 mm). From 14 d in the fridge, keep 5 g + 97.5 g flour peaks at about 30 h at 50% water, 23 to 25 h at 100% (honest: weak, cold, huge dilution). Cap examples: jar 150 g, ask 150/10/100 gives 100/50/50; ask 2/200/0 gives 5/97.5/48.75; jar 40 g, ask 50 gives 40; jar 3 g gives a keep of 3; jar 120 g, ask 60/300/300 gives 60/70/70; 37/63/58 unchanged. Notes: 100/50/50 `thin_feed`, 5/97.5/97.5 `big_feed`, 1:1 and 1:10 none. |
+| V23 | Measured grams, 22 °C from `MATURE`: 37 g + 63 g white + 58 g water (92%); 20 g + 40 g white + 20 g rye + 60 g water. Batch size: 5/25/25 vs 40/200/200. | 37/63/58: at_peak 7.55 to 7.9 h, peak 7.65 to 8.05 h at 2.34 to 2.37x, between V2 at 22 °C and V18. Two flours: at_peak 8.55 to 9.05 h, peak 8.65 to 9.15 h at 2.21 to 2.24x. Batch size: every variable identical (difference 0.0), peak 11.15 h for both. Only the ratios matter; mass is display. |
+| V24 | `temp_trend` (§21.2): `MATURE` with temp_c set to the old place, moved at t = 0. | Fridge to counter +1, settles (0) at 3.30 h. Counter to fridge −1, 3.30 h. Counter to warm_spot +1, 1.05 h. Counter to window_sill −1, 1.05 h. Counter to proofing_box at 30 °C +1, 2.08 h. Each ±0.05 h, and once 0 it stays 0. After 200 h at the counter: 0, though temp_c is still not exactly 22. |
+| V25 | `hooch_g` and weight (§21.1, §21.3): 1:1:1 at 22 °C, 36 h unfed (feed_u 0, 0.5, 1); then a feed with pour-off as the sim does it vs with the hooch water also taken from the kept culture. | mass_g stays 150.0 between feeds. hooch_g 20.4 to 21.0 g at 36 h. The two pour-offs give next peaks within 0.05 h and 0.01x (measured 7.37 h both, 2.066x vs 2.062x). At 120 h unfed (hooch 1.0), hooch_g = 45.0 g. |
+| V26 | Hand feeds at the 50 g and 200 g totals (§21.4), white_bread, 22 °C from `MATURE`, 48 h at the counter, unfed. (a) 5 + 97 + 98 g (200 g, flour at its cap). (b) 25 + 13 + 12 g (50 g, flour near its minimum). (c) 66 + 67 + 67 g (200 g, about 1:1:1). (d) 16 + 17 + 17 g (50 g, about 1:1:1). Level in classic_jar at 0.2 mm per g (the view's scale). | Each: inside the hard bounds (`cap_hand_feed` leaves it unchanged), `mass_g` = the total, not `hungry` 1 h after, hooch visible by 36 h, every variable in range and never moldy at 48 h. (a) `big_feed`; at_peak 14.75 to 15.85 h, peak 14.85 to 15.95 h at 2.53 to 2.57x; level 40 mm, peak 101 to 103 mm; `hungry` from 21.35 to 22.45 h; hooch_g at 48 h 30.8 to 32.1 g. (b) `thin_feed`; at_peak 4.25 to 4.4 h, peak 4.35 to 4.5 h at 1.96 to 1.97x; level 10 mm, peak 19.6 to 19.7 mm; `hungry` from 10.9 to 11.05 h; hooch_g 9.95 to 10.05 g. (c) no note; at_peak 6.05 to 6.3 h, peak 6.15 to 6.4 h at 2.17 to 2.19x (matches V2 at 22 °C); level 40 mm, peak 86.9 to 87.5 mm; `hungry` from 12.65 to 12.95 h; hooch_g 41.4 to 41.75 g. (d) no note; at_peak 6.15 to 6.4 h, peak 6.25 to 6.55 h at 2.18 to 2.21x; level 10 mm, peak 21.85 to 22.05 mm; `hungry` from 12.8 to 13.1 h; hooch_g 10.3 to 10.4 g. Peak mm allowance: ±0.05x × the fill. |
+| V27 | Seed ratios at the 200 g edge (§22), 100% water, 22 °C from `MATURE` (150 g): 1:0.1 (keep all 150 g, 180 g in all), 1:0.25, 1:0.5, 1:1, 1:10, 1:50 (each filling 200 g), 48 h unfed | q 0.417, 0.833, then 1. Peak 1.6 to 1.8 h at 1.33 to 1.37x, `hungry` from 7.9 to 8.3 h (1:0.1); 2.8 to 3.0 h at 1.63 to 1.67x, 9.1 to 9.6 h (1:0.25); 4.3 to 4.5 h at 1.91 to 1.95x, 10.6 to 11.1 h (1:0.5); 6.1 to 6.4 h at 2.16 to 2.19x, 12.5 to 13.0 h (1:1); 12.9 to 13.8 h at 2.50 to 2.56x, 19.6 to 20.1 h (1:10); 17.7 to 19.1 h at 2.54 to 2.60x, 24.3 to 25.6 h (1:50). Peak time rises with the ratio for every draw. Every variable in range at 48 h. |
+| V28 | Hydration at 1:1 (20 g + 20 g + water), 22 °C from `MATURE`, 48 h: 33.3, 46.7, 60, 100, 200, 300, 366.7, 566.7% | Peak 8.4 to 8.9 h at 1.87 to 1.92x (33.3%, dry_f 0.67: later and lower than 46.7%); 6.0 to 6.3 h at 2.52 to 2.56x (46.7%); 6.0 to 6.4 h at 2.46 to 2.50x (60%); 6.1 to 6.4 h at 2.16 to 2.19x (100%); 6.6 to 7.0 h at 1.83 to 1.86x (200%); 6.3 to 6.7 h at 1.37 to 1.40x (300%); 6.2 to 6.6 h at 1.23 to 1.25x (366.7%); 1.0 to 1.15x (566.7%). From 60% up, the peak is lower at every step up in water, and food falls under 0.10 at 5.2 to 6.2 h at every hydration (food lasts about as long at any water). No hooch at all by 48 h at 33.3 and 46.7%. |
+| V29 | Flour only: keep 50 g + 100 g white flour, no water (20%, a dry crumb), 22 °C from `MATURE` | `dormant` (`dry`) at once, q 1 (a fresh clock, starved_h 0). Over 48 h: rise stays 1.0, no hooch, food and acid unchanged. At 24 h it smells of `wet_flour` only; at 72 h `musty` is first and the smell check offers the surface. Counter: watch 68 to 73 h, `unhealthy` 100 to 105 h, `moldy` 205 to 212 h, no later than unfed 1:1:1 (75.6, 107.5, 213.1 h); L-4, L-5, L-6 hold. Fridge 14 d: `dormant` (`cold`), mold_risk under 0.3, vigor 0.45 to 0.60. Revival by 1:1:1 every 12 h: after 1 d, feed 1 at 85% of the normal height or more (2.61x vs 2.18x); after 3 d and 7 d, feed 2 at 85% or more (2.27x, 2.32x). After 1 d, water only (keep 100 g + 80 g water, 116%) rises past 1.5x within 12 h and is not `dormant` at 6 h (2.22x at 8.6 h). |
+| V30 | Actions with no flour (§22.2), each at feed_u 0, 0.5, 1: water only on `MATURE` (50 g + 50 g water); water only on a starter 30 h unfed (100 g + 50 g water); pour-out only (keep 100 g); a stir only (keep all 150 g) | q 0. Exactly unchanged: food, starved_h, mold_risk, since_feed_s, maturity, vigor, food_at_feed, vigor_at_feed, feed_u, feed_jitter. Identical results for all three draws (no RNG draw). yeast, lab, acid × kept/total (1e-12). Rise 1, hooch 0, dryness 0, mass = the total. Hydration = (kept water + water) ÷ kept flour × 100 (1e-9). 3 h into a 1:1:1 feed: a stir re-rises to 1.77 to 1.83x at 3.1 to 3.6 h; keep 100 g + 50 g water re-rises to 1.53 to 1.59x at 3.8 to 4.3 h. Water on the starter 30 h unfed: still `hungry` (or `dormant`) at 1 h and 12 h. |
+| V31 | Small feeds on a neglected starter: 1:1:1, then 120 h unfed (`unhealthy`, mold_risk 0.572). A pinch (150 g + 2 g + 2 g), 1:0.1 (100 g + 10 g + 10 g), 1:1:1 (50 g + 50 g + 50 g), and water only (100 g + 50 g water). 72 h after | Every feed lowers mold_risk, by exactly × (0.3 + 0.7 × (1 − q)) (L-9). Pinch: q 0.064 to 0.066, mold 0.546, `unhealthy` at 1, 24 and 72 h. 1:0.1: q 0.41 to 0.42, mold 0.405, `recovering` at 1 h, `unhealthy` again at 72 h (not a rescue). 1:1:1: q 1, mold 0.172, `recovering` at 1 h, `hungry` at 72 h. Water only: mold_risk unchanged, still `unhealthy`. |
+| V32 | Blends: keep 50 g + rye 25 g + whole wheat 15 g + white 10 g + 50 g water on `MATURE`; a rye starter (3 rye conversion feeds), then three 1:1:1 white feeds 12 h apart; 1:1:1 with white, half rye (25 + 25 g), and rye, 24 h | Flour mix: white 35/75, rye 25/75, whole wheat 15/75 (1e-12), sums to 1. Rye share 26/27 after the rye feeds, then a third of the last at each white feed (0.963, 0.321, 0.107, 0.036; 1e-12). Half rye sits between white and rye in both peak time and height for every draw: 5.5 to 5.9 h at 1.96 to 2.00x (white 6.1 to 6.3 h at 2.17x, rye 5.2 to 5.4 h at 1.81x). |
+| V33 | Physical limits (§22.1). `free_feed_bounds` for a jar of 3 g and 150 g. Keep 0 g + 10 g + 10 g. Sweep at 200 g in all: keep 2, 5, 20 g × 40, 50, 60, 100% water, feed_u 1, 30 h | Bounds: keep all 3 g; 5 g to 150 g, capacity 200 g. Keep 0 g becomes 0.001 g: mass 20.001 g, yeast under 0.01, in range. Tallest 200 g free feed 2.80 to 2.95x (measured 2.892x: 2 g + 132 g + 66 g, 50%, at 23.9 h), level 115.7 mm, under RISE_MAX 3.0 and the 125 mm liner top. |
+| V34 | Extremes: keep 0.001, 5, 150 g × flour 0, 0.1, 10, 150 g × water 0, 0.1, 50, 150 g (200 g at most), white and a rye and spelt mix: 70 cases, 12 h at the counter and 6 h at 30 °C, checked every step. An all-water jar (0.001 g + 199.999 g water), and water onto it | Every step: every variable finite and in its §1 range, culture_hydration within 0 to 10,000. The all-water jar's hydration sits at the 10,000% guard. Water onto it stays finite. |
+| V35 | Catch-up at both ends: the V29 crumb, and 1:1 at 566.7% | 48 h in one run equals 48 one-hour runs exactly (every field). |
+| V36 | Usual-range notes (§22.7) on `MATURE`, and `jar_hydration` on a starter 36 h unfed (hooch on) | 50/50/50 none. 50/50/20 (60%) none; 50/50/19 `stiff`. 50/50/68.75 (125%) none; 50/50/70 `runny`. 50/49/49 `small_feed`. 10/100/80 (1:10) none; 10/101/79 `big_feed`. 50/100/0 and 50/100/10 `dry`; 50/100/14 `stiff`. Rye 50/100/19 `dry`; rye 50/100/21 `stiff`. 100 g + 50 g water only `runny`. 150/0/0 and 100/0/0 none. 40/20/0 `small_feed`, `stiff`. Every `dry` note matches the sim's `dormant` (`dry`). `jar_hydration` = (kept water + water) ÷ (kept flour + flour) × 100, with the stir-in water when `stir_in` (1e-9). Edge tolerance (QA-P6-51): float noise in the keep reads no note (50.00000000000001 g + 50 g, ratio 0.9999999999999999; 9.999999999999998 g + 100 g, ratio 10.000000000000002; 9.99999999999998 g + 10 g + 4 g, 59.99999999999998%; + 13.75 g, 125.00000000000003%), while 5 g + 4.999 g + 4.999 g reads `small_feed`, 10 g + 100.01 g reads `big_feed`, and 10 g + (100 + 1e-7) g, a ratio past eps, reads `big_feed`. |
+| V37 | The crumb readouts and look (§14, §22.9, D-116, D-117): keep 50 g + 100 g white flour, no water (20%), from `MATURE` at 22 °C; also rye, 1:1 at 33.3%, and 12 g or 13 g of water on the crumb | `is_crumb` (dry_f < 0.5, so `dry_crumb` and `crumbly`) and `crumb_amount` 1.0 in every state: `dormant` (`dry`) at 1 h; still `dormant` (`dry`) at 72 h with mold_risk at the watch stage (0.3 to 0.5, so the surface is a warning); `unhealthy` with no cause at 110 h; `dormant` (`cold`) after 14 d in the fridge. Moldy after 14 d at the counter, so `fuzzy_spots` wins. A rye crumb is a crumb and never reaches the 1.3x rye-crack test. 12 g of water (29.6%) is a crumb (amount 0.52), 13 g (30.4%) is not (0.48). 1:1 at 33.3%: amount 1/3, not a crumb. 46.7% and up: amount exactly 0. Water on a 1-day crumb (keep 100 g + 80 g water): amount 0 in the same action. Crumb fix: 0, 3, 6, 9 and 12 g of water on the crumb (20 to 29.6%), 48 h at the counter: `rise` exactly 1.0 at every step, food and acid exactly unchanged. 13 g (30.4%) peaks above 1.0 and under 1.2x (1.029x), and the peak grows with every gram from 12 to 20 g (1.32, 1.82, 1.90, 2.25x at 14, 15, 16, 20 g). `dry_ferm` is 0 up to dry_f 0.5, equals dry_f above 0.6 (at 0.6 within 1e-12), never exceeds dry_f. |
 
 ## 19. Tuning knobs (for game-designer)
 
@@ -508,6 +549,14 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | `mat_step`, `mat_w_cap` | 0.01024, 2.5 | Maturity pacing, generation weight cap |
 | `feed_jitter` range | ±5% | Run-to-run variety |
 | `SMELL_FAINT_MAX` | 0.30 | When the smell card says "hard to say" (§13.1) |
+| `TEMP_TREND_C` | 2.0 °C | When the info line says "warming up" or "cooling down" (§21.2) |
+| `HOOCH_MASS_FRAC` | 0.3 | Grams of hooch per unit hooch per gram of starter (§21.3). Tie it to how the band is drawn |
+| `HAND` bounds | §21.4 | 6C only. Retired by 6D (§22.10) |
+| `fresh_full` | 0.40 | Feed strength q (§22.3). Lower it and smaller feeds earn a full reset; keep it at or below 0.44 or v1.2 feeds change |
+| `dry_zero`, `dry_full`, `dry_dormant`, `dry_ramp` | 20, 40, 0.5, 0.1 | The dry end (§22.4): where `dry_f` is 0 and 1, where a crumb and `dormant` (`dry`) start (h_eff 30), and the `dry_f` span over which fermentation fades in above the crumb (h_eff 30 to 32). Keep `dry_k` at 0 wherever `dry_f` < `dry_dormant`, or a crumb rises |
+| `wet_from`, `wet_to`, `wet_ret_min` | 200, 500, 0.1 | The wet end (§22.5): how fast a thin batter loses its rise. `thin_ref` = 100 + `wet_from` keeps thin_f continuous; change them together |
+| `FREE` capacity, scrape | 200 g, 5 g | Physical limits (§22.1). The capacity goes with RISE_MAX and the 125 mm liner |
+| `FREE` usual bands | 1 to 10, 60 to 125% | The quiet notes (§22.7). Copy only; the sim doesn't read them |
 
 Changing a knob means rerunning the §18 vectors.
 
@@ -518,3 +567,204 @@ Changing a knob means rerunning the §18 vectors.
 - No day and night temperature swing. Each location is one constant temperature.
 - No heat damage. Proofing is capped at 30 °C in game; the curves still behave sensibly to 40 °C.
 - Mold timing is a game rule built on real risk factors, not a prediction.
+- `mass_g` changes only at feeds. A real starter loses about 1 g a day (§21.1).
+- Pouring off hooch doesn't make the kept culture stiffer. Measured effect on the next peak: under 0.05 h (V25).
+- The lid off for minutes is not modeled (§21.5).
+- Mixed flours act as their gram-weighted average at once. A real community follows a flour change over days to weeks (§22.6, SCI §12.6).
+- Every action is fully mixed. Real unmixed flour starts slower and leaves dry spots; the game stirs anything loose before the lid seats (§22.8).
+- A flour-only crumb is treated like neglect, conservatively: it can't ferment, and it can mold on an unfed starter's clock (§22.4). Real dry storage (spread thin, air-dried until brittle) is not offered.
+- A very thin starter doesn't separate into layers while it is fed; its hooch follows §5 as before.
+
+## 21. Phase 6: hands-on care
+
+What the info line (D-086), the screw lid (D-088, D-089) and the feed by hand (D-088) need from the sim. Nothing here changes a stored variable, a rate, the feed rule or a state rule. Science is in SCI §12.
+
+### 21.1 Weight on the info line
+- Show `mass_g` in whole grams. It is the starter, hooch included, without the jar.
+- `mass_g` changes only at feeds. A real starter loses a little between feeds: CO2 of about 2% of the fed flour by the peak, and evaporation of about 0.25% of its water per day under a lid that doesn't seal, with none measurable in the fridge (SCI §12.1, low). For 150 g fed 1:1:1, a kitchen scale would read 150 g after the feed, 149 g after the peak, and about 147 g after a week unfed.
+- So the line is exact right after a feed and within 1 g over a normal day. That is honest enough for a number shown in whole grams, so the sim does not drift. Copy must not claim the weight is exact after time has passed, or that it changes on its own.
+
+### 21.2 Temperature on the info line, and `temp_trend`
+- Show the place's set temperature (`EnvironmentState.temperature_c`) with its name, in whole °C (D-086). It reads like a room thermometer, and it's what the starter is heading toward.
+- **`temp_trend(state, env)`** (derived, pure, for the "warming up" and "cooling down" words; ux decides whether to show it): +1 when T_env − temp_c > `TEMP_TREND_C` (2.0 °C), −1 when temp_c − T_env > 2.0, else 0. T_env is clamped as in §7.
+- Why: right after the fridge the line says "Counter 22 °C" while the state is `dormant` (cold) for about 45 min and the smell check says faint (cold). The starter really is still cold. The word says so, and without it the two look like a contradiction.
+- Don't show `temp_c` itself. "Counter 15 °C" reads as if the counter were 15 °C, and it changes every minute.
+
+| Move | `temp_trend` at the move | Back to 0 after |
+|---|---|---|
+| fridge to counter / counter to fridge | +1 / −1 | 3.3 h |
+| counter to warm_spot / window_sill | +1 / −1 | 1.05 h |
+| counter to proofing_box at 30 °C | +1 | 2.1 h |
+| warm_spot to fridge | −1 | 3.6 h |
+
+After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C at 2 h, 20 °C at 3 h, and the cold `dormant` ends at 0.73 h. Because temp_c only ever approaches the place's temperature (§14.2), use a strict `>` against 2.0, never an equality test. A move of exactly 2 °C (for example the proofing box dial from 24 to 26 °C) can show the word for one 60 s tick, because temp_c is still a hair short of the old temperature (0.0007 °C after 12 h). That is true and brief, so it stays (QA-P6-14). A starter set exactly to the old temperature never shows it. All of this is **tuned** (the 1.5 h lag, §3).
+
+### 21.3 Hooch grams
+```
+hooch_g = HOOCH_MASS_FRAC × hooch × mass_g        HOOCH_MASS_FRAC = 0.3   (tuned)
+```
+- Hooch separates out of the starter, so it is part of `mass_g` while it is in the jar (SCI §12.1). After a pour-off, the scale reads `mass_g − hooch_g`, and the keep is measured from that. After a stir-in, it reads `mass_g`.
+- 0.3 matches the drawn band: hooch 1 is a third of the column (1 cm of 3 cm at 150 g), and hooch is a little lighter than paste. Examples at 150 g: 4.5 g at the visible threshold (0.1), 20.7 g at 36 h unfed (0.46), 45 g at 1.0.
+- Once totals vary (6C, 50 to 200 g), the band should be drawn as a share of the column (hooch × level / 3) rather than a fixed 10 mm, or a 50 g starter would show a band as tall as itself. That's the art director's and T2's call; the grams above assume it.
+- The sim's `pour_off` keeps the culture's hydration. Taking the hooch water out of the kept part instead (paste 72% at 36 h) moves the next peak by under 0.05 h (V25), so the sim doesn't.
+
+### 21.4 Hand-feed bounds (6C)
+**Retired by Phase 6D** (§22.10): only the capacity and the scrape of §22.1 remain. Kept for the 6C record and for V22 and V26, which test the sim inside this box.
+
+The game measures grams in this order: keep, flour, water. The sim only ever receives grams inside the hard bounds. Amounts past a bound are capped with a gentle note, or topped up by the assist. No step fails.
+
+| Bound | Value | Why |
+|---|---|---|
+| kept | 5 g to min(100 g, `jar_g`) | 5 g: a 1 g kitchen scale is still within 20%, and real small starters keep 5 g (SCI §12.4). 100 g: so the smallest allowed feed (1:0.5) still fits under 200 g. `jar_g` = `mass_g`, minus `hooch_g` after a pour-off. Under 5 g in the jar, keep it all |
+| flour | at least max(10 g, 0.5 × kept) | Below 1:0.5 a "feed" adds so little food that the starter can be hungry within minutes, while it still resets `starved_h` and cuts `mold_risk` to 30%. That would be a near-free mold reset |
+| flour, top | (200 − kept) / 2, in whole grams (recommended) | Leaves room for 100% water. Any flour cap that leaves room for at least 50% water is safe for the sim. A flat 120 g cap can force a stiff starter (keep 5, flour 120 g, water stops at 62%) |
+| water | 50% to 150% of the flour | The stiff to liquid range bakers use (SCI §4). Inside the sim's 40 to 200% domain with margin. With 150% as the top, `culture_hydration` never nears 200, even with `stir_in` |
+| total after the feed | at most 200 g | classic_jar: 200 g fills about 40 mm. The tallest swept peak at 200 g is 103 mm (keep 5 g + 97.5 g + 97.5 g, 2.58x). A feed past the flour cap (5 g + 130 g + 65 g, 2.83 to 2.89x) would reach 113 to 116 mm, and even the `RISE_MAX` 3.0x reaches only 120 mm at 200 g, all under the 125 mm liner top (art-director: the shoulder starts at 129 mm; the view clamps at 210 g). A lower total floor (50 g) is a visual choice; the sim is fine at 20 g |
+
+Soft range, a note but never a cap: flour ÷ kept from 1 to 10 (1:1 to 1:10). Below 1:1 (`thin_feed`): it peaks sooner and lower and gets hungry sooner (1:0.5 at 22 °C: 4.4 h, 1.93x, hungry at 10.9 h). Above 1:10 (`big_feed`): a long wait to peak (keep 5 g + 97.5 g flour at 100% water: 14.9 to 16.0 h from `MATURE`, 23 to 25 h from a starter just out of 14 days in the fridge; at 50% water, 18.4 to 19.6 h and 29 to 30.5 h).
+
+Reference rule, `cap_hand_feed(jar_g, kept, flour, water)` in `sim.py`:
+```
+kept  = clamp(kept,  min(5, jar_g), min(100, jar_g))
+flour = clamp(flour, max(10, 0.5 × kept), (200 − kept) / 2)
+water = clamp(water, 0.5 × flour, min(1.5 × flour, 200 − kept − flour))
+```
+These ranges are never empty: kept ≤ 100 g keeps the flour range open, and the flour top keeps the water range open. `python3 -I tools/sim-reference/sim.py caps --seed N --count M` writes a seeded sweep of this rule and the notes as JSON, and checks that every output is inside the bounds and unchanged by a second cap (HF-01; see the sim-reference README).
+
+What the sweep showed (V22): 6 start states × 12 corners × 2 flours × 2 draws gave no NaN and nothing out of range. Culture hydration stayed 50 to 150%, food right after the feed ≥ 0.44, and no feed was `hungry` 1 h later. Only the ratios matter to the sim. A 5/25/25 feed and a 40/200/200 feed give identical states (V23), so a hand feed of any size inside the bounds behaves like its ratio in §15. The 6A tiles (D-090) all sit inside the hard bounds. V26 pins exact outcomes at the 50 g and 200 g totals, so a port is tested away from 150 g.
+
+### 21.5 The screw lid and the open jar (6B)
+- A screw lid closed short of snug is `loose_lid` (cover_dry 0.35). Bakers close a screw-top jar loosely so gas can escape, and a tight lid can pop off (SCI §12.2). The game has no "tighten" step, and the jar never shows a domed or bulging lid.
+- The lid off for minutes is not modeled. At the counter, `dryness` grows about 0.001 per 10 min under `loose_lid`, and about 0.003 per 10 min or 0.02 per hour uncovered (with `cloth` as the stand-in). A skin starts at 0.3. Any feed resets `dryness` to 0. No save keeps the lid off; if the app goes to the background or closes with the lid off, it goes back on. The one exception (game-mechanics §15.5, D-094): during a hand feed in progress, the lid stays as the player left it, and the feed resumes as left within 10 min. A dropped feed puts the lid back on before the jar is shown. Ten minutes uncovered is under 0.003 `dryness`, and the feed then resets it, so the sim keeps the place's cover throughout.
+- Smelling and inspecting with the lid off give the same results as today.
+
+### 21.6 A feed in real time (6C)
+- The sim keeps stepping while the player works, and the feed applies once, at the grid point when the lid closes, to the state as it is then (architecture §16). `mass_g` doesn't change in those minutes, so the measured keep stays valid. Hooch may grow a little, and the hooch choice applies to whatever is there at the close.
+- If mold appears mid-feed (possible only within minutes of `moldy`, after 60 h or more of warnings), the feed ends, applies nothing, and shows the usual mold card: discard. A feed cut short by the app closing applies nothing.
+
+### 21.7 What a hand feed must never let the player believe (rule 5)
+- That tasting the starter or licking the spoon is fine. Never show or suggest it (SCI §12.5, CDC).
+- That the lid should be tightened or sealed, or that the starter needs air or "breathes" through the gap. It doesn't need air; the gap is for gas (SCI §12.2).
+- That a moldy starter can be fed, stirred, scraped clean or partly kept, or its discard used. Feeding is refused, and all of it goes (SCI §1, §9).
+- That hooch is dangerous, or that stirring it in makes the starter sourer (SCI §8, spec §6).
+- The scrape-down after stirring is part of the honest picture. The glass is clean after a feed, as the view already shows (the streak line resets at every feed), and dried bits on the wall are where mold and color show first (SCI §9).
+- Optional, art's call: a jar fresh from the fridge fogs on the outside while temp_c is below the room air's dew point. Dew points: counter 11.1 °C, warm_spot 11.3 °C, window_sill 8.8 °C, proofing_box at 26 °C 17.6 °C (Magnus formula, SCI §12.3). At the counter that lasts about 45 min, the same span as the cold `dormant`.
+
+## 22. Phase 6D: free feeding (v1.3)
+
+D-115: the player goes straight to the counter, adds any amounts in any order and mixes flours, and only physical limits apply. Mold still blocks everything. This section is what the sim does across that whole range. Science: SCI §12.6. Reference: `sim.py` v1.3, vectors V27 to V36, traces T27 to T31.
+
+Every v1.3 change is exactly 1 (or 0) inside the v1.2 domain (effective hydration 40 to 200%, fresh flour share 0.40 or more). So V1 to V26 and traces T01 to T26 are byte-identical (checked).
+
+### 22.1 Physical limits
+
+| Limit | Value | Kind | Why |
+|---|---|---|---|
+| Capacity | 200 g in all (`FREE.capacity_g`) | UI, a gentle stop | Bakers use a jar that holds about 3× the starter (SCI §12.6: [KA24S], [PLJ]). 200 g fills 40 mm of classic_jar, and RISE_MAX 3.0x would reach 120 mm, under the 125 mm liner top. The tallest free feed swept (V33: keep 2 g + 132 g flour + 66 g water, 50%) peaks at 2.89x, 115.7 mm. A stir on a jar already over 200 g is allowed (tech-architect: total at most max(200, the jar)). |
+| Scrape | 5 g of whatever is in the jar (`FREE.scrape_g`); under 5 g, all of it | UI | What a spoon can't get out: a 0.5 to 1 mm film on the 77 mm floor plus the corner, about 2.5 to 5 g (SCI §12.6, low). 5 g is The Perfect Loaf's small keep [PLS] and the 6C floor. It applies to the total contents, so a pour-out after an addition also stops at 5 g. |
+| Overflow | Not modeled | Recommendation | `rise` is clamped to RISE_MAX every step, and no feed under the cap reaches it. Real overflow (over the rim, lifting the lid, down the glass) would punish experimenting, and "as much as fits, with room to rise" already says why the cap is there. |
+| Numeric guards | keep ≥ 0.001 g; `culture_hydration` ≤ 10,000%; rates read h_eff clamped to 1 to 1000% | Sim only | Any grams give finite numbers (V34), and `mass_g` always equals the scale. |
+
+`free_feed_bounds(jar_g)` returns the keep's floor min(5, jar_g), its top jar_g, and the 200 g capacity.
+
+### 22.2 One action
+
+Every lid close after the player changed something is one `FeedAction`, applied once at the grid point (ADR-018), with no new field (tech-architect).
+- A **feed** has flour > 0. A **no-flour action** is water only, a pour-out only, or a stir only (keep = `mass_g`, no flour, no water). Lid off and on with nothing done is no action.
+- **Every action stirs**: rise, peak_rise, peak_rate, hooch and dryness reset as in §6. Spooning out a risen starter deflates it, and the reset keeps the streak line honest (it is drawn at peak_rise × the level, and the level falls with the mass).
+- Only fresh flour earns the rest, in proportion to q (§22.3). Only a feed resets `since_feed_s` and draws `feed_u` (§17).
+
+| No-flour action | Changes | Unchanged |
+|---|---|---|
+| Pour-out only | `mass_g`; the stir reset | Every concentration (yeast, lab, acid, food, hydration, flour mix), every clock and marker |
+| Water only | yeast, lab, acid × kept ÷ total; `culture_hydration` up; `mass_g`; the stir reset | food (per gram of flour), starved_h, mold_risk, since_feed_s, maturity, vigor, the markers, feed_u |
+| Stir only | The stir reset. It re-rises if food remains: 3 h into a 1:1:1 feed, 1.80x at 3.3 h after the stir | Everything else |
+
+Water 3 h into a 1:1:1 feed (keep 100 g + 50 g water) re-rises to 1.56x at 4.0 h. Water on a hungry starter leaves it hungry. Water adds no food (V30).
+
+### 22.3 Feed strength q
+
+```
+kept_flour = kept_g × 100 / (100 + culture_hydration)
+q = clamp((flour_g / (kept_flour + flour_g)) / FRESH_FULL)        FRESH_FULL = 0.40 (tuned)
+```
+- q is the fresh flour's share of all the flour after the action, over 0.40. With a 100% starter: 1:0.1 gives 0.42, 1:0.25 gives 0.83, and 1:0.33 and up give 1. No flour gives 0. `feed_strength(s, kept_g, flour_g)` is the shared helper.
+- Every v1.2 vector and trace has a fresh share of 0.44 or more, so q = 1 and nothing changed.
+- q scales (§6): `starved_h` × (1 − q); `mold_risk` × (0.3 + 0.7 × (1 − q)), so any flour lowers it a little (L-9 holds literally); the maturity weight × q; `food_at_feed` and `vigor_at_feed` move toward their new values by q.
+- q doesn't scale the physics: dilution, food, hydration, the flour mix, mass and the stir reset.
+- Why: in v1.2 any feed set `starved_h` to 0 and cut `mold_risk` to 30%. With free amounts, a pinch of flour would be a free mold reset. A pinch adds almost no food, so it earns almost nothing.
+- Safety: a pinch or water never clears a warning. On an `unhealthy` starter, a pinch stays `unhealthy` at 1, 24 and 72 h; 1:0.1 recovers for a while and is `unhealthy` again by 72 h; 1:1:1 rescues it (V31).
+- Game rules (game-designer): a pinch counts as a feed, and rules that claim a recovery (comeback, rescued) need q = 1.
+
+### 22.4 The dry end
+
+```
+h_eff = clamp(culture_hydration / absorb, 1, 1000)
+dry_f = clamp((h_eff - 20) / (40 - 20))          1 from h_eff 40 up, 0 at 20 and below (tuned)
+dry_k = dry_f × clamp((dry_f - 0.5) / 0.1)       0 in a crumb (h_eff under 30), dry_f from h_eff 32 up (tuned)
+```
+- dry_k multiplies growth, food use, gas, the rise's gas term, acid made, vigor gained and the culture's push against mold. A crumb can't ferment or hold gas (SCI §12.6, low), so in any crumb, at any water up to 30%, `rise` stays exactly 1.0 and food and acid don't move (V37). Fermentation fades in over h_eff 30 to 32 (on 50 g + 100 g white: 12 g of water 1.00x, 13 g 1.03x, 14 g 1.32x, 15 g 1.82x, 20 g 2.25x). v1.3 first used dry_f here, which let a crumb rise to 1.58x; fixed 2026-12-18.
+- Too dry to reach its food, the culture starves with food left. When not starving and dry_f < 1: `starved_h` grows at dec × (1 − dry_f), vigor falls at 0.0075 × dec × (1 − dry_f) after the 8 h grace, and `mold_risk` grows at the §10 rate × (1 − dry_f) after 24 h, minus 0.02 × sf × dry_f (§7, §10).
+- `dormant`, `dormant_cause` = `dry`, when dry_f < 0.5 (h_eff under 30). Order: cold, then dry, then starved. `mold_risk` ≥ 0.5 still reads `unhealthy` first.
+- **A crumb is not a pause** (SCI §12.6: real dry storage is spread thin and air-dried until brittle; a damp crumb in a jar has no source that it keeps). Keep 50 g + 100 g flour (20%) at the counter: `dormant` (`dry`) at once, watch at 70.6 h, `unhealthy` at 102.6 h, `moldy` at 208.7 h. Unfed 1:1:1: 75.6, 107.5 and 213.1 h. L-4, L-5 and L-6 hold. In the fridge for 14 d: `dormant` (`cold`), vigor 0.53, mold_risk 0.16 (V29).
+- Revival with 1:1:1 every 12 h: after 1 d, feed 1 peaks at 2.61x (slow and tall, because the mix is still 64% and full of food); after 3 d, 2.11x then 2.27x; after 7 d, 1.54x then 2.32x. Water alone wakes a 1 d crumb (keep 100 g + 80 g water, 116%): 2.22x at 8.6 h.
+- Stiff but not dry: 1:1 at 33% (dry_f 0.67) peaks at 8.6 h and 1.89x, against 6.1 h and 2.53x at 47% (V28).
+
+### 22.5 The wet end
+
+```
+liq_f  = 1 up to h_eff 200, then falls linearly to 0.1 at 500, never below 0.1          (tuned)
+thin_f = 1 up to h_eff 200, else (100 + h_eff) / 300                                 (continuous at 200)
+d rise gas term × liq_f;   act × thin_f
+```
+- liq_f: a thin batter can't hold its gas, so bubbles rise and escape (SCI §12.6, [KASD], medium for the direction). Where it starts (200%) and the ramp to 500% are tuned for game.
+- thin_f: populations are per gram of culture, but food is per gram of flour. With far more water, the same cells sit on less flour per gram of culture, so without thin_f, extra water would slow how fast the flour is used. thin_f keeps it about the same at any water: food falls under 0.10 at 5.2 to 6.2 h from 60% to 567% (V28).
+- At 1:1 (V28): 100% 2.17x, 200% 1.84x, 300% 1.38x, 367% 1.24x, 567% 1.03x. Wetter starters make more hooch (§5): 48 h unfed, 0.69 at 100% and the full layer from 200% up. None at 55% or below.
+
+### 22.6 Blends
+- `flour_mix` is the blend by grams of flour, including what the kept flour carries (§6). Any number of flours can go in one feed (V32).
+- Flour properties are the mix's weighted average (§4). Half rye sits between white and rye: 5.6 to 5.8 h at 1.98x, against white 6.1 to 6.3 h at 2.17x and rye 5.2 to 5.4 h at 1.81x.
+- The old flour's share falls to kept flour ÷ new flour at each feed: a third at 1:1:1 (V32: 0.963, 0.321, 0.107, 0.036).
+- No save change. The real community lags the flour (SCI §12.6); the sim doesn't.
+- **All four flours from the first feed (D-116, OD-17).** The sim never had flour availability; it takes any flour mix from any state. So no vector, trace or calibration changes (checked: `vectors` still passes 1851 of 1851). First feeds from the seed starter (1:1:1, 22 °C, feed_u 0.5, scratch run, every variable in range for 48 h): white 5.98 h at 2.21x, whole wheat 5.38 h at 2.02x, spelt 5.58 h at 2.02x, rye 5.05 h at 1.84x, all four in equal parts 5.48 h at 2.02x.
+- Game note, not a sim change: a rye-only starter fed 1:1:1 at 100% settles near 1.61x after four daily feeds, under `first_double` (peak_rise ≥ 1.85, §14.1). Rye reaches 1.85x at 1:10:10 (1.85 to 1.86x) or stiffer (1:5:5 at 60%: 1.90x). That's true of rye (it has little functional gluten, SCI §5), so the milestone stays as it is; whether a rye-only player needs another route to it is game-designer's call.
+- Copy may say that whole grain or rye in the mix makes it quicker and sourer and rise less high. No numbers. Never "learned" or "adapted to". Rye cracks keep the rye share ≥ 0.5 test (§14).
+
+### 22.7 The usual range and the live line
+- `jar_hydration(s, kept_g, flours, water_g, stir_in)`: the `culture_hydration` the action would store, so all water ÷ all flour with the kept starter counted. The live line shows it, and nothing before anything is added. For a 100% starter it equals the feed's own hydration. tech-architect's `JarDraft.hydration_pct()` must equal it.
+- `usual_notes(s, kept_g, flours, water_g, stir_in)`: quiet notes, never limits. At most one ratio note and one hydration note, in this order. Edges are inclusive. No ratio note without flour, and nothing before anything is added.
+- Edge tolerance (QA-P6-51): every ratio and hydration edge carries an absolute `usual_eps` = 1e-9 in its own unit (the flour ÷ kept ratio, and hydration in %): `small_feed` when ratio < 1 − eps, `big_feed` when ratio > 10 + eps, `stiff` when hydration < 60 − eps, `runny` when hydration > 125 + eps. A pour-out leaves float noise in the kept grams (50.00000000000001, 9.999999999999998), about 2e-16 in the ratio and 1e-14 in %, which would push a feed exactly on an edge outside. The smallest real step, 0.001 g on a 5 g keep, moves the ratio by 2e-4, so eps never hides a real feed. The `dry` test is the state's own and stays exact. `FeedLimits.notes()` repeats the same operations (`FREE['usual_eps']` = `SimConstants.USUAL_EPS`).
+
+| Note id | When | What it honestly means |
+|---|---|---|
+| `small_feed` | flour ÷ kept < 1 | Peaks sooner and lower, hungry sooner |
+| `big_feed` | flour ÷ kept > 10 | A long wait to peak |
+| `dry` | The sim's own test: dry_f < 0.5 (effective hydration under 30%) | Too dry to ferment; water wakes it. Pure rye reads dry below 37.5% jar hydration, spelt below 28.5% |
+| `stiff` | Jar hydration < 60% | A taller dome, little hooch, a bit more acid (not slower to start: SCI §12.6) |
+| `runny` | Jar hydration > 125% | Rises less, more hooch; past about 200% mostly bubbles. Food lasts about as long |
+
+- Sources (SCI §12.6): ratio 1 to 10 [KA25], [KA25F], [PL]; 60 to 125% runs from the top of The Perfect Loaf's stiff 50 to 65% to Hamelman's liquid levain at 125% [PL21], [HAM]. The exact edges are tuned for game. The bands are the same for every flour, on the hydration the player measured.
+- Copy never calls either side wrong (SCI §12.6). The note ids match ux §25.7 (2c7a0a8); ux-designer and narrative-designer own the words.
+- These replace `hand_feed_notes()` (`thin_feed`, `big_feed`) from §21.4.
+
+### 22.8 Stirring
+- The sim treats every action as fully mixed and keeps no mixing field.
+- Real unmixed flour starts slower and leaves dry spots and a crust (SCI §12.6, low). That isn't worth a stored field. So the game stirs anything loose before the lid seats (ux-designer: a 1.0 s, two-circle stir), and the look after it is the sim's.
+
+### 22.9 Readouts and smell at the extremes
+- Smell (§13): `alcohol` and `acetone` × dry_k. A crumb that can't ferment makes neither. It smells of `wet_flour`, then `musty` first from the watch stage (V29). Nothing changes where dry_f = 1.
+- `consistency` (§14), **accepted (D-116):** `dry_crumb` when dry_f < 0.5, before rule 1 (keyed on dry_f, not on `dormant_cause`, which is `cold` in the fridge and null when `unhealthy`); `watery` when h_eff ≥ 250, after rule 2 and before rule 3. A watery starter that is hungry or dormant with acid ≥ 0.66 still reads `slack_soupy`.
+- `bubbles`, `height`, `development`: unchanged. A crumb reads `none` and at the mark.
+- `surface`, **accepted (D-117):** the shape key `crumbly` when dry_f < 0.5, in every state, after `fuzzy_spots` (mold always wins) and before the rye cracks. Without it a crumb would read `smooth_flat`. The watch-stage warning rule is unchanged, so a crumb's surface is a warning from mold_risk ≥ 0.3 (about 70 h at the counter).
+- **The crumb's look (OD-21, built in 6D).** The sim gives one number for it: `crumb = 1 - dry_f`. It is 0 from an effective 40% up, 0.5 where `dormant` (`dry`) starts (30%), and 1 at 20% and below. From 30% up the starter is a stiff dough that rises (fading in from 30 to 32%; 1:1 at 33% peaks at 1.89x, V28), so the full crumb look belongs below 30%. Drive the look from dry_f in every state, as `dry_crumb` is (a crumb stays a crumb in the fridge and at the warning stage). In any crumb, `rise` stays exactly 1.0 and `hooch` 0 (V29, V37). `dryness`, `mold_risk` and `flour_mix` act as for any starter, so mold signs show on a crumb exactly as elsewhere. The level stays at 0.2 mm per g. A loose crumb would really sit higher than a paste of the same weight, but the sim has no volume for it (no source on crumb density; art's call). Water turns it back into a paste in the same action.
+- `watery` look: a thin batter with little dome (1.38x at 300%, 1.03x at 567%), bubbles at the surface rather than lifting it, and its full hooch layer from 200% up after 48 h unfed (V28).
+
+### 22.10 What 6D retires from §21.4
+- The 100 g keep cap, the flour floor and top, and the 50 to 150% water band. Only §22.1 remains.
+- `cap_hand_feed()` and `hand_feed_notes()` stay in `sim.py` as the 6C record. V22 and V26 still test the sim inside the 6C box, since those are still valid feeds. HF-01's cap sweep retired with `FeedBounds`, which 6D wave 3 removed from the game along with `FeedDraft` and the feed amounts (D-121). HF-01 now tests `FeedLimits` and `JarDraft` against §22.1 (qa-engineer's call).
+- T25 and T26 don't go through the caps and stay.
+
+### 22.11 Reference code, vectors and traces
+- `sim.py` v1.3: `feed()`, `feed_strength()`, `hyd_extremes()`, `h_eff_of()`, `dry_factor()`, `dry_ferm()` (the crumb fix), `crumb_amount()` and `is_crumb()` (D-117), `free_feed_bounds()`, `jar_hydration()`, `usual_notes()`. Repeat the same float operations in the same order to match traces at 1e-9.
+- V27 to V37 (§18). Their ranges are the sim's own outputs, tuned for game; only the directions are sourced (SCI §12.6). `python3 -I tools/sim-reference/sim.py vectors` ends "== Checks: 1879 run, 0 failed".
+- New traces for qa-engineer: T27 (1:0.1 and 1:50 at the edges), T28 (a flour-only crumb to mold), T29 (a crumb woken with water, then fed), T30 (a stir, water, a pour-out, a pinch and a 1,000% soup), T31 (mixed flours, 54 to 300%). `trace` writes 31 traces, 4,619 rows.

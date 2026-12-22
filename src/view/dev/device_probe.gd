@@ -8,10 +8,15 @@ extends Node
 ##                             jar in it. It draws under T3's launch cover (D-076), so this times the jar.
 ##   [timing] resume to jar    AC-35.2: the app resumed, to the next drawn frame with the jar in it.
 ##   [render] main idle        AC-35.1 (AC-01.5): draw calls, triangles and jar surfaces once the main
-##                             screen's frame cap is idle (AC-34.3 reads the cap and low-processor mode here).
+##                             screen's frame cap is idle (AC-34.3 reads the cap and low-processor mode here),
+##                             and last the jar's crumb and liquid (QA-P6-55).
 ##   [sheet] open|close <id>   AC-35.4 (AC-12.12, PERF-07): frame times from the signal for SHEET_WINDOW_S.
 ##                             #1 is that sheet's first open in this run.
 ##   [layout] view             AC-35.3, the view's half: screen, safe area and the jar region in pt.
+##   [feed] <ending> #n        PERF-6C and the 6D smoothness check: every frame from the props coming in to the
+##                             end of their exit (FeedFrameTrace), with the time at each frame cap and each frame
+##                             in display refreshes, and after the GPU times the jar's crumb and liquid once the
+##                             props are out (QA-P6-55, PERF-6D point 7).
 
 ## A sheet slides in over 0.30 s and the camera reframes over 0.3 s after it.
 const SHEET_WINDOW_S: float = 0.6
@@ -44,6 +49,12 @@ var _window_label: String = ""
 var _window_end_us: int = -1
 var _window_ms: PackedFloat64Array = PackedFloat64Array()
 var _window_caps: Vector2i = Vector2i.ZERO
+## The feed being traced (from its first Bus.feed_draft_changed, the Feed tap's frame, to the end of the exit),
+## or null.
+var _feed: FeedFrameTrace = null
+var _feed_ending: StringName = &""
+var _feed_counts: Dictionary[String, int] = {}
+var _delta_s: float = 0.0
 
 
 ## True only in a debug build whose current scene is the game's main scene.
@@ -65,6 +76,8 @@ func _ready() -> void:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
 		bus.connect(&"sheet_closed", _on_sheet_closed)
 		bus.connect(&"jar_region_changed", _on_region)
+		bus.connect(&"feed_draft_changed", _on_feed_draft_changed)
+		bus.connect(&"hand_feed_ended", _on_hand_feed_ended)
 
 
 func _exit_tree() -> void:
@@ -80,6 +93,13 @@ func _notification(what: int) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	_delta_s = delta
+	# QA-P6-53: not before the commit's frame is drawn and recorded. Away from the counter an applied feed cuts at
+	# once, and the ending arrives in World's _process, just before this one, so without the wait the flush came
+	# before frame_post_draw and every staged applied feed said "commit n/a".
+	if _feed != null and _feed_ending != &"" and not _feed.commit_pending() and not world.hand_feed.showing() \
+			and not world.rig.is_animating():
+		_flush_feed()
 	var on_main: bool = _sheets_open == 0 and world.visible and not world.covered
 	if not on_main:
 		_main_s = 0.0
@@ -120,7 +140,11 @@ func _on_post_draw() -> void:
 			_render_pending = false
 			_render_logged_main = true
 			_last_render_us = now
-			_log_render(_render_ms)
+			print(render_line(_render_ms))
+	if _feed != null:
+		var r: Vector2 = FeedFrameTrace.render_ms(get_viewport())
+		_feed.record(now, _delta_s, Engine.max_fps, world.hand_feed.phase(),
+			FeedFrameTrace.prop_positions(world.hand_feed), {}, r.x, r.y)
 	if _window_end_us >= 0:
 		_window_ms.append(interval_ms)
 		_window_caps.x = mini(_window_caps.x, Engine.max_fps)
@@ -139,7 +163,8 @@ func _draw_calls_3d() -> int:
 		+ vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
 
 
-func _log_render(intervals_ms: PackedFloat64Array) -> void:
+## The `[render] main` line for these frame intervals, with the last drawn frame's counters.
+func render_line(intervals_ms: PackedFloat64Array) -> String:
 	var s: Dictionary = frame_stats(intervals_ms)
 	var measured_fps: float = 1000.0 * float(s["frames"]) / maxf(float(s["total_ms"]), 0.001)
 	var vp: Viewport = get_viewport()
@@ -150,10 +175,11 @@ func _log_render(intervals_ms: PackedFloat64Array) -> void:
 	var shadow_tris: int = vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 	var objects: int = vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)
 	var idle: bool = Engine.max_fps > 0 and Engine.max_fps <= GameSession.IDLE_FPS
-	print("[render] main %s: 3D draw calls %d (visible %d, shadow %d), UI draw calls %d, objects %d, triangles %d (shadow %d), jar surfaces %d, cap %d fps, measured %.1f fps over %.1f s (max frame %.1f ms), low-processor %s, %s" % [
+	return ("[render] main %s: 3D draw calls %d (visible %d, shadow %d), UI draw calls %d, objects %d, triangles %d (shadow %d), jar surfaces %d, cap %d fps, measured %.1f fps over %.1f s (max frame %.1f ms), low-processor %s, %s, %s" % [
 		"idle" if idle else "not idle after %.0f s" % _main_s, vis_calls + shadow_calls, vis_calls, shadow_calls,
 		canvas_calls, objects, tris, shadow_tris, jar_surfaces(world.jar), Engine.max_fps, measured_fps,
-		float(s["total_ms"]) / 1000.0, float(s["max_ms"]), "on" if OS.low_processor_usage_mode else "off", world.renderer])
+		float(s["total_ms"]) / 1000.0, float(s["max_ms"]), "on" if OS.low_processor_usage_mode else "off", world.renderer,
+		FeedFrameTrace.look_text(world.jar.visuals)])
 
 
 ## Draw surfaces of the jar's visible geometry: a mesh's surfaces, or 1 for any other geometry node.
@@ -196,6 +222,37 @@ func _region_text() -> String:
 func _on_region(region: Rect2) -> void:
 	_region = region
 	_has_region = true
+	if _feed != null:
+		_feed.region_changed()
+
+
+func _on_feed_draft_changed(_draft: JarDraft, _visuals: VisualParams) -> void:
+	if _feed == null and world.hand_feed.active:
+		_feed = FeedFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
+		_feed_ending = &""
+		FeedFrameTrace.set_measuring(get_viewport(), true)
+	# World begins the feed (and stages it) on this same signal, before this probe hears it.
+	if _feed != null and world.staged_place() != &"":
+		_feed.staged = true
+
+
+func _on_hand_feed_ended(ending: StringName) -> void:
+	if _feed != null and ending == JarDraft.ENDING_APPLIED:
+		_feed.mark_commit()
+	if _feed != null:
+		_feed.mark_ending()
+		_feed_ending = ending
+
+
+func _flush_feed() -> void:
+	var key: String = String(_feed_ending)
+	_feed_counts[key] = int(_feed_counts.get(key, 0)) + 1
+	_feed.label = "%s #%d" % [key, _feed_counts[key]]
+	_feed.look = FeedFrameTrace.look_text(world.jar.visuals)
+	print(_feed.line())
+	FeedFrameTrace.set_measuring(get_viewport(), false)
+	_feed = null
+	_feed_ending = &""
 
 
 func _on_sheet_opened(sheet_id: StringName) -> void:

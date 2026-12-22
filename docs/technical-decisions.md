@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050).
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011).
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -18,11 +18,16 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 008 | Accessibility and the 4.8 upgrade | D-012 | accepted, with a device-test gate |
 | 009 | Dependency policy | | accepted |
 | 010 | Export and toolchain | D-016, D-044 | **accepted** for Android; iOS simulator boot-only (D-044) |
-| 011 | Performance and battery | | **accepted** for phone defaults and the evidence protocol (director ruling); phone numbers in Phase 5 |
+| 011 | Performance and battery | | **accepted** for phone defaults and the evidence protocol (director ruling); phone numbers in Phase 5. 6D: the feed holds its cap throughout, 120 on a 120 Hz screen, else 60 (ADR-020, D-124) |
 | 012 | Layers, two autoloads, contracts commit | D-032, D-046 | accepted; Phase 3: `project.godot` in Godot's own form |
 | 013 | Events: pure scheduler, no RNG in events | D-030, D-048 | accepted (agreed with `game-designer` and the scientist); Phase 3: stateless shared registry, tie order |
 | 014 | Localization: generated `en.csv` plus per-track pending CSVs | D-003 | **accepted** (confirmed by `narrative-designer`) |
 | 015 | UI scale: 1 unit = 1 pt or dp | | proposed (Mac value in; simulator check in Phase 2) |
+| 016 | 6B: the held jar moves and turns, the camera's yaw stays; zoom to a point | D-088, D-089, D-096 | **accepted** (zoom math **[ran]**; art's held wall sweep and close-up audit run; the phone frame time pending) |
+| 017 | 6B: one owner for the lid, with holders and causes | D-079, D-088, D-096 | **accepted** |
+| 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094, D-096 | **accepted** (the lid exception is in spec §21.5 and mechanics §14) |
+| 019 | Screen rays go through `OrbitCamera`, never `Camera3D.project_ray_normal()` (a 4.7.2 trap) | D-102 | **accepted** (**[ran]**; HOLD-07 in the gate; LINT-16 on QA's branch) |
+| 020 | 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (120 on a 120 Hz screen, else 60) | D-115, D-124 | **accepted** for the interfaces (agreed with ux, the game designer, the scientist and t2-smooth) and for the frame rate (D-124, measured on the iPhone 13 Pro (device)) |
 
 ---
 
@@ -195,6 +200,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Evidence protocol.** On the Mac, take GPU time from Vulkan (MoltenVK) only, plus frame time on Metal and Compatibility, because Metal, opengl3 and ANGLE report no GPU time in 4.7.2 [spike]. Label every number "Mac estimate". Re-measure on a phone as soon as one exists (D-004).
 - **Evidence.** CPU is negligible: 0.12 to 0.16 ms p50 in every combo. GPU is 3.6 ms (Tier A) and 4.8 ms (Tier B) at p50 on an M4 at native iPhone 17 Pro resolution [spike, Mac estimate]. No phone numbers until a phone exists (D-004). `godot-developer` cautions that a 2021 mid-range phone could be several times slower.
 - **Revisit if** idle at 30 fps looks choppy in the breathing animation (try 40), or Phase 5 phones have GPU headroom (raise the scale toward 1.0).
+- **6D amendment (ADR-020, D-115).** A feed is not idle. The counter holds `ACTIVE_FPS` from the Feed tap until the props have left (`World.is_busy()`), and any touch-down on the UI raises the cap. On iOS `max_fps` doesn't sleep: it sets the drawables' minimum present time, so a switch from 30 to 60 first drains up to three queued 33 ms frames **[src, t2-smooth]**. The idle 30 still applies everywhere else. **D-124:** on a screen that reports at least 120 Hz, the feed's cap is the refresh rate (`architecture.md` §17.7 point 4).
 
 ## ADR-012 Layers, two autoloads, contracts commit
 - **Decision.** The four layers and the dependency rule in `architecture.md` §1. Exactly two autoloads (`Bus`, `Session`). Clock, store and settings are injected objects. Phase 2 opens with a contracts commit (T1) that freezes the public classes, `GameSession` API, `Bus` signals and `project.godot`. Then the parallel tracks in §14.
@@ -233,6 +239,125 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Evidence.** `screen_get_scale`, `screen_get_dpi` and `Window.content_scale_factor` exist in 4.7.2 **[ran]**. On this Mac, `screen_get_scale` is 2.0 and dpi 303 [spike]. iOS and Android values need the Phase 2 simulator and emulator check.
 - **Revisit if** Android returns 1.0. Then derive the scale from `screen_get_dpi() / 160`.
 
+## ADR-016 6B: the held jar moves, the camera's yaw stays (D-088, D-089)
+- **Context.** D-088 asks that turning moves the jar, not the camera, so the baked kitchen wall (D-078) still covers the view. D-089 keeps today's orbit and makes holding a mode entered by a double tap. Zoom must reach "any part" of the jar.
+- **Options.** (a) Orbit the camera all the way around a lifted jar: the wall is wrapped to ±82° only, so the back of the room would show. (b) Turn the jar about its own axis with the camera's yaw fixed, pitch kept to today's -5 to +35°. (c) A separate close-up scene: a second set, a second lighting setup, and a cut in and out.
+- **Decision.** (b). A pure `JarHold` (T2) owns the lift and the turn; `World` is the only writer of the jar's transform; the `Counter` mesh moves to a fixed `Set` node; the counter shader gets `jar_xz` and `jar_lift_m` (the hold's lift only, D-104); `hit_test()` works in jar space. The held camera's yaw is always the home yaw (D-104). Zoom moves the target toward the point under the fingers, T′ = P + (T − P) × d′/d, with the camera's orientation fixed, never closer than 0.12 m to the jar's outside (a 0.0425 m cylinder, `HELD_JAR_R_M`, D-104). The two-finger pan scales by the screen's height, not the jar region's, because the off-axis frustum spans the whole screen (D-104). The turn eases back to a whole turn on put back. Details: `architecture.md` §15.
+- **Evidence.** The zoom formula keeps the point still on screen within 0.00017 px at 1.3× to 3×, with a perspective camera and with an off-axis frustum like ours **[ran]**. Glass and starter shading are already correct for any transform (world normals; object space with `MODEL_NORMAL_MATRIX`), read in our shaders. iPhone 13 Pro idle numbers: D-084. Art's held wall sweep: 112,814,208 rays from 361,584 poses, 0 misses within the limits. Art's close-up audit at 1170 × 2532: the textures hold at 0.12 m from the glass and crease at 0.08 m (art §24, art's runs).
+- **Consequences.** No new draw calls. Two to four uniform sets per frame, only while the jar is off the counter or moving. The spoon, the wisps and the visual goldens don't change, because the jar is back at turn 0 on the counter. The starter's side mask becomes one wrap-around map, so a turn doesn't repeat the bubbles every 90°: about 2.0 MB more VRAM, the scene about 6 of art's 8 MB.
+- **Status.** Accepted (D-096). Built by t2-view (merged at 4600383). Art's wall sweep (0 misses) and close-up audit (0.12 m holds) merged with c9a096f. The lift times are D-101's (0.5 s up, 0.45 s down). Left: the 60 fps check at 3× and the times, on the phone.
+- **Revisit if** the phone misses 60 fps at 3× (first fallback: Tier A glass past 2×), VRAM gets tight (art's shifted-sample option gives the 2.0 MB back, with bubbles slanted 14°), or the user wants the turn to stay after putting the jar back.
+
+## ADR-017 6B: one owner for the lid (D-079, D-088)
+- **Context.** Before 6B, `World` showed the highest of four lifts (`LidOpener`, the spoon, the smell moment, the feed moment). A screw lid the player twists and leaves off has state that persists between gestures, and 6C must apply a feed when the player closes it, never when something else does.
+- **Options.** (a) Keep the max of the lifts and add the player as a fifth input. (b) One `JarLid` with a set of holders and a cause on every state change. (c) Let each feature animate the lid itself.
+- **Decision.** (b). The lid is off while any holder holds it. `Bus.lid_changed(state, cause)` says why (`player`, `assist`, `auto`, `snap`), and a hand feed commits only on `on` from `player` or `assist`. Details: `architecture.md` §15.7.
+- **Why the cause.** At `APPLICATION_PAUSED` several nodes react, and their order follows the main scene's child order: a rule that depends on it breaks when someone reorders `main.tscn`. With a cause, a background snap can never apply a feed, whatever the order.
+- **Consequences.** `LidOpener` was deleted when `JarLid` merged (4600383). Two trip times (D-101): the one-tap assist takes 0.8 s (ux), a holder's own trip 0.7 s, so smell and inspect take about 0.2 s longer than the old 0.5 s lift (until ux and art time it on the phone). Lid gestures exist only for the loose and tight lids, not the cloth cover (D-104). The sim's `cover` stays `loose_lid` (scientist).
+- **Status.** Accepted (D-096). Built by t2-view (merged at 4600383).
+- **Revisit if** a feature needs the lid partly open as a held pose (none does today).
+
+## ADR-018 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` (D-088, D-094)
+- **Context.** D-088: the sim applies one feed with the measured grams when the lid closes, and a feed cut short by the app closing applies nothing. D-094: a background under 10 minutes resumes the feed; 10 minutes or more, or a kill, drops it.
+- **Options.** (a) A draft owned by `Session`, saved, with a recovery path after a kill. (b) A draft in `HandFeedFlow`'s memory (T3), with the commit through `Session.apply()`. (c) Apply each step as its own action (discard, then flour, then water).
+- **Decision.** (b). Nothing is saved, so a kill can't apply half a feed, and the save schema doesn't change. The 10 minutes come from `Session`'s own catch-up span on `resumed`, through one pure helper, `FeedDraft.survives_resume()`, that T2 and T3 both call, so their listening order doesn't matter. `FeedAction.validate()` moves to the spec v1.2 §21.4 bounds through `FeedBounds`, which mirrors the reference model's `cap_hand_feed()`. Details: `architecture.md` §16, `data-models.md` §4.2.
+- **6C as built (D-109 to D-114).** The span `survives_resume()` reads runs grid point to grid point (`CatchUp.run` sets `to_unix` to `grid(now)`), so a window of 9:00 or less still always resumes and 10:00 or more always drops, but HF-06's pinned span is 540 s. `FeedBounds.cap()` returns a `PackedFloat64Array`, because `Vector3` is 32-bit here. The amounts are whole grams, except a keep-all of a jar whose weight isn't whole. `FeedAmounts.matches_any()` reads only the feed's grams, so every quick feed matches and no save field was added. The ending crossfade is 0.3 s. The props are 2,264 triangles and 8 draw calls (+1 for the pour stream), so the binding limits are the feed set under 16k and the iPhone 13 Pro frame time.
+- **Why not (a):** the designer wants a kill to drop the feed, so recovery would be code for an outcome nobody wants, plus a save field to migrate. **Why not (c):** it applies the feed in parts, which D-088 rules out, and a cut-short feed would leave a discarded but unfed starter.
+- **Evidence.** A nested node receives `NOTIFICATION_APPLICATION_PAUSED`, `RESUMED`, `FOCUS_OUT` and `FOCUS_IN` (2015, 2014, 2017, 2016) **[ran]**, so `HandFeedFlow` and `World` can each handle the background themselves. A clock `hold` gives an empty span (`CatchUpResult.empty()`, read in the code), so a clock that went backwards resumes the feed. Spec v1.2: 1,473 checks, 0 failed (D-094, the director's run).
+- **Consequences.** The span adds the 0 to 59 s the background was past its grid point, so it reads long and the window is a little shorter: an absence of 9:00 or less always resumes, 10:00 or more always drops (accepted). During a hand feed the lid's put-back at the background is deferred to the moment the feed is dropped, an exception now in spec §21.5 and mechanics §14 (D-096). The commit is one synchronous save of one file, renamed into place, so a kill leaves the whole feed or none (read in the code: `apply()` calls `_save()` before it emits; `SaveStore` renames `save.tmp` over `save.json`). No "nothing changed" toast after a kill, because nothing records the feed.
+- **Status.** Accepted (D-096).
+- **Revisit if** players often lose feeds to kills (then a settings flag written at the start could bring the toast back), or the 59 s grid error confuses anyone at the 10-minute edge.
+- **6D (ADR-020).** Option (b) holds: the draft stays in the UI's memory and commits once through `apply()`, and the resume, kill and lid rules are unchanged. What changes is the draft's shape (`JarDraft`, the jar's contents with no steps) and the limits (`FeedLimits`, physical only, in place of `FeedBounds`). The whole-gram rule (D-109, D-113) lapses.
+
+## ADR-019 Screen rays go through `OrbitCamera`, never `Camera3D.project_ray_normal()` (D-102)
+- **Context.** `OrbitCamera` centers the jar in the region the UI leaves free with an off-axis frustum: `PROJECTION_FRUSTUM` with `frustum_offset = (0, -frame_shift × size)` (`architecture.md` §15.5). Taps, the press router, the held look point, the pinch's zoom point and the resting lid check all need the world ray under a finger. In Godot 4.7.2, `Camera3D.project_ray_normal()` ignores that offset, and so does `project_local_ray_normal()`, the same ray in camera space. There is no error and no warning. From Phase 3 until t2-view's 274e3f6, every tap ray landed about 34.5 pt above the finger on the 17e home frame, which skewed which taps counted as starter and which as glass. In 6B it would also have skewed the held look point, the zoom point and the resting lid check.
+- **Options.** (a) Keep the engine call and correct it by the shift: it copies engine internals, and a later change to the frustum (its scale, a sideways offset) would need another correction. (b) Drop the off-axis frustum and center the jar by tilting the camera: it changes the composed view, the wall coverage and every visual golden. (c) Unproject through the camera's own projection.
+- **Decision.** (c). `OrbitCamera.ray_normal(pos)` maps the viewport point to clip space, multiplies by `camera.get_camera_projection().inverse()`, and turns the result into world space with the camera's basis. `OrbitCamera.ray_origin(pos)` is the camera's position. **Rule:** every screen ray in `src/` comes from those two. Only `src/view/orbit_camera.gd` may call `project_ray_normal()` or `project_local_ray_normal()`. World-to-screen `unproject_position()` is unaffected and stays in use (the hit rects, the lid's carry path).
+- **Consequences.** One place builds every ray, so the hit tests, the zoom and the lid all agree with what the player sees. Some of QA's tap tests may change their expected answer, because the old answer was the bug. QA's **LINT-16** (`tests/lint/test_lint_16_screen_rays.gd`) fails on `project_ray_normal(` or `project_local_ray_normal(` in code under `src/` outside `orbit_camera.gd`; it skips comments and strings, which may name the trap. It allows `project_ray_origin()`, which gives the camera's position for a camera that isn't orthogonal (QA's note in the lint; **[unverified]** by me beyond the probe below, where the engine's error matched the normal alone).
+- **Evidence.** **[ran]** (verification log, `rayprobe`): a frustum camera like ours in a 390 × 844 viewport, with frame shifts 0, 0.041 and -0.060. `project_ray_normal()` lands 0.00, 34.60 and 50.64 px from the point, exactly the shift × 844. The ray through the projection's inverse lands at most 0.0001 px off, measured with `unproject_position()`. t2-view reproduced the trap in a bare scene (274e3f6). HOLD-07 (`tests/unit/view/test_world_hold.gd`) holds the rig's ray under 0.5 px from the finger with the frame shift on, and a canary in the same test checks that the engine's ray is still more than 1 px off there.
+- **Status.** Accepted (D-102). The fix is merged (4600383). LINT-16 is on QA's branch (e0f9571) and guards the rule once it merges.
+- **Revisit if** a Godot upgrade makes `project_ray_normal()` follow `frustum_offset` (HOLD-07's canary then fails), or the camera stops using an off-axis frustum. Re-check with ADR-010's pass on the move to 4.8.
+
+## ADR-020 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (D-115, D-124)
+- **Context.** D-115, the user's 6C check:
+  - Feed goes straight to the counter, and "Do it for me" repeats the last feed.
+  - Pour out, add flour or water, and stir in any order, as often as wanted. The lid on finishes the feed.
+  - Only physical limits: about 200 g of capacity and a scrape that stays. Any ratio inside them is allowed, and flours can be mixed.
+  - The controls hide while working by hand, and the motion must be smooth.
+  
+  ADR-018's single commit, the 10-minute resume, the kill safety, the endings and the mold block stay.
+- **Options, the draft.**
+  - (a) Keep 6C's `FeedDraft` and let the steps go back and forth. It's still a sequence, so "any order" stays false.
+  - (b) Log every op and replay the log into the sim at the commit. That needs a multi-step action or a new sim path, and its order would matter to the sim.
+  - (c) Hold the jar's contents (kept starter, each flour, water, what's still loose) and make a pour-out take every part in proportion. Any order then reaches the sim as one `FeedAction` of exact grams.
+- **Options, the limits.**
+  - (i) Keep `FeedBounds`' ratio and hydration caps.
+  - (ii) Physical limits only, with the sim valid at any ratio.
+- **Options, a lid with no flour.**
+  - (x) A second action class, `AdjustAction`, with its own sim path.
+  - (y) The same `FeedAction` with an empty flour map. `Sim.feed()` scales its resets by a feed strength q, the fresh flour share over 0.40, so at q = 0 it only moves mass, dilutes, and resets the rise (spec §22, sci-6d).
+- **Options, the frame rate.**
+  - (1) 6C's rule: 30 fps after 3 s without a touch, even mid-feed.
+  - (2) Hold `ACTIVE_FPS` (60) from the Feed tap until the props leave.
+  - (3) 120 fps during the feed.
+- **Decision.** (c), (ii), (y) and (2), and (3) on a screen that reports at least 120 Hz (D-124, 2026-12-19). From the Feed tap until the props leave, the cap is the refresh rate on such a screen, else 60. Also:
+  - Before the lid seats, a 1.0 s close stir mixes in anything loose (sci-6d, ux §25). The sim stores no mixing field, so the after-look is always the sim's.
+  - The controls hide on `Bus.feed_manual(true)` and come back on a 3D tap or on the handle. They never move the camera.
+  - Details: `architecture.md` §17, `data-models.md` §4.3.
+- **Why not (a) or (b).** (a) keeps the steps the user turned down. (b) puts order into the sim, and a tested sequence path would cost more for the same result: proportional pour-out of a mixed jar is a smaller copy of the same feed (spec V23).
+- **Why not (i).** The user asked for "only physical limits".
+- **Why not (x).** A second action means a second sim path with its own vectors, and a cliff between 0 g and 0.1 g of flour. (y) is one path, with no draw from the RNG when no flour is added.
+- **Why not (1).** It is the likeliest cause of "not smooth" on the phone. Every pause between touches drops to 30, and the first 50 to 100 ms of the next motion samples time unevenly while the queue drains **[src, t2-smooth]**.
+- **(3) waited for a device run.** A frame that misses one 8.3 ms refresh at 120 alternates 8 and 17 ms, which looks worse than a steady 60. Godot 4.7.2 can't measure GPU time on Metal **[src, t2-smooth]**, so a debug `--max-fps=120` device run decided it. It held one refresh on 99.45% of an applied feed's frames, and the user found it smoother with the phone cool (D-124, Evidence). It covers only the feed. Lifting, turning and zooming stay at 60 until measured.
+- **Consequences.**
+  - `FeedAction` loses the flour minimum, and `validate()` goes through `FeedLimits`.
+  - `Sim.feed()` gains q, and its kept floor drops from 1 g to 0.001 g so the sim's mass always equals the scale. Every feed at about 1:0.33 or richer has q = 1, so V1 to V26 and T1 to T26 stay byte-equal. **[ran]** on `sim.py` v1.3 as committed (7cbcaf1, README fix 659efcc), in a scratch copy: `vectors` ends "== Checks: 1851 run, 0 failed", exit 0. `trace` writes 31 traces and 4,619 rows. `diff -rq` against `tests/golden/reference_traces` shows T01 to T26 identical, `manifest.json` changed (the new parameters), and T27 to T31 new (QA's call to copy in). New vectors V27 to V36 cover the new paths (spec §22.11). **[ran]** again at 3d2ad3e (the scientist's crumb fix: `dry_k` gates fermentation below an effective 30 to 32% hydration, so a crumb never rises): `vectors` ends "== Checks: 1872 run, 0 failed" (D-117 added 14 checks and the fix 7). All 31 traces are identical to 659efcc's. Against that commit's `tests/golden/reference_traces`, which already holds T27 to T31, only `manifest.json` differs, by the new `dry_ramp` 0.1.
+  - One new journal kind, `adjust`, with no save version bump (`data-models.md` §9.5). No migration: blends already fit `last_feed`.
+  - The action carries exact grams, so D-109's whole grams lapse.
+  - `FeedBounds`, `FeedAmounts`, the feed sheet, the step panel and the Mix sequence go. T3's went in wave 2 and T1's in wave 3 (0135504, `architecture.md` §17.9).
+  - A feed costs a minute or two at its cap (120 on a 120 Hz screen, else 60) instead of mostly 30. The idle cap returns 3 s after the props leave. T1 built the cap in 122ccd3 as `GameSession.feed_fps()`, with the pure rule `feed_fps_for(refresh_hz)` (`architecture.md` §17.7 point 4).
+  - The comeback counts take only a feed at full strength (q = 1), so a pinch of flour can't earn `resilient` (gd-6d).
+- **Evidence.**
+  - Read in the code:
+    - `FeedAction.flour_g` is already a `Dictionary[StringName, float]`.
+    - `Sim.feed()` weights `flour_mix` by grams.
+    - `PlayerHistory.last_feed` is `FeedAction.to_dict()`.
+    - `Sim.feed()` clamps the keep to `maxf(1.0, ...)` today.
+    - `GameSession` drops to `IDLE_FPS` 3 s after `interaction_ended`, and `World.is_busy()` covers only the feed's animations, not the whole feed.
+  - **[src, t2-smooth]**, read in the 4.7.2-stable source by t2-smooth; I haven't re-read those files:
+    - The iOS display link runs at 120 Hz when `display/window/ios/allow_high_refresh_rate` is true, which is the default.
+    - `max_fps` only sets `present_minimum_duration`.
+    - The Metal layer keeps 3 drawables.
+  - **Read in the build output:** `build/ios-device/Sourdough/Sourdough-Info.plist` from the last device build has `CADisableMinimumFrameDurationOnPhone` true.
+  - **iPhone 13 Pro (device), as reported by t2-smooth from the 6C build's sheet line:** at the 60 cap, 37 frames in 617 ms, p95 16.9 ms, max 18.8 ms. I haven't run it.
+  - **iPhone 13 Pro (device), build 5278b89, 2026-12-19, fed by the user, lines saved by the director in QA's PERF-6D row (`test-plan.md` §7).** I haven't run it.
+    - `--max-fps=120`, applied: 2,904 frames in 24.3 s, p50 8.3, p95 9.5, p99 11.5, max 16.2 ms; over 17.5 ms 0; refreshes 1x2888 2x16 (99.45% in the 120 Hz bucket); 0 cap changes; largest prop step 11.5 mm. Canceled: 99.3%, 6.7 mm.
+    - The 60 cap, applied: 5,867 frames in 97.8 s; refreshes 1x1 2x5866, so every frame but one took 2 refreshes of the 120 Hz screen; over 33.4 ms 0; 0 cap changes; largest prop step 22.5 mm.
+    - GPU time: n/a. Metal still reports 0 in 4.7.2 (above), so neither run has a GPU number.
+    - The user's check at 120: "Smoother, phone cool" (D-124).
+  - **Mac estimate (M4, Metal, Forward Mobile, 120 Hz screen, 6C code at cc44a23), as reported by t2-smooth:**
+    - An assisted feed with no pauses: 643 frames in 10.7 s, p50 16.7, p95 18.8, p99 20.2, max 52.4 ms, at cap 60 throughout.
+    - The same feed with a 4 s pause before each step: 2,230 frames in 39.9 s, p50 16.7, p95 33.2, p99 33.9, max 48.1 ms. It spent 4.9 s at cap 30 with 14 cap changes, and every step began with one 33 to 37 ms frame.
+    - The max frame both times was the lid going on (apply and save).
+    - The p95 doubling with pauses is option (1)'s cost, measured.
+    - With `hand_feed.showing()` in `World.is_busy()` (option 2, t2-smooth's d454142): the cap holds at 60 while the feed shows and nothing moves. A paused run held 60 for 39.8 s with 0 changes, where the same pause before the change dropped to 30 for 28 s. A unit test shows `interaction_started` re-sent every 0.5 s through a 4 s pause, and the idle cap returning after the props leave. A whole paced feed after the change is **pending the iPhone `[feed]` line**: every paced Mac run after it lost window focus within 0.2 s, so they don't count.
+    - The largest prop step between two 60 fps frames in 6C: spoon 111 to 160 mm, scoop 74 mm, jug 29 mm, and 122 mm into the scrape. 6D's bound is 25 mm (1.5 m/s).
+  - **[src]**, read by me in `4.7.2-stable`:
+    - `RenderingDeviceDriverMetal::timestamp_query_pool_get_results()` (`drivers/metal/rendering_device_driver_metal.cpp`, line 2342) only zeroes its buffer, so the measured GPU render time is 0 on Metal. t2-smooth's Mac trace read 0.00 on all 2,230 frames.
+    - `OS_AppleEmbedded::iterate()` (`drivers/apple_embedded/os_apple_embedded.mm`, line 221) processes events and calls `Main::iteration()`, and never `add_frame_delay`. So `max_fps` doesn't sleep on iOS.
+- **Status.**
+  - **Accepted** for the interfaces in `architecture.md` §17. ux-6d, gd-6d, sci-6d and t2-smooth agreed them by message on 2026-12-18.
+  - **Accepted** for the frame rate (D-124, 2026-12-19). The `[feed]` line met PERF-6D at 60 (points 1 to 4, 6 and 7) and QA's 120 bars at 120 on the iPhone 13 Pro (device), and the user chose 120 for the feed. PERF-6D point 5, the commit frame, waits on QA-P6-53.
+  - The limits and the feed strength are the scientist's, in spec §22 v1.3, committed at 7cbcaf1 (§22.1 to §22.3, §22.7). §22.1 matches `FeedLimits.check()` as written here.
+- **Revisit if:**
+  - a 120 Hz device misses QA's 120 bars in a feed (99% of frames in one refresh, no prop step over 12.5 mm), or runs hot;
+  - a device run measures lifting, turning and zooming at 120 (they may join the feed);
+  - PERF-6D misses at 60 on a 60 Hz screen;
+  - a later Godot reports GPU time on Metal (then budget the feed by GPU time too);
+  - the q-scaled resets give odd states at extreme ratios in play;
+  - players expect a pour-out before stirring to take the dry flour off the top first (then the loose layers need their own pour rule);
+  - a second container ships (the capacity moves to `ContainerProfile`).
+
 ---
 
 ## Verification log (what I ran)
@@ -257,5 +382,10 @@ Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `
 | `t_hex.gd` (wave B) | 0.25 is `000000000000d03f`, 1/3 is `555555555555d53f`, 0.18 is `0ad7a3703d0ac73f`, 150.0 is `0000000000c06240`. All decode back equal |
 | `t_bytes.gd` (wave B) | `HashingContext` SHA-256 over the payload bytes read back equals `sha256_text()` of the written string. `get_file_as_bytes` on a missing file: size 0, nothing logged |
 | `assets/probe.gltf` import + `t_gltf.gd` | Node `extras` became `get_meta("extras")` Dictionaries with the authored values |
+| Phase 6, `scratchpad/notif/` (`run.gd`, `probe.gd`): a probe node nested under a `Node3D`, `SceneTree.notification()` sent four times | `nested node got: [2015, 2014, 2017, 2016] expected [2015, 2014, 2017, 2016]`: `APPLICATION_PAUSED`, `RESUMED`, `FOCUS_OUT` and `FOCUS_IN` reach a nested node (ADR-018) |
+| Phase 6, `scratchpad/zoom/run.gd`: a `Camera3D` in a 390x844 `SubViewport`, yaw -12°, pitch 15°, distance 0.58 m; perspective (FOV 33.4°) and frustum (size 0.004, offset (0, -0.0011)); zoom 1.3×, 1.7×, 2.2×, 3× toward a point with T′ = P + (T − P) × d′/d | The point's `unproject_position()` moved at most `0.00017059844686` px; camera to point 0.416 m down to 0.180 m (ADR-016) |
+| 6B exit, `scratchpad/rayprobe/run.gd` (2026-12-06): a `PROJECTION_FRUSTUM` `Camera3D` in a 390x844 `SubViewport` (near 0.01 m, size for FOV 33.4°), `frustum_offset = (0, -shift × size)` for shift 0, 0.041 and -0.060; four screen points; each ray's point 0.5 m out, projected back with `unproject_position()`. Run from `_process` on the second frame, because in `_initialize` the camera isn't in the tree yet (every call logged "Camera is not inside scene") | `project_ray_origin()` plus `project_ray_normal()`: worst 0.00, 34.60 and 50.64 px off (shift × 844 = 0.0, 34.6 and 50.6). Camera origin plus the `get_camera_projection().inverse()` ray: worst 0.00009, 0.00007 and 0.00005 px. `4.7.2-stable (official)` (ADR-019) |
+| 6D, `scratchpad/sim13b/` (2026-12-18): `git archive 659efcc tools/sim-reference tests/golden/reference_traces`, then `python3 -I tools/sim-reference/sim.py vectors` and `trace out` | `== Checks: 1851 run, 0 failed`, exit 0. `wrote 31 traces, 4619 rows`. `diff -rq out tests/golden/reference_traces` (at b02bf22): only T27 to T31 new and `manifest.json` differing, so T01 to T26 are byte-identical |
+| 6D, `scratchpad/sim13c/`: `git archive 3d2ad3e tools/sim-reference tests/golden/reference_traces`, then `vectors` and `trace out` | `== Checks: 1872 run, 0 failed`, exit 0. `wrote 31 traces, 4619 rows`. `diff -rq` against `sim13b/out`: only `manifest.json` (`dry_ramp` 0.1), so T01 to T31 are unchanged by the crumb fix. Against 3d2ad3e's goldens: only `manifest.json` |
 
-Source reads (`gh api repos/godotengine/godot/contents/<path>?ref=4.7.2-stable`): `core/io/dir_access.cpp` (`rename_absolute`, `create_for_path`), `drivers/unix/dir_access_unix.cpp` (`::rename`), `drivers/unix/file_access_unix.cpp` (no fsync, backup save), `drivers/unix/os_unix.cpp` and `drivers/apple_embedded/os_apple_embedded.*` (iOS uses the Unix drivers), `platform/android/os_android.cpp` (`ACCESS_USERDATA` is `DirAccessUnix`, `ACCESS_FILESYSTEM` is `DirAccessJAndroid`), and the Android Java files `FilesystemDirectoryAccess.kt`, `FileAccessHandler.kt`, `DataAccess.kt` and `FileData.kt` (`File.renameTo`).
+Source reads (`gh api repos/godotengine/godot/contents/<path>?ref=4.7.2-stable`): `core/io/dir_access.cpp` (`rename_absolute`, `create_for_path`), `drivers/unix/dir_access_unix.cpp` (`::rename`), `drivers/unix/file_access_unix.cpp` (no fsync, backup save), `drivers/unix/os_unix.cpp` and `drivers/apple_embedded/os_apple_embedded.*` (iOS uses the Unix drivers), `platform/android/os_android.cpp` (`ACCESS_USERDATA` is `DirAccessUnix`, `ACCESS_FILESYSTEM` is `DirAccessJAndroid`), and the Android Java files `FilesystemDirectoryAccess.kt`, `FileAccessHandler.kt`, `DataAccess.kt` and `FileData.kt` (`File.renameTo`). 6D (2026-12-18): `drivers/metal/rendering_device_driver_metal.cpp` (`timestamp_query_pool_get_results()` zeroes its buffer, line 2342) and `drivers/apple_embedded/os_apple_embedded.mm` (`iterate()` calls `Main::iteration()` and never `add_frame_delay`, line 221).

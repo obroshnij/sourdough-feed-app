@@ -26,6 +26,7 @@ const LABEL_TYPES: Array[StringName] = [
 const BUTTON_TYPES: Array[StringName] = [
 	&"PrimaryButton", &"SecondaryButton", &"TextButton", &"IconButton", &"ChipButton",
 	&"ActionBarButton", &"ActionBarButtonLocked", &"StatusPill", &"ToggleRow", &"StepButton", &"LinkRow",
+	&"LidPill",
 ]
 const PANEL_TYPES: Array[StringName] = [
 	&"HudPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
@@ -128,6 +129,11 @@ static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, titl
 		_flat(p.plate(), PILL_RADIUS, 12, 12), PILL_RADIUS)
 	_button_text(t, &"IconButton", semibold, button, ink, ink, UiPalette.DISABLED)
 	t.set_constant(&"icon_max_width", &"IconButton", 24)
+	# 6B "Put lid on" (ux §23.6): the IconButton plate and label, 44 tall at 100% (a 22 pt line plus 11 + 11).
+	t.set_type_variation(&"LidPill", &"Button")
+	_button_box(t, &"LidPill", _flat(p.plate(), PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
+		_flat(p.plate(), PILL_RADIUS, 16, 11), PILL_RADIUS)
+	_button_text(t, &"LidPill", semibold, button, ink, ink, UiPalette.DISABLED)
 
 	t.set_type_variation(&"StepButton", &"Button")
 	_button_box(t, &"StepButton", _flat(Color(0, 0, 0, 0), PILL_RADIUS, 12, 12, UiPalette.OUTLINE),

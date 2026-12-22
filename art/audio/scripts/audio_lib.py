@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import struct
 import wave
 from pathlib import Path
 
@@ -107,6 +108,14 @@ def place(dst: np.ndarray, src: np.ndarray, at_s: float, gain: float = 1.0) -> N
     dst[i:i + m] += part
 
 
+def place_wrap(dst: np.ndarray, src: np.ndarray, at_s: float, gain: float = 1.0) -> None:
+    """Adds src into one period of a loop starting at at_s: whatever runs past the end wraps to the start,
+    as it will when the loop plays again, so nothing is cut and nothing clicks."""
+    m = min(len(src), len(dst))
+    idx = (n_of(at_s) + np.arange(m)) % len(dst)
+    np.add.at(dst, idx, src[:m] * gain)
+
+
 # ------------------------------------------------------------------ filters
 def rbj(kind: str, f0: float, q: float = 0.7071, gain_db: float = 0.0, sr: int = SR) -> tuple[float, ...]:
     """RBJ cookbook biquad, returned as (b0, b1, b2, a1, a2) with a0 = 1."""
@@ -142,11 +151,15 @@ def _response(sections: list[tuple[float, ...]], n_fft: int) -> np.ndarray:
     return h
 
 
-def filt(x: np.ndarray, *sections: tuple[float, ...], tail_s: float = 0.3) -> np.ndarray:
+def filt(x: np.ndarray, *sections: tuple[float, ...], tail_s: float = 0.3, circular: bool = False) -> np.ndarray:
     """Causal biquad cascade, applied through the FFT with the exact frequency response.
-    tail_s of zero padding keeps the ringing from wrapping. A (n, ch) array is filtered per channel."""
+    tail_s of zero padding keeps the ringing from wrapping. A (n, ch) array is filtered per channel.
+    circular=True lets it wrap on purpose: the output is then one period of a seamless loop."""
     if x.ndim == 2:
-        return np.stack([filt(x[:, c], *sections, tail_s=tail_s) for c in range(x.shape[1])], axis=1)
+        return np.stack([filt(x[:, c], *sections, tail_s=tail_s, circular=circular) for c in range(x.shape[1])],
+                        axis=1)
+    if circular:
+        return np.fft.irfft(np.fft.rfft(x) * _response(list(sections), len(x)), len(x))
     n = len(x) + n_of(tail_s)
     y = np.fft.irfft(np.fft.rfft(x, n) * _response(list(sections), n), n)
     return y[:len(x)]
@@ -386,11 +399,69 @@ def finish(x: np.ndarray, target_lufs: float, *, measure: str = "momentary", fad
     return y
 
 
+# ------------------------------------------------------------------ loops (6C's two pours, audio-direction 10)
+LOOP_HEAD_S = 0.015
+
+
+def finish_loop(body: np.ndarray, target_lufs: float, head_s: float = LOOP_HEAD_S) -> tuple[np.ndarray, int, int]:
+    """One period of a seamless loop to a file with a loop region. DC and rumble out (circularly), gain to
+    the target loudness measured on the loop playing on (the body four times over), true peak capped the
+    same way. The file is a head that fades in from silence through the body's own last samples (so it runs
+    straight into the cycle), the body, and one guard sample equal to the body's first: Godot interpolates
+    across the wrap with the sample at loop_end, so the wrap is exact. Returns (samples, loop_begin,
+    loop_end); Godot wraps when the playhead reaches loop_end (exclusive), the body's length after the head."""
+    y = filt(body, rbj("highpass", 30.0, 0.7), circular=True)
+    level = momentary_max_lufs(np.tile(y, 4))
+    y = y * 10.0 ** ((target_lufs - level) / 20.0)
+    tp = loop_true_peak_db(y)
+    limit = PEAK_CEILING_DB - _TP_MARGIN_DB
+    if tp > limit:
+        y = y * 10.0 ** ((limit - tp) / 20.0)
+    h = n_of(head_s)
+    ramp = 0.5 - 0.5 * np.cos(math.pi * np.arange(h) / h)
+    out = np.concatenate((y[-h:] * ramp, y, y[:1]))
+    return out, h, h + len(y)
+
+
+def loop_true_peak_db(body: np.ndarray, oversample: int = 4) -> float:
+    """4x oversampled peak of a loop playing on: the FFT of one period is the loop's own spectrum."""
+    up = np.fft.irfft(np.fft.rfft(body), len(body) * oversample) * oversample
+    return 20.0 * math.log10(max(float(np.abs(up).max()), 1e-12))
+
+
+def _smpl_chunk(begin: int, end: int) -> bytes:
+    """A RIFF smpl chunk with one forward loop. Godot's WAV importer reads it when edit/loop_mode is 0
+    (Detect From WAV), which every .import in assets/audio already has. Checked in Godot 4.7.2: the stream
+    comes in with loop_mode 1 (forward) and these begin and end, as QOA and as PCM."""
+    header = struct.pack("<9I", 0, 0, round(1e9 / SR), 60, 0, 0, 0, 1, 0)
+    loop = struct.pack("<6I", 0, 0, begin, end, 0, 0)  # cue id, type 0 = forward, start, end, fraction, count
+    payload = header + loop
+    return b"smpl" + struct.pack("<I", len(payload)) + payload
+
+
+def read_loop(path: Path) -> tuple[int, int] | None:
+    """(begin, end) of a WAV's first smpl loop, or None when it has no smpl chunk."""
+    data = path.read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return None
+    i = 12
+    while i + 8 <= len(data):
+        cid, size = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
+        if cid == b"smpl" and size >= 60:
+            count = struct.unpack("<I", data[i + 36:i + 40])[0]
+            if count >= 1:
+                begin, end = struct.unpack("<II", data[i + 52:i + 60])
+                return begin, end
+        i += 8 + size + (size & 1)
+    return None
+
+
 def to_pcm16(x: np.ndarray) -> np.ndarray:
     return np.clip(np.round(x * 32767.0), -32768, 32767).astype("<i2")
 
 
-def write_wav(name: str, x: np.ndarray, channels: int = 1) -> Path:
+def write_wav(name: str, x: np.ndarray, channels: int = 1, loop: tuple[int, int] | None = None) -> Path:
+    """16-bit PCM. With loop (begin, end), a smpl chunk follows the data and the RIFF size covers it."""
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.wav"
     pcm = to_pcm16(x)
@@ -399,6 +470,10 @@ def write_wav(name: str, x: np.ndarray, channels: int = 1) -> Path:
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
+    if loop is not None:
+        data = bytearray(path.read_bytes()) + _smpl_chunk(*loop)
+        data[4:8] = struct.pack("<I", len(data) - 8)
+        path.write_bytes(bytes(data))
     _report(path, pcm.astype(np.float64).reshape(-1, channels)[:, 0] / 32767.0)
     return path
 

@@ -183,7 +183,7 @@ def main():
     sc = bpy.context.scene
     coll = bpy.data.collections.new("Scene_Flour")
     sc.collection.children.link(coll)
-    m_starter, sv = rs.mat_starter_masked(rs.load_mask("starter_side_bubbles.png"), rs.load_mask("starter_top_pits.png"))
+    m_starter, sv = rs.mat_starter_masked(rs.load_mask(rs.SIDE_MASK), rs.load_mask("starter_top_pits.png"))
     ext, pocket_mix = extend_material(m_starter, sv)
     m_liner, lv = rs.mat_liner_masked(rs.load_mask("starter_liner_streaks.png"))
     objs = {

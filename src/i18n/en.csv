@@ -1,7 +1,7 @@
 keys,en
 ACH_DEEP_SLEEPER_BODY,Woke a starter after two weeks or more in the fridge.
 ACH_DEEP_SLEEPER_TITLE,Deep sleeper
-ACH_FLOUR_TOUR_BODY,Fed it all four flours.
+ACH_FLOUR_TOUR_BODY,Made each of the four flours the main flour of a feed.
 ACH_FLOUR_TOUR_TITLE,Flour tour
 ACH_FULL_NOSE_BODY,Smelled every stage of a full rise and fall.
 ACH_FULL_NOSE_TITLE,Full nose
@@ -44,6 +44,50 @@ CONTAINER_CERAMIC_CROCK,Ceramic crock
 CONTAINER_CLASSIC_JAR,Classic jar
 CONTAINER_FERMENTATION_VESSEL,Fermenter
 CONTAINER_WIDE_MOUTH_JAR,Wide-mouth jar
+COUNTER_BTN_FLOUR,Flour
+COUNTER_BTN_LID_OFF,Lid off
+COUNTER_BTN_LID_ON,Lid on
+COUNTER_BTN_POUR_OUT,Pour out
+COUNTER_BTN_SKIP,Skip
+COUNTER_BTN_STIR,Stir
+COUNTER_BTN_WATER,Water
+COUNTER_COACH_FIRST,"Any order, any amounts, by hand or with the buttons. The lid going back on finishes it."
+COUNTER_HANDLE,Tap for buttons
+COUNTER_HINT_FLOUR,"{flour} next, about {flour_g} g."
+COUNTER_HINT_HOOCH,Hooch on top. Pour it off or stir it in.
+COUNTER_HINT_LID_OFF,Start by taking the lid off.
+COUNTER_HINT_LID_ON,Lid back on when you’re ready.
+COUNTER_HINT_POUR_OUT,"Pour some out, down to about {keep_g} g."
+COUNTER_HINT_STIR,Give it a stir to mix it all in.
+COUNTER_HINT_WATER,"Water next, about {water_g} g."
+COUNTER_LINE_SHARE,{flour} {pct}%
+COUNTER_LINE_START,Just starter
+COUNTER_LINE_WATER,{pct}% water
+COUNTER_NOTE_BIG_FEED,Big feed
+COUNTER_NOTE_BIG_FEED_TAP,Over ten times its weight in flour. A little starter in lots of food peaks late.
+COUNTER_NOTE_DRY,Too dry to rise
+COUNTER_NOTE_DRY_TAP,"Too dry to reach its food, so it can’t rise. Water wakes it. Add water and flour soon."
+COUNTER_NOTE_FULL,That’s full. The rest is room to rise.
+COUNTER_NOTE_LAST_TIME,"Last time: {ratio_text}, {pct}% water"
+COUNTER_NOTE_ROUTINE,Once a day? Keep less and feed more.
+COUNTER_NOTE_RUNNY,Runny
+COUNTER_NOTE_RUNNY_TAP,"Runny, like a thin batter. Gas slips out, so it rises less and makes more hooch."
+COUNTER_NOTE_SCRAPE,The last little bit clings to the glass.
+COUNTER_NOTE_SMALL_FEED,Small feed
+COUNTER_NOTE_SMALL_FEED_TAP,"Less flour than starter. It peaks sooner and lower, and gets hungry sooner."
+COUNTER_NOTE_STIFF,Stiff
+COUNTER_NOTE_STIFF_TAP,"Stiff, like a soft dough. It makes little hooch and turns a bit more sour."
+COUNTER_TAG_ADD,{flour} +{grams} g
+COUNTER_TAG_HOOCH,Hooch
+COUNTER_TAG_OUT,−{grams} g
+COUNTER_TAG_WATER,Water +{grams} g
+COUNTER_TIP_BAG,{flour}. Hold the bag to pour.
+COUNTER_TIP_BAND,The band marks the start. Drag to move it.
+COUNTER_TIP_JAR,Drag sideways to pour. Up or down sets the band.
+COUNTER_TIP_JUG,Water. Hold the jug to pour.
+COUNTER_TIP_LID_ON_JAR,Twist to take the lid off.
+COUNTER_TIP_LID_RESTING,Drag it back onto the jar when you’re done.
+COUNTER_TIP_SPOON,"Hold the spoon, then draw circles to stir."
 CREDITS_FIGTREE_LINE,Typeface for most text. SIL Open Font License 1.1.
 CREDITS_FIGTREE_NAME,Figtree
 CREDITS_FRAUNCES_LINE,Typeface for names and titles. SIL Open Font License 1.1.
@@ -152,43 +196,25 @@ EVENT_WARNING_SIGNS_JOURNAL_BODY,"Warning signs showed up: a musty smell and a t
 EVENT_WARNING_SIGNS_JOURNAL_TITLE,Warning signs
 EVENT_WARNING_SIGNS_OUTCOME_FED,Fed through the warning signs. Look in again tomorrow.
 EVENT_WARNING_SIGNS_TITLE,Warning signs
-FEED_DISCARD_LINE,Take out {grams} g first.
+FEED_BTN_DO_IT,Do it for me
+FEED_COMPARE_LATER,About {hours} h later than last time’s recipe would peak.
+FEED_COMPARE_SAME,About the same peak time as last time’s recipe.
+FEED_COMPARE_SOONER,About {hours} h sooner than last time’s recipe would peak.
 FEED_DONE_TITLE,Fed
 FEED_EARLY_NOTE,"Still rising. Fine to feed, but the next peak comes later."
-FEED_EXACT_BTN,Pick a ratio
-FEED_FIT_FRIDGE,It’ll barely rise in the fridge. Feed it when it comes out.
-FEED_FIT_TOO_COOL,Even 1:1:1 will peak late here. A warmer spot fits better.
-FEED_FIT_TOO_WARM,Even 1:5:5 will peak early here. A cooler spot fits better.
-FEED_HOOCH_NOTE,Either is fine. Stirring it in just makes it a bit runnier.
-FEED_HOOCH_POUR,Pour off
-FEED_HOOCH_PROMPT,"Hooch on top. Pour it off, or stir it in?"
-FEED_HOOCH_STIR,Stir in
-FEED_MIX_BTN,Mix
-FEED_MIX_HOLD,Hold to mix.
-FEED_OPTION_LATER_TITLE,Later today
-FEED_OPTION_SOON_TITLE,In a few hours
-FEED_OPTION_SUB,{ratio} · keep {grams} g
-FEED_OPTION_TOMORROW_TITLE,Tomorrow morning
+FEED_EXPECT_BIG_FEED,A big feed. Expect a long wait for the peak.
+FEED_EXPECT_DRY,Too dry to rise. Water and flour get it going again.
+FEED_EXPECT_RUNNY,A runny feed. Expect less rise and more hooch.
+FEED_EXPECT_SMALL_FEED,"A small feed. Expect a sooner, lower peak."
+FEED_EXPECT_STIFF,"A stiff feed. Expect little hooch, and a bit more sour."
+FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
-FEED_ROUTINE_HINT,Feeding once a day? “Tomorrow morning” fits that rhythm.
-FEED_SAME_AS_LAST,Same as last time
-FEED_SCHEDULE_QUESTION,When will you check next?
-FEED_SHEET_TITLE,Feed
 FEED_SKIP_ANIM_BTN,Skip
-FEED_STEP_FLOUR,Flour
-FEED_STEP_HOOCH,Hooch
-FEED_STEP_HYDRATION,Water
-FEED_STEP_TIMING,Timing
-FEED_SUMMARY,Keep {grams} g · {ratio} · {flour}
 FLOUR_RYE,Rye
-FLOUR_RYE_NOTE,The sourest. A lower rise and a cracked top.
 FLOUR_SPELT,Spelt
-FLOUR_SPELT_NOTE,"Looser, with a lower, softer dome."
 FLOUR_WHITE_BREAD,Bread flour
-FLOUR_WHITE_BREAD_NOTE,"The mildest. A tall, smooth dome."
 FLOUR_WHOLE_WHEAT,Whole wheat
-FLOUR_WHOLE_WHEAT_NOTE,"Tan and flecked, with a sourer smell."
-FORECAST_HINT,At its best {window}
+FORECAST_HINT,Peaks {window}
 FORECAST_LINE,It should be at its best {window}.
 GLOSS_DISCARD,"Discard: the part you take out before feeding, so the jar doesn’t overflow."
 GLOSS_FEED,"Feed: fresh flour and water, so it has food again."
@@ -198,12 +224,31 @@ GLOSS_PEAK,"Peak: its tallest point after a feed, just before it falls."
 GLOSS_RATIO,"Ratio: starter, flour and water by weight. 1:1:1 means equal parts."
 GLOSS_RUBBER_BAND,The rubber band marks where it started after a feed. Bakers really do this.
 GLOSS_STARTER,"Starter: flour and water, alive with wild yeast and bacteria. It raises sourdough bread."
-HYDRATION_LOOSE,Loose
-HYDRATION_LOOSE_NOTE,"Water at 125% of the flour. A looser, runnier paste."
-HYDRATION_STANDARD,Standard
-HYDRATION_STANDARD_NOTE,Equal weights of flour and water. The usual.
-HYDRATION_STIFF,Stiff
-HYDRATION_STIFF_NOTE,Water at 60% of the flour. Thick and firm.
+HAND_A11Y_CLOSE,Stop this feed
+HAND_TOAST_STOPPED,"That feed wasn’t finished, so the jar is just as it was."
+HOLD_A11Y_CLOSER,Look closer
+HOLD_A11Y_FARTHER,Look from farther away
+HOLD_A11Y_PUT_BACK,Put the jar back
+HOLD_A11Y_TURN_LEFT,Turn the jar left
+HOLD_A11Y_TURN_RIGHT,Turn the jar right
+HOLD_BAR_CLOSER,Closer
+HOLD_BAR_FARTHER,Farther
+HOLD_BAR_PUT_BACK,Put back
+HOLD_BAR_TURN,Turn
+HOLD_COACH_HELD,"Drag to turn it, pinch to zoom. Double-tap to put it back."
+HOLD_COACH_INVITE,Bubbles at the glass. Double-tap the jar to pick it up.
+INFO_AGE,Day {day}
+INFO_LINE,{place} {temp_text} · Day {day} · {grams} g
+INFO_LINE_A11Y,"{place}, {temp_text}. Day {day} in your care. It weighs {grams} g."
+INFO_LINE_NO_WEIGHT,{place} {temp_text} · Day {day}
+INFO_LINE_SHORT,{temp_text} · Day {day}
+INFO_PLACE,"{place}, {temp_text}"
+INFO_TEMP_TREND,{temp} °C {trend}
+INFO_TREND_COOLING,cooling down
+INFO_TREND_COOLING_SHORT,cooling
+INFO_TREND_WARMING,warming up
+INFO_TREND_WARMING_SHORT,warming
+INFO_WEIGHT,{grams} g
 INSPECT_ANY_DORMANT_RISEN_MEAN,The cold has paused it partway. It will sink slowly while it rests.
 INSPECT_ANY_MOLDY_MEAN,Please discard all of it and wash the jar.
 INSPECT_ANY_MOLDY_OBS,There’s mold on the surface. No need to look closer.
@@ -213,9 +258,11 @@ INSPECT_BUBBLES_AT_PEAK_MEAN,Peak activity. A great moment to feed it.
 INSPECT_BUBBLES_AT_PEAK_OBS,"Bubbles all the way up, some breaking through the dome."
 INSPECT_BUBBLES_COLLAPSING_MEAN,The gas is escaping as the food runs out. It’s past peak.
 INSPECT_BUBBLES_COLLAPSING_OBS,"Bubbles are bursting, and the top looks pocked."
+INSPECT_BUBBLES_CRUMB_OBS,None at all. It’s too dry to make any gas.
 INSPECT_BUBBLES_DEVELOPING_MEAN,Fermentation has started. The rise is on its way.
 INSPECT_BUBBLES_DEVELOPING_OBS,"A scattering of small bubbles, mostly against the glass."
 INSPECT_BUBBLES_DORMANT_MEAN_COLD,"The cold slows everything down. It’s resting, and can wait."
+INSPECT_BUBBLES_DORMANT_MEAN_DRY,"Too dry to ferment, so it makes no gas. Water and flour get it going again."
 INSPECT_BUBBLES_DORMANT_MEAN_STARVED,It has waited a long time for food. A feed or two will wake it.
 INSPECT_BUBBLES_DORMANT_OBS,"Almost none. Maybe one, rising very slowly."
 INSPECT_BUBBLES_FRESHLY_FED_MEAN,Normal right after a feed. Bubbles come as the yeast wakes up.
@@ -230,6 +277,7 @@ INSPECT_CHIP_BUBBLES,Bubbles
 INSPECT_CHIP_CONSISTENCY,Consistency
 INSPECT_CHIP_DEVELOPMENT,Development
 INSPECT_CHIP_HEIGHT,Height
+INSPECT_CHIP_HOLD,Pick it up
 INSPECT_CHIP_SURFACE,Surface
 INSPECT_CONSISTENCY_ACTIVE_MEAN,Good activity. It’s on track.
 INSPECT_CONSISTENCY_ACTIVE_OBS,Softer and airier as it fills with gas.
@@ -243,10 +291,12 @@ INSPECT_CONSISTENCY_COLLAPSING_RYE_OBS,Looser now. The bubbly paste is settling.
 INSPECT_CONSISTENCY_DEVELOPING_MEAN,Mostly fresh food so far. Give it time.
 INSPECT_CONSISTENCY_DEVELOPING_OBS,"Still thick, with a few small air pockets."
 INSPECT_CONSISTENCY_DORMANT_MEAN_COLD,The cold keeps it firm and quiet.
+INSPECT_CONSISTENCY_DORMANT_MEAN_DRY,"Too dry to eat its food or rise, even when warm. It needs water and flour."
 INSPECT_CONSISTENCY_DORMANT_MEAN_STARVED,It has waited a long time. Feed it to bring it round.
 INSPECT_CONSISTENCY_DORMANT_OBS_COLD,Firm and cold.
 INSPECT_CONSISTENCY_DORMANT_OBS_STARVED,Thin and runny.
 INSPECT_CONSISTENCY_DORMANT_STIFF_OBS_STARVED,Soft and sticky.
+INSPECT_CONSISTENCY_DRY_CRUMB_OBS,"Dry and crumbly, more loose flour than paste."
 INSPECT_CONSISTENCY_FRESHLY_FED_MEAN,"Fresh flour and water, just mixed in."
 INSPECT_CONSISTENCY_FRESHLY_FED_OBS,"Thick and smooth, like pancake batter."
 INSPECT_CONSISTENCY_FRESHLY_FED_STIFF_OBS,"Firm, like a soft bread dough."
@@ -259,6 +309,8 @@ INSPECT_CONSISTENCY_NEAR_PEAK_RYE_MEAN,"Rye makes a bubbly paste, not strands. B
 INSPECT_CONSISTENCY_NEAR_PEAK_RYE_OBS,"Airy and bubbly, a little pasty, like a thick mousse."
 INSPECT_CONSISTENCY_UNHEALTHY_MEAN,"A warning sign. Check the surface, then feed it."
 INSPECT_CONSISTENCY_UNHEALTHY_OBS,Soft and flat under a dry skin.
+INSPECT_CONSISTENCY_WATERY_MEAN,"So much water that gas slips out, so it rises less. More flour thickens it."
+INSPECT_CONSISTENCY_WATERY_OBS,"Thin and pourable, thinner than pancake batter."
 INSPECT_DEVELOPMENT_MATURE_MEAN,"A mature starter, strong enough to raise bread."
 INSPECT_DEVELOPMENT_MATURE_OBS,Mature and well established. Being young no longer holds its rise back.
 INSPECT_DEVELOPMENT_SEASONED_MEAN,A seasoned starter. The kind people hand down.
@@ -280,9 +332,11 @@ INSPECT_HEIGHT_AT_PEAK_NEAR_OBS,"At its peak, nearly double its starting height.
 INSPECT_HEIGHT_AT_PEAK_SMALL_OBS,"At its peak, not far above the band."
 INSPECT_HEIGHT_COLLAPSING_MEAN,It peaked and is falling back. A good time to feed.
 INSPECT_HEIGHT_COLLAPSING_OBS,Dropped from its high point. Streaks on the glass show how tall it got.
+INSPECT_HEIGHT_CRUMB_OBS,"Level with the rubber band, and not moving."
 INSPECT_HEIGHT_DEVELOPING_MEAN,The rise has begun.
 INSPECT_HEIGHT_DEVELOPING_OBS,Just above the rubber band.
 INSPECT_HEIGHT_DORMANT_MEAN_COLD,The cold keeps it low and still. It’ll rise again once it’s warm and fed.
+INSPECT_HEIGHT_DORMANT_MEAN_DRY,"Too dry to rise. It needs water and flour, then it can climb again."
 INSPECT_HEIGHT_DORMANT_MEAN_STARVED,It has run out of energy. A feed or two will get it rising.
 INSPECT_HEIGHT_DORMANT_OBS,"Barely above the band, and not moving."
 INSPECT_HEIGHT_FRESHLY_FED_MEAN,That’s the starting line. Watch it climb from here.
@@ -304,9 +358,11 @@ INSPECT_SURFACE_AT_PEAK_SPELT_OBS,"A low, soft dome, freckled with bubbles."
 INSPECT_SURFACE_AT_PEAK_WHOLE_WHEAT_OBS,"A rounded dome, tan and flecked, freckled with bubbles."
 INSPECT_SURFACE_COLLAPSING_MEAN,Past peak. It’s falling back.
 INSPECT_SURFACE_COLLAPSING_OBS,"The dome has sunk in the middle, wrinkled and pocked."
+INSPECT_SURFACE_CRUMBLY_OBS,"Lumpy and floury, like damp crumbs. No shine and no bubbles."
 INSPECT_SURFACE_DEVELOPING_MEAN,Things are starting.
 INSPECT_SURFACE_DEVELOPING_OBS,"Mostly smooth, with a few pinprick bubbles."
 INSPECT_SURFACE_DORMANT_MEAN_COLD,Resting in the cold. That’s what the fridge is for.
+INSPECT_SURFACE_DORMANT_MEAN_DRY,Too dry to grow. Add water and flour soon.
 INSPECT_SURFACE_DORMANT_MEAN_STARVED,Run down after a long wait. Feed it today.
 INSPECT_SURFACE_DORMANT_OBS,Flat and still.
 INSPECT_SURFACE_FRESHLY_FED_MEAN,Freshly fed. Nothing to see yet.
@@ -326,7 +382,7 @@ INSPECT_SURFACE_RISING_RYE_OBS,No dome. The top is opening into cracks as it ris
 INSPECT_SURFACE_SUNKEN_RYE_OBS,"The cracked top has sunk a little, and the cracks are softening."
 INSPECT_SURFACE_UNHEALTHY_MEAN,"Warning sign. Fuzz, or pink or orange color, means discard. If none, feed it now."
 INSPECT_SURFACE_UNHEALTHY_OBS,"A dull, dry skin across the top, maybe with dark liquid."
-JAR_A11Y_DESC,Drag to turn the jar. Pinch to look closer.
+JAR_A11Y_DESC,Drag to turn the jar. Pinch to look closer. Double-tap to pick it up.
 JAR_A11Y_NAME,Starter jar
 JOURNAL_CHAPTER_SINCE,Since {start_date}
 JOURNAL_DAY_ONE_BODY,"Took over from M. today. Named it {name}. Watched it rise, then fed it right at its peak. It seemed to approve."
@@ -334,8 +390,18 @@ JOURNAL_DAY_ONE_SKIP_BODY,Took over from M. today. Named it {name}. Fed it and l
 JOURNAL_DAY_ONE_TITLE,Day one
 JOURNAL_EMPTY_BODY,"Notes appear here as it rises, falls and gets fed."
 JOURNAL_EMPTY_TITLE,Nothing yet
+JOURNAL_FLOUR_SHARE,{pct}% {flour}
+JOURNAL_LOG_ADJUST_OUT,Poured out {grams} g.
+JOURNAL_LOG_ADJUST_OUT_STIR,Poured out {grams} g and stirred it down.
+JOURNAL_LOG_ADJUST_OUT_WATER,Poured out {grams} g and added {water_g} g water.
+JOURNAL_LOG_ADJUST_STIR,Stirred it down.
+JOURNAL_LOG_ADJUST_WATER,Added {water_g} g water.
 JOURNAL_LOG_FEED,"Fed {ratio}, {flour}. Kept {grams} g."
 JOURNAL_LOG_FEED_AT_PEAK,"Fed at its peak. {ratio}, {flour}."
+JOURNAL_LOG_FEED_FREE,"Fed {ratio} at {pct}% water, {flours}. Kept {keep_g} g."
+JOURNAL_LOG_FEED_FREE_AT_PEAK,"Fed at its peak. {ratio} at {pct}% water, {flours}."
+JOURNAL_LOG_FEED_GRAMS,"{flour}. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water."
+JOURNAL_LOG_FEED_GRAMS_AT_PEAK,"Fed at its peak. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water."
 JOURNAL_LOG_FEED_RESCUE,Fed through the warning signs.
 JOURNAL_LOG_HOOCH_POURED,Poured off the hooch.
 JOURNAL_LOG_HOOCH_STIRRED,Stirred the hooch back in.
@@ -349,6 +415,15 @@ JOURNAL_LOG_SMELL,Smell: {smell}.
 JOURNAL_RENAME_BTN,Rename
 JOURNAL_RENAME_TITLE,A new name
 JOURNAL_SCREEN_TITLE,Journal
+LESSON_HYDRATION_BODY,"Equal weights of flour and water make 100%. Less water makes a stiff starter, like a soft dough, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both."
+LESSON_HYDRATION_LINE,A note on water
+LESSON_RYE_BODY,"Rye peaks soonest and smells sourest of the four. It has little gluten, so it rises least, as a bubbly paste. When rye is half the flour or more, the top cracks as it rises."
+LESSON_RYE_LINE,A note on rye
+LESSON_SPELT_BODY,"Spelt is an old kind of wheat. At the same water it makes a looser paste, peaks a little sooner and has a lower, softer dome. A little in the mix shows a little, and it builds each feed."
+LESSON_SPELT_LINE,A note on spelt
+LESSON_WHOLE_WHEAT_BODY,"Whole wheat keeps the bran, so it turns a starter tan and flecked. It peaks a little sooner and smells sourer, with a lower dome. A little in the mix shows a little, and it builds each feed."
+LESSON_WHOLE_WHEAT_LINE,A note on whole wheat
+LID_BTN_CLOSE,Put lid on
 LOC_COUNTER,Counter
 LOC_COUNTER_SUB,Usual pace
 LOC_FRIDGE,Fridge
@@ -477,10 +552,15 @@ NOTIF_PEAK_SOON_TITLE,Nearly at its peak
 NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
+ONBOARD_COUNTER_FLOUR,"Hold any flour bag to pour in about {flour_g} g, or hold Flour."
+ONBOARD_COUNTER_INTRO,"Feed it by hand or with the buttons, in any order. Here’s the usual way, step by step."
+ONBOARD_COUNTER_LID_OFF,"Twist the lid off, or tap Lid off."
+ONBOARD_COUNTER_LID_ON,"Drag the lid back onto the jar, or tap Lid on. That finishes the feed."
+ONBOARD_COUNTER_POUR_OUT,"Drag the jar sideways until about {keep_g} g is left, or hold Pour out."
+ONBOARD_COUNTER_STIR,"Hold the spoon and draw circles until it’s smooth, or hold Stir."
+ONBOARD_COUNTER_WATER,"Hold the jug to pour in about {water_g} g of water, or hold Water."
 ONBOARD_FEED_COACH,"It’s at its peak, so it’s ready for a feed. Tap Feed."
-ONBOARD_FEED_DISCARD,"First, the discard: take some out so it won’t overflow."
 ONBOARD_FEED_DONE,Fed. The rubber band marks its new starting line.
-ONBOARD_FEED_SCHEDULE,More fresh flour for the same starter means a later peak.
 ONBOARD_HANDOFF_BODY,"From here, time runs for real. It should be at its best {window}. Look in then, or whenever suits you."
 ONBOARD_HANDOFF_BTN,Got it
 ONBOARD_HANDOFF_FRIDGE,Busy few days? The fridge slows it right down.
@@ -531,6 +611,11 @@ REACT_MOVE_COOL,A cooler spot. Things will slow down.
 REACT_MOVE_COUNTER,Back on the counter. Its usual pace.
 REACT_MOVE_PROOFING,Into the proofing box. Warm and steady.
 REACT_MOVE_WARM,"Somewhere warmer. A faster rise, and hungry sooner."
+READINGS_AGE_LABEL,In your care
+READINGS_NOTE,"How warm its place is. Day 1 was the day it came to you. Its own weight, not the jar’s."
+READINGS_PLACE_LABEL,Where
+READINGS_TREND_NOTE,"After a move, it takes up to a few hours to reach its place’s temperature."
+READINGS_WEIGHT_LABEL,Weight
 REASON_ADOPT,It already has a name.
 REASON_EMPTY_JAR,The jar is empty. Start again when you’re ready.
 REASON_ENVIRONMENT,That place isn’t available.
@@ -586,6 +671,7 @@ SMELL_CHEESY_3,"Cheesy and slightly funky, like a cheese counter."
 SMELL_CHEESY_MEANING,Normal for a young starter. It fades as it matures.
 SMELL_CHEESY_NOTE,parmesan
 SMELL_CHEESY_TITLE,Cheesy
+SMELL_DRY_MEANING,"Too dry to ferment, so its smell barely changes. Water and flour get it going."
 SMELL_FAINT_1,Barely anything. The cold keeps its smells to itself.
 SMELL_FAINT_2,"Faint and cool. A ghost of tang, not much more."
 SMELL_FAINT_MEANING,"It’s cold, so everything slows down, smells included."
@@ -650,7 +736,7 @@ STATUS_ACTIVE_WORD,Rising
 STATUS_AT_PEAK_HINT,"Tall, domed, at its best"
 STATUS_AT_PEAK_TAP,"Its tallest point, just before it falls. The best time to feed it."
 STATUS_AT_PEAK_WORD,At its peak
-STATUS_COLLAPSING_HINT,"Dome falling, food running low"
+STATUS_COLLAPSING_HINT,"Dome falling, nearly hungry"
 STATUS_COLLAPSING_TAP,It peaked and is falling back. A fine time to feed.
 STATUS_COLLAPSING_WORD,Past peak
 STATUS_DEVELOPING_HINT,First bubbles are forming
@@ -659,13 +745,16 @@ STATUS_DEVELOPING_WORD,Stirring
 STATUS_DORMANT_COLD_HINT,Cold and quiet. It can wait
 STATUS_DORMANT_COLD_TAP,The cold slows it nearly to a stop. A feed or two wakes it later.
 STATUS_DORMANT_COLD_WORD,Resting
+STATUS_DORMANT_DRY_HINT,Needs water and flour soon
+STATUS_DORMANT_DRY_TAP,"Too dry to reach its food, so it can’t rise and it goes hungry. Add water and flour soon."
+STATUS_DORMANT_DRY_WORD,Too dry
 STATUS_DORMANT_STARVED_HINT,Very hungry. Feed it today
 STATUS_DORMANT_STARVED_TAP,It has gone a long time without food. A feed or two brings it round.
 STATUS_DORMANT_STARVED_WORD,Run down
 STATUS_FRESHLY_FED_HINT,"Flat, smooth and settling in"
 STATUS_FRESHLY_FED_TAP,"Fresh flour and water, just mixed in. The rise comes next."
 STATUS_FRESHLY_FED_WORD,Just fed
-STATUS_HUNGRY_HINT,Food’s gone. Ready for a feed
+STATUS_HUNGRY_HINT,All eaten. Ready for a feed
 STATUS_HUNGRY_TAP,It has eaten everything. Sour smells and hooch are normal now. Feed it.
 STATUS_HUNGRY_WORD,Hungry
 STATUS_MOLDY_HINT,Mold. Please discard it
@@ -679,7 +768,7 @@ STATUS_RECOVERING_HINT,Getting its strength back
 STATUS_RECOVERING_TAP,Weaker than usual after a hard stretch. Regular feeds rebuild it.
 STATUS_RECOVERING_WORD,Recovering
 STATUS_SHOW_ME_BTN,Show me
-STATUS_UNHEALTHY_HINT,"Warning signs. Look, then feed"
+STATUS_UNHEALTHY_HINT,"Check for mold, then feed"
 STATUS_UNHEALTHY_TAP,"Musty, run down. No mold yet. Fuzz or color on top means discard. If none, feed it."
 STATUS_UNHEALTHY_WORD,At risk
 TIME_AM,AM
@@ -707,17 +796,17 @@ UI_CLOSE_A11Y,Close
 UI_DECREASE_A11Y,Decrease
 UI_DONE_BTN,Done
 UI_INCREASE_A11Y,Increase
-UNLOCK_HYDRATION_BODY,"You can now change how much water goes in. Stiff, standard or loose. Standard is equal weights of flour and water."
+UNLOCK_HYDRATION_BODY,"How much water goes in is up to you. Equal weights of flour and water make 100%. Less makes it stiffer, more makes it looser."
 UNLOCK_HYDRATION_TOAST,New: stiffer or looser feeds.
 UNLOCK_INSPECT_BODY,"It’s steady enough now to show more. Consistency shows its texture. Development shows how far it has come, and how strong it is."
 UNLOCK_INSPECT_TOAST,Two new things to inspect: Consistency and Development.
 UNLOCK_PROOFING_BOX_BODY,"A proofing box holds a steady warmth you choose, from 24 to 30 °C. Handy for timing a peak just so."
 UNLOCK_PROOFING_BOX_TOAST,New spot: a proofing box. You set the warmth.
-UNLOCK_RYE_BODY,Rye is in the pantry now. Try it in the feed sheet.
+UNLOCK_RYE_BODY,Rye flour joined the pantry. Try it in a feed.
 UNLOCK_RYE_TOAST,New in the pantry: rye flour.
-UNLOCK_SPELT_BODY,Spelt is in the pantry now. Try it in the feed sheet.
+UNLOCK_SPELT_BODY,Spelt flour joined the pantry. Try it in a feed.
 UNLOCK_SPELT_TOAST,New in the pantry: spelt flour.
-UNLOCK_WHOLE_WHEAT_BODY,Whole wheat is in the pantry now. Pick it in the feed sheet to see how it changes things.
+UNLOCK_WHOLE_WHEAT_BODY,Whole wheat flour joined the pantry. Try it in a feed to see how it changes things.
 UNLOCK_WHOLE_WHEAT_TOAST,New in the pantry: whole wheat flour.
 UNLOCK_WINDOW_SILL_BODY,The window sill is a few degrees cooler than the counter. A slower rise suits a once-a-day feed.
 UNLOCK_WINDOW_SILL_TOAST,"New spot: the window sill. Cooler, slower."

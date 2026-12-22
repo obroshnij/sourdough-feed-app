@@ -55,6 +55,19 @@ func _feeds() -> int:
 	return session.get_history().real_feeds
 
 
+## "Do it for me" at the counter (6D, ux §25.6): one tap, the lid played on the Bus, then the feed's settle.
+func _tap_do_it() -> void:
+	answer_lids()
+	var f: HandFeedFlow = ui.hand_feed_flow()
+	var end_ms: int = Time.get_ticks_msec() + 10000
+	while ui.hand_feeding() and not f.can_do_it() and Time.get_ticks_msec() < end_ms:
+		await tree.process_frame
+	await _tap(ui.counter.left_pill)
+	while ui.hand_feeding() and Time.get_ticks_msec() < end_ms:
+		await tree.process_frame
+	await _until_idle()
+
+
 func _smell_once() -> void:
 	ui.card.dismiss(true)
 	await _tap_bar(&"smell")
@@ -77,15 +90,17 @@ func test_ac03_9_bar_press_dragged_away_never_acts() -> void:
 
 
 # ------------------------------------------------------------------ AC-05.2
-func test_ac05_2_feed_sheet_has_no_free_inputs() -> void:
+func test_ac05_2_counter_has_no_free_inputs() -> void:
 	await boot("at_peak")
 	await _tap_bar(&"feed")
+	check(ui.hand_feeding(), "Feed opens the counter (6D)")
 	var free: Array[String] = []
-	for c: Control in H.visible_controls(ui.feed_sheet.panel):
+	for c: Control in H.visible_controls(ui.counter):
 		if c is LineEdit or c is TextEdit or c is Range or c is Stepper:
 			free.append(String(c.name))
-	check_eq(free, [] as Array[String], "no free keep, hydration or ratio input in the slice")
-	check(not ui.feed_sheet.done_button.disabled, "Mix is enabled when not moldy")
+	check_eq(free, [] as Array[String], "no typed keep, hydration or ratio input: amounts come from the hands")
+	await wait(0.3)
+	check(not ui.counter.left_pill.disabled, "Do it for me is enabled when not moldy")
 
 
 # ------------------------------------------------------------------ AC-05.4 and AC-12.7 (return, nudge)
@@ -104,7 +119,7 @@ func test_ac05_4_feed_from_a_return_in_three_taps() -> void:
 			bus.emit_signal(&"time_lapse_finished")
 		await wait(0.3)
 	await _tap_bar(&"feed")
-	await _tap(ui.feed_sheet.done_button)
+	await _tap_do_it()
 	check_eq(_feeds(), feeds + 1, "fed")
 	check(taps <= 3, "a return, then fed in %d taps (budget 3)" % taps)
 
@@ -116,9 +131,9 @@ func test_ac05_4_feed_from_the_nudge_in_three_taps() -> void:
 	var feeds: int = _feeds()
 	taps = 1  # the time-lapse skip on a return
 	await _tap(ui.card.buttons.get_node(^"EventAct") as Button)
-	await _tap(ui.feed_sheet.done_button)
+	await _tap_do_it()
 	check_eq(_feeds(), feeds + 1, "fed")
-	check(taps <= 3, "Skip, Feed it, Mix: %d taps (budget 3)" % taps)
+	check(taps <= 3, "Skip, Feed it, Do it for me: %d taps (budget 3)" % taps)
 
 
 # ------------------------------------------------------------------ AC-05.4b
@@ -132,10 +147,10 @@ func test_ac05_4b_warning_safe_path_in_four_taps() -> void:
 	await wait(0.2)
 	check_eq(ui.inspect_sheet.current_kind, &"surface", "'Look first' runs the surface check")
 	await _tap(ui.inspect_sheet.content.get_node(^"Result/FeedNow") as Button)
-	check(ui.feed_sheet.is_open(), "'Feed now' opens the feed sheet")
-	await _tap(ui.feed_sheet.done_button)
+	check(ui.hand_feeding(), "'Feed now' opens the counter")
+	await _tap_do_it()
 	check_eq(_feeds(), feeds + 1, "fed")
-	check(taps <= 4, "Skip, Look first, Feed now, Mix: %d taps (budget 4)" % taps)
+	check(taps <= 4, "Skip, Look first, Feed now, Do it for me: %d taps (budget 4)" % taps)
 
 
 func test_ac05_4_warning_quick_path_in_three_taps() -> void:
@@ -145,35 +160,42 @@ func test_ac05_4_warning_quick_path_in_three_taps() -> void:
 	var feeds: int = _feeds()
 	taps = 1
 	await _tap(ui.flow_sheet._secondary)
-	await _tap(ui.feed_sheet.done_button)
+	await _tap_do_it()
 	check_eq(_feeds(), feeds + 1, "fed")
-	check(taps <= 3, "Skip, Feed it now, Mix: %d taps (budget 3)" % taps)
+	check(taps <= 3, "Skip, Feed it now, Do it for me: %d taps (budget 3)" % taps)
 
 
 # ------------------------------------------------------------------ AC-05.5
-func test_ac05_5_no_hooch_step_below_the_threshold() -> void:
+## 6D: the hooch sits on top of the counter's jar only from the visible threshold, and with the lid off and the
+## hands still, the plate's hint names it (ux §25.7, COUNTER_HINT_HOOCH).
+func test_ac05_5_no_hooch_on_top_below_the_threshold() -> void:
 	await _boot_with("hungry", {"hooch": 0.0999})
 	await _tap_bar(&"feed")
-	check(not ui.feed_sheet.preview.hooch_step, "hooch 0.0999: no hooch step")
-	check(not (ui.feed_sheet.content.get_node(^"Hooch") as Control).visible, "and the hooch rows are hidden")
+	check(ui.hand_feeding(), "the counter opens")
+	check_ne(ui.hand_feed_flow().draft.hooch_state, JarDraft.HOOCH_ON_TOP, "hooch 0.0999: none on top")
 	await after_each()
 	await before_each()
 	await _boot_with("hungry", {"hooch": 0.1})
+	var ms: Array[int] = [1000]
+	var f: HandFeedFlow = ui.hand_feed_flow()
+	f.now_ms = func() -> int: return ms[0]
 	await _tap_bar(&"feed")
-	check(ui.feed_sheet.preview.hooch_step, "hooch 0.1: the hooch step shows")
-	check((ui.feed_sheet.content.get_node(^"Hooch") as Control).visible, "first in the sheet")
+	check_eq(f.draft.hooch_state, JarDraft.HOOCH_ON_TOP, "hooch 0.1: it sits on top")
+	tree.root.get_node(^"Bus").emit_signal(&"lid_changed", &"off", &"player")
+	ms[0] += int(CounterNotes.HINT_AFTER_S * 1000.0) + 50
+	f.tick()
+	await H.settle(tree)
+	check_eq(ui.counter.plate.note_key, CounterNotes.HOOCH_HINT_KEY, "the hint names the hooch")
 
 
 # ------------------------------------------------------------------ AC-05.6
-func test_ac05_6_early_feed_shows_the_note_and_still_mixes() -> void:
+## 6D: an early feed is never blocked. The counter has no early line (no forecast while feeding, D-116).
+func test_ac05_6_early_feed_still_feeds() -> void:
 	await boot("active")
 	await _tap_bar(&"feed")
-	var sheet: FeedSheet = ui.feed_sheet
-	check_eq(sheet.preview.timing, &"early", "an active starter is fed early")
-	check_eq((sheet.content.get_node(^"Note") as Label).text, tr(&"FEED_EARLY_NOTE"), "the non-blocking early line shows")
-	check(not sheet.done_button.disabled, "Mix stays enabled")
+	check(ui.hand_feeding(), "an active starter opens the counter")
 	var feeds: int = _feeds()
-	await _tap(sheet.done_button)
+	await _tap_do_it()
 	check_eq(_feeds(), feeds + 1, "and it feeds")
 
 
@@ -302,14 +324,10 @@ func test_ac09_4_attention_on_return_has_no_away_card() -> void:
 func test_ac10_8_events_wait_for_the_feed_sequence_and_inspection() -> void:
 	await boot("at_peak")
 	await _tap_bar(&"feed")
-	UiMotion.time_scale = 0.3
-	ui.feed_sheet.done_button.pressed.emit()
-	await wait(0.1)
 	ui.presenter.enqueue(event(&"first_rise", &"info", 9801))
 	await wait(0.3)
-	check(ui.feed_running and not ui.toast.is_shown(), "nothing interrupts the feed sequence")
-	await _until_idle()
-	UiMotion.time_scale = 0.05
+	check(ui.hand_feeding() and not ui.toast.is_shown(), "nothing interrupts the counter")
+	await _tap_do_it()
 	await wait(0.3)
 	check(ui.toast.is_shown(), "the toast follows it")
 	ui.toast.dismiss()
@@ -374,21 +392,12 @@ func test_ac12_7_tap_budgets() -> void:
 	await _tap(ui.hud.status_pill)
 	check(ui.card.kind == &"explainer" and taps == 1, "understand the status: 1 tap")
 	ui.card.dismiss(true)
+	# 6D: the amount and flour rows went with the feed sheet (D-115). Last time's feed is 2 taps.
 	var feeds: int = _feeds()
 	taps = 0
 	await _tap_bar(&"feed")
-	await _tap(ui.feed_sheet.rows[&"tomorrow"])
-	await _tap(ui.feed_sheet.done_button)
-	check(_feeds() == feeds + 1 and taps == 3, "a different ratio: 3 taps (budget 4)")
-	await _until_idle()
-	ui.card.dismiss(true)
-	taps = 0
-	await _tap_bar(&"feed")
-	await _tap(ui.feed_sheet.rows[&"later"])
-	await _tap(ui.feed_sheet.flour_chips[&"whole_wheat"])
-	await _tap(ui.feed_sheet.done_button)
-	check(_feeds() == feeds + 2 and taps == 4, "a different ratio and flour: 4 taps (budget 4)")
-	await _until_idle()
+	await _tap_do_it()
+	check(_feeds() == feeds + 1 and taps == 2, "feed like last time: Feed, Do it for me, %d taps" % taps)
 	ui.card.dismiss(true)
 	taps = 0
 	await _tap_bar(&"smell")

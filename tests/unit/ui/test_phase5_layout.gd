@@ -1,7 +1,8 @@
 extends SliceUiCase
 ## AC-24.2 layout on every harness device at 100%, 125% and 150% text (ux-design §8.1, §13, D-062), from QA's
-## Phase 5 layout matrix: the feed sheet title keeps whole words on a line, every ChoiceTile is as tall as its
-## wrapped text and as wide as its longest word, and the place sheet's panel and cards stay on screen.
+## Phase 5 layout matrix: every ChoiceTile is as tall as its wrapped text and as wide as its longest word, and
+## the place sheet's panel and cards stay on screen. The feed sheet's rows went with it (6D, D-115): the counter's
+## layout is in test_phase6d_counter.gd and tools/qa/layout_matrix.sh.
 ## Owner: T3.
 
 
@@ -58,60 +59,6 @@ func _check_tile(t: ChoiceTile, tag: String) -> void:
 	check(t.longest_word_width() + 2.0 * ChoiceTile.PAD <= t.size.x + 0.5,
 		"%s: %s fits its longest word, %.0f <= %.0f" % [tag, t.name, t.longest_word_width() + 2.0 * ChoiceTile.PAD, t.size.x])
 	check(t.text_fits(), "%s: %s title stays within its lines" % [tag, t.name])
-
-
-func test_feed_sheet_title_and_tiles_on_every_device_and_size() -> void:
-	for device: String in H.DEVICES:
-		for sc: float in TypeScale.SCALES:
-			var tag: String = "%s %d%%" % [device, roundi(sc * 100.0)]
-			await _boot_unlocked(device, sc)
-			var sheet: FeedSheet = await _open(&"feed") as FeedSheet
-			var title: Label = sheet.title_label
-			check(title.size.x >= _longest_word(title) - 0.5,
-				"%s: the title is at least its longest word wide, %.0f >= %.0f" % [tag, title.size.x, _longest_word(title)])
-			check(title.get_line_count() <= title.text.split(" ", false).size(),
-				"%s: the title never breaks inside a word (%d lines)" % [tag, title.get_line_count()])
-			for tiles: Dictionary in [sheet.rows, sheet.flour_chips, sheet.water_tiles, sheet.hooch_chips]:
-				for t: ChoiceTile in tiles.values():
-					if t.is_visible_in_tree():
-						_check_tile(t, tag)
-			_check_on_screen(sheet, tag)
-			sheet.close()
-			await _teardown()
-
-
-func test_schedule_tiles_stack_only_when_a_word_wont_fit() -> void:
-	# "Tomorrow" is 111 pt at 150%: three tiles across the SE leave 92 pt inside each, so the row stacks into
-	# one-line full-width tiles, at least 48 tall and 6 apart, never a 2 + 1 split (ux §8.1).
-	await _boot_unlocked("iphone_se_375x667", 1.5)
-	var sheet: FeedSheet = await _open(&"feed") as FeedSheet
-	var grid: GridContainer = sheet.rows[&"tomorrow"].get_parent() as GridContainer
-	check_eq(grid.columns, 1, "the SE at 150% stacks the schedule tiles, one per line")
-	var prev: Rect2 = Rect2()
-	for a: StringName in FeedSheet.ANSWERS:
-		var t: ChoiceTile = sheet.rows[a]
-		check(t.one_line, "%s is a one-line tile" % a)
-		check(t.size.y >= ChoiceTile.ONE_LINE_MIN - 0.5, "%s is at least 48 tall" % a)
-		check_close(t.size.x, grid.size.x, 0.0, 1.0, "%s is full width" % a)
-		if prev.size.y > 0.0:
-			check_close(t.position.y - prev.end.y, 6.0, 0.0, 0.51, "%s sits 6 below the one above" % a)
-		prev = Rect2(t.position, t.size)
-	var before: Vector2 = sheet.rows[&"later"].size
-	sheet.rows[&"later"].button_pressed = true
-	await H.settle(tree, 3)
-	check_eq(sheet.rows[&"later"].size, before, "a stacked tile's size never changes when selected")
-	# Flour's 4 tiles go 2 across before they stack.
-	var flour: GridContainer = sheet.flour_chips[&"rye"].get_parent() as GridContainer
-	check(flour.columns == 4 or flour.columns == 2 or flour.columns == 1, "flour is 4, 2 or 1 across")
-	sheet.close()
-	await _teardown()
-	await _boot_unlocked("iphone_17e_390x844", 1.0)
-	sheet = await _open(&"feed") as FeedSheet
-	grid = sheet.rows[&"tomorrow"].get_parent() as GridContainer
-	check_eq(grid.columns, 3, "at 100% on the 17e the three tiles stay in one row (ux §8.1)")
-	check(not sheet.rows[&"tomorrow"].one_line, "and keep the centered two-line layout")
-	check_eq((sheet.flour_chips[&"rye"].get_parent() as GridContainer).columns, 4, "and the 4 flours stay across")
-	sheet.close()
 
 
 func test_place_sheet_stays_on_screen_on_every_device_and_size() -> void:

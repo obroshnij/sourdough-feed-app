@@ -86,7 +86,8 @@ func test_routing_filters_on_the_top_plate() -> void:
 		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
 			stops.append(String(c.name))
 	stops.sort()
-	check_eq(stops, ["Settings", "Status"], "only the pill and settings stop touches on the top plate")
+	check_eq(stops, ["NameBlock", "Settings", "Status"],
+		"only the name block (the readings card, ux 6A), the pill and settings stop touches on the top plate")
 	check_eq(_ui.hud.mouse_filter, Control.MOUSE_FILTER_IGNORE, "HUD layer ignores touches")
 	check_eq(_ui.mouse_filter, Control.MOUSE_FILTER_IGNORE, "UI root ignores touches")
 	check_eq(_ui.hud.action_bar.mouse_filter, Control.MOUSE_FILTER_STOP, "the whole bar plate stops touches")

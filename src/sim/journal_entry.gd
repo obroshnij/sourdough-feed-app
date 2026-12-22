@@ -9,7 +9,9 @@ extends RefCounted
 ##
 ## What the slice journal writes (mvp-scope "minimal journal"):
 ## - feed: JOURNAL_LOG_FEED (or _AT_PEAK, _RESCUE). A hooch entry comes just before it when hooch was poured
-##   off or stirred in (JOURNAL_LOG_HOOCH_POURED or _STIRRED).
+##   off or stirred in (JOURNAL_LOG_HOOCH_POURED or _STIRRED). From 6D: JOURNAL_LOG_FEED_FREE (or _FREE_AT_PEAK,
+##   _RESCUE), with {flours} a key or a share list (Keys.format()). Older entries keep their saved keys.
+## - adjust (6D): the lid went on with no flour. One JOURNAL_LOG_ADJUST_* line, no hooch entry.
 ## - event: EVENT_<ID>_JOURNAL_TITLE with body EVENT_<ID>_JOURNAL_BODY. A peaked_while_away entry uses its
 ##   EVENT_PEAKED_WHILE_AWAY_AWAY_<WORD> line instead, so peaks read the same everywhere (events-catalog §3.2).
 ## - milestone: the Day one page after the first feed (JOURNAL_DAY_ONE_TITLE, body in data.body_key).
@@ -25,7 +27,7 @@ const CAP: int = 400
 const BYTE_CAP: int = 100 * 1024
 const KINDS: Array[StringName] = [
 	&"feed", &"environment", &"smell", &"inspect", &"event", &"state_change", &"milestone", &"rename", &"memorial",
-	&"hooch",
+	&"hooch", &"adjust",
 ]
 
 var uid: int = 0

@@ -2,13 +2,24 @@ extends SliceCase
 ## Phase 4, AC-21.1, AC-21.2 and AC-21.4: every haptic goes through T1's hook (D-059).
 ## - AC-21.1 lint: Input.vibrate_handheld appears only in DeviceHapticsBackend. T2 moved the pinch-limit tick
 ##   to Bus.feedback(&"tick") (e41f4a5), so there are no exceptions left.
-## - AC-21.5: every haptic moment also makes a sound (ux §15, audio-direction §3).
+## - AC-21.5: every haptic moment also makes a sound (ux §15, audio-direction §3), except the three silent
+##   hand-feed moments (D-111, D-112).
 ## - AC-21.2: with haptics off, no Bus.feedback moment reaches the backend; with them on, each does.
 ## - AC-21.4: one pure table of short, soft pulses.
 
 const HOOK: String = "res://src/core/device_haptics_backend.gd"
 ## Files allowed to call vibrate_handheld besides the hook, with the reason. Empty since T2's e41f4a5.
 const KNOWN: Dictionary[String, String] = {}
+## D-111 and D-112: the hand feed's silent moments. The scale shows every gram, and a sound every 5 g, or a "no"
+## sound at a bound, would hurt the feel (audio-direction §10.1). Every other moment keeps its sound.
+const SILENT: Array[StringName] = [&"feed_hold", &"feed_tick", &"feed_bound"]
+## D-112: the hand feed's other moments, played by T2's hand-feed view rather than the feedback id (the same
+## shape as the lid and the held jar), with the merged files from audio-direction §10.1. Each file must exist.
+## 6C's feed_target is gone (D-121); scale_beep now plays once at the counter's entry, not from a haptic.
+const HAND_FEED_SOUNDS: Dictionary[StringName, Array] = {
+	&"stir_circle": ["stir_circle_1", "stir_circle_2"],
+	&"stir_done": ["feed_scrape"],
+}
 
 
 func test_ac_21_1_only_the_hook_calls_vibrate_handheld() -> void:
@@ -73,7 +84,19 @@ func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
 	if not require(&"p4_contracts"):
 		return
 	var silent: PackedStringArray = PackedStringArray()
+	for m: StringName in SILENT:
+		check(Haptics.PATTERNS.has(m), "%s, exempt by D-112, is still a haptic moment (drop it from SILENT if not)" % m)
+		# Silent on purpose: no feedback entry, so on_feedback() plays nothing (feed_tick never becomes ui_tick).
+		check(not JarAudio.FEEDBACK.has(m), "%s is silent by D-111 but JarAudio.FEEDBACK maps it to '%s'" % [
+			m, JarAudio.FEEDBACK.get(m, "")])
 	for m: StringName in Haptics.PATTERNS:
+		if SILENT.has(m):
+			continue
+		if HAND_FEED_SOUNDS.has(m):
+			for f: Variant in HAND_FEED_SOUNDS[m]:
+				if not FileAccess.file_exists(JarAudio.DIR + f + ".wav"):
+					silent.append("%s (%s)" % [m, f])
+			continue
 		var file: String = JarAudio.FEEDBACK.get(m, "")
 		if m == &"poke":
 			# The poke's sound comes from Bus.starter_tapped(&"starter"), not the feedback id
@@ -82,6 +105,11 @@ func test_ac_21_5_every_haptic_moment_also_makes_a_sound() -> void:
 		elif m == &"settle":
 			# The settle's sound comes from Bus.feed_moment(&"settle"), not the feedback id (D-083).
 			file = JarAudio.FEED[&"settle"]
+		elif m == &"lid_free" or m == &"lid_snug" or m == &"jar_lift" or m == &"jar_set_down":
+			# D-099: T2 plays lid_free.wav and lid_snug.wav from JarLid's state changes, and D-104:
+			# jar_lift.wav and jar_set_down.wav from JarHold's, not from the feedback id, so
+			# JarAudio.FEEDBACK doesn't list them (the same shape as settle).
+			file = String(m)
 		if file.is_empty() or not FileAccess.file_exists(JarAudio.DIR + file + ".wav"):
 			silent.append("%s (%s)" % [m, file])
 	check(silent.is_empty(), "haptic moments with no sound file: %s" % ", ".join(silent))

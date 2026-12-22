@@ -17,6 +17,16 @@ const RECOVERING_MEAN: String = "INSPECT_RECOVERING_MEAN"
 const RISING_RATE: float = 0.02
 ## spec v1.1 §14: at or above this rise a dormant starter is "still risen" and reads by its rise phase.
 const DORMANT_RISEN_MIN: float = 1.1
+## game-copy §6 (6D): a dry crumb's observation per kind, in every state but moldy (development keeps its own).
+const CRUMB_OBS: Dictionary = {
+	&"bubbles": "INSPECT_BUBBLES_CRUMB_OBS", &"height": "INSPECT_HEIGHT_CRUMB_OBS",
+	&"surface": "INSPECT_SURFACE_CRUMBLY_OBS", &"consistency": "INSPECT_CONSISTENCY_DRY_CRUMB_OBS",
+}
+## game-copy §6 (6D): the `watery` consistency readout (h_eff >= 250).
+const WATERY_OBS: String = "INSPECT_CONSISTENCY_WATERY_OBS"
+const WATERY_MEAN: String = "INSPECT_CONSISTENCY_WATERY_MEAN"
+## spec §14 v1.3: h_eff at or above this reads `watery` (after slack_soupy, before firm_cold and the rest).
+const WATERY_H_EFF: float = 250.0
 
 
 static func read(s: StarterState, env: EnvironmentState, kind: StringName) -> InspectionReadout:
@@ -68,6 +78,10 @@ static func keys(kind: StringName, s: StarterState, d: DerivedState) -> PackedSt
 			tag = "WEAKENED" if s.vigor < 0.6 else String(SimConstants.maturity_stage(s.maturity)).to_upper()
 		return ["INSPECT_DEVELOPMENT_%s_OBS" % tag, "INSPECT_DEVELOPMENT_%s_MEAN" % tag]
 	var label: StringName = d.state
+	# game-copy §6 (6D, D-116, D-117): a dry crumb has its own observation in every state, and a dormant crumb's
+	# meanings are _DORMANT_MEAN_DRY whatever its cause (StateDeriver.copy_cause()).
+	var crumb_obs: String = CRUMB_OBS.get(kind, "") if Sim.is_crumb(s) else ""
+	var watery: bool = kind == &"consistency" and _consistency(s, d)[0] == &"watery"
 	# spec v1.1 §14: a dormant starter that is still risen (fed, then into the fridge) reads by its rise phase,
 	# like recovering, with one shared meaning line.
 	var risen_dormant: bool = label == &"dormant" and s.rise >= DORMANT_RISEN_MIN
@@ -75,11 +89,18 @@ static func keys(kind: StringName, s: StarterState, d: DerivedState) -> PackedSt
 		label = d.rise_phase
 	var l: String = String(label).to_upper()
 	if label == &"dormant":
-		var cause: String = String(d.dormant_cause).to_upper()
+		var cause: String = String(StateDeriver.copy_cause(s, d)).to_upper()
 		var obs: String = "INSPECT_%s_DORMANT_OBS" % k
 		if kind == &"consistency":
 			obs = "INSPECT_CONSISTENCY_DORMANT_%sOBS_%s" % ["STIFF_" if _stiff(s) and cause == "STARVED" else "", cause]
-		return [obs, "INSPECT_%s_DORMANT_MEAN_%s" % [k, cause]]
+		var mean: String = "INSPECT_%s_DORMANT_MEAN_%s" % [k, cause]
+		if crumb_obs != "":
+			obs = crumb_obs
+		elif watery:
+			# game-copy §6: watery replaces the observation in any state, and its meaning wins over a dormant one.
+			obs = WATERY_OBS
+			mean = WATERY_MEAN
+		return [obs, mean]
 	var obs_key: String = "INSPECT_%s_%s_OBS" % [k, l]
 	var mean_key: String = "INSPECT_%s_%s_MEAN" % [k, l]
 	var rye: bool = s.flour_mix.get(&"rye", 0.0) >= 0.5
@@ -107,6 +128,12 @@ static func keys(kind: StringName, s: StarterState, d: DerivedState) -> PackedSt
 			var main: StringName = _main_flour(s)
 			if main != &"white_bread" and main != &"rye":
 				obs_key = "INSPECT_SURFACE_AT_PEAK_%s_OBS" % String(main).to_upper()
+	if crumb_obs != "":
+		obs_key = crumb_obs
+	elif watery:
+		obs_key = WATERY_OBS
+		if d.state != &"unhealthy":
+			mean_key = WATERY_MEAN
 	if risen_dormant:
 		mean_key = "INSPECT_ANY_DORMANT_RISEN_MEAN"
 	elif d.state == &"recovering":
@@ -167,12 +194,17 @@ static func _consistency(s: StarterState, d: DerivedState) -> Array[StringName]:
 		var f_absorb: float = row[2]
 		ab += s.flour_mix[k] * f_absorb
 	var h_eff: float = s.culture_hydration / ab
+	# spec §14 v1.3 (D-116): a dry crumb first, in every state; it reads dry_f, not dormant_cause.
+	if Sim.is_crumb(s):
+		return [&"dry_crumb"]
 	if h_eff < 75.0:
 		return [&"stiff_dough"]
 	var slack_phase: bool = d.rise_phase == &"collapsing" or d.rise_phase == &"hungry" \
 		or (d.state == &"dormant" and d.dormant_cause == &"starved") or d.state == &"unhealthy"
 	if slack_phase and s.acid >= 0.66:
 		return [&"slack_soupy"]
+	if h_eff >= WATERY_H_EFF:
+		return [&"watery"]
 	if d.state == &"dormant" and d.dormant_cause == &"cold":
 		return [&"firm_cold"]
 	if d.rise_phase == &"active" or d.rise_phase == &"near_peak" or d.rise_phase == &"at_peak":
@@ -211,6 +243,9 @@ static func _surface(s: StarterState, d: DerivedState) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if s.moldy:
 		out.append(&"fuzzy_spots")
+	elif Sim.is_crumb(s):
+		# spec §14 v1.3 (D-117): after fuzzy_spots, before the rye cracks, in every state.
+		out.append(&"crumbly")
 	elif shows_cracks(s, d):
 		# spec v1.1 §14: a rye top stays cracked through the collapse.
 		out.append(&"sunken_cracked" if d.rise_phase == &"collapsing" or d.rise_phase == &"hungry" else &"cracked")
@@ -269,4 +304,10 @@ static func _level(kind: StringName, obs: Array[StringName]) -> int:
 		first = &"airy_webby"
 	elif first == &"sunken_cracked":
 		first = &"sunken"
+	elif first == &"dry_crumb":
+		first = &"stiff_dough"
+	elif first == &"watery":
+		first = &"loose_batter"
+	elif first == &"crumbly":
+		first = &"smooth_flat"
 	return clampi(list.find(first), 0, 4)

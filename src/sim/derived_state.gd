@@ -17,3 +17,7 @@ var activity: float = 0.0
 var rise_rate: float = 0.0
 ## Gas production (spec §7), unclamped.
 var gas: float = 0.0
+## The rates derive() computed for this exact state and environment (spec §7), or null when moldy. CatchUp hands
+## them to the next Sim.step on the same, unchanged state, so a catch-up step computes the rates once, not twice
+## (PERF-03). Never stored.
+var rates: SimRates = null

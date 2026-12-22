@@ -21,6 +21,10 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 export GODOT
 RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-1200}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
+# The engine's exit report (leaks), which 4.7.2 can print on stdout after RESULT, for example "ERROR: 39 RID
+# allocations of type ... were leaked at exit.". runner_last_line skips it, so it never hides RESULT; the leak
+# guard judges it instead. Any other line after RESULT still fails the run (case r6_output_after_result).
+EXIT_REPORT_RE='leaked at exit|still in use at exit|in use exist at exit|^[[:space:]]+at: '
 # Set when the first --import crashed and the retry succeeded. Shown on the RUN line, never hidden.
 IMPORT_NOTE=""
 # Set when tests/perf/ failed and its one retry passed (OD-39). Shown on the RUN line, never hidden.
@@ -43,11 +47,54 @@ done
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/sourdough_run.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
+# QA-P6-48: each checkout gets its own user:// folder. Every worktree has the same project name, so runs in
+# different worktrees at the same time wrote into one user:// and read each other's saves. On macOS Godot puts
+# user:// under $HOME/Library/Application Support (it ignores XDG_DATA_HOME there, checked on 4.7.2), so every
+# Godot that run.sh starts sees HOME as .godot/qa_home in this checkout (git ignores .godot/). Its Godot folder
+# links each entry of the real one (editor settings, export templates and so on), except app_userdata. Elsewhere
+# XDG_DATA_HOME does the same job. Child processes (the kill tests' children) inherit it. No tracked file
+# changes, and the game's real user:// is never touched. Only Godot's own calls get it; the lints keep HOME.
+QA_HOME="$ROOT/.godot/qa_home"
+if [ "$(uname -s)" = Darwin ]; then
+  QA_REAL_DATA="$HOME/Library/Application Support/Godot"
+  QA_DATA="$QA_HOME/Library/Application Support/Godot"
+  QA_ENV="HOME=$QA_HOME"
+else
+  QA_REAL_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/godot"
+  QA_DATA="$QA_HOME/share/godot"
+  QA_ENV="XDG_DATA_HOME=$QA_HOME/share"
+fi
+
+# Makes the checkout's Godot data folder and refreshes its links. An entry Godot already made there for real is
+# kept as it is.
+qa_home_setup() {
+  local entry name
+  mkdir -p "$QA_DATA/app_userdata" || return 1
+  [ -d "$QA_REAL_DATA" ] || return 0
+  for entry in "$QA_REAL_DATA"/*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    [ "$name" = app_userdata ] && continue
+    [ -e "$QA_DATA/$name" ] && [ ! -L "$QA_DATA/$name" ] && continue
+    ln -sfn "$entry" "$QA_DATA/$name" || return 1
+  done
+}
+if ! qa_home_setup; then
+  echo "FAIL run.sh could not make this checkout's user:// folder in $QA_DATA"
+  echo "RUN: FAIL no user:// folder for this checkout (QA-P6-48)"
+  exit 1
+fi
+
+# The runner's own last line in FILE, past the engine's exit report (EXIT_REPORT_RE).
+runner_last_line() {
+  grep -vE "$EXIT_REPORT_RE" "$1" | tail -n 1 | tr -d '\r'
+}
+
 # Runs Godot with an outer alarm. SIGALRM survives exec, so a hang exits 142 (R-6).
 # Never use --quit-after as a watchdog: it exits 0 on a hang.
 godot_timed() {
   local limit="$1"; shift
-  perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
+  env "$QA_ENV" perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
     "$limit" "$GODOT" "$@"
 }
 
@@ -100,7 +147,7 @@ retry_perf() {
     code=${PIPESTATUS[0]}
     cat "$rerr" >&2
   fi
-  line="$(tail -n 1 "$rout" | tr -d '\r')"
+  line="$(runner_last_line "$rout")"
   if [ $code -eq 0 ] && [[ "$line" =~ $RESULT_RE ]] && [ "${BASH_REMATCH[2]}" -eq 0 ] \
       && [ "${BASH_REMATCH[1]}" -gt 0 ]; then
     SUITE_P=$((SUITE_P - pp + ${BASH_REMATCH[1]}))
@@ -162,7 +209,7 @@ run_suite() {
     code=${PIPESTATUS[0]}
     cat "$err" >&2
   fi
-  line="$(tail -n 1 "$out" | tr -d '\r')"
+  line="$(runner_last_line "$out")"
   if [ $code -eq 142 ]; then
     echo "TIMEOUT: the runner was killed after ${limit} s (a hang, or a runtime error in _init)"
     return 1
@@ -184,7 +231,8 @@ run_suite() {
     echo "FAIL no test passed: an empty run is a failure"
     return 1
   fi
-  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr. Under --strict any
+  # Leak guard (D-063, OD-34): Godot reports leaks only at exit, after RESULT, on stderr and sometimes stdout
+  # (the DummyTexture RID line). Under --strict any
   # "leaked at exit" or "still in use at exit" line fails the run, so a new leak shows in the commit that
   # adds it. Without --strict it is a WARN.
   local leaks
@@ -225,18 +273,24 @@ run_lint() {
 }
 
 # The committed DIFF-01 traces must equal a fresh run of the reference model. Catches a
-# sim.py change that nobody regenerated the traces for (test-plan §2.2).
+# sim.py change that nobody regenerated the traces for (test-plan §2.2). The same goes for
+# QA's free-feed table (tests/golden/free_feed_ref.json, test-plan §3C.10), which
+# tools/qa/free_feed_ref.py writes from sim.py's notes, hydration and dry factor.
 lint_golden_fresh() {
   local fresh="$WORK/fresh_traces" committed="$ROOT/tests/golden/reference_traces"
+  local table="$WORK/free_feed_ref.json" committed_table="$ROOT/tests/golden/free_feed_ref.json"
   if ! command -v python3 >/dev/null 2>&1; then
     echo "SKIP lint golden-fresh: python3 not found"; LINT_S=$((LINT_S + 1)); return
   fi
   if (cd "$ROOT" && python3 -I tools/sim-reference/sim.py trace "$fresh") >"$WORK/golden.txt" 2>&1 \
-      && diff -rq "$fresh" "$committed" >"$WORK/golden_diff.txt" 2>&1; then
-    echo "PASS lint golden-fresh: tests/golden/reference_traces equals a fresh sim.py trace"
+      && diff -rq "$fresh" "$committed" >"$WORK/golden_diff.txt" 2>&1 \
+      && (cd "$ROOT" && python3 -I tools/qa/free_feed_ref.py "$table") >>"$WORK/golden.txt" 2>&1 \
+      && cmp "$table" "$committed_table" >>"$WORK/golden_diff.txt" 2>&1; then
+    echo "PASS lint golden-fresh: tests/golden/reference_traces and free_feed_ref.json equal a fresh sim.py run"
     LINT_P=$((LINT_P + 1))
   else
-    echo "FAIL lint golden-fresh: tests/golden/reference_traces differs from python3 -I tools/sim-reference/sim.py trace"
+    echo "FAIL lint golden-fresh: tests/golden/reference_traces or free_feed_ref.json differs from a fresh run of" \
+      "python3 -I tools/sim-reference/sim.py trace or python3 -I tools/qa/free_feed_ref.py"
     sed 's/^/    /' "$WORK/golden.txt" "$WORK/golden_diff.txt" | tail -n 30
     LINT_F=$((LINT_F + 1))
   fi
@@ -381,7 +435,7 @@ run_lint glb art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 lint_golden_fresh
 lint_audio
 
-echo "== godot tests"
+echo "== godot tests (user:// in $QA_DATA/app_userdata, QA-P6-48)"
 run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
 SUITE_RC=$?
 

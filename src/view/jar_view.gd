@@ -1,18 +1,18 @@
 class_name JarView
 extends Node3D
-
-## The lid's lift (0 on, 1 up), for the lid sounds.
-signal lid_moved(k: float)
 ## The jar: binds the jar_v0 GLB by its contract node names (art-direction.md §12), owns every
 ## material on it, and shows a VisualParams. Reads sim types only; never mutates state.
 ## Everything inside the glass is opaque (D-009): the starter, the liner (alpha scissor) and the band.
 
 const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
+## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
+const STARTER_FOOT_TOP_M: float = 0.004
 const LINER_SHADER: String = "res://src/view/shaders/liner.gdshader"
 const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
 const BACKDROP_SHADER: String = "res://src/view/shaders/backdrop.gdshader"
-const SIDE_MASK: String = "res://assets/textures/starter_side_bubbles.png"
+## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1).
+const SIDE_MASK: String = "res://assets/textures/starter_side_bubbles_wrap.png"
 const TOP_MASK: String = "res://assets/textures/starter_top_pits.png"
 const LINER_MASK: String = "res://assets/textures/starter_liner_streaks.png"
 const WALL_TEX: String = "res://assets/textures/kitchen_wall.png"
@@ -44,7 +44,11 @@ var quality: QualityTier
 var tier: QualityTier.Tier = QualityTier.Tier.A
 var visuals: VisualParams = VisualParams.new()
 var pops: BubblePops
-var lid_rest_y: float = JarGeometry.HEIGHT_M
+## The lid's resting spot on the counter (art's Spot_Lid Empty, jar space at bind, which is the counter's
+## own space: the jar stands at the origin then). The loose lid's origin when set down, upright.
+var lid_spot: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.01095, -0.085))
+## The screw lid's GLB extras (unscrew_turns, thread_pitch_m, seat_gap_m, lift_clear_m) for JarLid.
+var lid_extras: Dictionary = {}
 ## Contract problems found at bind time. Empty when the GLB matches.
 var contract_errors: PackedStringArray = PackedStringArray()
 
@@ -75,8 +79,13 @@ func bind(model: Node3D) -> PackedStringArray:
 	for e: String in contract_errors:
 		push_error("JarView contract: " + e)
 	_make_materials()
+	for cover: StringName in covers:
+		_cover_seat[cover] = covers[cover].transform
 	if covers.has(&"loose_lid"):
-		lid_rest_y = covers[&"loose_lid"].position.y
+		lid_extras = covers[&"loose_lid"].get_meta("extras", {}) as Dictionary
+	var spot: Node3D = model.find_child(String(NODE_SPOT_LID), true, false) as Node3D
+	if spot != null:
+		lid_spot = _jar_space(spot)
 	pops = BubblePops.new()
 	pops.name = "BubblePops"
 	pops.floor_y = floor_y
@@ -99,9 +108,12 @@ func _make_materials() -> void:
 		var extras: Dictionary = starter.get_meta("extras", {}) as Dictionary
 		var authored: float = float(extras.get("starter_authored_height_m", JarGeometry.STARTER_AUTHORED_H_M))
 		var radius: float = float(extras.get("starter_radius_m", JarGeometry.STARTER_RADIUS_M))
+		# 6D low fills (art §24.7.4): the foot's top, where the clamp's corner fillet sits.
+		var foot: float = float(extras.get("starter_foot_top_m", STARTER_FOOT_TOP_M))
 		for m: ShaderMaterial in starter_materials():
 			m.set_shader_parameter(&"authored_h", authored)
 			m.set_shader_parameter(&"starter_r", radius)
+			m.set_shader_parameter(&"foot_top_m", foot)
 	if liner != null:
 		liner.material_override = liner_mat
 		liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -241,38 +253,34 @@ func apply_visuals(p: VisualParams, band_level_m: float = -1.0) -> void:
 		counter_mat.set_shader_parameter(&"lid_on", 1.0 if p.cover == &"loose_lid" or p.cover == &"tight_lid" else 0.0)
 
 
-const LID_LIFT_M: float = 0.008
+## The covers that are screw lids: JarLid moves them. The cloth stays.
+const LID_COVERS: Array[StringName] = [&"loose_lid", &"tight_lid"]
+const NODE_SPOT_LID: StringName = &"Spot_Lid"
+## Each cover's local transform at bind: seated on the jar.
+var _cover_seat: Dictionary[StringName, Transform3D] = {}
 
 
-## Lid lift for feeds and the smell moment: 0 on, 1 lifted 8 mm and turned 10 degrees (§8).
-func set_lid_lift(k: float) -> void:
-	for cover: StringName in [&"loose_lid", &"tight_lid"]:
-		if covers.has(cover):
-			covers[cover].position.y = lid_rest_y + LID_LIFT_M * k
-			covers[cover].rotation.y = deg_to_rad(10.0) * k
-	lid_moved.emit(k)
+## The visible cover when it's a screw lid, else &"" (the cloth, or no cover node).
+func lid_cover() -> StringName:
+	return visuals.cover if visuals.cover in LID_COVERS and covers.has(visuals.cover) else &""
 
 
-## The spoon and the views into the jar need the mouth open: 0 on the jar, 1 slid LID_ASIDE_M to the
-## side, out of the close-up (World lifts it with set_lid_lift first, D-079). Moves every cover; only
-## the visible one shows.
-const LID_ASIDE_M: float = 0.12
-var _cover_rest_x: Dictionary[StringName, float] = {}
+## A lid cover's seated transform in jar space.
+func seated_lid(cover: StringName) -> Transform3D:
+	var mi: MeshInstance3D = covers[cover]
+	return _jar_space(mi.get_parent() as Node3D) * _cover_seat[cover]
 
 
-func set_lid_aside(k: float) -> void:
-	for cover: StringName in covers:
+## Puts every screw lid at `pose`, given in the jar's parent space, where the jar stands at `jar_xf` now
+## (World's _apply_jar_transform): seated, unscrewing, carried or resting on the counter (JarLid.world_pose
+## for each lid's own seat). Only the visible one shows.
+func set_lid_poses(poses: Dictionary[StringName, Transform3D], jar_xf: Transform3D) -> void:
+	for cover: StringName in poses:
+		if not covers.has(cover):
+			continue
 		var mi: MeshInstance3D = covers[cover]
-		if not _cover_rest_x.has(cover):
-			_cover_rest_x[cover] = mi.position.x
-		mi.position.x = _cover_rest_x[cover] + LID_ASIDE_M * k
-
-
-func lid_aside() -> float:
-	for cover: StringName in covers:
-		if _cover_rest_x.has(cover):
-			return (covers[cover].position.x - _cover_rest_x[cover]) / LID_ASIDE_M
-	return 0.0
+		var parent_xf: Transform3D = jar_xf * _jar_space(mi.get_parent() as Node3D)
+		mi.transform = parent_xf.affine_inverse() * poses[cover]
 
 
 ## Each cover's box at rest in jar space, read at bind time, before anything moves a lid (D-079).
@@ -311,6 +319,14 @@ func set_motion(on: bool) -> void:
 		m.set_shader_parameter(&"motion_k", 1.0 if on else 0.0)
 	if pops != null:
 		pops.motion_on = on
+
+
+## 6C: the jar's tip in degrees about its +Z (HandFeedView's hooch pour). The starter's surface and the hooch
+## stay level with the world while the glass tips (tip_slope in starter_common).
+func set_tip(deg: float) -> void:
+	var slope: float = tan(deg_to_rad(clampf(deg, -60.0, 60.0)))
+	for m: ShaderMaterial in starter_materials():
+		m.set_shader_parameter(&"tip_slope", slope)
 
 
 ## Freezes or frees the shader clock (captures and tests use a fixed time).

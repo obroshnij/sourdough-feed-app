@@ -45,17 +45,19 @@ func test_hydration_presets_keep_about_150_g() -> void:
 	check_eq(FeedPlanner.HYDRATION_PRESETS[&"loose"], 125.0, "loose 125")
 
 
-func test_planner_feeds_at_the_chosen_hydration() -> void:
+func test_every_amount_feeds_at_the_chosen_hydration() -> void:
 	if not require(&"p4_contracts"):
 		return
 	var s: StarterState = Demo.run_to_peak(_fed_mature(), _counter())
+	# The old amounts' ratios (light 1:1:1, medium 1:2:2, hearty 1:5:5; 6A's table, removed in 6D's wave 3).
+	var ratios: Dictionary[StringName, float] = {&"light": 1.0, &"medium": 2.0, &"hearty": 5.0}
 	for h: float in [60.0, 100.0, 125.0]:
-		for answer: StringName in FeedPlanner.ANSWERS:
-			var p: FeedPreview = FeedPlanner.plan(s, _counter(), PlayerHistory.new(), answer, &"whole_wheat",
-				&"pour_off", T0, 0, h)
-			check_eq(p.reason_key, &"", "%s at %d%% is accepted" % [answer, roundi(h)])
-			check_between(p.action.hydration_pct(), h - 2.0, h + 2.0, "%s feeds at about %d%%" % [answer, roundi(h)])
-			check(p.forecast.has_window, "%s at %d%% has a forecast" % [answer, roundi(h)])
+		for id: StringName in ratios:
+			var p: FeedPreview = FeedPlanner.preview(s, _counter(), PlayerHistory.new(),
+				FeedAction.from_preset(ratios[id], &"whole_wheat", h), T0, 0)
+			check_eq(p.reason_key, &"", "%s at %d%% is accepted" % [id, roundi(h)])
+			check_between(p.action.hydration_pct(), h - 2.0, h + 2.0, "%s feeds at about %d%%" % [id, roundi(h)])
+			check(p.forecast.has_window, "%s at %d%% has a forecast" % [id, roundi(h)])
 
 
 func test_demo_runs_the_rise_phases_to_the_new_game_starter() -> void:
@@ -180,7 +182,9 @@ func test_unlocks_follow_progression_and_outlive_the_starter() -> void:
 		return
 	var none: Dictionary[StringName, int] = {}
 	check(Unlocks.is_open(none, &"white_bread") and Unlocks.is_open(none, &"fridge"), "the base set is open")
-	check(not Unlocks.is_open(none, &"rye") and not Unlocks.is_open(none, &"consistency"), "P1 is earned")
+	check(not Unlocks.is_open(none, &"consistency"), "P1 is earned")
+	# 6D (D-116, progression §3): the flours and hydration are open from the first feed; only their lesson waits.
+	check_eq(Unlocks.is_open(none, &"rye"), Milestones.has(&"p6d_core"), "rye: earned before 6D, open from 6D")
 	check_eq(Unlocks.due(none, 0.2, false, false), [] as Array[StringName], "a young starter, nothing yet")
 	check_eq(Unlocks.due(none, 0.2, true, false), [&"whole_wheat"] as Array[StringName], "the first peak")
 	check_eq(Unlocks.due(none, 0.2, false, true), [&"window_sill"] as Array[StringName], "a fridge wake")

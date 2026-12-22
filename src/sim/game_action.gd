@@ -35,6 +35,12 @@ func validate(_state: StarterState, _env: EnvironmentState, _catalog: SimCatalog
 	return &""
 
 
+## True only for a FeedAction with flour in it (a feed for every rule). Event rules that react to a feed read this,
+## so an adjust (mechanics §16.7) fires none of them.
+func is_feed() -> bool:
+	return false
+
+
 ## Facts for the journal entry's `data`.
 func to_dict() -> Dictionary:
 	return {"kind": String(kind), "at_unix": at_unix}

@@ -65,6 +65,13 @@ static func snapshot(state: StringName, starter_name: String = "Bramble", cause:
 	s.rise_phase = state
 	s.is_warning = state == &"unhealthy" or state == &"moldy"
 	s.can_feed = state != &"moldy"
+	# D-086 readings, ux's example line: "Counter 22 °C · Day 12 · 148 g".
+	s.location = &"counter"
+	s.temperature_c = 22.0
+	s.temperature_trend = &"steady"
+	s.day_number = 12
+	s.age_days = 11
+	s.mass_g = 148.0
 	return s
 
 

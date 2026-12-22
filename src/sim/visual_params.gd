@@ -8,11 +8,18 @@ const UNIFORMS: Array[StringName] = [
 	&"level_m", &"rise", &"dome", &"activity", &"bubble_density", &"peak_line", &"lumps",
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
+	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
+	&"crumb", &"liquid",
 ]
-## Fields that are real in the sim but not yet shader uniforms. T2 declares each in the starter shaders, then
-## T1 moves it into UNIFORMS in one small commit (T2's test_starter_uniforms checks every UNIFORMS name against
-## the shaders). copy() and to_dict() carry them. Empty since `crack` moved (Phase 4).
+## Fields the starter shaders declare that T1 hasn't moved into UNIFORMS yet. StarterUniforms.apply() sets them,
+## and T2's test_starter_uniforms checks them against the shaders (since fb6163a). copy() and to_dict() carry
+## them. Empty again since 6C's feed_* fields moved into UNIFORMS. The view-only tip_slope is not a field, so it
+## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
+## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Empty again since
+## 6D's crumb and liquid (D-116, OD-21; spec v1.3 §22.9; art §24.7.2) moved into UNIFORMS with T2's shader.
+const PENDING_FIELDS: Array[StringName] = []
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -52,6 +59,21 @@ var time_override: float = -1.0
 ## Phase 4. 0..1, rye's fissured top (art-direction §20). Invariant (spec v1.1 §14): crack > 0 exactly when
 ## Inspection.read(..., &"surface") lists `cracked` or `sunken_cracked`.
 var crack: float = 0.0
+## 6C. A hand feed is drawing (0 or 1 in the shader). False everywhere else, and then every feed_* field is 0.
+var feed_active: bool = false
+## 6C. 0..0.03 m. The dry flour layer on top, from the draft's flour grams over the jar's inner area.
+var feed_flour_m: float = 0.0
+## 6C. 0..0.03 m. The water layer.
+var feed_water_m: float = 0.0
+## 6C. 0..1, the draft's stir: 0 in layers, 1 one paste. At 1 every other field equals from_state() of the state
+## right after the feed, within 0.001 (HF-04), so the commit can't pop.
+var feed_mix: float = 0.0
+## 6D. 0..1, the dry crumb: 1 - Sim.dry_factor() of the state (spec v1.3 §22.9). 0 from an effective 40% hydration
+## up, 0.5 at 30% (where the readings `dry_crumb` and `crumbly` start), 1 at 20% and below. The same in every
+## state, the fridge and unhealthy included; mold draws on top. Never drives dullness (the unhealthy tell).
+var crumb: float = 0.0
+## 6D. 0..1, the wet end: smoothstep(125, 250, h_eff). Exactly 1 when consistency reads `watery` (h_eff >= 250).
+var liquid: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 
@@ -60,7 +82,7 @@ func copy() -> VisualParams:
 	var v := VisualParams.new()
 	for u: StringName in UNIFORMS:
 		v.set(u, get(u))
-	for u: StringName in PENDING_UNIFORMS:
+	for u: StringName in PENDING_UNIFORMS + PENDING_FIELDS:
 		v.set(u, get(u))
 	v.cover = cover
 	return v
@@ -73,7 +95,7 @@ func to_dict() -> Dictionary:
 			d["tint"] = [tint.r, tint.g, tint.b, tint.a]
 		else:
 			d[String(u)] = get(u)
-	for u: StringName in PENDING_UNIFORMS:
+	for u: StringName in PENDING_UNIFORMS + PENDING_FIELDS:
 		d[String(u)] = get(u)
 	d["cover"] = String(cover)
 	return d

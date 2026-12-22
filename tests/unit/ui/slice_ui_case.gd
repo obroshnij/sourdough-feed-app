@@ -16,6 +16,7 @@ var clock: FakeClock = null
 var bus_heard: Array[Array] = []
 
 var _links: Array[Array] = []
+var _lids_answered: bool = false
 
 
 func before_each() -> void:
@@ -44,6 +45,7 @@ func after_each() -> void:
 	UiMotion.reduce = false
 	UiMotion.time_scale = 1.0
 	Toast.keep_messages = false
+	ClipSlot.manual_steps = false
 	for link: Array in _links:
 		var node: Node = link[0]
 		var sig_name: StringName = link[1]
@@ -51,6 +53,7 @@ func after_each() -> void:
 		if node.is_connected(sig_name, cb):
 			node.disconnect(sig_name, cb)
 	_links.clear()
+	_lids_answered = false
 	if ui != null:
 		ui.get_parent().queue_free()
 		ui = null
@@ -106,6 +109,54 @@ func tap_action(id: StringName) -> void:
 	b.button_up.emit()
 	b.pressed.emit()
 	await wait(0.4)
+
+
+## A whole feed at the counter (6D, D-115): Feed opens the counter, the view's lid comes off, "Do it for me"'s
+## ops land at once, and the player's lid goes on, all on the Bus as the view would send it. Returns the
+## counter's refusal reason (&"" when it opened). Waits for the result card when it applied.
+func feed_at_counter() -> StringName:
+	var reason: StringName = ui.open_counter()
+	if reason != &"":
+		await tree.process_frame
+		return reason
+	await H.settle(tree)
+	var f: HandFeedFlow = ui.hand_feed_flow()
+	var bus: Node = tree.root.get_node(^"Bus")
+	bus.emit_signal(&"lid_changed", &"off", &"player")
+	for s: Dictionary in f.draft.assist_ops():
+		f.land(s)
+	bus.emit_signal(&"lid_changed", &"on", &"player")
+	if f.last_ending == JarDraft.ENDING_APPLIED:
+		await ui.feed_sequence_finished
+	await H.settle(tree)
+	return reason
+
+
+## Plays the view's lid (6D): every Bus.lid_requested is answered a frame later with lid_changed(off or on,
+## &"assist"), as WorldView does once the lid's animation ends.
+func answer_lids() -> void:
+	if _lids_answered:
+		return
+	_lids_answered = true
+	var bus: Node = tree.root.get_node(^"Bus")
+	var cb: Callable = func(open: bool) -> void:
+		(func() -> void: bus.emit_signal(&"lid_changed", &"off" if open else &"on", &"assist")).call_deferred()
+	bus.connect(&"lid_requested", cb)
+	_links.append([bus, &"lid_requested", cb])
+
+
+## "Do it for me" on the open counter, with the lid played (answer_lids()), until the feed's result is in.
+func do_it_at_counter(timeout_s: float = 10.0) -> void:
+	answer_lids()
+	var end_ms: int = Time.get_ticks_msec() + int(timeout_s * 1000.0)
+	while not ui.hand_feed_flow().can_do_it() and Time.get_ticks_msec() < end_ms:
+		await tree.process_frame
+	ui.counter.left_pill.pressed.emit()
+	while ui.hand_feeding() and Time.get_ticks_msec() < end_ms:
+		await tree.process_frame
+	while ui.feed_running and Time.get_ticks_msec() < end_ms:
+		await tree.process_frame
+	await H.settle(tree)
 
 
 func heard(signal_name: StringName) -> Array:

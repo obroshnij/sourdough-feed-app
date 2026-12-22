@@ -1,17 +1,16 @@
 class_name InspectSpoon
 extends Node3D
-## The consistency inspection's spoon (ux-design §10, AC-17.5): while the camera moves to the jar mouth
-## the lid lifts and slides aside, then a spoon dips into the starter, lifts a strand and lets it fall,
-## and leaves. The lid goes back on. Child of the Jar (jar space, floor at floor_y).
-## - The spoon only says where it wants the lid (lid_now). World moves it, together with any other
-##   mover (D-079), so the two never fight over it.
+## The consistency inspection's spoon (ux-design §10, AC-17.5): a spoon dips into the starter, lifts a
+## strand and lets it fall, and leaves. Child of the Jar (jar space, floor at floor_y).
+## - The lid is JarLid's (architecture §15.7): World holds it as spoon and starts the spoon once the lid is
+##   off, and lets go when the spoon has gone, so the lid goes back on after it (unless the player holds it).
 ## - The strand and the spoonful take the starter's tint. The motion is the same for every state:
 ##   the readout's words say how this starter behaves, the spoon only shows where to look.
 ## - Never at mold or in an empty jar (World checks before start()).
 ## - Reduce motion: a still spoon held over the starter, the strand at full stretch, until stop().
 ## Opaque everywhere, so it never sorts against the glass (D-009).
 
-## The camera's move to the mouth (OrbitCamera.FOCUS_S). The lid comes off meanwhile.
+## A beat over the starter before the dip (it was the camera's move to the mouth, OrbitCamera.FOCUS_S).
 const WAIT_S: float = 0.5
 const DIP_S: float = 0.4
 const LIFT_S: float = 1.0
@@ -127,7 +126,7 @@ func start(surface_y: float, tint: Color, p_reduce_motion: bool) -> void:
 	_pose(0.0)
 
 
-## Ends at once (the focus was released): spoon gone. Its lid is World's to put back (lid_k first).
+## Ends at once (the focus was released): spoon gone. World lets go of the lid.
 func stop() -> void:
 	if t < 0.0:
 		return
@@ -172,34 +171,6 @@ func shape_at(x: float) -> Vector2:
 		return Vector2(LIFT_M, 0.0)
 	a += HOLD_S
 	return Vector2(lerpf(LIFT_M, OUT_M, _smooth(clampf((x - a) / OUT_S, 0.0, 1.0))), 0.0)
-
-
-## Lid lift and lid aside (0..1 each) at time x: off during the camera move, back on as the spoon leaves.
-## The first half lifts it, the second slides it aside, and the reverse going back (LidOpener.pose_for).
-func lid_at(x: float) -> Vector2:
-	return LidOpener.pose_for(lid_k_at(x))
-
-
-## Where the lid is on its trip (0 on, 1 lifted and aside) at time x.
-func lid_k_at(x: float) -> float:
-	if reduce_motion:
-		return 1.0
-	var back: float = WAIT_S + DIP_S + LIFT_S + DROP_S + HOLD_S
-	if x < WAIT_S:
-		return clampf(x / WAIT_S, 0.0, 1.0)
-	if x < back:
-		return 1.0
-	return 1.0 - clampf((x - back) / OUT_S, 0.0, 1.0)
-
-
-## The lid the spoon wants right now: none once it has gone.
-func lid_now() -> Vector2:
-	return lid_at(t) if t >= 0.0 else Vector2.ZERO
-
-
-## Its trip position right now, 0 once it has gone.
-func lid_k() -> float:
-	return lid_k_at(t) if t >= 0.0 else 0.0
 
 
 func _pose(x: float) -> void:

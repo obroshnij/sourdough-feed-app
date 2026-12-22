@@ -16,8 +16,8 @@ extends Node
 ## - Events: event_raised(event) fires once per run for each event when it is due. event.presentation() says
 ##   toast, card or sheet. Cards and sheets stay pending until apply(AckEventAction.new(uid, choice)).
 ##   Toasts need no acknowledgement. event_withdrawn(uid) means a raised card went stale: hide it.
-## - Feed sheet: plan_feed(answer, flour, hooch) or preview_feed(last_feed_action()), then
-##   apply(preview.action).
+## - Feed sheet: preview_feed(last_feed_action()), then apply(preview.action). Since Phase 6 (D-087) the sheet
+##   offers fixed amounts: see the Phase 6 sequences below.
 ## - Mold: the mold_found sheet, confirm, then preview_memorial() and restart_preset() for the memorial and
 ##   restart pages, then naming, then apply(DiscardStarterAction.new(name)): memorial plus new starter at once.
 ##
@@ -58,6 +58,29 @@ extends Node
 ##   session_ready does not fire again. On an error it returns it and emits nothing; a retry finishes the job.
 ## - Journal: a move within MOVE_MERGE_S of the previous move, with nothing journaled between, updates that
 ##   line instead of adding one (OD-22). journal_appended then carries a uid already seen: replace that row.
+##
+## Phase 6 call sequences:
+## - The info line (D-086, D-090, D-091): read StarterSnapshot.location, temperature_c, temperature_trend,
+##   mass_g and day_number from state_changed (or get_snapshot()). No other signal: every accepted apply()
+##   emits it (a move, a feed, a discard, start again), tick() emits on each 60 s step (a new day shows within
+##   a minute), and resume and erase_all_data emit it, so a trend that settles back to steady arrives on a tick
+##   too. In the onboarding demo the age is 0 and the day 1. After a long absence the catch-up stops at 14 days
+##   but the sim clock moves to now, so day_number counts the real calendar days.
+##
+## Phase 6D call sequences (free feeding, architecture §17; contracts commit, ops land in p6d_core):
+## - Feed: draft = begin_feed(); if draft.is_refused(), show draft.reason_key. Otherwise HandFeedFlow (T3) holds
+##   it, sends Bus.feed_draft_changed(draft, jar_draft_visuals(draft)) at the start, on every draft change (at
+##   most once per frame) and on every state_changed, and runs each Bus.feed_op through draft.apply_op(). At the
+##   lid's &"on": apply(draft.to_action()) once when draft.commit_kind() isn't &"none", then
+##   Bus.hand_feed_ended(&"applied"). draft.plan is "Do it for me"'s targets (repeat_feed_action() when the
+##   counter opened).
+## - On resumed(summary): JarDraft.survives_resume(summary) decides (T2 and T3 both call it).
+## - Frame cap (D-124): from the Feed tap until the props have left (UiRoot's `ui` hold, then World's `view` hold
+##   until it lets go), the cap is feed_fps(), the screen's refresh rate when it reports 120 Hz or more, else 60.
+##   Every other hold gets active_fps().
+## - Debug only: --max-fps=<n> replaces ACTIVE_FPS and the feed's rate (active_fps(), feed_fps()); --ignore-focus-loss
+##   makes focus out and in no background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow
+##   read too).
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -88,6 +111,12 @@ const SAVE_DIR: String = "user://saves"
 const FIXTURE_SAVE_DIR: String = "user://fixture_saves"
 ## QA's kill-mid-save run (--qa-save-loop, debug builds only): its own folder, never the real save.
 const QA_KILL_SAVE_DIR: String = "user://saves_qa_kill"
+## QA's hand-feed kill runs (--qa-hand-feed=<step>, debug builds only, HF-07b and HF-07c): their own folder.
+## Session loads it, catches up and autosaves as usual; it never erases or seeds it.
+const QA_HAND_FEED_SAVE_DIR: String = "user://saves_qa_hand_feed"
+## And their own settings in it, so QA can seed them (or leave them out) and the run never writes the
+## developer's user://settings.cfg (QA-P6-32).
+const QA_HAND_FEED_SETTINGS: String = QA_HAND_FEED_SAVE_DIR + "/settings.cfg"
 ## The QA save loop's work per frame, and how often it prints a count.
 const QA_SAVE_BUDGET_US: int = 12000
 const QA_SAVE_PRINT_EVERY: int = 50
@@ -109,12 +138,29 @@ const ALERT_OFFER_WARNING: StringName = &"warning"
 const ALERT_OFFER_AWAY: StringName = &"away"
 ## The away trigger: a launch or resume that covers at least this much time away (the return summary's span).
 const ALERT_OFFER_AWAY_MIN_S: int = 86400
+## 6D (architecture §17.4): the first feed and the routine ratio, as data (FeedRecipe). read_feed_recipe() parses it.
+const FEED_RECIPE_PATH: String = "res://data/feed_recipe.json"
 const SAVE_FAILED_KEY: StringName = &"REASON_SAVE_FAILED"
 const NOT_READY_KEY: StringName = &"REASON_NOT_READY"
-## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction.
+## Frame cap (architecture.md §11): 60 while interacting, 30 after 3 s with no interaction, and during a feed the
+## screen's rate when it reports 120 Hz or more (feed_fps(), D-124). A debug build's --max-fps=<n> replaces
+## ACTIVE_FPS and the feed's rate (active_fps(), feed_fps(), architecture §17.7 point 4). The idle cap stays 30.
 const ACTIVE_FPS: int = 60
 const IDLE_FPS: int = 30
 const IDLE_AFTER_S: float = 3.0
+## D-124 (OD-65): a feed runs at the screen's refresh rate when the screen reports at least this (rounded Hz)...
+const FEED_FAST_MIN_HZ: int = 120
+## ...and never above this. The iPhone 13 Pro's 120 Hz is the rate measured on a device (D-124).
+const FEED_FPS_MAX: int = 120
+## screen_refresh_hz() before its one DisplayServer read.
+const SCREEN_HZ_UNREAD: int = -2
+## 6D: the interaction_started/_ended pair's source in the frame-cap set.
+const LEGACY_CAP_SOURCE: StringName = &"legacy"
+## D-124: UiRoot's (T3) source, held from the Feed tap until the feed's ending. Its hold starts the feed's rate.
+const UI_CAP_SOURCE: StringName = &"ui"
+## D-124: World's (T2) source, held while any view animation runs. After the ending, the feed's rate lasts until
+## it lets go, which is when the props have left.
+const VIEW_CAP_SOURCE: StringName = &"view"
 const PAYLOAD_SECTIONS: Array[String] = [
 	"environment", "events", "history", "journal", "memorials", "meta", "rng", "starter",
 ]
@@ -173,6 +219,8 @@ var _clock: Clock = null
 var _store: SaveStore = null
 var _settings: SettingsStore = null
 var _catalog: SimCatalog = SimCatalog.builtin()
+## Read on the first get_feed_recipe() (FEED_RECIPE_PATH, builtin() if that fails).
+var _feed_recipe: FeedRecipe = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _rng_seed: int = 0
 var _starter: StarterState = StarterState.new()
@@ -208,6 +256,23 @@ var async_catch_up: bool = true
 var _timer: Timer = null
 var _idle_timer: Timer = null
 var _flags: DevFlags = DevFlags.new()
+## 6D (architecture §17.7): the frame-cap sources holding the active rate (Bus.frame_cap_held; the legacy
+## interaction_started/_ended pair is the source `legacy`). The idle timer starts only when it empties.
+var _cap_held: Dictionary[StringName, bool] = {}
+## D-124: true from UI_CAP_SOURCE's hold until neither UI_CAP_SOURCE nor VIEW_CAP_SOURCE holds (the props have
+## left). While true, every hold gets feed_fps().
+var _feed_cap: bool = false
+## The screen's refresh rate in whole Hz, read once (screen_refresh_hz()), or SCREEN_HZ_UNREAD.
+var _screen_hz: int = SCREEN_HZ_UNREAD
+## 6D (D-116, QA-P6-40): a feed's save waits for the frame after the commit. True until _save() writes it.
+var _save_pending: bool = false
+var _save_pending_frame: int = 0
+## 6D (mechanics §16.8): the last feed's comparison inputs, captured at the commit, computed on the first
+## feed_compare() call after it. Empty when the last apply wasn't a feed that compares.
+var _compare_in: Dictionary = {}
+var _compare_out: Dictionary = {}
+## 6D: the draft begin_feed() last returned. An adjust reads whether it was stirred (game-copy §11's pick rules).
+var _open_draft: JarDraft = null
 ## Debug builds of the real app (start()) print one line per launch or resume catch-up and per notification
 ## forecast, with steps and milliseconds, so device numbers can be read from the log (QA, D-063). Tests never
 ## call start(), so their output stays quiet.
@@ -281,15 +346,20 @@ func start() -> void:
 		if OS.is_debug_build():
 			clock = DebugClock.new(_flags.time_scale)
 		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
+		var settings := SettingsStore.new()
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
 		if OS.is_debug_build() and _flags.qa_save_loop:
 			dir = QA_KILL_SAVE_DIR
+		elif OS.is_debug_build() and _flags.qa_hand_feed != &"":
+			dir = QA_HAND_FEED_SAVE_DIR
+			settings = SettingsStore.new(QA_HAND_FEED_SETTINGS)
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA_HAND_FEED_SAVE_DIR))
 		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
 		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
-		setup(clock, SaveStore.new(dir), SettingsStore.new(), NotifierBackends.for_platform(clock),
+		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
 		_settings.load_settings()
 	if _flags.fixture != "":
@@ -299,7 +369,7 @@ func start() -> void:
 	else:
 		boot()
 	_start_timer()
-	_on_interaction_ended()
+	_start_idle_timer()
 	if OS.is_debug_build():
 		print_device_report()
 	if OS.is_debug_build() and _flags.qa_save_loop:
@@ -349,6 +419,61 @@ func start_qa_save_loop() -> bool:
 	_qa_saves = 0
 	set_process(true)
 	return true
+
+
+## Debug builds only: the point of QA's --qa-hand-feed=<point> run (HF-07b, HF-07c), one of
+## DevFlags.QA_HAND_FEED_POINTS (`commit` included); &"" without the flag and always in a release build.
+## Read-only. T3's driver opens the counter on the assists, prints `QA_HAND_FEED at <point>` and idles there, or
+## prints `QA_HAND_FEED commit` just before apply(). The applied feed saves on the next frame (D-116, D-121).
+func qa_hand_feed_step() -> StringName:
+	return _flags.qa_hand_feed if OS.is_debug_build() else &""
+
+
+## The frame cap while interacting outside a feed (architecture §17.7 point 4): ACTIVE_FPS, or a debug build's
+## --max-fps=<n>, for device test runs. Release builds always get ACTIVE_FPS. Lifting, turning and zooming the jar
+## stay here: they weren't measured at 120 (D-124).
+func active_fps() -> int:
+	if OS.is_debug_build() and _flags.max_fps > 0:
+		return _flags.max_fps
+	return ACTIVE_FPS
+
+
+## D-124 (OD-65): the frame cap from the Feed tap until the props have left. feed_fps_for(screen_refresh_hz()),
+## or a debug build's --max-fps=<n>, which overrides it as it does active_fps().
+func feed_fps() -> int:
+	if OS.is_debug_build() and _flags.max_fps > 0:
+		return _flags.max_fps
+	return feed_fps_for(screen_refresh_hz())
+
+
+## D-124's rule, pure: `refresh_hz` rounded, capped at FEED_FPS_MAX, when it is FEED_FAST_MIN_HZ or more; else
+## ACTIVE_FPS. A display server's -1 or 0 (no screen, headless) gives ACTIVE_FPS. Tests call it directly.
+static func feed_fps_for(refresh_hz: float) -> int:
+	var hz: int = roundi(refresh_hz)
+	if hz >= FEED_FAST_MIN_HZ:
+		return mini(hz, FEED_FPS_MAX)
+	return ACTIVE_FPS
+
+
+## The screen's refresh rate in whole Hz, read from DisplayServer once and kept. -1 or 0 when the display server
+## has no rate (headless reports -1).
+func screen_refresh_hz() -> int:
+	if _screen_hz == SCREEN_HZ_UNREAD:
+		_screen_hz = roundi(DisplayServer.screen_get_refresh_rate())
+	return _screen_hz
+
+
+## Tests only: use `hz` in place of the screen's rate (screen_refresh_hz()). Applies from the next hold.
+func set_screen_refresh_hz(hz: float) -> void:
+	_screen_hz = roundi(hz)
+
+
+## D-116 (a T1 ask): a debug build's --ignore-focus-loss, on desktop only. True means focus out and in are not a
+## background or a resume, so a windowed QA run stays valid behind other windows. APPLICATION_PAUSED and a window
+## close still are. T2's World and T3's HandFeedFlow read it to skip their own FOCUS_OUT handling. Always false
+## in a release build and on mobile.
+func ignores_focus_loss() -> bool:
+	return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature("mobile")
 
 
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
@@ -461,7 +586,10 @@ func on_background() -> void:
 	_journal_transitions(res)
 	_record_events(res.events)
 	_foreground = false
+	var waited: bool = _save_pending
 	_save()
+	if waited:
+		_print_qa_saved()
 	_update_notification()
 
 
@@ -548,6 +676,11 @@ func shutdown() -> void:
 	_loaded_ok = false
 	_qa_save_loop = false
 	_qa_saves = 0
+	_cap_held.clear()
+	_save_pending = false
+	_compare_in = {}
+	_compare_out = {}
+	_open_draft = null
 	_stop_ask_timeout()
 	if _ask_timer != null:
 		if _ask_timer.is_inside_tree():
@@ -558,6 +691,9 @@ func shutdown() -> void:
 
 
 func _notification(what: int) -> void:
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN) \
+			and ignores_focus_loss():
+		return
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			on_background()
@@ -611,17 +747,33 @@ func apply(action: GameAction) -> ActionResult:
 	var result: ActionResult = ActionResult.accepted(action.kind)
 	var entries: Array[JournalEntry] = []
 	var main_entry: JournalEntry = null
+	if action.kind == &"feed":
+		_compare_in = {}
+		_compare_out = {}
 	match action.kind:
 		&"feed":
 			var feed: FeedAction = action
-			_note_routine_hint(feed, before)
-			Sim.apply_feed(_starter, feed, _rng)
-			if before.hooch >= CatchUp.HOOCH_VISIBLE:
-				var poured: bool = feed.hooch_choice != &"stir_in"
-				entries.append(_make_entry(&"hooch",
-					&"JOURNAL_LOG_HOOCH_POURED" if poured else &"JOURNAL_LOG_HOOCH_STIRRED",
-					{"hooch_choice": String(feed.hooch_choice), "hooch": before.hooch}))
-			main_entry = _feed_entry(feed, before, derived_before)
+			if not feed.is_feed():
+				# 6D (architecture §17.6): an adjust. No RNG draw (Sim.apply_feed() draws only with flour), no feed
+				# rule, and one `adjust` entry that already says what was poured out (hooch included).
+				Sim.apply_feed(_starter, feed, _rng)
+				main_entry = _adjust_entry(feed, before)
+			else:
+				var plan: FeedAction = repeat_feed_action()
+				var had_last: bool = not _history.last_feed.is_empty()
+				var last: FeedAction = FeedAction.from_dict(_history.last_feed) if had_last else null
+				Sim.apply_feed(_starter, feed, _rng)
+				if had_last and _env.location != &"fridge" and not Sim.is_crumb(_starter) \
+						and Traits.feed_changed(last, feed):
+					_compare_in = {"before": before, "env": _env.copy(), "feed": feed.copy(), "plan": plan,
+						"feed_u": _starter.feed_u}
+				if before.hooch >= CatchUp.HOOCH_VISIBLE:
+					var poured: bool = feed.hooch_choice != &"stir_in"
+					entries.append(_make_entry(&"hooch",
+						&"JOURNAL_LOG_HOOCH_POURED" if poured else &"JOURNAL_LOG_HOOCH_STIRRED",
+						{"hooch_choice": String(feed.hooch_choice), "hooch": before.hooch}))
+				main_entry = _feed_entry(feed, before, derived_before)
+			_open_draft = null
 		&"environment":
 			var move: SetEnvironmentAction = action
 			var e: EnvironmentState = move.env.copy()
@@ -709,16 +861,20 @@ func apply(action: GameAction) -> ActionResult:
 	if main_entry != null:
 		entries.append(main_entry)
 		result.journal_entry = main_entry
-	if action.kind == &"feed" and same_starter:
+	if action.is_feed() and same_starter:
 		entries.append_array(_stage_entries())
-	if action.kind == &"feed" and not _history.onboarding_path.is_empty():
+	if action.is_feed() and not _history.onboarding_path.is_empty():
 		entries.append(_day_one_entry())
 	for entry: JournalEntry in entries:
 		_append_journal(entry)
 	var event_entries: Array[JournalEntry] = _record_events(result.events)
 	_collect_releases()
-	# 8. save
-	_save()
+	# 8. save. 6D (D-116, QA-P6-40): a feed or an adjust (the lid going on) saves on the next frame, off the commit
+	# frame; anything else at once.
+	if action.kind == &"feed":
+		_defer_save()
+	else:
+		_save()
 	# A pending warning-signs notification follows every change to its forecast (D-057).
 	if _notifier.is_pending() and action.kind in [&"feed", &"environment", &"discard_starter", &"start_again"]:
 		_update_notification()
@@ -832,11 +988,18 @@ func is_jar_empty() -> bool:
 	return _starter.empty
 
 
-## What the HUD reads. In the onboarding demo, the demo's starter (no name yet).
+## What the HUD reads. In the onboarding demo, the demo's starter (no name yet). The D-086 readings
+## (temperature_c, mass_g, age_days, day_number) come with every state_changed: apply() emits it after a move,
+## a feed or a discard, and tick() on every 60 s step, so a new day shows within a minute.
 func get_snapshot() -> StarterSnapshot:
 	if _demo != null:
-		return StarterSnapshot.make(_demo, _demo_derived, _demo_env)
-	var snap: StarterSnapshot = StarterSnapshot.make(_starter, _derived, _env)
+		var demo: StarterSnapshot = StarterSnapshot.make(_demo, _demo_derived, _demo_env, local_utc_offset_s())
+		# The tour's starter was just mixed: its sped-up B6 run (about 400 sim minutes) never ages it, even
+		# across midnight.
+		demo.age_days = 0
+		demo.day_number = 1
+		return demo
+	var snap: StarterSnapshot = StarterSnapshot.make(_starter, _derived, _env, local_utc_offset_s())
 	snap.trait_id = _history.dominant_trait
 	return snap
 
@@ -1093,23 +1256,15 @@ func get_forecast_window_key() -> StringName:
 	return ForecastWindow.for_forecast(get_forecast(), _starter.sim_time_unix, now_unix(), local_utc_offset_s())
 
 
-## What a feed would do, for the feed sheet's schedule question. Changes nothing.
+## What a feed would do: its peak forecast. Changes nothing.
 func forecast_feed(feed: FeedAction) -> PeakForecast:
 	return Forecast.peak_window(_starter, _env, feed)
 
 
-## The feed sheet for a schedule answer (&"soon", &"later", &"tomorrow"): the preset that fits, its grams,
-## discard, forecast words, notes and hooch step. Changes nothing. Runs up to 3 forecasts (about 40 ms).
-## Phase 4: `hydration_pct` is one of FeedPlanner.HYDRATION_PRESETS (60, 100, 125; OD-25: FeedAction.from_preset).
-func plan_feed(answer: StringName, flour_id: StringName, hooch_choice: StringName = &"pour_off",
-		hydration_pct: float = FeedPlanner.SLICE_HYDRATION_PCT) -> FeedPreview:
-	return FeedPlanner.plan(_starter, _env, _history, answer, flour_id, hooch_choice, now_unix(),
-		local_utc_offset_s(), hydration_pct)
-
-
-## The same preview for a feed the UI already has (an exact preset, or last_feed_action()). Changes nothing.
-func preview_feed(feed: FeedAction, answer: StringName = &"") -> FeedPreview:
-	return FeedPlanner.preview(_starter, _env, _history, feed, answer, now_unix(), local_utc_offset_s())
+## A feed's preview (FeedPlanner.preview()): grams, discard, forecast words, notes and the hooch step. Changes
+## nothing. One forecast, so call it once per feed (the counter's result line), not every frame.
+func preview_feed(feed: FeedAction) -> FeedPreview:
+	return FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
 
 
 ## "Feed like last time" (AC-05.3): a new FeedAction equal to the last accepted feed field by field, or
@@ -1117,6 +1272,139 @@ func preview_feed(feed: FeedAction, answer: StringName = &"") -> FeedPreview:
 func last_feed_action() -> FeedAction:
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	return last if last != null else FeedAction.from_ratio(1.0, 1.0, &"white_bread")
+
+
+## 6D (architecture §17.6): a fresh JarDraft from the live state, read-only. Nothing to pick: jar_g,
+## culture_hydration_pct, the visible hooch (on_top), kept_g (the whole jar), bags (counter_bags(): all four
+## flours in canonical order, D-116), plan (repeat_feed_action()), bag (the plan's main flour,
+## else the first bag) and a copy of the state. When refused, only reason_key is set, checked in this order:
+## REASON_NOT_READY (not booted, catching up, in the demo), MOLD_FEED_BLOCKED, REASON_EMPTY_JAR. Mold comes before
+## the empty jar so the safety message is never hidden (hard rule 5). Writes nothing; nothing saves the draft.
+func begin_feed() -> JarDraft:
+	var draft := JarDraft.new()
+	if not _booted or _job != null or _demo != null:
+		draft.reason_key = NOT_READY_KEY
+	elif _starter.moldy:
+		draft.reason_key = GameAction.REASON_MOLDY
+	elif _starter.empty:
+		draft.reason_key = GameAction.REASON_EMPTY_JAR
+	if draft.is_refused():
+		return draft
+	draft.jar_g = _starter.mass_g
+	draft.culture_hydration_pct = _starter.culture_hydration
+	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
+		draft.hooch_g = FeedLimits.hooch_g(_starter)
+		draft.hooch_state = JarDraft.HOOCH_ON_TOP
+	draft.kept_g = draft.jar_g
+	draft.bags = counter_bags()
+	draft.plan = repeat_feed_action()
+	var main: StringName = draft.plan.main_flour()
+	if draft.bags.has(main):
+		draft.bag = main
+	elif not draft.bags.is_empty():
+		draft.bag = draft.bags[0]
+	draft.state_at_open = _starter.copy()
+	_open_draft = draft
+	return draft
+
+
+## The flours on the counter when it opens, in SimConstants.FLOUR_IDS order: all four from the first feed (D-116,
+## QA-P6-38). Their lessons come later (Unlocks.LESSONS).
+func counter_bags() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(SimConstants.FLOUR_IDS)
+	return out
+
+
+## 6D (architecture §17.6, mechanics §2.2): whether the counter's routine note (COUNTER_NOTE_ROUTINE) shows as
+## the counter opens. All of: the last feed's flour / kept under the recipe's routine_big_ratio; the last 3 feeds
+## each at least 20 h apart; the last feed's peak under 10 h (its 22 C reference, PlayerHistory.feed_ref_at_peak_s,
+## so no forecast runs here); and SettingsStore.routine_note_unix 7 days ago or more, never, or later than now
+## (stale, QA-P6-36). T3 sets routine_note_unix when the note shows. Read-only.
+func routine_note_due() -> bool:
+	if not _booted or _job != null or _demo != null or _starter.empty or _history.last_feed.is_empty():
+		return false
+	var last: FeedAction = FeedAction.from_dict(_history.last_feed)
+	if last == null or not last.is_feed():
+		return false
+	if last.flour_total_g() / maxf(last.kept_g, SimConstants.KEPT_MIN_G) >= get_feed_recipe().routine_big_ratio:
+		return false
+	var recent: Array[int] = _history.recent_feed_unix
+	if recent.size() < PlayerHistory.RECENT_FEEDS_CAP:
+		return false
+	for i: int in range(1, recent.size()):
+		if recent[i] - recent[i - 1] < FeedPlanner.ROUTINE_GAP_S:
+			return false
+	var ref: int = _history.feed_ref_at_peak_s
+	if ref < 0 or float(ref) >= FeedPlanner.ROUTINE_PEAK_S:
+		return false
+	var shown: int = _settings.routine_note_unix if _settings != null else 0
+	var now: int = _clock.now_unix()
+	return shown <= 0 or shown > now or now - shown >= FeedPlanner.ROUTINE_EVERY_S
+
+
+## 6D (mechanics §16.8, E2): the result card's timing comparison for the last applied feed. {"key":
+## FEED_COMPARE_SAME, _LATER, _SOONER or &"" (no line), "hours": int}. No line on the first feed ever, in the
+## fridge, for a crumb, or when the feed didn't change by progression §5's rule (Traits.feed_changed()).
+## Otherwise this feed's peak against "Do it for me"'s plan (repeat_feed_action() as it stood at the commit),
+## both from the state before the commit with the feed_u the commit drew (Forecast.compare()). The two forecast
+## runs happen on the first call after the commit, never inside apply(), and the answer is kept until the next
+## feed. T3 calls it once the props leave.
+func feed_compare() -> Dictionary:
+	if _compare_in.is_empty():
+		return {"key": &"", "hours": 0}
+	if _compare_out.is_empty():
+		var before: StarterState = _compare_in["before"]
+		var env: EnvironmentState = _compare_in["env"]
+		var feed: FeedAction = _compare_in["feed"]
+		var plan: FeedAction = _compare_in["plan"]
+		var u: float = _compare_in["feed_u"]
+		_compare_out = Forecast.compare(before, env, feed, plan, u)
+	return _compare_out.duplicate()
+
+
+## 6D (architecture §17.4, mechanics §16.3): "Do it for me"'s plan for the jar now. FeedRecipe.repeat() from
+## PlayerHistory.last_feed (the recipe's first_feed before any feed with flour), with the jar after the plan's
+## hooch choice: mass_g, less the hooch when it is visible and the plan pours it off. Read-only.
+func repeat_feed_action() -> FeedAction:
+	var recipe: FeedRecipe = get_feed_recipe()
+	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
+	var choice: StringName = last.hooch_choice if last != null else recipe.first_feed.hooch_choice
+	var avail: float = _starter.mass_g
+	if choice == &"pour_off" and _starter.hooch >= CatchUp.HOOCH_VISIBLE:
+		avail = FeedLimits.jar_g(_starter, choice)
+	return recipe.repeat(last, avail, SimConstants.JAR_CAPACITY_G, SimConstants.SCRAPE_G)
+
+
+## 6D (architecture §17.4): the first feed and the routine ratio. Read once from FEED_RECIPE_PATH; if the file is
+## missing or invalid, FeedRecipe.builtin() with an error in the log.
+func get_feed_recipe() -> FeedRecipe:
+	if _feed_recipe == null:
+		_feed_recipe = read_feed_recipe(FEED_RECIPE_PATH)
+		if _feed_recipe == null:
+			push_error("Feed recipe not read from %s; using the built-in recipe." % FEED_RECIPE_PATH)
+			_feed_recipe = FeedRecipe.builtin()
+	return _feed_recipe
+
+
+## Parses a feed recipe file (FeedRecipe.from_dict). Null when it can't be read, isn't JSON or is invalid. Logs
+## nothing, so tests can try bad files.
+static func read_feed_recipe(path: String) -> FeedRecipe:
+	if not FileAccess.file_exists(path):
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = json.data
+	return FeedRecipe.from_dict(d)
+
+
+## 6D (architecture §17.5): what the jar shows while the counter is open, VisualMapper.during_jar() on the live
+## state and environment. Read-only. Without a draft, or on a refused one, the live visuals (get_visuals()).
+func jar_draft_visuals(draft: JarDraft) -> VisualParams:
+	if draft == null or draft.is_refused():
+		return get_visuals()
+	return VisualMapper.during_jar(_starter, _env, draft)
 
 
 ## The memorial page before the discard is committed (the starter must be moldy, else null). The same
@@ -1388,7 +1676,8 @@ func _finish_job() -> void:
 	var job: CatchUpJob = _job
 	_job = null
 	_job_id = -1
-	set_process(false)
+	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32).
+	set_process(_qa_save_loop)
 	_starter = job.starter
 	_env = job.env
 	_history = job.history
@@ -1543,9 +1832,13 @@ func _has_stage_line(stage: String) -> bool:
 func _journal_unlocks() -> Array[JournalEntry]:
 	var out: Array[JournalEntry] = []
 	for id: StringName in _history.take_new_unlocks():
-		var entry: JournalEntry = _make_entry(&"milestone", Unlocks.toast_key(id), {
+		var data: Dictionary = {
 			"milestone": "unlock", "unlock": String(id), "body_key": String(Unlocks.body_key(id)),
-		})
+		}
+		if Unlocks.is_lesson(id):
+			# progression §3 (D-117): the same shape as an unlock line, with the lesson's keys.
+			data = {"milestone": "lesson", "lesson": String(id), "body_key": String(Unlocks.body_key(id))}
+		var entry: JournalEntry = _make_entry(&"milestone", Unlocks.toast_key(id), data)
 		_append_journal(entry)
 		out.append(entry)
 	return out
@@ -1607,7 +1900,48 @@ func _context(prev: StarterState, prev_derived: DerivedState, action: GameAction
 	return ctx
 
 
+## D-116 (QA-P6-40): the lid-on save waits for the next process frame, so the commit frame draws without it. Any
+## _save() before then (a background, another action) writes it and clears the wait. Outside the tree (unit tests)
+## it saves at once. A debug build run with --qa-hand-feed prints `QA_HAND_FEED saved` after the write.
+func _defer_save() -> void:
+	if not is_inside_tree():
+		_save()
+		_print_qa_saved()
+		return
+	_save_pending = true
+	_save_pending_frame = Engine.get_process_frames()
+	if not get_tree().process_frame.is_connected(_on_save_frame):
+		get_tree().process_frame.connect(_on_save_frame)
+
+
+func _on_save_frame() -> void:
+	if _save_pending and Engine.get_process_frames() <= _save_pending_frame:
+		return
+	get_tree().process_frame.disconnect(_on_save_frame)
+	flush_pending_save()
+
+
+## Writes a deferred save now, if one waits. True when it wrote. Tests and on_background() call it.
+func flush_pending_save() -> bool:
+	if not _save_pending:
+		return false
+	_save()
+	_print_qa_saved()
+	return true
+
+
+## True while a lid-on save waits for its frame.
+func has_pending_save() -> bool:
+	return _save_pending
+
+
+func _print_qa_saved() -> void:
+	if qa_hand_feed_step() != &"":
+		print("QA_HAND_FEED saved")
+
+
 func _save() -> Error:
+	_save_pending = false
 	if _store == null:
 		return ERR_UNCONFIGURED
 	var now: int = _clock.now_unix()
@@ -1856,22 +2190,59 @@ func _log_timing(what: String, steps: int, elapsed_us: int) -> void:
 
 func _feed_entry(feed: FeedAction, before: StarterState, derived_before: DerivedState) -> JournalEntry:
 	var timing: StringName = PlayerHistory.feed_timing_class(derived_before)
-	var key: StringName = &"JOURNAL_LOG_FEED"
-	if timing == &"on_time":
-		key = &"JOURNAL_LOG_FEED_AT_PEAK"
-	elif timing == &"rescue":
+	# 6D (mechanics §16.11, game-copy §11): one line for every feed, any grams. Rescue first (no placeholders).
+	var key: StringName = &"JOURNAL_LOG_FEED_FREE"
+	if timing == &"rescue":
 		key = &"JOURNAL_LOG_FEED_RESCUE"
+	elif timing == &"on_time":
+		key = &"JOURNAL_LOG_FEED_FREE_AT_PEAK"
 	var data: Dictionary = feed.journal_facts()
 	data["timing"] = String(timing)
 	data["had_hooch"] = before.hooch >= CatchUp.HOOCH_VISIBLE
 	data["feed_u"] = _starter.feed_u
 	var entry: JournalEntry = _make_entry(&"feed", key, data)
-	# game-copy §11: ratio, flour (a key; Keys.format translates it) and grams kept.
-	entry.args = {
-		"ratio": feed.ratio_text(),
-		"flour": String(Keys.flour(feed.main_flour())),
-		"grams": roundi(feed.kept_g),
+	if timing != &"rescue":
+		entry.args = DictReader.saved_form(feed_line_args(feed, _starter.culture_hydration))
+	return entry
+
+
+## game-copy §11's args for JOURNAL_LOG_FEED_FREE(_AT_PEAK): {ratio} (mechanics §16.4's rounding, no spaces),
+## {pct} (the jar's hydration after the feed, whole percent: the culture_hydration Sim.feed() stored), {flours}
+## (one flour's FLOUR_<ID> key, or a share list [[pct, "FLOUR_<ID>"], ...] largest first that Keys.format joins
+## with JOURNAL_FLOUR_SHARE) and {keep_g} (whole grams). Static so tests and T3's toast build the same line.
+static func feed_line_args(feed: FeedAction, hydration_after: float) -> Dictionary:
+	var flours: Variant = String(Keys.flour(feed.main_flour()))
+	var shares: Array[Array] = FeedAction.share_pcts(feed.flour_g)
+	if shares.size() > 1:
+		var list: Array = []
+		for row: Array in shares:
+			list.append([row[0], String(Keys.flour(row[1]))])
+		flours = list
+	return {
+		"ratio": feed.ratio_text_free(),
+		"pct": roundi(hydration_after),
+		"flours": flours,
+		"keep_g": roundi(feed.kept_g),
 	}
+
+
+## 6D (architecture §17.6, game-copy §11): an adjust's one entry, kind `adjust`. {grams} is everything poured out,
+## hooch included (mass before less the keep), {water_g} the water added, both whole grams. Pick: out and water
+## _OUT_WATER, water _WATER, out and stirred _OUT_STIR, out _OUT, else _STIR.
+func _adjust_entry(feed: FeedAction, before: StarterState) -> JournalEntry:
+	var grams: int = maxi(0, roundi(before.mass_g - feed.kept_g))
+	var water: int = roundi(feed.water_g)
+	var stirred: bool = _open_draft != null and _open_draft.stirred
+	var key: StringName = &"JOURNAL_LOG_ADJUST_STIR"
+	if water > 0:
+		key = &"JOURNAL_LOG_ADJUST_OUT_WATER" if grams > 0 else &"JOURNAL_LOG_ADJUST_WATER"
+	elif grams > 0:
+		key = &"JOURNAL_LOG_ADJUST_OUT_STIR" if stirred else &"JOURNAL_LOG_ADJUST_OUT"
+	var data: Dictionary = feed.journal_facts()
+	data["had_hooch"] = before.hooch >= CatchUp.HOOCH_VISIBLE
+	data["stirred"] = stirred
+	var entry: JournalEntry = _make_entry(&"adjust", key, data)
+	entry.args = DictReader.saved_form({"grams": grams, "water_g": water})
 	return entry
 
 
@@ -1887,17 +2258,6 @@ func _day_one_entry() -> JournalEntry:
 	entry.args = {"name": _starter.name}
 	_history.onboarding_path = &""
 	return entry
-
-
-## The feed sheet showed FEED_ROUTINE_HINT for this feed if its conditions held; note when, so it shows at
-## most once a week (game-mechanics §2.2). The cheap history checks run before the forecast.
-func _note_routine_hint(feed: FeedAction, before: StarterState) -> void:
-	var probe := PeakForecast.new()
-	probe.has_window = true
-	if not FeedPlanner.routine_hint(_history, probe, feed.at_unix):
-		return
-	if FeedPlanner.routine_hint(_history, Forecast.peak_window(before, _env, feed), feed.at_unix):
-		_history.routine_hint_unix = feed.at_unix
 
 
 func _make_entry(kind: StringName, key: StringName, data: Dictionary) -> JournalEntry:
@@ -2063,6 +2423,7 @@ func _wire_bus() -> void:
 		return
 	bus.connect(&"interaction_started", _on_interaction_started)
 	bus.connect(&"interaction_ended", _on_interaction_ended)
+	bus.connect(&"frame_cap_held", on_frame_cap_held)
 	bus.connect(&"feedback", on_feedback)
 
 
@@ -2073,12 +2434,61 @@ func on_feedback(moment: StringName) -> bool:
 
 
 func _on_interaction_started() -> void:
-	Engine.max_fps = ACTIVE_FPS
-	if _idle_timer != null:
-		_idle_timer.stop()
+	on_frame_cap_held(LEGACY_CAP_SOURCE, true)
 
 
 func _on_interaction_ended() -> void:
+	on_frame_cap_held(LEGACY_CAP_SOURCE, false)
+
+
+## Bus.frame_cap_held (architecture §17.7): `source` holds the active rate while `held`. The 3 s idle timer starts
+## only when no source holds it. D-124: a UI_CAP_SOURCE hold starts the feed's rate (feed_fps()), and it lasts
+## until neither UI_CAP_SOURCE nor VIEW_CAP_SOURCE holds, then the cap goes back to active_fps() and idles as
+## before. Any hold during that window, the legacy pair's too, keeps the feed's rate. Tests call it directly.
+func on_frame_cap_held(source: StringName, held: bool) -> void:
+	if held:
+		_cap_held[source] = true
+		if source == UI_CAP_SOURCE:
+			_feed_cap = true
+		Engine.max_fps = feed_fps() if _feed_cap else active_fps()
+		if _idle_timer != null:
+			_idle_timer.stop()
+		return
+	_cap_held.erase(source)
+	if _feed_cap and not _cap_held.has(UI_CAP_SOURCE) and not _cap_held.has(VIEW_CAP_SOURCE):
+		_end_feed_cap()
+	if _cap_held.is_empty():
+		_start_idle_timer()
+
+
+## Every source lets go at once (the end of a feed, a scene change): the feed's rate ends and the idle timer starts.
+func release_frame_caps() -> void:
+	_cap_held.clear()
+	if _feed_cap:
+		_end_feed_cap()
+	_start_idle_timer()
+
+
+## True from the Feed tap until the props have left (D-124): the holds get feed_fps(). Read-only, for tests and
+## the dev overlay.
+func feed_cap_on() -> bool:
+	return _feed_cap
+
+
+func _end_feed_cap() -> void:
+	_feed_cap = false
+	Engine.max_fps = active_fps()
+
+
+## The sources holding the active rate now, sorted. Read-only, for tests and the dev overlay.
+func frame_cap_sources() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(_cap_held.keys())
+	out.sort()
+	return out
+
+
+func _start_idle_timer() -> void:
 	if _idle_timer == null:
 		_idle_timer = Timer.new()
 		_idle_timer.one_shot = true

@@ -13,14 +13,15 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 | [`production/board.md`](production/board.md) | Who is doing what right now. |
 | `.claude/agents/` | The studio's specialist agents and the shared team contract. |
 
-**Status:** Phases 2 to 4 are merged into `main`. Phase 5 (iOS validation on free provisioning, D-072) is on branch `phase-5-validation`, waiting for the user's review. iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Phase 5 adds:
-- the notification plugin behind `Notifier`, with opt-in permission and a dev-overlay test notification
-- "Erase all data", privacy, credits and licenses screens, and the stage milestones (D-073)
-- the app icon and launch screen (D-076), and a store listing draft (prepared, not submitted)
-- the user's iPhone fixes: Surface lifts the lid first (D-079), no Sound or Volume settings (D-081), no background room tone (D-082), and the feed's settle beat and haptic (D-083)
-- the shader baker for device builds (D-084)
+**Status:** Phases 2 to 5 are merged into `main` (Phase 5, iOS validation, in PR #4). Phase 6, hands-on starter care (D-085), is done on branch `phase-6-hands-on` and waits on the user's review to merge. Its milestones:
+- **6A "Always know" (done, gated at 2534963, approved on the iPhone):** an always-visible line with the jar's temperature, the starter's age and its weight (D-086), and the feed sheet asks how much to feed instead of "When will you check next?" (D-087)
+- **6B "Hold the jar" (done, gated at 7782299, approved on the iPhone):** a double tap lifts the jar to turn it and pinch-zoom up to 3×, a double tap puts it back, and the screw lid twists off and on by hand, each with a button alternative (D-088, D-089, D-099 to D-106)
+- **6C "Feed by hand" (code complete, gated at ed4b4df; the user's check on 2026-12-18 sent its flow back, D-115):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
+- **6D "Free feeding" (done, D-115 to D-125; the Mac exit gate passed at 38f2018, and the feed runs at 120 fps on the iPhone, checked at 87963b3):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
 
-Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
+**Phase 7, polish and fixes (D-125),** is being planned: no new features, only QA's backlog of open findings and the device checks 6D left.
+
+iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
 
@@ -44,19 +45,27 @@ Only commands that have actually been run go here.
 /Applications/Godot.app/Contents/MacOS/Godot --version      # 4.7.2.stable.official.ed1daf0bf
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
-# Reference simulation: checks test vectors V1 to V21 against the spec (about 3 s)
-python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 269 run, 0 failed", exit 0; exit 1 on any miss (spec v1.1)
+# Reference simulation: checks test vectors V1 to V37 against the spec (about 13 s)
+python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1879 run, 0 failed" (V1 to V37, about 13 s), exit 0; exit 1 on any miss (spec v1.3)
+python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 rows"; diff -rq OUTDIR tests/golden/reference_traces: all 31 traces and manifest.json identical (6D, D-119)
 
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
 # The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
 # so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RESULT: 705 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (Phase 5 exit, e7d5b24; tests 602 s, about 11 min in all)
+tests/run.sh --strict   # "RESULT: 1090 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6D exit, 38f2018; about 16 min in all)
+
+# Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
+tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
+
+# 6D feed checks on the Mac (windowed, never two Godot windows at once). Frame times here are estimates; the iPhone is the real gate (OD-65).
+tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)": hand p95 18.4 ms, cap 60 throughout (6D exit)
+tools/qa/crumb_look_check.sh   # "CRUMB_LOOK_RESULT PASS (Mac estimate)", about 40 s; PORT 0.00 V points against art's prototype (6D exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 734 strings, "OK: ... pending CSVs", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 734 strings", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 901 strings, "OK: ... pending CSVs", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 901 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
@@ -91,6 +100,11 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_wall.glb
 python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_places.py
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/render_flour_reference.py
+
+# 6C kitchen props (art §24.4, D-112): "PASS: props nodes ..." and exit 0. Rebuild with build_props.py
+# (about 90 s with previews, 0.8 s with -- --no-preview; run by art-director; ends "PASS: props 2594 tris ...")
+python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_props.py
 
 # Rebuild the kitchen wall GLB, day and night textures and check sheet (about 60 s, run by art-director).
 # Ends with a ray coverage check over the whole orbit: 0 misses within the limits.

@@ -5,7 +5,7 @@ Options (after a bare "--"):
     --samples N          Cycles bake samples (default 256)
     --preview-samples N  Cycles samples for the check sheets and the yaw 0 check (default 48)
     --no-preview         skip the check sheets and the yaw 0 check
-    --coverage-only      only run the camera coverage checks (numpy, no baking)
+    --coverage-only      only run the camera coverage checks (numpy, no baking), the held jar's included
     --fine               run the jar band sweep at a finer step (yaw 1.5, pitch 1.25 degrees, 21 x 36 rays)
 
 Writes:
@@ -453,6 +453,47 @@ def band_coverage_check(counter_half_x, fine=False):
     for t in tallies.values():
         t.report()
     return sum(t.miss[True] + t.miss[False] for t in tallies.values())
+
+
+def held_coverage_check(counter_half_x):
+    """Phase 6B, D-089 (art-direction §24.2): the held jar. The jar is lifted 35 to 80 mm and brought 0 to
+    100 mm toward the camera, the camera yaw is fixed while held (-12, today's home, or 0, ux §23.2) and
+    the jar turns on its own axis instead. Pitch -10..+65 (-5..+35 lid on, up to +60 lid off, plus the
+    5 degree band). Distance from the close-up limit (0.12 m from the glass, 0.162 m from the axis, less
+    the 8% pinch band) out to 0.70 m (past the SE's 1x fit of about 0.56 m). The target pans over the
+    jar (two-finger pan and zoom-to-fingers keep the jar under the screen center). Three aspects, the
+    frame shifted 0 or 5% of the screen up, rays from the top of the screen down to the hold bar (the
+    plate is tucked). Every pose counts as within the limits. Returns the misses."""
+    tally = Tally("held jar")
+    sx, sy = [a.ravel() for a in np.meshgrid(np.linspace(-1, 1, 13), np.linspace(-1 + 2 * 0.13, 1, 24))]
+    poses = []
+    for cyaw in (-12.0, 0.0):
+        toward = np.array([math.sin(math.radians(cyaw)), 0.0, math.cos(math.radians(cyaw))])
+        right = np.array([math.cos(math.radians(cyaw)), 0.0, -math.sin(math.radians(cyaw))])
+        for up in (0.035, 0.050, 0.080):
+            for fwd in (0.0, 0.035, 0.080, 0.100):
+                c = JAR_CENTER + np.array([0.0, up, 0.0]) + toward * fwd
+                for ox in (-0.042, 0.0, 0.042):
+                    for oy in (-0.09, 0.0, 0.10):
+                        tgt = c + right * ox + np.array([0.0, oy, 0.0])
+                        for pitch in np.arange(-10.0, 65.1, 2.5):
+                            for d in (0.15, 0.162, 0.19, 0.25, 0.35, 0.45, 0.56, 0.62, 0.70):
+                                poses.append((cyaw, pitch, d, tgt))
+    tags = [("held", p[0], round(float(p[1]), 1), p[2], tuple(np.round(p[3], 3))) for p in poses]
+    yaw = np.array([p[0] for p in poses])
+    pitch = np.array([p[1] for p in poses])
+    dist = np.array([p[2] for p in poses])
+    tgt = np.array([p[3] for p in poses])
+    lim = np.ones(len(poses), bool)
+    for shift in (0.0, 0.05):
+        for aspect in (390.0 / 844.0, 375.0 / 667.0, 3.0 / 4.0):
+            for i in range(0, len(poses), 4000):
+                sl = slice(i, i + 4000)
+                pos, hits = rig_rays(yaw[sl], pitch[sl], dist[sl], tgt[sl], sx, sy, aspect, 1.0, shift,
+                                     counter_half_x)
+                tally.add(pos, hits, lim[sl], tags[sl], dist[sl])
+    tally.report()
+    return tally.miss[True]
 
 
 # =============================================================================
@@ -1154,6 +1195,7 @@ def main():
     assert bj.COUNTER_X / 2 > HALF_W + 0.05, "the counter must reach under the arc's ends"
     misses = coverage_check(bj.COUNTER_X / 2)
     misses += band_coverage_check(bj.COUNTER_X / 2, fine="--fine" in argv)
+    misses += held_coverage_check(bj.COUNTER_X / 2)
     if "--coverage-only" in argv:
         sys.exit(1 if misses else 0)
     bake_atlas(samples)

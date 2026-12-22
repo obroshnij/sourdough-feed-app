@@ -37,8 +37,11 @@ TEX = os.path.join(REPO, "assets", "textures")
 OUT = os.path.join(REPO, "art", "previews", "reference")
 
 # Mirror of art-direction §16.3 (and art/textures/make_starter_masks.py).
-SIDE_REPEATS = 4
-SIDE_TILE_M = 2.0 * math.pi * 0.0380 / SIDE_REPEATS
+# Since 6B the side mask is the 2048 x 512 wrap tile, once around the jar (§24.2), as in the game.
+SIDE_MASK = "starter_side_bubbles_wrap.png"
+SIDE_REPEATS = 1
+SIDE_TILE_M = 2.0 * math.pi * 0.0380 / 4      # 0.05969 m: the height of the 512 px tile in v
+TAP_U = 1.5 / 2048.0                          # 1.5 texels along the wrap tile's width
 TOP_TILE_M = 0.048
 TOP_ROT = 0.6                     # radians, breaks the axis-aligned repeat on the cap
 LINER_REPEATS = 2
@@ -156,14 +159,14 @@ def mat_starter_masked(side_img, top_img):
     dryness = t.value("dryness", 0.0)
     hooch_rgb = t.rgb("hooch_color", bj.hexcol(bj.C["hooch"]))
 
-    # Side: cylindrical, 4 tiles around, square texels, v squashed by stretch.
+    # Side: cylindrical, one wrap tile around, square texels, v squashed by stretch.
     ang = t.math("ARCTAN2", oy, ox)
     u_s = t.math("MULTIPLY", ang, SIDE_REPEATS / (2.0 * math.pi))
     v_s = t.math("DIVIDE", oz, t.math("MULTIPLY", SIDE_TILE_M, t.math("ADD", 1.0, t.math("MULTIPLY", stretch, STRETCH_K))))
     F_s, P_s = sample(t, side_img, u_s, v_s)
     # Two extra taps of the same mask give the bubble's inward direction, so the
     # pocket can be shaded as a cavity lit from above-left (§16.4, "depth").
-    F_su, _ = sample(t, side_img, t.math("ADD", u_s, TAP), v_s)
+    F_su, _ = sample(t, side_img, t.math("ADD", u_s, TAP_U), v_s)
     F_sv, _ = sample(t, side_img, u_s, t.math("ADD", v_s, TAP))
     gx = t.math("SUBTRACT", F_su, F_s)
     gy = t.math("SUBTRACT", F_sv, F_s)
@@ -398,7 +401,7 @@ def main():
     coll = bpy.data.collections.new("Scene_Ref")
     sc.collection.children.link(coll)
 
-    side_img = load_mask("starter_side_bubbles.png")
+    side_img = load_mask(SIDE_MASK)
     top_img = load_mask("starter_top_pits.png")
     liner_img = load_mask("starter_liner_streaks.png")
 

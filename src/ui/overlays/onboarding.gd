@@ -7,9 +7,14 @@ extends Control
 ## per character (at most 7 s; with "Keep messages on screen", only on a tap). While a read coach shows on
 ## the main screen, a full-screen STOP layer takes that tap. Events wait until the tour ends, and the pill
 ## shows no "new" dots during it. "Skip tour" sits on every coach mark and the B6 page.
-## Skip paths: B1 "I know starters" names on the skip path (every option unlocks) and opens the feed sheet
-## with no coaches; a mid-tour skip does the same with open_unlocks off (D-062); after the B6 peak it names
-## on the tour path; in B7 and B8 it removes the remaining coaches.
+## Skip paths: B1 "I know starters" names on the skip path (every option unlocks) and opens the counter with no
+## coaches; a mid-tour skip does the same with open_unlocks off (D-062); after the B6 peak it names on the tour
+## path; in B7 and B8 it removes the remaining coaches.
+## 6D (ux §25.10, mechanics §16): B7 is the free counter. Feed opens it; the read coach ONBOARD_COUNTER_INTRO
+## shows once, then one do coach at a time follows JarDraft.next_hint() (lid off, pour out, flour, water, stir,
+## lid on), re-aimed after every move, in the free region's upper part with its pointer at the prop. Coaches never
+## block a touch, "Do it for me" or ✕; Skip removes them. The first counter visit outside the tour shows the read
+## coach COUNTER_COACH_FIRST, dismissed by any touch.
 ## Reads Session outputs only and changes the game only through Session and the sheets it drives.
 
 ## The tour ended (finished, skipped or dropped).
@@ -23,6 +28,19 @@ const LOOK_MIN_S: float = 2.0
 const SMELL_AFTER_S: float = 1.5
 const HUD_FADE_S: float = 0.3
 const COACH_GAP: float = 12.0
+## B7's do coaches on the counter by JarDraft.next_hint() (ux §25.10), and the prop each one points at.
+const COUNTER_COACH: Dictionary[StringName, StringName] = {
+	JarDraft.HINT_OPEN_LID: &"ONBOARD_COUNTER_LID_OFF", JarDraft.HINT_POUR_OUT: &"ONBOARD_COUNTER_POUR_OUT",
+	JarDraft.HINT_POUR_FLOUR: &"ONBOARD_COUNTER_FLOUR", JarDraft.HINT_POUR_WATER: &"ONBOARD_COUNTER_WATER",
+	JarDraft.HINT_STIR: &"ONBOARD_COUNTER_STIR", JarDraft.HINT_CLOSE_LID: &"ONBOARD_COUNTER_LID_ON",
+}
+const COUNTER_PROP: Dictionary[StringName, StringName] = {
+	JarDraft.HINT_OPEN_LID: &"lid", JarDraft.HINT_POUR_OUT: &"jar", JarDraft.HINT_POUR_FLOUR: &"bag_white_bread",
+	JarDraft.HINT_POUR_WATER: &"jug", JarDraft.HINT_STIR: &"spoon", JarDraft.HINT_CLOSE_LID: &"lid",
+}
+## The flour coach points at the nearest bag, whichever bag the usual flour is (ux §25.10).
+const COUNTER_INTRO_KEY: StringName = &"ONBOARD_COUNTER_INTRO"
+const COUNTER_FIRST_KEY: StringName = &"COUNTER_COACH_FIRST"
 ## Read coach in the feed sheet's band: they never block Mix, so they time out like read coaches.
 const NONE: Array[StringName] = [&"none"]
 
@@ -42,7 +60,7 @@ var demo_running: bool = false
 
 var _coach_read: bool = false
 ## Main-screen coaches go in the card slot, or the toast slot while a card is up; with a sheet open, in the
-## jar band above it. &"card", &"toast" or &"band".
+## jar band above it; at the counter, in the free region's upper part. &"card", &"toast", &"band" or &"counter".
 var _slot: StringName = &"card"
 var _point: Control = null
 var _token: int = 0
@@ -58,6 +76,11 @@ var _resume_page: StringName = &""
 var _b2_ms: int = 0
 ## prepare() ran and the note hasn't started its wait yet.
 var _prepared: bool = false
+## The counter coach's next_hint() now (&"" none), and the 3D prop its pointer aims at.
+var _counter_hint: StringName = &""
+var _prop: StringName = &""
+## COUNTER_COACH_FIRST shows: any touch dismisses it.
+var _touch_dismiss: bool = false
 
 
 func _ready() -> void:
@@ -107,6 +130,8 @@ func setup(root: UiRoot) -> void:
 	flow.tour_skip.connect(skip_tour)
 	ui.smell_finished.connect(_on_smell_finished)
 	ui.feed_sequence_finished.connect(_on_feed_finished)
+	ui.hand_flow.changed.connect(_on_counter_changed)
+	ui.hand_flow.ended.connect(_on_hand_ended)
 	ui.inspect_sheet.result_shown.connect(func(_r: InspectionReadout) -> void:
 		if beat == &"b5":
 			_inspect_seen = true
@@ -116,6 +141,12 @@ func setup(root: UiRoot) -> void:
 	ui.hud.layout_changed.connect(func() -> void:
 		if _slot == &"toast" and coach.is_shown():
 			_place())
+	# A wrapped label measures its height only once it has its width: the first coach of a run came out as tall
+	# as one word per line (seen on the counter in the layout matrix). Placing again when the minimum settles
+	# fixes it; _place() sets the same minimum each time, so this never loops.
+	coach.minimum_size_changed.connect(func() -> void:
+		if coach.is_shown():
+			_place.call_deferred())
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null:
 		# B2 advances when the player has handled the jar: the view's interaction_ended (not the UI's own busy
@@ -157,7 +188,7 @@ func prepare() -> void:
 	badge.visible = false
 	session.begin_demo()
 	ui.flow_sheet.tour_mode = true
-	ui.feed_sheet.tour = false
+	ui.hand_flow.tour = false
 	ui.inspect_sheet.tour_only = &""
 	ui.hud.visible = false
 	ui.hud.set_tour_allowed(NONE)
@@ -260,8 +291,6 @@ func _on_sheet_opened(sheet_id: StringName) -> void:
 		_slot = &"band"
 		_place.call_deferred()
 		spotlight.point_at(ui.inspect_sheet.chips[InspectSheet.KINDS[0]])
-	elif beat == &"b7" and sheet_id == &"feed" and _feed_coaches:
-		_feed_reads()
 
 
 func _on_sheet_closed(sheet_id: StringName) -> void:
@@ -376,8 +405,8 @@ func _naming(adopt_path: StringName, open_unlocks: bool) -> void:
 	flow.reshow(&"naming")
 
 
-## After adoption: B7. The tour path keeps its coaches; a skip opens the feed sheet with none.
-## True when on_adopted() will open the feed sheet at once (B7 with no coaches: the skip paths).
+## After adoption: B7. The tour path keeps its coaches; a skip opens the counter with none.
+## True when on_adopted() will open the counter at once (B7 with no coaches: the skip paths).
 func adopt_opens_feed() -> bool:
 	return active and not (path == &"tour" and _peak)
 
@@ -392,24 +421,86 @@ func on_adopted() -> void:
 func _b7(coaches: bool) -> void:
 	beat = &"b7"
 	_feed_coaches = coaches
-	ui.feed_sheet.tour = true
+	_counter_hint = &""
+	# B7's feed: the hint always on, "Do it for me" in full (no Skip).
+	ui.hand_flow.tour = coaches
 	if coaches:
 		ui.hud.set_tour_allowed([&"feed"])
 		_do(&"ONBOARD_FEED_COACH", ui.hud.bar_button(&"feed"))
 	else:
 		ui.hud.set_tour_allowed([])
 		_hide_coach()
-		ui.open_sheet(&"feed")
+		ui.open_counter()
 
 
-## B7 in the sheet: two read coaches in the jar band, ringing the discard line, then the schedule tiles.
-## They never block Mix (no catcher).
-func _feed_reads() -> void:
-	_slot = &"band"
-	_read(&"ONBOARD_FEED_DISCARD", ui.feed_sheet.discard_label, func() -> void:
-		if beat == &"b7" and ui.feed_sheet.is_open():
-			_read(&"ONBOARD_FEED_SCHEDULE", ui.feed_sheet.rows[&"soon"].get_parent() as Control, _hide_coach),
-		false)
+## UiRoot opened the counter (`visit` counts the visits, this one included). B7 with coaches: the intro read once,
+## then the do coaches. Else the first visit ever outside the tour: COUNTER_COACH_FIRST, dismissed by any touch.
+func on_counter_opened(visit: int) -> void:
+	_counter_hint = &""
+	if active and beat == &"b7" and _feed_coaches:
+		_slot = &"counter"
+		_read(COUNTER_INTRO_KEY, null, func() -> void:
+			if beat == &"b7" and _feed_coaches and ui.hand_flow.is_active():
+				_on_counter_changed(), false)
+	elif visit == 1:
+		_slot = &"counter"
+		_read(COUNTER_FIRST_KEY, null, Callable(), false)
+		_touch_dismiss = true
+
+
+## B7: after every move the coach re-aims at the next usual move from the jar as it is (ux §25.10). Nothing waits.
+func _on_counter_changed() -> void:
+	if beat != &"b7" or not _feed_coaches or not active or _coach_read:
+		return
+	var d: JarDraft = ui.hand_flow.draft
+	if d == null:
+		return
+	var hint: StringName = d.next_hint()
+	if hint == _counter_hint:
+		return
+	_counter_hint = hint
+	var key: StringName = COUNTER_COACH.get(hint, &"")
+	if key == &"":
+		_token += 1
+		_hide_coach()
+		return
+	_prop = COUNTER_PROP.get(hint, &"")
+	_do_in(key, null, &"counter", CounterNotes.hint_args(d))
+
+
+## Any touch dismisses COUNTER_COACH_FIRST (the touch still goes on to the counter).
+func _input(event: InputEvent) -> void:
+	if not _touch_dismiss:
+		return
+	var touch := event as InputEventScreenTouch
+	var mb := event as InputEventMouseButton
+	if (touch != null and touch.pressed) or (mb != null and mb.pressed):
+		_touch_dismiss = false
+		advance_read()
+
+
+## The feed ended: its coach goes. Applied goes on through feed_sequence_finished (ONBOARD_FEED_DONE, then B8).
+## Any other ending (✕, a refusal, mold or an expired draft) leaves B7 open: with coaches on, the Feed coach
+## comes back so the tour can go on.
+func _on_hand_ended(ending: StringName, _result: ActionResult, _preview: FeedPreview) -> void:
+	_touch_dismiss = false
+	_counter_hint = &""
+	_prop = &""
+	if _slot == &"counter":
+		_slot = &"card"
+		if _coach_read or coach.is_shown():
+			_token += 1
+			_coach_read = false
+			_hide_coach()
+	if beat != &"b7" or not active:
+		return
+	_token += 1
+	_hide_coach()
+	if ending == JarDraft.ENDING_APPLIED:
+		return
+	if _feed_coaches and session != null and session.get_snapshot().can_feed:
+		ui.hud.set_tour_allowed([&"feed"])
+		_do(&"ONBOARD_FEED_COACH", ui.hud.bar_button(&"feed"))
 
 
 func _on_feed_finished() -> void:
@@ -444,7 +535,7 @@ func finish() -> void:
 	ui.hud.visible = true
 	ui.hud.modulate.a = 1.0
 	ui.flow_sheet.tour_mode = false
-	ui.feed_sheet.tour = false
+	ui.hand_flow.tour = false
 	ui.inspect_sheet.tour_only = &""
 	ui.apply_snapshot(session.get_snapshot())
 	ended.emit()
@@ -483,12 +574,17 @@ func open_settings_from_page() -> void:
 
 # ------------------------------------------------------------------ coach marks
 func _do(key: StringName, target: Control) -> void:
+	_do_in(key, target, &"card")
+
+
+## A do coach in a given slot, with its text's placeholders (the hand feed's grams).
+func _do_in(key: StringName, target: Control, slot: StringName, args: Dictionary = {}) -> void:
 	_token += 1
 	_coach_read = false
 	_after_read = Callable()
 	catcher.visible = false
-	_slot = &"card"
-	_show_coach(key, target)
+	_slot = slot
+	_show_coach(key, target, args)
 
 
 ## A read coach: advances on a tap anywhere (the catcher on the main screen, the mark itself in a sheet's
@@ -498,7 +594,7 @@ func _read(key: StringName, target: Control, then: Callable, block: bool = true)
 	var token: int = _token
 	_coach_read = true
 	_after_read = then
-	if not ui.sheets.has_open_sheet():
+	if not ui.sheets.has_open_sheet() and _slot != &"counter":
 		_slot = &"toast" if ui.card.is_shown() else &"card"
 	catcher.visible = block and not ui.sheets.has_open_sheet()
 	_show_coach(key, target)
@@ -521,10 +617,12 @@ func advance_read() -> void:
 		next.call()
 
 
-func _show_coach(key: StringName, target: Control) -> void:
+func _show_coach(key: StringName, target: Control, args: Dictionary = {}) -> void:
 	_point = target
 	spotlight.point_at(target)
-	coach.present(tr(key), beat != &"b1" and beat != &"b4")
+	# "Skip tour" only while a tour runs: the counter's first-visit coach is outside it (ux §25.10).
+	var skip: bool = active and beat != &"b1" and beat != &"b4" and key != COUNTER_FIRST_KEY
+	coach.present(tr(key).format(args) if not args.is_empty() else tr(key), skip)
 	_place.call_deferred()
 
 
@@ -552,6 +650,14 @@ func _place() -> void:
 			var s: Sheet = ui.sheets.sheet(ui.sheets.current_id())
 			var bottom: float = s.open_top() if s != null else ui.hud.bar_top()
 			y = bottom - COACH_GAP - h
+		&"counter":
+			# The free region's upper part, its pointer down at the prop when the prop is below (ux §25.10).
+			var region: Rect2 = ui.counter.free_region()
+			y = region.position.y + COACH_GAP
+			var prop: Rect2 = ui.counter.prop_screen_rect(_prop) if _prop != &"" else Rect2()
+			if prop.has_area() and prop.position.y > y + h + CoachMark.POINTER:
+				coach.pointer_dir = 1
+				coach.pointer_x = prop.get_center().x - get_global_rect().position.x - x
 		&"toast":
 			# ux §21.6: under the plate, it follows the plate's live edge while the plate's height eases.
 			y = ui.hud.plate_live_bottom() + COACH_GAP

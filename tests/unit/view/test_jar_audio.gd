@@ -1,26 +1,35 @@
 extends TestCase
 ## Audio rules (audio-direction.md §3, §5, §6): which file plays for which beat, buses, that every
 ## mapped file exists, that JarAudio leaves Master alone (D-081), that an idle game is silent (D-082), and
-## the settle and Skip fades (D-083).
+## the settle and the Skip's fade (D-083, on 6D's pour loops since the quick feed retired, audio-direction §11.8).
 
 const U := preload("res://tests/unit/view/view_test_util.gd")
 
 
+## Moved for sound-6d's retire (ab4b20a): FEED holds only the settle now, and the loops and the bag tips are
+## mapped files too.
 func test_every_mapped_file_exists_and_imports() -> void:
 	var files: Array[String] = []
 	files.append_array(JarAudio.FEEDBACK.values())
 	files.append_array(JarAudio.FEED.values())
-	files.append_array(["glass_tink", "starter_poke", "lid_lift", "lid_set", "sheet_open", "sheet_close",
+	files.append_array(JarAudio.LOOPS)
+	for flour: StringName in SimConstants.FLOURS:
+		files.append(JarAudio.BAG_TIP % String(flour))
+	files.append_array(JarAudio.LID.values())
+	files.append_array([JarAudio.JAR_LIFT, JarAudio.JAR_SET_DOWN])
+	files.append_array(["glass_tink", "starter_poke", "sheet_open", "sheet_close",
 			"smell_swell", "event_chime", "event_chime_soft", "mold_found", "starter_new"])
 	for i: int in 6:
 		files.append("bubble_pop_%d" % (i + 1))
+	for i: int in JarAudio.THREAD_TICKS:
+		files.append(JarAudio.THREAD_TICK % (i + 1))
 	for f: String in files:
 		check(ResourceLoader.exists(JarAudio.DIR + f + ".wav"), "%s.wav imports" % f)
 
 
 func test_beats_map_to_their_sounds() -> void:
 	check_eq(JarAudio.FEED[&"settle"], "band_snap", "settle snaps the band")
-	check_eq(JarAudio.FEED[&"scoop"], "feed_scoop", "scoop")
+	check(not JarAudio.FEED.has(&"scoop"), "the quick feed's beats are gone (D-116)")
 	check_eq(JarAudio.FEEDBACK[&"tick"], "ui_tick", "tick")
 	check(not JarAudio.FEEDBACK.has(&"preview"), "no volume preview: the slider is gone (D-081)")
 	check(not JarAudio.FEEDBACK.has(&"poke"), "a poke's pulse has no sound")
@@ -29,7 +38,70 @@ func test_beats_map_to_their_sounds() -> void:
 	check_eq(JarAudio.event_file(&"hungry_again", &"nudge"), "event_chime", "nudge chime")
 	check_eq(JarAudio.bus_for("ui_tap"), &"Ui", "clicks on Ui")
 	check_eq(JarAudio.bus_for("sheet_open"), &"Ui", "sheet air on Ui")
-	check_eq(JarAudio.bus_for("feed_pour"), &"Sfx", "feed on Sfx")
+	check_eq(JarAudio.bus_for("starter_pour"), &"Sfx", "feed on Sfx")
+
+
+## 6B (audio-direction §9.2, D-099): JarHold's lift and set-down, JarLid's events by cause, the thread
+## ticks' variant per spot and their 30 ms gap, and the view's own feedback ticks staying quiet.
+func test_6b_hold_and_lid_events_play_their_files() -> void:
+	await U.tree_ready()
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var a := JarAudio.new()
+	tree.root.add_child(a)
+	a.set_process(false)
+	var got: Array[String] = []
+	a.voice_started.connect(func(f: String) -> void: got.append(f))
+	a.on_hold(JarHold.LIFTING, JarHold.ON_COUNTER)
+	a.on_hold(JarHold.HELD, JarHold.LIFTING)
+	a.on_hold(JarHold.SETTING_DOWN, JarHold.HELD)
+	a.on_hold(JarHold.LIFTING, JarHold.SETTING_DOWN)
+	a.on_hold(JarHold.SETTING_DOWN, JarHold.LIFTING)
+	a.on_hold(JarHold.ON_COUNTER, JarHold.SETTING_DOWN)
+	check_eq(got, ["jar_lift", "jar_set_down"] as Array[String], "one lift, one set-down; a turnaround plays neither")
+	got.clear()
+	a.tick(1.0)
+	for e: StringName in [&"free", &"snug", &"set", &"rest", &"rattle", &"knock"]:
+		a.on_lid(e, JarLid.CAUSE_AUTO)
+	check_eq(got, ["lid_free", "lid_snug", "lid_set", "lid_rest", "lid_rattle"] as Array[String],
+		"each event its file; the knocks are in lid_rattle")
+	got.clear()
+	a.tick(1.0)
+	for e: StringName in [&"free", &"snug", &"tick_3"]:
+		a.on_lid(e, JarLid.CAUSE_SNAP)
+	check(got.is_empty(), "a snap is silent")
+	for e: StringName in [&"free", &"tick_1"]:
+		a.on_lid(e, JarLid.CAUSE_PLAYER)
+		a.on_lid(e, JarLid.CAUSE_ASSIST)
+	check_eq(got.size(), 3, "player and assist trips sound too (the second tick in the same moment is dropped)")
+	got.clear()
+	a.tick(1.0)
+	for k: int in range(1, 8):
+		a.tick(JarAudio.THREAD_GAP_S + 0.001)
+		a.on_lid(StringName("tick_%d" % k), JarLid.CAUSE_PLAYER)
+	check_eq(got, ["lid_thread_tick_2", "lid_thread_tick_3", "lid_thread_tick_4", "lid_thread_tick_1",
+		"lid_thread_tick_2", "lid_thread_tick_3", "lid_thread_tick_4"] as Array[String], "tick k plays variant k % 4 + 1")
+	got.clear()
+	a.tick(1.0)
+	a.tick(1.0)
+	a.on_lid(&"tick_5", JarLid.CAUSE_AUTO)
+	a.on_lid(&"tick_4", JarLid.CAUSE_AUTO)
+	a.tick(JarAudio.THREAD_GAP_S * 0.5)
+	a.on_lid(&"tick_3", JarLid.CAUSE_AUTO)
+	a.tick(JarAudio.THREAD_GAP_S * 0.6)
+	a.on_lid(&"tick_2", JarLid.CAUSE_AUTO)
+	check_eq(got, ["lid_thread_tick_2", "lid_thread_tick_3"] as Array[String],
+		"the first crossing plays; others within THREAD_GAP_S are dropped, never queued")
+	got.clear()
+	a.tick(1.0)
+	a.quiet_feedback = true
+	a.on_feedback(&"tick")
+	a.quiet_feedback = false
+	check(got.is_empty(), "the view's own feedback tick plays no ui_tick")
+	a.on_feedback(&"tick")
+	check_eq(got, ["ui_tick"] as Array[String], "a UI tick still does")
+	check(not JarAudio.FEEDBACK.has(&"lid_free") and not JarAudio.FEEDBACK.has(&"lid_snug"),
+		"lid_free and lid_snug come from JarLid, not from FEEDBACK (director)")
+	a.free()
 
 
 ## D-081: no in-app sound or volume setting. JarAudio has no way to mute or turn down Master, and a running
@@ -105,92 +177,20 @@ func test_d_082_idle_is_silent() -> void:
 	world.free()
 
 
-## D-083, a normal settle (audio-direction §5): feed_stir (1.8 s) is still sounding when the settle comes
-## 1.2 s in, and band_snap starts at the settle while the stir fades out over 120 ms.
-func test_d_083_a_normal_settle_snaps_at_once_over_the_stir_fade() -> void:
+## D-083 on 6D (audio-direction §11.2, moved for sound-6d's retire, ab4b20a): a normal settle snaps at once, and
+## a pour loop still sounding keeps its own POUR_FADE_S.
+func test_d_083_a_normal_settle_snaps_at_once() -> void:
 	var a: JarAudio = await _audio()
 	var started: Array[String] = []
 	a.voice_started.connect(func(file: String) -> void: started.append(file))
-	a.on_feed(&"stir")
+	a.start_loop("starter_pour")
 	a.tick(1.2)
-	var i: int = a.voices(&"Sfx").find("feed_stir")
-	check(i >= 0, "the stir is still sounding at the settle")
+	a.stop_loop("starter_pour")
 	a.on_feed(&"settle")
-	check_eq(started, ["feed_stir", "band_snap"] as Array[String], "band_snap starts at the settle")
-	a.tick(JarAudio.SETTLE_FADE_S * 0.5)
-	if i >= 0:
-		check(a.voice_db(&"Sfx", i) < -3.0, "the stir is fading (%.1f dB)" % a.voice_db(&"Sfx", i))
-	a.tick(JarAudio.SETTLE_FADE_S * 0.5 + 0.001)
-	check_eq(a.voices(&"Sfx").count("feed_stir"), 0, "the stir is gone 120 ms after the settle")
+	check_eq(started, ["starter_pour", "band_snap"] as Array[String], "band_snap starts at the settle")
+	a.tick(JarAudio.POUR_FADE_S + 0.001)
+	check_eq(a.voices(&"Sfx").count("starter_pour"), 0, "the pour is gone after its fade")
 	check_eq(a.voices(&"Sfx").count("band_snap"), 1, "the snap plays on")
-	a.free()
-
-
-## D-083, Skip at its worst moment (audio-direction §5): 0.53 s in, on the discard plop, before the stir.
-## The plop fades out over 80 ms and band_snap starts as the fade ends, never at the tap, so the two
-## never sound together.
-func test_d_083_skip_on_the_discard_plop_snaps_80_ms_later() -> void:
-	var a: JarAudio = await _audio()
-	var started: Array[String] = []
-	a.voice_started.connect(func(file: String) -> void: started.append(file))
-	a.on_feed(&"discard")
-	a.tick(0.53)
-	var i: int = a.voices(&"Sfx").find("feed_discard")
-	check(i >= 0, "the plop is sounding 0.53 s in")
-	a.on_feed_skip()
-	a.on_feed(&"settle")
-	check(not started.has("band_snap"), "no band_snap at the tap")
-	var waited: float = 0.0
-	var mid_db: float = 0.0
-	var overlap: bool = false
-	while not started.has("band_snap") and waited < 0.5:
-		a.tick(0.001)
-		waited += 0.001
-		if i >= 0 and absf(waited - 0.04) < 0.0005:
-			mid_db = a.voice_db(&"Sfx", i)
-		var v: PackedStringArray = a.voices(&"Sfx")
-		if v.has("band_snap") and v.has("feed_discard"):
-			overlap = true
-	check(started.has("band_snap"), "band_snap starts")
-	check_between(waited, JarAudio.SKIP_FADE_S - 1e-6, JarAudio.SKIP_FADE_S + 0.0015,
-		"band_snap starts 80 ms after the tap")
-	check(mid_db < -3.0, "the plop fades rather than cuts (%.1f dB halfway)" % mid_db)
-	check(not a.voices(&"Sfx").has("feed_discard"), "the plop is gone when the snap starts")
-	check(not overlap, "the plop and the snap never sound together")
-	a.free()
-
-
-## D-083: on a Skip every feed sound still playing fades (hooch, discard, scoop, pour and stir), not only
-## the stir. A Skip with nothing playing still snaps 80 ms after the tap.
-func test_d_083_skip_fades_every_feed_sound() -> void:
-	var a: JarAudio = await _audio()
-	var started: Array[String] = []
-	a.voice_started.connect(func(file: String) -> void: started.append(file))
-	for step: StringName in [&"hooch", &"discard", &"scoop", &"pour", &"stir"]:
-		a.on_feed(step)
-	a.tick(0.1)
-	check_eq(a.live_count(&"Sfx"), 5, "five feed sounds at once")
-	a.on_feed_skip()
-	a.on_feed(&"settle")
-	a.tick(JarAudio.SKIP_FADE_S - 0.001)
-	check_eq(a.live_count(&"Sfx"), 5, "all five are still fading just before 80 ms")
-	var louder: int = 0
-	for k: int in JarAudio.SFX_POOL:
-		if a.voices(&"Sfx")[k] != "" and a.voice_db(&"Sfx", k) > -20.0:
-			louder += 1
-	check_eq(louder, 0, "every one of them has faded below -20 dB")
-	check(not started.has("band_snap"), "no snap yet")
-	a.tick(0.002)
-	check_eq(Array(a.voices(&"Sfx")).filter(func(f: String) -> bool: return f != ""), ["band_snap"],
-		"at 80 ms the feed sounds are gone and only the snap plays")
-	a.tick(2.0)
-	started.clear()
-	a.on_feed_skip()
-	a.on_feed(&"settle")
-	a.tick(JarAudio.SKIP_FADE_S - 0.001)
-	check(started.is_empty(), "nothing playing: still no snap before 80 ms")
-	a.tick(0.002)
-	check_eq(started, ["band_snap"] as Array[String], "and the snap at 80 ms")
 	a.free()
 
 

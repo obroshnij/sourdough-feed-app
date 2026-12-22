@@ -72,7 +72,7 @@ func test_new_game_start_names_the_gifted_starter() -> void:
 	check(fed.ok and day_one.kind == &"milestone" and day_one.text_key == &"JOURNAL_DAY_ONE_TITLE", "Day one page")
 	check_eq(day_one.body_key(), &"JOURNAL_DAY_ONE_SKIP_BODY", "the skip path's body")
 	check_eq(day_one.args, {"name": "Bramble"}, "{name}")
-	check_eq(fed.journal_entry.text_key, &"JOURNAL_LOG_FEED_AT_PEAK", "fed at its peak")
+	check_eq(fed.journal_entry.text_key, &"JOURNAL_LOG_FEED_FREE_AT_PEAK", "fed at its peak (6D's free line)")
 	again.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
 	var count: int = 0
 	for e: JournalEntry in again.get_journal():
@@ -104,7 +104,9 @@ func test_feed_like_last_time_and_hooch_entries() -> void:
 		"before any feed: 1:1:1 white, pour off")
 	check(s.apply(first).ok, "the first feed (writes Day one)")
 	var m: GameSession = _from_fixture(s, "hooch", clock, {"hooch": 0.3})
-	var preview: FeedPreview = m.plan_feed(&"later", &"whole_wheat", &"stir_in")
+	var medium: FeedAction = FeedAction.from_preset(2.0, &"whole_wheat")
+	medium.hooch_choice = &"stir_in"
+	var preview: FeedPreview = m.preview_feed(medium)
 	check(preview.hooch_step and preview.action.hooch_choice == &"stir_in", "the hooch step, with the choice")
 	check_eq(preview.discard_g, roundi(m.get_starter().mass_g - preview.action.kept_g), "discard in grams")
 	var r: ActionResult = m.apply(preview.action)

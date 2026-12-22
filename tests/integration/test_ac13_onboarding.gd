@@ -1,6 +1,9 @@
 extends SliceCase
 ## Phase 4, AC-13.5 (with EC-26), AC-13.6, AC-13.7 (the save part) and AC-13.8, through the real Session:
 ## Demo, Session.adopt_starter, AdoptStarterAction, and T1's B1 preset `demo_start`.
+## 6D (AC-42.27, D-115, D-121): B7's feed is whatever the player commits at the counter; by default "Do it for
+## me"'s first feed, Session.repeat_feed_action() with no last feed: the recipe's 50/50/50 g white bread, the
+## same grams as 6A's `light` and the old 1:1:1.
 
 const OFF_GRID_S: int = 37
 
@@ -73,7 +76,7 @@ func test_ac_13_7_and_13_8_each_path_writes_one_day_one_entry() -> void:
 		else:
 			check(h.apply(AdoptStarterAction.new(SliceHarness.STARTER_NAME, &"skip")).ok, "skip adopts")
 		h.play(MIN)
-		var first: ActionResult = h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
+		var first: ActionResult = h.apply(_b7_feed(s, String(path)))
 		check(first.ok, "%s: the B7 feed applies" % path)
 		check_eq(String(first.journal_entry.data.get("timing", "")), "on_time",
 			"%s: the B7 feed lands at the peak (game-mechanics §8.1)" % path)
@@ -141,7 +144,8 @@ func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
 		if label != "just after":
 			continue
 		# B7's feed, then a kill and a relaunch: the tour is over and stays over.
-		check(h.apply(FeedAction.from_ratio(1.0, 1.0, &"white_bread")).ok, "B7 feed")
+		check(h.apply(_b7_feed(s, label)).ok, "B7 feed")
+		check(await h.settle_save(), "B7 feed: its save lands within 5 frames (D-116)")
 		h.kill()
 		h.clock.advance(MIN)
 		s = h.launch()
@@ -161,6 +165,16 @@ func test_ac_13_10_a_kill_after_naming_resumes_b7_only_while_at_peak() -> void:
 	var ks: GameSession = k.launch()
 	check(not ks.is_first_run(), "skip: named after the kill")
 	check_eq(ks.get_history().onboarding_path, &"skip", "skip: the save says skip, so no B7 coach")
+
+
+## AC-42.27: the B7 feed "Do it for me" lands (6D): the repeat's first feed, read from the Session as the counter
+## reads it, never from 6A's amounts (removed in wave 3, D-121).
+func _b7_feed(s: GameSession, tag: String) -> FeedAction:
+	var a: FeedAction = s.repeat_feed_action()
+	check(a.kept_g == 50.0 and a.flour_total_g() == 50.0 and a.flour_g.get(&"white_bread", 0.0) == 50.0
+		and a.water_g == 50.0, "%s: B7 is 50/50/50 g white bread (got %s)" % [tag, a.to_dict()])
+	check_eq(a.to_dict(), s.get_feed_recipe().first_feed.to_dict(), "%s: it is the recipe's first feed" % tag)
+	return a
 
 
 func _b1() -> StarterState:

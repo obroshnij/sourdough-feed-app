@@ -15,7 +15,17 @@ stroke also runs around it.
 
 File names: <group>_<canonical id>_<variant>.svg, groups status, action, inspect.
 Plus five utility icons, one variant each: ui_settings, ui_close, ui_back,
-ui_check, ui_chevron_right.
+ui_check, ui_chevron_right. And two info-line icons (D-091, Phase 6A), one variant
+each: info_warming and info_cooling, a thermometer with an up or a down arrow. The
+arrow's direction carries the meaning, never the color. And six hold-bar icons
+(Phase 6B, ux-design §23.2 and §23.4), one variant each: hold_turn_left,
+hold_turn_right, hold_closer, hold_farther, hold_put_back, hold_pick_up. And eight
+6D icons (ux-design §25.6 and §25.14), one variant each: counter_pour_out,
+counter_water, counter_stir, a bag per flour (bag_white_bread, bag_whole_wheat,
+bag_rye, bag_spelt) and ui_chevron_up.
+
+Every SVG imports in Godot at svg/scale 4 with mipmaps (96 px for a 24 pt icon).
+New files get that .import written here, so Godot never picks its 1x default.
 """
 
 import math
@@ -99,6 +109,9 @@ DROP = "M12 11C12 11 7.5 15.3 7.5 17.3A4.5 4.5 0 0 0 16.5 17.3C16.5 15.3 12 11 1
 ORBIT = "M20.18 14.66A8.6 8.6 0 1 1 16.30 4.55"
 ORBIT_HEAD = "M15.31 1.51L16.30 4.55L13.17 5.22"
 SMALL_JAR = rrect(9.5, 9, 14.5, 16, 1.5)
+# Thermometer: a 4 px tube on a 3.6 px bulb, joined where the tube meets the bulb's circle.
+# The bulb is solid and the column runs up the tube. 1.4 px clear to the arrow at the bulb.
+THERMO = "M6 14.31V5.5A2 2 0 0 1 10 5.5V14.31A3.6 3.6 0 1 1 6 14.31Z"
 
 ICONS = {
     # --- Status (ux-design §11 brief). Distinct silhouettes, readable in grayscale.
@@ -187,6 +200,133 @@ def gear():
     return "M" + " L".join("%.2f %.2f" % q for q in pts) + "Z"
 
 
+MERCURY = p("M8 15V10") + circle(8, 17.3, 1.8, True)
+
+
+def arrowhead(tip, direction, length=4.0, spread_deg=35.0):
+    """Two strokes back from tip, opening spread_deg each side of the reversed direction."""
+    dx, dy = direction
+    n = math.hypot(dx, dy)
+    bx, by = -dx / n, -dy / n
+    c, s = math.cos(math.radians(spread_deg)), math.sin(math.radians(spread_deg))
+    a = (tip[0] + length * (bx * c - by * s), tip[1] + length * (bx * s + by * c))
+    b = (tip[0] + length * (bx * c + by * s), tip[1] + length * (-bx * s + by * c))
+    return "M%.2f %.2fL%.2f %.2fL%.2f %.2f" % (a[0], a[1], tip[0], tip[1], b[0], b[1])
+
+
+def turn(right):
+    """6B hold bar: the jar turning about its own axis. The orbit is a flat ellipse (a turntable seen
+    from a little above), so it never reads as inspect_development's round orbit. Its back half is
+    hidden by the jar; the arrowhead rides the front half, low on the side the jar turns toward.
+    The left icon is the exact mirror of the right one."""
+    m = 1.0 if right else -1.0                              # mirror about x = 12
+    cx, cy, rx, ry = 12.0, 14.0, 9.0, 4.0
+    a0, a1 = math.radians(200.0), math.radians(40.0)       # tail upper left, head lower right
+    x0, y0 = cx + m * rx * math.cos(a0), cy + ry * math.sin(a0)
+    x1, y1 = cx + m * rx * math.cos(a1), cy + ry * math.sin(a1)
+    tangent = (m * rx * math.sin(a1), -ry * math.cos(a1))    # direction of travel at the head
+    head = arrowhead((x1, y1), tangent)
+    jar = rrect(9, 5, 15, 12.5, 1.5) + "M10 2.8H14"          # symmetric about x = 12
+    sweep = 0 if right else 1
+    orbit = "M%.2f %.2fA%g %g 0 0 %d %.2f %.2f" % (x0, y0, rx, ry, sweep, x1, y1)
+    return p(jar) + p(orbit) + p(head)
+
+
+LENS = ring(10.5, 10.5, 6.5)
+HANDLE = "M15.2 15.2L20.5 20.5"
+# An open right hand, palm toward the player, fingers up: four U-shaped fingers 3 px wide on a
+# rounded palm, the thumb out to the left.
+HAND = ("M8 13.5V6A1.5 1.5 0 0 1 11 6V11.5"
+        "M11 11.5V4.5A1.5 1.5 0 0 1 14 4.5V11.5"
+        "M14 11.5V5.5A1.5 1.5 0 0 1 17 5.5V12"
+        "M17 12V8.5A1.5 1.5 0 0 1 20 8.5V14.5C20 18.4 17.4 21 13.8 21H12.6"
+        "C10.5 21 8.8 20 7.6 18.4L4.4 14A1.5 1.5 0 0 1 6.9 12.3L8 13.5")
+
+
+# --- 6D counter (ux-design §25.6, §25.14), requested by T3. One variant each.
+def _turned(pt, c, deg):
+    """pt turned deg clockwise (screen y down) about c."""
+    a = math.radians(deg)
+    x, y = pt[0] - c[0], pt[1] - c[1]
+    return (c[0] + x * math.cos(a) - y * math.sin(a), c[1] + x * math.sin(a) + y * math.cos(a))
+
+
+def _xy(pt):
+    return "%.2f %.2f" % pt
+
+
+def pour_out():
+    """The jar tipping: the house jar's shape with its lid off (an open 9 x 11 body, a lip 1 px proud each
+    side), turned 120 degrees clockwise so the mouth faces down and right, and a drop leaving the low lip.
+    Plain paths: the rotation is baked into the points (circular corners stay circular)."""
+    c, deg, w, h, r = (10.0, 8.85), 120.0, 9.0, 11.0, 2.5   # placed inside the 2 px safe margin
+    loc = lambda x, y: _turned((c[0] - w / 2 + x, c[1] - h / 2 + y), c, deg)
+    body = ("M" + _xy(loc(0, 0)) + "L" + _xy(loc(0, h - r)) + "A%g %g 0 0 0 %s" % (r, r, _xy(loc(r, h)))
+            + "L" + _xy(loc(w - r, h)) + "A%g %g 0 0 0 %s" % (r, r, _xy(loc(w, h - r)))
+            + "L" + _xy(loc(w, 0)))
+    lip = "M" + _xy(loc(-1, 0)) + "L" + _xy(loc(w + 1, 0))
+    lx, ly = loc(w, 0)                                   # the low end of the mouth
+    x, y, k = lx + 0.6, ly + 1.6, 0.85                   # the drop's tip and size
+    drop = ("M%.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fA%.2f %.2f 0 0 0 %.2f %.2fC%.2f %.2f %.2f %.2f %.2f %.2fZ"
+            % (x, y, x, y, x - 1.6 * k, y + 1.9 * k, x - 1.6 * k, y + 2.6 * k, 1.6 * k, 1.6 * k,
+               x + 1.6 * k, y + 2.6 * k, x + 1.6 * k, y + 1.9 * k, x, y, x, y))
+    return p(body) + p(lip) + p(drop, True)
+
+
+# The water jug (kitchen_props' Prop_Water_Jug): a pulled spout to the left, a loop handle, water inside.
+JUG = "M4.5 4.5C6.6 4.9 7.5 6.2 7.5 8.5V18.5A2.5 2.5 0 0 0 10 21H14A2.5 2.5 0 0 0 16.5 18.5V4.5Z"
+JUG_HANDLE = "M16.5 8H17.5A2.5 2.5 0 0 1 20 10.5V13A2.5 2.5 0 0 1 17.5 15.5H16.5"
+JUG_WATER = "M9.5 12.5Q10.75 11.3 12 12.5T14.5 12.5"
+
+
+def stir():
+    """The 6D round spoon, its bowl seen at an angle, and the stir as a flat ellipse in front of it with an
+    arrowhead: the same "it goes around" language as hold_turn_*, with the spoon in place of the jar."""
+    cx, cy, rx, ry = 12.0, 15.5, 8.5, 4.0
+    a0, a1 = math.radians(165.0), math.radians(15.0)     # the front half, left to right
+    x0, y0 = cx + rx * math.cos(a0), cy + ry * math.sin(a0)
+    x1, y1 = cx + rx * math.cos(a1), cy + ry * math.sin(a1)
+    orbit = "M%.2f %.2fA%g %g 0 0 0 %.2f %.2f" % (x0, y0, rx, ry, x1, y1)
+    head = arrowhead((x1, y1), (rx * math.sin(a1), -ry * math.cos(a1)), length=3.5)
+    bowl = '  <ellipse cx="11" cy="13.3" rx="3" ry="2.2"/>\n'
+    return bowl + p("M13.3 11.6L18.5 3") + p(orbit) + p(head)
+
+
+def paper_bag(x0, x1, top, crimp, bottom=21.0):
+    """An open paper flour bag with a crimped top edge: straight sides, 2 px bottom corners, and the crimp's
+    points as (x, y) pairs between the two top corners."""
+    edge = "M%g %g" % (x0, top) + "".join("L%g %g" % q for q in crimp) + "L%g %g" % (x1, top)
+    body = "M%g %gV%gA2 2 0 0 0 %g %gH%gA2 2 0 0 0 %g %gV%g" % (
+        x0, top, bottom - 2, x0 + 2, bottom, x1 - 2, x1, bottom - 2, top)
+    return p(edge) + p(body)
+
+
+def _crimp(x0, x1, top, teeth, depth=2.0):
+    w = (x1 - x0) / teeth
+    pts = []
+    for k in range(teeth):
+        pts.append((x0 + w * (k + 0.5), top - depth))
+        if k < teeth - 1:
+            pts.append((x0 + w * (k + 1), top))
+    return pts
+
+
+# Each bag follows its prop (art-direction §24.6.3): white_bread tall with one wide band, whole_wheat
+# shorter with a label, rye short and wide with two thin bands, spelt a round sack with a gathered top
+# and three stripes. The shapes differ, not only the prints (hard rule 7). The props' rolled tops are
+# drawn as a crimped paper edge: a roll drawn at 24 px reads as a jar lid (checked, art §11).
+BAG_WHITE = (paper_bag(6.5, 17.5, 6.0, _crimp(6.5, 17.5, 6.0, 3))
+             + p("M6.9 12.5H17.1V16H6.9Z", True))
+BAG_WHOLE_WHEAT = (paper_bag(5.5, 18.5, 8.5, _crimp(5.5, 18.5, 8.5, 3))
+                   + p(rrect(9, 12.25, 15, 17.25, 1)))
+# A wide bag with evenly spaced points reads as a crown, so rye's crimp is uneven.
+BAG_RYE = (paper_bag(4, 20, 10.5, [(7, 7.5), (10, 10.5), (12, 8.5), (14, 10.5), (17, 7.5)])
+           + p("M4 15.5H20") + p("M4 18.5H20"))
+BAG_SPELT = (p("M9.5 9C6.4 9.8 5 11.8 5 14.5V18.5A2.5 2.5 0 0 0 7.5 21H16.5A2.5 2.5 0 0 0 19 18.5V14.5"
+               "C19 11.8 17.6 9.8 14.5 9Z")
+             + p("M9 9H15") + p("M10 9L8 4.5H16L14 9") + p("M9 13.5V18M12 13V18M15 13.5V18"))
+
+
 # Utility icons for the HUD and sheets (requested by T3). One variant each.
 UI = {
     "ui_settings": p(gear()) + circle(12, 12, 2.8),
@@ -194,6 +334,29 @@ UI = {
     "ui_back": p("M15 5L8 12L15 19"),
     "ui_check": p("M5 12.5L10 17.5L19 7"),
     "ui_chevron_right": p("M9 5L16 12L9 19"),
+    # HUD info line (D-091): shown before "warming up" and "cooling down" while the jar catches up
+    # to a new place's temperature. Same thermometer, the arrow says which way.
+    "info_warming": p(THERMO) + MERCURY + p("M17.5 19.5V5") + p("M15 7.5L17.5 5L20 7.5"),
+    "info_cooling": p(THERMO) + MERCURY + p("M17.5 5V19.5") + p("M15 17L17.5 19.5L20 17"),
+    # 6B hold bar (ux-design §23.4) and Inspect's "Pick it up" chip (§23.2), requested by T3.
+    # Both Turn buttons share the label "Turn": the arrowhead's side is the only difference.
+    "hold_turn_left": turn(right=False),
+    "hold_turn_right": turn(right=True),
+    "hold_closer": p(LENS) + p(HANDLE) + p("M10.5 7.5V13.5") + p("M7.5 10.5H13.5"),
+    "hold_farther": p(LENS) + p(HANDLE) + p("M7.5 10.5H13.5"),
+    "hold_put_back": p("M12 3V14.5") + p("M7.5 10L12 14.5L16.5 10") + p("M4 20H20"),
+    "hold_pick_up": p(HAND),
+    # 6D counter bar (ux-design §25.6): Pour out, Water and Stir. Flour shows the current bag's icon.
+    "counter_pour_out": pour_out(),
+    "counter_water": p(JUG) + p(JUG_HANDLE) + p(JUG_WATER),
+    "counter_stir": stir(),
+    # The Flour button (the current bag) and the flour tray's chips (24 pt). Ids are vision.md's flour ids.
+    "bag_white_bread": BAG_WHITE,
+    "bag_whole_wheat": BAG_WHOLE_WHEAT,
+    "bag_rye": BAG_RYE,
+    "bag_spelt": BAG_SPELT,
+    # The counter's handle (ux-design §25.14), 16 pt: ui_chevron_right turned a quarter turn up.
+    "ui_chevron_up": p("M5 15L12 8L19 15"),
 }
 
 STATUS_TONES = {   # ux-design §11 / §16.1: tone, pill fill
@@ -220,7 +383,25 @@ def write_all():
         with open(path, "w") as f:
             f.write(HEAD + body + "</svg>\n")
         written.append(path)
+    for path in written:
+        write_import_if_missing(path)
     return written
+
+
+IMPORT_REFERENCE = os.path.join(OUT, "ui_settings.svg.import")
+
+
+def write_import_if_missing(svg_path):
+    """Give a new icon the same import params as the rest (svg/scale 4, mipmaps). Godot fills in the
+    uid and the paths on the next --import. Existing .import files are never touched."""
+    imp = svg_path + ".import"
+    if os.path.exists(imp):
+        return
+    ref = open(IMPORT_REFERENCE).read()
+    params = ref[ref.index("[params]"):]
+    with open(imp, "w") as f:
+        f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n' + params)
+    print("WROTE %s (svg/scale 4, mipmaps)" % imp)
 
 
 def check():

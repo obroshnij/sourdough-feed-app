@@ -46,7 +46,7 @@ func test_events_wait_for_sheets_then_show_by_priority() -> void:
 	var act: Button = ui.card.buttons.get_node(^"EventAct") as Button
 	act.pressed.emit()
 	await wait(0.4)
-	check(ui.feed_sheet.is_open(), "'Feed it' opens the feed sheet")
+	check(ui.hand_feeding() and ui.counter.visible, "'Feed it' opens the counter (6D, D-115)")
 
 
 func test_withdrawn_card_hides() -> void:
@@ -163,9 +163,7 @@ func _bus_has(sig: StringName) -> bool:
 
 func test_journal_keeps_uid_order() -> void:
 	await boot("at_peak")
-	await tap_action(&"feed")
-	ui.feed_sheet.done_button.pressed.emit()
-	await ui.feed_sequence_finished
+	check_eq(await feed_at_counter(), &"", "the counter opens")
 	ui.card.dismiss()
 	await tap_action(&"journal")
 	var sheet: JournalSheet = ui.journal_sheet
@@ -187,9 +185,7 @@ func test_journal_keeps_uid_order() -> void:
 func test_forecast_becomes_the_hint_after_a_feed() -> void:
 	await boot("at_peak")
 	check_eq(ui.hud.hint_label.text, tr(&"STATUS_AT_PEAK_HINT"), "at peak, the state's own hint")
-	await tap_action(&"feed")
-	ui.feed_sheet.done_button.pressed.emit()
-	await ui.feed_sequence_finished
+	check_eq(await feed_at_counter(), &"", "the counter opens")
 	var window: StringName = session.get_forecast_window_key()
 	if window == &"":
 		skip("no forecast window right after this feed")

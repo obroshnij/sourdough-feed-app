@@ -10,7 +10,8 @@ extends TestCase
 
 const U := preload("res://tests/unit/view/view_test_util.gd")
 const DT: float = 1.0 / 60.0
-const FEED_STEPS: Array[StringName] = [&"hooch", &"discard", &"scoop", &"pour", &"stir", &"settle"]
+## 6D keeps one feed beat, the settle (D-116): the quick feed's five retired with the sequence (audio §11.8).
+const FEED_STEPS: Array[StringName] = [&"settle"]
 const CHIMES: Array[String] = ["event_chime", "event_chime_soft", "mold_found"]
 ## T3's AC-23.3 seam: a zero-height jar region while a full sheet covers the jar.
 const COVERED: Rect2 = Rect2(0.0, 52.0, 390.0, 0.0)
@@ -149,13 +150,14 @@ func test_ac_22_7_pools_never_exceed_6_sfx_2_ui_under_100_pokes_then_a_feed() ->
 
 func test_ac_22_7_a_full_pool_stops_its_oldest_voice_with_a_40_ms_fade() -> void:
 	var a: JarAudio = world.audio
-	var fill: Array[String] = ["feed_stir", "feed_pour", "smell_swell", "mold_found", "starter_new", "feed_scoop"]
+	# One-shots on Sfx that outlast the test (the quick feed's files retired in 6D, audio-direction §11.8).
+	var fill: Array[String] = ["event_chime", "mold_discard", "smell_swell", "mold_found", "starter_new", "stir_circle_1"]
 	for f: String in fill:
 		check(_length(f) > 0.2, "%s outlasts the test (%.2f s)" % [f, _length(f)])
 		a.play(f)
 		a.tick(0.001)
 	check_eq(a.live_count(&"Sfx"), 6, "pool full")
-	check_eq(a.voices(&"Sfx")[0], "feed_stir", "voice 0 is the oldest")
+	check_eq(a.voices(&"Sfx")[0], "event_chime", "voice 0 is the oldest")
 	started.clear()
 	a.play("glass_tink")
 	check_eq(a.live_count(&"Sfx"), 6, "still 6 voices: the new one waits for the fade")
@@ -163,7 +165,7 @@ func test_ac_22_7_a_full_pool_stops_its_oldest_voice_with_a_40_ms_fade() -> void
 	a.tick(0.02)
 	var db: float = a.voice_db(&"Sfx", 0)
 	check(db < -1.0 and db > JarAudio.SILENT_DB, "the oldest is fading at 20 ms, %.1f dB" % db)
-	check_eq(a.voices(&"Sfx")[0], "feed_stir", "and still sounding")
+	check_eq(a.voices(&"Sfx")[0], "event_chime", "and still sounding")
 	for i: int in range(1, 6):
 		check_close(a.voice_db(&"Sfx", i), 0.0, 0.0, 1e-6, "voice %d untouched" % i)
 	a.tick(0.021)
@@ -220,7 +222,8 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 			"sheet":
 				bus.emit_signal(&"sheet_opened", &"inspect")
 			"feed":
-				bus.emit_signal(&"feed_moment", &"scoop")
+				# 6D: the counter (feed_draft_changed until hand_feed_ended) mutes the pops.
+				bus.emit_signal(&"feed_draft_changed", _draft(), _active())
 			"smell":
 				bus.emit_signal(&"smell_moment_started")
 			"time_lapse":
@@ -229,8 +232,6 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 		drawn = 0
 		started.clear()
 		for i: int in 10:
-			if label == "feed":
-				bus.emit_signal(&"feed_moment", &"stir")
 			world.jar.pops.popped.emit(i)
 			_frames(1.0)
 		check(drawn >= 10, "%s: pops are still drawn (%d)" % [label, drawn])
@@ -239,10 +240,14 @@ func test_ac_22_8_no_pop_sound_under_a_sheet_the_feed_the_smell_or_the_time_laps
 			"sheet":
 				bus.emit_signal(&"sheet_closed", &"inspect")
 			"feed":
+				bus.emit_signal(&"hand_feed_ended", JarDraft.ENDING_CANCELED)
 				bus.emit_signal(&"feed_moment", &"settle")
-				_frames(10.0)
+				_frames(2.0)
 			"smell":
 				bus.emit_signal(&"smell_moment_finished")
+				# 6B: no new pop while the lid goes back on (audio-direction §9.2).
+				check(world.audio.pops_muted, "smell: still muted while the lid goes back on")
+				_frames(JarLid.UNSCREW_S + JarLid.CARRY_S)
 			"time_lapse":
 				world.skip_time_lapse()
 				_frame()
@@ -314,27 +319,42 @@ func test_d_081_master_stays_at_0_db_and_haptics_are_separate() -> void:
 
 # ------------------------------------------------------------------ D-083
 
-## D-083: with the settle beat at its place in UiRoot's timeline (after the stir beat), the lid is down
-## within FeedMoment.LID_S of the settle and the feed visuals end long before FeedMoment.TIMEOUT_S. Without
-## it (the old sequence) the lid stays up until the timeout. The beats go out at UiRoot's own times
-## (FEED_BEATS, a later feed with no hooch) and the view is stepped by hand with fixed deltas.
-func test_d_083_the_settle_lowers_the_lid_long_before_the_timeout() -> void:
-	var settle_at: float = 0.0
-	for beat: Array in UiRoot.FEED_BEATS:
-		settle_at += float(beat[1])
-	var fixed: Vector3 = _run_feed(true)
-	var old: Vector3 = _run_feed(false)
-	print("    with settle: lid down at %.2f s, done at %.2f s; without: lid down at %.2f s, done at %.2f s"
-		% [fixed.y, fixed.z, old.y, old.z])
-	check(fixed.x > 0.9, "the lid lifts during the feed (%.2f)" % fixed.x)
-	check_between(fixed.y, settle_at, settle_at + FeedMoment.LID_S + 2.0 * DT,
-		"the lid is down %.1f s after the settle beat" % FeedMoment.LID_S)
-	check_between(fixed.z, settle_at, FeedMoment.TIMEOUT_S - 1.0, "the feed visuals end well before the timeout")
-	check(old.y >= FeedMoment.TIMEOUT_S, "without the settle beat the lid waits for the 8 s timeout (%.2f s)" % old.y)
+## D-083 on 6D (D-116): the settle is the feed's only beat. It snaps the band with its 6% overshoot, never takes
+## the lid off (the counter's commit already twisted it on), and the feed visuals end within BAND_S. A stray
+## quick-feed beat does nothing. Moved for sound-6d's retire (ab4b20a), which takes UiRoot's FEED_BEATS with it.
+func test_d_083_the_settle_snaps_the_band_and_never_lifts_the_lid() -> void:
+	world.set_visuals(_active())
+	_frames(0.5)
+	for stray: StringName in [&"hooch", &"discard", &"scoop", &"pour", &"stir"]:
+		bus.emit_signal(&"feed_moment", stray)
+	_frame()
+	check(not world.feed.active(), "the quick feed's beats start nothing")
+	check_eq(world.lid.t, 0.0, "and the lid stays on")
+	var fed: VisualParams = _active()
+	fed.level_m = 0.036
+	world.follow_visuals(fed)
+	started.clear()
+	bus.emit_signal(&"feed_moment", &"settle")
+	check_eq(started, ["band_snap"] as Array[String], "band_snap at the settle")
+	check(world.feed.active(), "the band moves")
+	var peak: float = 0.0
+	var lid_max: float = 0.0
+	var ended_at: float = -1.0
+	var now: float = 0.0
+	while now < 2.0:
+		_frame()
+		now += DT
+		peak = maxf(peak, world.feed.band_t)
+		lid_max = maxf(lid_max, world.lid.t)
+		if ended_at < 0.0 and not world.feed.active():
+			ended_at = now
+	check_close(peak, 1.0 + FeedMoment.BAND_OVERSHOOT, 0.0, 0.01, "the band overshoots about 6%% (%.3f)" % peak)
+	check_between(ended_at, FeedMoment.BAND_S - DT, FeedMoment.BAND_S + 2.0 * DT, "the feed visuals end with the band")
+	check_eq(lid_max, 0.0, "the lid never moved")
 
 
-## D-083 under reduce motion: the settle (the only beat UiRoot sends) plays band_snap at once and leaves
-## the feed visuals off: no band overshoot, no level wobble, and the lid stays down (ux §8).
+## D-083 under reduce motion: the settle plays band_snap at once and leaves the feed visuals off: no band
+## overshoot and the lid stays down (ux §8).
 func test_d_083_reduce_motion_settle_plays_band_snap_and_moves_nothing() -> void:
 	world.set_reduce_motion(true)
 	started.clear()
@@ -345,41 +365,18 @@ func test_d_083_reduce_motion_settle_plays_band_snap_and_moves_nothing() -> void
 	for i: int in 60:
 		_frame()
 		var f: FeedMoment = world.feed
-		if f.active() or f.lid > 0.0 or not is_equal_approx(f.rise_mul, 1.0) or not is_equal_approx(f.band_t, 1.0):
+		if f.active() or world.lid.t > 0.0 or not is_equal_approx(f.band_t, 1.0):
 			moved = true
 	check(not moved, "nothing moves for a second after the settle")
 
 
-## Emits the feed beats at UiRoot's times, plus the settle after the stir beat when asked, and steps the
-## view for 12 s. Returns x: the highest lid, y: when the lid is back down after the last beat, z: when
-## the feed visuals end, in seconds from the first beat (-1 when it never happens).
-func _run_feed(with_settle: bool) -> Vector3:
-	var times: Array[float] = []
-	var steps: Array[StringName] = []
-	var t: float = 0.0
-	for beat: Array in UiRoot.FEED_BEATS:
-		times.append(t)
-		steps.append(beat[0])
-		t += float(beat[1])
-	if with_settle:
-		times.append(t)
-		steps.append(&"settle")
-	var next: int = 0
-	var now: float = 0.0
-	var out := Vector3(0.0, -1.0, -1.0)
-	while now < 12.0:
-		while next < steps.size() and times[next] <= now + 1e-6:
-			bus.emit_signal(&"feed_moment", steps[next])
-			next += 1
-		_frame()
-		now += DT
-		var f: FeedMoment = world.feed
-		out.x = maxf(out.x, f.lid)
-		if next == steps.size() and out.y < 0.0 and out.x > 0.5 and f.lid <= 0.001:
-			out.y = now
-		if next == steps.size() and out.z < 0.0 and not f.active():
-			out.z = now
-	return out
+## A counter draft for the pops' mute check: the jar as it stands, lid on.
+static func _draft() -> JarDraft:
+	var d := JarDraft.new()
+	d.jar_g = 100.0
+	d.kept_g = 100.0
+	d.bags = [&"white_bread"] as Array[StringName]
+	return d
 
 
 # ------------------------------------------------------------------ AC-22.9
@@ -418,29 +415,48 @@ func test_ac_22_9_no_chime_until_the_event_is_presented() -> void:
 
 # ------------------------------------------------------------------ AC-17.5
 
-func test_ac_17_5_consistency_reaches_the_mouth_in_500_ms_and_a_spoon_lifts_a_strand() -> void:
+## 6B (architecture §15.7, D-079): the view into the jar holds the lid, and the camera leaves once the lid is
+## JarLid trip LID_LEAD_T along, so the move takes FOCUS_S after that lead instead of from the tap. The spoon
+## holds the lid too and starts once it is off.
+func test_ac_17_5_consistency_reaches_the_mouth_500_ms_after_the_lid_lead_and_a_spoon_lifts_a_strand() -> void:
 	check_eq(Inspection.CAMERA_TARGETS[&"consistency"], &"top", "the consistency chip asks for the jar mouth")
 	world.set_visuals(_active())
 	var rig: OrbitCamera = world.rig
 	rig.set_pose(OrbitCamera.HOME_YAW, OrbitCamera.HOME_PITCH, rig.home_dist, rig.home_target)
 	bus.emit_signal(&"camera_focus_requested", &"top")
 	var spoon: InspectSpoon = world.spoon
-	check(spoon.active(), "the spoon starts with the focus")
-	_frames(0.25)
-	check(rig.pitch > OrbitCamera.HOME_PITCH + 1.0 and rig.pitch < 49.0, "moving at 250 ms, pitch %.1f" % rig.pitch)
-	check(world.jar.lid_aside() > 0.0 or spoon.lid_at(spoon.t).x > 0.0, "the lid is coming off")
-	_frames(0.25)
-	check_close(rig.pitch, 50.0, 0.0, 0.01, "50 degrees above at 500 ms")
+	check(world.lid.holders.has(&"spoon") and world.lid.state == JarLid.OPENING, "the lid starts coming off for the spoon")
+	# The camera waits for the lid only when its view of the top crosses the seated lid (the view holder).
+	var waits: bool = world.lid.holders.has(&"view")
+	var lead: float = JarLid.UNSCREW_S + (WorldView.LID_LEAD_T - 1.0) * JarLid.CARRY_S if waits else 0.0
+	var off_at: float = JarLid.UNSCREW_S + JarLid.CARRY_S
+	var t: float = 0.0
+	var left_at: float = -1.0
+	var there_at: float = -1.0
+	var spoon_at: float = -1.0
+	while t < 2.0 and (there_at < 0.0 or spoon_at < 0.0):
+		_frame()
+		t += DT
+		if left_at < 0.0 and rig.focus_target == &"top":
+			left_at = t
+		if spoon_at < 0.0 and spoon.active():
+			spoon_at = t
+		if there_at < 0.0 and absf(rig.pitch - 50.0) < 0.01:
+			there_at = t
+	print("    the view %s for the lid; camera leaves at %.3f s, at the mouth at %.3f s, spoon from %.3f s (lid off %.3f)"
+		% ["waits" if waits else "doesn't wait", left_at, there_at, spoon_at, off_at])
+	check_close(left_at, maxf(lead, DT), 0.0, 2.0 * DT, "the camera leaves at once, or once the lid is LID_LEAD_T along")
+	check_close(there_at, lead + OrbitCamera.FOCUS_S, 0.0, 2.0 * DT, "50 degrees above 500 ms later")
+	check_close(spoon_at, off_at, 0.0, 2.0 * DT, "the spoon starts once the lid is off")
 	check_close(rig.target.y, 0.15, 0.0, 1e-4, "aimed at the jar mouth")
-	check_close(world.jar.lid_aside(), 1.0, 0.0, 1e-3, "the lid is aside for the spoon")
+	check(world.lid.is_off(), "the lid is off for the spoon")
 	var top: float = spoon.top_y
 	var v: VisualParams = world.jar.visuals
 	check_close(top, world.jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), 0.0, 1e-6, "the spoon works at the real surface")
 	var lowest: float = 1.0
 	var longest: float = 0.0
 	var fell: bool = false
-	var t: float = 0.5
-	while spoon.active() and t < 5.0:
+	while spoon.active() and t < 6.0:
 		_frame()
 		t += DT
 		if not spoon.active():
@@ -457,11 +473,12 @@ func test_ac_17_5_consistency_reaches_the_mouth_in_500_ms_and_a_spoon_lifts_a_st
 	check(longest >= 0.04, "it lifts a strand of at least 40 mm")
 	check(fell, "the strand falls while the spoon stays up")
 	check(not spoon.active() and not spoon.visible, "the spoon leaves")
-	check_close(t, InspectSpoon.duration(), 0.0, 2.0 * DT, "in about 3 s")
-	check_close(world.jar.lid_aside(), 0.0, 0.0, 1e-6, "the lid is back on")
+	check_close(t - spoon_at, InspectSpoon.duration(), 0.0, 2.0 * DT, "in about 3 s")
+	check(not world.lid.holders.has(&"spoon"), "the spoon lets go of the lid")
 	bus.emit_signal(&"camera_focus_released")
-	_frames(0.6)
+	_frames(0.6 + JarLid.UNSCREW_S + JarLid.CARRY_S)
 	check_close(rig.pitch, OrbitCamera.HOME_PITCH, 0.0, 0.01, "release goes back")
+	check(world.lid.is_on(), "and the lid is back on")
 
 
 func test_ac_17_5_the_spoon_handle_clears_the_rim_at_every_surface_height() -> void:
@@ -531,9 +548,10 @@ func test_ac_17_5_reduce_motion_cuts_in_200_ms_with_a_still_spoon_and_a_still_3_
 	check_eq(world.spoon.strand_length(), reach, "the strand doesn't move")
 	check_eq(world.spoon.spoon.position.y, y, "nor the spoon")
 	check(not world.is_busy(), "a still spoon is not an animation")
+	check(world.lid.is_off(), "the lid is off at once (a cut)")
 	bus.emit_signal(&"camera_focus_released")
 	check(not world.spoon.visible, "the spoon goes with the release")
-	check_close(world.jar.lid_aside(), 0.0, 0.0, 1e-6, "the lid is back on")
+	check(world.lid.is_on(), "the lid is back on at once")
 	world._focus(&"development")
 	check_close(rig.yaw, OrbitCamera.DEV_STILL_YAW, 0.0, 1e-6, "development: a 3/4 view at once")
 	check_close(rig.distance(), 1.2 * rig.home_dist, 0.0, 1e-6, "wide, at 1.2 x home")

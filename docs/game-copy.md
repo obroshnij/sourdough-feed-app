@@ -1,6 +1,6 @@
 # Game copy
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15).
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15). Phase 6A, 2026-12-06: the info line (§3.7, D-086) and the feed amounts (§7, D-087). Phase 6D, 2026-12-18 (D-115 to D-117): the counter (§7.4), the dry crumb and the watery starter (§2, §5.5, §6), the free feed and adjust journal lines (§11) and the flour and water lessons (§14.2).
 
 Every player-facing string with its `tr()` key, ready for `en.csv`. Voice: [`narrative.md`](narrative.md) §4. Events: [`events-catalog.md`](events-catalog.md). Onboarding, naming, traits and the memorial: [`narrative.md`](narrative.md) §6 to §9.
 
@@ -25,7 +25,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 |---|---|
 | Starter name, name suggestion | 16 |
 | Status word | 12 |
-| Status hint (target 28) | 34 |
+| Status hint, and `FORECAST_HINT` (one line at 150% on the SE, Phase 6) | 28 |
 | Action bar label | 7 |
 | Toast (`info`), coach mark, reaction, one-line note, feed result | 60 |
 | Card, sheet, page, confirmation, empty-state and journal title | 26 |
@@ -35,7 +35,7 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Away heading / moment row | 26 / 44 |
 | Smell title / sensory line / note / meaning | 20 / 60 / 30 / 90 |
 | Inspect chip / observation / meaning | 11 / 90 / 90 |
-| Feed ratio option title / sub-line | 20 / 34 |
+| Feed amount tile title (Phase 6, one word, was the schedule tile) | 14 |
 | Flour chip, location card label and sub | 14 |
 | Journal body | 200 |
 | Empty-state body | 90 |
@@ -44,6 +44,21 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Notification title / body (after the slice) | 30 / 90 |
 | Status tap meaning (plus `FORECAST_LINE` during a rise) | 90 |
 | Sheet section label | 26 |
+| Info line template guard, measured to fit one line / its short form (Phase 6, D-086) | 60 / 34 |
+| Hold bar label / its center slot (Phase 6B, ux §23) | 7 / 8 |
+| Lid pill (Phase 6B) | 12 |
+| Hand-feed step title / prompt / action button / Next (Phase 6C, ux §24) | 14 / 48 / 18 / 12 |
+| Hand-feed target / on target / note (Phase 6C) | 14 / 12 / 50 |
+| Last time row title / value (Phase 6C) | 14 / 24 |
+| Readings card label / value / note (Phase 6) | 14 / 26 / 90 |
+| Counter bar label / pill / handle (Phase 6D, ux §25.13) | 10 / 12 / 16 |
+| Live plate: before anything is added / water / one flour's share (Phase 6D) | 20 / 14 / 18 |
+| Counter note: usual-range word / limit, last time, routine / the word's tap line (Phase 6D) | 18 / 40 / 86, and at most 2 lines at 311 pt (QA-P6-46) |
+| Counter hint / tooltip (2 lines) / pour tag (Phase 6D) | 40 / 48 / 20 |
+| Counter read coach / B7 do-coach (Phase 6D) | 90 / 70 |
+| Feed result card: what to expect, the timing comparison (Phase 6D) | 60 |
+| Journal feed line with blends (Phase 6D, within the journal body's 200) | 120 |
+| Lesson line / body (Phase 6D, journal only, as the unlock lines) | 60 / 200 |
 
 ### 1.3 Placeholders
 
@@ -57,12 +72,21 @@ Lengths are checked with each placeholder at its worst case.
 | `{hours}`, `{days}` | "47", "14" | 2 | sim |
 | `{start_date}`, `{end_date}` | "Nov 26, 2026" | 12 | device locale |
 | `{grams}` | "150" | 3 | mechanics §2.3 |
+| `{keep_g}`, `{flour_g}`, `{water_g}` | "150" | 3 | the feed preview's whole grams (§7, D-087) |
+| `{day}` | "9999" | 4 | days in the player's care, from 1 (§3.7, D-086) |
+| `{place}` | "Proofing box" | 12 | the place's `LOC_*` label (§13) |
+| `{n}`, `{total}` | "8" | 1 each | no key since 6D wave 3. It was 6C's step counter, `HAND_A11Y_PROGRESS` |
+| `{temp_text}` | "40 °C ↑ cooling down" | 20 | `PLACE_TEMP_C`, or `INFO_TEMP_TREND` with its icon counted as 1 (§3.7, D-091) |
+| `{trend}` | "↑ cooling down" | 14 | the trend icon and `INFO_TREND_*`, or `INFO_TREND_*_SHORT` on the last rung (§3.7) |
 | `{temp}` | "40" (whole °C) | 2 | sim, place sheet |
-| `{ratio}` | "1:5:5" | 5 | mechanics §2.1 |
+| `{ratio}` | "1:<0.1:<0.1" (was "1:5:5", 5, before 6D) | 11 | mechanics §16.4's rounding with no spaces (one decimal under 10, whole from 10 up, "<0.1" for a part that rounds to 0). Journal lines (§11) |
+| `{ratio_text}` | "1 : <0.1 : <0.1" | 15 | the same ratio with " : " between parts, as the live plate shows it (§7.4) |
+| `{pct}` | "10000" | 5 | a whole percent: the jar's hydration (up to the sim's 10,000% guard) or a flour's share (1 to 100) |
+| `{flours}` | "40% Whole wheat, 30% Bread flour, 20% Rye, 10% Spelt" | 52 | `JOURNAL_FLOUR_SHARE` per flour, largest first, joined with ", " (§11) |
 | `{flour}` | "Whole wheat" | 11 | §7 |
 | `{smell}` | "Nail polish remover" | 19 | §5 |
 | `{note}` | "nail polish remover" | 19 | §5 |
-| `{word}`, `{hint}` | status word, status hint | 12, 34 | §2 |
+| `{word}`, `{hint}` | status word, status hint | 12, 28 | §2 |
 | `{version}` | "10.12.100 (1234)" | 16 | export preset: short version and build number (§3.6) |
 
 ### 1.4 Deterministic picks
@@ -104,50 +128,57 @@ Used to build `{time}` and `{start_date}`/`{end_date}` (§1.3) in US English. Wo
 
 The pill shows an icon plus the word, never color alone. The hint is always shown under it. Tapping the status shows the tap line, plus the forecast during a rise (§9).
 
-`dormant` has two display versions. Use `_COLD` when the spec's cold condition holds (`ferm(temp_c)` < 0.30, below about 11 °C, [`starter-simulation-spec.md`](starter-simulation-spec.md) state table), otherwise `_STARVED` (`starved_h` ≥ 60).
+`dormant` has three display versions. A dry crumb (dry_f < 0.5, an effective hydration under 30%, `is_crumb()`, spec §22.4, D-116) always uses `_DRY`, whatever its `dormant_cause`, so a crumb in the fridge never reads "It can wait" (sci-6d, science §12.6: a damp crumb is not a storage method). Otherwise use `_COLD` when the spec's cold condition holds (`ferm(temp_c)` < 0.30, below about 11 °C, [`starter-simulation-spec.md`](starter-simulation-spec.md) state table), else `_STARVED` (`starved_h` ≥ 60). The sim's own `dormant_cause` stays cold first (D-116). Only the copy picks `_DRY` for any crumb, the same rule as §6's inspect meanings.
 
 | Key | Text | Max |
 |---|---|---|
 | `STATUS_FRESHLY_FED_WORD` | Just fed | 12 |
-| `STATUS_FRESHLY_FED_HINT` | Flat, smooth and settling in | 34 |
+| `STATUS_FRESHLY_FED_HINT` | Flat, smooth and settling in | 28 |
 | `STATUS_FRESHLY_FED_TAP` | Fresh flour and water, just mixed in. The rise comes next. | 90 |
 | `STATUS_DEVELOPING_WORD` | Stirring | 12 |
-| `STATUS_DEVELOPING_HINT` | First bubbles are forming | 34 |
+| `STATUS_DEVELOPING_HINT` | First bubbles are forming | 28 |
 | `STATUS_DEVELOPING_TAP` | The yeast is waking up. It's starting to rise. | 90 |
 | `STATUS_ACTIVE_WORD` | Rising | 12 |
-| `STATUS_ACTIVE_HINT` | Bubbly and climbing steadily | 34 |
+| `STATUS_ACTIVE_HINT` | Bubbly and climbing steadily | 28 |
 | `STATUS_ACTIVE_TAP` | Busy making gas. That gas is what raises bread. | 90 |
 | `STATUS_NEAR_PEAK_WORD` | Nearly there | 12 |
-| `STATUS_NEAR_PEAK_HINT` | Rise slowing, dome forming | 34 |
+| `STATUS_NEAR_PEAK_HINT` | Rise slowing, dome forming | 28 |
 | `STATUS_NEAR_PEAK_TAP` | Close to its tallest. Peak comes soon. | 90 |
 | `STATUS_AT_PEAK_WORD` | At its peak | 12 |
-| `STATUS_AT_PEAK_HINT` | Tall, domed, at its best | 34 |
+| `STATUS_AT_PEAK_HINT` | Tall, domed, at its best | 28 |
 | `STATUS_AT_PEAK_TAP` | Its tallest point, just before it falls. The best time to feed it. | 90 |
 | `STATUS_COLLAPSING_WORD` | Past peak | 12 |
-| `STATUS_COLLAPSING_HINT` | Dome falling, food running low | 34 |
+| `STATUS_COLLAPSING_HINT` | Dome falling, nearly hungry | 28 |
 | `STATUS_COLLAPSING_TAP` | It peaked and is falling back. A fine time to feed. | 90 |
 | `STATUS_HUNGRY_WORD` | Hungry | 12 |
-| `STATUS_HUNGRY_HINT` | Food's gone. Ready for a feed | 34 |
+| `STATUS_HUNGRY_HINT` | All eaten. Ready for a feed | 28 |
 | `STATUS_HUNGRY_TAP` | It has eaten everything. Sour smells and hooch are normal now. Feed it. | 90 |
 | `STATUS_DORMANT_COLD_WORD` | Resting | 12 |
-| `STATUS_DORMANT_COLD_HINT` | Cold and quiet. It can wait | 34 |
+| `STATUS_DORMANT_COLD_HINT` | Cold and quiet. It can wait | 28 |
 | `STATUS_DORMANT_COLD_TAP` | The cold slows it nearly to a stop. A feed or two wakes it later. | 90 |
 | `STATUS_DORMANT_STARVED_WORD` | Run down | 12 |
-| `STATUS_DORMANT_STARVED_HINT` | Very hungry. Feed it today | 34 |
+| `STATUS_DORMANT_STARVED_HINT` | Very hungry. Feed it today | 28 |
 | `STATUS_DORMANT_STARVED_TAP` | It has gone a long time without food. A feed or two brings it round. | 90 |
+| `STATUS_DORMANT_DRY_WORD` | Too dry | 12 |
+| `STATUS_DORMANT_DRY_HINT` | Needs water and flour soon | 28 |
+| `STATUS_DORMANT_DRY_TAP` | Too dry to reach its food, so it can't rise and it goes hungry. Add water and flour soon. | 90 |
 | `STATUS_RECOVERING_WORD` | Recovering | 12 |
-| `STATUS_RECOVERING_HINT` | Getting its strength back | 34 |
+| `STATUS_RECOVERING_HINT` | Getting its strength back | 28 |
 | `STATUS_RECOVERING_TAP` | Weaker than usual after a hard stretch. Regular feeds rebuild it. | 90 |
 | `STATUS_UNHEALTHY_WORD` | At risk | 12 |
-| `STATUS_UNHEALTHY_HINT` | Warning signs. Look, then feed | 34 |
+| `STATUS_UNHEALTHY_HINT` | Check for mold, then feed | 28 |
 | `STATUS_UNHEALTHY_TAP` | Musty, run down. No mold yet. Fuzz or color on top means discard. If none, feed it. | 90 |
 | `STATUS_MOLDY_WORD` | Moldy | 12 |
-| `STATUS_MOLDY_HINT` | Mold. Please discard it | 34 |
+| `STATUS_MOLDY_HINT` | Mold. Please discard it | 28 |
 | `STATUS_MOLDY_TAP` | Mold can't be fixed. Discard all of it and wash the jar. | 90 |
 | `STATUS_A11Y` | Status: {word}. {hint} | 120 |
 | `STATUS_SHOW_ME_BTN` | Show me | 18 |
 
+**The dry crumb (Phase 6D, sci-6d).** A crumb is not a pause. Without water the culture can't reach its food, so it goes hungry with food left, and the mold clock runs at an unfed starter's pace (spec §22.4: watch at about 70 h, `unhealthy` at about 103 h at the counter). So its lines never say it rests, waits, keeps or is stored, and never say how long it lasts. Water alone wakes a young crumb, and a feed brings it back, which is why every dry line names both. The checker's dry crumb lint (§16) holds these words out.
+
 The status pill's `accessibility_name` is the status word itself (12, within 40). `STATUS_A11Y` is its description. `STATUS_SHOW_ME_BTN` is the button in the status explainer.
+
+**Hints are one line (Phase 6, ux).** With the info line in the plate, a hint may no longer wrap: every hint fits one line at 150% text on the SE, which ux measured as at most 307 pt in Figtree Regular, about 28 characters. QA measures the real width. Three hints were shortened for it: `_COLLAPSING_HINT` (was "Dome falling, food running low"), `_HUNGRY_HINT` (was "Food's gone. Ready for a feed") and `_UNHEALTHY_HINT` (was "Warning signs. Look, then feed"). The `unhealthy` pill already says "At risk", and the tap line names the signs and the discard rule. The hint still names the real check, mold, so the shorter line says no less about safety (D-092). sourdough-scientist signed off all three, and `FORECAST_HINT`.
 
 ## 3. Action bar and main screen
 
@@ -165,7 +196,7 @@ The status pill's `accessibility_name` is the status word itself (12, within 40)
 | `ACTION_JOURNAL_A11Y` | Open the journal | 40 |
 | `SETTINGS_A11Y` | Settings | 40 |
 | `JAR_A11Y_NAME` | Starter jar | 40 |
-| `JAR_A11Y_DESC` | Drag to turn the jar. Pinch to look closer. | 120 |
+| `JAR_A11Y_DESC` | Drag to turn the jar. Pinch to look closer. Double-tap to pick it up. | 120 |
 | `TOAST_A11Y_MORE` | Opens the journal entry | 40 |
 | `STATUS_NEW_A11Y` | New state | 40 |
 
@@ -307,14 +338,79 @@ One name (26) and one line (60) per item. Each row is a whole-row tap target wit
 
 Product names are proper nouns and stay as their projects spell them. "Notification Scheduler" is the display form of `godot-notification-scheduler`. If its license file names the project differently, the name follows the license.
 
+### 3.7 The info line and the readings card (Phase 6, D-086)
+
+One quiet line on the main screen with the three readings a baker takes off a thermometer, a calendar and a kitchen scale: a one-line subtitle under the starter's name, text only, no icons (ux). Numbers come from the session's snapshot (CLAUDE.md rule 2). Status still comes from looking and smelling, so the line never says whether a reading is good or bad.
+
+| Key | Text | Max |
+|---|---|---|
+| `INFO_LINE` | {place} {temp_text} · Day {day} · {grams} g | 60 |
+| `INFO_LINE_NO_WEIGHT` | {place} {temp_text} · Day {day} | 60 |
+| `INFO_LINE_SHORT` | {temp_text} · Day {day} | 34 |
+| `INFO_LINE_A11Y` | {place}, {temp_text}. Day {day} in your care. It weighs {grams} g. | 120 |
+| `INFO_TEMP_TREND` | {temp} °C {trend} | 34 |
+| `INFO_TREND_WARMING` | warming up | 14 |
+| `INFO_TREND_COOLING` | cooling down | 14 |
+| `INFO_TREND_WARMING_SHORT` | warming | 8 |
+| `INFO_TREND_COOLING_SHORT` | cooling | 8 |
+| `INFO_PLACE` | {place}, {temp_text} | 40 |
+| `INFO_AGE` | Day {day} | 12 |
+| `INFO_WEIGHT` | {grams} g | 12 |
+| `READINGS_PLACE_LABEL` | Where | 14 |
+| `READINGS_AGE_LABEL` | In your care | 14 |
+| `READINGS_WEIGHT_LABEL` | Weight | 14 |
+| `READINGS_NOTE` | How warm its place is. Day 1 was the day it came to you. Its own weight, not the jar's. | 90 |
+| `READINGS_TREND_NOTE` | After a move, it takes up to a few hours to reach its place's temperature. | 90 |
+
+Example: "Counter 22 °C · Day 12 · 148 g", or right after leaving the fridge, "Counter 22 °C ↑ warming up · Day 12 · 148 g". Without a trend the worst case is "Proofing box 40 °C · Day 9999 · 999 g" (37), which ux measured at 266, 335 and 401 pt at 100, 125 and 150% text, against 311 pt on the SE. With a trend the worst case is 52 of 60. The `Max` values here are character guards; the real fit is measured (the ladder below).
+
+**The fit ladder (ux).** The line never wraps. The UI measures it and uses the first template that fits: `INFO_LINE`, then `INFO_LINE_NO_WEIGHT`, then `INFO_LINE_SHORT`, then `INFO_LINE_SHORT` with the short trend word (`INFO_TREND_*_SHORT`, "30 °C ↑ warming · Day 9999"), which only happens while there is a trend. Temperature, the trend (icon and word) and age never drop. The short word shortens the trend, it doesn't drop it: ux measured "cooling down" too wide for the SE at 150% even without the icon, and the short rung's worst case at 305 of 311 pt. Without a trend, the full line always fits at 100%. When the weight or the place drops, it is one tap away on the readings card.
+
+**The trend (D-091).** While the starter's own temperature is more than 2 °C from its place's, `{temp_text}` is `INFO_TEMP_TREND`: the place's temperature, then a small arrow icon and `INFO_TREND_WARMING` or `INFO_TREND_COOLING` as `{trend}` (icon plus word, never color alone). Otherwise `{temp_text}` is `PLACE_TEMP_C` alone. It lasts about 3.3 h after leaving the fridge and about 1 h after a smaller move (scientist). The line never shows the starter's own temperature. The words are lowercase because they continue the reading. The cold-state lines (`STATUS_DORMANT_COLD_*`, `SMELL_FAINT_*`) read true beside "warming up": the starter is still cold while it warms, so none of them changes.
+
+**One template, raw numbers.** The UI passes plain whole numbers and the place's name, and each template holds its own units and separators, so a translator can reorder the readings or change a unit without touching code.
+- `{place}` is the place's `LOC_*` label (§13). `{temp}` is the place's set temperature in whole °C, so the fridge reads 4 °C, the same number the place sheet shows (`PLACE_TEMP_C`). `{temp_text}` is that number already formatted, with the trend when there is one.
+- `{day}` is the snapshot's `day_number` (data-models §8, mechanics §1): the local calendar day in the player's care, 1 on the day they get the starter, turning over at local midnight. It matches the journal's "Day one" page. Every starter starts at Day 1, M.'s included, so the game never invents an older age (D-090). "Day" needs no singular or plural form (Godot CSV has none, §1.1), and it reads the same at a week ("Day 9") or a year ("Day 400").
+- `{grams}` is the starter's own weight (`mass_g`) in whole grams, without the jar. It is the weight after the last feed, so no copy calls it exact or says it changes on its own (scientist).
+- `INFO_LINE_A11Y` is the line's description (worst case 60 of 120).
+
+**The readings card.** Tapping the name block opens a card in the card slot (ux). Its title is the starter's name (no key). Three rows, each a label and a value: `READINGS_PLACE_LABEL` with `INFO_PLACE`, `READINGS_AGE_LABEL` with `INFO_AGE`, `READINGS_WEIGHT_LABEL` with `INFO_WEIGHT`. Then `READINGS_NOTE`, and `READINGS_TREND_NOTE` only while there is a trend. "In your care" labels the day count, so "Day 12" can't read as a date.
+
+**When it's hidden (ux, mechanics §1).** Before naming in the tour (it grows in with the name). It shows while `moldy`, until the discard. **The empty jar** has no starter to read, so it shows only `INFO_PLACE` under `EMPTY_JAR_TITLE`, never with a trend (ux, 2026-12-06). The place and its temperature are always there to know.
+
+### 3.8 Holding the jar and the lid (Phase 6B, D-088, D-089)
+
+Holding is for close looking (mechanics §13). It makes no reading, card or journal line, so it needs very few words. Slots are ux §23. The two coach marks that teach it are in [`narrative.md`](narrative.md) §8.3.
+
+| Key | Text | Max |
+|---|---|---|
+| `HOLD_BAR_TURN` | Turn | 7 |
+| `HOLD_BAR_CLOSER` | Closer | 7 |
+| `HOLD_BAR_FARTHER` | Farther | 7 |
+| `HOLD_BAR_PUT_BACK` | Put back | 8 |
+| `HOLD_A11Y_TURN_LEFT` | Turn the jar left | 40 |
+| `HOLD_A11Y_TURN_RIGHT` | Turn the jar right | 40 |
+| `HOLD_A11Y_CLOSER` | Look closer | 40 |
+| `HOLD_A11Y_FARTHER` | Look from farther away | 40 |
+| `HOLD_A11Y_PUT_BACK` | Put the jar back | 40 |
+| `INSPECT_CHIP_HOLD` | Pick it up | 11 |
+| `LID_BTN_CLOSE` | Put lid on | 12 |
+
+- **The hold bar.** `HOLD_BAR_TURN` shows under both turn buttons, with mirrored arrows, so the `_A11Y` rows carry the direction. `HOLD_BAR_PUT_BACK` sits in the wider center slot.
+- **`INSPECT_CHIP_HOLD`** fills Inspect's empty sixth slot and lifts the jar. It makes no reading, so it has no observation or meaning line.
+- **The lid.** A tap on the lid opens it or puts it back on, so the only lid button is the pill that shows while the lid is off. "Closed" means screwed on loosely, so gas can escape. No string says "tighten" or "seal", or that the starter needs air or breathes (scientist #12, mechanics §14). The hand feed's last step (§7.3) says "loosely".
+- **A locked lid.** A tap on the lid of a `moldy` starter reuses `REASON_MOLDY_LOCKED` ("Not while there's mold. Please discard it.") and an empty jar reuses `REASON_EMPTY_JAR` (§3.1). No new lines, so the mold wording stays the one the scientist signed.
+
 ## 4. Forecast
 
 Shown on the feed result card and on a status tap during a rise phase. Not shown for `hungry`, `dormant`, `unhealthy` or `moldy` (mechanics §6).
 
+`FORECAST_HINT` is the status hint after a feed (ux §11.1), so it follows the one-line hint rule (§2): "Peaks {window}" is 24 at worst ("Peaks tomorrow afternoon"). Phase 6 changed it from "At its best {window}", which ran to 30. "Peak" is glossed on first use (`GLOSS_PEAK`).
+
 | Key | Text | Max |
 |---|---|---|
 | `FORECAST_LINE` | It should be at its best {window}. | 60 |
-| `FORECAST_HINT` | At its best {window} | 34 |
+| `FORECAST_HINT` | Peaks {window} | 28 |
 
 ## 5. Smell
 
@@ -476,6 +572,18 @@ D-075 (Phase 5): `_3` lost its "morning after a party" allusion, a drinking-cult
 
 `SMELL_FAINT_<n>` and `SMELL_FAINT_MILD_<n>` use `n = 1 + feed_count % 2`. **Which set (spec §13.1 `faint_cause`):** `cold` (below about 11 °C) uses `SMELL_FAINT_*`. `mild` (a normal-temperature starter early in a rise) uses `SMELL_FAINT_MILD_*`. The cold lines are never used for `mild`. `SMELL_FAINT_TITLE` serves both. `SMELL_TRY_INSPECT` shows only for `faint`, never with `musty`, which gets the Inspect button alone so the warning isn't softened.
 
+### 5.5 A dry crumb (Phase 6D)
+
+A crumb doesn't ferment, so its food is untouched and it smells strongly of `wet_flour` (spec §13, p stays near 0). `alcohol` and `acetone` are exactly 0 in a crumb (spec §22.4, after sci-6d's 3d2ad3e). `musty` comes first from the watch stage, as for any starter (spec §22.9, V29). The title and sensory lines are the descriptor's own. Only the meaning line changes, because `SMELL_WET_FLOUR_MEANING` ("Just fed. The yeast hasn't really got going yet.") would promise a rise that won't come.
+
+| Key | Text | Max |
+|---|---|---|
+| `SMELL_DRY_MEANING` | Too dry to ferment, so its smell barely changes. Water and flour get it going. | 90 |
+
+- **When:** dry_f < 0.5 (`is_crumb()`, the same test as `dry_crumb` and `crumbly`), in any state, for any primary descriptor and for a faint `mild` result. `SMELL_DRY_MEANING` replaces the meaning line.
+- **Not when:** `musty` (its own meaning, which says to check the surface), `moldy` (no sniffing), or a faint `cold` result (its lines are true in the fridge, crumb or not).
+- **It never fades** while the starter is a crumb, like `musty`. A player who made a crumb on purpose should still hear what it does.
+
 ## 6. Inspection
 
 P0 kinds: `height`, `bubbles`, `surface`. P1: `consistency`, `development` (game-design OD-5). One line per cell. Keys: `INSPECT_<KIND>_<STATE>_OBS` and `_MEAN`. Meaning lines fade after 3 views, except warning and mold lines, which never fade (mechanics §5).
@@ -486,6 +594,8 @@ P0 kinds: `height`, `bubbles`, `surface`. P1: `consistency`, `development` (game
 - Hooch: while `hooch` ≥ 0.10 (visible) and the state is not `unhealthy` or `moldy`, `surface` shows `INSPECT_SURFACE_HOOCH_*` instead of the state's lines. It shows `INSPECT_SURFACE_HOOCH_DARK_*` instead when `hooch` ≥ 0.8, or when `hooch` ≥ 0.10 and `mold_risk` ≥ 0.3 (the watch stage). Those never fade.
 - `recovering`: `recovering` overlaps every rise phase, so `bubbles`, `height`, `surface` and `consistency` show the observation for the current `rise_phase`, with `INSPECT_RECOVERING_MEAN` as the meaning line (scientist).
 - Flour: at `at_peak`, `surface` uses the flour's `_OBS` override if one exists (`whole_wheat`, `rye`, `spelt`). White bread flour uses the default.
+- **A dry crumb (Phase 6D, D-116, D-117).** Keyed on dry_f < 0.5 (`is_crumb()`) in every state, so a crumb reads as a crumb in the fridge and at the watch stage. Observations: `bubbles` uses `INSPECT_BUBBLES_CRUMB_OBS`, `height` uses `INSPECT_HEIGHT_CRUMB_OBS`, `surface` uses `INSPECT_SURFACE_CRUMBLY_OBS` (the shape key `crumbly`, after `fuzzy_spots`, before the rye cracks) and `consistency` uses `INSPECT_CONSISTENCY_DRY_CRUMB_OBS` (the readout `dry_crumb`). Meanings follow the state. A `dormant` crumb uses `INSPECT_<KIND>_DORMANT_MEAN_DRY` for all four kinds **whatever its cause** (in code, the cause used for the keys is `DRY` while `is_crumb()`), so a crumb in the fridge never reads "resting, and can wait". The observation keys above replace the dormant ones. `unhealthy` keeps its warning meanings, and the surface's watch-stage warning (`INSPECT_SURFACE_UNHEALTHY_MEAN` from mold_risk 0.3) still wins. `moldy` keeps its own lines. `development` is unchanged. A crumb's rise stays exactly 1.0, so the risen-`dormant` rule never applies to it.
+- **A watery starter (Phase 6D).** The readout `watery` (h_eff ≥ 250, after `slack_soupy`) replaces the `consistency` observation in any state it reads in, `firm_cold` included. Its meaning is `INSPECT_CONSISTENCY_WATERY_MEAN`, except where a rule above already sets one: `unhealthy`'s warning, `recovering`, and a risen `dormant`.
 
 | Key | Text | Max |
 |---|---|---|
@@ -523,6 +633,8 @@ P0 kinds: `height`, `bubbles`, `surface`. P1: `consistency`, `development` (game
 | `INSPECT_BUBBLES_DORMANT_MEAN_STARVED` | It has waited a long time for food. A feed or two will wake it. | 90 |
 | `INSPECT_BUBBLES_UNHEALTHY_OBS` | Very few bubbles, and slow to form. | 90 |
 | `INSPECT_BUBBLES_UNHEALTHY_MEAN` | A warning sign. Check the surface, then feed. One feed usually turns it around. | 90 |
+| `INSPECT_BUBBLES_CRUMB_OBS` | None at all. It's too dry to make any gas. | 90 |
+| `INSPECT_BUBBLES_DORMANT_MEAN_DRY` | Too dry to ferment, so it makes no gas. Water and flour get it going again. | 90 |
 
 ### 6.2 Height (P0)
 
@@ -552,6 +664,8 @@ At peak, the observation depends on `peak_rise` (bands in [`events-catalog.md`](
 | `INSPECT_HEIGHT_DORMANT_MEAN_STARVED` | It has run out of energy. A feed or two will get it rising. | 90 |
 | `INSPECT_HEIGHT_UNHEALTHY_OBS` | Flat. It has barely risen in a while. | 90 |
 | `INSPECT_HEIGHT_UNHEALTHY_MEAN` | A warning sign. Check the surface, then feed it. | 90 |
+| `INSPECT_HEIGHT_CRUMB_OBS` | Level with the rubber band, and not moving. | 90 |
+| `INSPECT_HEIGHT_DORMANT_MEAN_DRY` | Too dry to rise. It needs water and flour, then it can climb again. | 90 |
 
 ### 6.3 Surface (P0)
 
@@ -590,12 +704,16 @@ The surface is where the player learns the real discard rule, so its warning and
 | `INSPECT_SURFACE_MOLDY_FUZZ_OBS` | Fuzzy spots on the surface. That's mold. | 90 |
 | `INSPECT_SURFACE_MOLDY_TINT_OBS` | Fuzzy spots of mold, and pink or orange spoilage. | 90 |
 | `INSPECT_SURFACE_MOLDY_MEAN` | It can't be saved. Discard all of it, even parts that look clean. | 90 |
+| `INSPECT_SURFACE_CRUMBLY_OBS` | Lumpy and floury, like damp crumbs. No shine and no bubbles. | 90 |
+| `INSPECT_SURFACE_DORMANT_MEAN_DRY` | Too dry to grow. Add water and flour soon. | 90 |
 
 `INSPECT_SURFACE_MOLDY_TINT_OBS` is unused in v0 (art shows no tint), kept unused. D-026: no tint in the MVP.
 
+`INSPECT_SURFACE_CRUMBLY_OBS` describes only what's there, so it stands beside any meaning: `_DORMANT_MEAN_DRY`, the watch-stage warning, or `unhealthy`'s. Mold signs show on a crumb exactly as on a paste (spec §22.9), and `fuzzy_spots` always wins.
+
 ### 6.4 Consistency (P1)
 
-`dormant` splits its observation too: cold is firm, starved is runny (acid, scientist). With the P1 stiff hydration preset (60%, spec `stiff_dough`), use a `_STIFF_` observation where one exists. Stiff starter is never soupy or pourable.
+`dormant` splits its observation too: cold is firm, starved is runny (acid, scientist). When the readout is `stiff_dough` (an effective hydration under 75%, spec §14; from 6D any feed can make it, not only the old 60% preset), use a `_STIFF_` observation where one exists. Stiff starter is never soupy or pourable. A crumb (`dry_crumb`) and a watery starter (`watery`) use their own lines below, by the rules in §6.
 
 | Key | Text | Max |
 |---|---|---|
@@ -627,6 +745,10 @@ The surface is where the player learns the real discard rule, so its warning and
 | `INSPECT_CONSISTENCY_AT_PEAK_STIFF_OBS` | Puffy and spongy, like a well-risen dough. | 90 |
 | `INSPECT_CONSISTENCY_HUNGRY_STIFF_OBS` | Softer and sticky, but it still holds its shape. | 90 |
 | `INSPECT_CONSISTENCY_DORMANT_STIFF_OBS_STARVED` | Soft and sticky. | 90 |
+| `INSPECT_CONSISTENCY_DRY_CRUMB_OBS` | Dry and crumbly, more loose flour than paste. | 90 |
+| `INSPECT_CONSISTENCY_DORMANT_MEAN_DRY` | Too dry to eat its food or rise, even when warm. It needs water and flour. | 90 |
+| `INSPECT_CONSISTENCY_WATERY_OBS` | Thin and pourable, thinner than pancake batter. | 90 |
+| `INSPECT_CONSISTENCY_WATERY_MEAN` | So much water that gas slips out, so it rises less. More flour thickens it. | 90 |
 
 The `_RYE_` lines replace the `NEAR_PEAK`, `AT_PEAK` and `COLLAPSING` lines when the sim's consistency readout is `airy_pasty` (rye share at least 0.5, spec §14). The `NEAR_PEAK` meaning is replaced too. The `AT_PEAK` and `COLLAPSING` meaning lines are unchanged because they name no strands. No rye line mentions strands, stretch or a web, except to say there are none.
 
@@ -651,44 +773,29 @@ Keyed by maturity stage (progression §2), not by state. Overlays win in this or
 
 Phase 5 fix (designer's OD-46 note, scientist-checked 2026-12-03): the stage lines show at any vigor from 0.6 to 1, so they no longer compare rises with the young days (a drop in vigor can undo that). `MATURE_OBS` no longer says "doubles" (rye peaks at about 1.66x, spec V5) or "bounces back" (that's vigor recovery, spec §9, not maturity). `SEASONED_OBS` no longer says "dependable", because `seasoned` has no sim effect.
 
-## 7. Feed sheet
+## 7. Feeding
 
-Flow (ux §8, mechanics §2): the sheet opens with last time's choices preselected. The common path is Feed, then Mix.
+> **Phase 6D (D-115):** Feed opens the counter (§7.4). The sheet and 6C's step flow retired in wave 3 (2026-12-19), and their keys left the catalog (the list is at the end of §7.4). The keys in §7 to §7.3 below are the ones still in use, and the notes after them are kept as the reasons behind those keys.
+
+**Feeding is always now (D-087).** A feed happens when the lid goes back on (§7.4), and the forecast line says when the peak should come. No string suggests that the feed itself happens later. "Later" may describe the peak, never the feed.
 
 | Key | Text | Max |
 |---|---|---|
-| `FEED_SHEET_TITLE` | Feed | 26 |
-| `FEED_SAME_AS_LAST` | Same as last time | 18 |
-| `FEED_SUMMARY` | Keep {grams} g · {ratio} · {flour} | 34 |
-| `FEED_SCHEDULE_QUESTION` | When will you check next? | 26 |
-| `FEED_OPTION_SOON_TITLE` | In a few hours | 20 |
-| `FEED_OPTION_LATER_TITLE` | Later today | 20 |
-| `FEED_OPTION_TOMORROW_TITLE` | Tomorrow morning | 20 |
-| `FEED_OPTION_SUB` | {ratio} · keep {grams} g | 34 |
-| `FEED_EXACT_BTN` | Pick a ratio | 18 |
-| `FEED_FIT_TOO_WARM` | Even 1:5:5 will peak early here. A cooler spot fits better. | 60 |
-| `FEED_FIT_TOO_COOL` | Even 1:1:1 will peak late here. A warmer spot fits better. | 60 |
-| `FEED_FIT_FRIDGE` | It'll barely rise in the fridge. Feed it when it comes out. | 60 |
-| `FEED_DISCARD_LINE` | Take out {grams} g first. | 60 |
+| `FEED_FIT_FRIDGE` | It'll barely rise in the cold. It picks up once it warms up. | 60 |
 | `FEED_EARLY_NOTE` | Still rising. Fine to feed, but the next peak comes later. | 60 |
 | `FEED_RESCUE_NOTE` | Good call. Fresh food gives it a clean start. | 60 |
-| `FEED_ROUTINE_HINT` | Feeding once a day? "Tomorrow morning" fits that rhythm. | 60 |
-| `FEED_HOOCH_PROMPT` | Hooch on top. Pour it off, or stir it in? | 60 |
-| `FEED_HOOCH_NOTE` | Either is fine. Stirring it in just makes it a bit runnier. | 60 |
-| `FEED_HOOCH_POUR` | Pour off | 18 |
-| `FEED_HOOCH_STIR` | Stir in | 18 |
-| `FEED_STEP_HOOCH` | Hooch | 14 |
-| `FEED_STEP_TIMING` | Timing | 14 |
-| `FEED_STEP_FLOUR` | Flour | 14 |
-| `FEED_STEP_HYDRATION` | Water | 14 |
-| `FEED_MIX_BTN` | Mix | 18 |
-| `FEED_MIX_HOLD` | Hold to mix. | 60 |
+| `FEED_BTN_DO_IT` | Do it for me | 18 |
 | `FEED_SKIP_ANIM_BTN` | Skip | 18 |
 | `FEED_DONE_TITLE` | Fed | 26 |
 
-`FEED_ROUTINE_HINT` shows when the last 3 feeds were each at least 20 h apart and the chosen ratio peaks in under 10 h, at most once a week (mechanics §2.2). It describes the feeding rhythm, never how long the player was away.
+- `FEED_FIT_FRIDGE` (reworded in Phase 6) explains why the fridge has no forecast line. It no longer says "Feed it when it comes out", which read as advice to feed later. It never blocks a feed. Scientist-checked 2026-12-06 against the reference model: fed and chilled, it still has about half its fresh food after a day, and a fridge-cold jar takes about 3 h to warm to the counter. After about a week the food is gone, and the status says so.
+- `FEED_FIT_TOO_WARM` and `FEED_FIT_TOO_COOL` are retired with no replacement (D-090): they said a ratio missed a schedule window, and with no window there is nothing to miss.
 
-Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect; it only makes the starter a little wetter. Neither label claims a flavor change.
+**Retired in Phase 6 (D-087).** Removed from the catalog, in the same merge as `t3-ui`'s new sheet and B7 and `t1-core`'s planner change: `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_SOON_TITLE`, `FEED_OPTION_LATER_TITLE`, `FEED_OPTION_TOMORROW_TITLE`, `FEED_OPTION_SUB`, `FEED_ROUTINE_HINT`, `FEED_FIT_TOO_WARM`, `FEED_FIT_TOO_COOL`, `FEED_STEP_TIMING` (the schedule step's label) and `FEED_EXACT_BTN` ("Pick a ratio", the exact-preset picker the amount tiles replace). `ONBOARD_FEED_SCHEDULE` went too ([`narrative.md`](narrative.md) §8.2). With ux's two-line footer (Phase 6), `FEED_DISCARD_LINE` ("Take out {grams} g first.") and `FEED_DISCARD_NONE` leave too: `FEED_AMOUNT_LINE` says how much to keep. `FEED_SUMMARY` ("Keep {grams} g · {ratio} · {flour}") leaves at the 6A merge, because nothing has used it since the compact sheet (D-095).
+
+Scientist (2026-12-06): the info line's weight is the starter's mass after the last feed, so no copy calls it exact or says it changes on its own.
+
+Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so the next peak comes later. Stirring hooch in has no acid effect. It only makes the starter a little wetter, so no hooch copy claims a flavor change.
 
 ### 7.1 Flours
 
@@ -698,25 +805,155 @@ Scientist v1 (via `game-designer`): feeding before peak dilutes the starter, so 
 | `FLOUR_WHOLE_WHEAT` | Whole wheat | 14 |
 | `FLOUR_RYE` | Rye | 14 |
 | `FLOUR_SPELT` | Spelt | 14 |
-| `FLOUR_WHITE_BREAD_NOTE` | The mildest. A tall, smooth dome. | 60 |
-| `FLOUR_WHOLE_WHEAT_NOTE` | Tan and flecked, with a sourer smell. | 60 |
-| `FLOUR_RYE_NOTE` | The sourest. A lower rise and a cracked top. | 60 |
-| `FLOUR_SPELT_NOTE` | Looser, with a lower, softer dome. | 60 |
 
-Flour notes follow the scientist's v1 flour character (via `game-designer`): white tallest and mildest, whole wheat tan, flecked and sourer, rye sourest with the lowest rise and a cracked or pitted top, spelt looser with a lower dome.
+The four `FLOUR_*_NOTE` lines retired in 6D wave 3 (2026-12-19), unused since the sheet. Each flour's character is in its lesson (§14.2).
 
 ### 7.2 Hydration presets (P1)
 
-Presets from scientist v1: stiff 60%, standard 100%, loose 125%. No speed or flavor claims.
+Retired in 6D wave 3 (2026-12-19) with the sheet. The counter has no presets. Any proportion goes (D-115), and the usual-range words describe the hydration (§7.4).
+
+### 7.3 Feed by hand (Phase 6C, D-088)
+
+6C's guided feed (mechanics §15) retired in 6D wave 3 (2026-12-19) with its step titles, prompts, actions, targets and Next. Two of its keys carry over to the counter.
 
 | Key | Text | Max |
 |---|---|---|
-| `HYDRATION_STIFF` | Stiff | 14 |
-| `HYDRATION_STANDARD` | Standard | 14 |
-| `HYDRATION_LOOSE` | Loose | 14 |
-| `HYDRATION_STIFF_NOTE` | Water at 60% of the flour. Thick and firm. | 60 |
-| `HYDRATION_STANDARD_NOTE` | Equal weights of flour and water. The usual. | 60 |
-| `HYDRATION_LOOSE_NOTE` | Water at 125% of the flour. A looser, runnier paste. | 60 |
+| `HAND_TOAST_STOPPED` | That feed wasn't finished, so the jar is just as it was. | 60 |
+| `HAND_A11Y_CLOSE` | Stop this feed | 40 |
+
+**Stopped.** `HAND_TOAST_STOPPED` shows after ✕ when the jar visibly reverts (§7.4), and on return when an unfinished feed was dropped after 10 minutes away (mechanics §15.5). It says nothing was lost, so the missing discard doesn't read as a bug.
+
+Wording rules from the step flow, kept for any copy about the same motions:
+- **Stir.** Bakers scrape down the jar's sides after stirring, but "scrape" is a banned word (narrative §4.4), because it must never sit near "mold" as advice. 6C's prompt said "wipe the glass above it clean", meaning the inside, above the starter, as bakers do with a spatula (scientist, SCI §12.4). "Smooth" means no dry flour left (mechanics §15.2).
+- **Band.** Level with the top of the freshly fed starter, never the top of the jar (SCI §12.4).
+- **Close.** Putting the lid back on applies the feed. "Loosely" and "so gas can escape" are the scientist's words (#12).
+
+**Notes at the bounds** (mechanics §15.4) were 6C's 10 `HAND_NOTE_*` lines, with `HAND_BTN_MORE_FLOUR`. They retired in 6D wave 3 (2026-12-19). The counter's usual-range words and its two limits replace them (§7.4), and the science behind the thin and big feeds stays in mechanics §15.4.
+
+### 7.4 The counter (Phase 6D, D-115 to D-117)
+
+Feed opens the counter: the jar on the scale, all four flour bags, the jug, the spoon and the bowl. Nothing to pick, any order, any amounts, by hand or by buttons (mechanics §16, ux §25). **The user's rule is that this is a place for experiments.** Numbers are an indication, never guidance, and no line here slows the player down, grades a feed or calls a choice wrong. The checker's usual-range lint (§16) holds "wrong", "should", "too much" and their kin out of every `COUNTER_NOTE_*`, `FEED_EXPECT_*` and `FEED_COMPARE_*` line.
+
+**Controls.** Buttons use their label as their `accessibility_name`. ✕ keeps `HAND_A11Y_CLOSE`, and "Do it for me" keeps `FEED_BTN_DO_IT`. The flour tray's chips use the `FLOUR_*` names (§7.1).
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_BTN_POUR_OUT` | Pour out | 10 |
+| `COUNTER_BTN_FLOUR` | Flour | 10 |
+| `COUNTER_BTN_WATER` | Water | 10 |
+| `COUNTER_BTN_STIR` | Stir | 10 |
+| `COUNTER_BTN_LID_OFF` | Lid off | 12 |
+| `COUNTER_BTN_LID_ON` | Lid on | 12 |
+| `COUNTER_BTN_SKIP` | Skip | 12 |
+| `COUNTER_HANDLE` | Tap for buttons | 16 |
+
+`COUNTER_BTN_LID_ON` is its own key rather than `LID_BTN_CLOSE` ("Put lid on", §3.8), so the pill row's two lid labels match ("Lid off", "Lid on") and the 6B pill can change without touching the counter.
+
+**The live plate** (ux §25.7). Line 1 is the ratio, built by code as `{ratio_text}` (" : " between parts, mechanics §16.4's rounding), then " · ", then `COUNTER_LINE_WATER`. The middle dot is code's joiner, because the doc tables trim a leading space. Before anything is added, line 1 is `COUNTER_LINE_START`, and there's no water part while there's no flour. Line 2, only with 2 or more flours in this feed, is one `COUNTER_LINE_SHARE` per flour, largest first, joined with " · ". The shares are whole percents summing to 100 (largest remainder, at least 1% for any flour present, mechanics §16.4). The flour names are the `FLOUR_*` names, with no short forms, since ux measured "Bread flour 50% · Whole wheat 50%" on one line.
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_LINE_START` | Just starter | 20 |
+| `COUNTER_LINE_WATER` | {pct}% water | 14 |
+| `COUNTER_LINE_SHARE` | {flour} {pct}% | 18 |
+
+**The note slot** holds one note at a time, in ux §25.7's order: a limit, the usual-range words, the routine note, last time, then the usual next move.
+
+*The usual-range words* (spec §22.7, mechanics §16.5). At most one ratio word and one hydration word, joined with " · " by code, ratio first ("Small feed · Runny"). For the hydration word, `_DRY` (the sim's own test, dry_f < 0.5) wins over `_STIFF`. Inside 1:1 to 1:10 and 60 to 125%, nothing shows. A tap on the slot while a word shows gives that word's `_TAP` line in the same slot, in at most 2 lines (ux §25.7, QA-P6-46). A third line would reach the highest prop on the SE 3, so the Max is 86 characters, and the checker also wraps each `_TAP` line with Figtree's own widths at 16 pt and fails it past 2 lines at 307 pt (the SE's 311 less a 4 pt margin, §16). With two words, the tap lines show one at a time (ux §25.7): the first tap shows the ratio's line, the second the hydration's, and a third brings the words back. Each says what the proportion does, never that it's wrong. A stiff starter (Italian lievito madre is about 50%) and a 125% liquid levain are both real traditions (mechanics §16.5, sci-6d).
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_NOTE_SMALL_FEED` | Small feed | 18 |
+| `COUNTER_NOTE_BIG_FEED` | Big feed | 18 |
+| `COUNTER_NOTE_STIFF` | Stiff | 18 |
+| `COUNTER_NOTE_RUNNY` | Runny | 18 |
+| `COUNTER_NOTE_DRY` | Too dry to rise | 18 |
+| `COUNTER_NOTE_SMALL_FEED_TAP` | Less flour than starter. It peaks sooner and lower, and gets hungry sooner. | 86 |
+| `COUNTER_NOTE_BIG_FEED_TAP` | Over ten times its weight in flour. A little starter in lots of food peaks late. | 86 |
+| `COUNTER_NOTE_STIFF_TAP` | Stiff, like a soft dough. It makes little hooch and turns a bit more sour. | 86 |
+| `COUNTER_NOTE_RUNNY_TAP` | Runny, like a thin batter. Gas slips out, so it rises less and makes more hooch. | 86 |
+| `COUNTER_NOTE_DRY_TAP` | Too dry to reach its food, so it can't rise. Water wakes it. Add water and flour soon. | 86 |
+
+Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungry sooner; big, a long wait to peak; stiff, little or no hooch and a bit more sour. No stiff line claims a height or a speed, because at 1:1 and 22 °C, 60% and 100% both peak at about 6.2 h (science §12.6), and 40 to 60% peaks taller than 100% but 33% peaks lower (1.89x against 2.18x, sci-6d). Runny, gas escapes so it rises less, more hooch, and food lasts about as long (so no runny line says "hungry sooner"). Dry: under an effective 30% the culture can't reach its food. Water alone wakes a young crumb (spec V29), and a feed brings it back.
+
+*Limits, last time and the routine note.*
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_NOTE_FULL` | That's full. The rest is room to rise. | 40 |
+| `COUNTER_NOTE_SCRAPE` | The last little bit clings to the glass. | 40 |
+| `COUNTER_NOTE_LAST_TIME` | Last time: {ratio_text}, {pct}% water | 40 |
+| `COUNTER_NOTE_ROUTINE` | Once a day? Keep less and feed more. | 40 |
+
+- `COUNTER_NOTE_FULL` at 200 g in the jar, and `COUNTER_NOTE_SCRAPE` at the 5 g that always stays (ux §25.8). Both are facts about the jar, never errors. "Scrape" stays banned (§7.3), so the second says "clings".
+- `COUNTER_NOTE_LAST_TIME` shows when the counter opens, so "Do it for me" is never a mystery. It shows last time's ratio and the jar's hydration then. It doesn't show before the player's first feed ever (the B7 tour), because there is no last time.
+- `COUNTER_NOTE_ROUTINE` replaces `FEED_ROUTINE_NOTE` under game-designer's rule (mechanics §2.2, progression §2): the last 3 feeds each at least 20 h apart, the last feed's flour ÷ kept under 3.2, its forecast peak under 10 h, at most once in 7 days. It drops "hearty" and points at more flour for the starter kept. It's about feeding rhythm, never a time of day or time away.
+
+*The usual next move* (mechanics §16.6, ux §25.7 row 5). After 3 s with no touch, and always in B7. Moves already done are skipped, so a player who went their own way gets the next move that still makes sense, never a correction. `{keep_g}`, `{flour_g}` and `{water_g}` are the "Do it for me" targets, whole grams. `COUNTER_HINT_FLOUR`'s `{flour}` and `{flour_g}` are the first bag still short and its target. The hints are worded for both hands and buttons, because the buttons may be hidden.
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_HINT_LID_OFF` | Start by taking the lid off. | 40 |
+| `COUNTER_HINT_HOOCH` | Hooch on top. Pour it off or stir it in. | 40 |
+| `COUNTER_HINT_POUR_OUT` | Pour some out, down to about {keep_g} g. | 40 |
+| `COUNTER_HINT_FLOUR` | {flour} next, about {flour_g} g. | 40 |
+| `COUNTER_HINT_WATER` | Water next, about {water_g} g. | 40 |
+| `COUNTER_HINT_STIR` | Give it a stir to mix it all in. | 40 |
+| `COUNTER_HINT_LID_ON` | Lid back on when you're ready. | 40 |
+
+**Tooltips and pour tags** (ux §25.4, §25.5). A tap on a prop shows its tooltip for 1.5 s: what it is and its verb. The pour tag counts this pour. `COUNTER_TAG_OUT` starts with a true minus sign (U+2212). Figtree's character map has it (checked 2026-12-18), but ux confirms it in the running scene.
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_TIP_BAG` | {flour}. Hold the bag to pour. | 48 |
+| `COUNTER_TIP_JUG` | Water. Hold the jug to pour. | 48 |
+| `COUNTER_TIP_JAR` | Drag sideways to pour. Up or down sets the band. | 48 |
+| `COUNTER_TIP_SPOON` | Hold the spoon, then draw circles to stir. | 48 |
+| `COUNTER_TIP_BAND` | The band marks the start. Drag to move it. | 48 |
+| `COUNTER_TIP_LID_ON_JAR` | Twist to take the lid off. | 48 |
+| `COUNTER_TIP_LID_RESTING` | Drag it back onto the jar when you're done. | 48 |
+| `COUNTER_TAG_ADD` | {flour} +{grams} g | 20 |
+| `COUNTER_TAG_WATER` | Water +{grams} g | 20 |
+| `COUNTER_TAG_OUT` | −{grams} g | 20 |
+| `COUNTER_TAG_HOOCH` | Hooch | 20 |
+
+**The skip path's coach** (ux §25.10). One read coach on the first counter visit outside the tour, dismissed by any touch. B7's coaches are in [`narrative.md`](narrative.md) §8.2.
+
+| Key | Text | Max |
+|---|---|---|
+| `COUNTER_COACH_FIRST` | Any order, any amounts, by hand or with the buttons. The lid going back on finishes it. | 90 |
+
+**The result card** (mechanics §16.8, §16.9). The title stays `FEED_DONE_TITLE` and the body the forecast (`FORECAST_LINE`, or `FEED_FIT_FRIDGE` in the fridge), as today. Under it, at most two more lines, so the card holds at most 3 copy lines of up to 2 lines each (ux §25.9). The starter's reaction line shows only when one of the two is missing. In this order:
+1. **The timing comparison (E2, OD-19 accepted in D-116).** When this feed differs from the last one (progression §5's change rule), compare this feed's forecast peak with the forecast for last time's recipe from the same state at the commit, both with the same `feed_u`, so the difference is the recipe alone (mechanics §16.8, game-designer). Δ = this − last time's, in hours. Under 0.5 h either way: `FEED_COMPARE_SAME`. Otherwise round half away from zero, and use `_LATER` or `_SOONER` with `{hours}` (at least 1). "h" keeps one form for 1 and many, since the catalog has no plurals (§1.1). No comparison in the fridge (no forecast), for a crumb (no peak), or on the first feed ever.
+2. **What to expect (E4).** For a feed outside the usual range, one line: `FEED_EXPECT_DRY` first, then the ratio's (`_SMALL_FEED`, `_BIG_FEED`), then the hydration's (`_STIFF`, `_RUNNY`). Information, never a grade. A crumb has no peak to forecast, so `FEED_EXPECT_DRY` takes the forecast's place in the body.
+
+| Key | Text | Max |
+|---|---|---|
+| `FEED_COMPARE_LATER` | About {hours} h later than last time's recipe would peak. | 60 |
+| `FEED_COMPARE_SOONER` | About {hours} h sooner than last time's recipe would peak. | 60 |
+| `FEED_COMPARE_SAME` | About the same peak time as last time's recipe. | 60 |
+| `FEED_EXPECT_SMALL_FEED` | A small feed. Expect a sooner, lower peak. | 60 |
+| `FEED_EXPECT_BIG_FEED` | A big feed. Expect a long wait for the peak. | 60 |
+| `FEED_EXPECT_STIFF` | A stiff feed. Expect little hooch, and a bit more sour. | 60 |
+| `FEED_EXPECT_RUNNY` | A runny feed. Expect less rise and more hooch. | 60 |
+| `FEED_EXPECT_DRY` | Too dry to rise. Water and flour get it going again. | 60 |
+
+**An adjust** (the lid goes on with no flour, but starter was poured out, water went in, or it was stirred) has no result card. Its journal line (§11, `JOURNAL_LOG_ADJUST_*`) shows as an info toast. A canceled counter (✕, or the lid back on with nothing done) keeps `HAND_TOAST_STOPPED` from 6C, only when the jar visibly reverts (ux §25.9).
+
+**Retired in wave 3 (D-115).** Each key was checked on local `phase-6-hands-on` at a55eb2b (2026-12-19). The check grepped every file in `src/`, `tests/` and `tools/` for the key, and every `%s` or `+` that builds a key at run time. A key with no reader left the catalog. Old journal keys never retire (§11).
+
+| Keys | Readers at a55eb2b | Status |
+|---|---|---|
+| `FEED_SHEET_TITLE`, `FEED_SAME_AS_LAST`, `FEED_AMOUNT_QUESTION`, `FEED_AMOUNT_LIGHT_TITLE`, `FEED_AMOUNT_MEDIUM_TITLE`, `FEED_AMOUNT_HEARTY_TITLE`, `FEED_AMOUNT_LINE`, `FEED_HOOCH_NOTE`, `FEED_HOOCH_POUR`, `FEED_HOOCH_STIR`, `FEED_STEP_HOOCH`, `FEED_STEP_FLOUR`, `FEED_STEP_HYDRATION`, `FEED_BTN_BY_HAND`, `FEED_LAST_TIME_TITLE`, `FEED_LAST_TIME_VALUE` | none. `test_lint_14_no_schedule.gd` still names `FEED_AMOUNT_QUESTION` in the branch that runs only while `feed_sheet.gd` exists, and that file is gone | Retired 2026-12-19 |
+| `HYDRATION_STIFF`, `HYDRATION_STANDARD`, `HYDRATION_LOOSE` and their `_NOTE` | none | Retired 2026-12-19 |
+| `FLOUR_WHITE_BREAD_NOTE`, `FLOUR_WHOLE_WHEAT_NOTE`, `FLOUR_RYE_NOTE`, `FLOUR_SPELT_NOTE`, `FEED_HOOCH_PROMPT` | none. `FLOUR_%s` in `keys.gd` and `counter_text.gd` builds the flour names, never `_NOTE` | Retired 2026-12-19. The `FLOUR_*` names stay |
+| `FEED_ROUTINE_NOTE` | none. Lint 14's `EXEMPT` list still names it, which needs no key | Retired 2026-12-19. `COUNTER_NOTE_ROUTINE` replaces it |
+| `HAND_STEP_*` (8 titles, 10 prompts), `HAND_ACTION_*` (5), `HAND_BTN_NEXT`, `HAND_TARGET_KEEP`, `HAND_TARGET_ADD`, `HAND_ON_TARGET`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_BACK`, `HAND_A11Y_PROGRESS` | none. Lint 14's `"HAND_"` prefix only scans the keys that exist | Retired 2026-12-19 |
+| `HAND_NOTE_*` (10) | none | Retired 2026-12-19, with `sim/feed_draft.gd` (T1, 0135504) and the 6C draft tests (QA, 4945e8f) |
+| `ONBOARD_FEED_DISCARD`, `ONBOARD_FEED_BY_HAND`, `ONBOARD_HAND_*` (7) | none | Retired 2026-12-19 ([`narrative.md`](narrative.md) §8.2) |
+| `ONBOARD_FEED_AMOUNT` | none after QA's 10d3643, which dropped lint 14b's check on it | Retired 2026-12-19 |
+
+Not on the list: `FEED_SKIP_ANIM_BTN` ("Skip") stays. It's the text of `Overlays/SkipPill` in `ui/ui_root.tscn`, which after 6D still skips the B6 demo and the return time-lapse (T3, D-119). The counter's own Skip is `COUNTER_BTN_SKIP`. `LID_BTN_CLOSE` stays for the 6B lid pill (`hud.gd`). `FEED_BTN_DO_IT`, `FEED_DONE_TITLE`, `FEED_FIT_FRIDGE`, `FEED_EARLY_NOTE`, `FEED_RESCUE_NOTE`, `HAND_TOAST_STOPPED`, `HAND_A11Y_CLOSE`, `ONBOARD_FEED_COACH` and `ONBOARD_FEED_DONE` stay in use.
 
 ## 8. Reactions
 
@@ -798,7 +1035,7 @@ Heading, then at most 3 moment rows (oldest first), then the "Now" row, which re
 
 ## 11. Journal
 
-The P0 journal is a read-only log (progression §7). Log lines use the toast length.
+The P0 journal is a read-only log (progression §7). Log lines use the toast length, except the 6D feed lines, which carry blends (120).
 
 | Key | Text | Max |
 |---|---|---|
@@ -807,6 +1044,16 @@ The P0 journal is a read-only log (progression §7). Log lines use the toast len
 | `JOURNAL_LOG_FEED` | Fed {ratio}, {flour}. Kept {grams} g. | 60 |
 | `JOURNAL_LOG_FEED_AT_PEAK` | Fed at its peak. {ratio}, {flour}. | 60 |
 | `JOURNAL_LOG_FEED_RESCUE` | Fed through the warning signs. | 60 |
+| `JOURNAL_LOG_FEED_GRAMS` | {flour}. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water. | 60 |
+| `JOURNAL_LOG_FEED_GRAMS_AT_PEAK` | Fed at its peak. Kept {keep_g} g, added {flour_g} g flour, {water_g} g water. | 60 |
+| `JOURNAL_LOG_FEED_FREE` | Fed {ratio} at {pct}% water, {flours}. Kept {keep_g} g. | 120 |
+| `JOURNAL_LOG_FEED_FREE_AT_PEAK` | Fed at its peak. {ratio} at {pct}% water, {flours}. | 120 |
+| `JOURNAL_FLOUR_SHARE` | {pct}% {flour} | 18 |
+| `JOURNAL_LOG_ADJUST_OUT` | Poured out {grams} g. | 60 |
+| `JOURNAL_LOG_ADJUST_OUT_STIR` | Poured out {grams} g and stirred it down. | 60 |
+| `JOURNAL_LOG_ADJUST_WATER` | Added {water_g} g water. | 60 |
+| `JOURNAL_LOG_ADJUST_OUT_WATER` | Poured out {grams} g and added {water_g} g water. | 60 |
+| `JOURNAL_LOG_ADJUST_STIR` | Stirred it down. | 60 |
 | `JOURNAL_LOG_SMELL` | Smell: {smell}. | 60 |
 | `JOURNAL_LOG_HOOCH_POURED` | Poured off the hooch. | 60 |
 | `JOURNAL_LOG_HOOCH_STIRRED` | Stirred the hooch back in. | 60 |
@@ -827,7 +1074,31 @@ Move lines are `JOURNAL_LOG_MOVE_<LOCATION>`, one per location id. When a fridge
 
 The inspect log line is the observation the player just read, `INSPECT_<KIND>_<STATE>_OBS` from §6 (at most 90, within the 200 journal body). It needs no key of its own. Logged once per observation per rise cycle (data-models §6).
 
+**Measured grams (Phase 6C, until 6D).** A feed whose grams match no tile at any hydration preset (the same test as the Last time row, mechanics §15.6; T1 uses `FeedAmounts.matches_any`, tech-architect) logs `JOURNAL_LOG_FEED_GRAMS`, or `_GRAMS_AT_PEAK` when it was fed at peak, because its ratio isn't one of the presets and won't fit `{ratio}`. Every other feed keeps `JOURNAL_LOG_FEED` and `_AT_PEAK`. `JOURNAL_LOG_FEED_RESCUE` has no placeholder, so it serves both and needs no grams twin. The two sets match, so an off-tile feed loses no timing line (game-designer, mechanics §15.7).
+
 Journal args use the §1.3 placeholder names. `JOURNAL_LOG_FEED` needs `ratio`, `flour` (the flour's display name, `FLOUR_<ID>`) and `grams` (grams kept). `JOURNAL_LOG_FEED_AT_PEAK` needs `ratio` and `flour`. `JOURNAL_LOG_SMELL` needs `smell` (the descriptor's `SMELL_<ID>_TITLE`).
+
+**One feed line for every feed (Phase 6D, mechanics §16.11, E1).** From 6D every committed feed writes `JOURNAL_LOG_FEED_FREE`, or `JOURNAL_LOG_FEED_FREE_AT_PEAK` when fed at its peak. `JOURNAL_LOG_FEED_RESCUE` is unchanged and still wins when it applies. `FeedAmounts.matches_any()` and the `_GRAMS` choice retire.
+
+| Arg | What | Example |
+|---|---|---|
+| `ratio` | kept : flour : water relative to the kept starter, mechanics §16.4's rounding with no spaces | "1:2:2", "1:0.5:0.5", "1:19:20", "1:<0.1:2" |
+| `pct` | the jar's hydration after the feed, whole percent (spec §22.7 `jar_hydration()`, the live plate's number) | "100" |
+| `flours` | one flour: its `FLOUR_<ID>` name alone. Two or more: one `JOURNAL_FLOUR_SHARE` per flour (`pct` its share of this feed's flour, the live plate's shares; `flour` its name), largest first, joined with ", " | "Bread flour", "70% Bread flour, 30% Rye" |
+| `keep_g` | grams of starter kept, whole | "30" |
+
+So: "Fed 1:2:2 at 100% water, Bread flour. Kept 30 g." and "Fed at its peak. 1:2.5:2.5 at 100% water, 70% Bread flour, 30% Rye." The at-peak line has no grams, like `_AT_PEAK` before it. The 120 Max fits a four-flour blend at the worst ratio, inside the journal body's 200.
+
+**Old entries keep their keys.** A saved entry stores its key and args and is rendered with today's text, so `JOURNAL_LOG_FEED`, `_AT_PEAK`, `_GRAMS` and `_GRAMS_AT_PEAK` never retire, and their text and placeholders don't change, because the user's phone holds 6C entries. `{ratio}`'s worst case grows to 11 for the new line; the old lines still fit.
+
+**Adjusts (Phase 6D, mechanics §16.7).** The lid went on with no flour. It gets a journal kind of its own, `adjust`, and the same line shows as the toast (ux §25.9). It's never called a feed. Pick one key:
+1. water went in, and starter was poured out: `_OUT_WATER`;
+2. water went in: `_WATER`;
+3. starter was poured out and it was stirred: `_OUT_STIR`;
+4. starter was poured out: `_OUT`;
+5. otherwise (a stir alone, a stir-down): `_STIR`.
+
+`{grams}` is everything poured out, hooch included, and `{water_g}` the water added, both whole grams. Water is always stirred in before the lid seats (ux §25.9), so the water lines don't mention the stir. Hooch handling stays in the entry's data (`had_hooch`, `hooch_choice`), not in the line.
 
 ## 12. Glossary
 
@@ -925,26 +1196,41 @@ Ids from [`progression.md`](progression.md) §4. **In the MVP only the three sta
 | `MILESTONE_FLOUR_SPELT_TITLE` | Spelt | 26 |
 | `MILESTONE_FLOUR_SPELT_BODY` | Fed with spelt for the first time. Spelt is an old kind of wheat. It makes a looser starter with a lower dome. | 200 |
 
-### 14.2 Unlock intros
+### 14.2 Unlock intros and lessons
 
-One toast and one journal entry each (progression §3).
+One toast and one journal entry each (progression §3). **6D (D-116, D-117):** whole wheat, rye, spelt and the hydration presets are no longer unlocks. Each becomes a lesson (below). Their `UNLOCK_*` keys stay for the entries players already have, with the bodies reworded so they no longer send anyone to the feed sheet. The toasts stay as written, since they were true on the day they were logged, and no new player gets them.
 
 | Key | Text | Max |
 |---|---|---|
 | `UNLOCK_WHOLE_WHEAT_TOAST` | New in the pantry: whole wheat flour. | 60 |
-| `UNLOCK_WHOLE_WHEAT_BODY` | Whole wheat is in the pantry now. Pick it in the feed sheet to see how it changes things. | 200 |
+| `UNLOCK_WHOLE_WHEAT_BODY` | Whole wheat flour joined the pantry. Try it in a feed to see how it changes things. | 200 |
 | `UNLOCK_WINDOW_SILL_TOAST` | New spot: the window sill. Cooler, slower. | 60 |
 | `UNLOCK_WINDOW_SILL_BODY` | The window sill is a few degrees cooler than the counter. A slower rise suits a once-a-day feed. | 200 |
 | `UNLOCK_RYE_TOAST` | New in the pantry: rye flour. | 60 |
-| `UNLOCK_RYE_BODY` | Rye is in the pantry now. Try it in the feed sheet. | 200 |
+| `UNLOCK_RYE_BODY` | Rye flour joined the pantry. Try it in a feed. | 200 |
 | `UNLOCK_HYDRATION_TOAST` | New: stiffer or looser feeds. | 60 |
-| `UNLOCK_HYDRATION_BODY` | You can now change how much water goes in. Stiff, standard or loose. Standard is equal weights of flour and water. | 200 |
+| `UNLOCK_HYDRATION_BODY` | How much water goes in is up to you. Equal weights of flour and water make 100%. Less makes it stiffer, more makes it looser. | 200 |
 | `UNLOCK_INSPECT_TOAST` | Two new things to inspect: Consistency and Development. | 60 |
 | `UNLOCK_INSPECT_BODY` | It's steady enough now to show more. Consistency shows its texture. Development shows how far it has come, and how strong it is. | 200 |
 | `UNLOCK_SPELT_TOAST` | New in the pantry: spelt flour. | 60 |
-| `UNLOCK_SPELT_BODY` | Spelt is in the pantry now. Try it in the feed sheet. | 200 |
+| `UNLOCK_SPELT_BODY` | Spelt flour joined the pantry. Try it in a feed. | 200 |
 | `UNLOCK_PROOFING_BOX_TOAST` | New spot: a proofing box. You set the warmth. | 60 |
 | `UNLOCK_PROOFING_BOX_BODY` | A proofing box holds a steady warmth you choose, from 24 to 30 °C. Handy for timing a peak just so. | 200 |
+
+**Lessons (Phase 6D, progression §3, D-116, D-117).** Journal only, no toast, once per player. Same shape as an unlock line, where `LESSON_<ID>_LINE` is the entry's line and `LESSON_<ID>_BODY` its body (`data.milestone` "lesson", `data.lesson` "<id>", `data.body_key`). A flour's lesson comes at whichever is first: the first committed feed where that flour is at least 10% of the feed's flour (written right after the feed line), or its old unlock moment (whole wheat at the first real-time peak, rye at `steady`, spelt at `mature`). `LESSON_HYDRATION_*` comes at `steady` only. The skip path marks every lesson as given, with no lines.
+
+Each line is true whether the flour was just poured or never touched: no "new", no "unlocked", no "pantry", no "feed sheet". The science is sci-6d's (spec §22.6, mechanics §16.12 S6): whole wheat about 10% quicker, sourer, tan with bran flecks, a lower dome; rye about 15% quicker, the sourest, the lowest rise, cracks only from half rye; spelt about 8% quicker, a looser paste at the same water, a lower dome. No numbers in the copy. No flour "teaches" or "adapts" a starter. The sim follows the flour's share, which a small share moves a little and each feed of it moves further.
+
+| Key | Text | Max |
+|---|---|---|
+| `LESSON_WHOLE_WHEAT_LINE` | A note on whole wheat | 60 |
+| `LESSON_WHOLE_WHEAT_BODY` | Whole wheat keeps the bran, so it turns a starter tan and flecked. It peaks a little sooner and smells sourer, with a lower dome. A little in the mix shows a little, and it builds each feed. | 200 |
+| `LESSON_RYE_LINE` | A note on rye | 60 |
+| `LESSON_RYE_BODY` | Rye peaks soonest and smells sourest of the four. It has little gluten, so it rises least, as a bubbly paste. When rye is half the flour or more, the top cracks as it rises. | 200 |
+| `LESSON_SPELT_LINE` | A note on spelt | 60 |
+| `LESSON_SPELT_BODY` | Spelt is an old kind of wheat. At the same water it makes a looser paste, peaks a little sooner and has a lower, softer dome. A little in the mix shows a little, and it builds each feed. | 200 |
+| `LESSON_HYDRATION_LINE` | A note on water | 60 |
+| `LESSON_HYDRATION_BODY` | Equal weights of flour and water make 100%. Less water makes a stiff starter, like a soft dough, with little hooch. More makes it runny. It rises less and makes more hooch. Bakers keep both. | 200 |
 
 ### 14.3 Achievements (P2)
 
@@ -957,7 +1243,7 @@ Quiet, on the journal's back page only (progression §6).
 | `ACH_FULL_NOSE_TITLE` | Full nose | 26 |
 | `ACH_FULL_NOSE_BODY` | Smelled every stage of a full rise and fall. | 90 |
 | `ACH_FLOUR_TOUR_TITLE` | Flour tour | 26 |
-| `ACH_FLOUR_TOUR_BODY` | Fed it all four flours. | 90 |
+| `ACH_FLOUR_TOUR_BODY` | Made each of the four flours the main flour of a feed. | 90 |
 | `ACH_GOOD_TIMING_TITLE` | Good timing | 26 |
 | `ACH_GOOD_TIMING_BODY` | Fed it at or just after its peak 10 times. | 90 |
 | `ACH_DEEP_SLEEPER_TITLE` | Deep sleeper | 26 |
@@ -1020,7 +1306,11 @@ The note says "Notifications" because that's the word on the iOS Settings screen
 | Banned words | [`narrative.md`](narrative.md) §4.4, case-insensitive, whole words. |
 | No exclamation marks | In any string except `MILESTONE_*` and `ACH_*`. |
 | Smell variants | Each of the 10 descriptors has `_1` to `_3`, `_TITLE`, `_NOTE` and `_MEANING`. |
-| Status coverage | Every state id in vision.md has `_WORD`, `_HINT` and `_TAP` (`dormant` twice). |
+| Status coverage | Every state id in vision.md has `_WORD`, `_HINT` and `_TAP` (`dormant` three times: `_COLD`, `_DRY`, `_STARVED`). |
+| Dry crumb lint (6D, sci-6d) | `STATUS_DORMANT_DRY*`, `SMELL_DRY*`, `INSPECT_*CRUMB*`, `INSPECT_SURFACE_CRUMBLY*`, `INSPECT_*_DORMANT_MEAN_DRY`, `COUNTER_NOTE_DRY*`, `FEED_EXPECT_DRY` never say rest, pause, save, store, storage, preserve, keeps, hibernate, fine, wait, ruin or "for now". A crumb is a hungry starter, not storage (§2). |
+| Watery lint (6D, sci-6d) | `INSPECT_CONSISTENCY_WATERY*`, `COUNTER_NOTE_RUNNY*`, `FEED_EXPECT_RUNNY` never say wrong, broken, sick, weak, drain, "pour off" or "pour the water". |
+| Usual-range lint (6D, D-115) | `COUNTER_NOTE_*`, `FEED_EXPECT_*`, `FEED_COMPARE_*` never say wrong, mistake, error, incorrect, should, bad, "too much", "too little", better, worse, best or ideal. Numbers are an indication, never a grade (§7.4). |
+| Line wraps (6D, QA-P6-46) | A `COUNTER_NOTE_*_TAP` line, with placeholders at their worst case, wraps to at most 2 lines at 307 pt in 16 pt Figtree (ux §25.7: the SE's 311 pt slot less a 4 pt margin). The checker reads the advance widths from `assets/fonts/figtree/Figtree-Variable.ttf` and wraps on spaces, as a Label does. Its widths match ux's Godot measurements within 1% (`COUNTER_NOTE_DRY_TAP` 579 pt here, 576 pt in Godot). A missing font fails the check. |
 | Pending CSVs | Every row in `src/i18n/pending_*.csv` (header `keys,en`) gets the key format, placeholder, banned-word, exclamation, em dash and safety checks, but no length check (no `Max`). A pending key that is also in the docs or `en.csv`, or in two pending files, is an error (LINT-11). |
 
 It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes (safety: `STATUS_MOLDY`, `STATUS_UNHEALTHY`, `SMELL_MUSTY`, `SMELL_MOLDY`, `INSPECT_*_MOLDY*`, `INSPECT_*_UNHEALTHY*`, `INSPECT_SURFACE_HOOCH_DARK`, `EVENT_WARNING_SIGNS`, `EVENT_MOLD_FOUND`, `MOLD_`, `MEMORIAL_`, `NOTIF_WARNING`, `REASON_MOLDY`, `REASON_NOT_MOLDY`; hunger: `STATUS_HUNGRY`, `STATUS_DORMANT_STARVED`, `SMELL_ACETONE`, `SMELL_ALCOHOL`, `SMELL_STRONGLY_ACIDIC`, `EVENT_HOOCH_FORMING`, `EVENT_HUNGRY_AGAIN`, `EVENT_FIRST_ACETONE`, `INSPECT_SURFACE_HOOCH`, `INSPECT_*_HUNGRY*`, `FEED_HOOCH`, `GLOSS_HOOCH`). Every moldy *message* (`STATUS_MOLDY_HINT` and `_TAP`, `SMELL_MOLDY_BODY`, `INSPECT_*MOLDY*_MEAN`, `MOLD_SHEET_BODY*`, `MOLD_FEED_BLOCKED`, `REASON_MOLDY_LOCKED`, `EVENT_MOLD_FOUND_JOURNAL_BODY`) must contain "discard". Titles, status words, observations and buttons are exempt because they always appear beside one of those.
@@ -1028,3 +1318,15 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **Last run, 2026-11-26:** `python3 -I tools/i18n/check_copy.py .` over 614 strings (narrative 123, events 69, game copy 422). First run found 3 over-length strings, all fixed. Second run: 0 problems. After the scientist's wave B review (21 fixes, 3 strings removed, 6 added, net 612 strings), the run still finds 0 problems. It also confirmed the smell rule shows all 3 variants within 300 feeds and never repeats a line on consecutive cycles. Phase 2, 2026-11-26: after adding `AWAY_CAPPED`, the checker reports 613 strings (narrative 123, events 68, game copy 422) and 0 problems, and `build_catalog.py` writes all 613 to `en.csv`. The T1 copy pass added the 13 `REASON_*` lines (§3.1), `JOURNAL_LOG_MOVE_FRIDGE` and `JOURNAL_LOG_RENAME`: 628 strings. The T3 copy pass added 12 UI keys (§2, §3.2, §6): 640 strings. The checker now also lints `pending_*.csv`. Phase 4 ended at 689 strings.
 
 **Phase 5, 2026-12-03:** the erase confirmations (§3.4), the privacy page (§3.5), credits and licenses (§3.6), three settings rows and `UI_BACK_BTN` (§3.2), and the notification permission note and button (§15) add 41 keys. The OD-46 pass rewrites the stage lines (§14.1) and three development lines (§6.5) and removes `MILESTONE_STAGE_STEADY_TOAST`. `{version}` joins §1.3. The one-time alert offer (§15, D-074, ux §21.10) adds 7 more keys, and D-075 rewrites `SMELL_ALCOHOL_3`. `python3 -I tools/i18n/check_copy.py .` reports 736 strings (narrative 126, events 70, game copy 540) and `OK`. `build_catalog.py` wrote all 736 to `en.csv` (sha256 `6e7430eaa56b904c`), and `--check` then printed `OK, up to date.`
+
+**Phase 6A, 2026-12-06 (D-086, D-087, D-090):** the info line (§3.7) adds 3 keys, the feed amounts (§7) add 7 (`FEED_AMOUNT_QUESTION`, 3 tile titles, `FEED_AMOUNT_LINE`, `FEED_DISCARD_NONE`, `FEED_ROUTINE_NOTE`) and B7 adds `ONBOARD_FEED_AMOUNT`. The schedule question's 11 keys are retired (§7). `FEED_FIT_FRIDGE` is reworded. New placeholders `{keep_g}`, `{flour_g}`, `{water_g}`, `{day}` and `{place}` (§1.3). `python3 -I tools/i18n/check_copy.py .` reports 734 strings (narrative 126, events 70, game copy 538) and `OK`.
+
+**Phase 6A, second round (ux's slots, D-091, D-092):** the info line gets its fit ladder, the trend and the readings card (§3.7), adding 15 keys (`INFO_LINE_NO_WEIGHT`, `INFO_LINE_SHORT`, `INFO_TEMP_TREND`, `INFO_TREND_WARMING`, `INFO_TREND_COOLING`, their two `_SHORT` forms for the last rung, `INFO_PLACE`, `INFO_AGE`, `INFO_WEIGHT` and 5 `READINGS_*`). 3 retire: `INFO_LINE_EMPTY` (the line hides on the empty jar), `FEED_DISCARD_LINE` and `FEED_DISCARD_NONE` (the amount line says what to keep). Reworded: `INFO_LINE` and `INFO_LINE_A11Y` (now `{temp_text}`), `ONBOARD_FEED_DISCARD`, three status hints and `FORECAST_HINT` (one line, D-092). New placeholders `{temp_text}` (20) and `{trend}` (14); `{hint}` drops to 28. `python3 -I tools/i18n/check_copy.py .` reports 746 strings (narrative 126, events 70, game copy 550) and `OK`.
+
+**Phase 6B and 6C, 2026-12-06 (D-088, D-089, ux §23 and §24):** holding the jar and the lid (§3.8) add 11 keys. The hand feed (§7 and §7.3) adds 46: the two sheet buttons, the Last time row's 2, 8 step titles, 10 prompts, 5 actions, Next, 2 targets, on target, the stopped toast, 3 `HAND_A11Y_*`, 10 bound and soft notes and the more-flour button. The journal adds 2 measured-grams lines (§11). Narrative adds 10: `ONBOARD_FEED_BY_HAND`, 7 B7 do-coaches and 2 hold coaches. `JAR_A11Y_DESC` now mentions the double tap. `FEED_MIX_BTN` and `FEED_MIX_HOLD` were retired after the 6C sheet merged (D-114). New placeholders `{n}` and `{total}` (1 each). "Scrape" stays banned, so the stir step says "wipe the glass above it clean". ux's `_THICK` note is `HAND_NOTE_BIG`, because "thick" means stiff in baking (scientist). sourdough-scientist signed off every practice, hooch and bound line in this round. `python3 -I tools/i18n/check_copy.py .` reports 815 strings (narrative 136, events 70, game copy 609) and `OK`. Then `FEED_SUMMARY` retires (D-095): 814 strings (game copy 608).
+
+**Phase 6D, 2026-12-18 (D-115 to D-117):** 89 new keys in all. The counter (§7.4) adds 52: 4 bar labels, 3 pills, the handle, 3 live plate lines, 5 usual-range words and their 5 tap lines, 4 limit and context notes, 7 next-move hints, 7 tooltips, 4 pour tags, the skip-path coach, 3 timing comparisons and 5 what-to-expect lines. The dry crumb and the watery starter add 14 (§2's 3 `STATUS_DORMANT_DRY_*`, §5.5's `SMELL_DRY_MEANING`, and §6's 4 crumb observations, 3 `_DORMANT_MEAN_DRY` lines, the crumb's consistency meaning and the 2 watery lines). The journal adds 8 (§11: 2 free feed lines, the flour share, 5 adjust lines) and the lessons 8 (§14.2). Narrative adds the 7 `ONBOARD_COUNTER_*` coaches (§8.2). Reworded in place: the 4 old unlock bodies and `ACH_FLOUR_TOUR_BODY`. New placeholders `{ratio_text}` (15), `{pct}` (5) and `{flours}` (52), and `{ratio}` grows from 5 to 11 for free ratios. `dormant_dry` joins the status coverage list, and three lints are new (above); a scratch run with 4 planted lines raised all 10 expected problems. `python3 -I tools/i18n/check_copy.py .` reports 901 strings (narrative 143, events 70, game copy 688) and `OK`. Nothing is deleted yet. The 6C-only keys that retire in wave 3 are listed at the end of §7.4.
+
+**QA-P6-46, 2026-12-19:** the plate sits closer to the props than planned, so a `_TAP` line gets at most 2 lines, not 3 (ux §25.7, §25.13, 00e9401). The 5 `_TAP` rows' Max drops from 90 to 86, today's longest (`COUNTER_NOTE_DRY_TAP`). The new line-wrap check measures them: small feed 520 pt, big feed 515, stiff 489, runny 540, dry 579, each 2 lines at 307 pt. A scratch line of 93 characters (Max 120, so only this check could catch it) failed at 3 lines, and a scratch tree without the font failed on every `_TAP` row. `python3 -I tools/i18n/check_copy.py .` reports 901 strings and `OK`.
+
+**Wave 3 retirements, 2026-12-19 (b51acf6):** `ONBOARD_HAND_FLOUR` is retired from [`narrative.md`](narrative.md) §8.2. A grep of every file in `src/`, `tests/` and `tools/` finds no reader, and no code builds `ONBOARD_HAND_` keys at run time. The 10 `HAND_NOTE_*` keys stay, because `sim/feed_draft.gd` still returns them and `test_phase6c_contracts.gd::test_the_draft_keys_are_narratives_copy_keys` (run on b51acf6: PASS, 20 checks) requires each in `en.csv` (§7.4's retire list). The 10 `HAND_NOTE_*` keys then retired too. A scratch merge of b51acf6, 0135504 and 4945e8f (`git merge-tree`, clean, tree ae7cbc69) has no `feed_draft.gd`, `test_phase6c_sim.gd` or `test_prop_hand_feed_draft.gd`, and its trimmed `test_phase6c_contracts.gd` no longer checks `en.csv` for them. Its one `HAND_NOTE_` hit is `GONE_CONSTANTS`, which asserts that `SimConstants.HAND_NOTE_RATIO_MIN` and `_MAX` are gone, and lint 14 only scans whichever `HAND_` keys exist. This removal must merge with or after 0135504, never before it. `check_copy.py` reports 890 strings (narrative 142, events 70, game copy 678). On local `phase-6-hands-on` at a55eb2b, the rest of the retire list (§7.4) went too: 66 keys, 58 from this file and 8 coaches from [`narrative.md`](narrative.md) §8.2. `ONBOARD_FEED_AMOUNT` stays, because lint 14 requires it (`tests/lint/test_lint_14_no_schedule.gd:101`, qa-engineer). §7 to §7.3 keep only the keys in use and the reasons behind them. `check_copy.py` reports 824 strings (narrative 134, events 70, game copy 620). Last, on QA's 10d3643, which drops lint 14's check on it, `ONBOARD_FEED_AMOUNT` retired too. A grep of every file in `src/`, `tests/` and `tools/` finds no reader and no builder of `ONBOARD_FEED_` keys. `check_copy.py` reports 823 strings (narrative 133, events 70, game copy 620). `python3 -I tools/i18n/check_copy.py .` reports 900 strings (narrative 142, events 70, game copy 688) and `OK`.

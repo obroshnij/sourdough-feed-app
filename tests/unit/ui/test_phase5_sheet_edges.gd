@@ -4,7 +4,8 @@ extends SliceUiCase
 ## padding (20 pt from the sheet's edge), the content is inner_width() wide, and the bar sits in the padding.
 ## Checked for still sheets and scrolling ones on every harness device at 100% and 150%. Owner: T3.
 
-const SHEETS: Array[StringName] = [&"environment", &"inspect", &"feed", &"journal", &"settings"]
+## The feed sheet went with 6D (D-115).
+const SHEETS: Array[StringName] = [&"environment", &"inspect", &"journal", &"settings"]
 const SCALES: Array[float] = [1.0, 1.5]
 
 
