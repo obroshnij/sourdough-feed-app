@@ -7,6 +7,23 @@
 #   tools/qa/perf_6d_mac.sh --modes=hand     one mode
 #   tools/qa/perf_6d_mac.sh --pace=1         shorter pauses (under IDLE_AFTER_S, so no cap could drop anyway)
 #   tools/qa/perf_6d_mac.sh --max-fps=120    passes T1's debug --max-fps=<n> to the game (a forced feed cap)
+#   tools/qa/perf_6d_mac.sh --modes=stream,close_bubbles   Phase 8's A/B modes (architecture §18.9, below)
+#   tools/qa/perf_6d_mac.sh --modes=all      hand, assist, stream and close_bubbles
+#
+# Phase 8 (D-128, test-plan §7 PERF-P8-STREAM-mac and PERF-P8-BUBBLES-mac): each A/B mode runs its scene through
+# tests/perf/perf_switch.tscn with T2's QualityTier debug switch turning the feature off, and as it ships,
+# alternating off, on, off, on (--ab-runs=2 pairs by default), after one warm-up run that is thrown away (the
+# first Vulkan run on a Mac compiles its pipelines and hitched 940 ms in QA's A/A run). It runs on
+# --rendering-driver vulkan --rendering-method mobile: Metal reads GPU 0 in 4.7.2 (PERF-01b), and the driver
+# alone falls back to Forward+, not the phone's Forward Mobile. tests/perf/perf_ab_gate.gd compares the CSVs
+# (tests/perf/perf_ab.gd has the bars, the medians and the noise rule):
+#   stream          feed_pace's hand feed, dbg_streams_off; frames with a stream: GPU p50 +0.5 ms, CPU p50 +0.2 ms.
+#                   Every on run also passes the hand gate above; off runs aren't gated (not what ships).
+#   close_bubbles   held_capture at 3x, dbg_close_bubbles_off; held_3x frames: GPU p50 +0.8 ms, no extra draw
+#                   calls (--bubbles-seconds=20 per run).
+# Until src/view/quality_tier.gd has the switch (T2, wave 2), a mode prints "PERF_6D_RESULT NOT AVAILABLE YET
+# <mode>: ..." and runs nothing; the other modes still run and gate as before. A difference over the bar but
+# within the runs' own spread prints INCONCLUSIVE: rerun with more --ab-runs.
 #
 # Gates (tests/perf/feed_pace_line.gd): 0 cap changes and only the feed's cap (the Session's "feed fps N", which must
 # equal D-124's rule from the line's "Hz screen": the screen's rate when it reports 120 Hz or more, at most 120, else
@@ -18,7 +35,9 @@
 # Needs a window: the Mac unlocked and awake (a locked Mac stalls a windowed run, test-plan §9.3). The game runs on
 # user://saves_qa_hand_feed in this checkout's own user:// (QA-P6-48), booted from the fixture, so no real save
 # changes. Writes build/qa/perf/<stamp>-mac-estimate/ (gitignored): <mode>.log, <mode>.gate.log and summary.txt.
-# Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, a crash, the timeout, no [feed] line).
+# Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, a crash, the timeout, no [feed] line), 3 when every
+# mode that ran passed but a requested mode gave no verdict (not available yet, or inconclusive). The default run
+# (hand, assist) never exits 3.
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
@@ -27,14 +46,22 @@ MODES="hand assist"
 PACE=4
 TIMEOUT_S=240
 MAX_FPS=""
+AB_DRIVER="vulkan"
+AB_RUNS=2
+BUBBLES_S=20
+TIER_FILE="src/view/quality_tier.gd"
 
 for a in "$@"; do
 	case "$a" in
+		--modes=all) MODES="hand assist stream close_bubbles" ;;
 		--modes=*) MODES="${a#--modes=}"; MODES="${MODES//,/ }" ;;
+		--ab-driver=*) AB_DRIVER="${a#--ab-driver=}" ;;
+		--ab-runs=*) AB_RUNS="${a#--ab-runs=}" ;;
+		--bubbles-seconds=*) BUBBLES_S="${a#--bubbles-seconds=}" ;;
 		--pace=*) PACE="${a#--pace=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--max-fps=*) MAX_FPS="${a#--max-fps=}" ;;
-		-h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -81,24 +108,35 @@ if ! godot_qa --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
 	exit 2
 fi
 
-worst=0
-for mode in $MODES; do
-	log="$OUT/$mode.log"
-	extra=()
-	[ -n "$MAX_FPS" ] && extra=(--max-fps="$MAX_FPS")
-	# An outer alarm, as in tests/run.sh: SIGALRM survives exec, so a hang exits 142.
+# An outer alarm, as in tests/run.sh: SIGALRM survives exec, so a hang exits 142.
+run_godot() {
 	perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "perf_6d_mac.sh: cannot exec $ARGV[0]: $!\n"' \
-		"$TIMEOUT_S" env "$QA_ENV" "$GODOT" --path "$ROOT" res://src/view/dev/feed_pace.tscn -- \
-		--fixture="$FIXTURE" --qa-hand-feed=open --pace="$PACE" --mode="$mode" --csv="feed_pace_${mode}_${PACE}.csv" \
+		"$TIMEOUT_S" env "$QA_ENV" "$GODOT" "$@"
+}
+
+# PERF-6D: one feed in feed_pace's window, then its gate. Sets grc. $1 mode, $2 log, $3 gate|nogate, then the
+# command that opens the game.
+feed_and_gate() {
+	local mode="$1" log="$2" gate="$3"
+	shift 3
+	local extra=()
+	[ -n "$MAX_FPS" ] && extra=(--max-fps="$MAX_FPS")
+	"$@" --fixture="$FIXTURE" --qa-hand-feed=open --pace="$PACE" --mode="$mode" \
 		--ignore-focus-loss ${extra[@]+"${extra[@]}"} > "$log" 2>&1
-	rc=$?
+	local rc=$?
+	local errors
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error' "$log" | tr -d ' ')
-	echo "$mode: exit=$rc script_errors=$errors log=$log" | tee -a "$SUMMARY"
-	grep -E '^FEED_PACE (no|the lid never)' "$log" | tee -a "$SUMMARY"
+	echo "$(basename "$log" .log): exit=$rc script_errors=$errors log=$log" | tee -a "$SUMMARY"
+	grep -E '^FEED_PACE (no|the lid never)|^PERF_SWITCH' "$log" | tee -a "$SUMMARY"
+	if [ "$gate" = nogate ]; then
+		grc=0
+		[ "$rc" != 0 ] && grc=2
+		return
+	fi
 	godot_qa --headless --path "$ROOT" -s res://tests/perf/feed_pace_gate.gd -- --log="$log" --mode="$mode" \
-		${extra[@]+"${extra[@]}"} > "$OUT/$mode.gate.log" 2>&1
+		${extra[@]+"${extra[@]}"} > "${log%.log}.gate.log" 2>&1
 	grc=$?
-	grep -E '^PERF_6D' "$OUT/$mode.gate.log" | tee -a "$SUMMARY"
+	grep -E '^PERF_6D' "${log%.log}.gate.log" | tee -a "$SUMMARY"
 	if [ "$errors" != 0 ] && [ "$grc" = 0 ]; then
 		echo "PERF_6D_RESULT FAIL $mode: $errors script errors in the run (Mac estimate)" | tee -a "$SUMMARY"
 		grc=1
@@ -107,10 +145,117 @@ for mode in $MODES; do
 		echo "PERF_6D_RESULT ERROR $mode: the run exited $rc" | tee -a "$SUMMARY"
 		grc=2
 	fi
+}
+
+# Phase 8: is T2's switch in QualityTier yet? Prints the NOT AVAILABLE line when it isn't.
+switch_ready() {
+	local mode="$1" name="$2"
+	if grep -qw "$name" "$ROOT/$TIER_FILE" 2>/dev/null; then
+		return 0
+	fi
+	echo "PERF_6D_RESULT NOT AVAILABLE YET $mode: $TIER_FILE has no $name (T2 adds it in wave 2, architecture §18.9)" \
+		| tee -a "$SUMMARY"
+	return 1
+}
+
+# The verdict of one A/B: tests/perf/perf_ab_gate.gd on the runs' CSVs. Sets grc (3 not available, 4 inconclusive).
+ab_gate() {
+	local kind="$1" off="$2" on="$3"
+	godot_qa --headless --path "$ROOT" -s res://tests/perf/perf_ab_gate.gd -- --kind="$kind" --off="$off" --on="$on" \
+		> "$OUT/$kind.ab.log" 2>&1
+	grc=$?
+	grep -E '^PERF_P8|^PERF_6D_RESULT' "$OUT/$kind.ab.log" | tee -a "$SUMMARY"
+	if ! grep -q '^PERF_6D_RESULT' "$OUT/$kind.ab.log"; then
+		echo "PERF_6D_RESULT ERROR $kind: the A/B gate printed no verdict (see $OUT/$kind.ab.log)" | tee -a "$SUMMARY"
+		grc=2
+	fi
+}
+
+AB_GODOT=(run_godot --rendering-driver "$AB_DRIVER" --rendering-method mobile --path "$ROOT")
+
+# The arms' order: a thrown-away warm-up, then off, on, off, on for AB_RUNS pairs.
+ab_order() {
+	local i
+	echo warmup
+	for ((i = 1; i <= AB_RUNS; i++)); do echo "off$i on$i"; done
+}
+
+# stream: the hand feed with the pour streams off, then as shipped. Every on run also passes PERF-6D's hand gate.
+run_stream() {
+	switch_ready stream dbg_streams_off || { grc=3; return; }
+	local run value csv offs="" ons="" worst_on=0
+	for run in $(ab_order); do
+		value=false
+		[[ "$run" = off* ]] && value=true
+		local gate=nogate
+		[[ "$run" = on* ]] && gate=gate
+		feed_and_gate hand "$OUT/stream_$run.log" "$gate" "${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- \
+			--switch=dbg_streams_off="$value" --then=res://src/view/dev/feed_pace.tscn --csv="feed_pace_stream_$run.csv"
+		[ "$grc" -gt "$worst_on" ] && worst_on=$grc
+		csv=$(sed -n 's/^FEED_PACE done \(.*\), active fps.*/\1/p' "$OUT/stream_$run.log" | tail -1)
+		case "$run" in
+			off*) offs="${offs:+$offs,}${csv:-missing_$run}" ;;
+			on*) ons="${ons:+$ons,}${csv:-missing_$run}" ;;
+		esac
+	done
+	ab_gate stream "$offs" "$ons"
+	if [ "$worst_on" -gt 0 ] && [ "$grc" != 2 ]; then grc=$worst_on; fi
+}
+
+# close_bubbles: held_capture at 3x with the close-up bubbles off, then as shipped.
+run_close_bubbles() {
+	switch_ready close_bubbles dbg_close_bubbles_off || { grc=3; return; }
+	local run value secs offs="" ons=""
+	for run in $(ab_order); do
+		value=false
+		[[ "$run" = off* ]] && value=true
+		secs="$BUBBLES_S"
+		[ "$run" = warmup ] && secs=3
+		"${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- --switch=dbg_close_bubbles_off="$value" \
+			--then=res://tests/perf/held_capture.tscn --perf-log="$OUT/close_bubbles_$run.csv" --fixture="$FIXTURE" \
+			--seconds="$secs" --base-seconds=3 > "$OUT/close_bubbles_$run.log" 2>&1
+		echo "close_bubbles_$run: exit=$? log=$OUT/close_bubbles_$run.log" | tee -a "$SUMMARY"
+		grep -E '^PERF_SWITCH|^PERF_6B_ENV|^PERF_6B held_3x' "$OUT/close_bubbles_$run.log" | tee -a "$SUMMARY"
+		case "$run" in
+			off*) offs="${offs:+$offs,}$OUT/close_bubbles_$run.csv" ;;
+			on*) ons="${ons:+$ons,}$OUT/close_bubbles_$run.csv" ;;
+		esac
+	done
+	ab_gate close_bubbles "$offs" "$ons"
+}
+
+worst=0
+ran=""
+na=""
+for mode in $MODES; do
+	grc=0
+	case "$mode" in
+		hand|assist)
+			feed_and_gate "$mode" "$OUT/$mode.log" gate run_godot --path "$ROOT" res://src/view/dev/feed_pace.tscn -- \
+				--csv="feed_pace_${mode}_${PACE}.csv" ;;
+		stream) run_stream ;;
+		close_bubbles) run_close_bubbles ;;
+		*) echo "PERF_6D_RESULT ERROR unknown mode $mode (hand, assist, stream, close_bubbles)" | tee -a "$SUMMARY"
+			grc=2 ;;
+	esac
+	if [ "$grc" = 3 ] || [ "$grc" = 4 ]; then
+		na="${na:+$na, }$mode ($([ "$grc" = 3 ] && echo "not available yet" || echo "inconclusive"))"
+		continue
+	fi
+	ran="${ran:+$ran, }$mode"
 	[ "$grc" -gt "$worst" ] && worst=$grc
 done
 case "$worst" in
-	0) echo "PERF_6D_RESULT PASS all modes (Mac estimate)" | tee -a "$SUMMARY" ;;
+	0)
+		if [ -z "$na" ]; then
+			echo "PERF_6D_RESULT PASS all modes (Mac estimate)" | tee -a "$SUMMARY"
+		elif [ -n "$ran" ]; then
+			echo "PERF_6D_RESULT PASS $ran; NO VERDICT: $na (Mac estimate)" | tee -a "$SUMMARY"
+			worst=3
+		else
+			echo "PERF_6D_RESULT NO VERDICT: $na (Mac estimate)" | tee -a "$SUMMARY"
+			worst=3
+		fi ;;
 	1) echo "PERF_6D_RESULT FAIL (Mac estimate), see $OUT" | tee -a "$SUMMARY" ;;
 	*) echo "PERF_6D_RESULT ERROR, see $OUT" | tee -a "$SUMMARY" ;;
 esac
