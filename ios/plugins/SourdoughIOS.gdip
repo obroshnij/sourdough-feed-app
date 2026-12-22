@@ -1,0 +1,26 @@
+; SourdoughIOS: Sourdough's own iOS plugin (architecture §18.1, ADR-021, D-128).
+; Source in native/ios/sourdough_ios/, built by tools/build/build_sourdough_ios.sh against the Godot 4.7.2 headers.
+; Foundation and UIKit only: no Photos framework and no network API.
+
+[config]
+name="SourdoughIOS"
+binary="SourdoughIOS.xcframework"
+
+initialization="sourdough_ios_init"
+deinitialization="sourdough_ios_deinit"
+
+[dependencies]
+linked=[]
+embedded=[]
+system=["Foundation.framework", "UIKit.framework"]
+
+capabilities=[]
+
+files=[]
+
+linker_flags=["-ObjC"]
+
+[plist]
+; Shown by iOS the first time the player picks Save Image (rule 3's second exception, P8-OD-3). The words are
+; narrative's, game-copy §3.9.3; tools/i18n/check_copy.py fails if this line differs from the doc.
+NSPhotoLibraryAddUsageDescription:string="Lets you save a picture of your starter to Photos when you choose Save Image."
