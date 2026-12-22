@@ -31,11 +31,11 @@ const OUTLINE := Color("#7A879F")
 ## Disabled text and tracks. WCAG 1.4.3 exempts inactive controls; this cool gray is 3.48:1 on white by day,
 ## a little lighter than the outline, as before (T3a's pick, ux §26.2.1 has no B value).
 const DISABLED := Color("#7E8AA0")
-## launch_bg (art-direction §2.2, §23.2): the launch screen, the boot splash and the launch and erase cover
-## (ux-design §21.2, §21.11). A warm oat, the mean of the day's first frame. Not changed for B yet: it must match
-## project.godot's boot splash, the iOS launch storyboard color and art's kitchen, so it moves with art's B
-## kitchen palette, all at once.
-const LAUNCH_BG := Color("#C2B79E")
+## launch_bg (art-direction §2.2, §23.2, §25.8): the launch screen, the boot splash and the launch and erase cover
+## (ux-design §21.2, §21.11). Direction B's #B1B4B5, the mean of B's day first frame with its HUD plates (D-130,
+## D-131). It moved from the oat #C2B79E in one step with art's launch fill and icon render, the iOS storyboard,
+## the boot splash and the clear color (project.godot), so the cover always matches what the app opens on.
+const LAUNCH_BG := Color("#B1B4B5")
 ## The `unhealthy` pill fill (ux-design §11 and §16.1). B keeps it (the honest share card, ux §26.4).
 const CARE_FILL := Color("#F4E4BE")
 ## A word or icon on a filled tone (the moldy pill, B's status disc).
