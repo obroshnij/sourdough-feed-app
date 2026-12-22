@@ -2663,9 +2663,9 @@ Narrative's lines are in the catalog (92ce600, then 95c8e9c to e86fc4a). At 100%
 | Sounds | **Done** (sound-designer, 968f256, audio-direction §11). Land sounds follow the motion you see. The stream's volume follows the shown g/s, full from 30 g/s, down to −12 dB. Silent: the tip back, the return arcs, the spoon going in, and the limits. `scale_beep` plays as the display comes on |
 | B7 on the counter | §25.10, agreed with narrative-designer |
 
-## 26. Phase 8 proposals: a fresh look, sharing, start over and the free turn
+## 26. Phase 8: a fresh look, sharing, start over and the free turn
 
-Added 2026-12-22. **Design round only: nothing here is built or decided.** The user played Phase 7 and asked for 9 changes. They answered three questions:
+Added 2026-12-22 as the design round. **Accepted in D-128, direction B "Cobalt Morning".** The wave 1 docs pass (2026-12-22) brought this section in line with the rulings made since: D-128, architecture §18's rulings table and §18.13, and narrative's merged copy. A and C stay below as the record of the round. T3a and T3b build from this section in waves 1 to 3. The user played Phase 7 and asked for 9 changes. They answered three questions:
 - When the jar is full, the pour stops, but full means up to the brim, not the rubber band.
 - The share image uses the game's own jar.
 - The UI gets a full rework, and the user picks one of 2 or 3 directions before anything is built.
@@ -2677,10 +2677,12 @@ This section proposes three directions and the UX for every other request. The m
 | Part | Owner, and where |
 |---|---|
 | Scenes, palettes for the 3D set, pour streams, bubbles, bag labels in 3D, renders | art-director (renders in `art/previews/p8/`) |
-| Share card rules, nudge rules, start over, the brim and the spill, turning | game-designer, mechanics §17.2 to §17.6 (branch `gd-p8-design`), plus BT-33 to BT-42 (§17.7), the knobs (§17.8) and the copy list (§17.9) |
-| Brim numbers, spill numbers, safe words on the card, bubble reference | sourdough-scientist (spec; bubbles in `sourdough-science.md` §14 on branch `sci-p8-design`) |
-| System text size, the share render and plugin, the nudge plumbing, the jar turn node | tech-architect |
+| Share card rules, nudge rules, start over, the brim and the spill, turning | game-designer, mechanics §17.2 to §17.6, plus BT-33 to BT-42 (§17.7), the knobs (§17.8) and the copy list (§17.9) |
+| Brim numbers, spill numbers, safe words on the card, bubble reference | sourdough-scientist (spec §23 v1.4; bubbles in `sourdough-science.md` §14) |
+| System text size, the share render and plugin, the nudge plumbing, the jar turn node | tech-architect (architecture §18) |
+| The words | narrative-designer (game-copy §3.2, §3.9, §3.10, §7.4, §11, §15.1; events-catalog §4.12) |
 | Every layout, flow, gesture, component and copy slot here | ux-designer (this section) |
+| Building it | T3a the look (`src/ui/theme/**`, `components/**`, `hud/**`), T3b the features (`src/ui/share/**`, the settings sheet, start over, `src/ui/feed/**`, `ui_root.gd` in waves 2 and 3), architecture §18.11 |
 
 ### 26.1 The user's requests, and where each is answered
 
@@ -2690,7 +2692,7 @@ This section proposes three directions and the UX for every other request. The m
 | 2 | An image with basic stats, the jar and its age | A 4:5 card rendered from the live jar: name, Day count, status, 3 stats | §26.4 |
 | 3 | Sharing always available | A share button on the main screen, one tap from home | §26.4 |
 | 4 | Pouring draws a line | art's new streams. UX sets what they must show | §26.10 |
-| 5 | Don't stop at 200 g | The jar fills to the brim (777 g), then the pour eases to a stop | §26.9 |
+| 5 | Don't stop at 200 g | The jar fills to the brim (776.5 g), then the pour eases to a stop | §26.9 |
 | 6 | The jars need names or icons | Name tags on every bag and the jug while the controls show | §26.10 |
 | 7 | Too pale, looks old | Three directions, more saturated, with a recommendation | §26.2, §26.3 |
 | 8 | Turn the jar 360° on the table | A horizontal drag spins the jar like a turntable, with no stop | §26.8 |
@@ -2733,7 +2735,7 @@ This section proposes three directions and the UX for every other request. The m
 | Share card, exported (1080 × 1350 JPEG) | `a_share_card_1080.jpg` | `b_share_card_1080.jpg` | `c_share_card_1080.jpg` |
 | B only | | `b_reminder_offer.png`, `b_start_over.png`, `b_share_honest.png` | |
 
-Copy in the mockups is today's catalog where a key exists. New lines are placeholders for narrative-designer (§26.11).
+Copy in the mockups is the catalog of the design round. Their new lines were placeholders: the shipped words are narrative's (§26.11). Every mockup shows one sample state, `at_peak`. The card shows the live state, whatever it is (§26.4.1).
 
 #### 26.2.1 Palettes and contrast (WCAG 2.2, measured with the luminance formula)
 
@@ -2753,6 +2755,17 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 | care | #6E4F12 | 7.29 | #6E4F12 | 7.53 | #D7B06E | 8.73 |
 | stop (mold only) | #9B2C22 | 7.33 | #A3261B | 7.37 | #FF8F80 | 8.03 |
 | rest | #3D6A8E | 5.57 | #2D5C9E | 6.70 | #93BBE6 | 8.88 |
+| select (B only, U1) | n/a | n/a | #2B4FA0 cobalt | 7.70 (6.43 at night) | n/a | n/a |
+| disabled (B only, U1) | n/a | n/a | #7E8AA0 | 3.48 (2.91 at night) | n/a | n/a |
+
+**B as built in U1 (T3a, 2d042e5), confirmed by ux:**
+- **`disabled` #7E8AA0: confirmed.** It's 3.48:1 on white, 3.07 on surface_alt, 2.91 on the night surface and 2.70 on the night plate over the wall. WCAG exempts inactive controls from both 1.4.3 and 1.4.11, and it sits a little lighter than the outline (3.62), as before. Two conditions: a disabled look is never the only cue (every locked or disabled control also has its lock badge, its reason line, or a reason toast on tap, §4 and §17), and `disabled` never colors words the player needs to act. Reasons and notes stay ink or ink_muted.
+- **`select` cobalt #2B4FA0 for marks: confirmed.** The toggle that's on, a chosen chip or option, the open action's pill, the new dot and the Feed emphasis halo and dot must read as shapes at 3:1. Butter can't (1.63:1 on white), and cobalt is 7.70 on white, 6.79 on surface_alt, 7.12 on the day plate over the wall and 5.97 on the night plate. Butter stays the primary action's fill. Two conditions:
+  - A `select` mark always sits on a plate, a sheet or a button, never straight on the scene: cobalt on B's cobalt wall is 1.10:1. The Feed emphasis dot sits inside the raised Feed button's circle or on the dock. Where the halo ring crosses the scene it's decoration only, because the dot and the hint carry the meaning (§4).
+  - `select` and the `rest` tone (#2D5C9E) are nearly the same blue (1.15:1 apart). That's fine, because status never relies on hue (rule 7): the rest tone only colors the status disc and icon, always with the word, and no `select` mark sits in the status strip or the pill.
+- **PrimaryButton's 2 pt ink edge (U1): as §26.3.** The 4 pt drop edge and the pressed move come in U3.
+- **SecondaryButton needs a fill in U3.** In U1 it's an outline on a clear fill, so on the counter (§25.6's pill row) its label sits straight on the 3D scene. T3a's Mac capture shows a disabled "Lid off" in `disabled` gray over the counter. That breaks this section's plate rule. B's SecondaryButton is white (#FFFFFF) with the 2 pt ink edge and the 4 pt drop edge (`b.css`), in every state, disabled included (a disabled one keeps the white fill, with an outline-color edge, no drop edge and a `disabled` label).
+- **Shadow alpha:** 0.18 until U3 (the round's value). The mockups use navy at 0.26 (y 10, blur 26). ux settles B's value on U3's captures in wave 2, once art's B kitchen is in, because the shadow reads against the scene.
 
 **Checks that matter:**
 - Over the scene, every plate holds: B's ink on a 0.95 white plate over the cobalt wall is 14.87, ink_muted 6.82. A's ink_muted on its 0.93 plate over sage is 7.56. C's ink on its 0.9 plate over the brightest wood is 12.93.
@@ -2777,7 +2790,7 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 | Share button | none | A 44 pt IconButton beside ⚙ (§26.4) |
 | Bag name tags | Name only on touch | Always on while the controls show (§26.10) |
 
-### 26.3 B in detail (the recommendation)
+### 26.3 B in detail (chosen, D-128)
 
 ```
  390 × 844, 100% text
@@ -2808,7 +2821,7 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 - The name and the facts sit on top, where reading is fine and tapping is rare (§5 zone H).
 - The status moves next to the jar it describes, into the S and E zones, so a glance at the jar and its word is one look. The strip is the pill's job (tap for the explainer) with room for the hint.
 - Feed moves to the center of the dock and rises above it. It's in E for a right or left thumb on every phone. Today it sits far left, in S on the Pro Max (§5).
-- The dock order becomes Smell, Inspect, **Feed**, Place, Journal. That changes the canonical order in vision.md, so it's an open decision (§26.13).
+- The dock reads Smell, Inspect, **Feed**, Place, Journal on screen. vision.md records it (D-128). The canonical action ids and their order don't change, and the screen order has no gameplay meaning.
 
 **Measured positions, 100% text** (top: safe area + 8; bottom: §2's gaps of 8 on the SE, 42 elsewhere):
 
@@ -2844,13 +2857,14 @@ These are estimates from the type scale (name line 34/42/46, body line 20/26/31,
 
 ### 26.4 Sharing
 
-**Where it lives:** a share IconButton (`ui_share`, new icon, 44 pt hit) in the top plate, left of ⚙. It's always one tap from home, it's where iOS players look for share, and the notification gives a second path (§26.5). The top right is zone H, which §5 allows for "rare" actions: sharing is once a day at most. A second entry in the journal (the dock reaches it) is an open decision.
+**Where it lives:** a share IconButton (`ui_share`, art's icon, 44 pt hit, `accessibility_name` `SHARE_A11Y`) in the top plate, left of ⚙. It's always one tap from home, it's where iOS players look for share, and the notification gives a second path (§26.5). The top right is zone H, which §5 allows for "rare" actions: sharing is once a day at most. There's no share entry in the journal (D-128).
 
 | When | The share button |
 |---|---|
 | A living starter, idle main screen | Enabled. Tap opens the share preview |
 | `moldy` | Shown, dimmed with the lock badge. Tap shows a reason toast (`SHARE_REASON_MOLD`). Nothing ever renders a moldy jar (gd §17.2, sci) |
-| The empty jar | Hidden (the tag has nothing to share) |
+| The empty jar | Hidden, as the tag has nothing to share (settled, P8-OD-10) |
+| A catch-up job still running (`share_card()` is null for no other reason) | Shown, dimmed with no badge. A tap does nothing. It enables when the job ends |
 | The counter, the held jar, the tour, before naming | Not on screen (those modes hide the top plate's buttons or the HUD) |
 | An attention sheet is waiting | The attention sheet wins. The preview never opens over or before it |
 
@@ -2868,11 +2882,13 @@ These are estimates from the type scale (name line 34/42/46, body line 20/26/31,
 
 | Step | What happens |
 |---|---|
-| 1. Tap ⇪ | The sheet rises (300 ms, §15). The card frame shows at once in its backdrop color. The jar image is rendered off screen (tech-architect: about 300 to 600 ms) and fades in over 180 ms. Share stays disabled until it's ready, with no spinner under 600 ms. Over 600 ms, a small activity ring sits in the card |
-| 2. Tap Share | iOS's share sheet (`UIActivityViewController`) opens with the image only. Its Save Image covers saving, so the game has no Save button |
-| 3a. Completed | iOS returns `completed`. The share sheet and the preview close, a light `tap` haptic plays, and a toast says `SHARE_DONE_TOAST`. This counts as "shared" for the reminder (gd §17.3) |
+| 1. Tap ⇪ | The sheet rises (300 ms, §15). The card frame shows at once in its backdrop color. The jar image is rendered off screen (architecture §18.2: about 300 to 600 ms) and fades in over 180 ms. Share stays disabled until it's ready, with no spinner under 600 ms. Over 600 ms, a small activity ring sits in the card |
+| 2. Tap Share | iOS's share sheet (`UIActivityViewController`) opens with the image alone: no caption, no hashtag and no link (D-128). Its Save Image covers saving, so the game has no Save button |
+| 3a. Completed | iOS returns `completed`. The share sheet and the preview close, a light `tap` haptic plays, and a toast says `SHARE_DONE_TOAST`, "Done.". Not "Shared.", because iOS also returns `completed` for Save Image and Copy. Any `completed` counts as "shared" for the reminder (gd §17.3) |
 | 3b. Canceled | Back on the preview, nothing else. Not counted |
-| Leaving | ✕, a swipe down or a tap above, as every fit sheet |
+| 3c. A share error | The hand-off fails: `Session.share_file()` returns false (the bridge returned `ERR_BUSY` or `ERR_UNAVAILABLE`, or the card file couldn't be written). The preview stays open, and `SHARE_FAILED` ("Couldn't open sharing. Please try again.") shows above the Share button in ink 16 semibold, as words, not color, like `ERASE_FAILED` (§21.2). Share stays enabled as the retry, and the line goes on the next tap. No haptic, no shake. Desktop and tests always land here, because the stand-in bridge returns `ERR_UNAVAILABLE` |
+| 3d. No picture | The jar picture hasn't arrived 5 s after the request (T2's capture failed). The ring stops and `SHARE_FAILED` shows as in 3c. Share is enabled, and a tap asks for a new picture and goes back to step 1. 5 s is about 8 times the capture estimate **[estimate; T2's `[share] capture_ms` line measures it]** |
+| Leaving | ✕ (`UI_CLOSE_A11Y`), a swipe down or a tap above, as every fit sheet |
 
 - **Offline (rule 6):** the game hands the image to iOS and gets back only `completed` true or false. It never learns where it went, and sends nothing itself.
 - **The card never names a real place.** "Lives in" is the game's place word (Counter, Fridge), never a location.
@@ -2881,68 +2897,78 @@ These are estimates from the type scale (name line 34/42/46, body line 20/26/31,
 
 #### 26.4.1 The card (1080 × 1350 px, 4:5)
 
-4:5 fills an Instagram feed post and sits whole in a story or a message. All three directions use the same slots. The mockups show each direction's frame: A a polaroid, B a poster with a Day sticker, C a dark print.
+4:5 fills an Instagram feed post and sits whole in a story or a message. The slots below are B's poster with a Day sticker (D-128). The A and C mockups (a polaroid, a dark print) are the record of the round.
 
 | Slot | Content | Source and rule |
 |---|---|---|
-| Jar | The live jar, rendered by art's share framing on a plain backdrop, at the player's current turn | Copies the jar's `VisualMapper` state at that moment. The picture and the word come from the same sim state (rule 2, sci) |
+| Jar | The live jar in art's fixed card rig (art §25.4): its own `World3D`, a plain backdrop, the card's own lights and camera, at the player's current turn. Never the place's light (settled, P8-OD-8) | **The live state only**, a copy of `VisualMapper.from_state()` for the state the words come from (rule 2, architecture §18.2). Never a staged look: the mockups' `at_peak` jar was a sample, not a rule |
 | Name | {name}, Fraunces, auto-fit to 85% before it ellipsizes | as the HUD |
-| Line under the name | "{stage word} · since {short date}", like "Steady · since Nov 11, 2026" | Stage words from gd §17.2 (Young, Steady, Mature, Seasoned) |
-| Day | "Day 42": a sticker (A, B) or a big numeral with "days together" (C). Up to 4 digits | The info line's Day count (D-090), days owned. On Day 7, 30, 100 and 365, on that day only, a small ribbon joins the Day (gd, d951d1a). Never on the honest card, and never worded as "older is better". Narrative writes it |
+| Line under the name | The stage word · `CARD_SINCE`, like "Steady · since Nov 11, 2026" | game-copy §3.9.2's mapping table: `young`, `steady` and `mature` show `CARD_STAGE_YOUNG`, `_STEADY` and `_MATURE`, and `seasoned` also shows "Mature". The card never says "Seasoned", and code maps the id through the table, never by building the key |
+| Day | The sticker: `CARD_DAY_BADGE` over the numeral. Up to 4 digits | The info line's Day count (D-090), days owned. The catalog says "Day", because the voice rule allows no all caps. **The sticker's label renders it in capitals** with its Label's `uppercase` flag, as the mockup's "DAY", tracked about 12% (1.6 px at 13 px). Only the sticker: every other "Day" reads in sentence case |
+| Ribbon | `CARD_RIBBON_7`, `_30`, `_100`, `_365` ("First week", "First month", "100 days", "First year"), joined to the sticker | On those days only. Never on the honest card. Marks time together, never quality (game-copy §3.9.2) |
 | Status | The live icon plus word, in its tone, as a pill | The same winner as the HUD (§4) |
-| Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (or "· blend" for 2 or more flours), the place word with "22 °C" | gd §17.2. Last feed reads **this starter's own journal**, never `PlayerHistory.last_feed`, which carries over to a new starter (gd). A tile with no data yet (Day 1, no peak or no feed) is left out, with no placeholder, and the others widen |
-| Wordmark | "Sourdough" | The store title is an open decision |
+| Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (`CARD_STAT_LAST_FEED`, the flour as `FLOUR_SHORT_*`, or `FLOUR_SHORT_BLEND` for 2 or more flours), the place word `LOC_*` with `PLACE_TEMP_C` | gd §17.2. Last feed reads **this starter's own journal**, never `PlayerHistory.last_feed`, which carries over to a new starter (gd). A tile with no data yet (Day 1, no peak or no feed) is left out, with no placeholder, and the others widen |
+| Wordmark | `CARD_WORDMARK`, "Sourdough", its own key through `tr()` (rule 3) | "Sourdough" until a store name is set (D-128) |
+
+The image goes alone, with no caption text (D-128). Everything the card says is on the card.
 
 **Never on the card** (gd §17.2, sci): vigor, mold risk, the maturity number or any hidden value, pH, a smell line, "safe", "healthy", "ready to bake", "ready to eat", health or probiotic claims, "older is better", "immortal". "Doubled" only when peak_rise is 1.85 or more. The card uses no "doubled" today.
 
-**The honest card (rule 5).** When the starter is `unhealthy`, or any state with mold_risk at 0.3 or more (the watch stage), the card changes (`b_share_honest.png`):
+**The honest card (rule 5).** When the starter is `unhealthy`, or any state with mold_risk at 0.3 or more (the watch stage), the card changes (`b_share_honest.png`). It's `ShareCardData.honest` (architecture §18.2), and the share reminder skips any day it would be true (§26.5):
 
 | Slot | Honest version |
 |---|---|
-| Status | The true word and icon ("At risk"), care tone, 3 pt border |
-| Line under the name | "Day 42 · since {date}". No stage word |
+| Status | The HUD's own icon and word for the live state, in the HUD's tone and border: "At risk" (`STATUS_UNHEALTHY_WORD`) with the 3 pt border for `unhealthy`. Never a card-only or softer word |
+| Line under the name | `INFO_AGE` · `CARD_SINCE`, like "Day 42 · since Nov 11, 2026". No stage word |
 | Day | Plain text in that line. No sticker, ribbon or other celebration |
 | Stats | Last feed and the place only. No Tallest rise |
 | Jar | The real look of that state (dull skin, dark hooch). Never a nicer jar |
-| Preview | A quiet note under the card: `SHARE_NOTE_HONEST` ("The card shows {name} as it is today."), with the care icon |
+| Preview | A quiet note under the card: `SHARE_NOTE_HONEST` ("The card shows {name} as it is today."), with the care icon. No line on the card says why: the pill already does |
 
 The honest card is still shareable: the player may want help from a friend, and hiding the button would read as a broken feature.
 
 ### 26.5 The daily share reminder
 
-The rules are game-designer's (mechanics §17.3). The UX:
+The rules are game-designer's (mechanics §17.3) on architecture §18.3's plan. The UX:
 
 | Part | Spec |
 |---|---|
-| Settings | Two rows at the top of Settings (§26.6): "Daily share reminder" (toggle) and "Reminder time" (LinkRow with the time as its value). The time row hides while the toggle is off. The toggle mirrors the warning alert's states when iOS says no (§21.5): off, with the `NOTIF_PERM_DENIED_NOTE` sub line and "Open iOS Settings" |
-| Time picker | A sub-page (replaces the Settings content, §21.1) with 28 time chips, 08:00 to 21:30 in 30 min steps, 4 across (3 at 150%), the current one marked ✓ and accent-filled. One tap picks and goes back. The clock follows the phone's 12- or 24-hour setting (tech-architect: through the plugin; English falls back to 12-hour). Default 6:00 PM |
-| Default | The intent is on, but nothing is scheduled until the player answers the offer card or shares once (gd §17.3). If the player changes the toggle in Settings first, the offer never shows (as §21.10) |
-| The offer card (`b_reminder_offer.png`) | A §21.10-style card above the dock, once per player. It rises the first time the player closes the share preview after a completed share, or on Day 3 if they never shared, at the next idle main screen. Never in the same session as the warning-alert offer (the warning wins), never in the tour, never while `moldy` or empty. Title, body, a text button "Not now" and a PrimaryButton "Turn on reminder". "Turn on" asks iOS for permission in context. "Not now" turns the intent off |
-| The notification | Title and body from narrative (§26.11). The name and the Day count, plus "at its peak" only when the forward run says `near_peak` or `at_peak` at fire time. Never hunger, guilt, "don't forget" or streak words |
-| A tap on it | Opens the game straight to the share preview (the plugin's `notification_opened`, then a Bus signal). Cold start: the launch cover, then the preview once the main screen is idle. If an attention event or the return flow comes first, they run first, and the preview is dropped, not queued |
-| How often | At most one pending nudge, and at most one notification a day: the warning alert wins that day. Skipped when the forward run says `unhealthy` or `moldy`, the jar is in the fridge, or the player shared in the last 20 h. After 3 nudges with no share, it pauses 7 days. Any share resets that (gd §17.3) |
+| Settings | Two rows at the top of Settings (§26.6): `SETTINGS_SHARE_REMINDER` (toggle) and `SETTINGS_SHARE_TIME` (LinkRow with the time as its value, "6:00 PM"). The time row hides while the toggle is off. The toggle mirrors the warning alert's states when iOS says no (§21.5): off, with the `NOTIF_PERM_DENIED_NOTE` sub line and "Open iOS Settings". **Changing the toggle here also sets `share_offer_seen`** (architecture §18.3), so the offer card never shows after it, and turning it on asks iOS in context, as the warning alert row does |
+| Time picker | A sub-page (replaces the Settings content, §21.1), header `SETTINGS_SHARE_TIME`, with 28 time chips, 8:00 AM to 9:30 PM in 30 min steps (`share_time_min` 08:00 to 21:30). One tap picks and goes back. Default 6:00 PM. Details below |
+| Default | The intent is on, but nothing is scheduled until `share_offer_seen` is true: the player answered the offer card (either button) or changed the toggle in Settings (gd §17.3, architecture §18.3) |
+| The offer card (`b_reminder_offer.png`) | A §21.10-style card above the dock, once per player. It rises at the next idle main screen after the first completed share closes the preview, or on Day 3 if they never shared. Never in the same session as the warning-alert offer (the warning wins), never in the tour, never while `moldy` or empty. Title `SHARE_OFFER_TITLE`, body `SHARE_OFFER_BODY` (with `{time}`), a text button `SHARE_OFFER_NO` and a PrimaryButton `SHARE_OFFER_YES`. "Turn on reminder" asks iOS for permission in context, then the body crossfades to `SHARE_OFFER_ON` or `_OFF` and the card leaves as §21.10's does. "Not now" turns the reminder off |
+| The notification | Title `NOTIF_SHARE_TITLE`, "{name}, Day {day}". **The body has three lines,** picked when the nudge is planned, from the forward run at fire time: a round day (Day 7, 30, 100 or 365) gets its own line, `NOTIF_SHARE_BODY_ROUND_DAY`; then `_AT_PEAK` when the run says `near_peak` or `at_peak`; else `_PLAIN` (game-copy §15.1). The plan's variant ids gain `round_day` (T1, data-models §11.3); until they do, round days use `_PLAIN` and nothing breaks. Never hunger, guilt, "don't forget" or streak words |
+| A tap on it | Opens the game straight to the share preview (the plugin's `notification_opened`, then `Bus.notification_opened`). Cold start: the launch cover, then the preview once the main screen is idle. If an attention event, the return flow, the tour or naming comes first, they run first, and the preview is dropped, not queued |
+| How often | At most one pending nudge, and at most one notification a day: the warning alert wins that day. Skipped when the jar is in the fridge or empty, in the first run, before naming, when the player shared in the last 20 h, or when the forward run at fire time says `moldy` **or that the card would be honest** (`unhealthy`, or `mold_risk` 0.3 or more: the same test as `ShareCardData.honest`). So a nudge never invites a picture of a starter with warning signs. The player can still share an honest card from the button. After 3 nudges with no share, it pauses 7 days. Any share resets that (gd §17.3) |
 
-"Daily" here means "at most daily". The user asked for a daily reminder. The skips and the pause keep it from nagging, which is why players don't turn it off. That's a choice for the user (§26.12, choice 3).
+"Daily" here means "at most daily", as the user accepted (D-128). The skips and the pause keep it from nagging, which is why players don't turn it off.
+
+**The time picker:**
+- **The clock is the game's:** every chip and the Settings value come from `Keys.format_time()`, 12-hour ("6:00 PM", game-copy §1.5), like every other time in the game, so the picker and the notification agree. It takes a unix time and an offset, so each chip passes one at its minute of the day (any date, offset 0), never a second formatter. The game doesn't read the phone's 12- or 24-hour setting, and the plugin has no member for it. A game-wide 24-hour option is on the roadmap's Later list (P8-OD-9).
+- **The grid:** 3 across at 100% and 125%, 2 across at 150%, with 8 pt gaps, on every phone. A chip is the Chip component (§17), at least 48 tall. The widest label, "10:00 AM", is 69.0 pt at 16 pt, 86.2 at 125% and 103.5 at 150% (Figtree's own advance widths at wght 400; the chip's semibold runs a little wider). On the SE's 343 pt of content a chip is 109 pt wide at 3 across and 167 at 2 across. The tightest case, 125% on the SE, leaves about 9 to 11 pt each side of the label. 4 across (the round's plan for 24-hour labels) leaves 80 pt on the SE and 84 on 390 × 844, too narrow for 12-hour labels. T3b's layout matrix measures the real chips.
+- **The chosen time:** `select` cobalt fill with an `on_select` white label (7.70:1), as every chosen chip and option in B (§26.2.1), and the ✓ as a 20 pt corner badge (white disc, cobalt ✓) at the chip's top right, inside its hit area, so it never takes label width. Fill and badge together: never color alone (rule 7).
+- **Scrolling:** 10 rows at 100% and 125% (about 550 to 600 pt), 14 at 150% (about 900 pt). When the page opens, the chosen chip is scrolled to the middle of the visible area, so the common change is one short look and one tap. The page scrolls with §21.1's overflow fade.
+- **Leaving with no change:** the header's ‹, a swipe down on the header, or a tap on the chosen chip, which sits mid-screen in reach. There's no pinned footer: any chip tap already goes back.
 
 ### 26.6 Settings: the new order, and text size from the iPhone
 
-The text size chips go. The game reads the iPhone's Text Size (Settings, Display and Brightness, Text Size, or Accessibility's Larger Text) and maps it to our three steps (tech-architect):
+The text size chips go. The game reads the iPhone's Text Size (Settings, Display and Brightness, Text Size, or Accessibility's Larger Text) and maps it to our three steps (`TextSizeMap` in `src/core/`, architecture §18.4):
 
 | iPhone size | Our step |
 |---|---|
-| xS, S, M, L (L is the default) | 100% |
+| xS, S, M, L (L is the default), unknown or empty | 100% |
 | xL, xxL | 125% |
 | xxxL and the accessibility sizes | 150%, the cap |
 
-- It's read at launch and when the app comes back to the front. No live observer: a change takes effect on return to the game.
+- It's read at launch and on focus-in, which catches both the Settings app and Control Center's slider. No live observer: a change takes effect on return to the game.
 - Bar labels keep their size cap and the 200% long-press label (§6).
-- The old `text_size` key is ignored and dropped at the next settings save. Desktop and tests run at 100%, and the layout matrix keeps its 125% and 150% hook.
+- The old `text_scale` key in `settings.cfg` is ignored and dropped at the next settings save (the D-081 pattern). Desktop and tests run at 100%, and the layout matrix keeps its 125% and 150% hook (`--texts=`). D-128 adds the SE 3 at 150% to the layout checks, because players with large system text now land there without choosing it.
 
 **The new Settings order** (`b_settings.png`; inset groups, §26.2.2):
 
 | Group | Rows |
 |---|---|
-| 1 | Daily share reminder (toggle), Reminder time (6:00 PM ›) |
+| 1 | `SETTINGS_SHARE_REMINDER` (toggle), `SETTINGS_SHARE_TIME` (6:00 PM ›) |
 | 2 | Warning alert (toggle + note), as §21.1 |
 | 3 | Vibration, Reduce motion, Keep messages on screen, Time-lapse on return |
 | Note, no group | "Aa" icon + `SETTINGS_TEXT_SIZE_NOTE`: "Text size follows your iPhone's Text Size setting." |
@@ -2952,7 +2978,7 @@ The text size chips go. The game reads the iPhone's Text Size (Settings, Display
 
 The sheet scrolls on every phone once group 5 is added, so the overflow fade and scroll bar from §21.1 show. The share rows go first because they're the newest and the user asked for them by name. The warning alert still shows without a scroll on the SE at 100%: its row ends about 260 pt below the sheet top. At 100% the sheet scrolls about 220 pt on the SE, about 170 pt on 390 × 844 and about 20 pt on the 17 Pro Max (estimates).
 
-**At the largest sizes** (150%, estimates): every row title fits on 2 lines at most, toggles stay right-aligned and vertically centered, and the warning alert's note wraps to 3 lines. The sheet is a full sheet, so it scrolls about 600 pt on the SE and about 350 pt on the 17 Pro Max. Done stays pinned in zone E. The time picker sub-page goes 3 across with 10 rows (about 560 pt) and scrolls on the SE. T3's layout matrix measures all of this.
+**At the largest sizes** (150%, estimates): every row title fits on 2 lines at most, toggles stay right-aligned and vertically centered, and the warning alert's note wraps to 3 lines. The sheet is a full sheet, so it scrolls about 600 pt on the SE and about 350 pt on the 17 Pro Max. Done stays pinned in zone E. The time picker sub-page goes 2 across with 14 rows (about 900 pt) and scrolls on every phone, opening on the chosen time (§26.5). T3b's layout matrix measures all of this.
 
 ### 26.7 Start a new starter
 
@@ -2972,11 +2998,11 @@ The rules are game-designer's (mechanics §17.5). The UX:
 | Time | What happens |
 |---|---|
 | 0 | A full-screen `STOP` layer takes touches. The sheet closes (220 ms) |
-| 220 ms | The old chapter closes with the cause `retired` (gd's open id GD-P8-4). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
+| 220 ms | The old chapter closes with the cause `retired` (D-128, P8-OD-1). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
 | 600 ms | Naming opens in its restart version (§14.5): "Pick for me" confirms in 1 tap. There's no restart page and no "Not today": "Keep {name}" was the way out. If the app closes during naming, the save holds the empty jar, and "Start again" shows, as after mold (§14.5) |
-| After naming | The jar fills as §14.5: a friend's spoonful at its peak (the `restart` preset: maturity 0.2, at the counter, Day 1), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
+| After naming | The jar fills as §14.5: a friend's starter at its peak (the `restart` preset: 150 g, maturity 0.2, at the counter, Day 1), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
 
-The start-over story is the confirm page's body (`START_OVER_BODY`), not a restart page. That saves a tap and a page (agreed with game-designer, d951d1a).
+The start-over story is the confirm page's body (`START_OVER_BODY`, game-copy §3.10), not a restart page. That saves a tap and a page (agreed with game-designer, d951d1a).
 
 **What resets and what stays** (gd §17.5):
 
@@ -3020,8 +3046,8 @@ The old "Orbit yaw" threshold row (§6) becomes "Jar turn: unbounded, 0.5° per 
 
 ### 26.9 Pouring past 200 g: full to the brim
 
-The user's answer: keep pouring until the jar is full to the edge, then stop. The numbers are the scientist's and game-designer's (gd §17.4):
-- The jar holds 777 g to the brim (723 ml, the lip 162 mm above the inner floor).
+The user's answer: keep pouring until the jar is full to the edge, then stop. The numbers are the scientist's and game-designer's (spec §23 v1.4, gd §17.4):
+- The jar holds 776.5 g to the brim (`BRIM_G`: 723 ml, the lip 162 mm above the inner floor).
 - The stop counts what the jar holds after the action, stirred, at rise 1 (sci). A risen dome isn't "full".
 - The 5 g scrape floor stays.
 
@@ -3033,11 +3059,42 @@ The user's answer: keep pouring until the jar is full to the edge, then stop. Th
 |---|---|
 | Approach | The ease starts at 10 g before the brim, or 0.5 s of flow at the current rate if that's more (30 g at 60 g/s). The stream thins down to 3 g/s, so the stop feels like a hand easing off, not a wall (gd, D-123) |
 | The brim | The surface meets the rim. The stream stops, the bag or jug tips back 10° and hovers while held, and returns on release. One light pulse (`feed_bound`, once) |
-| The note | `COUNTER_NOTE_FULL` changes to say "full to the brim" (narrative), 3 s, in the live plate's note slot. No red, no toast, no shake |
-| Room to rise | Above 259 g (a third of the brim), the live plate's note slot shows `COUNTER_NOTE_ROOM` ("Little room to rise"), right after the usual-range word (gd §16.6). Never during a pour, only when the stream stops |
-| The result card | Adds `RESULT_SPILL_FORECAST` ("It may rise over the top.") when the forecast spills |
+| The note | `COUNTER_NOTE_FULL`, "Full to the brim.", 3 s, in the live plate's note slot. No red, no toast, no shake |
+| Room to rise | Above 258.8 g (`BRIM_G` ÷ 3), the live plate's note slot shows `COUNTER_NOTE_ROOM` ("Little room to rise", with its `_TAP` line), right after the usual-range word (gd §16.6). Never during a pour, only when the stream stops |
+| The result card | `RESULT_SPILL_FORECAST` ("It may rise over the top.") when the forecast spill is 5 g or more (below) |
 
-**If it runs over** (the sim, gd §17.4 and sci): the starter caps at brim ÷ rise as it rises. The player sees a smear down the outside of the jar (art), a toast-tier `info` event (§12), and a journal line ("About 120 g ran down the jar."). The smear stays until the next feed wipes it. Allowed words: "ran down the jar", "wipe it up". Never "exploded", "burst", "popped the lid" or "cracked", and never a hint to scoop it back.
+**The result card's lines** (settled; game-copy §7.4 proposed it, narrative OD-N10). The card keeps §25.9's cap of 3 copy lines, each wrapping to 2. In order:
+
+| # | Line | When |
+|---|---|---|
+| 1 | The body: `FORECAST_LINE`, or `FEED_FIT_FRIDGE` in the fridge, or `FEED_EXPECT_DRY` for a crumb | Always |
+| 2 | `RESULT_SPILL_FORECAST` | **Only when the forecast spill is at least 5 g** (`SPILL_LINE_G`): the grams in the jar after the feed less `BRIM_G` ÷ the taller of the forecast's two peak rises (`peak_rise_max`, game-copy §7.4). It's the same 5 g line as the `rose_over_top` event and the journal, so the card never forecasts a spill that the toast and the journal then keep quiet about. Under 5 g there's only the smear |
+| 3 | `FEED_COMPARE_*` | As §25.9 |
+| 4 | One `FEED_EXPECT_*` | As §25.9 |
+
+- **The spill line takes the first extra line,** because it's the only line about the jar itself. When lines 2, 3 and 4 would all show, **the timing comparison drops first**, so the card reads the forecast, the spill, then what to expect. The starter's reaction line still shows only when an extra slot is free.
+- **No forecast, no spill line (OD-N10, confirmed).** Where the body isn't a forecast (`FEED_FIT_FRIDGE` in the fridge, `FEED_EXPECT_DRY` for a crumb), the card has no forecast peak to read, so it shows no spill line. A crumb can't rise. A fridge jar that still spills gets the toast and the journal line below, the same as any spill between actions. A spill line there would need a second forecast just for it, and the card would claim more than it knows.
+- "May" is the forecast's own uncertainty. No line suggests moving the jar or pouring some out to stop it (game-copy §7.4).
+- Where it's built: `_present_feed_result()` in `ui_root.gd`, T3b's from wave 2. T1 supplies the forecast's taller peak rise.
+
+**If it runs over** (the sim, spec §23, gd §17.4): the starter caps at brim ÷ rise as it rises, and what spills is gone. The player sees:
+- a smear down the outside of the jar (art, P1 in D-128: it ships if art's budget allows). The next action wipes it.
+- the `rose_over_top` toast (below), once between two actions, at 5 g or more
+- in the return summary, `EVENT_ROSE_OVER_TOP_AWAY` at "other info" priority (events-catalog §5)
+- a journal line at the next commit or discard, just before that action's own entry: `JOURNAL_LOG_SPILL` ("About {grams} g ran down the jar.", rounded to 10 g) or `_LITTLE` (5 g to under 10 g), opening to the wipe-up body `JOURNAL_LOG_SPILL_BODY`
+
+Allowed words: "over the top", "ran down the jar", "wipe". Never "exploded", "burst", "popped the lid" or "cracked", and never a hint to scoop it back. The spill lint holds them out.
+
+**The `rose_over_top` toast** (settled; narrative OD-N8 and OD-N9). `EVENT_ROSE_OVER_TOP_TOAST`, an `info` toast as §12, with these rules:
+
+| Rule | Spec |
+|---|---|
+| A tap only dismisses it (OD-N8, confirmed) | Its journal line doesn't exist yet: it's written at the next action, from the final grams. So the toast has **no › chevron**, and a tap or a swipe up dismisses it. Its `accessibility_name` is its text. It never opens an empty journal |
+| When it fires | A brim-full feed spills from its first step, so the toast comes about 3 minutes after the feed (V38 case 1). A smaller feed fires hours later, near its peak |
+| Over the result card (OD-N9) | **It shows at once while the card is up, and doesn't wait for the card to close.** The toast takes its own slot under the top tag, and the card stays above the dock, so the two never overlap. That's §12's rule that a toast may show while a card is up. The card leaves after 8 s, so 3 minutes later it's only still up when "Keep messages on screen" is on. Then the card stays until a tap, so a toast waiting behind it could show long after the spill it reports, while the smear has been on the glass all along |
+| Touch | A tap on the toast dismisses only the toast, because a touch belongs to what it started on (§6). The card keeps its own dismiss rules |
+| An action comes first | Events wait while the counter is open (§25.9). If a feed, an adjust or a discard commits before the toast shows, the toast is dropped, not shown late: that action has just wiped the smear and written the spill's journal line |
+| Caps | §12's: at most 4 live toasts a day, the rest logged only. A capped spill still gets its journal line at the next action |
 
 ### 26.10 Pour streams, bubbles and the bag names
 
@@ -3054,90 +3111,123 @@ The user's answer: keep pouring until the jar is full to the edge, then stop. Th
 | Part | Spec |
 |---|---|
 | Name tags | A tag on each bag and on the jug: the bag's 18 pt icon (`bag_*`, `counter_water`) and its name (`FLOUR_*`, `COUNTER_BTN_WATER`), Figtree bold 16, on a surface plate 30 tall with a 1.5 pt outline. Screen-space, anchored to each prop's top |
-| Placement | Above the prop, or below it when that would cover another prop (bread flour sits behind the jug in today's layout). Tags never overlap each other or the live plate. T3 places them from the props' node positions |
+| Placement | Above the prop, or below it when that would cover another prop (bread flour sits behind the jug in today's layout). Tags never overlap each other or the live plate |
+| Who builds it, and from what | T3b, in `src/ui/feed/**`, in wave 2 (architecture §18.11). Each tag is placed from **`WorldView.prop_rect(id)`**, the seam 6D's pour tag (`PropTag`) already uses: `ui_root.gd` hands the counter that `Callable`, keyed by the prop ids of art's 6D props contract (the ids `feed_tapped` sends). No new contract and no Bus signal (architecture §18.8) |
 | When | They show whenever the controls show (§25.5): on entry, and after any tap. They hide with the controls while you work by hand, so they never cover a pour |
 | Touch | A tag is not a button. A touch on it passes to its prop. While a bag or the jug is held, 6D's pour tag (`COUNTER_TAG_*`, like "Water +40 g") already names it beside the pour, so the name never disappears when it matters. That covers art-p8's "name chip when held" with no new element |
-| In 3D too | A bonus, never the main way to read a bag. art measured a printed word at only 4 to 6 pt cap height on the SE's counter view, and 9 pt would need a cap wider than the whole wheat bag (art-p8, 7565d31). So the screen-space tags carry the names, and the icon and bag shape do the at-a-glance work. A word printed in 3D reads on larger phones and when zoomed. It must come from `tr()` (rule 3), so a Label3D, never text baked into a texture |
+| In 3D too | A bonus, never the main way to read a bag. art measured a printed word at only 4 to 6 pt cap height on the SE's counter view, and 9 pt would need a cap wider than the whole wheat bag (art-p8, 7565d31). So the screen-space tags carry the names, and the icon and bag shape do the at-a-glance work. A word printed in 3D reads on larger phones and when zoomed. It must come from `tr()` (rule 3), so a Label3D, never text baked into a texture. Those 5 Label3D words are the first thing dropped if the feed's draw calls are tight (architecture §18.8) |
 
-### 26.11 Copy slots for narrative-designer
+### 26.11 Copy slots
 
-Placeholders are in the mockups. Limits are characters with spaces, computed as §18 (360 pt wide, 0.47 em per character plus 10% slack, at 150% text).
+The words are narrative's, merged: game-copy §3.2 (Settings rows), §3.9 (sharing and the card), §3.10 (start over), §7.4 (the counter notes and the result card), §11 (the spill's journal lines) and §15.1 (the reminder), events-catalog §4.12 (`rose_over_top`) and narrative §9.3 (`MEMORIAL_CAUSE_RETIRED`). This table keeps only the slots and their limits, so no text here can drift from the catalog. Limits are characters with spaces, computed as §18 (360 pt wide, 0.47 em per character plus 10% slack, at 150% text). Where narrative set a tighter Max than the design round, narrative's applies, and that's the one shown.
 
-| Key (new unless noted) | Slot | Placeholder | Max |
+| Keys | Slot | Max |
+|---|---|---|
+| `SHARE_A11Y` | Share button name | 20 |
+| `SHARE_TITLE` | Preview sheet title, {name} up to 16 | 28 |
+| `SHARE_BTN` | Preview primary button | 16 |
+| `SHARE_DONE_TOAST` | Toast after `completed` (§26.4, step 3a) | 40 |
+| `SHARE_FAILED` | Preview error line above the button (§26.4, steps 3c and 3d) | 60 |
+| `SHARE_REASON_MOLD` | Toast, share locked while `moldy`. Must say "discard" | 60 |
+| `SHARE_NOTE_HONEST` | Note under the honest card | 60 |
+| `CARD_SINCE` | Card line, after the stage word | 20 |
+| `CARD_STAGE_YOUNG`, `_STEADY`, `_MATURE` | Card line. `seasoned` shows `_MATURE` (game-copy §3.9.2's table) | 10 |
+| `CARD_DAY_BADGE` | Card sticker label, rendered in capitals (§26.4.1) | 4 |
+| `CARD_RIBBON_7`, `_30`, `_100`, `_365` | Card ribbon on round days | 12 |
+| `CARD_STAT_LAST_FEED` | Card tile label | 12 |
+| `FLOUR_SHORT_*` (4 flours and `_BLEND`) | Card tile value after the ratio | 6 |
+| `CARD_WORDMARK` | Card wordmark | 12 |
+| `SETTINGS_SHARE_REMINDER`, `SETTINGS_SHARE_TIME` | Settings rows; the time row's title is also the picker's header | 24 |
+| `SETTINGS_TEXT_SIZE_NOTE` | Settings note under group 3, with the "Aa" icon | 70 |
+| `SETTINGS_START_OVER` | Settings row | 24 |
+| `SHARE_OFFER_TITLE` | Offer card title | 26 |
+| `SHARE_OFFER_BODY` | Offer card body, with `{time}` and `{name}` | 120 |
+| `SHARE_OFFER_YES`, `_NO` | Offer card buttons | 18 |
+| `SHARE_OFFER_ON`, `_OFF` | Offer card body after iOS's dialog | 60 |
+| `NOTIF_SHARE_TITLE` | The nudge's title | 30 |
+| `NOTIF_SHARE_BODY_PLAIN`, `_AT_PEAK`, `_ROUND_DAY` | The nudge's body, by variant (§26.5) | 90 |
+| `START_OVER_TITLE` | Confirm page title | 32 |
+| `START_OVER_BODY` | Confirm page body, also the start-over story (§26.7). Text in game-copy §3.10 | 160 |
+| `START_OVER_KEEP_HEAD`, `_FRESH_HEAD` | List headings | 24 |
+| `START_OVER_KEEP_1` to `_3`, `_FRESH_1` and `_2` | List items | 48 |
+| `START_OVER_ERASE_HINT` | Pointer line to Erase all data | 60 |
+| `START_OVER_YES`, `START_OVER_NO` | Buttons | 24 |
+| `MEMORIAL_CAUSE_RETIRED` | Memorial cause line (narrative §9.3) | 120 |
+| `COUNTER_NOTE_FULL` (reworded) | Live plate note at the brim | 40 |
+| `COUNTER_NOTE_ROOM`, `_TAP` | Live plate note above 258.8 g, and its tap line (2 lines at 307 pt) | 34, 86 |
+| `RESULT_SPILL_FORECAST` | Result card line (§26.9) | 40 |
+| `EVENT_ROSE_OVER_TOP_TOAST`, `_AWAY` | The spill toast, and its return summary row | 60, 44 |
+| `JOURNAL_LOG_SPILL`, `_LITTLE`, `_BODY` | The spill's journal line, written at the next action, and its body | 60, 60, 200 |
+
+- **Unchanged:** `ERASE_ITEM_SETTINGS`. The design round asked for a rewrite, but the line never named text size, and "your settings" already covers the share reminder (game-copy §3.4).
+- **Not added:** `CARD_DAY_TOGETHER` (direction C's label) and `CARD_STAGE_SEASONED` (removed: the card never says "Seasoned").
+- **Retire after T3a's U2:** `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE`, `_LARGEST`, once a grep of `src/`, `tests/` and `tools/` finds no reader (narrative, game-copy §3.2).
+
+### 26.12 The user's choices (D-128)
+
+| # | Choice | Options in the round | Chosen |
 |---|---|---|---|
-| `SHARE_A11Y` | Share button name | Share | 20 |
-| `SHARE_TITLE` | Preview sheet title, {name} up to 16 | Share {name} | 28 |
-| `SHARE_BTN` | Primary button | Share | 16 |
-| `SHARE_DONE_TOAST` | Toast after a completed share | Shared. | 40 |
-| `SHARE_REASON_MOLD` | Toast, share locked while `moldy` | (narrative) | 60 |
-| `SHARE_NOTE_HONEST` | Note under the honest card | The card shows {name} as it is today. | 60 |
-| `CARD_SINCE` | Card, after the stage word | since {date} | 20 |
-| `CARD_DAY_BADGE` | Card sticker label | DAY | 4 |
-| `CARD_DAY_TOGETHER` | C's numeral label | days together | 16 |
-| `CARD_STAT_LAST_FEED` | Card tile label | Last feed | 12 |
-| `FLOUR_SHORT_*` | Card tile value after the ratio: bread, wheat, rye, spelt, blend | rye | 6 |
-| Stage words | Card line (gd §17.9) | Young, Steady, Mature, Seasoned | 10 |
-| `SETTINGS_SHARE_REMINDER` | Settings row | Daily share reminder | 34 |
-| `SETTINGS_SHARE_TIME` | Settings row | Reminder time | 20 |
-| `SETTINGS_TEXT_SIZE_NOTE` | Settings note | Text size follows your iPhone's Text Size setting. | 70 |
-| `SHARE_OFFER_TITLE` | Offer card title | A daily nudge to share? | 32 |
-| `SHARE_OFFER_BODY` | Offer card body | A note at 6:00 PM, at most once a day, to show off {name}. You can change it or turn it off in Settings. | 120 |
-| `SHARE_OFFER_YES` | Offer card primary | Turn on reminder | 20 |
-| `NOTIF_SHARE_TITLE`, `_BODY` | The nudge, plain and `_PEAK` and round-day variants | (narrative, gd §17.9) | 40, 110 |
-| `SETTINGS_START_OVER` | Settings row | Start a new starter | 28 |
-| `START_OVER_TITLE` | Confirm page title | Start a new starter? | 32 |
-| `START_OVER_BODY` | Confirm page body (also the start-over story, §26.7) | {name} retires, and a friend's spoonful of starter comes home in a clean jar. It's at its peak and ready for its first feed. | 160 |
-| `START_OVER_KEEP_HEAD`, `_FRESH_HEAD` | List headings | What you keep / What starts fresh | 24 |
-| `START_OVER_KEEP_1` to `_3`, `_FRESH_1` to `_2` | List items | see the mockup | 48 each |
-| `START_OVER_ERASE_HINT` | Pointer line | To wipe everything instead, use Erase all data. | 60 |
-| `START_OVER_YES`, `START_OVER_NO` | Buttons | Start a new starter / Keep {name} | 24 |
-| `MEMORIAL_CAUSE_RETIRED` | Memorial cause line | (narrative) | as the other causes |
-| `COUNTER_NOTE_FULL` (rewrite) | Live plate note at the brim | Full to the brim. | 40 |
-| `COUNTER_NOTE_ROOM` | Live plate note above 259 g | Little room to rise | 34 |
-| `RESULT_SPILL_FORECAST` | Result card line | It may rise over the top. | 40 |
-| Spill event and journal line | Toast and journal (gd §17.9) | About {grams} g ran down the jar. | 60 |
-| `ERASE_ITEM_SETTINGS` (rewrite) | Erase list item, today "like text size" | Your settings, like vibration | as today |
-| Retired | `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE`, `_LARGEST` | | |
-
-### 26.12 Choices for the user
-
-| # | Choice | Options | Recommendation |
-|---|---|---|---|
-| 1 | The look | A, B or C. Or B's colors and components on A's layout (one top plate, Feed as a tile), which keeps today's jar size | **B as mocked**. B on A's layout if the bigger jar matters more |
-| 2 | Where share lives | Top plate beside ⚙ only, or also in the journal | **Top plate only**, plus the notification |
+| 1 | The look | A, B or C, or B's colors and components on A's layout | **B as mocked**, "Cobalt Morning" |
+| 2 | Where share lives | Top plate beside ⚙ only, or also in the journal | **Top plate only**, plus the notification. No journal entry |
 | 3 | The reminder | "At most daily" with skips and a 7-day pause after 3 ignored, or strictly every day | **At most daily** |
 | 4 | Start over | One confirm (journal and memorials kept), or two confirms like Erase | **One confirm** |
 | 5 | The turn | The jar spins on the counter (camera fixed), or the camera keeps orbiting ±70° | **The jar spins** |
 
-### 26.13 What Phase 8 changes elsewhere in this doc (if adopted)
+### 26.13 What Phase 8 changes elsewhere in this doc (adopted, D-128)
+
+The sections below aren't rewritten. This section wins where they differ, and each builds as the wave in architecture §18.10 and §18.11 lands.
 
 | Section | Change |
 |---|---|
-| §2, §4 | B's tag, strip and dock replace the HUD plate and the action bar. Jar regions as §26.3 |
+| §2, §4 | B's tag, strip and dock replace the HUD plate and the action bar. Jar regions as §26.3 (U4, wave 3) |
 | §3 Screen map | New: the share preview (fit sheet), the reminder time sub-page, the start-over confirm page |
 | §5 | Feed moves to the dock's center (zone E for both hands) |
 | §6 | The orbit yaw row becomes the jar turn (§26.8) |
+| §12 | The `rose_over_top` toast has no › chevron, and a tap only dismisses it. It shows while a card is up, and drops if an action commits first (§26.9) |
 | §14.3, §18, §21.1 | The text size row and its three keys retire. Sizes come from the iPhone (§26.6) |
-| §16, §16.1, §17 | The chosen direction's palette, type and components (§26.2) replace today's |
-| §21.1 | The new Settings order (§26.6) |
+| §16, §16.1, §17 | B's palette, type and components (§26.2, §26.2.1) replace today's, in U0 to U3 |
+| §21.1 | The new Settings order (§26.6) and the time picker sub-page (§26.5) |
 | §25.3 | "No words on any bag" is reversed: name tags (§26.10) |
 | §25.8 | The 200 g limit becomes the brim, and the ramp gains 60 g/s (§26.9) |
-| vision.md (owner: the director) | The action order Feed, Smell, Inspect, Place, Journal becomes Smell, Inspect, Feed, Place, Journal on screen, if B is chosen |
+| §25.9, §18 | The result card's extra lines: the spill forecast first, then the timing comparison drops first (§26.9) |
+| vision.md (the director's) | Done: it records the dock's screen order, Smell, Inspect, Feed, Place, Journal (D-128) |
 
-### 26.14 Open decisions
+### 26.14 Decisions
 
-| Item | Owner | Proposal |
+Every row from the design round is settled. The calls ux settled in the wave 1 docs pass are at the end.
+
+| Item | Settled | Where |
 |---|---|---|
-| The on-screen action order under B | the director (vision.md). game-designer has no gameplay objection (d951d1a) | Feed in the center. The canonical id order stays as data, with no gameplay meaning |
-| The memorial cause `retired` (new id) | game-designer, open id GD-P8-4 | Add it |
-| Short flour words for the card (`FLOUR_SHORT_*`) | narrative-designer | Add them |
-| The wordmark on the card (the store title) | director | "Sourdough" until the store name is set |
-| The round-day ribbon's words | narrative-designer | Agreed with game-designer: Day 7, 30, 100 and 365, card only, never on the honest card |
-| A text line with the shared image (like a hashtag) | director | No: image only. Most apps ignore it, and it would need translating |
-| A share entry in the journal | the user (§26.12, choice 2) | Not now |
-| The 12- or 24-hour clock in the time picker | tech-architect | Read it through the plugin |
-| New icons: `ui_share`, `info_thermo`, `info_calendar`, `info_weight`, `ui_bell`, `ui_textsize` | art-director | The mockups' drafts are in `docs/mockups/p8/icons/`, in the game's 24 pt stroke style |
-| C's light tone variants | art-director | Only if C is chosen |
+| The on-screen action order under B | Smell, Inspect, Feed (raised, center), Place, Journal on screen. The canonical ids and their order stay, with no gameplay meaning | vision.md, D-128 |
+| The memorial cause `retired` | Added as a new id | D-128 (P8-OD-1), architecture §18.6 |
+| Short flour words for the card | `FLOUR_SHORT_*`, written | game-copy §3.9.2 |
+| The wordmark on the card | Its own key, `CARD_WORDMARK`, "Sourdough" until a store name is set | D-128, game-copy §3.9.2 |
+| The round-day ribbon | `CARD_RIBBON_7`, `_30`, `_100`, `_365`, card only, never on the honest card | game-copy §3.9.2, §26.4.1 |
+| A text line with the shared image | No: the image goes alone, with no caption and no link | D-128 (P8-OD-6) |
+| A share entry in the journal | None | D-128 |
+| The clock in the time picker | `Keys.format_time()`, 12-hour, like every other time. No plugin read. A game-wide 24-hour option goes to the roadmap's Later list | P8-OD-9, architecture §18.3, §26.5 |
+| New icons: `ui_share`, `info_thermo`, `info_calendar`, `info_weight`, `ui_bell`, `ui_textsize` | art draws them in wave 1, in the game's 24 pt stroke style. The drafts in `docs/mockups/p8/icons/` are only a starting point | art, wave 1 |
+| C's light tone variants | Moot: B was chosen | D-128 |
+| The card's jar | The live state only, in art's fixed card rig. The mockups' `at_peak` was a sample | P8-OD-8, §26.4.1 |
+| The empty jar's Share button | Hidden | P8-OD-10, §26.4 |
+| The reminder on a day the card would be honest | Skipped (narrative OD-N7) | the director, §26.5 |
+| A round day's nudge | Its own body line, `NOTIF_SHARE_BODY_ROUND_DAY`, ahead of `_AT_PEAK` (narrative OD-N6) | the director, §26.5 |
+| The Settings toggle and the offer | Changing the toggle sets `share_offer_seen` | architecture §18.3, §26.5 |
+| `rose_over_top`'s toast: what a tap does (narrative OD-N8) | Dismisses only. No chevron | ux, §26.9 |
+| `rose_over_top`'s toast over the result card (narrative OD-N9) | Shows at once, in its own slot, and doesn't wait | ux, §26.9 |
+| The result card's spill line | First extra line, only at a forecast spill of 5 g or more. With 3 extras, the timing comparison drops first | ux, §26.9 |
+| A spill line with no forecast (narrative OD-N10) | None in the fridge or for a crumb. The toast and the journal tell the spill | ux, §26.9 |
+| `SHARE_FAILED` | The preview's error line when the hand-off fails or no picture comes within 5 s. Share retries | ux, §26.4 |
+| `SHARE_DONE_TOAST` | "Done.", because iOS returns `completed` for Save Image and Copy too | game-copy §3.9.1, §26.4 |
+| The Day badge | The catalog says "Day". The sticker renders it in capitals with its Label's `uppercase` flag | ux, §26.4.1 |
+| The time picker's grid | 3 across at 100% and 125%, 2 across at 150%. The ✓ is a corner badge | ux, §26.5 |
+| B's `disabled` (#7E8AA0) and `select` (cobalt) roles | Confirmed, with conditions | ux, §26.2.1 |
+
+**Still open:**
+
+| Item | Owner | When |
+|---|---|---|
+| B's shadow alpha (0.18 now, the mockups' 0.26) | ux, on U3's captures with art's B kitchen | wave 2 |
 
 ## Sources
 
