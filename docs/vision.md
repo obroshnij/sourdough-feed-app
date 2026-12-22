@@ -87,6 +87,8 @@ States are **labels derived from continuous sim variables**, not separate models
 
 `feed`, `smell`, `inspect`, `environment`, `journal`
 
+This is the canonical id order, and data keeps it. From Phase 8 the dock shows them on screen as Smell, Inspect, Feed (raised, in the center), Place, Journal (D-128, ux §26.3). The screen order has no gameplay meaning.
+
 ### Feeding inputs
 
 - `discard`: how much starter to keep before feeding.
@@ -188,7 +190,7 @@ Only the owner writes a file. Everyone may read everything.
 
 | Agent | Owns | Reviews in wave B |
 |---|---|---|
-| director (main session) | `CLAUDE.md`, `docs/vision.md`, `docs/mvp-scope.md`, `docs/roadmap.md`, `docs/decisions.md`, `production/**`, `.claude/**` | Everything, and settles disagreements |
+| director (main session) | `CLAUDE.md`, `docs/vision.md`, `docs/mvp-scope.md`, `docs/roadmap.md`, `docs/decisions.md`, `docs/.gdignore`, `production/**`, `.claude/**` | Everything, and settles disagreements |
 | `game-designer` | `docs/game-design.md`, `docs/game-mechanics.md`, `docs/progression.md` | Simulation spec, events catalog |
 | `sourdough-scientist` | `docs/sourdough-science.md`, `docs/starter-simulation-spec.md`, `tools/sim-reference/**` (the reference model the golden tests compare against) | Mechanics, events catalog, game copy (accuracy and safety) |
 | `narrative-designer` | `docs/narrative.md`, `docs/events-catalog.md`, `docs/game-copy.md`; from Phase 2, `tools/i18n/**` and the generated `src/i18n/en.csv` (D-028) | UX design (copy fit, tone) |
@@ -196,8 +198,10 @@ Only the owner writes a file. Everyone may read everything.
 | `sound-designer` (from Phase 4, D-056) | `docs/audio-direction.md`, `art/audio/**`, `assets/audio/**` (T2 owns `assets/audio/*.import` and playback) | Art direction (timing), UX design (UI sounds) |
 | `tech-architect` | `docs/architecture.md`, `docs/data-models.md`, `docs/technical-decisions.md` | Simulation spec (implementability), test plan |
 | `godot-developer` | `spikes/**` in Phase 1. From Phase 2, the code tracks in `architecture.md` §14 (D-032). | Architecture |
-| `ux-designer` | `docs/ux-design.md` | Art direction (contrast, legibility), mechanics (flows) |
+| `ux-designer` | `docs/ux-design.md`, `docs/mockups/**` (from Phase 8, D-128) | Art direction (contrast, legibility), mechanics (flows) |
 | `qa-engineer` | `docs/test-plan.md` | Simulation spec, mechanics, architecture (testability) |
+
+Phase 8 code tracks (D-128, architecture §18.11): T3 splits in two. T3a owns the look (`src/ui/theme/**`, `src/ui/components/**`, `src/ui/hud/**`), and T3b owns the features (`src/ui/share/**`, the settings sheet, the start-over flow, and `ui_root.gd` wiring in waves 2 and 3). T1 adds `native/ios/**`, `ios/plugins/SourdoughIOS.*`, `export_presets.cfg`, `project.godot` and `src/main/dev/**` (D-129).
 
 ## How we work
 

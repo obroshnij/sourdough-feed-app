@@ -2,6 +2,20 @@
 
 Owner: director (the only writer). Teammates report by message. Last updated 2026-12-22.
 
+## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)
+
+The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card and daily reminder, pouring to the brim with a real spill, pour streams, container labels, the UI rework in direction B, the free turn, close-up bubbles, the system text size and start over. The branch starts from `phase-7-polish` at 926a553, so Phase 7's fixes are in it. Work starts on the user's go-ahead.
+
+| Step | Owner | Status |
+|---|---|---|
+| Godot 4.7.2 source for the plugin's headers (47,744,300 bytes, SHA-256 and SHA-512 match the release) | director | done, kept outside the repo |
+| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-core` | waiting for the go-ahead |
+| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `tech-architect` | waiting for the go-ahead |
+| Wave 1: plugin and nudge plan (T1), turn and jar split (T2), U0 and U1 plus QA's sheet test speedups (T3a), brim range, streams, icons, kitchen palette (art), V33 and V38 (sci), LINT-NET, LINT-COLOR, perf modes, 150% matrix (QA) | all tracks | after wave 0 |
+| Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
+| Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
+| Exit: full gate, vectors and traces, layout at 100% and the SE 3 at 150%, Mac perf, one iPhone session | director, QA, the user | after wave 3 |
+
 ## Phase 7: polish and fixes (branch `phase-7-polish`, D-125, D-126)
 
 The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wave 1 fixes on the Mac, then one iPhone session with the user. The user approved it on 2026-12-22 ("start phase 7"). After each merge, the director removes the agent's worktree if it is clean and fully merged (its branch stays).
@@ -23,12 +37,12 @@ The user asked for a daily share reminder and a share card, real pour streams, f
 
 | Step | Owner | Status |
 |---|---|---|
-| UI/UX directions with mockups, share entry and flow, settings, start over, 360 gestures | `ux-designer` (ux-p7) | in progress |
-| Pour streams, deeper bubbles, container labels or icons, the scene in each direction, share card render, the jar's brim volume | `art-director` (art-p8) | in progress |
-| Share card stats and reminder rules, brim fill and overflow, start over | `game-designer` (gd-p8) | in progress |
-| Share plugin and card render, daily reminder, system font size, capacity change, start over, 360 turning, perf budgets, how the rework lands | `tech-architect` (arch-p8) | in progress |
-| Brim overflow science and spec proposal, bubble reference, safe share stats, what a fresh start means | `sourdough-scientist` (sci-p8) | in progress |
-| Phase 8 plan, decisions and mockups for the user | director | after the round |
+| UI/UX directions with mockups, share entry and flow, settings, start over, 360 gestures | `ux-designer` (ux-p7) | done, merged at 01ada6f: ux §26 and `docs/mockups/p8/` (15 PNGs, 3 cards). The user picked B |
+| Pour streams, deeper bubbles, container labels or icons, the scene in each direction, share card render, the jar's brim volume | `art-director` (art-p8) | done, merged at 27c43a8: art §25, `art/previews/p8/`, the fill table `assets/3d/classic_jar_fill_table.json` |
+| Share card stats and reminder rules, brim fill and overflow, start over | `game-designer` (gd-p8) | done, merged at 2023d07: game-design §12, mechanics §17, progression §9 |
+| Share plugin and card render, daily reminder, system font size, capacity change, start over, 360 turning, perf budgets, how the rework lands | `tech-architect` (arch-p8) | done, merged at 89c4ffb: architecture §18, data-models §11, ADR-021 to ADR-027 |
+| Brim overflow science and spec proposal, bubble reference, safe share stats, what a fresh start means | `sourdough-scientist` (sci-p8) | done, merged at f848b41: spec §23 (v1.4), science §14. Also signed off T1's Phase 7 forecast change (D-129) |
+| Phase 8 plan, decisions and mockups for the user | director | done: `roadmap.md` Phase 8 and D-128, on branch `phase-8-share-refresh`. Waiting for the user's go-ahead |
 
 ## Phase 6: hands-on starter care (branch `phase-6-hands-on`, D-085)
 

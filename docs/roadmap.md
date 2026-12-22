@@ -190,6 +190,86 @@ The full gate is green under `--strict` on a fresh clone, with the test time wel
 - **Features**, under the polish-only rule: dew-point fog on a jar from the fridge (D-094) and a °F setting (D-086).
 - **Still waiting on the user, not blocking:** the kitchen wall's shape (D-049).
 
+## Phase 8: Share and refresh (branch `phase-8-share-refresh`, D-128)
+
+The user's list of 2026-12-22, with their answers and the team calls they accepted. The design round is merged:
+- ux §26 and `docs/mockups/p8/`
+- art §25
+- game-design §12, mechanics §17, progression §9
+- architecture §18, data-models §11, ADR-021 to ADR-027
+- spec §23 (v1.4)
+
+iOS only (D-054). No screen-reader work (D-055). The look is direction B, "Cobalt Morning".
+
+### What it delivers
+
+| The user asked | What we build | Owners |
+|---|---|---|
+| Share the starter's state and age, and be able to share at any time | A Share button beside Settings opens a preview of the card. The card is 1080 × 1350: the game's jar, "Day N", the name and since-date, the status icon and word, and three tiles (Best rise, Last feed, Lives in). It goes to the iOS share sheet, with Save Image. A starter with warning signs gets an honest card. Sharing is locked while the starter is moldy or the jar is empty | T1 (plugin, card data), T3b (preview), art and ux (card look), narrative (copy) |
+| A daily reminder to share, which can be turned off | `share_nudge`: at most once a day, at a time the player picks (08:00 to 21:30, default 18:00). It skips bad days, the fridge, a recent share, and days when the warning alert is due. It pauses for 7 days after 3 ignored reminders. It starts only after the player has seen the offer and allowed notifications. Settings has a toggle and a time row. A tap on the reminder opens the preview | T1 (planning), T3b (settings, offer) |
+| Keep pouring, with no stop at 200 ml | Pouring stops only at the lip (723 ml), not at the band. A brim-full starter that rises really spills: the weight drops, health is unaffected, and the journal gets a line. A "little room to rise" note shows above about 259 g | sci (spec), T1 (`jar_g`, overflow), T2 (spill), art (brim range, smear) |
+| Pours look like a line | Real streams for water and flour: opaque tube meshes bent by a shader, 2 draw calls each | art, T2 |
+| Names or icons on the jars | A cream paper label with a geometry icon and the printed name on each bag and jar. Screen-space name tags carry the names, because the printed word is only 4 to 6 pt on the SE | art, T2, ux |
+| The colors are pale and the app looks old | The full UI rework, direction B: cobalt tiles, navy type, yellow accents. The dock reads Smell, Inspect, Feed (raised, center), Place, Journal. It lands in slices U0 to U4 | T3a, ux, art (kitchen palette) |
+| Turn the jar 360° | The jar spins freely on the table, and the camera stays fixed. The inspect spoon doesn't turn with it. The turn isn't saved | T2 |
+| Bubbles look flat up close | A shader-only pocket layer: holes with shadow, a glint and a rim. Coverage comes from the rise, capped near 60%. Rule 2 holds: zoom shows the same signs bigger, never extra ones | art, T2 |
+| Use the system font size | The in-app selector goes. The game follows the iOS text size: 100% up to L, 125% at xL and xxL, 150% from xxxL. The old setting is dropped quietly | T1 (plugin read), T3a |
+| Discard all and start over | "Start a new starter" in Settings, with one confirm whose safe choice is "Keep {name}". The old starter gets a memorial (cause `retired`), and the player goes straight to naming. The journal, unlocks, the last-feed recipe, traits and settings are kept | T1, T3b, narrative |
+
+### Waves (architecture §18.11)
+
+1. **Wave 0, contracts (T1 alone).**
+   - Bus signals and `SettingsStore` fields.
+   - `ShareCardData`.
+   - `NativeBridge` and its stand-in.
+   - `BRIM_G`, `Sim.jar_g()` and `Sim.overflow_g()`.
+   - `VisualParams.surface_m` and `spill_g`, and the container fill table.
+   - `DiscardStarterAction.cause`.
+2. **Wave 1.**
+   - T1: the `SourdoughIOS` plugin built against the verified 4.7.2 source, the nudge plan, the `jar_g` readers.
+   - T2: the turn and the jar split, the jar picture.
+   - T3a: U0 (tokens and LINT-COLOR) and U1 (B's palette with a contrast test), plus QA's two sheet test speedups.
+   - Art: the brim range, the streams, the bag icons, the kitchen palette.
+   - Sci: V33 and V38 in `sim.py`, and the traces.
+   - QA: LINT-NET, LINT-COLOR, the perf modes, the layout matrix's 150% run.
+   - Merge order: sci, T1, T2, T3a.
+3. **Wave 2.**
+   - T1: the start-over action, the text size read.
+   - T2: the spill, streams and close-up bubbles in the game. The starter shader's side-step fix (`TAP_SIDE`) lands here, with the goldens rebaked once.
+   - T3a: U2 (type, system text size) and U3 (components).
+   - T3b: the share preview and sheet, and the settings rows.
+   - Merge order: T1, T2, T3a, T3b.
+4. **Wave 3.**
+   - T3a: U4, the HUD with the share entry.
+   - T3b: the start-over flow.
+   - QA's full pass.
+   - Merge order: T3a, T3b, QA.
+
+Narrative ships about 25 new keys with sharing, plus `PRIVACY_BODY_3` and the photo permission line, through the pending CSVs as usual. game-designer corrects mechanics §8: a starter can peak twice without a feed (V38's fridge case). QA checks the return summary for it.
+
+### Done when
+
+On the Mac:
+- `tests/run.sh --strict` is green on a fresh clone.
+- `sim.py vectors` passes, and `trace` matches the golden traces with `diff -rq`.
+- The layout matrix passes on the SE 3 and the 17 Pro Max at 100%, and on the SE 3 at 150%.
+- `perf_6d_mac.sh` passes with the new modes.
+
+Then one iPhone session with the user:
+- The plugin loads.
+- The share sheet opens with the card, and Save Image shows our permission line. `completed` reads right.
+- A reminder tapped on a cold start opens the preview.
+- Text size follows Settings and Control Center.
+- A feed with streams, and the 3× close-up, hold their frame bars.
+- The `[share]` timing line is read.
+
+### Not in Phase 8
+
+- **A share entry in the journal:** not now (ux §26.12, choice 2).
+- **A link or hashtag with the image:** the image goes alone until there's a store listing.
+- **Android (D-054) and store submission:** as in Phase 7.
+- **The dried smear down the glass** is P1. It ships if art's budget allows, else later.
+
 ## Top risks
 
 | Risk | Mitigation |
@@ -199,4 +279,6 @@ The full gate is green under `--strict` on a fresh clone, with the test time wel
 | The GDScript sim drifts from the reference script | The numbered step order in sim spec §7, plus test vectors V1 to V20 with tolerances. |
 | Save or clock bugs on devices | The quiet loader, quarantine and re-anchoring (D-024), plus the save and clock suites. Kill-mid-save tests on device in Phase 5. |
 | Notification plugin upkeep | The `Notifier` wrapper and a kept copy of the plugin source (D-007). |
+| The share card's capture stalls a frame on the A15 (Phase 8) | The card renders on a worker thread as a JPEG (7 ms against PNG's 155 ms on the Mac), and the iPhone session reads `[share] capture_ms`. |
+| `ui_root.gd` is a hot file during the UI rework (Phase 8) | One T3 worktree edits it per wave (architecture §18.11), and T3a and T3b never share files in a wave. |
 | Scope creep from P1 and P2 | `mvp-scope.md` wins. New ideas become rows in `decisions.md` before any work starts. |

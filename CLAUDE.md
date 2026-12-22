@@ -21,6 +21,8 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
+**Phase 8, share and refresh (D-128),** is planned on branch `phase-8-share-refresh`, started from `phase-7-polish`, and waits for the user's go-ahead. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. The design round is merged (ux §26, art §25, game-design §12, architecture §18, spec §23). See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
+
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
 ## Toolchain (verified 2026-11-26)
@@ -33,6 +35,7 @@ iOS comes first (D-054), with no screen-reader work (D-055), and device builds r
 | Metal Toolchain | Xcode component (`xcodebuild -downloadComponent MetalToolchain`) | 27B47, installed 2026-12-05. The shader baker needs it (D-084) |
 | JDK | `/Applications/Android Studio.app/Contents/jbr/Contents/Home` | OpenJDK 21.0.10 |
 | Android SDK | `~/Library/Android/sdk` | Missing platform 36, build-tools 36.1.0 and the NDK. Deferred to the Android phase (D-054) |
+| Godot 4.7.2 source | `~/dev/godot-4.7.2-src/download/godot-4.7.2-stable.tar.xz` (outside the repo) | 47,744,300 bytes from the official 4.7.2-stable release, SHA-256 and SHA-512 checked 2026-12-22. For the `SourdoughIOS` plugin's headers only (D-128) |
 | ffmpeg | `/opt/homebrew/bin/ffmpeg` | 9.0.2. Optional since D-082 (OD-55): the sound set is WAV only, so neither the audio lint nor the build needs it |
 
 Godot 4.7.2 export templates are installed in `~/Library/Application Support/Godot/export_templates/4.7.2.stable/`, checksum-verified against the official SHA512-SUMS (2026-11-26). The physical test phone is the user's iPhone 13 Pro (D-058), built and installed with `tools/build/export_ios_device.sh --run`. Numbers from it are labeled "iPhone 13 Pro (device)". Numbers from the Mac or simulators are estimates and must be labeled that way.
