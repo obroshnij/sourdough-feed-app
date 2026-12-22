@@ -174,8 +174,8 @@ const UI_CAP_SOURCE: StringName = &"ui"
 const START_OVER_HIDDEN: StringName = &"hidden"
 const START_OVER_ROW: StringName = &"start_over"
 const START_OVER_MOLD_FLOW: StringName = &"mold_flow"
-## Phase 8 (architecture §18.2): the share card's folder under OS.get_cache_dir(). Erase all data and a start over
-## delete it.
+## Phase 8 (architecture §18.2): the share card's folder under OS.get_cache_dir(). Erase all data and every discard
+## (a start over or the mold discard, the coordinator's wave 2 ruling 3) delete it.
 const SHARE_CACHE_FOLDER: String = "share"
 ## D-124: World's (T2) source, held while any view animation runs. After the ending, the feed's rate lasts until
 ## it lets go, which is when the props have left.
@@ -2353,6 +2353,8 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 		# Phase 8: a start over always restarts from a friend's starter at its peak (the restart preset).
 		preset = &"restart"
 		_start_over_cleanup()
+	# The coordinator's wave 2 ruling 3: a finished starter's card has no reason to stay, whatever the cause.
+	delete_share_cache()
 	_memorials.append(m)
 	if action.keep_empty:
 		# Phase 4: committed at "Discard". The jar is washed and stays empty until StartAgainAction.
@@ -2366,8 +2368,8 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 ## Phase 8 start over (architecture §18.6, mechanics §17.5): what goes with the old starter besides the memorial and
 ## its waiting events. A waiting notification tap and an open draft are the old starter's. The share nudge is
 ## canceled and its plan dropped; a nudge that never fired doesn't count toward the backoff, so share_planned_unix
-## goes to 0 uncounted, and the rest of the reminder's state stays (settings are kept). The card in cache/share/ goes.
-## The warning alert follows the empty jar through apply()'s re-plan.
+## goes to 0 uncounted, and the rest of the reminder's state stays (settings are kept). The card in cache/share/ goes
+## in _discard_starter(), for every cause. The warning alert follows the empty jar through apply()'s re-plan.
 func _start_over_cleanup() -> void:
 	_pending_open_kind = &""
 	_open_draft = null
@@ -2376,7 +2378,6 @@ func _start_over_cleanup() -> void:
 	if _settings != null and _settings.share_planned_unix != 0:
 		_settings.share_planned_unix = 0
 		_settings.save_settings()
-	delete_share_cache()
 
 
 ## Phase 8 (architecture §18.2): the folder the share card is written to, OS.get_cache_dir() + "/share", or
@@ -2387,7 +2388,7 @@ func share_cache_dir() -> String:
 	return OS.get_cache_dir().path_join(SHARE_CACHE_FOLDER)
 
 
-## Phase 8 (architecture §18.2): deletes the share card folder and what is in it. Erase all data and a start over
+## Phase 8 (architecture §18.2): deletes the share card folder and what is in it. Erase all data and every discard
 ## call it. OK when the folder is gone or never existed; else the first error, and what was deleted stays deleted.
 func delete_share_cache() -> Error:
 	var dir: String = share_cache_dir()

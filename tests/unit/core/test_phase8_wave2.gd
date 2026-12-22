@@ -1,7 +1,7 @@
 extends CoreCase
 ## Phase 8 wave 2, core side (D-128; architecture §18.2, §18.3 and §18.6; mechanics §17.5; ux §26.7): the start
-## over (the row, the retired discard and what goes with it), the share card folder that Erase all data and a start
-## over delete, the share plan's [timing] line, and the result card's spill forecast through Session. Owner: T1.
+## over (the row, the retired discard and what goes with it), the share card folder that Erase all data and every
+## discard delete, the share plan's [timing] line, and the result card's spill forecast through Session. Owner: T1.
 
 const H: int = 3600
 const NOW: int = T0 + 10 * H
@@ -137,12 +137,13 @@ func test_start_over_refused_before_naming_and_mid_feed_changes_nothing() -> voi
 	_close(s)
 
 
-func test_a_mold_discard_keeps_the_share_folder() -> void:
+func test_a_mold_discard_deletes_the_share_folder_too() -> void:
 	var s: GameSession = _session("mold_discard")
 	var card: String = _write_card(s)
 	s._starter.moldy = true
 	check(s.apply(DiscardStarterAction.to_empty_jar(&"mold")).ok, "the mold discard")
-	check(FileAccess.file_exists(card), "only Erase all data and a start over delete the folder (architecture §18.2)")
+	check(not FileAccess.file_exists(card) and not DirAccess.dir_exists_absolute(s.share_cache_dir()),
+		"every discard deletes the folder (the coordinator's wave 2 ruling 3)")
 	_close(s)
 
 
