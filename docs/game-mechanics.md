@@ -1030,6 +1030,15 @@ The intent is a gentle invitation, never a chore. The user asked for it daily, a
 
 If art's budget is tight, the minimum is the column at the brim, the ooze and the streak. The smear can follow later in the phase.
 
+art-p8's drawing (2026-12-22):
+- **The level:** read from art's volume table (`assets/3d/classic_jar_fill_table.json`, the height per 5 ml), never from 0.2 mm per g above the straight body. The table puts 723 ml at the brim, so the drawn level still meets it at 776.5 g.
+- **The band:** it rides the straight outer body only. For a fill above the shoulder (129 mm, about 642 g), it parks just under the shoulder.
+- **The smear:** one mesh, `Overflow_Smear`, a thin shell on the outside of the glass from the neck thread to the foot, with 2 or 3 drip runs at fixed spots around the jar.
+  - The runs show from the spilled grams.
+  - They dry from wet cream to a paler matte beige over a few hours of sim time.
+  - Never mold colors or fuzz.
+  - 1 opaque draw call.
+
 **The event** `rose_over_top` (new id, GD-P8-3; narrative owns the final id):
 - `info` tier, trigger type `threshold_cross`.
 - It fires on the first step since the last action where `spilled_g` reaches 5 g (sci-p8's tuned threshold). A few grams make only the smear, with no event and no journal line.
@@ -1083,7 +1092,7 @@ If art's budget is tight, the minimum is the column at the brim, the ooze and th
 | Inertia | It stops before any inspect, smell, feed or event camera move, and when an `attention` sheet opens. |
 | The counter, during a feed | No spin. The counter keeps its own gestures. |
 | The share render | Uses the current turn, so the player picks the side (§17.2). |
-| Art | No seam or back side may show at any turn. art-p8 checks the starter, band, streak and bubble textures. Visual goldens set the turn explicitly. |
+| Art | No seam or back side may show at any turn. Visual goldens set the turn explicitly. **art-p8 checked it in Godot at 8 turns, 45° apart (`art/previews/p8/p8_turn360.jpg`), with no seam and no back side.** The side mask wraps once (D-097), the liner tile repeats twice and tiles, and the band is a closed ring. The cap and the mold colonies sit in the jar's own space and turn with it. So framed spots must be found through the jar's current turn, as above. |
 | What the player learns | Nothing new. It's for looking, and bubbles and the streak line show from every side. |
 
 ### 17.7 Balancing targets (Phase 8)
