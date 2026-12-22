@@ -19,8 +19,8 @@ const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
 ## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. 6D's crumb and
 ## liquid moved into UNIFORMS with T2's shader. Phase 8 (data-models §11.5, wave 0) adds surface_m, spill_g and
-## hooch_m.
-const PENDING_FIELDS: Array[StringName] = [&"surface_m", &"spill_g", &"hooch_m"]
+## hooch_m, and wave 2 (art §25.8.6, D-131) side_density and side_size.
+const PENDING_FIELDS: Array[StringName] = [&"surface_m", &"spill_g", &"hooch_m", &"side_density", &"side_size"]
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -86,6 +86,12 @@ var spill_g: float = 0.0
 ## grams at PASTE_G_PER_ML), with art §24's 0.8 mm floor once hooch_depth >= 0.1. 0 with no hooch. hooch_depth stays
 ## for the look.
 var hooch_m: float = 0.0
+## Phase 8 wave 2 (art §25.8.6, D-131). 0..1: the side layer's pocket density on side mask v2, from the rise
+## (VisualMapper.side_density_of()). The cap and the pops keep bubble_density.
+var side_density: float = 0.0
+## Phase 8 wave 2 (art §25.8.6). 0..1: the side layer's pocket size on side mask v2, read from art's rise table
+## with today's flour and liquid factors on top (VisualMapper.side_size_of()). The cap and the pops keep bubble_size.
+var side_size: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 

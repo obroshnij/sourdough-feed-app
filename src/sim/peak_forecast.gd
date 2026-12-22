@@ -11,3 +11,15 @@ var peak_min_s: float = 0.0
 var peak_max_s: float = 0.0
 var peak_rise_min: float = 0.0
 var peak_rise_max: float = 0.0
+## Phase 8 wave 2 (D-128, mechanics §17.1): the starter's mass_g as the forecast starts, after the feed when there is
+## one. 0 when has_window is false.
+var mass_g: float = 0.0
+
+
+## Phase 8 wave 2: the grams that would run down the outside at the forecast's highest peak (peak_rise_max, the run
+## that spills more), as Sim.overflow_g() reads it then: mass_g less SimConstants.BRIM_G / peak_rise_max, never
+## below 0. 0 when there is no window.
+func spill_g() -> float:
+	if not has_window or peak_rise_max <= 0.0:
+		return 0.0
+	return maxf(mass_g - SimConstants.BRIM_G / peak_rise_max, 0.0)

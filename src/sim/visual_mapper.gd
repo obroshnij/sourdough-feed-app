@@ -29,6 +29,24 @@ const HOOCH_M_MAX: float = 0.025
 const HOOCH_M_FLOOR: float = 0.0008
 const HOOCH_M_FLOOR_START: float = 0.05
 const HOOCH_M_FLOOR_FULL: float = 0.1
+## Phase 8 wave 2 (art §25.8.6, D-131): the side layer on side mask v2. side_density is
+## clamp(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (rise_eff - 1) / SIDE_DENSITY_RISE), and side_size is read from
+## SIDE_SIZE_BY_RISE, linearly between its rows, one per SIDE_RISE_STEP from rise 1.0 to 3.0. rise_eff is the rise
+## plus min(SIDE_PEAK_SHARE * (peak_rise - rise), SIDE_PEAK_CAP), so a collapsing starter keeps a little of its
+## peak's pockets and never more than the peak's.
+const SIDE_DENSITY_BASE: float = 0.15
+const SIDE_DENSITY_SPAN: float = 0.85
+const SIDE_DENSITY_RISE: float = 1.5
+const SIDE_PEAK_SHARE: float = 0.5
+const SIDE_PEAK_CAP: float = 0.2
+const SIDE_RISE_STEP: float = 0.1
+## A copy of art's rise table (art/textures/side_mask_v2_coverage.json, rise_table.rows[].bubble_size), solved for
+## white_bread with no liquid so v2's coverage meets max(0, 1 - 0.9 / rise - 0.10). The sim never reads the file
+## (hard rule 1); a sim test checks the copy against the JSON.
+const SIDE_SIZE_BY_RISE: Array[float] = [
+	0.0, 0.505, 0.661, 0.742, 0.764, 0.799, 0.826, 0.844, 0.844, 0.857, 0.866,
+	0.871, 0.871, 0.88, 0.893, 0.906, 0.924, 0.938, 0.951, 0.96, 0.973,
+]
 
 
 static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
@@ -90,6 +108,28 @@ static func empty_jar(env: EnvironmentState) -> VisualParams:
 	return v
 
 
+## Phase 8 wave 2 (art §25.8.6): the rise the side layer reads, rise + min(0.5 * (peak_rise - rise), 0.2), never
+## below the rise, clamped to the table's 1.0 to 3.0.
+static func side_rise_of(s: StarterState) -> float:
+	var keep: float = clampf(SIDE_PEAK_SHARE * (s.peak_rise - s.rise), 0.0, SIDE_PEAK_CAP)
+	return clampf(s.rise + keep, 1.0, 3.0)
+
+
+## Phase 8 wave 2 (art §25.8.6): the side layer's density for `rise_eff` (clamped to the table's 1.0 to 3.0), before
+## the mold and crumb gates.
+static func side_density_of(rise_eff: float) -> float:
+	var r: float = clampf(rise_eff, 1.0, 3.0)
+	return clampf(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (r - 1.0) / SIDE_DENSITY_RISE, 0.0, 1.0)
+
+
+## Phase 8 wave 2 (art §25.8.6): the side layer's size for `rise_eff` on white_bread with no liquid, linearly
+## between SIDE_SIZE_BY_RISE's rows.
+static func side_size_of(rise_eff: float) -> float:
+	var x: float = clampf((rise_eff - 1.0) / SIDE_RISE_STEP, 0.0, float(SIDE_SIZE_BY_RISE.size() - 1))
+	var i: int = mini(floori(x), SIDE_SIZE_BY_RISE.size() - 2)
+	return lerpf(SIDE_SIZE_BY_RISE[i], SIDE_SIZE_BY_RISE[i + 1], x - float(i))
+
+
 static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState) -> VisualParams:
 	var v := VisualParams.new()
 	var up: float = clampf((s.rise - 1.0) / 1.3, 0.0, 1.0)
@@ -128,6 +168,11 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.bubble_density = (0.0 if s.moldy else clampf(0.05 + 0.85 * d.activity, 0.0, 1.0)) * (1.0 - c_on)
 	v.bubble_size = clampf((0.1 + 0.7 * up + 0.3 * fallen) * _blend(s, SimCatalog.SIZE_K) * (1.0 - 0.5 * liquid),
 		0.0, 1.0)
+	# Phase 8 wave 2 (art §25.8.6): the side layer from the rise, with today's gates (mold, the crumb) on the density
+	# and today's flour and liquid factors on the size. The cap and the pops keep bubble_density and bubble_size.
+	var rise_eff: float = side_rise_of(s)
+	v.side_density = (0.0 if s.moldy else side_density_of(rise_eff)) * (1.0 - c_on)
+	v.side_size = clampf(side_size_of(rise_eff) * _blend(s, SimCatalog.SIZE_K) * (1.0 - 0.5 * liquid), 0.0, 1.0)
 	v.peak_line = s.peak_rise if s.peak_rise > 1.0 else 0.0
 	# art-direction §6: about 0.8 while collapsing, 0.5 once hungry (the residue dries over about 6 h from
 	# hunger onset, near 5 weighted starved hours at the counter), 0.6 at unhealthy and moldy (crusted).
