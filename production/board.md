@@ -9,13 +9,18 @@ The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card a
 | Step | Owner | Status |
 |---|---|---|
 | Godot 4.7.2 source for the plugin's headers (47,744,300 bytes, SHA-256 and SHA-512 match the release) | director | done, kept outside the repo |
-| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-p8` | in progress |
-| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `arch-p8w` | in progress |
-| Started early with wave 0: V33 and V38 in `sim.py`, the traces unchanged, and the crumb's early-exit proposal (D-129) | `sci-p8w` | in progress |
+| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-p8` | done, merged at 0b50be0 (12526fc), milestone `p8_contracts`. Gate 1167 passed (D-130) |
+| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `arch-p8w` | done, merged at c503a5e (cb80fd2): ADR-028 and ADR-029, the 15 cross-doc rulings (D-130) |
+| Started early with wave 0: V33 and V38 in `sim.py`, the traces unchanged, and the crumb's early-exit proposal (D-129) | `sci-p8w` | done on `sci-p8-w1` (32a896c): spec v1.4, V38, V39 early exit, vectors 2058 run, 0 failed, traces identical. Held to merge with T1's wave 1 capacity move (D-130) |
 | Started early with wave 0: the brim range, streams, labels, the five UI icons, the kitchen in B's colors, side mask v2 | `art-p8w` | in progress |
-| Started early with wave 0: about 25 Phase 8 keys, `PRIVACY_BODY_3`, the photo permission line and its lint | `narr-p8` | in progress |
-| Started early with wave 0: U0 tokens, U1 B's palette with a contrast test, QA's two sheet test speedups | `t3a-p8` | in progress |
-| Wave 1: plugin and nudge plan (T1), turn and jar split (T2), U0 and U1 plus QA's sheet test speedups (T3a), brim range, streams, icons, kitchen palette (art), V33 and V38 (sci), LINT-NET, LINT-COLOR, perf modes, 150% matrix (QA) | all tracks | after wave 0 |
+| Started early with wave 0: about 25 Phase 8 keys, `PRIVACY_BODY_3`, the photo permission line and its lint | `narr-p8` | done, merged at 62a0cfc, then the scientist's fixes at c87d5ed and the reminder catch-up at 838f76f: 881 strings (D-130) |
+| Started early with wave 0: U0 tokens, U1 B's palette with a contrast test, QA's two sheet test speedups | `t3a-p8` | done, merged at 2d042e5: U0 roles, U1 palette B, contrast test (440 checks), sheet speedups (D-130) |
+| Wave 0 docs passes: game design (§17, BT-35, §8), ux (§26, the toast and result card calls) | `gd-p8w`, `ux-p8w` | done, merged at f1d7e92 and 838f76f (D-130) |
+| Wave 1: the brim (`JAR_CAPACITY_G` to `BRIM_G` with every reader), the scientist's branch, the §23.10 early exit, the real `plan_share` | `t1-p8` | in progress |
+| Wave 1: the `SourdoughIOS` plugin, the device bridge backend, the B launch color in `project.godot` and the storyboard | `t1-ios` | in progress |
+| Wave 1: the free 360° turn, the jar root split, `ShareCapture` | `t2-p8` | in progress |
+| Wave 1: LINT-NET, LINT-COLOR, the perf modes, the SE 3 at 150% in the matrix, the test plan's Phase 8 section | `qa-p8` | in progress |
+| Wave 1 docs: the nudge variant and skip, `hooch_m`, `is_feeding()` | `arch-p8w1` | in progress |
 | Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
 | Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
 | Exit: full gate, vectors and traces, layout at 100% and the SE 3 at 150%, Mac perf, one iPhone session | director, QA, the user | after wave 3 |
