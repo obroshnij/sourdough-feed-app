@@ -10,12 +10,12 @@ The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wav
 |---|---|---|
 | Record the 6D device run (build 87963b3) in the test plan, open the commit-frame finding, and list every open item as the Phase 7 backlog | `qa-engineer` | done, merged at 873f45a on `phase-6-hands-on`: PERF-6D at 120, QA-P6-53 to 55 verified on the device, QA-P6-57 (commit frame, S3) and QA-P6-58 (S4) opened, OD-68, QA-P5-1 to 6 and 8 closed. 21 backlog items, none S0 to S2 |
 | Phase 7 plan (D-126) | director | done, approved by the user 2026-12-22 |
-| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | T2's half done, merged at 7c3676b: the cut copies the frame on the GPU, and a staged feed's commit frame is 17.0 ms on the Mac (was 46.9). `tap`, `begin cut` and `end cut` are on the `[feed]` line (D-127). T1's forecast deferral in progress |
-| Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | in progress |
-| Wave 1: device timing lines, sheet right gap (D-080) | `t1-core`, `t3-ui` | in progress |
+| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | T2's half done, merged at 7c3676b: the cut copies the frame on the GPU, and a staged feed's commit frame is 17.0 ms on the Mac (was 46.9). `tap`, `begin cut` and `end cut` are on the `[feed]` line (D-127). T1's half done, merged at e625f5b: the feed reference and the preview forecast run on worker threads, the save waits at most 4 frames, and the main thread waited 0.0 ms in `perf_6d_mac.sh`. The scientist signed off: same numbers, vectors 1879 run, 0 failed (D-129) |
+| Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | done, merged at 4cf618c: the gate runs perf alone, then 4 shards, 1125 passed in 274 s wall (was 16 min). "RELEASE_FLAGS_RESULT: PASS" with every dev flag inert in a release build. The license lint reads the baked pack. 194 imports gave 0 crashes, so the import crash is closed as mitigated by D-066. `layout_capture` refuses headless runs |
+| Wave 1: device timing lines, sheet right gap (D-080) | `t1-core`, `t3-ui` | done: T1's `[timing]` lines for the feed reference, the preview forecast, the save write and the notification forecast (e625f5b). The right gap was already 20 pt; T3 fixed the 1 pt short slide (770b527). Layout matrix PASS, `perf_6d_mac.sh` PASS all modes, crumb look PASS at 35144ce (D-129) |
 | Wave 1: ux §18.1 and §22 to §25 match the build and D-107 to D-126 | `ux-designer` | done, merged at 46efac9. Open: what a tap on the scale does (D-121) and whether the 6 s "Do it for me" target was met, asked of T2 and T3 |
 | Wave 1: consistency spoon review (art §24.8) | `art-director` | done, merged at 3570aca. Follow-ups: T2's polish P-1 to P-4 (strand material, bowl turn, one steel, lift cap), T1's `VisualParams.consistency` field so the strand follows the state (today a dry crumb lifts a glossy strand, against hard rule 2), the scientist's check of the §24.8.5 look table, and ux's call on a lower camera (P-5). Steel stays, refined (art's pick) |
-| Wave 2: one iPhone session (normal feed at 120, crumb and its commit frame, EC-74, Low Power Mode, lift, turn and zoom at 120, the stir's feel, optional battery) | director and the user, QA reads | after wave 1 |
+| Wave 2: one iPhone session (normal feed at 120, crumb and its commit frame, EC-74, Low Power Mode, lift, turn and zoom at 120, the stir's feel, optional battery) | director and the user, QA reads | next. Also read the "main thread waited" line on a crumb (D-129) and judge the "Do it for me" time of about 8.4 s (D-127) |
 
 ## Phase 8 design round (the user's list of 2026-12-22)
 
@@ -197,7 +197,7 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 ## Phase 4 gate notes
 
 - 2026-11-27, gate on 07bc7f5: "import retried after signal 11". Godot's first import crashed once (SIGSEGV this time, SIGABRT in Phase 3) and the retry passed: 458 passed, 0 failed. Engine-side, not our code (test-plan §1). Quote this in the Phase 4 exit report.
-- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it.
+- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it. Closed in Phase 7 wave 1 (D-129): QA ran 194 imports with 0 crashes, so it counts as mitigated by D-066.
 
 ## Phase 5 follow-ups raised in Phase 4
 

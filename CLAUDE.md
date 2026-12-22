@@ -19,7 +19,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 - **6C "Feed by hand" (code complete, gated at ed4b4df; the user's check on 2026-12-18 sent its flow back, D-115):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
 - **6D "Free feeding" (done, D-115 to D-125; the Mac exit gate passed at 38f2018, and the feed runs at 120 fps on the iPhone, checked at 87963b3):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
 
-**Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6), wave 1 first: no new features, only QA's backlog (the pause when a feed is saved, gate time, the release export check, small fixes) and one iPhone session. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
+**Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -52,9 +52,11 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
 # If Godot's first import crashes (an engine bug, test-plan §1), run.sh retries once and the RUN line says
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
-# The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
-# so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1104 passed, 0 failed, 0 skipped; lints 7 passed ...)" on a fresh clone (c981cd7, 2026-12-22; 16 min 10 s in all)
+# Without --filter it runs tests/perf/ alone, then the rest in 4 Godot processes at once, each with its own user://
+# (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
+# 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
+# tests/run.sh -- --filter=perf
+tests/run.sh --strict   # "RUN: PASS (godot 1125 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 274 s wall" (35144ce, 2026-12-22)
 
 # Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
