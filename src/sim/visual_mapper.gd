@@ -29,6 +29,10 @@ const HOOCH_M_MAX: float = 0.025
 const HOOCH_M_FLOOR: float = 0.0008
 const HOOCH_M_FLOOR_START: float = 0.05
 const HOOCH_M_FLOOR_FULL: float = 0.1
+## Phase 8 wave 2 (art §25.8.1, the scientist's review): the overflow smear dries from SPILL_DRY_FROM_S to
+## SPILL_DRY_TO_S after the feed. Partial fills spill at their peak, so fresh runs always come out wet.
+const SPILL_DRY_FROM_S: float = 7.0 * 3600.0
+const SPILL_DRY_TO_S: float = 12.0 * 3600.0
 ## Phase 8 wave 2 (art §25.8.6, D-131): the side layer on side mask v2. side_density is
 ## clamp(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (rise_eff - 1) / SIDE_DENSITY_RISE), and side_size is read from
 ## SIDE_SIZE_BY_RISE, linearly between its rows, one per SIDE_RISE_STEP from rise 1.0 to 3.0. rise_eff is the rise
@@ -124,6 +128,11 @@ static func side_density_of(rise_eff: float) -> float:
 
 ## Phase 8 wave 2 (art §25.8.6): the side layer's size for `rise_eff` on white_bread with no liquid, linearly
 ## between SIDE_SIZE_BY_RISE's rows.
+## 0 wet to 1 dry (art §25.8.1): smoothstep over the time since the feed. No save field: it follows since_feed_s.
+static func spill_dry_of(s: StarterState) -> float:
+	return smoothstep(SPILL_DRY_FROM_S, SPILL_DRY_TO_S, s.since_feed_s)
+
+
 static func side_size_of(rise_eff: float) -> float:
 	var x: float = clampf((rise_eff - 1.0) / SIDE_RISE_STEP, 0.0, float(SIDE_SIZE_BY_RISE.size() - 1))
 	var i: int = mini(floori(x), SIDE_SIZE_BY_RISE.size() - 2)
@@ -184,6 +193,7 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	# Phase 8 contract fields: surface_m and hooch_m are uniforms since wave 2; spill_g waits in PENDING_FIELDS.
 	v.surface_m = surface_m_of(s)
 	v.spill_g = Sim.overflow_g(s)
+	v.spill_dry = spill_dry_of(s)
 	v.hooch_m = hooch_m_of(s, v.hooch_depth)
 	v.surface_dryness = clampf(s.dryness, 0.0, 1.0)
 	# dullness stays on mold_risk only: never the crumb or the hydration (D-118, QA's ask 7).

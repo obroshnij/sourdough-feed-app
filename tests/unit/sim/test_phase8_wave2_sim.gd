@@ -192,3 +192,23 @@ func test_forward_run_counts_its_steps() -> void:
 	var run: ForwardRun = ForwardRun.run(s, counter(), PackedInt64Array([now + 3600, now + 7200]), now, 0)
 	check_eq(run.steps, roundi(7200.0 / SimConstants.DT_S), "two hours of steps, once")
 	check_eq(ForwardRun.new().steps, 0, "a fake has none")
+
+
+# ------------------------------------------------------------------ the smear's drying (art §25.8.1, T2's ask)
+func test_the_smear_dries_from_7_to_12_hours_after_the_feed() -> void:
+	var env: EnvironmentState = counter()
+	var s: StarterState = fed(_start())
+	for row: Array in [[0.0, 0.0], [6.0, 0.0], [7.0, 0.0], [9.5, 0.5], [12.0, 1.0], [30.0, 1.0]]:
+		s.since_feed_s = float(row[0]) * 3600.0
+		check_close(VisualMapper.spill_dry_of(s), float(row[1]), 0.0, 1e-9, "spill_dry at %s h" % row[0])
+	check_close(VisualMapper.spill_dry_of(s), smoothstep(7.0 * 3600.0, 12.0 * 3600.0, s.since_feed_s), 0.0, 1e-12,
+		"Godot's smoothstep(from, to, x)")
+	var later: StarterState = advance(fed(_start()), 10.0, env)
+	var v: VisualParams = VisualMapper.from_state(later, env)
+	check_close(v.spill_dry, VisualMapper.spill_dry_of(later), 0.0, 1e-12, "from_state sets it from since_feed_s")
+	check(v.spill_dry > 0.5 and v.spill_dry < 1.0, "10 h after a feed: mostly dry")
+	check(VisualParams.PENDING_FIELDS.has(&"spill_dry") and not VisualParams.UNIFORMS.has(&"spill_dry"),
+		"waits in PENDING_FIELDS like spill_g")
+	check_eq(v.copy().spill_dry, v.spill_dry, "copy() carries it")
+	check_eq(v.to_dict().get("spill_dry"), v.spill_dry, "to_dict() carries it")
+	check_eq(VisualMapper.empty_jar(env).spill_dry, 0.0, "the empty jar: 0")
