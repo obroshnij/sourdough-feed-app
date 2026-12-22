@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011). Phase 8 design round (2026-12-22, `arch-p8-design`): ADR-021 to ADR-027, accepted in D-128 and updated for wave 0 on `arch-p8-w0`. Phase 7 (D-126, D-129): ADR-028, the forecasts off the commit frame, and ADR-029, the dev scenes in the pack.
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011). Phase 8 design round (2026-12-22, `arch-p8-design`): ADR-021 to ADR-027, accepted in D-128 and updated for wave 0 on `arch-p8-w0`. Phase 7 (D-126, D-129): ADR-028, the forecasts off the commit frame, and ADR-029, the dev scenes in the pack. Phase 8 wave 1 docs pass (`arch-p8-w1`): ADR-023 (the honest-day skip and the `round_day` body), ADR-025 (`rose_over_top` in danger and under the info cap) and ADR-028 (the early exit, accepted for wave 1).
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -32,10 +32,10 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 022 | Phase 8: a share card leaves only through the OS share sheet, at the player's tap (rule 6) | D-128 | **accepted** (P8-OD-4: the image alone, no caption or link) |
 | 023 | Phase 8: the share nudge is one planned one-shot, never a repeating notification | D-057, D-128 | **accepted** (agreed with game-designer and ux; plugin behavior **[src]**; the cold-start tap is a device check) |
 | 024 | Phase 8: the text size follows iOS, in our three tested steps | D-109, D-128 | **accepted** (D-109 adjusted: the SE 3 at 150% joins the layout checks) |
-| 025 | Phase 8: the jar fills to the brim (776.5 g), and overflow is derived from stored state | D-091, D-093, D-128 | **accepted** (spec §23 v1.4) |
+| 025 | Phase 8: the jar fills to the brim (776.5 g), and overflow is derived from stored state | D-091, D-093, D-128 | **accepted** (spec §23 v1.4); `rose_over_top` fires in danger and may be dropped by the info cap (director) |
 | 026 | Phase 8: the 360° turn turns the jar, never the camera | D-023, D-078, D-096, D-128 | **accepted** (agreed with ux and game-designer) |
 | 027 | Phase 8: the UI rework lands token-first, in slices | D-062, D-109, D-128 | **accepted** (direction B, "Cobalt Morning") |
-| 028 | Phase 7: the feed's forecasts run on worker threads, settled by identity, with a 4-frame save wait | D-126, D-129 | **accepted** (T1's e625f5b and 35144ce; the scientist's sign-off; Mac estimates; the crumb's wait is read on the iPhone) |
+| 028 | Phase 7: the feed's forecasts run on worker threads, settled by identity, with a 4-frame save wait | D-126, D-129 | **accepted** (T1's e625f5b and 35144ce; the scientist's sign-off; Mac estimates). The reference's early exit (spec §23.10) is accepted for T1 in wave 1 (director, after the proof and V39 **[ran]**); the crumb's wait is still read on the iPhone |
 | 029 | Phase 7 and 8: the dev scenes stay in the pack until store submission | D-129 | **accepted** for Phase 8 (the exclude's failure **[ran]**; tech-architect's call, which D-129 asked for) |
 
 ---
@@ -414,7 +414,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - (a) The plugin's repeating mode.
   - (b) A week of one-shots, replanned on each visit. That was my first proposal: 21 native ids.
   - (c) One pending one-shot per kind, planned at background and canceled at launch and resume, the D-057 model (gd-p8's product rule).
-- **Decision.** (c) **accepted** (D-128). `Notifier.plan_share()` is pure, shares the warning plan's forward run, and applies mechanics §17.3's skip rules and backoff (architecture §18.3). It's a third native pool, `share_nudge`, at 4300 to 4302. A tap that arrives before the game is ready waits in Session until `session_ready`, and the preview opens only at an idle main screen, else it's dropped (ux §26.5).
+- **Decision.** (c) **accepted** (D-128). `Notifier.plan_share()` is pure, shares the warning plan's forward run, and applies mechanics §17.3's skip rules and backoff (architecture §18.3). Since wave 1's docs pass (director's rulings): it skips every day the card would be honest (`shows_danger` or `mold_risk` >= 0.3, the same test as `ShareCardData.honest`), and its body is `round_day`, else `at_peak`, else `plain`. It's a third native pool, `share_nudge`, at 4300 to 4302. A tap that arrives before the game is ready waits in Session until `session_ready`, and the preview opens only at an idle main screen, else it's dropped (ux §26.5).
 - **Consequences.**
   - At most 2 game notifications are pending, and at most 1 is delivered per local day (the warning wins).
   - A player who stops opening the app gets one nudge, then silence. The backoff pauses 7 days after 3 unanswered.
@@ -456,7 +456,9 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - Every reader of the jar's contents moves to `Sim.jar_g()` in wave 1: the info line, `hooch_g`, `FeedLimits`, `JarDraft` and `VisualMapper`. Missing one is the main risk, so a test guards it.
   - The level, the risen surface and the hooch layer come from art's merged fill table (`ContainerProfile.fill_table`, 146 heights), not a straight line, because the jar's shoulder starts at 129 mm.
   - The starter's draw range and `custom_aabb` grow to the brim (art).
-- **Evidence.** sci-p8's message and scratch run. The `sim.gd` lines read above.
+  - The hooch layer (`hooch_m`) uses art's confirmed formula with its two fixes, the inner clamp and today's floor ramp, and one density, 1.074 g/ml (data-models §11.5). T1 built and tested it.
+  - **`rose_over_top` fires in danger, and the daily info cap can drop it** (accepted by the director, wave 1). A spill is a neutral physical fact, not good news, so the good-news `shows_danger` guard doesn't apply. As an `info` event it counts toward the cap of 4 a day. Nothing is lost when the cap drops it: the `spill` journal line at the next action reads `Sim.overflow_g()` from the state, not from the event, so it carries the spill either way (architecture §18.5).
+- **Evidence.** sci-p8's message and scratch run. The `sim.gd` lines read above. For wave 1: `RuleRoseOverTop` has no danger guard, and `Session._spill_entry()` reads `Sim.overflow_g()` **[read]**; `tests/run.sh -- --filter=phase8` passed, `test_hooch_m_follows_arts_two_fixes` included **[ran]**.
 - **Status.** Accepted (D-128; agreed with game-designer and the scientist).
 - **Revisit if:** a second container ships (the brim moves to `ContainerProfile`), or the paste density (1.074 g/ml, low confidence) is revised.
 
@@ -514,10 +516,11 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Consequences.**
   - The commit frame runs no forecast. On the Mac at 35144ce (Mac estimate), the commit frames at 120 took 10.3 ms and 9.6 ms, and the main thread waited 0.0 ms.
   - D-121's save window grows from 1 frame to at most 4. A kill in that window loses that one feed.
-  - A crumb's 2,880-step reference (about 35 ms on the Mac, estimate) can still land on the save's frame. If the iPhone's "main thread waited" line is too long, the scientist adds an early exit that returns the identical -1.
-- **Evidence.** The scientist's sign-off (D-129: no sim, spec, reference or golden change; `sim.py vectors` "Checks: 1879 run, 0 failed"). T1's tests in `tests/unit/sim/test_phase7_off_frame.gd` and `tests/unit/core/test_phase7_off_frame_session.gd`, including "a hook that settles nothing: the read runs the forecast itself".
-- **Status.** Accepted. The crumb's wait is read in the wave 2 iPhone session.
-- **Revisit if:** the device's "main thread waited" line on a crumb is over a frame (then the early exit), or a third forecast needs the same seam (then it gets the same no-op hook test).
+  - A crumb's 2,880-step reference (about 35 ms on the Mac, estimate) can still land on the save's frame.
+  - **The early exit is accepted for T1 in wave 1** (the director, after the scientist's proof and V39). D-129 had made it wait for the iPhone's reading. `Forecast.reference_at_peak_s()` checks two upper bounds on every later rise before each step and returns -1 when either is at or under the `at_peak` floor less 1e-6 (spec §23.10). The spec proves the answer is identical: same value, and the same steps whenever a time comes back. It's scoped to the 22 °C reference only, because the proof needs a constant temperature. T1 adds the spec's 17 tests. A few feeds still run all 2,880 steps (they rise past 1.15 but never reach `at_peak`).
+- **Evidence.** The scientist's sign-off (D-129: no sim, spec, reference or golden change; `sim.py vectors` "Checks: 1879 run, 0 failed"). T1's tests in `tests/unit/sim/test_phase7_off_frame.gd` and `tests/unit/core/test_phase7_off_frame_session.gd`, including "a hook that settles nothing: the read runs the forecast itself". For the early exit: spec §23.10's proof, and `sim.py vectors` at `sci-p8-w1` (32a896c), which I ran: "Checks: 2058 run, 0 failed", and the V39 sweep "693 cases, 334 return -1; their full runs take 961920 steps, 19220 with the exit", largest Φ rise and largest rise above an earlier M both 0.0 **[ran]**.
+- **Status.** Accepted. The early exit is T1's in wave 1. The crumb's wait is still read in the wave 2 iPhone session, now as a check.
+- **Revisit if:** the device's "main thread waited" line on a crumb is still over a frame with the exit (then the scientist looks at the runs it can't catch), a change to the §7 rates, the `at_peak` rule, `RANGES` or the 22 °C reference (then the proof is redone, spec §23.10), or a third forecast needs the same seam (then it gets the same no-op hook test).
 
 ---
 
@@ -595,3 +598,15 @@ Scratch project `/private/tmp/claude-502/.../scratchpad/p8w0_exclude/proj/` (a `
 | `wc -c` over `src/**/dev/*` `.gd` and `.tscn` | 111,082 bytes |
 | Read `assets/3d/classic_jar_fill_table.json` (merged at 08f976d) | 146 `heights_m`, the first 0.0 and the last 0.162; `step_ml` 5.0, `brim_ml` 723.4, `brim_snap_ml` 723.0, `inner_floor_y_m` 0.008 |
 | `grep` in `src/` | `DevOverlay` named in `src/main/main.gd`, `DeviceProbe` in `src/view/world.gd`, `DevFlags` in `src/core/game_session.gd`. `src/view/hand_feed_view.gd` keeps a single `_stream_kind`, so one stream at a time. `WorldView.prop_rect(id)` already reaches the counter UI as a `Callable` (`ui_root.gd`), so the bag name tags need no new signal |
+
+### Phase 8 wave 1 docs pass (2026-12-22, `arch-p8-w1`)
+
+Worktree at `phase-8-share-refresh` 0b50be0, Godot 4.7.2 headless, Apple M4. Timings are Mac estimates.
+
+| Probe | What it showed |
+|---|---|
+| `tests/run.sh -- --filter=phase8` | `RUN: PASS (godot 37 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)`. It includes `test_hooch_m_follows_arts_two_fixes` (11 checks), `test_rose_over_top_fires_once_between_actions`, `test_rose_over_top_has_no_journal_line_at_admission`, `test_share_card_is_null_when_there_is_nothing_to_share` (it checks `is_feeding()`) and `test_share_card_stage_keys_come_from_a_table` |
+| `git archive sci-p8-w1 tools/sim-reference tests/golden/reference_traces` into a scratch folder, then `python3 -I tools/sim-reference/sim.py vectors` | Exit 0 in 34.9 s. `== Checks: 2058 run, 0 failed`. `V39 sweep: 693 cases, 334 return -1; their full runs take 961920 steps, 19220 with the exit. Largest Phi rise in a step 0.0e+00, largest rise above an earlier M 0.0e+00` (ADR-028) |
+| Read `src/core/game_session.gd` at 12526fc | `share_card()` returns null on `is_feeding()`, which returns `_feed_cap`. `_open_draft` is set to null only at a feed's commit in `apply()` (line 824) and in `shutdown()` (line 717), not in `erase_all_data()`. `apply()` refuses a retired discard on `is_first_run() or is_feeding()`. `_spill_entry()` reads `Sim.overflow_g(before)` |
+| Read `src/sim/visual_mapper.gd` and `src/sim/events/rules/rule_rose_over_top.gd` at 073e2e3 | `hooch_m_of()` is `min(max(m, 0.0008 * smoothstep(0.05, 0.1, hooch_depth)), 0.025)` with the inner `max(v - hooch_ml, 0)`. `RuleRoseOverTop` has no `shows_danger` guard (ADR-025) |
+| Read `src/core/share_card_data.gd` and `share_nudge_plan.gd` | The 16 fields in data-models §11.2, `ROUND_DAYS`, `STAGE_KEYS` with `seasoned` to `CARD_STAGE_MATURE`, and `ShareNudgePlan.variant`'s comment already naming `round_day` |
