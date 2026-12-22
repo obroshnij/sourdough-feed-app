@@ -1375,7 +1375,7 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
     - `VisualMapper` maps volume to height through a table that art generates from the GLB. The table is stored on `ContainerProfile` for `classic_jar` (data-models §11.5), with a pure lookup and linear interpolation.
     - `LEVEL_M_MAX` goes from 0.042 to 0.162.
     - The risen surface goes through the same table. `VisualParams` gains `surface_m`, the height for `jar_g * rise / PASTE_G_PER_ML`, and `JarGeometry` and the shader read it instead of `level_m * rise`. That's exact in the shoulder, and identical below 129 mm. It's a `VisualParams` contract change for T1 and T2 in wave 0.
-    - Art's file is `assets/3d/classic_jar_fill_table.json` (146 heights, one per 5 ml, from `measure_jar_volume.py --table`). T1 copies it, and a QA test fails if the copy and the JSON differ. Art's script gives 723.4 ml to the brim, against `BRIM_ML` 723.0, so sci-p8 picks one (data-models §11.5).
+    - Art's file is `assets/3d/classic_jar_fill_table.json` (146 heights, one per 5 ml, from `measure_jar_volume.py --table`). T1 copies it, and a QA test fails if the copy and the JSON differ. Art's script gives 723.4 ml to the brim. `BRIM_ML` stays 723.0 and `BRIM_G` 776.5, the only authority for the pour stop and the overflow (spec §23.1 at 15a817f). `JarFill.height_m()` draws any volume of 723.0 ml or more exactly at the lip, so a full jar never shows a gap.
   - **Geometry (art):** the shader alone isn't enough.
     - `Starter_Body` gets about 24 side rings, dense near the shoulder and still under its 4,000-triangle budget, plus a vertex-shader radius clamp to the inner profile r(y). The clamp also shrinks the cap disc.
     - `custom_aabb` grows to the brim plus the dome (y 0.180).
