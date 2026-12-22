@@ -10,7 +10,7 @@ The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wav
 |---|---|---|
 | Record the 6D device run (build 87963b3) in the test plan, open the commit-frame finding, and list every open item as the Phase 7 backlog | `qa-engineer` | done, merged at 873f45a on `phase-6-hands-on`: PERF-6D at 120, QA-P6-53 to 55 verified on the device, QA-P6-57 (commit frame, S3) and QA-P6-58 (S4) opened, OD-68, QA-P5-1 to 6 and 8 closed. 21 backlog items, none S0 to S2 |
 | Phase 7 plan (D-126) | director | done, approved by the user 2026-12-22 |
-| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | in progress |
+| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | T2's half done, merged at 7c3676b: the cut copies the frame on the GPU, and a staged feed's commit frame is 17.0 ms on the Mac (was 46.9). `tap`, `begin cut` and `end cut` are on the `[feed]` line (D-127). T1's forecast deferral in progress |
 | Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | in progress |
 | Wave 1: device timing lines, sheet right gap (D-080) | `t1-core`, `t3-ui` | in progress |
 | Wave 1: ux §18.1 and §22 to §25 match the build and D-107 to D-126 | `ux-designer` | done, merged at 46efac9. Open: what a tap on the scale does (D-121) and whether the 6 s "Do it for me" target was met, asked of T2 and T3 |
