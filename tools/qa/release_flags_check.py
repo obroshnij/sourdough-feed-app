@@ -70,6 +70,7 @@ RELEASE_BASELINE = {
     "dir_saves_qa_hand_feed": "false", "dir_fixture_saves": "false", "dir_saves_time_travel": "false",
     "flag_fixture": "", "flag_perf_log": "", "flag_capture": "", "flag_qa_save_loop": "false",
     "flag_qa_hand_feed": "", "flag_max_fps": "0", "flag_ignore_focus_loss": "false",
+    "flag_share_nudge_in_s": "0", "share_nudge_in": "0",
 }
 # Keys that differ between runs for reasons other than flags.
 VOLATILE = {"frames", "user_dir"}
@@ -98,6 +99,9 @@ def flag_cases(work):
          {"flag_max_fps": "45", "active_fps": "45", "feed_fps": "45"}),
         ("--ignore-focus-loss", ["--ignore-focus-loss"],
          {"flag_ignore_focus_loss": "true", "ignores_focus": "true"}),
+        # Phase 8 (P8-Q1, T1's ade5b36): the share nudge planned at background fires this many seconds later.
+        ("--share-nudge-in", ["--share-nudge-in=120"],
+         {"flag_share_nudge_in_s": "120", "share_nudge_in": "120"}),
     ]
 
 
