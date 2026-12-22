@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3). **Phase 8 proposals, 2026-12-22 (not built):** longevity, start over, and sharing as not progress, in §9.
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3). **Phase 8, 2026-12-22 (accepted in D-128):** longevity, start over, and sharing as not progress, in §9. **Wave 1 docs pass, 2026-12-22:** the card shows "Mature" for `seasoned` (§2, §9.1), and the start over's new starter is a friend's starter, freshly fed (§9.2).
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -15,7 +15,7 @@ Only two things progress:
 
 ## 2. Maturity stages
 
-The stage ids are proposed and wait on the director (game-design OD-7). "Seasoned" is a game label, not a biology claim.
+The stage ids are proposed and wait on the director (game-design OD-7). "Seasoned" is a game label, not a biology claim: the science doc calls "seasoned" starters folklore (`sourdough-science.md` §7, §10). So the word stays inside the game (the journal's stage line and toast, the `development` inspect), and the share card, which others see, shows "Mature" for `seasoned` (director's ruling, mechanics §17.2).
 
 | Stage | `maturity` (v1) | Day reached from 0.2, twice daily 1:2:2 (v1) | Once daily 1:5:5 (v1) | What the player sees (the sim decides how) | Introduced at this stage |
 |---|---|---|---|---|---|
@@ -107,7 +107,7 @@ The last column says what the code writes today (Phase 5, `16b68a7`). Rows marke
 | `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played. If built, they use the info line's "Day N" count (mechanics §1), so `one_week` is the day the line first reads Day 8 | Post-MVP (D-068) |
 | `flour_<id>` | Player | Post-MVP | First feed with each flour | Post-MVP (D-068). The flour lessons (§3) mark the first feed with a flour whenever that feed comes first. |
 | `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event | The trait page |
-| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). **Phase 8 proposal:** also a start over, with cause `retired` (§9.2). | The memorial page |
+| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). **Phase 8 (D-128):** also a start over, with cause `retired` (§9.2). | The memorial page |
 
 ### 4.1 Stage milestones (OD-46)
 
@@ -144,7 +144,7 @@ Gentle markers, not achievements. One journal line per stage per starter, and a 
 | Reaches `seasoned` (day 51.5) | Feed line, then `stage_seasoned` | 1: [`stage_seasoned`] |
 
 **Copy truth** (narrative's check, agreed 2026-12-03):
-- Every line must be true at a freshly fed starter of any origin (M.'s starter, M.'s spare, a friend's spoonful) and any flour.
+- Every line must be true at a freshly fed starter of any origin (M.'s starter, M.'s spare, a friend's starter) and any flour.
 - A late toast must still be true days after the crossing, on another flour or in another place.
 - The `mature` lines can't say "doubles": a mostly-rye starter peaks at about 1.65× (spec §4, `NEAR` words).
 - What is true at `mature`: maturity stops holding the rise back (`mat_f` reaches 1.0 at 0.50, spec §7).
@@ -245,9 +245,9 @@ The trait ids follow narrative's list. New ids need the director (game-design OD
 - No traits that change the sim, and no "bad" traits.
 - No counts, rewards or streaks for sharing (Phase 8, §9.3).
 
-## 9. Phase 8 proposals (2026-12-22, not built)
+## 9. Phase 8 (accepted, D-128)
 
-The rules are in mechanics §17, and the intent and the user's choices are in game-design §12.
+The rules are in mechanics §17, and the intent and the user's answers are in game-design §12.
 
 ### 9.1 Longevity
 
@@ -256,6 +256,7 @@ The rules are in mechanics §17, and the intent and the user's choices are in ga
 | What "longevity" means | "Day N" with this starter, the info line's count (D-090). The share card shows it big, with "since {date}" (mechanics §17.2). |
 | A new starter | Day 1 again, whether it follows a mold loss or a start over, because `born_unix` resets at adoption. |
 | The player's own time | Not shown now. A "Keeping starters since" line is P2 (GD-P8-6). |
+| The stage on the card | Young, Steady or Mature. `seasoned` shows "Mature" (§2), so a long-kept starter is never shown off as "better" for its age. The honest card shows no stage word at all. |
 | Not a streak | Days owned, not days played (§8). Sharing never adds to it, and missing a day never takes from it. |
 
 ### 9.2 Start over: what resets and what stays
@@ -269,6 +270,7 @@ It's the same split as a mold loss (game-design §5, rule 5), with a `retired` m
 | Its history: feeds, peaks, best rise | The journal, with the old chapter closed, and every memorial |
 | | The 14-day trait ring (D-064), `last_feed`, achievements, settings, coach flags, the share reminder's state |
 
+- The new starter is a friend's starter, freshly fed: 150 g at its peak, from the `restart` preset, Day 1 (mechanics §17.5).
 - The `memorial` milestone (§4) also fires on a start over, with cause `retired`. The page has the same stats, a farewell instead of a loss, and no "unfed" line.
 - `long_haul` (§6) still needs 100 days with one starter, so a start over honestly ends that count. Nothing else counts it.
 

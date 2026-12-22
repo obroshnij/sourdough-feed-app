@@ -1,6 +1,6 @@
 # Game mechanics
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** the info line's age (§1, D-086, D-090), feed amounts in place of the schedule question (§2.2, D-087, D-090), hold the jar (§13, D-088, D-089), the screw lid (§14) and feed by hand (§15, D-088). The scientist's answers for Phase 6 are in §12; flows are agreed with ux, the hand-feed step machine with tech-architect. **6D pass (2026-12-18, D-115):** free feeding (§16) replaces the amount tiles (§2.2) and the guided hand feed (§15). §2.1, §2.3, §2.6, §10 and §11 are updated to match. **D-116 pass (2026-12-18):** all four flours stand on the counter from the first feed (§2.1, §16.2, §16.3), the dry crumb gets its own look in 6D, and `adjust` and the `dry` cause are canonical (§16.5, §16.7, §16.12). **Phase 8 proposals (2026-12-22, not built):** §17, covering the share card and a daily share nudge, filling to the brim with a real spill, start over, and turning the jar freely. Rules that §17 would replace are marked "Phase 8 proposal".
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** the info line's age (§1, D-086, D-090), feed amounts in place of the schedule question (§2.2, D-087, D-090), hold the jar (§13, D-088, D-089), the screw lid (§14) and feed by hand (§15, D-088). The scientist's answers for Phase 6 are in §12; flows are agreed with ux, the hand-feed step machine with tech-architect. **6D pass (2026-12-18, D-115):** free feeding (§16) replaces the amount tiles (§2.2) and the guided hand feed (§15). §2.1, §2.3, §2.6, §10 and §11 are updated to match. **D-116 pass (2026-12-18):** all four flours stand on the counter from the first feed (§2.1, §16.2, §16.3), the dry crumb gets its own look in 6D, and `adjust` and the `dry` cause are canonical (§16.5, §16.7, §16.12). **Phase 8 (2026-12-22, accepted in D-128):** §17, covering the share card and a daily share nudge, filling to the brim with a real spill, start over, and turning the jar freely. Rules that §17 replaces are marked "Phase 8 (D-128)". **Phase 8 wave 1 docs pass (2026-12-22):** the director's rulings since the design round (architecture §18's table): the card's own render and its words (§17.2), the reminder's offer flag, honest-day skip and body order (§17.3), the spill line on the result card and spec V38's measured numbers (§17.4, BT-35), and the two-peaks correction in the return flow (§8).
 
 Design intent: [`game-design.md`](game-design.md). Progression: [`progression.md`](progression.md).
 
@@ -27,7 +27,7 @@ Design intent: [`game-design.md`](game-design.md). Progression: [`progression.md
 | Tap on status | One plain line on what it means, plus the forecast when one exists (§6). |
 | Numbers on the main screen | Only the three real readings of the info line (D-086): the place's temperature, the age and the starter's weight (`mass_g`, D-091). While the starter is still warming up or cooling down to its place, the temperature adds that word with an icon (D-091), never the starter's own `temp_c`. The sim's hidden values stay hidden. Layout is ux's (D-092: a one-line subtitle under the name). |
 | Age (D-086, D-090) | "Day N": the days in the player's care, counted in local calendar days. `N = floor((now + off) / 86400) − floor((born_unix + off) / 86400) + 1`, where `off` is the session's local UTC offset, and N is at least 1. Day 1 is the day the player got it. A 21:00 adoption reads Day 2 the next morning, in step with the journal's dates. A time zone change can shift it by one day (accepted). |
-| Age: no backstory | No offset for M.'s starter. M.'s spare (`first_restart`) and a friend's spoonful also start at Day 1, because `rebase_to` sets `born_unix` at adoption. Reasons: a culture's true age is unknowable here, so any number would be invented; it matches the per-starter journal chapter and its Day one page; "Day N" needs no plural form. No new save field. |
+| Age: no backstory | No offset for M.'s starter. M.'s spare (`first_restart`) and a friend's starter (`restart`) also start at Day 1, because `rebase_to` sets `born_unix` at adoption. Reasons: a culture's true age is unknowable here, so any number would be invented; it matches the per-starter journal chapter and its Day one page; "Day N" needs no plural form. No new save field. |
 | Age: where | Not on the empty jar, and not before naming (B4), when the HUD has no name row (ux). Shown while `moldy`, until the discard. The memorial's "days together" stays a count of elapsed 24 h blocks. |
 | Fed in the `fridge` | Shows `dormant` right after the feed. Intended: it's cold, so it barely rises. The status tap line says it was fed and is napping in the cold (narrative). The same goes for a jar that was fed and then moved to the fridge, once the jar cools below the dormant temperature (v1 thermal lag, §3.1). |
 | `moldy` | Only `inspect`, `journal` and Discard are enabled. `feed`, `smell` and `environment` are disabled, because the state is latched and nothing can change it. The `mold_found` sheet can be closed with "Not now" so the player can look and read, but Discard stays on screen. |
@@ -336,7 +336,8 @@ These were sent to `tech-architect`.
 | Step 3 | The main screen, with at most 1 prompt: an `attention` sheet, or else the newest valid `nudge`. |
 | Selection | A pure function, `ReturnSummary.build(catch_up_result)`. |
 | Keep priority | attention > milestone > peak > hunger and hooch > other info > ambient |
-| Drop order | Ambient first, then same-kind info merged into one line (for example hooch plus a sour smell becomes one hunger line), then the oldest info. A starter can't peak twice without a feed, so there are no repeated peaks to merge. **Check (sci-p8, 2026-12-22, confirmed in spec V38):** it can. A starter that reaches `at_peak` in the fridge, collapses, and comes back to the counter with food left reaches `at_peak` again without a feed, so two peaks can fall in one absence. This rule is unchanged until QA checks how the summary handles it. |
+| Drop order | Ambient first, then same-kind info merged into one line (for example hooch plus a sour smell becomes one hunger line), then the oldest info. |
+| Two peaks from one feed (corrected, D-128) | A starter **can** peak twice without a feed. Spec V38 case 9: a brim-full 1:1:1 jar, 1 h at the counter, then 24 h in the fridge, rises again once it's back at the counter, to 1.72 to 1.76×, 5.2 to 5.4 h after the move. Peak lines still never repeat, so there's nothing to merge: `peaked_while_away` and `peak_now` fire once per rise cycle, and a cycle starts only at a feed (`RuleFacts.cycle_start`). A second peak in the same cycle gets no event and no peak line. In a summary with no peak event, the rise shows as a moment row (`AWAY_ROSE`, `AWAY_FELL`). In V38's case the two peaks also fall in two absences, because moving the jar back to the counter is the player's own action between them. QA checks the summary on this case (D-128). |
 | Dropped items | Always written to the journal. |
 | Return to `moldy` | The time-lapse runs past the warning stages. The summary names when the warnings began. Then `mold_found`. |
 | More than 14 days away | Catch-up is capped (D-013). The summary says the time was long. A fridge starter is just `dormant`. |
@@ -411,9 +412,9 @@ These are for `qa-engineer`. Scenario first, then the pass condition. "Steady st
 | BT-22 | Feed cut short (§15.5) | Cancel, kill, or background for 10 min or more, at every step before the lid closes: the starter, environment, history, journal and ledger equal a run where the feed never started. Background for under 10 min: the feed resumes at the same step with the same grams. Entering `moldy` mid-feed: nothing applied, `mold_found` shows, no toast. |
 | BT-23 | Bounds (§15.4). **6D:** replaced by BT-27 | Scripted gestures past every bound (scrape to empty, pour flour and water without stopping, stop flour at 0 g): every applied feed lies inside the bounds, and no step ever blocks the player for good. |
 | BT-24 | "Do it for me" repeats (§16.3) | After any feed X, open the counter and tap "Do it for me": the applied action equals X field by field (kept, each flour, water, and the hooch choice when hooch is visible), whenever the jar holds at least X's keep. With no last feed: 50 g kept, 50 g `white_bread`, 50 g water. After a lost starter and Start again: still X, clamped if needed. |
-| BT-25 | Repeat clamps (§16.3) | The jar holds J < X's keep K: kept = J, each flour and the water = round(grams × J ÷ K), any flour ≥ 1 g, and flour ÷ kept and hydration equal X's within rounding. X over capacity: total ≤ 200 g, with the same ratio within rounding. "Within rounding" means each part is within 0.5 g of its exact scaled value, plus at most the 1 g correction (§16.3's rounding row, D-120). Mid-feed taps never pour starter back or take flour or water out. |
+| BT-25 | Repeat clamps (§16.3) | The jar holds J < X's keep K: kept = J, each flour and the water = round(grams × J ÷ K), any flour ≥ 1 g, and flour ÷ kept and hydration equal X's within rounding. X over capacity: total ≤ 200 g (**Phase 8, D-128:** ≤ `BRIM_G`, 776.5 g, §17.4), with the same ratio within rounding. "Within rounding" means each part is within 0.5 g of its exact scaled value, plus at most the 1 g correction (§16.3's rounding row, D-120). Mid-feed taps never pour starter back or take flour or water out. |
 | BT-26 | Any order (§16.2) | Seeded random sequences of moves (pour out, each flour, water, stir, in any order and repeated) inside the limits: never refused, and the commit equals the draft's grams exactly. A pour-out after an addition leaves the ratio and shares unchanged within float tolerance. |
-| BT-27 | Only physical limits (§16.5). **Phase 8 proposal:** BT-33 replaces the 200 g. | Scripted gestures: adding past 200 g stops at 200 g, and pouring out stops at 5 g. Nothing else stops or waits at any ratio or hydration, flour only and water only included. No note ever blocks the lid. |
+| BT-27 | Only physical limits (§16.5). **Phase 8 (D-128):** BT-33 replaces the 200 g. | Scripted gestures: adding past 200 g stops at 200 g, and pouring out stops at 5 g. Nothing else stops or waits at any ratio or hydration, flour only and water only included. No note ever blocks the lid. |
 | BT-28 | The usual-range word (§16.5) | Silent for every feed inside both bands (1:1 and 1:10, 60% and 125% included). Never shown during a pour or within 1 s after one ends, nor while flour or water is 0, except from the start of the lid twist. Shown after the settle for 1:0.5, 1:12, 55% and 130%. The lid twist always completes. |
 | BT-29 | Journal lines (§16.11) | Every committed feed gets one line with ratio, hydration, flours (shares summing to 100) and grams kept, including 5 + 97 + 98 ("1:19:20") and 100 + 50 + 50 ("1:0.5:0.5"). Journal entries saved before 6D, `_GRAMS` ones included, still render. |
 | BT-30 | Hooch in any order (§16.2) | Hooch visible. First move a pour: `pour_off`, and the scale drops by the whole `hooch_g`. First move a stir: `stir_in`. Neither before the lid: `stir_in`. |
@@ -429,7 +430,7 @@ These are for `qa-engineer`. Scenario first, then the pass condition. "Steady st
 | Amount tiles (ratio presets) | `light` 1:1:1, `medium` 1:2:2, `hearty` 1:5:5. **6D:** retired as UI. Test references only (BT-17, golden traces) | design |
 | Nearest-tile thresholds (f = flour ÷ kept) | 1.4, 3.2. **6D:** only 3.2 stays, as `routine_big_ratio` (the routine note, traits) | design |
 | First feed (6D, §16.3) | Keep 50 g, 50 g `white_bread`, 50 g water, `pour_off` | design |
-| Capacity, scrape (6D, §16.5) | 200 g, 5 g. **Phase 8 proposal:** `BRIM_G` 776.5 g (§17.8) | scientist; capacity with art-director |
+| Capacity, scrape (6D, §16.5) | 200 g, 5 g. **Phase 8 (D-128):** `BRIM_G` 776.5 g (§17.8) | scientist; capacity with art-director |
 | Usual range (6D, §16.5) | Flour ÷ kept 1 to 10. The jar's hydration 60 to 125%. Both inclusive | scientist |
 | Usual-range word settle (6D) | 1 s after a pour ends | design + ux |
 | Live line ratio rounding (6D, §16.4) | One decimal under 10, whole from 10 up | design |
@@ -503,7 +504,7 @@ Holding is for close looking. Today's view stays as it is: the orbit, the pinch 
 
 | Rule | Value |
 |---|---|
-| Lift and put back | A double tap on the jar lifts it toward the player. A double tap puts it back where it was (D-089). **Phase 8 proposal:** the jar also spins freely on the table, and "where it was" includes that turn (§17.6). |
+| Lift and put back | A double tap on the jar lifts it toward the player. A double tap puts it back where it was (D-089). **Phase 8 (D-128):** the jar also spins freely on the table, and "where it was" includes that turn (§17.6). |
 | While held | A drag turns the jar all the way around. A pinch zooms in on any part (ux adds a one-handed zoom). Tilt stays small, so the paste and any hooch never slosh (D-088). |
 | Readings | **None.** Holding never makes a reading, card, event or journal line, never changes the sim, and nothing about it is scored or counted. The words still come from Smell and Inspect (pillar 2: look first, then name it). |
 | Rule 2 | The held jar draws only `VisualMapper` output. Zoom shows the same signs bigger, never extra ones. |
@@ -743,7 +744,7 @@ The ratio matters most. It is the timing decision (§2.2: more fresh flour for t
 
 | Limit | Value | When it's reached |
 |---|---|---|
-| Capacity | 200 g in the jar, counting kept starter, flour, water and any hooch still in. That's the most the jar holds with room to rise (§16.10). **Phase 8 proposal:** the brim, 776.5 g, with a real spill (§17.4). | The pour or scoop stops at 200 g. One gentle note, written as a fact about the jar, never "too much". |
+| Capacity | 200 g in the jar, counting kept starter, flour, water and any hooch still in. That's the most the jar holds with room to rise (§16.10). **Phase 8 (D-128):** the brim, 776.5 g, with a real spill (§17.4). | The pour or scoop stops at 200 g. One gentle note, written as a fact about the jar, never "too much". |
 | The scrape | 5 g of the jar's total contents always stays: what a spoon can't get out, a film of about 0.5 to 1 mm on the 77 mm floor plus the corner (the scientist; The Perfect Loaf keeps 5 g) | Pouring out stops. A jar holding 5 g or less can't be poured out. |
 | Mold | `moldy` blocks a feed and ends one in progress (§15.5, §15.9) | |
 
@@ -791,7 +792,7 @@ One line suggesting the usual next move, given the jar. Nothing waits for it.
 **The note slot holds one note at a time** (ux), in this order:
 1. a physical limit (the jar is full, or only the scrape is left), for 3 s;
 2. the usual-range word (§16.5), including `COUNTER_NOTE_DRY` for a crumb at the twist;
-   - **Phase 8 proposal:** then the room-to-rise note (§17.4);
+   - **Phase 8 (D-128):** then the room-to-rise note (§17.4);
 3. the routine note, when the counter opens (§2.2);
 4. "Last time: 1 : 2 : 2", until anything changes, so "Do it for me" always says what it will do;
 5. the usual next move (this section).
@@ -836,7 +837,7 @@ The game reflects an experiment back to the player through real consequences, ne
 
 ### 16.10 Overflow (recommendation)
 
-> **Phase 8 proposal (§17.4):** the user asked to pour up to the jar's edge. If it's accepted, this section is replaced by a pour limit at the brim and a real spill with no health effect, agreed with the scientist (sci-p8).
+> **Phase 8 (D-128, §17.4):** the user asked to pour up to the jar's edge. This section is replaced by a pour limit at the brim and a real spill with no health effect, agreed with the scientist (sci-p8). It stays below as the record of the 6D call.
 
 **Recommend: no overflow mechanic. Capacity stays at 200 g, framed as "as much as the jar holds with room to rise".**
 - No feed can pass the rim at its peak. At 0.2 mm per gram, 200 g fills about 40 mm. Even the sim's `RISE_MAX` of 3.0× reaches about 120 mm, under the 125 mm liner top (the shoulder starts at 129 mm). The tallest swept feed reaches about 116 mm (spec §21.4).
@@ -893,15 +894,15 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 
 **What the player learns:** a feed is a proportion. More fresh flour for the same starter peaks later. Less water makes it stiffer and taller with less hooch. Rye or whole grain in the mix makes it quicker and sourer. The game shows each of these in the jar and in the journal, and never tells the player they did it wrong.
 
-## 17. Phase 8 proposals (2026-12-22)
+## 17. Phase 8: Share and refresh (accepted, D-128)
 
-**Status: proposals, not built.** Nothing here changes the game until the director accepts it, and the user decides the choices listed in game-design §12.5. Where a proposal would replace a current rule, the current rule is marked "Phase 8 proposal" and stays in force until then. The rules below were agreed in messages on 2026-12-22 with ux-p7 (UX), arch-p8 (architecture), art-p8 (art) and sci-p8 (science). The new ids are GD-P8-1 to GD-P8-7 in game-design §12.4, and the director assigns their OD numbers.
+**Status: accepted (D-128, 2026-12-22), built in waves 0 to 3 on `phase-8-share-refresh`.** The user answered the choices in game-design §12.5, and the director settled the cross-doc items since (architecture §18's table). Where §17 replaces a current rule, that rule is marked "Phase 8 (D-128)". The rules below were agreed in messages on 2026-12-22 with ux-p7 (UX), arch-p8 (architecture), art-p8 (art) and sci-p8 (science). The new ids `share_nudge`, `rose_over_top` and `retired` are accepted (P8-OD-1). Spec §23 is v1.4, accepted, and its V38 table is measured with `sim.py` (spec §23.5).
 
 ### 17.1 The user's list, and where each answer lives
 
 | The user asked | The gameplay answer | Here | Owners of the rest |
 |---|---|---|---|
-| Share the starter's state and age at any time, with a daily nudge that can be switched off | A share card made from the game's own jar, a share entry always on the main screen, and at most one share nudge a day | §17.2, §17.3 | ux-p7: layout and placement. arch-p8: the OS share sheet and the notifier. art-p8: the render. |
+| Share the starter's state and age at any time, with a daily nudge that can be switched off | A share card made from the game's own jar, a Share button beside Settings on the main screen (hidden only on the empty jar), and at most one share nudge a day | §17.2, §17.3 | ux-p7: layout and placement. arch-p8: the OS share sheet and the notifier. art-p8: the render. |
 | Keep pouring past 200 g, up to the jar's edge | The pour limit becomes the brim. A brim-full starter really spills when it rises. | §17.4 | sci-p8: physics. art-p8: volume and the spill look. arch-p8: the clamp. |
 | Discard all and start over | "Start a new starter", separate from Erase all data | §17.5 | ux-p7: the flow. arch-p8: the action. |
 | Turn the jar 360° on the table at any time | The jar itself spins, without limit, and the turn is never saved | §17.6 | ux-p7: the gesture. art-p8: seams. |
@@ -913,13 +914,13 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 
 | Slot | Content | Source |
 |---|---|---|
-| Picture | The game's own jar at its current state, with the lid on, in its place's light, at the player's current turn (§17.6). Rendered offscreen at the card's size. Never a camera photo (the user's call). | `VisualMapper.from_state()` (rule 2) |
+| Picture | The game's own jar at its current state, with the lid on, at the player's current turn (§17.6). **Settled (P8-OD-8):** it's drawn on art's fixed card rig, in its own `World3D` on a plain backdrop with the card's own lights (art §25.4, architecture §18.2). It doesn't take the place's light. It shows the live state only, never a staged look such as a posed `at_peak` (rule 2). Rendered offscreen once at the card's size. Never a camera photo (the user's call). | `ShareCardData.visuals`, a copy of `VisualMapper.from_state()` for the same state as the words (rule 2) |
 | Name | The starter's name | The save |
 | Age, big | "Day N": the info line's count (D-090: local calendar days, and Day 1 is the adoption day) | `born_unix` |
 | Since | "since {short date}", the adoption day | `born_unix` |
-| Stage | One word under the name: Young, Steady, Mature or Seasoned | `SimConstants.maturity_stage()` |
+| Stage | One word under the name: Young, Steady or Mature. **The `seasoned` stage shows "Mature" on the card** (director's ruling): "Seasoned" is a game label (progression §2), and the science doc calls "seasoned" starters folklore (`sourdough-science.md` §7 and §10). The stage id stays `seasoned` in the sim, the journal and its stage toast. | `SimConstants.maturity_stage()` |
 | Status | The status pill's own icon and word, live | §1 |
-| Tile: Best rise | "2.4×", the highest rise this starter has reached, as on the memorial (`MEMORIAL_STAT_BEST`) | `PlayerHistory.best_rise`, per starter |
+| Tile: Tallest rise | "2.4×", the highest rise this starter has reached, as on the memorial (`MEMORIAL_STAT_BEST`, "Tallest rise") | `PlayerHistory.best_rise`, per starter |
 | Tile: Last feed | The ratio and the flour: "1:2:2 · rye", or "· blend" when 2 or more flours went in | This starter's last feed, from its own journal chapter. Never `PlayerHistory.last_feed`, which belongs to the player and carries over to a new starter. |
 | Missing data | A tile with nothing to show yet (no feed or no rise in this starter's life) is left out, and the others widen (ux-p7). No placeholder. | |
 | Round days | A small ribbon on Day 7, 30, 100 and 365 only, on that day (ux-p7). It counts days owned, not days played. Not on the honest card (warning signs), and never worded as "older is better" (sci-p8). Narrative writes it. | `born_unix` |
@@ -932,22 +933,22 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 - anything about the player: no device name, location or date, and no text except the starter's name;
 - a URL or a call to download.
 
-A small wordmark is allowed.
+A small wordmark is allowed: "Sourdough" until a store name is set (D-128). The image goes alone, with no caption text and no link until there's a store listing, and sharing writes no journal entry for now (D-128).
 
-**Words the card never uses** (sci-p8, SCI §14.3 to §14.5, proposed): "safe", "healthy", "ready to bake" or "ready to eat", health or probiotic claims, pH, smell lines, "older is better" or "immortal". "Doubled" only when `peak_rise` ≥ 1.85, and `peak_rise` resets at every action. Age is a record of care, not a ranking: King Arthur's bakers (2024) say age doesn't make a starter better, care does. The picture and every word come from the same state.
+**Words the card never uses** (sci-p8, SCI §14.3 to §14.5; the share lint in game-copy §16 enforces them): "safe", "healthy", "ready to bake" or "ready to eat", health or probiotic claims, pH, smell lines, "older is better", "seasoned" or "immortal". "Doubled" only when `peak_rise` ≥ 1.85, and `peak_rise` resets at every action. Age is a record of care, not a ranking: King Arthur's bakers (2024) say age doesn't make a starter better, care does. The picture and every word come from the same state.
 
 **When sharing is offered:**
 
 | Situation | Share | The card |
 |---|---|---|
 | Every state not listed below | Yes | As above |
-| `unhealthy`, or the watch stage in any state (`mold_risk` ≥ `SimConstants.MOLD_WATCH`, 0.3; sci-p8) | Yes | The true pill ("Needs care" with its icon when `unhealthy`), and only the warning signs the jar really shows. The stage word and Best rise are hidden. No badge, confetti, celebratory frame or praise. "Mature" or "ready to bake" never sits next to warning signs (progression §4.1). Locking these too is an option (game-design §12.5, choice 3). |
-| `moldy` | **No.** It's locked with a reason toast, like Feed. | Nothing ever renders a moldy jar to an image (rule 5). |
-| The empty jar | No. It's locked with a reason. | |
+| `unhealthy`, or the watch stage in any state (`mold_risk` ≥ `SimConstants.MOLD_WATCH`, 0.3; sci-p8) | Yes | The honest card (`ShareCardData.honest`: `RuleFacts.shows_danger` or `mold_risk` ≥ 0.3). The true pill, the HUD's own icon and word: `STATUS_UNHEALTHY_WORD`, "At risk", when `unhealthy` (director's ruling; never a card-only word). Only the warning signs the jar really shows. The stage word, the Tallest rise tile and the round-day ribbon are hidden. No badge, confetti, celebratory frame or praise. "Mature" or "ready to bake" never sits next to warning signs (progression §4.1). Allowed, not locked: the user's answer to game-design §12.5, choice 3 (D-128). |
+| `moldy` | **No.** The button shows dimmed with the lock, and a tap gives the reason toast (`SHARE_REASON_MOLD`), like Feed. | Nothing ever renders a moldy jar to an image (rule 5). |
+| The empty jar | No. **The Share button is hidden** (settled, P8-OD-10): there's no starter to show, and "Start again" is already on the main screen. No lock and no reason toast. | |
 | During the tour, before naming, or at the counter during a feed | No entry | |
 | An `attention` sheet is waiting | The sheet comes first. The share preview never opens over it. | |
 
-**Where it lives:** an entry on the main screen at all times (ux-p7 places it, one tap to the preview). The nudge opens the preview directly.
+**Where it lives:** the Share button in the top plate, left of ⚙ (D-128, ux §26.4), one tap to the preview. It shows in every state except the empty jar, where it's hidden. The nudge opens the preview directly.
 - The share sheet is the phone's own, so the game itself sends nothing (rule 6).
 - The privacy page needs a line in the same commit, because `PRIVACY_BODY_3` says nothing is sent. Now the player can send a picture they chose through the phone's share sheet.
 - Saving to Photos needs the photo-library-add usage string (arch-p8).
@@ -960,18 +961,18 @@ The intent is a gentle invitation, never a chore. The user asked for it daily, a
 
 | Rule | Value |
 |---|---|
-| Kind | A second local notification kind, `share_nudge` (new id, GD-P8-2), beside the warning alert (D-057). It uses the same model:<br>- at most 1 pending of each kind;<br>- planned when the app goes to the background;<br>- canceled at launch and on resume;<br>- never a repeating OS notification. |
-| Default | The setting is on, as the user asked. Nothing is scheduled until both of these hold:<br>- the player has seen the share offer card (ux-p7, in the style of ux §21.10). It shows when the player closes the share preview after their first share, or at the first idle main screen on Day 3 if they have never shared;<br>- iOS permission is granted.<br>"Not now" on the card turns the setting off. A player who allowed notifications for the warning alert gets no share nudge before that card. |
+| Kind | A second local notification kind, `share_nudge` (accepted, P8-OD-1), beside the warning alert (D-057). It uses the same model:<br>- at most 1 pending of each kind;<br>- planned when the app goes to the background;<br>- canceled at launch and on resume;<br>- never a repeating OS notification. |
+| Default | The setting is on, as the user asked. Nothing is scheduled until both of these hold:<br>- the player has seen the share offer card (ux-p7, in the style of ux §21.10). It shows when the player closes the share preview after their first share, or at the first idle main screen on Day 3 if they have never shared;<br>- iOS permission is granted.<br>"Not now" on the card turns the setting off. A player who allowed notifications for the warning alert gets no share nudge before that card.<br>**Settings counts as an answer (director's ruling):** changing the reminder toggle in Settings before the card has shown also sets `share_offer_seen`. The card never shows after that (ux §26.5), so without this a player who turned the reminder on in Settings would never get a nudge. |
 | Permission | Asked once, in context, on the offer card. Never at launch or in the tour. One iOS permission covers both kinds. |
 | Time | The player's time: 18:00 by default, from 08:00 to 21:30 in 30 min steps (Settings, ux). So it never falls in quiet hours (22:00 to 08:00). |
 | Which day | The next local day without a share. A share less than 20 h before the time skips that day. |
-| Skipped days | The forward run decides, and it's exact, because nothing changes while the app is closed (the warning alert already relies on this, `Notifier.plan`). A day is skipped when, at the fire time:<br>- the starter is `unhealthy` or `moldy`;<br>- it's in the `fridge`;<br>- the jar is empty, or the game is in its first run;<br>- the warning alert is planned for the same local day. At most 1 game notification per local day, and the warning wins.<br>A skipped day moves the nudge to the next day. |
+| Skipped days | The forward run decides, and it's exact, because nothing changes while the app is closed (the warning alert already relies on this, `Notifier.plan`). A day is skipped when, at the fire time:<br>- the card would be honest (§17.2): `RuleFacts.shows_danger` (`unhealthy` or `moldy`), or `mold_risk` ≥ `SimConstants.MOLD_WATCH` (0.3) in any state. So a nudge never invites a share of a starter with warning signs, the watch stage included (director's ruling, on top of D-128's skips);<br>- it's in the `fridge`;<br>- the jar is empty, the game is in its first run, or the starter isn't named yet;<br>- the warning alert is planned for the same local day. At most 1 game notification per local day, and the warning wins.<br>A skipped day moves the nudge to the next day. |
 | Absent player | It's planned only at backgrounding. So a player who stops opening the app gets 1 share nudge, then nothing, however long they stay away. |
 | Backoff | After 3 nudges delivered with no share between them, it pauses 7 days from the third. Any share resets the count. "Delivered" means the planned time passed before the next launch or resume (`share_planned_unix`, arch-p8). |
-| Copy (narrative, not in this round) | It names the starter and its Day. The variant "at its peak" is used only when the forward run puts `near_peak` or `at_peak` at the fire time. Round days (7, 30, 100, 365) may get their own line. Never hunger, guilt, "don't forget", streaks or counts. |
+| Copy (narrative, game-copy §15.1) | The title names the starter and its Day. One body, picked when the nudge is planned, from the forward run at the fire time, in this order (director's ruling):<br>1. On Day 7, 30, 100 and 365 (the fire time's local day), the round-day line (`NOTIF_SHARE_BODY_ROUND_DAY`).<br>2. Else, when the run puts `near_peak` or `at_peak` at the fire time, the at-peak line (`_AT_PEAK`).<br>3. Else the plain line (`_PLAIN`).<br>So the plan's `variant` takes three values: `round_day`, `at_peak` and `plain`. A round day never meets warning signs, because those days are skipped. Never hunger, guilt, "don't forget", streaks or counts. |
 | Tap | Opens the share preview. A waiting `attention` sheet comes first, and §17.2's locks apply as always, for example after a clock change. |
 | Settings fields (arch-p8) | `share_reminder` (bool, true), `share_time_min` (1080), `share_offer_seen`, `last_share_unix`, `share_unanswered`, `share_pause_until_unix`, `share_planned_unix`. They live in the settings file, not the starter save. Erase all data resets them, and a start over keeps them. |
-| "Shared" means | The share sheet opened with the card. If arch-p8's plugin reports completion, it means completed instead. |
+| "Shared" means | A completed share: the plugin reports `share_finished(true)` (architecture §18.2), which Save Image and Copy also return. Only that sets `last_share_unix` and resets the backoff. A sheet closed without a pick isn't a share. |
 
 **The budget for both kinds together:**
 - at most 1 game notification per local day, and never in quiet hours;
@@ -992,18 +993,18 @@ The intent is a gentle invitation, never a chore. The user asked for it daily, a
 | `BRIM_G` | 776.5 g, written as its own literal to avoid float noise | sci-p8 |
 | The scrape | 5 g, unchanged | sci-p8 |
 
-`BRIM_G` replaces `JAR_CAPACITY_G` (200 g) everywhere it limits a pour today: `JarDraft.space_left()`, `FeedLimits` and the repeat recipe in `GameSession`.
+`BRIM_G` replaces `JAR_CAPACITY_G` (200 g) everywhere it limits a pour today: `JarDraft.room_g()` (the space left in the jar; the design round called it `space_left()`), `FeedLimits.check()` and the repeat recipe in `GameSession` (architecture §18.5).
 - One number holds for every mix, so the drawn level meets the brim exactly when the pour stops.
 - The stop moment is ux-p7's. It keeps D-123's ease over the last grams, and the pour rate ramps up in 3 steps (10, 30, then 60 g/s), so filling the jar takes about 15 s of holding instead of 26 s.
 - "Do it for me" clamps to the brim too.
 - The first feed (50 g kept, 50 g white flour, 50 g water) doesn't change.
 
-**The spill, in the pure sim** (sci-p8 confirmed it on 2026-12-22):
-- The starter can never stand taller than the brim. In closed form: `jar_g = min(mass_g, BRIM_G ÷ peak_rise)` and `spilled_g = mass_g − jar_g`. This works because mass only falls between actions, and `peak_rise` is the highest rise since the last one. sci-p8 checked it against a per-step clamp at every 60 s step: equal within 1e-9.
-  - arch-p8 picks between a stored `overflow_g` and a derived `jar_g`.
-  - D-091 needs a line: between feeds, the starter's grams change only by a spill.
+**The spill, in the pure sim** (spec §23.2, v1.4, accepted in D-128):
+- The starter can never stand taller than the brim. In closed form: `jar_g = min(mass_g, BRIM_G ÷ peak_rise)` and `spilled_g = mass_g − jar_g`. In code they're `Sim.jar_g()` and `Sim.overflow_g()`; this doc says `spilled_g`. This works because mass only falls between actions, and `peak_rise` is the highest rise since the last one. sci-p8 checked it against a per-step clamp at every 60 s step: equal within 1e-9.
+  - **Settled (D-128, architecture §18.5):** derived, not stored. No new save field and no migration.
+  - D-091's "no drift" holds for the stored `mass_g`. The shown weight reads `jar_g`, so between actions it changes only by a spill.
 - What climbs past the brim leaves with the jar's own composition, like a pour-out from the top, so the concentrations and `rise` don't change.
-- After the fall, the jar holds about BRIM ÷ peak_rise. sci-p8's numbers from `sim.py`, in a scratch copy, at 22 °C:
+- After the fall, the jar holds about BRIM ÷ peak_rise. Spec V38 (`sim.py` v1.4, `MATURE`, 22 °C, feed_u 0.5):
 
   | Feed | What spills |
   |---|---|
@@ -1016,14 +1017,14 @@ The intent is a gentle invitation, never a chore. The user asked for it daily, a
 - **Everything that reads the jar's grams reads `jar_g`:** the info line's weight, `hooch_g`, the keep clamp, the counter's starting contents, the repeat recipe's clamp, and the band height (art). The fed grams never show after a spill.
 - The forecast steps the sim, so it includes the spill for free.
 - The thermal lag stays 1.5 h at every mass, as a stated simplification. sci-p8's low-confidence estimate is that a full jar really warms in about 2.4 h.
-- Every existing vector passes, except V33's capacity value. All 31 golden traces are byte-identical, and only the manifest's `capacity_g` changes (sci-p8).
+- Every existing vector passes, with V33's capacity value updated. All 31 golden traces are byte-identical. Only `manifest.json` changes, in its `spec` and `capacity_g` lines, and the director chose to regenerate it (spec §23.5).
 
 **What the player sees** (art-p8 draws it from the sim, rule 2):
 
 | Moment | The jar | The words |
 |---|---|---|
 | At the counter, above BRIM ÷ 3 (258.8 g) | | A note, "little room to rise". It shows at the usual-range word's moments (after the 1 s settle, and when the lid twist starts), never during a pour, and it never blocks. It goes in §16.6's note slot between the usual-range word and the routine note. The source is King Arthur (2024): a container large enough to hold three times the starter. Between 259 g and about 356 g a 1:1:1 still fits, so the words never say "it will overflow". |
-| The result card | | "It may rise over the top." when the forecast spills |
+| The result card | | `RESULT_SPILL_FORECAST`, "It may rise over the top.", only when the forecast spill is at least 5 g: `spilled_g` at the forecast's peak in its higher jitter run (1.05, §6), the run that spills more (spec V38 cases 2, 7 and 10). It's the same 5 g line as the event and the journal, so the card never warns about a spill that would only be a smear (director's ruling). |
 | Rising past the brim | The column stands at the brim under the lid. Paste oozes out through the threads of the loose lid, at the gap between the skirt and the neck, and runs down the outside. The lid never lifts, pops or bulges, because the gas escapes the same way (sci-p8). | `rose_over_top`: a toast, or a line in the return summary |
 | After the fall | The starter sits lower, and the streak line reaches the brim. A dried smear runs down the outside of the glass. It's starter-colored, never mold colors or fuzz (rule 5, D-026). | The journal line |
 | The next commit (a feed or an adjust) | The smear is wiped off. | |
@@ -1039,10 +1040,12 @@ art-p8's drawing (2026-12-22):
   - Never mold colors or fuzz.
   - 1 opaque draw call.
 
-**The event** `rose_over_top` (new id, GD-P8-3; narrative owns the final id):
+**The event** `rose_over_top` (accepted, P8-OD-1; events-catalog §4.12):
 - `info` tier, trigger type `threshold_cross`.
 - It fires on the first step since the last action where `spilled_g` reaches 5 g (sci-p8's tuned threshold). A few grams make only the smear, with no event and no journal line.
-- Why not "once per rise cycle": a starter can rise again without a feed. sci-p8's scratch run: brim-full 1:1:1, 1 h at the counter, then the fridge, peaks at 1.31× with 184 g spilled. Back at the counter after 24 h, food is left, so it rises again to about 1.74× at about 6 h, and the total stops at 330.3 g (spec V38, §23.5).
+- Why not "once per rise cycle": a starter can rise again without a feed (§8). Spec V38, measured with `sim.py` v1.4 (§23.5):
+  - Case 8: brim-full 1:1:1, 1 h at the counter, then the fridge. It peaks at 1.30 to 1.32×, and the spill keeps creeping while the jar cools, to 181 to 187 g. Its one `rose_over_top` fires 0.05 h after the feed, still at the counter. None fires in the fridge.
+  - Case 9: the same jar back at the counter after 24 h in the fridge. Food is left, so it rises again to 1.72 to 1.76×, 5.2 to 5.4 h after the move, and the spill grows from 183.6 g to 328 to 333 g. No second event fires.
 - Once between two actions (feed, adjust or discard), however many rises spill in between.
 - It fires in catch-up too, and goes in the return summary at "other info" priority.
 
@@ -1059,7 +1062,7 @@ art-p8's drawing (2026-12-22):
 - Capping the rise at the brim would show a starter that never really rose (rule 2, pillar 4).
 - Visual only (arch-p8's first proposal) would draw half the jar running down the glass, then a brim-full jar again, with 777 g on the weight line. arch-p8 and sci-p8 agree.
 
-**What it replaces:** OD-16 and D-116's "no overflow, 200 g": §16.5's capacity row, §16.10, BT-27 and the capacity knob, once accepted.
+**What it replaces (D-128):** OD-16 and D-116's "no overflow, 200 g": §16.5's capacity row, §16.10, BT-27, BT-25's capacity and the capacity knob.
 
 ### 17.5 Start over
 
@@ -1069,8 +1072,8 @@ art-p8's drawing (2026-12-22):
 | Hidden | During the tour, before naming, and on the empty jar, where "Start again" is already on the main screen. Unreachable during a feed. |
 | `moldy` | The row opens today's mold discard flow (cause `mold`) instead, so the safety copy and the mold memorial always run (rule 5). |
 | Confirm | One step, with "Keep {name}" as the primary button and a 500 ms guard on the other. The copy (narrative) says the starter will be poured away and a new one started, and that the journal, what you've learned and your settings stay. No guilt, and no "abandon". It may honestly say that hunger, hooch, a stay in the fridge and even `unhealthy` come back with feeding (spec V31). It never implies the old starter was unsafe: only fuzz, or pink, orange or red streaks, means discard, and that's the mold flow (sci-p8). |
-| What happens | The same discard as after mold:<br>1. The jar is emptied and washed, with today's animation.<br>2. A memorial page with `cause = retired` (new id, GD-P8-4) closes the chapter.<br>3. Naming, with "Pick for me", then the new starter. ux-p7 puts the new starter's story (a friend's spoonful) on the confirm page, `START_OVER_BODY`, so there's no restart page and no "Not today": the player has just chosen to start over, and "Keep {name}" was the way out.<br>If naming is interrupted (the app closes), the save holds the empty jar and the main screen offers "Start again", as after mold. No dead end. |
-| The new starter | Always a friend's spoonful at its peak (preset `restart`): `at_peak`, maturity 0.2, at the counter, Day 1.<br>`restart_preset()` counts only `mold` memorials, so M.'s spare stays the rescue after a first loss (§8.2).<br>Why not M.'s spare: that's a cold rescue framed as help after a loss, and a chosen fresh start should be ready to feed. |
+| What happens | The same discard as after mold:<br>1. The jar is emptied and washed, with today's animation.<br>2. A memorial page with `cause = retired` (accepted, P8-OD-1) closes the chapter.<br>3. Naming, with "Pick for me", then the new starter. ux-p7 puts the new starter's story (a friend's starter, freshly fed, at its peak) on the confirm page, `START_OVER_BODY`, so there's no restart page and no "Not today": the player has just chosen to start over, and "Keep {name}" was the way out.<br>If naming is interrupted (the app closes), the save holds the empty jar and the main screen offers "Start again", as after mold. No dead end. |
+| The new starter | Always a friend's starter, freshly fed (preset `restart`): it arrives as 150 g at its peak, `at_peak`, maturity 0.2, at the counter, Day 1. Not "a spoonful": the weight line shows 150 g, which no spoonful weighs (narrative's fix, game-copy §3.10).<br>`restart_preset()` counts only `mold` memorials, so M.'s spare stays the rescue after a first loss (§8.2).<br>Why not M.'s spare: that's a cold rescue framed as help after a loss, and a chosen fresh start should be ready to feed. |
 | The `retired` memorial | The same stats: days together, feeds, peaks, best rise and trait. There's no "unfed" line (`MEMORIAL_CAUSE_UNFED`) and no mourning. Narrative writes a farewell. `cause` is optional on load, and defaults to `mold`. |
 | Reset | Exactly what a mold restart resets:<br>- the starter: a new id and name, Day 1, maturity 0.2, stage lines and trait reveal;<br>- its history (`PlayerHistory.reset_for_new_starter()`): feeds, peaks, best rise, early feeds, and the routine and fridge marks;<br>- the place, back to the counter;<br>- the old starter's waiting events, and the pending notifications, which are planned again. |
 | Kept | - The journal, with the old chapter closed<br>- memorials<br>- unlocks and lessons<br>- `last_feed`, the player's recipe, so "Do it for me" repeats it<br>- the 14-day trait ring, which belongs to the player (D-064)<br>- achievements<br>- settings<br>- tour and coach flags<br>- notification decisions and the share reminder's state<br>- training-wheel fades |
@@ -1085,7 +1088,7 @@ art-p8's drawing (2026-12-22):
 | Rule | Value |
 |---|---|
 | Gesture | ux-p7's: on the main screen, a horizontal drag spins the jar itself on the table, without limit and with inertia. A vertical drag tilts the camera within today's pitch limits. The kitchen stays put, because the baked wall only covers the orbit (D-023, D-036). The lift (a double tap) keeps the in-hand turn and zoom (§13). |
-| Not saved | It lasts one session, and launch shows art's composed facing. The table turn survives a lift, a put-back and a move to another place. This refines D-096's "returns to its resting turn": the resting turn is now the table turn from before the lift. |
+| Not saved | It lasts one session, and launch shows art's composed facing. A start over turns it back to 0 when the jar empties (ux §26.7). The table turn survives a lift, a put-back and a move to another place. This refines D-096's "returns to its resting turn": the resting turn is now the table turn from before the lift. |
 | The sim | Untouched. A spin never makes a reading, an event, a journal line or a count. |
 | The lid | A drag that starts on the lid twists it, as today (§14). With the lid on, a spin turns it with the jar. With it off, it stays where it lies. |
 | Framed spots | Any view that frames a specific spot finds it at the current turn, or turns the jar to it first. That covers `mold_found`'s colony close-up (D-023: colonies are noise-placed on the surface and the glass, and the mold must be seen, rule 5) and `big_bubble`. Agreed with arch-p8: the jar turns to the spot during the camera's own move. The `surface` view from above and the other inspect presets look the same at any turn. |
@@ -1097,17 +1100,17 @@ art-p8's drawing (2026-12-22):
 
 ### 17.7 Balancing targets (Phase 8)
 
-For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12-22). The tests must rerun them in the Godot sim.
+For `qa-engineer` (accepted, D-128). The numbers are from `sim.py` v1.4, spec V38 (§23.5, measured by the scientist in wave 1). The tests must rerun them in the Godot sim.
 
 | ID | Scenario | Pass condition |
 |---|---|---|
 | BT-33 | The brim stop (§17.4) | Scripted gestures: adding stops at 776.5 g and nowhere earlier, and pouring out still stops at 5 g. "Do it for me" never commits more than 776.5 g. Water alone, flour alone and blends all stop at the same grams. |
 | BT-34 | The spill (§17.4) | At 22 °C, the counter, `MATURE`:<br>- A brim-full 1:1:1 starts spilling within 60 min, and ends with 357 g ± 5 g in the jar and 420 g ± 5 g spilled.<br>- 50 + 100 + 100 never spills.<br>- 50 + 250 + 250 starts spilling at 5.4 h ± 0.2 h and spills 237 g ± 5 g.<br>Against a run with an unlimited brim, every state label, `vigor`, `mold_risk`, `maturity` and `starved_h` is identical at every step. |
-| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once between two actions, when 5 g has spilled, in catch-up too, and never when under 5 g spills. One journal line for the whole total since the last action, rounded to 10 g, written just before the next commit's or discard's own entry. sci-p8's fridge case (brim-full 1:1:1, 1 h at the counter, the fridge, then the counter after 24 h, with no feed) gives exactly one `rose_over_top`, when the spill first reaches 5 g in the fridge, and one line of about 330 g at the next action (the sim side is spec V38: a second peak of 1.72 to 1.76×, and the spill growing from 183.6 g to between 328 and 333 g). The smear flag clears at the next commit (a feed or an adjust). |
-| BT-36 | Existing results (§17.4) | Vectors V1 to V37 pass, with V33's capacity value updated. All 31 golden traces are byte-identical, and only `manifest.json`'s `capacity_g` differs. |
+| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once between two actions, when 5 g has spilled, in catch-up too, and never when under 5 g spills. One journal line for the whole total since the last action, rounded to 10 g, written just before the next commit's or discard's own entry. The fridge case (spec V38 cases 8 and 9: brim-full 1:1:1, 1 h at the counter, the fridge, then the counter after 24 h, with no feed) gives exactly one `rose_over_top`, 0.05 h after the feed, still at the counter. None fires in the fridge, and none on the second rise. The next action writes one line of about 330 g (the sim side: a second peak of 1.72 to 1.76×, 5.2 to 5.4 h after the move, and the spill growing from 183.6 g to between 328 and 333 g). The result card's "may rise over the top" line shows only for a forecast spill of 5 g or more in the higher jitter run (§17.4). The smear flag clears at the next commit (a feed or an adjust). |
+| BT-36 | Existing results (§17.4) | Vectors V1 to V37 pass, with V33's capacity value updated, and V38 passes (spec §23.5: "Checks: 1955 run, 0 failed"). All 31 golden traces are byte-identical, and only `manifest.json` differs, in its `spec` and `capacity_g` lines (regenerated, spec §23.5). |
 | BT-37 | The room-to-rise note (§17.4) | Shown after the settle and at the twist for 260 g and above, silent at 258 g and below. Never during a pour, and never blocks the lid. |
-| BT-38 | Share locks (§17.2) | `moldy` and the empty jar: no preview opens, a reason toast shows, and nothing renders. `unhealthy`, and any state with `mold_risk` ≥ 0.3: the card shows the true pill, with no stage word or Best rise. No preview opens over a waiting `attention` sheet. |
-| BT-39 | The nudge plan (§17.3), as a pure function over a matrix | At most 1 pending. It fires at the set time, never from 22:00 to 08:00. Each skip rule moves the nudge to the next day:<br>- a share within 20 h;<br>- `unhealthy` or `moldy` at the fire time by the forward run;<br>- `fridge`;<br>- empty;<br>- the warning on the same local day;<br>- the offer not seen;<br>- the setting off;<br>- no permission.<br>3 delivered with no share leads to a 7-day pause, and a share resets it. |
+| BT-38 | Share locks (§17.2) | `moldy`: the button is dimmed with the lock, a tap gives the reason toast, no preview opens, and nothing renders. The empty jar: the Share button is hidden. `unhealthy`, and any state with `mold_risk` ≥ 0.3: the card shows the HUD's own pill ("At risk" for `unhealthy`), with no stage word, Tallest rise tile or round-day ribbon. A `seasoned` starter's card says "Mature". The picture comes from the card rig with no place light, for the live state. No preview opens over a waiting `attention` sheet. |
+| BT-39 | The nudge plan (§17.3), as a pure function over a matrix | At most 1 pending. It fires at the set time, never from 22:00 to 08:00. Each skip rule moves the nudge to the next day:<br>- a share within 20 h;<br>- an honest-card day at the fire time by the forward run: `unhealthy` or `moldy`, or `mold_risk` ≥ 0.3 in any state;<br>- `fridge`;<br>- empty, first run or unnamed;<br>- the warning on the same local day;<br>- the offer not seen;<br>- the setting off;<br>- no permission.<br>Changing the reminder toggle in Settings before the offer card has shown sets `share_offer_seen`, so a player who turns it on there is planned like one who answered the card. The body is the round-day line on Day 7, 30, 100 and 365, else the at-peak line when the run says `near_peak` or `at_peak`, else the plain line. 3 delivered with no share leads to a 7-day pause, and a completed share resets it. |
 | BT-40 | Away for 14 days (§17.3) | After one backgrounding with both kinds allowed, the device gets at most 1 share nudge and at most 1 warning alert, never on the same local day. |
 | BT-41 | Start over (§17.5) | From each non-`moldy` state:<br>- a memorial with `retired`, and a new starter from `restart` (`at_peak`, 0.2, the counter, Day 1);<br>- kept: unlocks, lessons, earlier chapters, memorials, `last_feed`, the trait ring, settings and coach flags;<br>- reset: the per-starter history;<br>- `moldy` opens the mold flow (cause `mold`).<br>After retired memorials only, the first mold loss still uses `first_restart`. |
 | BT-42 | Turning (§17.6) | A 360° spin, then a lift and a put-back, keep the turn. From 8 starting turns, `mold_found`'s close-up frames a colony. A spin changes no sim value, event, journal entry or save. Launch shows the composed facing. |
@@ -1126,9 +1129,11 @@ For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12
 | Share offer card, never-shared fallback | The first idle main screen on Day 3 | ux + design |
 | Table spin inertia | ux's call | ux |
 
-### 17.9 Copy needed (narrative-designer, not in this round)
+### 17.9 Copy (narrative-designer, delivered in D-128 and wave 1)
 
-- The share card labels, and the lock toasts for `moldy` and the empty jar.
+All of it is in game-copy §3.2, §3.9, §3.10, §7.4, §11 and §15.1, events-catalog §4.12 and narrative §9.3.
+
+- The share card labels, and the lock toast for `moldy` (the empty jar hides the button, so it has none).
 - The share offer card, its buttons, and the Settings rows (the reminder on or off, and its time).
 - `share_nudge` bodies: plain, at its peak, and the round days.
 - The privacy line about sharing through the phone's share sheet.
