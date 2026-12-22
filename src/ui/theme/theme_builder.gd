@@ -119,8 +119,10 @@ static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, titl
 	t.set_type_variation(&"SecondaryButton", &"Button")
 
 	t.set_type_variation(&"PrimaryButton", &"Button")
-	_button_box(t, &"PrimaryButton", _flat(accent, PILL_RADIUS, 24, 12),
-		_flat(UiPalette.pressed(accent), PILL_RADIUS, 24, 12), _flat(alt, PILL_RADIUS, 24, 12), PILL_RADIUS, ink)
+	# B's butter is decoration (1.63:1 on white): a 2 pt ink edge carries the button's shape (ux §26.2.1). U3 adds the
+	# 4 pt drop edge and the pressed move.
+	_button_box(t, &"PrimaryButton", _flat(accent, PILL_RADIUS, 24, 12, ink),
+		_flat(UiPalette.pressed(accent), PILL_RADIUS, 24, 12, ink), _flat(alt, PILL_RADIUS, 24, 12), PILL_RADIUS, ink)
 	_button_text(t, &"PrimaryButton", semibold, button, on_accent, on_accent, off)
 
 	t.set_type_variation(&"TextButton", &"Button")

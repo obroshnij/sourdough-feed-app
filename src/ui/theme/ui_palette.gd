@@ -1,8 +1,11 @@
 class_name UiPalette
 extends RefCounted
-## The UI color roles (art-direction.md §2.2, ux-design.md §16.1) with the night variant.
+## The UI color roles with the night variant. U1 (architecture §18.10): direction B, "Cobalt Morning" (D-128),
+## with the values of ux-design §26.2.1 and the night surface of §26.3. White plates, navy ink, a butter accent
+## that is decoration only (its ink edge carries the shape), cobalt for selection, and status tones that hold
+## 3:1 as icons and borders. tests/unit/ui/test_palette_contrast.gd computes every pair from these tokens.
 ## `night` is Session.get_night_factor() (NightFade, D-043): 0 by day, 1 at night. Only the surfaces change at night:
-## sheets and cards use surface_night, and the HUD plates use it at alpha 0.94 instead of 0.88.
+## sheets and cards use surface_night, and the HUD plates use it at the same 0.95 alpha.
 ##
 ## U0 (architecture §18.10): this file and the rest of src/ui/theme/ are the only places in src/ui that hold color
 ## values (LINT-COLOR). ThemeBuilder reads every color through role() and writes each role into the Theme as a
@@ -11,33 +14,39 @@ extends RefCounted
 ## Names in architecture §18.10 map to these roles: raised is surface_alt, accent-ink is on_accent, status is the
 ## tone_* roles.
 
-const SURFACE := Color("#FBF6EC")
-const SURFACE_NIGHT := Color("#EDE3D2")
-const SURFACE_ALT := Color("#F1E7D6")
-const INK := Color("#33241A")
-const INK_MUTED := Color("#6A5444")
-## The primary action's fill (PrimaryButton) and its label.
-const ACCENT := Color("#4F6B47")
-const ON_ACCENT := Color("#FFFCF5")
+const SURFACE := Color("#FFFFFF")
+const SURFACE_NIGHT := Color("#E6EBF3")
+const SURFACE_ALT := Color("#EDF1F7")
+const INK := Color("#13213A")
+const INK_MUTED := Color("#475673")
+## The primary action's fill (PrimaryButton) and its label: butter with navy. Butter is 1.63:1 on white, so it is
+## never a control's only edge: every butter fill carries a 2 pt ink border (ux §26.2.1, ThemeBuilder).
+const ACCENT := Color("#F4C542")
+const ON_ACCENT := Color("#13213A")
 ## Selection and the small marks that must read as shapes (3:1): a toggle that is on, a chosen chip or option,
-## the open action, the new dot, the feed halo. Today it is the accent; direction B splits them (ux §26.2.1).
-const SELECT := Color("#4F6B47")
-const ON_SELECT := Color("#FFFCF5")
-const OUTLINE := Color("#8A7461")
-const DISABLED := Color("#8F7D6E")
+## the open action, the new dot, the feed halo. Cobalt, 7.70:1 on white, with white on it.
+const SELECT := Color("#2B4FA0")
+const ON_SELECT := Color("#FFFFFF")
+const OUTLINE := Color("#7A879F")
+## Disabled text and tracks. WCAG 1.4.3 exempts inactive controls; this cool gray is 3.48:1 on white by day,
+## a little lighter than the outline, as before (T3a's pick, ux §26.2.1 has no B value).
+const DISABLED := Color("#7E8AA0")
 ## launch_bg (art-direction §2.2, §23.2): the launch screen, the boot splash and the launch and erase cover
-## (ux-design §21.2, §21.11). A warm oat, the mean of the day's first frame.
+## (ux-design §21.2, §21.11). A warm oat, the mean of the day's first frame. Not changed for B yet: it must match
+## project.godot's boot splash, the iOS launch storyboard color and art's kitchen, so it moves with art's B
+## kitchen palette, all at once.
 const LAUNCH_BG := Color("#C2B79E")
-## The `unhealthy` pill fill (ux-design §11 and §16.1).
+## The `unhealthy` pill fill (ux-design §11 and §16.1). B keeps it (the honest share card, ux §26.4).
 const CARE_FILL := Color("#F4E4BE")
-## A word or icon on a filled tone (the moldy pill).
-const ON_TONE := Color("#FFFCF5")
+## A word or icon on a filled tone (the moldy pill, B's status disc).
+const ON_TONE := Color("#FFFFFF")
 
-const TONE_GOOD := Color("#4F7A45")
-const TONE_REST := Color("#4E6A80")
-const TONE_WATCH := Color("#8A6414")
+## Red is the stop tone and belongs to mold only (art-director).
+const TONE_GOOD := Color("#1F7A4A")
+const TONE_REST := Color("#2D5C9E")
+const TONE_WATCH := Color("#8A6400")
 const TONE_CARE := Color("#6E4F12")
-const TONE_STOP := Color("#8E2B22")
+const TONE_STOP := Color("#A3261B")
 const TONES: Dictionary[StringName, Color] = {
 	&"good": TONE_GOOD, &"rest": TONE_REST, &"watch": TONE_WATCH, &"care": TONE_CARE, &"stop": TONE_STOP,
 }
@@ -46,10 +55,12 @@ const TONES: Dictionary[StringName, Color] = {
 const CLEAR := Color(0, 0, 0, 0)
 const NO_TINT := Color(1, 1, 1, 1)
 
-## Plates over the 3D scene never go below 0.88 (ux-design §16.1: ink_muted fails at 0.80 at night).
-const PLATE_ALPHA_DAY: float = 0.88
-const PLATE_ALPHA_NIGHT: float = 0.94
-const SCRIM_ALPHA: float = 0.30
+## Plates over the 3D scene never go below 0.88 (ux-design §16.1: ink_muted fails at 0.80 at night). B's plates
+## are white at 0.95 (ux §26.3), and never thinner at night.
+const PLATE_ALPHA_DAY: float = 0.95
+const PLATE_ALPHA_NIGHT: float = 0.95
+## B's scrim is navy at 0.42 (docs/mockups/p8/b.css). The shadow's alpha waits for U3, which owns shadows.
+const SCRIM_ALPHA: float = 0.42
 const SHADOW_ALPHA: float = 0.18
 
 ## The roles ThemeBuilder writes into the Theme (type Palette), in this order. role() answers each of them.

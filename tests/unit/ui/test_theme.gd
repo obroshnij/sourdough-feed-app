@@ -1,16 +1,17 @@
 extends TestCase
 ## The one Theme (architecture §9.1, AC-12.3 to AC-12.5, ux-design §16.1 and §17): fresh against its
-## builder, the palette and type scale from the docs, WCAG contrast computed (not eyeballed), and no
-## Control in the UI resolving to Godot's default theme.
+## builder, the palette and type scale from the docs, and no Control in the UI resolving to Godot's default
+## theme. WCAG contrast lives in test_palette_contrast.gd (U1, architecture §18.10).
 
 const H := preload("res://tests/unit/ui/ui_harness.gd")
 
-## ux-design §16.1 / art-direction §2.2.
+## Direction B, "Cobalt Morning" (ux-design §26.2.1, D-128). Disabled has no B value in §26.2.1 (T3a's pick).
 const HEX: Dictionary[StringName, String] = {
-	&"surface": "#FBF6EC", &"surface_alt": "#F1E7D6", &"ink": "#33241A", &"ink_muted": "#6A5444",
-	&"accent": "#4F6B47", &"on_accent": "#FFFCF5", &"outline": "#8A7461", &"disabled": "#8F7D6E",
-	&"tone_good": "#4F7A45", &"tone_watch": "#8A6414", &"tone_care": "#6E4F12", &"tone_stop": "#8E2B22",
-	&"tone_rest": "#4E6A80", &"care_fill": "#F4E4BE",
+	&"surface": "#FFFFFF", &"surface_alt": "#EDF1F7", &"ink": "#13213A", &"ink_muted": "#475673",
+	&"accent": "#F4C542", &"on_accent": "#13213A", &"select": "#2B4FA0", &"on_select": "#FFFFFF",
+	&"outline": "#7A879F", &"disabled": "#7E8AA0", &"on_tone": "#FFFFFF",
+	&"tone_good": "#1F7A4A", &"tone_watch": "#8A6400", &"tone_care": "#6E4F12", &"tone_stop": "#A3261B",
+	&"tone_rest": "#2D5C9E", &"care_fill": "#F4E4BE",
 }
 
 
@@ -32,10 +33,13 @@ func test_palette_matches_the_docs() -> void:
 	for role: StringName in HEX:
 		check_eq(t.get_color(role, ThemeBuilder.PALETTE_TYPE).to_html(false).to_upper(), HEX[role].trim_prefix("#"), String(role))
 	var night: Theme = ThemeBuilder.build(UiPalette.new(1.0), 1.0)
-	check_eq(night.get_color(&"surface", ThemeBuilder.PALETTE_TYPE).to_html(false).to_upper(), "EDE3D2", "surface_night")
-	check_close(night.get_color(&"plate", ThemeBuilder.PALETTE_TYPE).a, 0.94, 0.0, 0.001, "night plate alpha 0.94")
-	check_close(t.get_color(&"plate", ThemeBuilder.PALETTE_TYPE).a, 0.88, 0.0, 0.001, "day plate alpha 0.88")
-	check_close(UiPalette.new(0.5).plate().a, 0.91, 0.0, 0.001, "mid fade plate alpha follows the night factor")
+	check_eq(night.get_color(&"surface", ThemeBuilder.PALETTE_TYPE).to_html(false).to_upper(), "E6EBF3", "surface_night")
+	check_close(night.get_color(&"plate", ThemeBuilder.PALETTE_TYPE).a, 0.95, 0.0, 0.001, "night plate alpha 0.95")
+	check_close(t.get_color(&"plate", ThemeBuilder.PALETTE_TYPE).a, 0.95, 0.0, 0.001, "day plate alpha 0.95")
+	check_close(UiPalette.new(0.5).plate().a, 0.95, 0.0, 0.001, "mid fade plate alpha follows the night factor")
+	check_eq(UiPalette.new(0.5).surface().to_html(false).to_upper(),
+		UiPalette.SURFACE.lerp(UiPalette.SURFACE_NIGHT, 0.5).to_html(false).to_upper(), "mid fade surface")
+	check_close(t.get_color(&"scrim", ThemeBuilder.PALETTE_TYPE).a, 0.42, 0.0, 0.001, "B's scrim is ink at 0.42")
 
 
 func test_type_scale_matches_ux_17() -> void:
@@ -55,35 +59,6 @@ func test_type_scale_matches_ux_17() -> void:
 		check_eq(t.get_font_size(&"font_size", &"ActionBarButton"), row[3], tag + " bar label (capped at 16)")
 		check(t.get_font_size(&"font_size", &"BodyLabel") >= 16, tag + " body >= 16 pt")
 		check_eq(t.get_font_size(&"font_size", &"BarPopupLabel"), 28, tag + " long-press label 28")
-
-
-func test_contrast_day_and_night() -> void:
-	for night: float in [0.0, 1.0]:
-		var p := UiPalette.new(night)
-		var tag: String = "night" if night > 0.0 else "day"
-		var surf: Color = p.surface()
-		_text(UiPalette.INK, surf, tag + " ink on surface")
-		_text(UiPalette.INK_MUTED, surf, tag + " ink_muted on surface")
-		_text(UiPalette.INK, UiPalette.SURFACE_ALT, tag + " ink on surface_alt (pill, chip)")
-		_text(UiPalette.ON_ACCENT, UiPalette.ACCENT, tag + " on_accent on accent")
-		_text(surf, UiPalette.INK, tag + " toast text on ink")
-		_text(UiPalette.ON_ACCENT, UiPalette.TONE_STOP, tag + " moldy pill word")
-		_text(UiPalette.INK, UiPalette.CARE_FILL, tag + " ink on care fill")
-		_graphic(UiPalette.ACCENT, surf, tag + " accent on surface")
-		_graphic(UiPalette.OUTLINE, surf, tag + " outline on surface")
-		_graphic(UiPalette.OUTLINE, UiPalette.SURFACE_ALT, tag + " outline on surface_alt")
-		_graphic(UiPalette.TONE_CARE, UiPalette.CARE_FILL, tag + " care icon on care fill")
-		for tone: StringName in UiPalette.TONES:
-			_graphic(UiPalette.TONES[tone], surf, "%s tone %s on surface" % [tag, tone])
-			if tone != &"stop" and tone != &"care":
-				_graphic(UiPalette.TONES[tone], UiPalette.SURFACE_ALT, "%s tone %s on the pill fill" % [tag, tone])
-		# AC-12.4: plates over the scene, worst case pure black and pure white behind.
-		var plate: Color = p.plate()
-		check(plate.a >= 0.88 - 0.0001, tag + " plate alpha >= 0.88")
-		for behind: Color in [Color.BLACK, Color.WHITE]:
-			var shown: Color = behind.lerp(Color(plate, 1.0), plate.a)
-			_text(UiPalette.INK, shown, "%s ink on plate over %s" % [tag, behind.to_html(false)])
-			_text(UiPalette.INK_MUTED, shown, "%s ink_muted on plate over %s" % [tag, behind.to_html(false)])
 
 
 func test_no_control_uses_the_default_theme() -> void:
@@ -112,29 +87,6 @@ func test_no_control_uses_the_default_theme() -> void:
 	check_eq((ui.theme as Theme).resource_path, ThemeBuilder.THEME_PATH, "one Theme: the UI root uses sourdough_theme.tres")
 	ui.get_parent().queue_free()
 	await tree.process_frame
-
-
-static func luminance(c: Color) -> float:
-	var ch: Array[float] = []
-	for v: float in [c.r, c.g, c.b]:
-		ch.append(v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4))
-	return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
-
-
-static func ratio(a: Color, b: Color) -> float:
-	var la: float = luminance(a)
-	var lb: float = luminance(b)
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
-
-
-func _text(fg: Color, bg: Color, what: String) -> void:
-	var r: float = ratio(fg, bg)
-	check(r >= 4.5, "%s: %.2f >= 4.5" % [what, r])
-
-
-func _graphic(fg: Color, bg: Color, what: String) -> void:
-	var r: float = ratio(fg, bg)
-	check(r >= 3.0, "%s: %.2f >= 3" % [what, r])
 
 
 func _diff(a: Theme, b: Theme) -> PackedStringArray:
