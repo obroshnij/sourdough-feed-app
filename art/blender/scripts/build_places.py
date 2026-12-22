@@ -32,6 +32,10 @@ Writes:
                                                  kitchen_wall_night.png (same shader night path)
     assets/textures/place_proofing_box.png       512 x 512 RGB: the box's day radiance, same encoding
     art/previews/places_check.png                small sheet: each place at yaw -70, home, +70, night
+Colors (Phase 8, D-128, art-direction §25.9.4): direction B "Cobalt Morning". The sage accents of
+Phases 4 to 7 move to B's: the curtain stripe goes cobalt, the rod brass butter, the apron takes the
+kitchen's cabinet paint, and the box's outside goes a pale powder blue. Both sets are baked under B's
+base rig (bkw.LIGHTS_B, bkw.WORLD_B) times each place's own multipliers, as Godot lights them (§19.5).
 Godot axes in comments (+Y up, the jar front faces +Z). Blender: (x, -z, y).
 """
 
@@ -71,13 +75,15 @@ RAIL_TOP = 0.045          # bottom rail of the frames, just above the sill
 TRANSOM = (0.420, 0.448)  # horizontal bar between the lower and upper panes
 ROD = (0.168, 0.176)      # the cafe-curtain rod, one per pane: a short curtain, the garden above it
 HEM = 0.052               # curtain hem, just above the rail
-STRIPES = ((0.066, 0.075), (0.080, 0.084))   # the linen's sage stripes, near the hem
+STRIPES = ((0.066, 0.075), (0.080, 0.084))   # the linen's two stripes, near the hem (cobalt in B)
 FOLD_M = 0.046            # gathered folds
+# Phase 4 to 7 (sage): stripe #8E9F86 (bj.C["linen_stripe"]), rod #8E9F86, apron #E3DDD1.
 WIN = {
     "frame": "#ECE7DD",    # warm white paint
     "jamb": "#E4DED2",
-    "apron": "#E3DDD1",    # painted boards under the sill's front edge
-    "rod": "#8E9F86",      # sage, as the linen stripe
+    "apron": bkw.CABINET,  # painted boards under the sill's front edge: B's cabinet paint #ECE8E0
+    "stripe": "#4A6894",   # B: a muted cobalt between the two tile tones, lit from behind it reads deep blue
+    "rod": "#B89A52",      # B: brass, a darker cousin of B's butter band #D8B85A (hue 42, never reserved)
     "daylight": "#F1F4F6", # overcast daylight behind the curtain: neutral, a touch cool
     "sky": "#DCE5EB",
     "foliage": "#9AA887",  # muted garden green, very soft
@@ -103,7 +109,9 @@ DOOR_T = 0.008            # front door, folded down flat onto the counter
 LID_T = 0.018
 LID_OPEN_DEG = 100.0      # propped past vertical, leaning back 10 degrees
 PAD = (0.150, -0.115, 0.050, 0.012)   # heat pad: half width, z0, z1, corner radius
-BOX_COL = {"exterior": "#A6B59E", "interior": "#CDBEA4", "plate": "#D2C6B1", "pad": "#C4BEB3"}
+# Phase 4 to 7: exterior sage #A6B59E. B: a pale powder blue, lighter than the cobalt wall so the box never
+# melts into it, cooler than the tan inside so the warm interior still glows around the jar.
+BOX_COL = {"exterior": "#9FB0C6", "interior": "#CDBEA4", "plate": "#D2C6B1", "pad": "#C4BEB3"}
 BOX_PX = 512
 BOX_NIGHT_MULT = (0.27, 0.255, 0.24)   # starting value for T2's night tint (§19)
 
@@ -113,10 +121,17 @@ BOX_NIGHT_MULT = (0.27, 0.255, 0.24)   # starting value for T2's night tint (§1
 # =============================================================================
 PRESETS = {
     #               key color, key x, rim x, rim color, top x, world x, world top
-    "counter":      ("#FFEAD6", 1.00, 1.00, "#FFEEDD", 1.0, 1.00, bj.C["world_top"]),
+    "counter":      ("#FAF3E8", 1.00, 1.00, "#F2F6FC", 1.0, 1.00, "#EEF0F2"),   # B (bkw.LIGHTS_B, WORLD_B)
     "window_sill":  ("#FBF1E4", 1.00, 1.60, "#EEF3F8", 1.1, 1.10, "#EFEEEA"),
     "proofing_box": ("#FFE3CA", 0.90, 0.40, "#FFEEDD", 0.8, 0.80, "#F5E6D2"),
 }
+# B's base rig (art-direction §25.4): every place's multipliers above ride on it by day, as §19.5's ride
+# on the live ViewLook. The fill and top take B's cool whites and the world B's cool bottom. At night
+# every place keeps the signed-off night look (§18.6), so the base fades out with the night and
+# NIGHT_COUNTER is the pre-B counter row the night look was tuned with.
+B_BASE = {"key": 1.30, "rim": 1.25, "fill": ("#E4EBF5", 1.15), "top": ("#F7F8FA", 1.10), "world": 1.10,
+          "world_bottom": "#4E545C"}
+NIGHT_COUNTER = ("#FFEAD6", 1.00, 1.00, "#FFEEDD", 1.0, 1.00, "#F3E8D8")
 NIGHT = {"key": 0.55, "key_color": "#FFDCC0", "rim": 0.35, "world": 0.60, "lamp_w": 0.55,
          "lamp_color": "#FFE6CC", "lamp": (-0.10, 0.44, -0.26)}
 HOME_YAW, HOME_PITCH = -12.0, 15.0
@@ -320,7 +335,7 @@ def mat_window_wall(night):
     lift = t.maprange(y, HEM, ROD[0], 0.90, 1.06, smooth_step=False)
     stripe = t.math("MAXIMUM", band(t, y, *STRIPES[0], 0.0015), band(t, y, *STRIPES[1], 0.0015))
     linen = bj.hexcol(bj.C["linen"])
-    stripe_col = bj.hexcol(bj.C["linen_stripe"])
+    stripe_col = bj.hexcol(WIN["stripe"])
 
     if not night:
         day = lin(WIN["daylight"])
@@ -537,20 +552,30 @@ def preset_lights(coll, place, night=False):
     bj.setup_lights_camera(coll)
     # At night every place shares the signed-off night look (§18.6): the place multipliers fade
     # out by the night factor, so only the set (its textures) tells the places apart (§19.3).
-    key_col, kx, rx, rim_col, tx, wx, wtop = PRESETS["counter" if night else place]
+    key_col, kx, rx, rim_col, tx, wx, wtop = NIGHT_COUNTER if night else PRESETS[place]
+    b = {k: (1.0 if night else v) for k, v in B_BASE.items() if not isinstance(v, (tuple, str))}
     sc = bpy.context.scene
     lights = {o.name: o for o in sc.objects if o.type == "LIGHT"}
     lights["Key"].data.color = lin(NIGHT["key_color"] if night else key_col)
-    lights["Key"].data.energy = bj.KEY_W * kx * (NIGHT["key"] if night else 1.0)
+    lights["Key"].data.energy = bj.KEY_W * kx * b["key"] * (NIGHT["key"] if night else 1.0)
     lights["Rim"].data.color = lin(rim_col)
-    lights["Rim"].data.energy = bj.KEY_W * 0.85 * rx * (NIGHT["rim"] if night else 1.0)
-    lights["Top"].data.energy = bj.KEY_W * 0.15 * tx * (NIGHT["key"] if night else 1.0)
-    lights["Fill"].data.energy = bj.KEY_W * 0.16 * (NIGHT["key"] if night else 1.0)
+    lights["Rim"].data.energy = bj.KEY_W * 0.85 * rx * b["rim"] * (NIGHT["rim"] if night else 1.0)
+    top_x = fill_x = 1.0
+    if not night:                     # at night the fill and top keep the signed-off colors
+        (top_col, top_x), (fill_col, fill_x) = B_BASE["top"], B_BASE["fill"]
+        lights["Top"].data.color = lin(top_col)
+        lights["Fill"].data.color = lin(fill_col)
+    lights["Top"].data.energy = bj.KEY_W * 0.15 * tx * top_x * (NIGHT["key"] if night else 1.0)
+    lights["Fill"].data.energy = bj.KEY_W * 0.16 * fill_x * (NIGHT["key"] if night else 1.0)
     w = sc.world.node_tree.nodes
-    w["Background"].inputs["Strength"].default_value = bj.WORLD_STRENGTH * wx * (NIGHT["world"] if night else 1.0)
+    w["Background"].inputs["Strength"].default_value = (bj.WORLD_STRENGTH * wx * b["world"]
+                                                        * (NIGHT["world"] if night else 1.0))
     for nd in w:
         if nd.bl_idname == "ShaderNodeMix":
-            [s for s in nd.inputs if s.type == "RGBA"][1].default_value = bj.hexcol(wtop)
+            ins = [s for s in nd.inputs if s.type == "RGBA"]
+            ins[1].default_value = bj.hexcol(wtop)
+            if not night:
+                ins[0].default_value = bj.hexcol(B_BASE["world_bottom"])
     if night:
         lt = bpy.data.lights.new("NightLamp", "POINT")
         lt.energy = NIGHT["lamp_w"]

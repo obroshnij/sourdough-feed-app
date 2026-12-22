@@ -1,6 +1,7 @@
 """Check a GLB against its mesh contract in docs/art-direction.md: the jar (§12), or, when the file
 holds a Kitchen_Wall node, the kitchen wall (§18), or, with a Place_Proofing_Box node, the places (§19),
-or, with a Prop_Scale node, the hand-feed props (§24.4, 6D in §24.6).
+or, with a Prop_Scale node, the hand-feed props (§24.4, 6D in §24.6), or, with a Card_Slab node, the
+share card's slab (§25.9.1).
 
 Plain Python 3, no dependencies:
     python3 art/blender/scripts/verify_glb.py [path/to/file.glb]
@@ -322,6 +323,101 @@ def verify_places(path, g, binary):
             print("  -", e)
         sys.exit(1)
     print("PASS: places node, identity transform, one surface, UVs, extras, clear of the jar, budgets")
+
+
+# The share card's slab (§25.9.1): one node, one surface, the top face at y 0 under the jar root.
+SLAB_SIZE = (0.20, 0.028, 0.14)     # x, y, z (m)
+SLAB_BEVEL = 0.005
+SLAB_TRI_BUDGET = 200
+SLAB_EXTRAS = ("size_m", "top_y_m", "bevel_m", "card_yaw_deg", "wood_light_dark")
+
+
+def verify_share_card(path, g, binary):
+    errors = []
+    by_name = {n.get("name"): n for n in g["nodes"]}
+    extra = sorted(set(by_name) - {"Card_Slab"})
+    if extra:
+        errors.append("unexpected nodes: " + ", ".join(extra))
+    n = by_name["Card_Slab"]
+    if any(k in n for k in ("rotation", "scale", "matrix")):
+        errors.append("Card_Slab has rotation/scale/matrix (must be identity; the card turns it at runtime)")
+    if any(abs(c) > 1e-9 for c in n.get("translation", [0.0, 0.0, 0.0])):
+        errors.append("Card_Slab origin must be (0, 0, 0), the center of its top face")
+    ex = n.get("extras", {})
+    for k in SLAB_EXTRAS:
+        if k not in ex:
+            errors.append("Card_Slab extras has no " + k)
+    prims = g["meshes"][n["mesh"]]["primitives"]
+    if len(prims) != 1:
+        errors.append("Card_Slab has %d surfaces, expected 1 (one draw call)" % len(prims))
+    p = prims[0]
+    a = p["attributes"]
+    mat = g["materials"][p["material"]]["name"] if "material" in p else None
+    if mat != "M_Counter_Wood":
+        errors.append("material is %s, expected M_Counter_Wood (Godot swaps in the counter shader)" % mat)
+    if g.get("images") or g.get("textures"):
+        errors.append("the GLB embeds images")
+    for attr in ("NORMAL", "TEXCOORD_0"):
+        if attr not in a:
+            errors.append("Card_Slab has no " + attr)
+    tris = g["accessors"][p["indices"]]["count"] // 3
+    if tris > SLAB_TRI_BUDGET:
+        errors.append("Card_Slab has %d tris, budget %d" % (tris, SLAB_TRI_BUDGET))
+    pos = read_floats(g, binary, a["POSITION"])
+    nrm = read_floats(g, binary, a["NORMAL"])
+    lo = [min(q[i] for q in pos) for i in range(3)]
+    hi = [max(q[i] for q in pos) for i in range(3)]
+    want_lo = (-SLAB_SIZE[0] / 2, -SLAB_SIZE[1], -SLAB_SIZE[2] / 2)
+    want_hi = (SLAB_SIZE[0] / 2, 0.0, SLAB_SIZE[2] / 2)
+    for i, ax in enumerate("xyz"):
+        if abs(lo[i] - want_lo[i]) > 5e-4 or abs(hi[i] - want_hi[i]) > 5e-4:
+            errors.append("%s spans %.4f..%.4f, expected %.4f..%.4f" % (ax, lo[i], hi[i], want_lo[i], want_hi[i]))
+    bad_len = sum(1 for q in nrm if abs(math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2) - 1.0) > 1e-3)
+    if bad_len:
+        errors.append("%d normals are not unit length" % bad_len)
+    # The flat top: every vertex at y 0 points straight up and sits inside the 5 mm rounded edge.
+    top = [(q, m) for q, m in zip(pos, nrm) if abs(q[1]) < 1e-5]
+    tilted = sum(1 for _q, m in top if m[1] < 0.999)
+    if tilted:
+        errors.append("%d top vertices are not facing straight up" % tilted)
+    flat = (max(abs(q[0]) for q, _m in top) if top else 0.0, max(abs(q[2]) for q, _m in top) if top else 0.0)
+    if abs(flat[0] - (SLAB_SIZE[0] / 2 - SLAB_BEVEL)) > 5e-4 or abs(flat[1] - (SLAB_SIZE[2] / 2 - SLAB_BEVEL)) > 5e-4:
+        errors.append("the flat top reaches x %.4f, z %.4f; expected the %.3f m rounded edge inside the size"
+                      % (flat[0], flat[1], SLAB_BEVEL))
+    # Each side face points straight out: the vertical corners stay square, the rounded edge only on top.
+    sides = [m for q, m in zip(pos, nrm) if q[1] < -SLAB_BEVEL - 1e-4]
+    soft = sum(1 for m in sides if max(abs(m[0]), abs(m[1]), abs(m[2])) < 0.999)
+    if soft:
+        errors.append("%d side vertices have blended normals (the side faces must be flat)" % soft)
+    if min(flat) < JAR_R:
+        errors.append("the flat top (%.3f m) is narrower than the jar's base radius %.3f m" % (min(flat), JAR_R))
+    print("file:", path, os.path.getsize(path), "bytes")
+    print("Card_Slab: %d verts, %d tris, material %s, bounds x %.4f..%.4f, y %.4f..%.4f, z %.4f..%.4f, flat top "
+          "half %.4f x %.4f m" % (len(pos), tris, mat, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], flat[0], flat[1]))
+    print("extras: " + ", ".join("%s=%s" % (k, ex[k]) for k in SLAB_EXTRAS if k in ex))
+    jar = os.path.abspath(DEFAULT)
+    if os.path.exists(jar):
+        jg, _ = load(jar)
+        jn = {nd.get("name"): nd for nd in jg["nodes"]}
+
+        def node_tris(name):
+            if name not in jn:
+                return 0
+            return sum(jg["accessors"][pr["indices"]]["count"] // 3 for pr in jg["meshes"][jn[name]["mesh"]]["primitives"])
+        # The card hides the jar's counter and shows the slab instead; the heaviest cover, no wall.
+        worst = jar_base_tris(node_tris) - node_tris("Counter") + max(node_tris(c) for c in COVERS) + tris
+        print("card scene (jar without its counter, heaviest cover, slab): %d tris (budget %d)" % (worst, VISIBLE_BUDGET))
+        if worst > VISIBLE_BUDGET:
+            errors.append("the card scene is %d tris, over %d" % (worst, VISIBLE_BUDGET))
+    else:
+        errors.append("jar_v0.glb not found next to the slab; the card budget is not checked")
+    if errors:
+        print("FAIL")
+        for e in errors:
+            print("  -", e)
+        sys.exit(1)
+    print("PASS: share card slab node, identity transform, one surface, size, flat top inside a %.0f mm rounded "
+          "edge, square corners, unit normals, extras, budgets" % (SLAB_BEVEL * 1000))
 
 
 def read_attr(g, binary, index):
@@ -805,6 +901,9 @@ def main():
         return
     if any(n.get("name") == "Place_Proofing_Box" for n in g["nodes"]):
         verify_places(path, g, binary)
+        return
+    if any(n.get("name") == "Card_Slab" for n in g["nodes"]):
+        verify_share_card(path, g, binary)
         return
     acc = g["accessors"]
     errors = []
