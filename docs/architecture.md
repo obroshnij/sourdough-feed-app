@@ -1355,7 +1355,7 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
   - D-091's "no drift" holds for stored state. The shown weight now falls when the starter spills.
   - No health or mold effect.
   - The lid is the loose lid: paste oozes through its threads. It never lifts, pops or bulges (gd-p8).
-  - The `rose_over_top` event fires when `overflow_g` crosses 5 g upward, once per rise cycle, catch-up included. Under 5 g there's only the smear, with no event or journal line (gd-p8 and sci-p8, at 195ca22). Its journal line is written when the phase leaves `at_peak` or at the next commit, whichever comes first (mechanics §17.4). It's evaluated at step boundaries like every rule. `rose_over_top` is a new id (P8-OD-1).
+  - The `rose_over_top` event fires once between two actions (feed, adjust or discard), when `overflow_g` first reaches 5 g, catch-up included. It isn't once per rise cycle, because a starter can rise again after the fridge without a feed. Under 5 g there's only the smear. The journal line is written only at the next commit or discard, from the spilled grams, just before that action's own entry. There is no "leaves `at_peak`" trigger (mechanics §17.4 at 85d944e, sci-p8's option A). The rule is evaluated at step boundaries like every rule, and `rose_over_top` is a new id (P8-OD-1).
 - **Science checks (sci-p8, proposed):**
   - `vectors` passes with one change: V33's capacity check (200 becomes 776.5). V27 doesn't move.
   - V38 is new, for the overflow: 11 cases with ranges (spec §23.5). Sci-p8's scratch checks:
