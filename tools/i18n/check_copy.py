@@ -67,9 +67,10 @@ MUST_DISCARD = re.compile(r"^(STATUS_MOLDY_(HINT|TAP)|SMELL_MOLDY_BODY|INSPECT_\
                           r"SHARE_REASON_MOLD)$")
 # Phase 8 (D-128). The share card and every share line (sci-p8, mechanics §17.2): a record of care,
 # never a ranking or a safety or health claim. "Doubled" is banned outright: the card uses none.
+# "Seasoned" too (sci-p8's review, 2026-12-22): the card shows the seasoned stage as "Mature" (game-copy §3.9.2).
 SHARE_PREFIX = re.compile(r"^(CARD_|SHARE_|NOTIF_SHARE_|FLOUR_SHORT_)")
 SHARE_BAD = re.compile(r"(?<![a-z])(health\w*|ready to (bake|eat|use)|older|oldest|aged|immortal|doubl\w*|"
-                       r"ph|best|better|perfect\w*)(?![a-z])")
+                       r"seasoned|ph|best|better|perfect\w*)(?![a-z])")
 # the share reminder and its offer: an invitation, never guilt, hunger, streaks or counts (mechanics §17.3)
 NUDGE_PREFIX = re.compile(r"^(NOTIF_SHARE_|SHARE_OFFER_)")
 NUDGE_BAD = re.compile(r"(?<![a-z])(forget\w*|forgot\w*|miss(es|ed|ing)?|streak\w*|hungry|hunger|lonely|"
