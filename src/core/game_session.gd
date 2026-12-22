@@ -81,6 +81,12 @@ extends Node
 ## - Debug only: --max-fps=<n> replaces ACTIVE_FPS and the feed's rate (active_fps(), feed_fps()); --ignore-focus-loss
 ##   makes focus out and in no background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow
 ##   read too).
+##
+## Phase 7 (QA-P6-57, D-126): the commit frame runs no forecast. preview_feed()'s peak forecast and the feed's 22 C
+## reference (PlayerHistory.feed_ref_at_peak_s) run on worker threads (OffFrameWork) and are handed back on a later
+## frame. Anything that reads either value sooner takes it from the thread there (waiting for it if it must), so
+## every reader sees what it saw before. The lid-on save waits for the reference, at most SAVE_WAIT_MAX_FRAMES
+## frames after the commit's (D-116's "within 5 frames" holds), and any other save waits for its thread.
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -120,6 +126,12 @@ const QA_HAND_FEED_SETTINGS: String = QA_HAND_FEED_SAVE_DIR + "/settings.cfg"
 ## The QA save loop's work per frame, and how often it prints a count.
 const QA_SAVE_BUDGET_US: int = 12000
 const QA_SAVE_PRINT_EVERY: int = 50
+## QA-P6-57: a lid-on save waits for the feed's reference run (on its worker thread) at most this many process
+## frames after the commit's, then waits for the thread on that frame. QA's harness gives the save 5 frames (D-116,
+## D-121). A run that never peaks (a crumb, a pinch) is about 35 ms on the Mac (estimate), longer than 4 frames at
+## 120 Hz, so its last part may still land on the save's frame: the [timing] line says how long the main thread
+## waited.
+const SAVE_WAIT_MAX_FRAMES: int = 4
 ## Debug time travel saves go to `<save dir>` plus this suffix, never to the real save (see
 ## set_debug_time_scale()).
 const TIME_TRAVEL_SUFFIX: String = "_time_travel"
@@ -267,6 +279,9 @@ var _screen_hz: int = SCREEN_HZ_UNREAD
 ## 6D (D-116, QA-P6-40): a feed's save waits for the frame after the commit. True until _save() writes it.
 var _save_pending: bool = false
 var _save_pending_frame: int = 0
+## QA-P6-57 (D-126): forecasts taken off the frame that asked for them, and the feed's reference run among them.
+var _off_frame: OffFrameWork = OffFrameWork.new()
+var _ref_run: OffFrameWork.Run = null
 ## 6D (mechanics §16.8): the last feed's comparison inputs, captured at the commit, computed on the first
 ## feed_compare() call after it. Empty when the last apply wasn't a feed that compares.
 var _compare_in: Dictionary = {}
@@ -306,16 +321,18 @@ func _ready() -> void:
 	_wire_bus()
 
 
-## Polls the worker-thread catch-up while one runs. With no job it switches itself off, so the order of
-## _ready() and boot_async() doesn't matter.
+## Polls the worker-thread catch-up while one runs, and the off-frame forecasts (QA-P6-57). With neither it switches
+## itself off, so the order of _ready() and boot_async() doesn't matter.
 func _process(_delta: float) -> void:
+	if _off_frame.busy():
+		_off_frame.poll()
 	if _job != null:
 		if WorkerThreadPool.is_task_completed(_job_id):
 			_finish_job()
 	elif _qa_save_loop:
 		if _booted:
 			_qa_save_burst()
-	else:
+	elif not _off_frame.busy():
 		set_process(false)
 
 
@@ -345,7 +362,8 @@ func start() -> void:
 		var clock: Clock = SystemClock.new()
 		if OS.is_debug_build():
 			clock = DebugClock.new(_flags.time_scale)
-		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
+		# AC-35.5: each flag's use checks the build too, on top of DevFlags.parse()'s gate.
+		var dir: String = FIXTURE_SAVE_DIR if OS.is_debug_build() and _flags.fixture != "" else SAVE_DIR
 		var settings := SettingsStore.new()
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
@@ -355,14 +373,14 @@ func start() -> void:
 			dir = QA_HAND_FEED_SAVE_DIR
 			settings = SettingsStore.new(QA_HAND_FEED_SETTINGS)
 			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA_HAND_FEED_SAVE_DIR))
-		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
+		elif OS.is_debug_build() and _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
 		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
 		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
 		_settings.load_settings()
-	if _flags.fixture != "":
+	if OS.is_debug_build() and _flags.fixture != "":
 		boot_from_fixture(_flags.fixture)
 	elif async_catch_up:
 		boot_async()
@@ -580,6 +598,8 @@ func on_background() -> void:
 	# iOS's permission prompt makes the app inactive: the no-answer clock only runs while the app is active.
 	_stop_ask_timeout()
 	wait_for_catch_up()
+	# QA-P6-57: the off-frame forecasts finish here, so the save below and the rules have their values.
+	_off_frame.finish_all()
 	if not _booted:
 		return
 	var res: CatchUpResult = _live_sync(true)
@@ -590,7 +610,7 @@ func on_background() -> void:
 	_save()
 	if waited:
 		_print_qa_saved()
-	_update_notification()
+	_update_notification(&"background")
 
 
 ## Returning (APPLICATION_RESUMED): clock rules, catch-up, save, resumed(summary). Synchronous: tests and
@@ -636,6 +656,7 @@ func shutdown() -> void:
 	if not OS.is_debug_build():
 		return
 	wait_for_catch_up()
+	_off_frame.finish_all()
 	if _booted:
 		on_background()
 	for t: Timer in [_timer, _idle_timer]:
@@ -678,6 +699,7 @@ func shutdown() -> void:
 	_qa_saves = 0
 	_cap_held.clear()
 	_save_pending = false
+	_ref_run = null
 	_compare_in = {}
 	_compare_out = {}
 	_open_draft = null
@@ -695,6 +717,10 @@ func _notification(what: int) -> void:
 			and ignores_focus_loss():
 		return
 	match what:
+		NOTIFICATION_PREDELETE:
+			# A worker-thread forecast still running must be waited for before its Session goes (a kill in QA's
+			# harness frees the Session right after a feed). Nothing is handed back: the Session is going.
+			_off_frame.abandon()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			on_background()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
@@ -869,6 +895,8 @@ func apply(action: GameAction) -> ActionResult:
 		_append_journal(entry)
 	var event_entries: Array[JournalEntry] = _record_events(result.events)
 	_collect_releases()
+	# QA-P6-57 (D-126): a feed's 22 C reference (record_action() kept its input) runs on a worker thread, not here.
+	_start_feed_ref_run()
 	# 8. save. 6D (D-116, QA-P6-40): a feed or an adjust (the lid going on) saves on the next frame, off the commit
 	# frame; anything else at once.
 	if action.kind == &"feed":
@@ -877,7 +905,7 @@ func apply(action: GameAction) -> ActionResult:
 		_save()
 	# A pending warning-signs notification follows every change to its forecast (D-057).
 	if _notifier.is_pending() and action.kind in [&"feed", &"environment", &"discard_starter", &"start_again"]:
-		_update_notification()
+		_update_notification(action.kind)
 	# 9. signals
 	action_applied.emit(result)
 	_emit_state()
@@ -1263,8 +1291,23 @@ func forecast_feed(feed: FeedAction) -> PeakForecast:
 
 ## A feed's preview (FeedPlanner.preview()): grams, discard, forecast words, notes and the hooch step. Changes
 ## nothing. One forecast, so call it once per feed (the counter's result line), not every frame.
+## QA-P6-57 (D-126): the counter calls it on the commit frame, so its forecast runs on a worker thread and fills in
+## forecast, window_key and routine_hint on a later frame. A read before then waits for the thread, same answer.
+## Outside the tree (unit tests) nothing runs on a thread, and the first read runs the forecast.
 func preview_feed(feed: FeedAction) -> FeedPreview:
-	return FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
+	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
+	var inputs: Array = p.forecast_inputs()
+	if inputs.is_empty() or not is_inside_tree():
+		return p
+	var state: StarterState = inputs[0]
+	var env: EnvironmentState = inputs[1]
+	var action: FeedAction = inputs[2]
+	var run: OffFrameWork.Run = _off_frame.start("feed preview forecast",
+		Forecast.peak_window.bind(state.copy(), env.copy(), action.copy()), _on_preview_run.bind(p, state))
+	# A read before the thread is done waits for it rather than running the forecast twice.
+	p.wait_with(_off_frame.finish.bind(run))
+	set_process(true)
+	return p
 
 
 ## "Feed like last time" (AC-05.3): a new FeedAction equal to the last accepted feed field by field, or
@@ -1324,6 +1367,7 @@ func counter_bags() -> Array[StringName]:
 func routine_note_due() -> bool:
 	if not _booted or _job != null or _demo != null or _starter.empty or _history.last_feed.is_empty():
 		return false
+	_finish_feed_ref_run()
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed)
 	if last == null or not last.is_feed():
 		return false
@@ -1557,6 +1601,8 @@ func dump_state(path: String) -> Error:
 
 
 func build_payload() -> Dictionary:
+	# The history's last feed reference comes from its thread, not a second run (QA-P6-57).
+	_finish_feed_ref_run()
 	var journal: Array = []
 	for e: JournalEntry in _journal:
 		journal.append(e.to_dict())
@@ -1676,8 +1722,9 @@ func _finish_job() -> void:
 	var job: CatchUpJob = _job
 	_job = null
 	_job_id = -1
-	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32).
-	set_process(_qa_save_loop)
+	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32), and so does
+	# an off-frame forecast still running (QA-P6-57).
+	set_process(_qa_save_loop or _off_frame.busy())
 	_starter = job.starter
 	_env = job.env
 	_history = job.history
@@ -1709,6 +1756,8 @@ func _sync_to_clock() -> CatchUpResult:
 	elif decision.action == &"hold":
 		summary = CatchUpResult.empty(_starter.sim_time_unix)
 	else:
+		# A rule may read the last feed's reference: take it from its thread, not a second run (QA-P6-57).
+		_finish_feed_ref_run()
 		var t0: int = Time.get_ticks_usec()
 		summary = CatchUp.run_with_rules(_starter, _env, _history, _ledger, _catalog, now,
 			_clock.local_utc_offset_s(), false, _step_rules(false))
@@ -1729,6 +1778,8 @@ func _live_sync(foreground: bool) -> CatchUpResult:
 	_session_now += maxi(elapsed, 0)
 	_last_wall = now
 	_last_mono_ms += mono_delta_s * 1000
+	# A rule may read the last feed's reference: take it from its thread, not a second run (QA-P6-57).
+	_finish_feed_ref_run()
 	var res: CatchUpResult = CatchUp.run_with_rules(_starter, _env, _history, _ledger, _catalog, _session_now,
 		_clock.local_utc_offset_s(), foreground, _step_rules(foreground))
 	_refresh()
@@ -1917,6 +1968,12 @@ func _defer_save() -> void:
 func _on_save_frame() -> void:
 	if _save_pending and Engine.get_process_frames() <= _save_pending_frame:
 		return
+	# QA-P6-57: the save holds the feed's reference, still on its worker thread. It waits for it, at most
+	# SAVE_WAIT_MAX_FRAMES frames after the commit's; after that _save() waits for the thread.
+	if _save_pending and Engine.get_process_frames() - _save_pending_frame < SAVE_WAIT_MAX_FRAMES:
+		_off_frame.poll()
+		if _off_frame.is_running(_ref_run):
+			return
 	get_tree().process_frame.disconnect(_on_save_frame)
 	flush_pending_save()
 
@@ -1944,11 +2001,18 @@ func _save() -> Error:
 	_save_pending = false
 	if _store == null:
 		return ERR_UNCONFIGURED
+	# The payload holds the last feed's reference: take it from its thread rather than run it again (QA-P6-57).
+	_finish_feed_ref_run()
+	var t0: int = Time.get_ticks_usec()
 	var now: int = _clock.now_unix()
 	_meta.save_count += 1
 	_meta.saved_unix = now
 	_meta.app_version = APP_VERSION
 	var err: Error = _store.save(build_payload())
+	# Every save but QA's save loop (thousands a second): from the payload's build to the rename.
+	if not _qa_save_loop:
+		_log_timing("save write (%s, %.1f KB)" % [error_string(err), _store.last_bytes / 1024.0], -1,
+			Time.get_ticks_usec() - t0)
 	if err != OK:
 		_meta.save_count -= 1
 		if not _save_failing:
@@ -2104,14 +2168,19 @@ func _merge_move(entry: JournalEntry) -> JournalEntry:
 
 ## Plans the warning-signs notification from the current state (D-057). Not for an unnamed gifted starter.
 ## Always on the wall clock, never on a debug time scale (D-068): real_now_unix() ignores the scale and jumps.
-func _update_notification() -> void:
+## `why` names the caller in the [timing] line: &"background" (AC-20.9's forecast on background) or an action kind.
+func _update_notification(why: StringName = &"background") -> void:
 	var enabled: bool = _settings != null and _settings.notifications and not is_first_run() \
 		and _notifier.backend.permission_state() == NotifierBackend.PERMISSION_GRANTED
 	var t0: int = Time.get_ticks_usec()
 	var fire: int = _notifier.update(_starter, _env, _clock.now_unix(), _clock.local_utc_offset_s(), enabled,
 		_starter.name, _clock.real_now_unix())
 	if enabled:
-		_log_timing("notification forecast (fires at %d)" % fire, -1, Time.get_ticks_usec() - t0)
+		_log_timing("notification forecast (%s, fires at %d)" % [why, fire], -1, Time.get_ticks_usec() - t0)
+	elif why == &"background":
+		# AC-20.9 on the phone: say why no forecast ran, rather than print nothing.
+		_log_timing("notification forecast (background, not run: notifications %s, permission %s)" % [
+			"on" if _settings != null and _settings.notifications else "off", notification_permission()], -1, -1)
 
 
 ## The backend's permission changed or iOS answered. A pending request from the player turns the setting on
@@ -2181,11 +2250,52 @@ func _send_test_notification(delay_s: int) -> int:
 
 
 ## One debug line for device timings (Mac numbers are estimates, D-004). Silent in tests and release builds.
+## `elapsed_us` below 0 prints the line with no time.
 func _log_timing(what: String, steps: int, elapsed_us: int) -> void:
-	if not _log_timings:
+	if not _log_timings or not OS.is_debug_build():
 		return
 	var step_text: String = "" if steps < 0 else " %d steps," % steps
-	print("[timing] %s:%s %.1f ms" % [what, step_text, float(elapsed_us) / 1000.0])
+	var line: String = "[timing] %s" % what
+	if elapsed_us >= 0 or steps >= 0:
+		line += ":%s" % step_text
+	if elapsed_us >= 0:
+		line += " %.1f ms" % (float(elapsed_us) / 1000.0)
+	print(line)
+
+
+# ------------------------------------------------------------------ off-frame forecasts (QA-P6-57, D-126)
+## Starts the last feed's reference run (PlayerHistory.feed_ref_pending()) on a worker thread. Outside the tree
+## (unit tests) nothing polls, so the first read runs it instead, as it does on any read before the thread is done.
+func _start_feed_ref_run() -> void:
+	var input: StarterState = _history.feed_ref_pending()
+	if input == null or not is_inside_tree():
+		return
+	_finish_feed_ref_run()
+	_ref_run = _off_frame.start("feed reference", Forecast.reference_at_peak_s.bind(input.copy()),
+		_on_feed_ref_run.bind(input))
+	set_process(true)
+
+
+## Takes the reference run back now, waiting for its thread if it is still running. Nothing without one.
+func _finish_feed_ref_run() -> void:
+	if _ref_run != null:
+		_off_frame.finish(_ref_run)
+
+
+func _on_feed_ref_run(run: OffFrameWork.Run, input: StarterState) -> void:
+	if _ref_run == run:
+		_ref_run = null
+	var value: int = run.result
+	var kept: bool = _history.settle_feed_ref(input, value)
+	_log_timing("feed reference (worker thread, %s, main thread waited %.1f ms)" % [
+		"kept" if kept else "already read", float(run.waited_us) / 1000.0], -1, run.elapsed_us)
+
+
+func _on_preview_run(run: OffFrameWork.Run, preview: FeedPreview, input: StarterState) -> void:
+	var forecast: PeakForecast = run.result
+	var kept: bool = preview.settle_forecast(input, forecast)
+	_log_timing("feed preview forecast (worker thread, %s, main thread waited %.1f ms)" % [
+		"kept" if kept else "already read", float(run.waited_us) / 1000.0], -1, run.elapsed_us)
 
 
 func _feed_entry(feed: FeedAction, before: StarterState, derived_before: DerivedState) -> JournalEntry:

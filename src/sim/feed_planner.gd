@@ -37,11 +37,16 @@ static func preview(state: StarterState, env: EnvironmentState, history: PlayerH
 	elif p.timing == &"rescue":
 		p.note_key = &"FEED_RESCUE_NOTE"
 	p.hooch_step = state.hooch >= CatchUp.HOOCH_VISIBLE
-	p.forecast = Forecast.peak_window(state, env, action) if p.reason_key == &"" else PeakForecast.new()
-	p.window_key = ForecastWindow.for_forecast(p.forecast, state.sim_time_unix, now_unix, utc_offset_s)
+	if p.reason_key == &"":
+		# QA-P6-57 (D-126): the peak forecast, its {window} words and routine_hint wait for their first read (or
+		# Session's worker thread). The history half of routine_hint is read now, before the feed changes it.
+		p.wait_for_forecast(state, env, action, now_unix, utc_offset_s, routine_history_ok(history, now_unix))
+	else:
+		p.forecast = PeakForecast.new()
+		p.window_key = ForecastWindow.for_forecast(p.forecast, state.sim_time_unix, now_unix, utc_offset_s)
+		p.routine_hint = routine_hint(history, p.forecast, now_unix)
 	if env.location == &"fridge":
 		p.fit_key = &"FEED_FIT_FRIDGE"
-	p.routine_hint = routine_hint(history, p.forecast, now_unix)
 	return p
 
 
@@ -49,13 +54,21 @@ static func preview(state: StarterState, env: EnvironmentState, history: PlayerH
 ## 10 h, and the hint wasn't shown in the last 7 days. `now_unix` is real time, like recent_feed_unix.
 ## Session adds D-090's fourth condition, that the feed isn't the heartiest amount.
 static func routine_hint(history: PlayerHistory, forecast: PeakForecast, now_unix: int) -> bool:
-	if history == null or forecast == null or not forecast.has_window:
+	return routine_forecast_ok(forecast) and routine_history_ok(history, now_unix)
+
+
+## routine_hint()'s forecast half: a window whose peak, mid-range, is under 10 h.
+static func routine_forecast_ok(forecast: PeakForecast) -> bool:
+	if forecast == null or not forecast.has_window:
 		return false
-	if history.recent_feed_unix.size() < PlayerHistory.RECENT_FEEDS_CAP:
+	return (forecast.peak_min_s + forecast.peak_max_s) * 0.5 < ROUTINE_PEAK_S
+
+
+## routine_hint()'s history half: the last 3 feeds each at least 20 h apart, and no hint in the last 7 days.
+static func routine_history_ok(history: PlayerHistory, now_unix: int) -> bool:
+	if history == null or history.recent_feed_unix.size() < PlayerHistory.RECENT_FEEDS_CAP:
 		return false
 	for i: int in range(1, history.recent_feed_unix.size()):
 		if history.recent_feed_unix[i] - history.recent_feed_unix[i - 1] < ROUTINE_GAP_S:
 			return false
-	if (forecast.peak_min_s + forecast.peak_max_s) * 0.5 >= ROUTINE_PEAK_S:
-		return false
 	return history.routine_hint_unix == 0 or now_unix - history.routine_hint_unix >= ROUTINE_EVERY_S

@@ -19,6 +19,8 @@ var base_dir: String = "user://saves"
 var fault_point: StringName = &""
 ## Optional. Quarantine set stamps use it when set, else the system clock.
 var clock: Clock = null
+## The encoded size of the last save() that got as far as encoding, in bytes (the save write's [timing] line).
+var last_bytes: int = 0
 ## save.json is the file this session loaded or wrote.
 var _main_trusted: bool = false
 
@@ -44,6 +46,7 @@ func save(payload: Dictionary) -> Error:
 	if err != OK:
 		return err
 	var bytes: PackedByteArray = SaveCodec.encode(payload)
+	last_bytes = bytes.size()
 	if fault_point == &"before_tmp_write":
 		return ERR_UNAVAILABLE
 	var f: FileAccess = FileAccess.open(path_of(FILE_TMP), FileAccess.WRITE)
