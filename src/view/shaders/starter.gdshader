@@ -61,9 +61,18 @@ void vertex() {
 	if (w > 0.0) {
 		VERTEX.y = max(VERTEX.y + w * meniscus(VERTEX.xz), low_floor(VERTEX.xz));
 	}
+	// Phase 8 (art §25.8.1, Starter_Body_Brim): after every y term, nothing above the brim, and the side and cap
+	// follow the glass into the shoulder and the neck. Nothing changes below the shoulder (129 mm).
+	bool at_brim = VERTEX.y >= BRIM_H_M;
+	VERTEX.y = min(VERTEX.y, BRIM_H_M);
+	VERTEX.xz *= neck_scale(VERTEX.y);
 	v_tip = tip;
 	vec3 n = NORMAL;
-	if (NORMAL.y > 0.7 && w > 0.99) {
+	if (at_brim && NORMAL.y > 0.7 && w > 0.99) {
+		// Flattened against the brim: the cap is level there.
+		n = vec3(0.0, 1.0, 0.0);
+		NORMAL = n;
+	} else if (NORMAL.y > 0.7 && w > 0.99) {
 		// Macro normal of the displaced cap, from the height function.
 		float e = 0.002;
 		float hx = cap_height(VERTEX.xz + vec2(e, 0.0), t) - cap_height(VERTEX.xz - vec2(e, 0.0), t);

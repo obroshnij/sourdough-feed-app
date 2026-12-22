@@ -686,6 +686,10 @@ func shown_visuals(v: VisualParams) -> VisualParams:
 	s.feed_flour_m = _sm_flour
 	s.feed_water_m = _sm_water
 	s.hooch_depth = _sm_hooch
+	# Phase 8: surface_m and hooch_m ease with the level and the hooch they come from (exact once the ease lands).
+	# With nothing to scale by, 0 hands the shader back to level_m x rise and 6C's hooch share.
+	s.surface_m = v.surface_m * _sm_level / v.level_m if v.level_m > 1e-6 else 0.0
+	s.hooch_m = v.hooch_m * _sm_hooch / v.hooch_depth if v.hooch_depth > 1e-6 else 0.0
 	return s
 
 

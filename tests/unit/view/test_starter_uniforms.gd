@@ -98,7 +98,15 @@ func test_shader_constants_mirror_jar_geometry() -> void:
 	check_close(U.shader_const(path, "LUMPS_MAX_M"), JarGeometry.LUMPS_MAX_M, 0.0, 1e-9, "LUMPS_MAX_M")
 	check_close(U.shader_const(path, "BREATH_M"), JarGeometry.BREATH_M, 0.0, 1e-9, "BREATH_M")
 	check_close(U.shader_const(path, "HOOCH_MAX_M"), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "HOOCH_MAX_M")
-	check_close(JarGeometry.HOOCH_MAX_M, JarGeometry.LEVEL_MAX_M / 3.0, 0.0, 1e-9, "HOOCH_MAX_M is LEVEL_MAX_M / 3")
+	check_close(JarGeometry.HOOCH_MAX_M, VisualMapper.HOOCH_M_MAX, 0.0, 1e-9, "HOOCH_MAX_M is T1's HOOCH_M_MAX")
+	var brim: Dictionary[String, float] = {
+		"BRIM_H_M": JarGeometry.BRIM_H_M, "SHOULDER_LO_M": JarGeometry.SHOULDER_LO_M,
+		"SHOULDER_HI_M": JarGeometry.SHOULDER_HI_M, "NECK_INNER_R_M": JarGeometry.NECK_INNER_R_M,
+		"CLAMP_GAP_M": JarGeometry.CLAMP_GAP_M,
+	}
+	for c: String in brim:
+		check_close(U.shader_const(path, c), brim[c], 0.0, 1e-9, c)
+	check_close(U.shader_const(path, "GLASS_INNER_R_M"), JarGeometry.INNER_RADIUS_M, 0.0, 1e-9, "GLASS_INNER_R_M")
 
 
 ## Art §24.3's table: the 6C band keeps its share of the fed column (50, 150 and 200 g at hooch 1.0 and 0.1).
@@ -111,6 +119,10 @@ func test_hooch_band_follows_the_fill() -> void:
 	for r: Array in rows:
 		var th: float = JarGeometry.hooch_th(r[1] as float, (r[0] as float) * per_g)
 		check_close(th, r[2] as float, 0.0, 2e-6, "%s g at hooch %s" % [r[0], r[1]])
-	check_close(JarGeometry.hooch_th(1.0, 0.060), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "capped")
+	check_close(JarGeometry.hooch_th(1.0, 0.090), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "capped at 25 mm")
 	var src: String = U.source("res://src/view/shaders/starter_common.gdshaderinc")
 	check(src.contains("hooch_depth * level_m / 3.0"), "the shader uses the fed level_m")
+	# Phase 8: T1's hooch_m wins when given, still capped.
+	check_close(JarGeometry.hooch_th(1.0, 0.030, 0.0123), 0.0123, 0.0, 1e-9, "hooch_m when given")
+	check_close(JarGeometry.hooch_th(1.0, 0.030, 0.040), JarGeometry.HOOCH_MAX_M, 0.0, 1e-9, "hooch_m capped")
+	check(src.contains("if (hooch_m > 0.0)"), "the shader reads hooch_m first")
