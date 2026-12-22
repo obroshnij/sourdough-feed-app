@@ -16,6 +16,10 @@ var _tree: SceneTree = null
 var _rig: OrbitCamera = null
 var _nodes: Array[Node] = []
 var _size: Vector2 = Vector2.ZERO
+## Phase 8 (D-128, ux §26.8, architecture §18.7): a one-finger horizontal drag turns the jar (OrbitCamera's
+## jar_turned) and the yaw stays home. Before T2's free turn the same drag orbits the yaw. _swept() reads both, so
+## "the drag reached the camera" holds either way.
+var _turned_pt: Array[float] = [0.0]
 
 
 func before_each() -> void:
@@ -24,6 +28,9 @@ func before_each() -> void:
 	_rig = OrbitCamera.new()
 	_tree.root.add_child(_rig)
 	_rig.set_process(false)
+	_turned_pt[0] = 0.0
+	if _rig.has_signal(&"jar_turned"):
+		_rig.connect(&"jar_turned", func(dx_pt: float) -> void: _turned_pt[0] += absf(dx_pt))
 	_nodes = [_rig]
 	_size = _tree.root.get_visible_rect().size
 
@@ -46,15 +53,18 @@ func test_ac_03_10_a_jar_drag_crosses_the_bar_and_ends_cleanly() -> void:
 	var start := Vector2(_size.x * 0.2, _size.y * 0.2)
 	_touch(0, start, true)
 	check(_rig.gestures.is_claimed(0), "the camera claims a finger that starts on the jar")
-	var yaw_at_bar: float = 0.0
+	var swept_at_start: float = _swept()
+	var swept_at_bar: float = NAN
 	var pos: Vector2 = start
 	for i: int in 24:
 		pos += Vector2(_size.x * 0.025, _size.y * 0.03)
 		_drag(0, pos)
-		if yaw_at_bar == 0.0 and bar.get_global_rect().has_point(pos):
-			yaw_at_bar = _rig.yaw
+		if is_nan(swept_at_bar) and bar.get_global_rect().has_point(pos):
+			swept_at_bar = _swept()
 	check(bar.get_global_rect().has_point(pos), "the finger ends over the bar")
-	check(yaw_at_bar != 0.0 and _rig.yaw != yaw_at_bar, "the orbit continues over the bar (%.2f then %.2f)" % [yaw_at_bar, _rig.yaw])
+	check(not is_nan(swept_at_bar) and swept_at_bar != swept_at_start and _swept() != swept_at_bar,
+		"the drag keeps turning the jar (or orbiting) over the bar (%.2f, then %.2f at the bar, then %.2f)"
+		% [swept_at_start, swept_at_bar, _swept()])
 	_touch(0, pos, false)
 	check(not _rig.gestures.is_claimed(0), "the release over the bar reaches the camera: no finger stays claimed")
 	check_eq(pressed[0], 0, "the bar's button never fires")
@@ -78,6 +88,7 @@ func test_ac_03_11_a_scrim_drag_never_moves_the_camera() -> void:
 		_drag(0, pos)
 	_touch(0, pos, false)
 	check_eq(Vector3(_rig.yaw, _rig.pitch, _rig.zoom), before, "the camera never moved")
+	check_eq(_turned_pt[0], 0.0, "and the jar never turned")
 	_nodes.erase(scrim)
 	scrim.free()
 	var bar: Button = _bar()
@@ -90,6 +101,7 @@ func test_ac_03_11_a_scrim_drag_never_moves_the_camera() -> void:
 		_drag(1, pos)
 	_touch(1, pos, false)
 	check_eq(Vector3(_rig.yaw, _rig.pitch, _rig.zoom), before, "dragging from the bar over the jar never orbits")
+	check_eq(_turned_pt[0], 0.0, "or turns the jar")
 
 
 ## AC-03.12: 10,000 random touch events (1 to 3 fingers, random indices, out-of-order and canceled
@@ -134,16 +146,22 @@ func test_ac_03_12_ten_thousand_random_touches() -> void:
 	check(_rig.gestures.fingers.is_empty(), "no finger is left claimed")
 	for i: int in 240:
 		_rig._process(1.0 / 60.0)
-	var yaw_before: float = _rig.yaw
+	var swept_before: float = _swept()
 	var start := Vector2(_size.x * 0.3, _size.y * 0.2)
 	_touch(0, start, true)
 	for i: int in 10:
 		_drag(0, start + Vector2(_size.x * 0.03 * (i + 1), 0.0))
 	_touch(0, start + Vector2(_size.x * 0.3, 0.0), false)
-	check(absf(_rig.yaw - yaw_before) > 0.5, "afterwards a one-finger drag orbits normally (%.2f to %.2f)" % [yaw_before, _rig.yaw])
+	check(absf(_swept() - swept_before) > 0.5,
+		"afterwards a one-finger drag turns the jar (or orbits) normally (%.2f to %.2f)" % [swept_before, _swept()])
 
 
 # ------------------------------------------------------------------ helpers
+
+## How far one-finger drags have swept so far: the yaw (before the free turn) plus the jar's turn in pt (after it).
+func _swept() -> float:
+	return _rig.yaw + _turned_pt[0]
+
 
 ## A STOP button across the bottom fifth of the window: the action bar.
 func _bar() -> Button:
