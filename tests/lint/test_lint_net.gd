@@ -15,6 +15,7 @@ const SRC_DIR := "res://src"
 const PROJECT_FILE := "res://project.godot"
 const NATIVE_DIR := "res://native"
 const NATIVE_IOS_DIR := "res://native/ios"
+const THIRD_PARTY_DIR := "res://third_party"
 const PLUGIN_DIR := "res://ios/plugins"
 const OUR_GDIP := "res://ios/plugins/SourdoughIOS.gdip"
 
@@ -86,6 +87,16 @@ func test_lint_net_native_has_no_network_apis() -> void:
 			"" if DirAccess.dir_exists_absolute(NATIVE_DIR) else " (native/ isn't in the repo yet)"])
 	check(found.is_empty(), "native code imports only Foundation and UIKit (architecture §18.1), %d files:\n%s"
 			% [files.size(), "\n".join(found)])
+	# QA's addition: the vendored notification plugin's own source (D-072 reviewed it by hand) gets the same scan, so
+	# an update of it can't bring a network call in unread. Its headers and Objective-C++ only, not Godot's.
+	var vendored: PackedStringArray = QaCode.find_all(THIRD_PARTY_DIR, NATIVE_SOURCE_EXTS)
+	var third: PackedStringArray = PackedStringArray()
+	for path: String in vendored:
+		third.append_array(QaCode.hits(path, _code(path), rules))
+	print("    third_party/: %d native files scanned" % vendored.size())
+	check(vendored.size() >= 1, "third_party/ holds the notification plugin's native source (%d files)" % vendored.size())
+	check(third.is_empty(), "vendored native code makes no network call, %d files:\n%s" % [vendored.size(),
+			"\n".join(third)])
 
 
 func test_lint_net_plugins_link_no_network_framework() -> void:
