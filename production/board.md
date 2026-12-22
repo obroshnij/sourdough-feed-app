@@ -1,6 +1,15 @@
 # Production board
 
-Owner: director (the only writer). Teammates report by message. Last updated 2026-12-19.
+Owner: director (the only writer). Teammates report by message. Last updated 2026-12-22.
+
+## Phase 7: polish and fixes (D-125)
+
+The user's pick after 6D: no new features. The scope is QA's backlog of open findings, PERF-6D point 5's commit frame, and the device checks 6D left. The plan goes to the user before any build work starts.
+
+| Step | Owner | Status |
+|---|---|---|
+| Record the 6D device run (build 87963b3) in the test plan, open the commit-frame finding, and list every open item as the Phase 7 backlog | `qa-engineer` | in progress |
+| Phase 7 plan from the backlog: scope, owners, order, exit gate | director | waits on QA's backlog |
 
 ## Phase 6: hands-on starter care (branch `phase-6-hands-on`, D-085)
 
@@ -33,7 +42,7 @@ The user's list after playing Phase 5 on the iPhone. iOS only, free provisioning
 | 6D build wave 2: T1's core, T2's view with art's props, T3's counter flow and the controls rule | `t1-core`, `t2-view`, `t3-ui`, `qa-engineer` | done, merged at d622dec (2026-12-19): T1's core (732449e, 50a7a41, PERF-03 fix 76bb7f0), T2's view (797bf05, art 74c493b), T3's counter (d5543c9), QA's batches 1 and 2 (to b4f459c), sound's retirement (ab4b20a), ux, narr and gd docs. D-121, D-122 |
 | 6D build wave 3: remove the 6A and 6C code, copy and tests; QA-P6-50 and QA-P6-51 | `t1-core`, `t2-view`, `t3-ui`, `qa-engineer`, `narrative-designer`, `sourdough-scientist`, `tech-architect` | done, merged and pushed at 8ed5acc (2026-12-19): RESULT 1067 passed, 0 failed, 0 skipped, lints 7 passed, layout matrix 18 views PASS (Mac estimate). Then 53f0059: the last copy key (823 strings) and QA's AC-42.16 and HF-18 tests. D-123 |
 | 6D remaining tests: close stir, feedback, away, HF-19, B7, feed pace, crumb look | `qa-engineer` | done, merged at 38f2018: HF-04b, AC-42.16 to 42.18, AC-42.22, AC-42.27, HF-18, HF-19, BT-24 to 28, PERF-6D-mac, the crumb look check. QA-P6-52 (T2 f32a02b) pairs with QA's limit back to 0 |
-| Exit 6D: rows green under `--strict` on a fresh clone, the layout matrix on the SE 3 and the 17 Pro Max, a build on the user's iPhone with the `[feed]` lines, the 120 fps check (OD-65) and the crumb cost (PERF-6D) | director | Mac gate passed on a fresh clone of 38f2018 (2026-12-19): RESULT 1090 passed, 0 failed, 0 skipped, lints 7 passed; layout matrix 18 views PASS; perf_6d_mac PASS; crumb look PASS (Mac estimates). iPhone 13 Pro (device), build 5278b89, 2026-12-19: 0 script errors; at 60 every feed holds 2 refreshes a frame, 0 frames over 33.4 ms, 0 cap changes, 0 region changes, largest prop step 22.5 mm (PERF-6D points 1 to 4 and 6); at `--max-fps=120` 99.45% of frames in the 120 Hz bucket and an 11.5 mm step (OD-65 bars pass); a crumb feed holds 60 and home reads 30.5 fps at its 30 cap (point 7). Open: point 5 waits on QA-P6-53 (t2-smooth), QA-P6-54 cleanup, the OD-65 ruling and the crumb look wait on the user's answers, then the user's hands-on check |
+| Exit 6D: rows green under `--strict` on a fresh clone, the layout matrix on the SE 3 and the 17 Pro Max, a build on the user's iPhone with the `[feed]` lines, the 120 fps check (OD-65) and the crumb cost (PERF-6D) | director | Mac gate passed on a fresh clone of 38f2018 (2026-12-19): RESULT 1090 passed, 0 failed, 0 skipped, lints 7 passed; layout matrix 18 views PASS; perf_6d_mac PASS; crumb look PASS (Mac estimates). iPhone 13 Pro (device), build 5278b89, 2026-12-19: 0 script errors; at 60 every feed holds 2 refreshes a frame, 0 frames over 33.4 ms, 0 cap changes, 0 region changes, largest prop step 22.5 mm (PERF-6D points 1 to 4 and 6); at `--max-fps=120` 99.45% of frames in the 120 Hz bucket and an 11.5 mm step (OD-65 bars pass); a crumb feed holds 60 and home reads 30.5 fps at its 30 cap (point 7). Open: point 5 waits on QA-P6-53 (t2-smooth), QA-P6-54 cleanup, the OD-65 ruling and the crumb look wait on the user's answers, then the user's hands-on check. **Closed 2026-12-22 (D-125):** on build 87963b3 with no flags, a dry crumb ran at 120 throughout: 99.9% of frames in one refresh, max frame 15.8 ms, 11.3 mm per refresh, 0 cap changes, 0 region changes, `crumb` 0.99, 0 RGB8 warnings. The commit frame reads 108.3 ms (over point 5's 50 ms line, an S3 for Phase 7). The normal feed with touches, EC-74's turn, Low Power Mode and home after a crumb relaunch move to Phase 7 by the user's call |
 | 6D dry crumb look (OD-21) | `art-director`, then T1 and T2 | done, merged in wave 2: art's looks (58c6148), T1's `crumb` and `liquid` mapping, T2's shader. Its cost on the iPhone waits for the device build (PERF-6D) |
 | 6D copy, sound review, QA rewrites and golden traces T27 to T31 | `narrative-designer`, `sound-designer`, `qa-engineer` | copy merged (4f67e3f to a256496, 901 strings, sci-6d's safety review with no blockers); sound set merged (5fb9bc8 to d53a560); golden traces merged (bfc6679, 8cabb14, 09f2bfe; DIFF-01 replays T27 to T31 from T1's `p6d_core`). QA's test plan rewrite continues |
 | Exit 6A: rows green under `--strict` on a fresh clone, the layout matrix at 4 sizes and 3 text sizes, a build on the user's iPhone | director | Gate passed on a fresh clone of 2534963 (all of 6A, with T1's planner removal and QA's LINT-14): RESULT 763 passed, 0 failed, 0 skipped; lints 7 passed; tests 655 s; PERF-03 227.9 ms (Mac estimate). Layout matrix PASS, 72 views, 0 crashed (Mac estimate). iPhone 13 Pro (device), iOS 26.6, baked build, 9,919 KiB PCK: Metal 4.0 Forward Mobile, Apple A15 GPU; 0 script errors; main.tscn in 473 ms and the first jar frame at 714.1 ms after engine start; idle 30.5 fps, longest frame 34.0 ms. The 1 engine error is the engine's own `mouse_get_position` line, also in Phase 5 runs (not from 6A). Waiting for the user's check (MAN-P6A) |
@@ -217,4 +226,5 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | 3. Vertical slice | Merged into `main` (PR #2) |
 | 4. Polish and the rest of the MVP | Merged into `main` (PR #3) |
 | 5. Mobile validation | Merged into `main` (PR #4) |
-| 6. Hands-on starter care | In progress on `phase-6-hands-on` (D-085) |
+| 6. Hands-on starter care | Done (D-125), on `phase-6-hands-on`, waiting on the user's review to merge into `main` |
+| 7. Polish and fixes | Planning (D-125) |
