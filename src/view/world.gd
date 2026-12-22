@@ -404,9 +404,13 @@ func follow_visuals(p: VisualParams) -> void:
 		# The fed fields jump; the band snap waits for T1's settle beat (or the timeout).
 		if _band_from < 0.0:
 			_band_from = easer.shown.level_m
-		# The table heights (surface_m, hooch_m) move with level_m and rise, and the feed wipes the smear.
+		# The table heights (surface_m, hooch_m) move with level_m and rise, the feed wipes the smear, and the side
+		# bubbles start over with the fresh paste.
 		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth",
-				&"surface_m", &"hooch_m", &"spill_g", &"spill_dry"])
+				&"surface_m", &"hooch_m", &"spill_g", &"spill_dry", &"side_density", &"side_size"])
+	elif easer.pending_changed and easer.is_settled():
+		# A copied-through field (the smear's spill_g, say) changed with nothing easing: _process won't show it.
+		_show(easer.shown)
 
 
 ## Moves the jar to a place (art-direction.md §19.4): the set and lights cross-fade while the jar
@@ -1541,6 +1545,8 @@ func _show(p: VisualParams) -> void:
 	else:
 		_band_from = -1.0
 	var cover_was: StringName = jar.lid_cover()
+	# Art §25.8.1: the smear hides during a feed, which wipes it.
+	jar.smear_blocked = (hand_feed != null and hand_feed.active) or feed.active()
 	jar.apply_visuals(shown, band_level)
 	_set_starter_for_camera(shown)
 	if jar.lid_cover() != cover_was:
@@ -2126,6 +2132,8 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		rig.feed_frame(rig.home_pose(), HandFeedView.EXIT_S)
 		if shown != null:
 			follow_visuals(shown)
+			# The feed wiped the smear (art §25.8.1): it never eases away under the props going out.
+			easer.snap_fields([&"spill_g", &"spill_dry"])
 	else:
 		_cut_cost = feed_cut_end
 		_on_cut(ENDING_FADE_S if ending != JarDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)

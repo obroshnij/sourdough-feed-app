@@ -11,6 +11,8 @@ const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
 ## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
 const STARTER_FOOT_TOP_M: float = 0.004
 const LINER_SHADER: String = "res://src/view/shaders/liner.gdshader"
+## Phase 8 (art §25.8.1): the overflow smear on Overflow_Smear.
+const SMEAR_SHADER: String = "res://src/view/shaders/smear.gdshader"
 const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
 const BACKDROP_SHADER: String = "res://src/view/shaders/backdrop.gdshader"
@@ -40,6 +42,12 @@ var floor_y: float = JarGeometry.FLOOR_Y_M
 
 var starter_mat: ShaderMaterial
 var liner_mat: ShaderMaterial
+## Phase 8 (art §25.8.1): starter that ran down the outside. Shown while VisualParams.spill_g > 0, except during a
+## feed (smear_blocked, set by World) and in the empty jar.
+var smear: MeshInstance3D
+var smear_mat: ShaderMaterial
+var smear_blocked: bool = false
+var _empty: bool = false
 var counter_mat: ShaderMaterial
 var backdrop_mat: ShaderMaterial
 var lid_mat: ShaderMaterial
@@ -82,6 +90,7 @@ func bind(model: Node3D) -> PackedStringArray:
 	liner = model.find_child(String(JarGeometry.NODE_LINER), true, false) as MeshInstance3D
 	band = model.find_child(String(JarGeometry.NODE_BAND), true, false) as MeshInstance3D
 	counter = model.find_child(String(JarGeometry.NODE_COUNTER), true, false) as MeshInstance3D
+	smear = model.find_child(String(JarGeometry.NODE_SMEAR), true, false) as MeshInstance3D
 	# Phase 8 (art §25.8.1): the brim starter and liner replace the old two, which stay in the GLB, hidden. The old
 	# meshes stay in use on the brim nodes while nothing reaches the shoulder (JarGeometry.BRIM_MESH_FROM_M).
 	var old_body: MeshInstance3D = model.find_child(String(JarGeometry.NODE_STARTER_OLD), true, false) as MeshInstance3D
@@ -106,7 +115,7 @@ func bind(model: Node3D) -> PackedStringArray:
 	var floor_node: Node3D = model.find_child(String(JarGeometry.NODE_FLOOR), true, false) as Node3D
 	if floor_node != null:
 		floor_y = floor_node.position.y
-	for mi: MeshInstance3D in [glass, starter, liner, band]:
+	for mi: MeshInstance3D in [glass, starter, liner, band, smear]:
 		if mi != null:
 			var extras: Dictionary = mi.get_meta("extras", {}) as Dictionary
 			contract_errors.append_array(JarGeometry.check_extras(StringName(mi.name), extras))
@@ -170,6 +179,12 @@ func _make_materials() -> void:
 	if liner != null:
 		liner.material_override = liner_mat
 		liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if smear != null:
+		smear_mat = ShaderMaterial.new()
+		smear_mat.shader = load(SMEAR_SHADER) as Shader
+		smear.material_override = smear_mat
+		smear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smear.visible = false
 	if glass != null:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var axis: Vector3 = glass.global_position if glass.is_inside_tree() else glass.position
@@ -302,6 +317,9 @@ func starter_materials() -> Array[ShaderMaterial]:
 func apply_visuals(p: VisualParams, band_level_m: float = -1.0) -> void:
 	visuals = p
 	StarterUniforms.apply(p, starter_materials())
+	if smear_mat != null:
+		StarterUniforms.apply_smear(p, smear_mat)
+	_update_smear()
 	_pick_meshes()
 	if pops != null:
 		pops.set_params(p)
@@ -364,8 +382,21 @@ func _jar_space(n: Node3D) -> Transform3D:
 	return t
 
 
-## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops.
+## The smear shows while the sim has spilled grams, except during a feed (which wipes it) and in the empty jar.
+func set_smear_blocked(blocked: bool) -> void:
+	smear_blocked = blocked
+	_update_smear()
+
+
+func _update_smear() -> void:
+	if smear != null:
+		smear.visible = visuals != null and visuals.spill_g > 0.0 and not smear_blocked and not _empty
+
+
+## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops, no smear.
 func set_empty(empty: bool) -> void:
+	_empty = empty
+	_update_smear()
 	for mi: MeshInstance3D in [starter, liner, band]:
 		if mi != null:
 			mi.visible = not empty
@@ -426,7 +457,11 @@ func set_tier(t: QualityTier.Tier) -> void:
 
 ## The per-renderer grade (ViewLook) and the light directions the glass highlights follow.
 func apply_look(look: ViewLook, key_dir: Vector3, rim_dir: Vector3) -> void:
-	for m: ShaderMaterial in starter_materials():
+	var graded: Array[ShaderMaterial] = starter_materials()
+	if smear_mat != null:
+		graded.append(smear_mat)
+		smear_mat.set_shader_parameter(&"clearcoat_on", look.clearcoat_on)
+	for m: ShaderMaterial in graded:
 		m.set_shader_parameter(&"grade_saturation", look.starter_saturation)
 		m.set_shader_parameter(&"grade_value", look.starter_value)
 	starter_mat.set_shader_parameter(&"backlight_k", look.backlight_k)
