@@ -42,6 +42,8 @@ counter's front edge and run from the wall top down to y -1.10, and the cabinet 
 bands. The far camera of the shortest jar bands (1.5 m, frustum widened) then never sees past the
 set. That camera can leave the circle near a side return: back-face culling makes the near return
 see-through, as it must be (§18.2).
+Colors (Phase 8, D-128): direction B "Cobalt Morning", cobalt tiles with warm off-white grout and
+cabinet paint, baked under B's lights and world (the palette block below, art-direction §25.8.4).
 Godot axes in comments (+Y up, the jar front faces +Z). Blender: (x, -z, y).
 """
 
@@ -106,13 +108,56 @@ PAD_ROWS = ((452, 454, 451), (454, 456, 456), (552, 554, 551), (554, 556, 556),
             (592, 594, 591), (594, 596, 596), (632, 640, 631))   # (first, end, copy of row)
 PHASE3_ROWS = ((TOP_ROWS, 0, 448), (CAB_ROW0, 452, 60))         # (row here, Phase 3 row, rows)
 
+# --- Palette: direction B "Cobalt Morning" (D-128, art-direction §25.4 and §25.8.4) ----------
+# Phase 3 to 7 was sage tile #A3B69F / #97AB91, grout #DCD4C4, cabinet #D6CCBA. B keeps the kitchen
+# cozy with warm off-whites around the cobalt: grout and cabinet both sit at hue 40, and the floor
+# tone and the night lamp stay warm oak and #FFD7A8. Nothing here is under hue 25 at S over 50% (§2.3).
+TILE_A, TILE_B = "#2F4E7A", "#3A5C8C"   # glazed cobalt, two tones
+GROUT = "#E8E2D6"                       # warm off-white
+CABINET = "#ECE8E0"                     # warm white paint; reads darker in the counter's shade
+# B's lights and world as multipliers of the signed-off rig (bj.setup_lights_camera: key KEY_W, fill
+# 0.16, rim 0.85 and top 0.15 of it). The day wall is baked under them, so it matches the jar that T2
+# lights with the same values in Godot (§25.4). The night bake is the lamp alone, as before.
+LIGHTS_B = {"Key": ("#FAF3E8", 1.30, 1.00), "Fill": ("#E4EBF5", 1.15, 0.16),
+            "Rim": ("#F2F6FC", 1.25, 0.85), "Top": ("#F7F8FA", 1.10, 0.15)}
+WORLD_B = ("#EEF0F2", "#4E545C", 1.10)  # world top, bottom, strength multiplier
+
+
+def apply_palette():
+    """The kitchen's tile and grout go into build_jar's color table, which mat_wall_tiles() reads, so
+    every script that draws the wall (build_jar.py's previews, build_places.py's proofing box bake) draws
+    B's tiles. render_p8_directions.py still swaps in each direction's own and restores them."""
+    bj.C["tile_a"], bj.C["tile_b"] = TILE_A, TILE_B
+    bj.C["grout"] = GROUT
+
+
+apply_palette()
+
+
+def apply_lights_b(sc):
+    """B's light colors, energies and world on a scene built with bj.setup_lights_camera and
+    bj.setup_world (the same recipe as render_p8_directions.apply_direction)."""
+    for ob in sc.objects:
+        if ob.type == "LIGHT" and ob.name in LIGHTS_B:
+            hexc, mul, base = LIGHTS_B[ob.name]
+            ob.data.color = bj.hexcol(hexc)[:3]
+            ob.data.energy = bj.KEY_W * base * mul
+    nodes = sc.world.node_tree.nodes
+    top, bottom, wmul = WORLD_B
+    nodes["Background"].inputs["Strength"].default_value = bj.WORLD_STRENGTH * wmul
+    for nd in nodes:
+        if nd.bl_idname == "ShaderNodeMix":
+            ins = [s for s in nd.inputs if s.type == "RGBA"]
+            ins[0].default_value = bj.hexcol(bottom)
+            ins[1].default_value = bj.hexcol(top)
+
+
 # --- Bake ----------------------------------------------------------------------------------
 BAKE_PX_PER_M = 500.0     # 2 mm texels before the blur
 BLUR_SIGMA_M = bks.BLUR_SIGMA_M      # 8 mm at the back, as the card (§17)
 BLUR_STEP_M = 0.002       # the lens blur blends fixed-sigma passes at most 2 mm apart
 LENS_D, LENS_FOCUS = bj.CAM_DIST, 0.556   # preview pose: camera to jar, focus distance (§7)
 CAB_SIGMA_M = 0.005       # the cabinet front sits nearer than focus: less blur
-CABINET = "#D6CCBA"       # warm greige paint; reads darker in the counter's shade
 CAB_DOOR_W = 0.60         # doors centered on the jar, drawer line 0.15 m under the counter top
 FLOOR = "#7A6450"         # warm oak floor tone, darker than the counter (seen only in the rubber bands)
 SIDE_MARGIN_M = 0.07      # a side return is blurred with this much of the arc beyond its seam (3 sigma)
@@ -729,6 +774,7 @@ def bake_scene(night):
         add_night_lamp(coll)
     else:
         bj.setup_lights_camera(coll)
+        apply_lights_b(sc)
     bj.setup_render(64, 100)
     return parts
 
@@ -1052,6 +1098,7 @@ def preview_scene(sky_check=False):
         nt.links.new(flag.outputs[0], mix.inputs[2])
         nt.links.new(mix.outputs[0], out.inputs["Surface"])
     bj.setup_lights_camera(coll)
+    apply_lights_b(sc)
     bj.setup_render(48, 100)                               # Cycles, AgX Medium High Contrast (§7)
     sc.camera.data.dof.use_dof = False                     # Godot on a phone has no DOF
     bj.apply_state("at_peak", objs, sv, lv)
@@ -1112,8 +1159,17 @@ def previews(samples):
     cam = sc.camera
     # 1. The §7 preview pose at full size, to measure the tile row against the signed-off check.
     arr = render_to_array(sc, bj.RENDER_RES[0], bj.RENDER_RES[1], max(samples, 64))
-    print("CHECK yaw 0 preview pose, tile row (360, 150): %s. Signed-off card check: #A49F80 (H 52, S 22%%, V 64%%)"
+    print("CHECK yaw 0 preview pose, tile row (360, 150): %s. Direction B's design plate read the wall at "
+          "#32608F (H 210); Phase 3 to 7's sage card check was #A49F80 (H 52, S 22%%, V 64%%)"
           % patch_hsv(arr, 360, 150))
+    res = arr.reshape(-1, 3)
+    mx, mn = res.max(1), res.min(1)
+    sat = np.where(mx > 1e-6, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+    d = np.maximum(mx - mn, 1e-6)
+    hue = np.where(mx == res[:, 0], (60 * (res[:, 1] - res[:, 2]) / d) % 360,
+                   np.where(mx == res[:, 1], 60 * (res[:, 2] - res[:, 0]) / d + 120, 60 * (res[:, 0] - res[:, 1]) / d + 240))
+    print("CHECK reserved hues (§2.3, hue under 25 at S over 50%%) in the preview pose: %.3f%%"
+          % (100.0 * float(((hue < 25) & (sat > 0.5)).mean())))
     # 2. The sheet: six phone-shaped frames (390 x 844 aspect), 200 x 433.
     pw, ph = 200, 433
     sheet = np.zeros((ph * 2, pw * 3, 3))
