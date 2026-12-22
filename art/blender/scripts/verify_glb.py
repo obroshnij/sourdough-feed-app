@@ -364,6 +364,20 @@ PROPS_DRAW_SURFACES = 9         # one per prop; the scale's Label3D is one more 
 CODES = (0.0, 0.25, 0.5, 1.0)
 GAP_MIN = 0.005                 # props on the counter keep 5 mm apart at every height
 GAP_NEAR = 0.03                 # pairs farther apart than this (bounding boxes) are reported as "> 30"
+# P8 container labels (art §25.3, §25.8.3): one child mesh per container under its prop, exported hidden
+# (KHR_node_visibility) until T2 shows them with a Label3D each. Not in QA's 2,600 props cap.
+LABELS = {
+    "Label_White_Bread": BAG + "white_bread",
+    "Label_Whole_Wheat": BAG + "whole_wheat",
+    "Label_Rye": BAG + "rye",
+    "Label_Spelt": BAG + "spelt",
+    "Label_Water": "Prop_Water_Jug",
+}
+LABEL_EXTRAS = ("text_key", "panel_center_m", "panel_size_m", "front_normal", "label3d_yaw_deg", "word_bottom_m",
+                "baseline_cap_k", "inner_width_m", "cap_max_m", "font", "font_weight", "font_size", "cap_em",
+                "pixel_size_lookdev", "modulate", "label3d", "pixel_size_rule", "t2_switch")
+LABEL_TRI_CAP = 600             # all five together; 5 more draw calls (+ 5 Label3D) while T2 shows them
+LABEL_CAP_MAX = 0.011
 
 
 def _hull(pts):
@@ -486,7 +500,7 @@ def verify_props(path, g, binary):
     errors = []
     acc = g["accessors"]
     by_name = {n.get("name"): n for n in g["nodes"]}
-    extra = sorted(set(by_name) - set(PROPS) - set(PROP_EMPTIES))
+    extra = sorted(set(by_name) - set(PROPS) - set(PROP_EMPTIES) - set(LABELS))
     if extra:
         errors.append("unexpected nodes: " + ", ".join(extra))
     if [m["name"] for m in g.get("materials", [])] != ["M_Prop"]:
@@ -643,6 +657,7 @@ def verify_props(path, g, binary):
         else:
             print("info: %s is %.1f mm from %s (the feed uses Spot_Lid_Feed)" % (label, worst[0] * 1000.0, other))
     print("props: %d tris (cap %d), %d surfaces (+ the scale's Label3D)" % (total, PROPS_TRI_CAP, surfaces))
+    label_total = verify_labels(g, binary, by_name, errors)
     if total > PROPS_TRI_CAP:
         errors.append("props are %d tris, over the %d cap" % (total, PROPS_TRI_CAP))
     if surfaces != PROPS_DRAW_SURFACES:
@@ -664,6 +679,10 @@ def verify_props(path, g, binary):
                   % (cover + ":", base + node_tris(cover), wall, total, vis, VISIBLE_BUDGET))
             if vis > VISIBLE_BUDGET:
                 errors.append("feed set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
+            # Information only while the labels ship hidden: the same set once T2 shows them.
+            shown = vis + label_total
+            print("  info: with the labels shown %d tris%s" % (
+                shown, "" if shown <= VISIBLE_BUDGET else ", %d over the budget" % (shown - VISIBLE_BUDGET)))
     else:
         errors.append("jar_v0.glb or kitchen_wall.glb not found next to the props; feed set not checked")
     if errors:
@@ -672,7 +691,79 @@ def verify_props(path, g, binary):
             print("  -", e)
         sys.exit(1)
     print("PASS: props nodes, identity rotation/scale, positions, one M_Prop surface each, vertex codes, UVs, extras, "
-          "footprints, %d tris, feed set under 16k" % total)
+          "footprints, %d tris, feed set under 16k; %d hidden labels, %d tris" % (total, len(LABELS), label_total))
+    return total
+
+
+def verify_labels(g, binary, by_name, errors):
+    """The P8 container labels: each a hidden child of its prop with no transform of its own, one M_Prop
+    surface, plain code only, and the Label3D placement in its extras. Returns their triangle total."""
+    acc = g["accessors"]
+    index = {n.get("name"): i for i, n in enumerate(g["nodes"])}
+    used = g.get("extensionsUsed", [])
+    if "KHR_node_visibility" not in used:
+        errors.append("extensionsUsed has no KHR_node_visibility (the labels must ship hidden)")
+    if "KHR_node_visibility" in g.get("extensionsRequired", []):
+        errors.append("KHR_node_visibility is in extensionsRequired; it belongs in extensionsUsed only")
+    total = 0
+    for name, parent in LABELS.items():
+        n = by_name.get(name)
+        if n is None:
+            errors.append("missing label node " + name)
+            continue
+        par = by_name.get(parent)
+        if par is None or index[name] not in par.get("children", []):
+            errors.append("%s is not a child of %s" % (name, parent))
+        if any(k in n for k in ("translation", "rotation", "scale", "matrix")):
+            errors.append("%s has its own transform (it must sit at its prop's origin)" % name)
+        vis = n.get("extensions", {}).get("KHR_node_visibility", {})
+        if vis.get("visible") is not False:
+            errors.append("%s is not hidden (KHR_node_visibility visible false)" % name)
+        if n.get("children"):
+            errors.append("%s has children" % name)
+        prims = g["meshes"][n["mesh"]]["primitives"] if "mesh" in n else []
+        if len(prims) != 1:
+            errors.append("%s has %d surfaces, expected 1" % (name, len(prims)))
+            continue
+        p = prims[0]
+        a = p["attributes"]
+        if any(attr not in a for attr in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0")):
+            errors.append("%s lacks POSITION, NORMAL, TEXCOORD_0 or COLOR_0" % name)
+            continue
+        if "material" not in p or g["materials"][p["material"]]["name"] != "M_Prop":
+            errors.append(name + " is not on M_Prop")
+        col = read_attr(g, binary, a["COLOR_0"])
+        uv = read_attr(g, binary, a["TEXCOORD_0"])
+        if any(abs(c[3]) > 1.0 / 255.0 for c in col):
+            errors.append("%s has a non-plain vertex code (labels are code 0)" % name)
+        if min(min(u) for u in uv) < -1e-6 or max(max(u) for u in uv) > 1 + 1e-6:
+            errors.append(name + " UV0 outside 0..1")
+        if min(c[0] for c in col) < 0.02:
+            errors.append(name + " has a near-black vertex color")
+        tris = acc[p["indices"]]["count"] // 3
+        total += tris
+        ex = n.get("extras", {})
+        for k in LABEL_EXTRAS:
+            if k not in ex:
+                errors.append("%s extras has no %s" % (name, k))
+        fn = ex.get("front_normal")
+        if fn and (abs(math.sqrt(sum(c * c for c in fn)) - 1.0) > 1e-3 or abs(fn[1]) > 1e-6):
+            errors.append("%s front_normal is not a level unit vector" % name)
+        if ex.get("cap_max_m", 0.0) > LABEL_CAP_MAX + 1e-9:
+            errors.append("%s cap_max_m is over %g" % (name, LABEL_CAP_MAX))
+        if ex.get("modulate") != "#2B3A52" or ex.get("font_size") != 64:
+            errors.append("%s Label3D modulate or font_size differs from art §25.3" % name)
+        pos = read_attr(g, binary, a["POSITION"])
+        lo = min(q[1] for q in pos)
+        hi = max(q[1] for q in pos)
+        c = ex.get("panel_center_m", [0.0, 0.0, 0.0])
+        print("%-20s under %-27s %4d tris, y %.4f..%.4f, center (%.4f, %.4f, %.4f), yaw %s, key %s, hidden %s"
+              % (name, parent, tris, lo, hi, c[0], c[1], c[2], ex.get("label3d_yaw_deg"), ex.get("text_key"),
+                 vis.get("visible") is False))
+    print("labels: %d tris (cap %d), %d surfaces, hidden until T2 shows them (then +%d draw calls with their Label3D)"
+          % (total, LABEL_TRI_CAP, len(LABELS), 2 * len(LABELS)))
+    if total > LABEL_TRI_CAP:
+        errors.append("labels are %d tris, over the %d cap" % (total, LABEL_TRI_CAP))
     return total
 
 
