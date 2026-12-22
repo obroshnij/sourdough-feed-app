@@ -21,6 +21,9 @@ extends RefCounted
 ##   the planned warning is never replaced by it. Debug builds only (Session.debug_send_test_notification()).
 
 const WARNING_ID: String = "warning_signs"
+## Phase 8 (D-128, P8-OD-1): the daily share nudge's id. Its native pool (4300 to 4302) joins
+## DeviceNotifierBackend.POOL_BASE with the plan in wave 1.
+const SHARE_ID: String = "share_nudge"
 const TEST_ID: String = "warning_signs_test"
 ## How far out the dev overlay's test notification fires.
 const TEST_DELAY_S: int = 10
@@ -53,6 +56,16 @@ static func plan(state: StarterState, env: EnvironmentState, now_unix: int, utc_
 	if real_now_unix > 0:
 		fire = real_now_unix + (fire - now_unix)
 	return after_quiet_hours(fire, utc_offset_s)
+
+
+## Phase 8 (architecture §18.3): the share nudge's plan. WAVE 0 STUB: always no nudge (skip_reason
+## &"not_built"). Wave 1 builds the real rules (the player's time on the next local day that passes every skip rule,
+## the 20 h rule, the warning alert's day, the backoff pause, and any day the card would be honest: shows_danger or
+## mold_risk at MOLD_WATCH or more, OD-N7) and adds the `forward: ForwardRun` argument, the warning alert's forward
+## run extended to 48 h. Pure: reads no singletons.
+static func plan_share(_state: StarterState, _env: EnvironmentState, _prefs: ShareNudgePrefs, _now_unix: int,
+		_utc_offset_s: int, _warning_fire_unix: int) -> ShareNudgePlan:
+	return ShareNudgePlan.none(&"not_built")
 
 
 ## Moves a time inside quiet hours (22:00 to 08:00 local) to the 08:00 that ends them.

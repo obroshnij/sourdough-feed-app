@@ -301,6 +301,13 @@ var _ask_timer: Timer = null
 ## Debug: the dev overlay's test notification waits for a permission answer; its delay in seconds, 0 for none.
 var _test_after_grant_s: int = 0
 var _haptics: Haptics = Haptics.new()
+## Phase 8 (architecture §18.2): the share sheet and the system text size. The stand-in until start() or a test
+## gives another (use_native_bridge()).
+var _native: NativeBridge = null
+## Phase 8: the latest notification tap (Notifier's id) that came before session_ready or resumed, &"" none.
+var _pending_open_kind: StringName = &""
+## Phase 8 (architecture §18.4): the last text step sent on Bus.text_scale_changed (TextSizeMap.step_for()).
+var _text_step: float = TextSizeMap.STEP_DEFAULT
 ## The latest launch's load report (QA's kill-mid-save line) and the save count it loaded.
 var _last_load: SaveLoadReport = null
 var _loaded_save_count: int = 0
@@ -351,6 +358,9 @@ func setup(clock: Clock, store: SaveStore, settings: SettingsStore = null,
 	_asking_for_intent = false
 	_test_after_grant_s = 0
 	_haptics = Haptics.new(haptics_backend, _settings)
+	use_native_bridge(NativeBridge.new())
+	_pending_open_kind = &""
+	_text_step = TextSizeMap.STEP_DEFAULT
 
 
 ## The game's entry point, called once by Main. Builds the real seams unless setup() already ran.
@@ -379,6 +389,7 @@ func start() -> void:
 		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
 		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
+		use_native_bridge(NativeBridge.new(DeviceNativeBridgeBackend.for_platform()))
 		_settings.load_settings()
 	if OS.is_debug_build() and _flags.fixture != "":
 		boot_from_fixture(_flags.fixture)
@@ -642,6 +653,7 @@ func _finish_resume(summary: CatchUpResult) -> void:
 	resumed.emit(summary)
 	_emit_entries(entries)
 	_emit_releases()
+	_flush_notification_open()
 
 
 ## Android back with no sheet open (T3 decides): save, then quit.
@@ -724,6 +736,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			on_background()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			if what == NOTIFICATION_APPLICATION_FOCUS_IN and _booted:
+				check_text_size()
 			if _booted and not _foreground:
 				if async_catch_up:
 					resume_async()
@@ -753,6 +767,11 @@ func apply(action: GameAction) -> ActionResult:
 	if _starter.empty and not (action is StartAgainAction or action is DiscardStarterAction
 			or action is AdoptStarterAction):
 		reason = GameAction.REASON_EMPTY_JAR
+	if reason == &"" and action is DiscardStarterAction:
+		# Phase 8 (architecture §18.6): a start over is never before naming or mid-feed (the tour is sandboxed).
+		var retire: DiscardStarterAction = action
+		if retire.cause == DiscardStarterAction.CAUSE_RETIRED and (is_first_run() or is_feeding()):
+			reason = NOT_READY_KEY
 	if reason == &"" and action is AckEventAction:
 		var ack_check: AckEventAction = action
 		if _ledger.find_pending(ack_check.event_uid) == null:
@@ -779,6 +798,9 @@ func apply(action: GameAction) -> ActionResult:
 	match action.kind:
 		&"feed":
 			var feed: FeedAction = action
+			var spill: JournalEntry = _spill_entry(before)
+			if spill != null:
+				entries.append(spill)
 			if not feed.is_feed():
 				# 6D (architecture §17.6): an adjust. No RNG draw (Sim.apply_feed() draws only with flour), no feed
 				# rule, and one `adjust` entry that already says what was poured out (hooch included).
@@ -838,6 +860,9 @@ func apply(action: GameAction) -> ActionResult:
 			_ledger.remove_pending(ack.event_uid)
 		&"discard_starter":
 			var discard: DiscardStarterAction = action
+			var spilled: JournalEntry = _spill_entry(before)
+			if spilled != null:
+				entries.append(spilled)
 			main_entry = _discard_starter(discard)
 		&"start_again":
 			var again: StartAgainAction = action
@@ -1459,11 +1484,171 @@ func preview_memorial() -> Memorial:
 	return _build_memorial(_clock.now_unix())
 
 
+## Phase 8: true from the Feed tap until the props have left (feed_cap_on(), D-124). The share card and a start over
+## wait for it.
+func is_feeding() -> bool:
+	return _feed_cap
+
+
+## Phase 8 start over (architecture §18.6). WAVE 0 STUB: false until the start-over flow lands in wave 2. The action
+## itself (DiscardStarterAction.to_empty_jar(&"retired")) already validates and records a retired memorial.
+func can_start_over() -> bool:
+	return false
+
+
+## Phase 8 (data-models §11.2, architecture §18.1): the share card for the jar now, or null while moldy, on the
+## empty jar, in the tour, before naming, during a feed, before boot and during a catch-up. Read-only: never touches
+## the save. The words come from the same state as the picture (`visuals`, rule 2), and the day, place and
+## temperature are the info line's (get_snapshot()), so the two always agree.
+func share_card() -> ShareCardData:
+	if not _booted or _job != null or _demo != null or _starter.empty or _starter.moldy or is_first_run() \
+			or is_feeding() or _derived.state == &"moldy":
+		return null
+	var snap: StarterSnapshot = get_snapshot()
+	var card := ShareCardData.new()
+	card.starter_id = _starter.id
+	card.name = _starter.name
+	card.day_number = snap.day_number
+	card.born_unix = _starter.born_unix
+	card.state_id = _derived.state
+	card.dormant_cause = snap.dormant_cause
+	card.honest = RuleFacts.shows_danger(_derived) or _starter.mold_risk >= SimConstants.MOLD_WATCH
+	# The honest card shows the warning word and icon, never a proud stat (rule 5): no stage, no Best rise.
+	card.maturity_stage = &"" if card.honest else SimConstants.maturity_stage(_starter.maturity)
+	card.best_rise = 0.0 if card.honest else _history.best_rise
+	var last: FeedAction = _last_feed_of(_starter.id)
+	if last != null:
+		card.last_ratio_text = last.ratio_text_free()
+		for row: Array in FeedAction.share_pcts(last.flour_g):
+			card.last_flours.append(row[1])
+	card.location = _env.location
+	card.temperature_c = _env.temperature_c
+	card.round_day = ShareCardData.is_round_day(card.day_number, card.honest)
+	card.visuals = get_visuals()
+	card.made_unix = _clock.real_now_unix()
+	return card
+
+
+## This starter's newest feed with flour, from its own journal chapter (never PlayerHistory.last_feed, which carries
+## over to the next starter). Null before its first feed, or when the entry predates journal_facts().
+func _last_feed_of(starter_id: String) -> FeedAction:
+	for i: int in range(_journal.size() - 1, -1, -1):
+		var e: JournalEntry = _journal[i]
+		if e.starter_id != starter_id or e.kind != &"feed":
+			continue
+		var feed: FeedAction = FeedAction.from_dict(e.data)
+		if feed != null and feed.is_feed():
+			return feed
+	return null
+
+
+## Phase 8: the native bridge (share sheet, system text size).
+func get_native_bridge() -> NativeBridge:
+	if _native == null:
+		use_native_bridge(NativeBridge.new())
+	return _native
+
+
+## Swaps the native bridge (start() on the device; tests inject one with a fake backend).
+func use_native_bridge(bridge: NativeBridge) -> void:
+	if _native != null:
+		if _native.share_finished.is_connected(_on_native_share_finished):
+			_native.share_finished.disconnect(_on_native_share_finished)
+		if _native.notification_opened.is_connected(_on_native_notification_opened):
+			_native.notification_opened.disconnect(_on_native_notification_opened)
+	_native = bridge
+	_native.share_finished.connect(_on_native_share_finished)
+	_native.notification_opened.connect(_on_native_notification_opened)
+
+
+## Phase 8: hands the card image at `path` (under OS.get_cache_dir()) to the share sheet. True when the sheet opened;
+## Bus.share_finished follows. False on the stand-in, while a sheet is open, or for any other path. No caption
+## (D-128).
+func share_file(path: String) -> bool:
+	return get_native_bridge().share_image(path) == OK
+
+
+## The sheet closed. A completed share stores last_share_unix (real time) and clears the backoff
+## (share_unanswered and share_pause_until_unix), then saves the settings. Either way Bus.share_finished(completed).
+func _on_native_share_finished(completed: bool) -> void:
+	if completed and _settings != null and _clock != null:
+		_settings.last_share_unix = _clock.real_now_unix()
+		_settings.share_unanswered = 0
+		_settings.share_pause_until_unix = 0
+		save_settings()
+	_bus_emit(&"share_finished", [completed])
+
+
+## A notification tap. Sent at once when the session is up and in the foreground; else the latest is kept and sent
+## right after session_ready or resumed (a cold start's tap can come before either).
+func _on_native_notification_opened(kind: StringName) -> void:
+	if kind == &"":
+		return
+	_pending_open_kind = kind
+	if _booted and _foreground and _job == null:
+		_flush_notification_open()
+
+
+func _flush_notification_open() -> void:
+	if _pending_open_kind == &"":
+		return
+	var kind: StringName = _pending_open_kind
+	_pending_open_kind = &""
+	_bus_emit(&"notification_opened", [kind])
+
+
+## The waiting notification tap, &"" none. Read-only, for tests.
+func pending_notification_open() -> StringName:
+	return _pending_open_kind
+
+
+## Phase 8 (architecture §18.4): reads the system text size (NativeBridge.text_size_category()), maps it with
+## TextSizeMap.step_for(), and sends Bus.text_scale_changed(step) only when the step changed. At boot and on
+## FOCUS_IN. Returns the step now.
+func check_text_size() -> float:
+	var step: float = TextSizeMap.step_for(get_native_bridge().text_size_category())
+	if not is_equal_approx(step, _text_step):
+		_text_step = step
+		_bus_emit(&"text_scale_changed", [step])
+	return _text_step
+
+
+## The text step now (1.0, 1.25 or 1.5).
+func text_size_step() -> float:
+	return _text_step
+
+
+## The settings sheet's share reminder row (ux §26.5): saves the intent, and marks the offer card as seen, so the
+## offer never shows after the player has chosen here.
+func set_share_reminder(on: bool) -> void:
+	if _settings == null:
+		return
+	_settings.share_reminder = on
+	_settings.share_offer_seen = true
+	save_settings()
+
+
+## Emits a Bus signal by name when the Session is in the tree with the Bus autoload (never in unit tests).
+func _bus_emit(signal_name: StringName, args: Array) -> void:
+	var bus: Node = get_node_or_null("/root/Bus") if is_inside_tree() else null
+	if bus == null or not bus.has_signal(signal_name):
+		return
+	bus.callv(&"emit_signal", [signal_name] + args)
+
+
 ## Which start the next discard gives: &"first_restart" (M.'s spare, RESTART_BODY_FIRST) or &"restart"
 ## (a friend's spoonful, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
 ## On an empty jar (Phase 4) the discard is already in the memorials, so the first loss is one memorial.
+## Phase 8 (architecture §18.6): only mold memorials count, so M.'s spare stays the first loss's rescue, and the
+## empty jar after a start over (a retired memorial) always gives &"restart".
 func restart_preset() -> StringName:
-	var earlier: int = _memorials.size() - (1 if _starter.empty else 0)
+	if _starter.empty and not _memorials.is_empty() and _memorials[-1].cause == DiscardStarterAction.CAUSE_RETIRED:
+		return &"restart"
+	var mold: int = 0
+	for m: Memorial in _memorials:
+		if m.cause == DiscardStarterAction.CAUSE_MOLD:
+			mold += 1
+	var earlier: int = mold - (1 if _starter.empty else 0)
 	return &"first_restart" if earlier <= 0 else &"restart"
 
 
@@ -1556,6 +1741,7 @@ func erase_all_data() -> Error:
 	_stop_ask_timeout()
 	_asking_for_intent = false
 	_test_after_grant_s = 0
+	_pending_open_kind = &""
 	var err: Error = _store.erase_all()
 	if err != OK:
 		return err
@@ -1637,6 +1823,8 @@ func _finish_boot(summary: CatchUpResult, first_launch: bool) -> void:
 	session_ready.emit(summary)
 	_emit_entries(entries)
 	_emit_releases()
+	check_text_size()
+	_flush_notification_open()
 
 
 ## Builds the return summary for a launch or resume. When it shows, the events it covers are told there (and
@@ -1703,6 +1891,9 @@ func _start_job(kind: StringName, first_launch: bool) -> bool:
 	job.first_launch = first_launch
 	job.starter = _starter.copy()
 	job.env = _env.copy()
+	# D-129: a feed's 22 C reference still running on its worker thread settles first, so the job's history copy
+	# carries its feed_ref_at_peak_s.
+	_finish_feed_ref_run()
 	job.history = _history.copy()
 	job.ledger = _ledger.copy()
 	job.catalog = _catalog
@@ -1822,6 +2013,9 @@ func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 	for e: SimEvent in events:
 		if SimEvent.STAGE_TOAST_IDS.has(e.id):
 			# D-073: the stage line written on the same feed is the record.
+			continue
+		if SimEvent.JOURNAL_AT_NEXT_ACTION_IDS.has(e.id):
+			# Phase 8 (mechanics §17.4): rose_over_top's line is _spill_entry(), written at the next action.
 			continue
 		var key: StringName = e.key_for("JOURNAL_TITLE")
 		var data: Dictionary = {"event_id": String(e.id), "event_uid": e.uid}
@@ -2082,13 +2276,13 @@ func _adopt(state: StarterState, starter_name: String, path: StringName) -> void
 	_reset_session_clock(now)
 
 
-func _build_memorial(now: int) -> Memorial:
+func _build_memorial(now: int, cause: StringName = DiscardStarterAction.CAUSE_MOLD) -> Memorial:
 	var m := Memorial.new()
 	m.starter_id = _starter.id
 	m.name = _starter.name
 	m.born_unix = _starter.born_unix
 	m.ended_unix = now
-	m.cause = &"mold"
+	m.cause = cause
 	var journal_feeds: int = 0
 	for e: JournalEntry in _journal:
 		if e.starter_id == _starter.id and e.kind == &"feed":
@@ -2105,7 +2299,7 @@ func _build_memorial(now: int) -> Memorial:
 
 func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 	var now: int = action.at_unix
-	var m: Memorial = _build_memorial(now)
+	var m: Memorial = _build_memorial(now, action.cause)
 	var entry: JournalEntry = _make_entry(&"memorial", &"MEMORIAL_TITLE", m.to_dict())
 	entry.args = {"name": m.name}
 	# The old starter's waiting events (the mold_found sheet, a warning card) go with it, so none comes back on
@@ -2115,6 +2309,10 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 		if _released.has(e.uid):
 			_to_withdraw.append(e.uid)
 	var preset: StringName = restart_preset()
+	if action.cause == DiscardStarterAction.CAUSE_RETIRED:
+		# Phase 8: a start over always restarts from a friend's spoonful, and a waiting notification tap goes too.
+		preset = &"restart"
+		_pending_open_kind = &""
 	_memorials.append(m)
 	if action.keep_empty:
 		# Phase 4: committed at "Discard". The jar is washed and stays empty until StartAgainAction.
@@ -2334,6 +2532,29 @@ static func feed_line_args(feed: FeedAction, hydration_after: float) -> Dictiona
 		"flours": flours,
 		"keep_g": roundi(feed.kept_g),
 	}
+
+
+## Phase 8 (mechanics §17.4, spec §23.3): one line for everything that ran over since the last action, from the
+## state before the action (Sim.overflow_g()), or null under SimConstants.SPILL_LINE_G. From 10 g up,
+## JOURNAL_LOG_SPILL with {grams} rounded to 10 g (half up); from 5 g to under 10 g, JOURNAL_LOG_SPILL_LITTLE. Both
+## carry body JOURNAL_LOG_SPILL_BODY, the wipe-up line, and the exact total in data.spilled_g.
+func _spill_entry(before: StarterState) -> JournalEntry:
+	if before == null or before.empty:
+		return null
+	var spilled: float = Sim.overflow_g(before)
+	if spilled < SimConstants.SPILL_LINE_G:
+		return null
+	var key: StringName = &"JOURNAL_LOG_SPILL" if spilled >= 10.0 else &"JOURNAL_LOG_SPILL_LITTLE"
+	var entry: JournalEntry = _make_entry(&"spill", key,
+		{"spilled_g": spilled, "body_key": "JOURNAL_LOG_SPILL_BODY"})
+	if key == &"JOURNAL_LOG_SPILL":
+		entry.args = {"grams": spill_grams(spilled)}
+	return entry
+
+
+## The spill line's {grams}: the total rounded to 10 g, half up (narrative's rule).
+static func spill_grams(spilled_g: float) -> int:
+	return int(floor(spilled_g / 10.0 + 0.5)) * 10
 
 
 ## 6D (architecture §17.6, game-copy §11): an adjust's one entry, kind `adjust`. {grams} is everything poured out,
