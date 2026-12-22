@@ -2032,7 +2032,7 @@ QA checks across the whole run: one `rose_over_top` in total; no line repeats be
 
 | ID | Given / When / Then | Check | Status |
 |---|---|---|---|
-| AC-51.1 | `tools/qa/layout_matrix.sh` with no flags runs the SE 3 at 100%, the 17 Pro Max at 100% and the SE 3 at 150%: 3 boots, 27 views. `--runs=device:text,...` picks exact pairs; `--devices=` or `--texts=` alone crosses with the other's default; a bad pair exits 2 | QA (ced95c3); dry runs with `GODOT=/usr/bin/true` listed 3, 4, 1 and 1 runs for the default, `--texts=1.0,1.25`, `--devices=iphone_17e` and `--runs=iphone_17_pro:1.25` | done |
+| AC-51.1 | `tools/qa/layout_matrix.sh` with no flags runs the SE 3 at 100%, the 17 Pro Max at 100% and the SE 3 at 150%: 3 boots, 27 views. `--runs=device:text,...` picks exact pairs; `--devices=` or `--texts=` alone crosses with the other's default; a bad pair exits 2 | QA (ced95c3); dry runs with `GODOT=/usr/bin/true` listed 3, 4, 1 and 1 runs for the default, `--texts=1.0,1.25`, `--devices=iphone_17e` and `--runs=iphone_17_pro:1.25`. The real default run on `qa-p8-w1` rebased onto 24cb600 (2026-12-23): "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate", TAPS 15 sheet taps, 0 opened nothing | done |
 
 ### 3D.1 Findings so far (wave 1, 2026-12-22)
 
