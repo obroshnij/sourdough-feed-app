@@ -71,6 +71,8 @@ func _initialize() -> void:
 		% [mode, cap, active, str(chosen) if chosen > 0 else "not printed", float(f["hz"]),
 		str(max_fps) if max_fps > 0 else "none", rule, cadence, Line.ONE_REFRESH_MIN * 100.0, step[3], float(step[0]),
 		step[1], float(step[2]), ["no", "yes"][int(f["staged"])] if int(f["staged"]) >= 0 else "not printed"])
+	print("PERF_6D %s %s (QA-P6-58's tap frame is a watch item, not a bar; QA-P6-57's cuts must be on gpu)"
+		% [mode, Line.phase7_text(f)])
 	var slip: String = Line.slip_note(f, cap)
 	if not slip.is_empty():
 		print("PERF_6D %s note: %s" % [mode, slip])

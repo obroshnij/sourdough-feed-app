@@ -1,0 +1,2 @@
+PASS res://tests/test_zz_second.gd::test_second_passes (1 checks)
+RESULT: 1 passed, 0 failed, 0 skipped

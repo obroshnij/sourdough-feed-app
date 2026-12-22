@@ -30,7 +30,10 @@ user:// is never read or written (checked on each probe line). Mac results; the 
 OD-51's separate manual step.
 
 Static part: every OS.get_cmdline_user_args() and get_cmdline_args() call in src/ is listed with its file and line,
-and whether the debug-build check guards it, so a new flag reader shows up here.
+and whether the debug-build check guards it, so a new flag reader shows up here. A reader with no guard must be in a
+dev/ folder and opened by no game file (no non-comment line outside dev/ names its script or a scene using it):
+those dev scenes ship in the pack (exclude_filter is "tests/*, build/*") but only run when the engine is told to open
+them, which an iOS build gives no way to do. Otherwise the check fails.
 
 Exit 0 when every flag is inert in release and live in the debug control, 1 when a flag is live in release (or a
 control fails), 2 when the export, a template or a run fails.
@@ -115,6 +118,31 @@ def static_readers():
                         break
                 rows.append((os.path.relpath(path, ROOT), i + 1, guard))
     return rows
+
+
+def opened_by(rel):
+    """For a reader with no debug-build guard: the game files (outside any dev/ folder) that name its script or a
+    scene that uses it, comment lines left out. A reader in a dev scene that no game file opens runs only when the
+    engine is told to open that scene, which an iOS build gives no way to do (T1, 2026-12-22)."""
+    script = "res://" + rel.replace(os.sep, "/")
+    names = [script]
+    for scene in glob.glob(os.path.join(ROOT, "src", "**", "*.tscn"), recursive=True):
+        with open(scene, encoding="utf-8") as f:
+            if script in f.read():
+                names.append("res://" + os.path.relpath(scene, ROOT).replace(os.sep, "/"))
+    files = glob.glob(os.path.join(ROOT, "src", "**", "*.*"), recursive=True) + [os.path.join(ROOT, "project.godot")]
+    hits = []
+    for path in sorted(files):
+        game_rel = os.path.relpath(path, ROOT)
+        if "/dev/" in "/" + game_rel.replace(os.sep, "/") or not path.endswith((".gd", ".tscn", ".tres", ".godot")):
+            continue
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for k, line in enumerate(f, 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                if any(n in line for n in names):
+                    hits.append("%s:%d" % (game_rel, k))
+    return names, hits
 
 
 def take_template(name, work, pack):
@@ -228,12 +256,22 @@ def main(argv):
             print("FAIL missing %s" % need)
             return 2
 
+    failures = []
     print("== static: command-line readers in src/")
     for rel, line, guard in static_readers():
-        print("READER %s:%d guarded by %s" % (rel, line, guard))
+        if guard != "none":
+            print("READER %s:%d guarded by %s" % (rel, line, guard))
+            continue
+        names, hits = opened_by(rel)
+        in_dev = "/dev/" in "/" + rel.replace(os.sep, "/")
+        print("READER %s:%d guarded by none; %s" % (rel, line, "a dev scene (%s), opened by no game file" % ", ".join(
+            n.rsplit("/", 1)[-1] for n in names) if in_dev and not hits else "OPENED BY %s" % ", ".join(hits)
+            if hits else "NOT in a dev/ folder"))
+        if hits or not in_dev:
+            failures.append("%s:%d reads the command line with no debug-build guard and %s" % (
+                rel, line, "the game opens it (%s)" % ", ".join(hits) if hits else "is not in a dev/ folder"))
 
     work = tempfile.mkdtemp(prefix="qa_release_flags_")
-    failures = []
     try:
         print("== export: preset %r, --export-pack, headless" % preset)
         before = open(os.path.join(ROOT, "project.godot"), "rb").read()
