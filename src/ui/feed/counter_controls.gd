@@ -85,9 +85,12 @@ func _ready() -> void:
 	pills.add_theme_constant_override(&"separation", int(PILL_SPACING))
 	pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pills)
-	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.PRIMARY, "Left")
+	# Phase 8 (B's b_feed, the coordinator's ruling on T3a's report): the lid pill is Primary and "Do it for me" is
+	# Secondary. The lid is the real step that starts and ends the feed; an assist never outranks working by hand
+	# (D-115).
+	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY, "Left")
 	left_pill.pressed.connect(_on_left)
-	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.SECONDARY, "Right")
+	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.PRIMARY, "Right")
 	right_pill.pressed.connect(_on_right)
 	bar = CounterBar.new()
 	box.add_child(bar)
@@ -198,11 +201,11 @@ func plate_height(lines: int) -> float:
 	return h
 
 
-## The pill row's words, emphasis and enabled state by the flow's state (ux §25.6).
+## The pill row's words and enabled state by the flow's state (ux §25.6). Phase 8: the lid pill is always Primary and
+## "Do it for me" always Secondary (b_feed; the coordinator's ruling replaces §25.6's emphasis swap).
 func refresh() -> void:
 	if flow == null or flow.draft == null or not is_node_ready():
 		return
-	var d: JarDraft = flow.draft
 	var assisting: bool = flow.is_assisting()
 	if assisting:
 		_set_pill(left_pill, &"COUNTER_BTN_SKIP", SdButton.Variant.SECONDARY)
@@ -211,13 +214,11 @@ func refresh() -> void:
 		_set_pill(right_pill, &"COUNTER_BTN_LID_ON", SdButton.Variant.SECONDARY)
 		right_pill.disabled = true
 	else:
-		var changed: bool = d.lid_off and d.commit_kind() != JarDraft.COMMIT_NONE
 		var on: bool = flow.lid_state == &"on"
-		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY if changed else SdButton.Variant.PRIMARY)
+		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY)
 		left_pill.visible = true
 		left_pill.disabled = not flow.can_do_it()
-		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON",
-			SdButton.Variant.PRIMARY if changed else SdButton.Variant.SECONDARY)
+		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON", SdButton.Variant.PRIMARY)
 		right_pill.disabled = flow.is_closing() or flow.lid_state in [&"opening", &"closing"]
 	bar.refresh()
 	tray.refresh()
