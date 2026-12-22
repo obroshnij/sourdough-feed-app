@@ -12,8 +12,8 @@
 #
 # Phase 8 (D-128, test-plan §7 PERF-P8-STREAM-mac and PERF-P8-BUBBLES-mac): each A/B mode runs its scene through
 # tests/perf/perf_switch.tscn with T2's QualityTier debug switch turning the feature off, and as it ships,
-# alternating off, on, off, on (--ab-runs=2 pairs by default), after one warm-up run that is thrown away (the
-# first Vulkan run on a Mac compiles its pipelines and hitched 940 ms in QA's A/A run). It runs on
+# alternating off, on, off, on (--ab-runs=2 pairs by default), after one warm-up run that is thrown away, so a
+# first run's pipeline compiles never land in an arm. It runs on
 # --rendering-driver vulkan --rendering-method mobile: Metal reads GPU 0 in 4.7.2 (PERF-01b), and the driver
 # alone falls back to Forward+, not the phone's Forward Mobile. tests/perf/perf_ab_gate.gd compares the CSVs
 # (tests/perf/perf_ab.gd has the bars, the medians and the noise rule):

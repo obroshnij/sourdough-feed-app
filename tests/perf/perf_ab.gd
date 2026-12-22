@@ -5,8 +5,9 @@ extends RefCounted
 ## arm), one CSV per run. Every number is a Mac estimate, never a device result. tools/qa/perf_6d_mac.sh runs the
 ## arms and tests/perf/perf_ab_gate.gd calls this; tests/perf/test_perf_ab.gd checks it on made-up tables.
 ## Each run gives one p50; an arm is the median of its runs' p50s, and the noise is the larger spread of p50s
-## within an arm. Over the bar but within the noise is no verdict (INCONCLUSIVE): a QA A/A run with a switch that
-## did nothing moved GPU p50 by 0.55 and 0.59 ms between two runs (QA-P8-2), more than the stream's bar.
+## within an arm. Over the bar but within the noise is no verdict (INCONCLUSIVE), so one noisy run on a busy Mac
+## never passes or fails a feature. In QA's A/A run (a switch that did nothing, 2 pairs, load average 14) the
+## per-run GPU p50s spread by up to 0.23 ms within an arm (QA-P8-2).
 ## - stream: feed_pace CSVs (FeedFrameTrace.CSV_HEADER). Only frames whose `stream` column names a pour count,
 ##   in both arms, so a 3 to 5 s pour isn't diluted in a 45 s feed. GPU p50 on minus off at most +0.5 ms, CPU
 ##   p50 at most +0.2 ms. Without a `stream` column the whole runs are printed but the verdict is NOT_AVAILABLE.
