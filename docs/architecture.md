@@ -1320,7 +1320,7 @@ This is gd-p8's product rule (mechanics §17.3, on `gd-p8-design` at ac584bb), o
 
 ### 18.5 Filling to the brim, and overflow
 
-The user's rule: pours stop only when the jar is full to the glass edge, not at the band. Numbers and physics are sci-p8's (spec §23, proposed). Game rules are gd-p8's (mechanics §17.4).
+The user's rule: pours stop only when the jar is full to the glass edge, not at the band. Numbers and physics are sci-p8's (spec §23 v1.4, proposed, on `sci-p8-design` at 20437a0: constants §23.1, readers §23.2, V38 §23.5). Game rules are gd-p8's (mechanics §17.4).
 
 - **Constants (T1, `SimConstants`):**
 
@@ -1340,7 +1340,8 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
   jar_g(s)      = min(s.mass_g, BRIM_G / s.peak_rise)    # what is in the jar now
   overflow_g(s) = s.mass_g - jar_g(s)                    # what ran down the outside since the last action
   ```
-  - `mass_g` keeps its meaning, "grams after the last action". No new save field, no version bump.
+  - `mass_g` keeps its meaning, "grams after the last action". No new save field, no version bump. An old save needs no migration: `mass_g` was at most 200 and `peak_rise` at most 3, which gives 600 < 776.5, so `jar_g` equals `mass_g` (sci-p8).
+  - The capacity rule counts kept + flour + water at rise 1, because every action stirs (spec §23).
   - Catch-up stays exact (V17 holds, because it's a pure function of stored fields), and the forecast gets it for free.
   - The next action realizes the loss: its keep clamp reads `jar_g`, and it sets `mass_g` = kept + flour + water as today.
   - Every reader of "what is in the jar" switches from `mass_g` to `jar_g()`:
@@ -1357,7 +1358,10 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
   - The `rose_over_top` event fires when `overflow_g` crosses 0 upward, once per rise cycle, catch-up included. Its journal line is written when the phase leaves `at_peak` or at the next commit, whichever comes first (mechanics §17.4). It's evaluated at step boundaries like every rule. `rose_over_top` is a new id (P8-OD-1).
 - **Science checks (sci-p8, proposed):**
   - `vectors` passes with one change: V33's capacity check (200 becomes 776.5). V27 doesn't move.
-  - V38 is new, for the overflow.
+  - V38 is new, for the overflow: 11 cases with ranges (spec §23.5). Sci-p8's scratch checks:
+    - Keeping 500 g after a brim-full 1:1:1 at 24 h clamps to 356.74 g.
+    - A 120 h run split at 0.5, 7.3, 33 and 119 h gives bit-identical `jar_g`.
+  - `sim.py` changes only once this is accepted, when sci adds `jar_g`, `overflow_g` and V38 to the reference.
   - All 31 golden traces are byte-identical. Only `manifest.json`'s `capacity_g` changes.
   - QA reruns `sim.py vectors` and `trace` plus `diff -rq` at the merge.
   - Tests that hard-code 200: HF-02 and any literal in the 8 files that use `JAR_CAPACITY_G` (QA greps).

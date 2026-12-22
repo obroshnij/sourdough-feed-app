@@ -647,7 +647,7 @@ Built by `Session.share_card()`, a pure function of the state and the clock that
 
 | Change | Why no bump |
 |---|---|
-| `overflow_g` and `jar_g` are derived, not stored | No new field. Sci-p8 checked the derived form against a per-step clamp: equal to 1e-9 on every step |
+| `overflow_g` and `jar_g` are derived, not stored | No new field. Sci-p8 checked the derived form against a per-step clamp: equal to 1e-9 on every step. Old saves need no migration: `mass_g` was at most 200 and `peak_rise` at most 3, which gives 600 < 776.5, so `jar_g` equals `mass_g` (spec §23 at 20437a0) |
 | `BRIM_G` replaces `JAR_CAPACITY_G` | A constant, not saved. No save before release holds more than 200 g in the jar |
 | `Memorial.cause` gains `retired` | One added enum value before release (§9.5) |
 | Share and text size keys | In `settings.cfg`, not the save |
