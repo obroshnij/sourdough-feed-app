@@ -26,20 +26,42 @@ MESH_NODES = {
     "Cloth_Cover": (2, False),
     "Rubber_Band": (1, False),
     "Counter": (1, False),
+    # Phase 8 brim range (art-direction 25.8.1): shipped hidden until T2 switches to them.
+    "Starter_Body_Brim": (1, True),
+    "Starter_Liner_Brim": (1, False),
+    "Overflow_Smear": (1, False),
 }
 EMPTY_NODES = ("StarterFloor", "StarterRim", "Spot_Lid")
+HIDDEN_NODES = ("Starter_Body_Brim", "Starter_Liner_Brim", "Overflow_Smear")
+LINERS = ("Starter_Liner", "Starter_Liner_Brim")
+# Starter_Body_Brim must carry Starter_Body's contract extras unchanged, so T2's switch keeps check_extras.
+BRIM_SAME_EXTRAS = ("inner_radius_m", "starter_radius_m", "starter_authored_height_m", "starter_foot_top_m", "floor_y_m")
+BRIM_EXTRAS = ("brim_h_m", "shoulder_h_m", "neck_inner_r_m", "clamp_gap_m", "inner_profile", "t2_switch")
+OUTER_SHOULDER_Y = 0.138      # the outer straight body ends; the parked band must stay under it
 # Phase 6B (art-direction §24.1): the screw lid rests at Spot_Lid, right side up on its skirt. It must sit
 # on the counter, clear the jar, and fit inside the proofing box (inner back wall at z -0.14, §19.3).
 JAR_R = 0.042
 BOX_INNER_BACK_Z = -0.14
 BOX_INNER_HALF_X = 0.282
-TRI_BUDGET = {"Jar_Glass": 5000, "Starter_Body": 4000, "_total": 30000}
+TRI_BUDGET = {"Jar_Glass": 5000, "Starter_Body": 4000, "Starter_Body_Brim": 4000, "Starter_Liner_Brim": 800,
+              "Overflow_Smear": 600, "_total": 30000}
 # architecture.md section 11: the rendered scene is 16k tris or fewer. Only one cover
 # shows at a time, so check the base set plus the heaviest cover. The kitchen wall lives in
 # kitchen_wall.glb; its check adds the wall to this set.
 VISIBLE_BASE = ("Jar_Glass", "Starter_Body", "Starter_Liner", "Rubber_Band", "Counter")
+# After T2's Phase 8 switch: the brim nodes, plus the smear in the home view after an overflow (never during
+# the feed, which wipes it, art-direction 25.8.1).
+VISIBLE_BASE_BRIM = ("Jar_Glass", "Starter_Body_Brim", "Starter_Liner_Brim", "Rubber_Band", "Counter")
+HOME_EXTRA = ("Overflow_Smear",)
 COVERS = ("Jar_Lid_Loose", "Jar_Lid_Tight", "Cloth_Cover")
 VISIBLE_BUDGET = 16000
+
+
+def jar_base_tris(node_tris, home=True):
+    """The heavier of today's jar set and the Phase 8 brim set (with the smear in a home view)."""
+    today = sum(node_tris(nm) for nm in VISIBLE_BASE)
+    brim = sum(node_tris(nm) for nm in VISIBLE_BASE_BRIM) + (sum(node_tris(nm) for nm in HOME_EXTRA) if home else 0)
+    return max(today, brim)
 
 
 def load(path):
@@ -199,7 +221,7 @@ def verify_wall(path, g, binary):
             if name not in jn:
                 return 0
             return sum(jg["accessors"][pr["indices"]]["count"] // 3 for pr in jg["meshes"][jn[name]["mesh"]]["primitives"])
-        base = sum(node_tris(nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(node_tris)
         worst = base + max(node_tris(c) for c in COVERS) + tris
         print("visible scene with this wall, heaviest cover: %d tris (budget %d)"
               % (worst, VISIBLE_BUDGET))
@@ -287,7 +309,7 @@ def verify_places(path, g, binary):
             if name not in nodes:
                 return 0
             return sum(gg["accessors"][pr["indices"]]["count"] // 3 for pr in gg["meshes"][nodes[name]["mesh"]]["primitives"])
-        base = sum(node_tris(jg, jn, nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(lambda nm: node_tris(jg, jn, nm))
         wall_tris = node_tris(wg, {nd.get("name"): nd for nd in wg["nodes"]}, "Kitchen_Wall")
         worst = base + max(node_tris(jg, jn, c) for c in COVERS) + wall_tris + tris
         print("visible scene in the proofing box (jar, heaviest cover, wall, box): %d tris (budget %d)"
@@ -672,7 +694,7 @@ def verify_props(path, g, binary):
             if name not in jn:
                 return 0
             return sum(jg["accessors"][q["indices"]]["count"] // 3 for q in jg["meshes"][jn[name]["mesh"]]["primitives"])
-        base = sum(node_tris(nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(node_tris, home=False)
         for cover in COVERS:
             vis = base + node_tris(cover) + wall + total
             print("feed set with %-14s %d + %d + %d = %d tris (budget %d)"
@@ -831,12 +853,18 @@ def main():
                             errors.append("%s UV2.y orientation wrong (top %.3f, floor %.3f)"
                                           % (name, uv2[top][1], uv2[low][1]))
                         notes.append("uv2.y top=%.2f floor=%.2f" % (uv2[top][1], uv2[low][1]))
-                if name == "Starter_Liner":
+                if name in LINERS:
                     uv0 = read_floats(g, binary, a["TEXCOORD_0"])
                     pos = read_floats(g, binary, a["POSITION"])
                     top = max(range(len(pos)), key=lambda i: pos[i][1])
                     if abs(uv0[top][1] - 1.0) > 1e-4:
-                        errors.append("Starter_Liner v at the top is %.3f, expected 1" % uv0[top][1])
+                        errors.append("%s v at the top is %.3f, expected 1" % (name, uv0[top][1]))
+                    lh = (n.get("extras") or {}).get("liner_height_m", 0.0)
+                    if abs(pos[top][1] - lh) > 1e-5:
+                        errors.append("%s top is at %.5f, liner_height_m says %.5f" % (name, pos[top][1], lh))
+                    worst_v = max(abs(uv[1] - p[1] / lh) for uv, p in zip(uv0, pos)) if lh else 1.0
+                    if worst_v > 1e-4:
+                        errors.append("%s v is not height / liner_height_m (off by %.5f)" % (name, worst_v))
                     notes.append("v top=%.3f" % uv0[top][1])
             notes.append("bounds y %.4f..%.4f, r %.4f" % (lo[1], hi[1], max(abs(lo[0]), hi[0])))
             total_tris += tris
@@ -851,6 +879,36 @@ def main():
     extra = sorted(set(by_name) - set(MESH_NODES) - set(EMPTY_NODES))
     if extra:
         errors.append("unexpected nodes: " + ", ".join(extra))
+    # Phase 8 (art-direction 25.8.1): the brim nodes ship hidden, everything the game reads today stays shown.
+    hidden = sorted(nm for nm, nd in by_name.items()
+                    if ((nd.get("extensions") or {}).get("KHR_node_visibility") or {}).get("visible", True) is False)
+    if hidden != sorted(HIDDEN_NODES):
+        errors.append("hidden nodes are [%s], expected [%s]" % (", ".join(hidden), ", ".join(sorted(HIDDEN_NODES))))
+    if hidden and "KHR_node_visibility" not in g.get("extensionsUsed", []):
+        errors.append("KHR_node_visibility is not in extensionsUsed")
+    body, brim = by_name.get("Starter_Body"), by_name.get("Starter_Body_Brim")
+    if body is not None and brim is not None:
+        be, xe = body.get("extras") or {}, brim.get("extras") or {}
+        for k in BRIM_SAME_EXTRAS:
+            if be.get(k) != xe.get(k):
+                errors.append("Starter_Body_Brim extra %s is %s, Starter_Body has %s" % (k, xe.get(k), be.get(k)))
+        for k in BRIM_EXTRAS:
+            if k not in xe:
+                errors.append("Starter_Body_Brim has no %s extra" % k)
+        if tris_by_node.get("Starter_Body_Brim") != tris_by_node.get("Starter_Body"):
+            errors.append("Starter_Body_Brim has %s tris, Starter_Body %s (the switch is meant to cost nothing)"
+                          % (tris_by_node.get("Starter_Body_Brim"), tris_by_node.get("Starter_Body")))
+    band = by_name.get("Rubber_Band")
+    if band is not None:
+        park = (band.get("extras") or {}).get("park_y_m")
+        half = max(abs(acc[p["attributes"]["POSITION"]]["min"][1]) for p in g["meshes"][band["mesh"]]["primitives"])
+        if park is None:
+            errors.append("Rubber_Band has no park_y_m extra")
+        elif park + half > OUTER_SHOULDER_Y:
+            errors.append("the parked band reaches y %.4f, over the outer shoulder at %.3f" % (park + half, OUTER_SHOULDER_Y))
+        else:
+            print("Rubber_Band parks at y %.3f: its top at %.4f, under the outer shoulder at %.3f"
+                  % (park, park + half, OUTER_SHOULDER_Y))
     spot, lid = by_name.get("Spot_Lid"), by_name.get("Jar_Lid_Loose")
     if spot is not None and lid is not None:
         prims = g["meshes"][lid["mesh"]]["primitives"]
@@ -868,12 +926,14 @@ def main():
         if sz - lid_r < BOX_INNER_BACK_Z or abs(sx) + lid_r > BOX_INNER_HALF_X:
             errors.append("the lid at Spot_Lid leaves the proofing box's inside")
     print("total tris:", total_tris, "(budget %d)" % TRI_BUDGET["_total"])
-    base = sum(tris_by_node.get(n, 0) for n in VISIBLE_BASE)
-    for cover in COVERS:
-        vis = base + tris_by_node.get(cover, 0)
-        print("visible with %-14s %6d tris (budget %d)" % (cover + ":", vis, VISIBLE_BUDGET))
-        if vis > VISIBLE_BUDGET:
-            errors.append("visible set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
+    sets = (("", VISIBLE_BASE), ("brim, smear, ", VISIBLE_BASE_BRIM + HOME_EXTRA))
+    for label, names in sets:
+        base = sum(tris_by_node.get(n, 0) for n in names)
+        for cover in COVERS:
+            vis = base + tris_by_node.get(cover, 0)
+            print("visible with %s%-14s %6d tris (budget %d)" % (label, cover + ":", vis, VISIBLE_BUDGET))
+            if vis > VISIBLE_BUDGET:
+                errors.append("visible set with %s%s is %d tris, over %d" % (label, cover, vis, VISIBLE_BUDGET))
     if total_tris > TRI_BUDGET["_total"]:
         errors.append("total tris over budget")
     if errors:
@@ -881,7 +941,8 @@ def main():
         for e in errors:
             print("  -", e)
         sys.exit(1)
-    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, lid spot, budgets (all-variants and visible 16k)")
+    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, lid spot, budgets (all-variants and visible 16k); "
+          "brim nodes hidden, extras, liner v, band park")
 
 
 if __name__ == "__main__":
