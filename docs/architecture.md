@@ -1237,7 +1237,7 @@ Flow: one tap on the share entry (where it sits is ux §26), then the preview, t
 
 | Step | Owner | Detail |
 |---|---|---|
-| 1. Card data | T1 | `Session.share_card() -> ShareCardData` (data-models §11.2). Pure, from the state. It uses the same age and `jar_g()` as the info line (D-086, §18.5), so the card and the line always agree. Null while `moldy`, on an empty jar, during the tour and before naming (gd-p8) |
+| 1. Card data | T1 | `Session.share_card() -> ShareCardData` (data-models §11.2). Pure, from the state. It uses the same age and `jar_g()` as the info line (D-086, §18.5), so the card and the line always agree. Null while `moldy`, on an empty jar, during the tour and before naming (gd-p8). Every other state can share, honestly: `honest` is true when `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH` (0.3), and the card then shows the warning word and icon instead of a proud stat (gd-p8 at 195ca22, rule 5) |
 | 2. Jar picture | T2 | `Bus.jar_picture_requested(size: Vector2i)`. `World` adds a `SubViewport` that shares the main `World3D`, with its own `Camera3D` at the share framing (ux §26). The jar is at the player's current turn with the lid on, in the place's light, as `VisualMapper` draws it now (rule 2). Settings: `UPDATE_ONCE`, `scaling_3d_scale` 1.0, the tier's MSAA. After `await RenderingServer.frame_post_draw`, `get_texture().get_image()` and `Bus.jar_picture_ready(image)`, then the viewport is freed. It never renders a `moldy` jar, because step 1 returns null and the request is never sent |
 | 3. Card layout | T3 | A 2D `SubViewport` (`src/ui/share/share_card_view.tscn`) at 1080 x 1350: the picture, the name, the age, the status icon and word (rule 7), and the stats ux picks. Every string goes through `tr()`. `UPDATE_ONCE`, then `get_image()` |
 | 4. Encode and write | T3 | JPEG at quality 0.9 on a `WorkerThreadPool` task (8 ms on the Mac, against 155 ms for PNG), written to `OS.get_cache_dir() + "/share/card.jpg"`, overwritten each time |
@@ -1355,7 +1355,7 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
   - D-091's "no drift" holds for stored state. The shown weight now falls when the starter spills.
   - No health or mold effect.
   - The lid is the loose lid: paste oozes through its threads. It never lifts, pops or bulges (gd-p8).
-  - The `rose_over_top` event fires when `overflow_g` crosses 0 upward, once per rise cycle, catch-up included. Its journal line is written when the phase leaves `at_peak` or at the next commit, whichever comes first (mechanics §17.4). It's evaluated at step boundaries like every rule. `rose_over_top` is a new id (P8-OD-1).
+  - The `rose_over_top` event fires when `overflow_g` crosses 5 g upward, once per rise cycle, catch-up included. Under 5 g there's only the smear, with no event or journal line (gd-p8 and sci-p8, at 195ca22). Its journal line is written when the phase leaves `at_peak` or at the next commit, whichever comes first (mechanics §17.4). It's evaluated at step boundaries like every rule. `rose_over_top` is a new id (P8-OD-1).
 - **Science checks (sci-p8, proposed):**
   - `vectors` passes with one change: V33's capacity check (200 becomes 776.5). V27 doesn't move.
   - V38 is new, for the overflow: 11 cases with ranges (spec §23.5). Sci-p8's scratch checks:

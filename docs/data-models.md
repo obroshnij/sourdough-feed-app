@@ -611,6 +611,7 @@ Built by `Session.share_card()`, a pure function of the state and the clock that
 | `last_flours` | Array[StringName] | canonical flour ids | the last feed's flours, largest first |
 | `location` | StringName | canonical location id | `EnvironmentState.location` |
 | `made_unix` | int, unix s | | real time when the card was built |
+| `honest` | bool | | `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH`. When true, the card leads with the warning word and icon, so a starter at risk is never shown as fine (rule 5). Sharing stays locked only when `moldy` or empty |
 
 ### 11.3 Share nudge plan (`src/core/notifier.gd`, T1)
 
