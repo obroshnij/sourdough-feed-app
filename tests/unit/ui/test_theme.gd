@@ -43,13 +43,18 @@ func test_palette_matches_the_docs() -> void:
 
 
 func test_type_scale_matches_ux_17() -> void:
-	var expect: Dictionary[float, Array] = {1.0: [20, 17, 16, 14], 1.25: [25, 21, 20, 16], 1.5: [30, 26, 24, 16]}
+	# [title, button, body, bar label, name, sheet title]. The name (27, ux §26.3) and the sheet titles (24,
+	# b.css .sh-title) are B's Fraunces rows (U2, architecture §18.10).
+	var expect: Dictionary[float, Array] = {
+		1.0: [20, 17, 16, 14, 27, 24], 1.25: [25, 21, 20, 16, 30, 28], 1.5: [30, 26, 24, 16, 33, 32],
+	}
 	for scale: float in expect:
 		var t: Theme = ThemeBuilder.build(UiPalette.new(0.0), scale)
 		var row: Array = expect[scale]
 		var tag: String = "@%d%%" % roundi(scale * 100)
 		check_eq(t.get_font_size(&"font_size", &"TitleLabel"), row[0], tag + " title")
-		check_eq(t.get_font_size(&"font_size", &"NameLabel"), row[0], tag + " name")
+		check_eq(t.get_font_size(&"font_size", &"NameLabel"), row[4], tag + " name")
+		check_eq(t.get_font_size(&"font_size", &"SheetTitleLabel"), row[5], tag + " sheet title")
 		check_eq(t.get_font_size(&"font_size", &"StatusPill"), row[1], tag + " status word")
 		check_eq(t.get_font_size(&"font_size", &"PrimaryButton"), row[1], tag + " button")
 		check_eq(t.get_font_size(&"font_size", &"Label"), row[2], tag + " body")
@@ -59,6 +64,82 @@ func test_type_scale_matches_ux_17() -> void:
 		check_eq(t.get_font_size(&"font_size", &"ActionBarButton"), row[3], tag + " bar label (capped at 16)")
 		check(t.get_font_size(&"font_size", &"BodyLabel") >= 16, tag + " body >= 16 pt")
 		check_eq(t.get_font_size(&"font_size", &"BarPopupLabel"), 28, tag + " long-press label 28")
+
+
+## B's weights (ux §26.2, §26.3, b.css): Fraunces Black for the name and the sheet titles, Figtree Bold for
+## buttons, rows, chips and the bar, Extra Bold for the status word, Regular for body text.
+func test_b_weights() -> void:
+	var t: Theme = ThemeBuilder.build(UiPalette.new(0.0), 1.0)
+	var wght: int = TextServerManager.get_primary_interface().name_to_tag("weight")
+	var expect: Dictionary[StringName, int] = {
+		&"NameLabel": UiFonts.WEIGHT_BLACK, &"SheetTitleLabel": UiFonts.WEIGHT_BLACK,
+		&"PrimaryButton": UiFonts.WEIGHT_BOLD, &"SecondaryButton": UiFonts.WEIGHT_BOLD, &"TextButton": UiFonts.WEIGHT_BOLD,
+		&"ChipButton": UiFonts.WEIGHT_BOLD, &"ToggleRow": UiFonts.WEIGHT_BOLD, &"LinkTitleLabel": UiFonts.WEIGHT_BOLD,
+		&"ActionBarButton": UiFonts.WEIGHT_BOLD, &"StatusPill": UiFonts.WEIGHT_EXTRABOLD,
+		&"TitleLabel": UiFonts.WEIGHT_SEMIBOLD, &"Label": UiFonts.WEIGHT_REGULAR, &"HintLabel": UiFonts.WEIGHT_REGULAR,
+	}
+	for type: StringName in expect:
+		var face: FontVariation = t.get_font(&"font", type) as FontVariation
+		check(face != null, "%s has a variable face" % type)
+		if face != null:
+			check_eq(int(face.variation_opentype.get(wght, 0)), expect[type], "%s weight" % type)
+	var name_face: FontVariation = t.get_font(&"font", &"NameLabel") as FontVariation
+	if name_face != null:
+		check_eq(name_face.base_font.resource_path, UiFonts.FRAUNCES_PATH, "the name is Fraunces")
+		# B's name line, 1.12 em (b.css .name), within the face's rounding at 27 pt.
+		check_close(name_face.get_height(27) / 27.0, 1.12, 0.0, 0.03, "the name's line is about 1.12 em")
+
+
+## B's sticker buttons (ux §26.2.1, §26.3): Primary and Secondary have a 2 pt ink edge and a 4 pt ink drop edge
+## at rest; pressed, they move 3 pt down onto a 1 pt drop edge; the reduce-motion twins stay put and darken.
+## SecondaryButton is filled in every state, so its label never sits on the 3D scene.
+func test_sticker_buttons() -> void:
+	var p := UiPalette.new(0.0)
+	var t: Theme = ThemeBuilder.build(p, 1.0)
+	var ink: Color = p.role(&"ink")
+	for type: StringName in [&"PrimaryButton", &"SecondaryButton"]:
+		var rest: StyleBoxFlat = t.get_stylebox(&"normal", type) as StyleBoxFlat
+		var down: StyleBoxFlat = t.get_stylebox(&"pressed", type) as StyleBoxFlat
+		var gone: StyleBoxFlat = t.get_stylebox(&"disabled", type) as StyleBoxFlat
+		var still: StyleBoxFlat = t.get_stylebox(&"pressed", ThemeBuilder.STILL_TYPES[type]) as StyleBoxFlat
+		for box: StyleBoxFlat in [rest, down, gone, still]:
+			check(box != null and box.draw_center and box.bg_color.a > 0.99, "%s is filled in every state" % type)
+		if rest == null or down == null or gone == null or still == null:
+			continue
+		check_eq(rest.border_color, ink, type + " ink edge")
+		check_eq(rest.border_width_bottom, ThemeBuilder.OUTLINE_W, type + " 2 pt edge")
+		check_eq(rest.shadow_color, ink, type + " ink drop edge")
+		check_eq(rest.shadow_offset, Vector2(0, ThemeBuilder.STICKER_DROP), type + " 4 pt drop edge at rest")
+		check_eq(down.shadow_offset, Vector2(0, ThemeBuilder.STICKER_PRESS_DROP), type + " 1 pt drop edge pressed")
+		check_close(down.expand_margin_top, -ThemeBuilder.STICKER_PRESS_MOVE, 0.0, 0.001, type + " pressed moves down 3 pt")
+		check_close(down.content_margin_top - rest.content_margin_top, ThemeBuilder.STICKER_PRESS_MOVE, 0.0, 0.001,
+			type + " the label moves with it")
+		check_eq(down.bg_color, rest.bg_color, type + " pressed keeps its fill (the move is the feedback)")
+		check_close(still.expand_margin_top, 0.0, 0.0, 0.001, type + " still twin does not move")
+		check_eq(still.bg_color, UiPalette.pressed(rest.bg_color), type + " still twin darkens 8%")
+		check_eq(still.shadow_offset, rest.shadow_offset, type + " still twin keeps the drop edge")
+		check_eq(gone.shadow_size, 0, type + " disabled has no drop edge")
+		check_eq(gone.border_color, p.role(&"outline"), type + " disabled has an outline edge")
+	check_eq((t.get_stylebox(&"normal", &"SecondaryButton") as StyleBoxFlat).bg_color, p.role(&"surface"),
+		"SecondaryButton is B's white")
+	check_eq((t.get_stylebox(&"disabled", &"SecondaryButton") as StyleBoxFlat).bg_color, p.role(&"surface"),
+		"a disabled SecondaryButton stays white")
+
+
+## B's radii and soft shadows (ux §26.3, b.css): plates 22, the bar 36, cards 22, sheets 24 on top.
+func test_b_radii_and_shadows() -> void:
+	var p := UiPalette.new(0.0)
+	var t: Theme = ThemeBuilder.build(p, 1.0)
+	var expect: Dictionary[StringName, int] = {&"HudPlate": 22, &"BarPlate": 36, &"CardPanel": 22, &"SheetPanel": 24}
+	for type: StringName in expect:
+		var box: StyleBoxFlat = t.get_stylebox(&"panel", type) as StyleBoxFlat
+		check(box != null, "%s is a flat box" % type)
+		if box == null:
+			continue
+		check_eq(box.corner_radius_top_left, expect[type], "%s radius" % type)
+		check_eq(box.shadow_color, p.role(&"shadow"), "%s casts the shadow role" % type)
+		check(box.shadow_size > 0, "%s has a soft shadow" % type)
+	check_close(p.role(&"shadow").a, UiPalette.SHADOW_ALPHA, 0.0, 0.001, "the shadow role is ink at SHADOW_ALPHA")
 
 
 func test_no_control_uses_the_default_theme() -> void:

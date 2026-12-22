@@ -1,18 +1,26 @@
 class_name UiFonts
 extends RefCounted
-## Font faces (D-029). Figtree for all UI text, Fraunces for the starter's name and journal titles only.
+## Font faces (D-029). Figtree for all UI text, Fraunces for the starter's name and the sheet titles only.
 ## Both files are variable fonts, so every face sets its axes explicitly: Figtree's default instance is
 ## Light (wght 300), not Regular.
+##
+## U2 (architecture §18.10), direction B "Cobalt Morning" (ux §26.2, docs/mockups/p8/b.css): buttons, rows and the
+## action bar labels go bold (700), the status word extra bold (800), and Fraunces goes black (900) at the
+## round, friendly SOFT 100 with the display cut (opsz 72). The display cut runs narrower than the text cut, so
+## B's Fraunces is as wide on names as the old SemiBold at opsz 20 (0.518 against 0.519 em, test_font_metrics).
 
 const FIGTREE_PATH: String = "res://assets/fonts/figtree/Figtree-Variable.ttf"
 const FRAUNCES_PATH: String = "res://assets/fonts/fraunces/Fraunces-Variable.ttf"
 
 const WEIGHT_REGULAR: int = 400
 const WEIGHT_SEMIBOLD: int = 600
-## Fraunces "soft, low wonk" (art-direction §2.2): SOFT 50, WONK off. Godot doesn't set the optical size
-## from the font size, and the axis default (9) is the widest cut, so it is pinned to the 20 pt name size.
-const FRAUNCES_SOFT: int = 50
-const FRAUNCES_OPSZ: int = 20
+const WEIGHT_BOLD: int = 700
+const WEIGHT_EXTRABOLD: int = 800
+const WEIGHT_BLACK: int = 900
+## Fraunces in B: SOFT 100 (round), WONK off. Godot doesn't set the optical size from the font size, so it is
+## pinned, as b.css pins it ("opsz" 72).
+const FRAUNCES_SOFT: int = 100
+const FRAUNCES_OPSZ: int = 72
 
 
 static func figtree(weight: int) -> FontVariation:
