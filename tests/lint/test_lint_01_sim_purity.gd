@@ -70,36 +70,6 @@ func _sim_files() -> PackedStringArray:
 
 
 ## Removes `#` comments, keeping string contents (a forbidden token inside a string still
-## counts). Handles "..." and '...' with escapes, and triple-quoted strings across lines.
+## counts). The stripper lives in QaCode so LINT-NET and LINT-COLOR share it; LINT-BUS reaches it through here.
 static func strip_comments(source: String) -> String:
-	var out: PackedStringArray = PackedStringArray()
-	var quote: String = ""  # "", "\"", "'", "\"\"\"" or "'''"
-	var i: int = 0
-	var n: int = source.length()
-	var start: int = 0
-	while i < n:
-		var c: String = source[i]
-		if quote.is_empty():
-			if c == "#":
-				out.append(source.substr(start, i - start))
-				while i < n and source[i] != "\n":
-					i += 1
-				start = i
-				continue
-			if c == "\"" or c == "'":
-				quote = c.repeat(3) if source.substr(i, 3) == c.repeat(3) else c
-				i += quote.length()
-				continue
-		else:
-			if c == "\\":
-				i += 2
-				continue
-			if source.substr(i, quote.length()) == quote:
-				i += quote.length()
-				quote = ""
-				continue
-			if c == "\n" and quote.length() == 1:
-				quote = ""  # an unterminated one-line string ends at the line break
-		i += 1
-	out.append(source.substr(start))
-	return "".join(out)
+	return QaCode.strip_gd_comments(source)
