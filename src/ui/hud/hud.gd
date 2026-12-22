@@ -671,7 +671,7 @@ class TrendIcon:
 	var font_size: int = 0
 	var _texture: Texture2D = null
 	var _lead: float = 0.0
-	var _color: Color = Color.WHITE
+	var _color: Color = UiPalette.NO_TINT
 
 	static func box_width(size_pt: int) -> float:
 		return float(size_pt) + GAP

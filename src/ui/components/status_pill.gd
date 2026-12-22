@@ -4,7 +4,7 @@ extends Button
 ## border. The word is always ink, so contrast never depends on the tone, and the icon shape and the word
 ## carry the meaning, never the color alone.
 ## Kinds: normal (2 pt tone border), peak (adds a soft glow), care (3 pt border, filled icon, honey fill),
-## stop (stop fill, cream word and filled icon). Tap opens the explainer. A 10 pt dot marks a state the
+## stop (stop fill, on_tone word and filled icon). Tap opens the explainer. A 10 pt dot marks a state the
 ## player hasn't tapped yet.
 
 ## ux-design §17 says 40, but §16 makes 44 the absolute touch minimum, so the pill is 44 (flagged to ux).
@@ -99,14 +99,14 @@ func _apply_style() -> void:
 	box.border_color = tone
 	match StatusStyle.kind(state_id):
 		StatusStyle.Kind.PEAK:
-			box.shadow_color = Color(tone, 0.35)
+			box.shadow_color = UiPalette.faded(tone, 0.35)
 			box.shadow_size = 8
 		StatusStyle.Kind.CARE:
 			box.bg_color = get_theme_color(&"care_fill", ThemeBuilder.PALETTE_TYPE)
 			box.set_border_width_all(3)
 		StatusStyle.Kind.STOP:
 			box.bg_color = tone
-			word = get_theme_color(&"on_accent", ThemeBuilder.PALETTE_TYPE)
+			word = get_theme_color(&"on_tone", ThemeBuilder.PALETTE_TYPE)
 			icon_color = word
 	down = box.duplicate() as StyleBoxFlat
 	down.bg_color = UiPalette.pressed(box.bg_color)
@@ -138,5 +138,5 @@ func _animate_change() -> void:
 
 func _draw() -> void:
 	if show_new_dot:
-		var c: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+		var c: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 		draw_circle(Vector2(size.x - DOT * 0.5, DOT * 0.5), DOT * 0.5, c)

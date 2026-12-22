@@ -46,7 +46,7 @@ func test_status_pill_icon_word_and_kind() -> void:
 				check(pill.icon.resource_path.ends_with("_filled.svg"), tag + " care: filled icon")
 			StatusStyle.Kind.STOP:
 				check_eq(box.bg_color, UiPalette.TONE_STOP, tag + " stop: filled pill")
-				check_eq(pill.get_theme_color(&"font_color"), UiPalette.ON_ACCENT, tag + " stop: cream word")
+				check_eq(pill.get_theme_color(&"font_color"), UiPalette.ON_TONE, tag + " stop: on_tone word")
 				check(pill.icon.resource_path.ends_with("_filled.svg"), tag + " stop: filled icon")
 			StatusStyle.Kind.PEAK:
 				check(box.shadow_size > 0, tag + " peak: glow")
