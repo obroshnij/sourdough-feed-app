@@ -357,7 +357,7 @@ All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `arch
 - **Pipeline:** one script per asset in `art/blender/scripts/`, parameters at the top, headless:
   `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py [-- --no-render | --states a,b | --samples N | --scale P | --cover NAME | --out DIR | --phase6-only | --no-phase6]`.
   The full run takes about 140 s (build, export, .blend, 8 state renders and the 4 lid shots of §24.1; measured 137 s on 2026-12-06). The GLB is exported with `export_image_format="NONE"`: its materials are placeholders, and an embedded image made Godot extract stray PNGs next to the GLB. The .blend keeps a live Geometry Nodes modifier, `StarterShape` (Level, Dome, Lumps, Mold), that mirrors §5.
-- **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. All variants in the GLB are 30k or less. Lathed parts share 48 segments.
+- **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. The feed set is 19k or less since D-131, with frame time as the real gate (§25.8.2). All variants in the GLB are 30k or less. Lathed parts share 48 segments.
 - **Textures:** 1024 px max, ASTC or ETC2, 8 MB VRAM for the whole scene. Prefer procedural shader detail over big maps. **One exception (Phase 6, agreed with tech-architect):** `starter_side_bubbles_wrap.png` is 2048 x 512, so the held jar never shows the same bubbles twice (§24.2). 2048 px is the largest texture size OpenGL ES 3.0 guarantees (spec, not run on a device).
 - **Draw calls:** the jar is under 10 draw surfaces (`architecture.md` §11): glass 4 (2 surfaces x 2 passes), starter, liner, band, cover 1 or 2. The counter and the kitchen wall (one surface) are 2 more.
 - **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
@@ -2499,7 +2499,7 @@ Three new nodes in `assets/3d/jar_v0.glb`, exported hidden. `build_jar.py` adds 
 |---|---|---|
 | All variants | 21,824 (budget 30k) | same |
 | Visible, loose / tight / cloth | 12,464 / 10,928 / 12,968, unchanged | 12,968 / 11,432 / 13,472 with the smear |
-| Feed set with the cloth (smear hidden) | 15,834 | 15,930 of 16,000 |
+| Feed set with the cloth (smear hidden) | 15,834 | 15,930, and 18,503 with the labels and the heaviest stream, of D-131's 19,000 |
 | Heaviest wall and place set | 13,744 / 14,188 | same (the checks take the heavier set) |
 
 **The clamp stays off the glass.** `build_jar.py` runs the shader's clamp on the brim body's side columns for every surface from 125 to 162 mm and measures the gap to Jar_Glass's inner polyline. The closest is 0.271 mm, at a 158.5 mm surface. The build stops if it goes under 0.1 mm. The Blender preview uses the same clamp in its geometry nodes (`GN_StarterShapeBrim`).
@@ -2519,16 +2519,18 @@ Three new nodes in `assets/3d/jar_v0.glb`, exported hidden. `build_jar.py` adds 
 - `hooch_m = height_m(v) - height_m(max(v - hooch_g / 1.074, 0))`, with v = jar_g x rise / 1.074, capped at 0.025. The max keeps a layer from reaching under the floor.
 - The floor keeps §5's ramp, `0.0008 * smoothstep(0.05, 0.10, hooch_depth)`, not a hard step at 0.1.
 
-**The smear (P1, it fits the budget).** For T2's shader. The Blender material `M_Overflow_Smear` previews the same shape with fixed lengths.
+**The smear (P1, it fits the budget).** For T2's shader, built in wave 2 from this table. The Blender material `M_Overflow_Smear` previews the shape with fixed lengths, without the pinholes. The reveal numbers were accepted by sourdough-scientist, and the drying window and the tint rule follow the scientist's review (wave 1b).
 
 | Item | Value |
 |---|---|
 | Shown | While `spill_g` > 0, except during the feed, which wipes it. Opaque with alpha scissor, `cull_disabled`, shadows off, 1 draw call |
-| Reveal | Run k reaches v = L_k x clamp((spill_g - s_k) / span_k, 0, 1), with L = (0.90, 0.575, 0.30), s = (0, 10, 30) g and span = (40, 60, 80) g, in the order front left, front right, back. Proposed numbers: open for sci-p8 and game design |
+| Reveal | Run k reaches v = L_k x clamp((spill_g - s_k) / span_k, 0, 1), with L = (0.90, 0.575, 0.30), s = (0, 10, 30) g and span = (40, 60, 80) g, in the order front left, front right, back. Accepted by the scientist |
+| Big spills | Run 1 (front left) reaches the counter: L_1 = 0.90 + 0.10 x clamp((spill_g - 150) / 150, 0, 1), so 1.0 from 300 g. At v 1 its round end sits on the counter line. No puddle on the counter: that would need a decal and another draw call |
 | Shape | Per run, with r = v / L_k: offset x = across - 0.5 - 0.08 x (drift noise - 0.5). Half width hw = 0.24 - 0.12 r, plus up to 0.20 where it squeezes out under the skirt (r under 0.12), plus a 0.05 bulb around r 0.92, plus or minus 0.035 of fine noise. A round end past r 0.95. Inside where (x / hw)^2 + e^2 < 1 |
 | Wet profile | Height sqrt(1 - d^2) into the normal, so each run reads rounded and glossy |
-| Color | The starter's live tint, roughness 0.22, a little clearcoat. Never a mold color, never fuzz (hard rule 5) |
-| Drying | `smoothstep(4 h, 9 h, since_feed_s)` toward the liner's dried color (0.7605, 0.6939, 0.5776) and roughness 0.8 |
+| Color | The flour paste's own tint only: cream for white, tan for whole wheat, gray-brown for rye. Roughness 0.22 and a little clearcoat while wet. It never takes the mold overlay or the streak colors, it is never pink, orange or red, and it never shows fuzz. It never changes color on its own: only the drying below moves it (hard rules 2 and 5) |
+| Pinholes | A few while wet, so it reads as risen starter, not icing. Cell noise in the shader, no texture: cells about 2 mm, a hole in about 1 cell in 4, radius 0.25 to 0.45 mm. Only where the run is over 2 mm wide, never at the ragged edges. Each hole is a dent in the normal and the paste's own tint x 0.85, with roughness 0.12, so it reads as a glossy pit. When dry they stay as faint pits at half the darkening. Not in the Blender preview: art checks them in T2's first capture |
+| Drying | `smoothstep(7 h, 12 h, since_feed_s)` toward the liner's dried color (0.7605, 0.6939, 0.5776) and roughness 0.8. Partial fills spill at their peak, up to about 6 h after the feed, so fresh runs always come out wet. This is the scientist's option 2 and adds no save field. A stored spill start is on the Later list |
 
 **Previews** (Blender Cycles, 48 samples, Mac estimate), from `build_jar.py -- --p8-only` in about 20 s. `-- --no-p8` skips them.
 
@@ -2552,9 +2554,7 @@ The streams are built in T2's code as §25.1 specifies: one static tube, ribbon 
 
 Rules: one stream at a time (arch §18.8), opaque pass only, no GPUParticles, no screen reads, no mesh rebuild per frame.
 
-**The feed's triangle budget, open.** After the brim switch the feed set with the cloth is 15,930. A stream adds 1,200 to 2,030 and the shown labels 543, so the heaviest feed reaches about 18,500 triangles, over D-031's 16k.
-- A. Raise the feed set's triangle budget to 19k and keep frame time as the gate. The 6D feed runs at 120 fps on the iPhone, so triangles are not what binds there. Recommended.
-- B. Trim the streams (water 10 x 32, starter 12 x 48) and drop the labels with the cloth cover. That gives about 17,200, still over.
+**The feed's triangle budget: 19k (D-131).** After the brim switch the feed set with the cloth is 15,930. A stream adds 1,200 to 2,030 and the shown labels 543, so the heaviest feed reaches about 18,500 triangles, over D-031's 16k. The director raised the feed set's budget to 19k, amending D-031 for the feed only. Frame time on the iPhone stays the real gate. `verify_glb.py`'s props check enforces 19k on the heaviest case: the jar, a cover, the wall, the props, the shown labels and the heaviest stream (the starter rope, 2,030). The home and place sets keep 16k.
 
 
 #### 25.8.3 Container labels (built, wave 1)
@@ -2611,7 +2611,7 @@ These run about 3 degrees under the look-dev's 36.6 and 36.3 because the props p
 
 ##### Note for QA
 
-The labels are not in any budget yet. `verify_glb.py` reports them apart: `labels: 543 tris (cap 600)`, plus an info line per cover with the labels counted. Shown, the feed set is 15,873 tris with the loose lid, 14,337 with the tight lid and **16,377 with the cloth cover, 377 over the 16k budget**. Before T2 shows the labels, the props test or a feed-set test should count the `Label_*` children (find them under each prop by name). It should also decide whether the cloth cover case keeps the labels, gets leaner icons or gets a budget change.
+The labels are not in any budget yet. `verify_glb.py` reports them apart: `labels: 543 tris (cap 600)`, plus an info line per cover with the labels counted. Shown, the feed set is 15,873 tris with the loose lid, 14,337 with the tight lid and **16,377 with the cloth cover, 377 over the 16k budget**. D-131 has since set the feed's budget to 19k, and `verify_glb.py` counts the shown labels in it (§25.8.2). Before T2 shows the labels, the props test or a feed-set test should count the `Label_*` children (find them under each prop by name). It should also decide whether the cloth cover case keeps the labels, gets leaner icons or gets a budget change.
 
 #### 25.8.4 The kitchen in B (built, wave 1)
 
@@ -2748,3 +2748,5 @@ Built: `LAUNCH_BG` in `render_app_icon.py`, `assets/icons/app/launch_fill.png` (
 2. The card shows the live state only (§25.4).
 3. Hooch comes from its grams through the fill table: confirmed with two fixes (§25.8.1).
 4. If the feed's draw calls get tight, the 5 `Label3D` words go first (§25.8.3).
+5. The feed set's triangle budget is 19k, amending D-031's 16k for the feed (director, D-131). Frame time on the iPhone stays the real gate. `verify_glb.py` enforces it (§25.8.2).
+6. The smear dries over 7 to 12 h after the feed, and takes only the flour paste's own tint (scientist's review, §25.8.1).

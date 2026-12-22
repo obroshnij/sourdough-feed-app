@@ -90,11 +90,13 @@ tools/build/export_ios_sim.sh --run          # boot check only; crashes in the G
 tools/build/export_ios_device.sh --run
 tools/build/export_ios_device.sh --launch-only   # relaunch the installed build and read the probe lines
 tools/build/export_ios_device.sh --verify        # unsigned build only, proves export and compile
+tools/build/build_sourdough_ios.sh --check        # rebuilds the SourdoughIOS plugin from ~/dev/godot-4.7.2-src headers; "identical to the committed one" for both (about 4 s)
 
 # Jar GLB contract and triangle budgets: "PASS: contract nodes ..." and exit 0
 python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 
-# Rebuild the jar .blend, GLB and preview renders (about 100 s, run by art-director)
+# Rebuild the jar .blend, GLB and preview renders (about 100 s, plus about 20 s for the 3 brim shots; -- --p8-only renders
+# just those, -- --no-p8 skips them; run by art-director). The jar verify ends "... brim nodes hidden, extras, liner v, band park"
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py
 
 # Kitchen wall contract (D-049): "PASS: kitchen wall node ..." and exit 0
@@ -108,7 +110,7 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 
 # 6C kitchen props (art §24.4, D-112): "PASS: props nodes ..." and exit 0. Rebuild with build_props.py
 # (about 90 s with previews, 0.8 s with -- --no-preview; run by art-director; ends "PASS: props 2594 tris ...")
-python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb
+python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb   # "... feed set under 19k with the labels and a stream (D-131); 5 hidden labels, 543 tris"
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_props.py
 
 # Rebuild the kitchen wall GLB, day and night textures and check sheet (about 60 s, run by art-director).
