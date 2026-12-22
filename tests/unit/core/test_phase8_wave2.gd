@@ -1,0 +1,207 @@
+extends CoreCase
+## Phase 8 wave 2, core side (D-128; architecture §18.2, §18.3 and §18.6; mechanics §17.5; ux §26.7): the start
+## over (the row, the retired discard and what goes with it), the share card folder that Erase all data and a start
+## over delete, the share plan's [timing] line, and the result card's spill forecast through Session. Owner: T1.
+
+const H: int = 3600
+const NOW: int = T0 + 10 * H
+
+
+func _session(case_name: String, b: NotifierBackend = null, adopt: bool = true) -> GameSession:
+	var dir: String = fresh_dir(case_name)
+	var s := GameSession.new()
+	s.async_catch_up = false
+	s.setup(FakeClock.new(NOW), SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"), b)
+	s.share_cache_dir_override = dir.path_join("cache").path_join(GameSession.SHARE_CACHE_FOLDER)
+	s.boot()
+	if adopt:
+		check(s.apply(AdoptStarterAction.new("Bramble", &"skip")).ok, "adopt")
+	return s
+
+
+static func _granted() -> NotifierBackend:
+	var b := NotifierBackend.new()
+	b.supported = true
+	b.request_permission()
+	return b
+
+
+## A card in the share folder, as T3b writes it (OS.get_cache_dir() + "/share/card.jpg").
+static func _write_card(s: GameSession) -> String:
+	var dir: String = s.share_cache_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path: String = dir.path_join("card.jpg")
+	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("not really a jpeg")
+	f.close()
+	return path
+
+
+func _close(s: GameSession) -> void:
+	if s.is_inside_tree():
+		s.get_parent().remove_child(s)
+	s.free()
+
+
+# ------------------------------------------------------------------ the row (ux §26.7)
+func test_the_start_over_row_shows_only_for_a_named_starter() -> void:
+	var cold := GameSession.new()
+	check_eq(cold.start_over_row(), GameSession.START_OVER_HIDDEN, "before setup and boot")
+	cold.free()
+	var first: GameSession = _session("row_first", null, false)
+	check_eq(first.start_over_row(), GameSession.START_OVER_HIDDEN, "before naming")
+	check(first.begin_demo(), "the tour starts")
+	check_eq(first.start_over_row(), GameSession.START_OVER_HIDDEN, "in the tour")
+	_close(first)
+	var s: GameSession = _session("row")
+	check_eq(s.start_over_row(), GameSession.START_OVER_ROW, "a named starter")
+	check(s.can_start_over(), "and the action would be accepted")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	check_eq(s.start_over_row(), GameSession.START_OVER_HIDDEN, "during a feed")
+	check(not s.can_start_over(), "not during a feed")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, false)
+	s._starter.moldy = true
+	check_eq(s.start_over_row(), GameSession.START_OVER_MOLD_FLOW, "moldy: the row opens the mold flow")
+	check(not s.can_start_over(), "the retired discard waits for the mold to be dealt with")
+	check_eq(s.apply(DiscardStarterAction.to_empty_jar(&"retired")).reason_key, DiscardStarterAction.REASON_MOLDY,
+		"and apply() agrees")
+	s._starter.moldy = false
+	check(s.apply(DiscardStarterAction.to_empty_jar(&"retired")).ok, "start over")
+	check_eq(s.start_over_row(), GameSession.START_OVER_HIDDEN, "the empty jar has Start again instead")
+	check(not s.can_start_over(), "nothing to start over on the empty jar")
+	_close(s)
+
+
+# ------------------------------------------------------------------ the flow (architecture §18.6, mechanics §17.5)
+func test_start_over_retires_the_starter_and_keeps_the_rest() -> void:
+	var b: NotifierBackend = _granted()
+	var s: GameSession = _session("flow", b)
+	var settings: SettingsStore = s.get_settings()
+	settings.share_offer_seen = true
+	settings.share_time_min = 20 * 60
+	settings.share_unanswered = 2
+	settings.notifications = true
+	s.save_settings()
+	var old_id: String = s.get_starter().id
+	var journal_before: int = s.get_journal().size()
+	var memorials_before: int = s.get_memorials().size()
+	check(s.begin_feed().reason_key == &"", "a feed draft the player left open")
+	check(s._open_draft != null, "the draft is held")
+	s.on_background()
+	check(b.pending.has(Notifier.SHARE_ID), "a share nudge is pending (the app went to the background)")
+	check(settings.share_planned_unix > 0, "and planned")
+	s._on_native_notification_opened(&"share_nudge")
+	check_eq(s.pending_notification_open(), &"share_nudge", "a nudge tap waits (the app is in the background)")
+	var card: String = _write_card(s)
+	check(FileAccess.file_exists(card), "a card in the share folder")
+	var r: ActionResult = s.apply(DiscardStarterAction.to_empty_jar(&"retired"))
+	check(r.ok, "start over")
+	check(s.get_starter().empty, "the jar is empty, straight to naming")
+	var m: Memorial = s.get_memorials()[s.get_memorials().size() - 1]
+	check_eq([s.get_memorials().size(), m.cause, m.cause_key(), m.shows_tip()],
+		[memorials_before + 1, &"retired", &"MEMORIAL_CAUSE_RETIRED", false], "a retired memorial, no unfed line")
+	check(s.get_journal().size() > journal_before, "the journal keeps the old chapter and adds the memorial")
+	check(s._open_draft == null, "the old starter's draft goes")
+	check_eq(s.pending_notification_open(), &"", "a waiting nudge tap is dropped")
+	check(not b.pending.has(Notifier.SHARE_ID), "the share nudge is canceled")
+	check_eq(s.share_nudge_plan().skip_reason, &"not_planned", "its plan is dropped")
+	check_eq([settings.share_planned_unix, settings.share_unanswered, settings.share_pause_until_unix], [0, 2, 0],
+		"a canceled nudge doesn't count toward the backoff, and the count stays")
+	check(not FileAccess.file_exists(card) and not DirAccess.dir_exists_absolute(s.share_cache_dir()),
+		"the share folder is gone")
+	var reread := SettingsStore.new(settings.path)
+	reread.load_settings()
+	check_eq([reread.share_offer_seen, reread.share_time_min, reread.share_unanswered, reread.notifications],
+		[true, 20 * 60, 2, true], "settings are kept")
+	check_eq(s.restart_preset(), &"restart", "a friend's starter next")
+	check(s.apply(StartAgainAction.new("Pip")).ok, "naming")
+	var n: StarterState = s.get_starter()
+	check(n.id != old_id and n.name == "Pip", "a new starter with its own id and name")
+	check_close(n.mass_g, 150.0, 0.0, 0.5, "150 g")
+	check_close(n.maturity, StarterPresets.PRESET_MATURITY, 0.0, 1e-9, "maturity 0.2")
+	check_eq([s.get_environment().location, s.get_derived().rise_phase], [&"counter", &"at_peak"],
+		"at its peak, on the counter")
+	check_eq(s.get_snapshot().day_number, 1, "Day 1")
+	_close(s)
+
+
+func test_start_over_refused_before_naming_and_mid_feed_changes_nothing() -> void:
+	var s: GameSession = _session("refused")
+	var card: String = _write_card(s)
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
+	check_eq(s.apply(DiscardStarterAction.to_empty_jar(&"retired")).reason_key, GameSession.NOT_READY_KEY,
+		"never during a feed")
+	check(FileAccess.file_exists(card), "a refused start over keeps the card")
+	check(not s.get_starter().empty, "and the starter")
+	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, false)
+	_close(s)
+
+
+func test_a_mold_discard_keeps_the_share_folder() -> void:
+	var s: GameSession = _session("mold_discard")
+	var card: String = _write_card(s)
+	s._starter.moldy = true
+	check(s.apply(DiscardStarterAction.to_empty_jar(&"mold")).ok, "the mold discard")
+	check(FileAccess.file_exists(card), "only Erase all data and a start over delete the folder (architecture §18.2)")
+	_close(s)
+
+
+# ------------------------------------------------------------------ the share folder (architecture §18.2)
+func test_erase_all_data_deletes_the_share_folder() -> void:
+	var s: GameSession = _session("erase_cache")
+	var card: String = _write_card(s)
+	check_eq(s.erase_all_data(), OK, "erase")
+	check(not FileAccess.file_exists(card) and not DirAccess.dir_exists_absolute(s.share_cache_dir()),
+		"the share folder is gone")
+	check_eq(s.erase_all_data(), OK, "a second erase with no folder is fine")
+	_close(s)
+
+
+func test_delete_share_cache_touches_only_a_share_folder() -> void:
+	var s: GameSession = _session("cache_guard")
+	check_eq(s.delete_share_cache(), OK, "no folder: nothing to do")
+	var other: String = fresh_dir("cache_guard_other")
+	var keep: String = other.path_join("keep.txt")
+	var f: FileAccess = FileAccess.open(keep, FileAccess.WRITE)
+	f.store_string("x")
+	f.close()
+	s.share_cache_dir_override = other
+	check_eq(s.delete_share_cache(), OK, "a folder not named share")
+	check(FileAccess.file_exists(keep), "is never deleted")
+	s.share_cache_dir_override = ""
+	check(s.share_cache_dir().begins_with(OS.get_cache_dir()) and s.share_cache_dir().ends_with("/share"),
+		"the real folder is OS.get_cache_dir() + /share")
+	check(NativeBridge.is_share_path(s.share_cache_dir().path_join("card.jpg")), "where the bridge accepts a card")
+	_close(s)
+
+
+# ------------------------------------------------------------------ the [timing] line (wave 1 ruling 6)
+func test_the_share_plan_timing_line_says_why() -> void:
+	check_eq(GameSession.share_timing_text(ShareNudgePlan.none(&"offer_not_seen"), false),
+		"share nudge plan (background, not run: offer_not_seen)", "stopped by the gate")
+	var plan := ShareNudgePlan.new()
+	plan.fire_unix = NOW + 8 * H
+	plan.variant = &"at_peak"
+	check_eq(GameSession.share_timing_text(plan, true),
+		"share nudge plan (background, fires at %d, at_peak)" % (NOW + 8 * H), "planned")
+	check_eq(GameSession.share_timing_text(ShareNudgePlan.none(&"honest"), true),
+		"share nudge plan (background, none: honest)", "ran, and every day was skipped")
+
+
+# ------------------------------------------------------------------ the spill forecast (ruling 5)
+func test_preview_feed_carries_the_spill_forecast() -> void:
+	var s: GameSession = _session("spill_preview")
+	var jar: float = Sim.jar_g(s.get_starter())
+	var room: float = SimConstants.BRIM_G - jar
+	var brim := FeedAction.new()
+	brim.kept_g = jar
+	brim.flour_g = {&"white_bread": room / 2.0}
+	brim.water_g = room / 2.0
+	var p: FeedPreview = s.preview_feed(brim)
+	check(p.forecast.has_window, "a forecast")
+	check(p.spill_forecast_g >= SimConstants.SPILL_LINE_G, "a brim-full feed spills at its peak: %.1f g"
+		% p.spill_forecast_g)
+	check_eq(p.spill_forecast_key, &"RESULT_SPILL_FORECAST", "the result card's line")
+	var small: FeedPreview = s.preview_feed(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
+	check_eq([small.spill_forecast_g, small.spill_forecast_key], [0.0, &""], "a 1:1:1 feed fits")
+	_close(s)
