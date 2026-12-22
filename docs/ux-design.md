@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104. **6D pass (2026-12-18):** the user sent 6C's guided feed back (D-115). New §25, "Free feeding": straight to the counter, any order, only physical limits, mixed flours, and manual or buttons, never both. It replaces most of §24, the feed sheet (§8.1, §8.2, §22.2) and the feed rows of §7. **D-116 (2026-12-18):** all four flours on the counter from the first feed, the dry crumb's look in 6D, the open items decided (§25.16), and B7 on the counter, agreed with narrative (§25.10, §14.4). **Phase 7 pass (2026-12-22):** polish only, no design changes. §18.1's alert row, and §22 to §25, now match the build and D-107 to D-126. §25.12 points to PERF-6D's bars (D-124, D-125).
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104. **6D pass (2026-12-18):** the user sent 6C's guided feed back (D-115). New §25, "Free feeding": straight to the counter, any order, only physical limits, mixed flours, and manual or buttons, never both. It replaces most of §24, the feed sheet (§8.1, §8.2, §22.2) and the feed rows of §7. **D-116 (2026-12-18):** all four flours on the counter from the first feed, the dry crumb's look in 6D, the open items decided (§25.16), and B7 on the counter, agreed with narrative (§25.10, §14.4). **Phase 7 pass (2026-12-22):** polish only, no design changes. §18.1's alert row, and §22 to §25, now match the build and D-107 to D-126. §25.12 points to PERF-6D's bars (D-124, D-125). **Phase 8 design round (2026-12-22):** §26, proposals only, nothing built or decided.
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -2662,6 +2662,483 @@ Narrative's lines are in the catalog (92ce600, then 95c8e9c to e86fc4a). At 100%
 | The counter framing (40% of the free region, at least 160 pt) and the trapezoid arcs | **Accepted** (D-116; the 160 pt floor and the 2-line `_TAP` cap for QA-P6-46, 2026-12-19). **Built:** the layout matrix asserts the framing on both phones (D-122, bc9433e) |
 | Sounds | **Done** (sound-designer, 968f256, audio-direction §11). Land sounds follow the motion you see. The stream's volume follows the shown g/s, full from 30 g/s, down to −12 dB. Silent: the tip back, the return arcs, the spoon going in, and the limits. `scale_beep` plays as the display comes on |
 | B7 on the counter | §25.10, agreed with narrative-designer |
+
+## 26. Phase 8 proposals: a fresh look, sharing, start over and the free turn
+
+Added 2026-12-22. **Design round only: nothing here is built or decided.** The user played Phase 7 and asked for 9 changes. They answered three questions:
+- When the jar is full, the pour stops, but full means up to the brim, not the rubber band.
+- The share image uses the game's own jar.
+- The UI gets a full rework, and the user picks one of 2 or 3 directions before anything is built.
+
+This section proposes three directions and the UX for every other request. The mockups are in `docs/mockups/p8/` (§26.2). D-109 holds: layout checks on the SE 3 and the 17 Pro Max, no screen-reader work (D-055), and rules 2, 5 and 7 hold everywhere.
+
+**Who owns what:**
+
+| Part | Owner, and where |
+|---|---|
+| Scenes, palettes for the 3D set, pour streams, bubbles, bag labels in 3D, renders | art-director (renders in `art/previews/p8/`) |
+| Share card rules, nudge rules, start over, the brim and the spill, turning | game-designer, mechanics §17.2 to §17.6 (branch `gd-p8-design`), plus BT-33 to BT-42 (§17.7), the knobs (§17.8) and the copy list (§17.9) |
+| Brim numbers, spill numbers, safe words on the card, bubble reference | sourdough-scientist (spec; bubbles in `sourdough-science.md` §14 on branch `sci-p8-design`) |
+| System text size, the share render and plugin, the nudge plumbing, the jar turn node | tech-architect |
+| Every layout, flow, gesture, component and copy slot here | ux-designer (this section) |
+
+### 26.1 The user's requests, and where each is answered
+
+| # | The request | Answer | Section |
+|---|---|---|---|
+| 1 | A daily reminder to share, which can be turned off in Settings | One gentle nudge a day at most, default 6:00 PM, offered in context, a toggle and a time in Settings | §26.5 |
+| 2 | An image with basic stats, the jar and its age | A 4:5 card rendered from the live jar: name, Day count, status, 3 stats | §26.4 |
+| 3 | Sharing always available | A share button on the main screen, one tap from home | §26.4 |
+| 4 | Pouring draws a line | art's new streams. UX sets what they must show | §26.10 |
+| 5 | Don't stop at 200 g | The jar fills to the brim (777 g), then the pour eases to a stop | §26.9 |
+| 6 | The jars need names or icons | Name tags on every bag and the jug while the controls show | §26.10 |
+| 7 | Too pale, looks old | Three directions, more saturated, with a recommendation | §26.2, §26.3 |
+| 8 | Turn the jar 360° on the table | A horizontal drag spins the jar like a turntable, with no stop | §26.8 |
+| 9 | Bubbles look flat up close | art's and the scientist's. UX sets the zoom it must hold up at | §26.10 |
+| 10 | Remove the text size selector | The game follows the iPhone's Text Size | §26.6 |
+| 11 | Discard all and start over | "Start a new starter" in Settings, with one confirm | §26.7 |
+
+### 26.2 Three directions
+
+**What stays in all three:**
+- The 3D jar is the hero, and text sits on plates at alpha 0.88 or more, never straight on the scene.
+- Status is an icon plus a word (rule 7). The word is always ink, so its contrast never depends on the tone.
+- Red belongs to mold only. No pink, orange or red as an accent anywhere near the jar (art-director).
+- Targets are at least 44 × 44 pt, and body text is at least 16 pt.
+- Fonts stay Figtree (UI) and Fraunces (names and titles), already in `assets/fonts/`. The directions change weight, softness and size, not the families.
+- Every control is themed. No Godot default ever shows.
+
+| | A. Sage and Honey | B. Cobalt Morning | C. Pantry Evening |
+|---|---|---|---|
+| Pitch | Today's kitchen, grown up: deeper sage, honey oak, warm sun. Calm and familiar | A bright, bold morning kitchen: cobalt tile, white stone, butter-yellow actions with a sticker edge. Reads like a modern premium game | A cozy evening pantry: bottle-green tile, walnut, lamp light, a dark glass UI. Moody and intimate |
+| Scene (art) | Sage zellige about #6E8C68, honey oak, warmer key light | Cobalt tile about #2F4E7A, pale stone or light oak, crisp daylight | Bottle green about #2E4A3E, walnut, warm lamp |
+| UI surface | Warm white #FFFBF3 | White #FFFFFF | Espresso #1C1714 (dark) |
+| Accent | Leaf green #2F6B3A, honey #EFBE45 (decorative only) | Butter #F4C542 with a navy ink edge, cobalt #2B4FA0 | Butter #F2C75C |
+| Name | Fraunces 700, 25 pt | Fraunces 900, 27 pt, softness 100 (round, friendly) | Fraunces 600, 24 pt |
+| Layout | Today's anatomy: one top plate (name, info line, pill, hint), a 5-slot bar with Feed as a green tile | A top tag (name, 3 info chips), a status strip under the jar, a floating dock with a raised round Feed button | A dark capsule (name, status row, info line), a dark dock with Feed as a glowing butter disc |
+| Jar region, 390 × 844 at 100% | 527 pt (62%), as today | 485 pt (57%) | 557 pt (66%) |
+| Strength | Least change, biggest jar on the SE | Most "premium mobile game", the strongest hierarchy, Feed in the easy thumb zone for both hands | Most atmosphere, the jar glows against the dark |
+| Risk | May still read as "pale" to the user, since it's an evolution | The smallest jar of the three, and a bold look that must stay cozy | Dark UI all day, and the night scene gets very dark. Tones need light variants |
+
+**Recommendation: B, Cobalt Morning.** The user's words were "too pale", "looks old" and "not attractive". A is an evolution, so it risks the same note. C is beautiful but dark all day, which suits evenings more than a morning feed. B is the clearest break from today, it's bright without being pale, and the raised Feed button puts the main action under either thumb. art-director made the same pick, with A as the warm fallback. B's cost is jar space: 40 to 75 pt less than today (§26.3). If that matters more than the look, B's colors and components also work on A's layout (§26.12, choice 1).
+
+**Mockups** (390 × 844 pt at 2x, PNG under 400 KB each, HTML sources next to them, built by `docs/mockups/p8/build.py` over art-director's no-HUD renders):
+
+| Screen | A | B | C |
+|---|---|---|---|
+| Home | `a_home.png` | `b_home.png` | `c_home.png` |
+| The counter, with bag tags | `a_feed.png` | `b_feed.png` | `c_feed.png` |
+| Settings | `a_settings.png` | `b_settings.png` | `c_settings.png` |
+| Share preview | `a_share.png` | `b_share.png` | `c_share.png` |
+| Share card, exported (1080 × 1350 JPEG) | `a_share_card_1080.jpg` | `b_share_card_1080.jpg` | `c_share_card_1080.jpg` |
+| B only | | `b_reminder_offer.png`, `b_start_over.png`, `b_share_honest.png` | |
+
+Copy in the mockups is today's catalog where a key exists. New lines are placeholders for narrative-designer (§26.11).
+
+#### 26.2.1 Palettes and contrast (WCAG 2.2, measured with the luminance formula)
+
+Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones color icons and borders only.
+
+| Role | A hex | A on surface | B hex | B on surface | C hex | C on surface |
+|---|---|---|---|---|---|---|
+| surface | #FFFBF3 | n/a | #FFFFFF | n/a | #1C1714 | n/a |
+| surface_alt | #F3EAD8 | n/a | #EDF1F7 | n/a | #2B231E | n/a |
+| ink | #2A1D14 | 15.84 | #13213A | 16.08 | #F7EFE2 | 15.57 |
+| ink_muted | #5C4A3B | 8.15 | #475673 | 7.38 | #CDBFAC | 9.85 |
+| outline (non-text) | #8B7763 | 4.14 | #7A879F | 3.62 | #8A7A6C | 4.30 |
+| accent | #2F6B3A | 6.19 | #F4C542 butter | 1.63, shape from its ink edge | #F2C75C | 11.08 |
+| on_accent | #FFFFFF | 6.39 on accent | #13213A | 9.88 on butter | #1C1714 | 11.08 on accent |
+| good | #2F7D45 | 4.91 | #1F7A4A | 5.33 | #7CCB8D | 9.12 |
+| watch | #8C6A00 | 4.87 | #8A6400 | 5.38 | #E8C55E | 10.64 |
+| care | #6E4F12 | 7.29 | #6E4F12 | 7.53 | #D7B06E | 8.73 |
+| stop (mold only) | #9B2C22 | 7.33 | #A3261B | 7.37 | #FF8F80 | 8.03 |
+| rest | #3D6A8E | 5.57 | #2D5C9E | 6.70 | #93BBE6 | 8.88 |
+
+**Checks that matter:**
+- Over the scene, every plate holds: B's ink on a 0.95 white plate over the cobalt wall is 14.87, ink_muted 6.82. A's ink_muted on its 0.93 plate over sage is 7.56. C's ink on its 0.9 plate over the brightest wood is 12.93.
+- B's butter is decorative as a fill: 1.63 on white. Every butter control carries a 2 pt ink edge and a 4 pt ink drop edge (16.08), and its label is ink on butter (9.88). That edge is the non-text contrast.
+- B's status disc puts a white icon on the tone: good 5.33, watch 5.38, care 7.53, stop 7.37, rest 6.70.
+- B's cobalt is the toggle track and links: 7.70 on white. White on cobalt is 7.70.
+- A's honey is decorative only (1.68 on surface). The Feed tile is leaf green with a white label (6.39).
+- C needs light tone variants because the UI is dark. Its stop tone #FF8F80 is a light red, still mold only.
+- B's butter (hue 44) sits near the watch and care tones (hue 40 to 43). That's fine because status never relies on hue, but the tones keep their own icon shapes and words.
+
+#### 26.2.2 Components that change in every direction
+
+| Component | Today | Proposed |
+|---|---|---|
+| Plate | 0.88 alpha, radius 20 | 0.93 to 0.95 alpha, radius 22 to 26, a soft drop shadow. C: dark glass with a 1 pt inner highlight |
+| Status | A pill in the top plate | A and C: the pill or a status row in the top plate. B: a status strip under the jar (§26.3) |
+| Info line | One text line | A and C: as today. B: three chips (thermometer, calendar, weight icons) |
+| Action bar | Plate with 5 equal slots | A: Feed as a filled tile. B: a floating dock with a raised Feed button. C: Feed as a disc |
+| Primary button | Accent fill, radius 14 | A: leaf green pill. B: butter pill, sticker edge. C: butter pill |
+| Settings and other list sheets | Rows split by 1 pt dividers | Inset groups: rounded cards (radius 16) on the sheet's alt color, rows inside. Matches iOS Settings, which older players already know |
+| Toggle | Accent track | The ✓ inside the knob stays (on is never color alone). B: cobalt. C: butter |
+| Share button | none | A 44 pt IconButton beside ⚙ (§26.4) |
+| Bag name tags | Name only on touch | Always on while the controls show (§26.10) |
+
+### 26.3 B in detail (the recommendation)
+
+```
+ 390 × 844, 100% text
+┌──────────────────────────────────────┐
+│ 9:41          ▬▬▬▬▬           ▮▮ ◔ ▭ │  safe top 47
+│ ┌──────────────────────────────────┐ │  55  top tag, white 0.95, radius 22
+│ │ Bramble                  (⇪) (⚙) │ │      name Fraunces 900 27, buttons 40 drawn / 44 hit
+│ │ [Counter 22 °C] [Day 42] [148 g] │ │      3 info chips with icons, 30 tall, ink 16 on surface_alt
+│ └──────────────────────────────────┘ │  153
+│                                      │
+│               ( jar )                │  jar region 153 to 638 (485 pt, 57%)
+│           turns 360° on the          │
+│              counter                 │
+│                                      │
+│ ┌──────────────────────────────────┐ │  638 status strip, white 0.95, radius 20
+│ │ (✦) At its peak                › │ │      tone disc 38 + white icon, word 17 ink,
+│ │     Tall, domed, at its best     │ │      hint 16 ink_muted. Tap: status explainer
+│ └──────────────────────────────────┘ │  696
+│                 ╭────╮               │  704 Feed button, 68 round, butter, ink edge
+│ ┌──────────────│ ** │──────────────┐ │  730 dock, white 0.95, radius 36
+│ │ Smell Inspect╰Feed╯Place Journal │ │
+│ └──────────────────────────────────┘ │  802
+│              ▬▬▬▬▬▬▬                 │  home indicator
+└──────────────────────────────────────┘
+```
+
+**Why this anatomy:**
+- The name and the facts sit on top, where reading is fine and tapping is rare (§5 zone H).
+- The status moves next to the jar it describes, into the S and E zones, so a glance at the jar and its word is one look. The strip is the pill's job (tap for the explainer) with room for the hint.
+- Feed moves to the center of the dock and rises above it. It's in E for a right or left thumb on every phone. Today it sits far left, in S on the Pro Max (§5).
+- The dock order becomes Smell, Inspect, **Feed**, Place, Journal. That changes the canonical order in vision.md, so it's an open decision (§26.13).
+
+**Measured positions, 100% text** (top: safe area + 8; bottom: §2's gaps of 8 on the SE, 42 elsewhere):
+
+| Part | iPhone SE 375 × 667 | 390 × 844 | 17 Pro Max 440 × 956 |
+|---|---|---|---|
+| Top tag | 28 to 126 | 55 to 153 | 70 to 168 |
+| Jar region | 126 to 495: 369 pt (55%) | 153 to 638: 485 pt (57%) | 168 to 750: 582 pt (61%) |
+| Status strip | 495 to 553 | 638 to 696 | 750 to 808 |
+| Feed button | 561 to 629 | 704 to 772 | 816 to 884 |
+| Dock | 587 to 659 | 730 to 802 | 842 to 914 |
+| Today's jar region, for comparison | 415 (62%) | 531 on the 17e (63%) | 628 (66%) |
+
+The camera frames the jar to the region between the tag and the strip, as §2 does today. art-director's B home render frames the jar inside that band (206 to 604 pt), clear of the strip.
+
+**Larger text** (§26.6 maps the iPhone's Text Size to 100%, 125% or 150%). Three compact rules keep the jar region at D-043's floor or above:
+1. At 125% and 150%, the three chips become one info line (as A), up to 2 lines.
+2. At 125% and 150%, the strip drops its hint and shows the word only. The hint is one tap away in the status explainer, behind the strip's chevron.
+3. On the SE at 125% and 150%, the Feed button sits inside the dock instead of rising above it.
+
+| Text | iPhone SE | 390 × 844 | 17 Pro Max |
+|---|---|---|---|
+| 125% | tag 28 to 152, strip 523 to 579, jar 371 pt (56%) | tag 55 to 179, strip 640 to 696, jar 461 pt (55%) | tag 70 to 194, strip 752 to 808, jar 558 pt (58%) |
+| 150% | tag 28 to 166, strip 523 to 579, jar 357 pt (54%) | tag 55 to 193, strip 640 to 696, jar 447 pt (53%) | tag 70 to 208, strip 752 to 808, jar 544 pt (57%) |
+
+These are estimates from the type scale (name line 34/42/46, body line 20/26/31, word line 22/26/32). T3's layout matrix measures them. D-043 accepts 51% on the smallest phone, so all of them pass.
+
+**Other B rules:**
+- The sticker edge: PrimaryButton, SecondaryButton and the Feed button have a 2 pt ink border and a 4 pt ink drop edge. Pressed: the button moves down 3 pt and the drop edge shrinks to 1 pt (80 ms in, 120 ms out, `QUAD` `EASE_OUT`). Reduce motion: no move, the fill darkens 8% instead.
+- Locked actions (`moldy`, the empty jar): the dock slot dims and shows the 12 pt lock badge, as today. The Feed button turns surface_alt with an ink_muted icon and keeps its edge, so it still reads as a button that explains itself on tap.
+- `unhealthy` and `moldy` give the strip a 3 pt tone border and a filled icon, as the pill does today (§4).
+- The empty jar: the tag shows `EMPTY_JAR_TITLE` with ⚙ only (no chips, no share), no strip, and the empty-jar card sits above the dock.
+- Night: the cobalt wall darkens with the scene's tint (art). As today (§16.1's night surface), plates and sheets switch to a softer surface at night. B's is #E6EBF3: ink 13.43, ink_muted 6.16, outline 3.03.
+
+### 26.4 Sharing
+
+**Where it lives:** a share IconButton (`ui_share`, new icon, 44 pt hit) in the top plate, left of ⚙. It's always one tap from home, it's where iOS players look for share, and the notification gives a second path (§26.5). The top right is zone H, which §5 allows for "rare" actions: sharing is once a day at most. A second entry in the journal (the dock reaches it) is an open decision.
+
+| When | The share button |
+|---|---|
+| A living starter, idle main screen | Enabled. Tap opens the share preview |
+| `moldy` | Shown, dimmed with the lock badge. Tap shows a reason toast (`SHARE_REASON_MOLD`). Nothing ever renders a moldy jar (gd §17.2, sci) |
+| The empty jar | Hidden (the tag has nothing to share) |
+| The counter, the held jar, the tour, before naming | Not on screen (those modes hide the top plate's buttons or the HUD) |
+| An attention sheet is waiting | The attention sheet wins. The preview never opens over or before it |
+
+**The share preview** is a fit sheet (§1), titled "Share {name}":
+
+```
+ 390 × 844, 100% text            (b_share.png)
+│ Share Bramble              (✕) │  header 56
+│ ┌────────────────────────────┐ │
+│ │  the card, 4:5, 342 wide   │ │  the exact image that will be shared
+│ │  (§26.4.1)                 │ │
+│ └────────────────────────────┘ │
+│ [████████ ⇪ Share ████████████] │  PrimaryButton, pinned to the bottom (zone E)
+```
+
+| Step | What happens |
+|---|---|
+| 1. Tap ⇪ | The sheet rises (300 ms, §15). The card frame shows at once in its backdrop color. The jar image is rendered off screen (tech-architect: about 300 to 600 ms) and fades in over 180 ms. Share stays disabled until it's ready, with no spinner under 600 ms. Over 600 ms, a small activity ring sits in the card |
+| 2. Tap Share | iOS's share sheet (`UIActivityViewController`) opens with the image only. Its Save Image covers saving, so the game has no Save button |
+| 3a. Completed | iOS returns `completed`. The share sheet and the preview close, a light `tap` haptic plays, and a toast says `SHARE_DONE_TOAST`. This counts as "shared" for the reminder (gd §17.3) |
+| 3b. Canceled | Back on the preview, nothing else. Not counted |
+| Leaving | ✕, a swipe down or a tap above, as every fit sheet |
+
+- **Offline (rule 6):** the game hands the image to iOS and gets back only `completed` true or false. It never learns where it went, and sends nothing itself.
+- **The card never names a real place.** "Lives in" is the game's place word (Counter, Fridge), never a location.
+- **Only from the preview.** No silent export, no share from the notification itself.
+- **Android, later (D-054):** the same flow through Android's share intent.
+
+#### 26.4.1 The card (1080 × 1350 px, 4:5)
+
+4:5 fills an Instagram feed post and sits whole in a story or a message. All three directions use the same slots. The mockups show each direction's frame: A a polaroid, B a poster with a Day sticker, C a dark print.
+
+| Slot | Content | Source and rule |
+|---|---|---|
+| Jar | The live jar, rendered by art's share framing on a plain backdrop, at the player's current turn | Copies the jar's `VisualMapper` state at that moment. The picture and the word come from the same sim state (rule 2, sci) |
+| Name | {name}, Fraunces, auto-fit to 85% before it ellipsizes | as the HUD |
+| Line under the name | "{stage word} · since {short date}", like "Steady · since Nov 11, 2026" | Stage words from gd §17.2 (Young, Steady, Mature, Seasoned) |
+| Day | "Day 42": a sticker (A, B) or a big numeral with "days together" (C). Up to 4 digits | The info line's Day count (D-090). Round days (7, 30, 100, 365) may get a ribbon, an open decision |
+| Status | The live icon plus word, in its tone, as a pill | The same winner as the HUD (§4) |
+| Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (or "· blend" for 2 or more flours), the place word with "22 °C" | gd §17.2. A tile with no data yet (Day 1, no peak or no feed) is left out, and the others widen |
+| Wordmark | "Sourdough" | The store title is an open decision |
+
+**Never on the card** (gd §17.2, sci): vigor, mold risk, the maturity number or any hidden value, pH, a smell line, "safe", "healthy", "ready to bake", "ready to eat", health or probiotic claims, "older is better", "immortal". "Doubled" only when peak_rise is 1.85 or more. The card uses no "doubled" today.
+
+**The honest card (rule 5).** When the starter is `unhealthy`, or any state with mold_risk at 0.3 or more (the watch stage), the card changes (`b_share_honest.png`):
+
+| Slot | Honest version |
+|---|---|
+| Status | The true word and icon ("At risk"), care tone, 3 pt border |
+| Line under the name | "Day 42 · since {date}". No stage word |
+| Day | Plain text in that line. No sticker, ribbon or other celebration |
+| Stats | Last feed and the place only. No Tallest rise |
+| Jar | The real look of that state (dull skin, dark hooch). Never a nicer jar |
+| Preview | A quiet note under the card: `SHARE_NOTE_HONEST` ("The card shows {name} as it is today."), with the care icon |
+
+The honest card is still shareable: the player may want help from a friend, and hiding the button would read as a broken feature.
+
+### 26.5 The daily share reminder
+
+The rules are game-designer's (mechanics §17.3). The UX:
+
+| Part | Spec |
+|---|---|
+| Settings | Two rows at the top of Settings (§26.6): "Daily share reminder" (toggle) and "Reminder time" (LinkRow with the time as its value). The time row hides while the toggle is off. The toggle mirrors the warning alert's states when iOS says no (§21.5): off, with the `NOTIF_PERM_DENIED_NOTE` sub line and "Open iOS Settings" |
+| Time picker | A sub-page (replaces the Settings content, §21.1) with 28 time chips, 08:00 to 21:30 in 30 min steps, 4 across (3 at 150%), the current one marked ✓ and accent-filled. One tap picks and goes back. The clock follows the phone's 12- or 24-hour setting (tech-architect: through the plugin; English falls back to 12-hour). Default 6:00 PM |
+| Default | The intent is on, but nothing is scheduled until the player answers the offer card or shares once (gd §17.3). If the player changes the toggle in Settings first, the offer never shows (as §21.10) |
+| The offer card (`b_reminder_offer.png`) | A §21.10-style card above the dock, once per player. It rises the first time the player closes the share preview after a completed share, or on Day 3 if they never shared, at the next idle main screen. Never in the same session as the warning-alert offer (the warning wins), never in the tour, never while `moldy` or empty. Title, body, a text button "Not now" and a PrimaryButton "Turn on reminder". "Turn on" asks iOS for permission in context. "Not now" turns the intent off |
+| The notification | Title and body from narrative (§26.11). The name and the Day count, plus "at its peak" only when the forward run says `near_peak` or `at_peak` at fire time. Never hunger, guilt, "don't forget" or streak words |
+| A tap on it | Opens the game straight to the share preview (the plugin's `notification_opened`, then a Bus signal). Cold start: the launch cover, then the preview once the main screen is idle. If an attention event or the return flow comes first, they run first, and the preview is dropped, not queued |
+| How often | At most one pending nudge, and at most one notification a day: the warning alert wins that day. Skipped when the forward run says `unhealthy` or `moldy`, the jar is in the fridge, or the player shared in the last 20 h. After 3 nudges with no share, it pauses 7 days. Any share resets that (gd §17.3) |
+
+"Daily" here means "at most daily". The user asked for a daily reminder. The skips and the pause keep it from nagging, which is why players don't turn it off. That's a choice for the user (§26.12, choice 3).
+
+### 26.6 Settings: the new order, and text size from the iPhone
+
+The text size chips go. The game reads the iPhone's Text Size (Settings, Display and Brightness, Text Size, or Accessibility's Larger Text) and maps it to our three steps (tech-architect):
+
+| iPhone size | Our step |
+|---|---|
+| xS, S, M, L (L is the default) | 100% |
+| xL, xxL | 125% |
+| xxxL and the accessibility sizes | 150%, the cap |
+
+- It's read at launch and when the app comes back to the front. No live observer: a change takes effect on return to the game.
+- Bar labels keep their size cap and the 200% long-press label (§6).
+- The old `text_size` key is ignored and dropped at the next settings save. Desktop and tests run at 100%, and the layout matrix keeps its 125% and 150% hook.
+
+**The new Settings order** (`b_settings.png`; inset groups, §26.2.2):
+
+| Group | Rows |
+|---|---|
+| 1 | Daily share reminder (toggle), Reminder time (6:00 PM ›) |
+| 2 | Warning alert (toggle + note), as §21.1 |
+| 3 | Vibration, Reduce motion, Keep messages on screen, Time-lapse on return |
+| Note, no group | "Aa" icon + `SETTINGS_TEXT_SIZE_NOTE`: "Text size follows your iPhone's Text Size setting." |
+| 4 | Privacy ›, Credits and licenses › |
+| 5 | Start a new starter › (§26.7), Erase all data › (§21.2) |
+| Pinned | Done |
+
+The sheet scrolls on every phone once group 5 is added, so the overflow fade and scroll bar from §21.1 show. The share rows go first because they're the newest and the user asked for them by name. The warning alert still shows without a scroll on the SE at 100%: its row ends about 260 pt below the sheet top. At 100% the sheet scrolls about 220 pt on the SE, about 170 pt on 390 × 844 and about 20 pt on the 17 Pro Max (estimates).
+
+**At the largest sizes** (150%, estimates): every row title fits on 2 lines at most, toggles stay right-aligned and vertically centered, and the warning alert's note wraps to 3 lines. The sheet is a full sheet, so it scrolls about 600 pt on the SE and about 350 pt on the 17 Pro Max. Done stays pinned in zone E. The time picker sub-page goes 3 across with 10 rows (about 560 pt) and scrolls on the SE. T3's layout matrix measures all of this.
+
+### 26.7 Start a new starter
+
+The rules are game-designer's (mechanics §17.5). The UX:
+
+| Part | Spec |
+|---|---|
+| Where | Settings, group 5, above "Erase all data" |
+| Hidden | On the empty jar (it has "Start again" already, §14.5), in the tour, before naming. Settings can't open mid-feed, so it's unreachable there |
+| While `moldy` | The row opens today's mold discard flow instead (§14.5). The mold must be dealt with the usual way |
+| The confirm page (`b_start_over.png`) | Replaces the Settings content, as §21.2. Header ‹ + `START_OVER_TITLE`. A short body, a "What you keep" list, a "What starts fresh" list and a pointer to Erase all data. Buttons: `START_OVER_YES` (SecondaryButton, above) and `START_OVER_NO` "Keep {name}" (PrimaryButton, at the bottom, zone E) |
+| Only one step | Unlike erase, nothing is lost for good: the journal keeps the old chapter and a memorial page. So one confirm is enough. The 500 ms double-tap guard from §21.2 applies to "Start a new starter" |
+| Leaving | ‹, a swipe down on the header or "Keep {name}" return to the Settings root, with nothing changed |
+
+**What the player sees after "Start a new starter":**
+
+| Time | What happens |
+|---|---|
+| 0 | A full-screen `STOP` layer takes touches. The sheet closes (220 ms) |
+| 220 ms | The old chapter closes with the cause `retired` (open decision, gd). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
+| 600 ms | Naming opens in its restart version (§14.5): "Pick for me" confirms in 1 tap |
+| After naming | The jar fills as §14.5: a friend's spoonful at its peak (the `restart` preset: maturity 0.2, at the counter, Day 1), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
+
+gd asked for a new restart-page body for start over. This flow puts that text on the confirm page instead, which saves a tap and a page. That's an open decision for game-designer.
+
+**What resets and what stays** (gd §17.5):
+
+| Resets | Stays |
+|---|---|
+| The starter: a new id and name, Day 1, maturity 0.2, stage lines, the trait reveal | The journal (the old chapter closed) and every memorial |
+| Its history: feeds, peaks, best rise | Unlocks and lessons |
+| The place: back to the counter | The last-feed recipe and the 14-day trait ring |
+| The old starter's waiting events | Settings, the tour and coach flags, notification decisions and the share-reminder state |
+
+Taps: ⚙ → Start a new starter → Start a new starter → Pick for me = 4 (plus a scroll at larger text).
+
+### 26.8 Turning the jar 360°
+
+Today the main screen orbits the camera ±70° with an 8° rubber band (§6), because the kitchen wall is baked to ±82° (ADR-016, D-078). The user wants to spin the jar with no stop. **So the jar turns, not the camera,** like a jar on a lazy Susan. The wall never needs to show more than it does today, and the held jar already turns this way (§23.3), so the two modes now match.
+
+| Gesture (main screen, no sheet open) | Result | Haptic |
+|---|---|---|
+| One-finger drag, horizontal part | Turns the jar on the counter around its own axis, unbounded, 0.5° per pt (as §23.3: a full turn is about 2 swipes on the SE). Inertia τ 250 ms, off with reduce motion. The camera's yaw stays at home | none |
+| One-finger drag, vertical part | Camera pitch, −5° to +35°, 5° band, as today | none |
+| A drag that starts on the lid | Twists the lid, as today (§23.6). With the lid on, a spin that starts on the glass turns the lid with the jar | as today |
+| Pinch | Zoom 1.0× to 2.2×, as today | as today |
+| Double tap | Lift (D-089), as today | as today |
+| Tap on the starter or the glass | As today | as today |
+
+Both parts of a one-finger drag apply at once, as today's orbit does.
+
+| Rule | Spec |
+|---|---|
+| The turn is not saved | Launch shows art's composed front (gd §17.6). The turn survives a lift, a put-back and a move to another place |
+| Idle return | After 20 s, the camera's pitch and zoom ease home as today. The turn stays where the player left it |
+| Camera moves stop the spin first | Inspect, smell, an event, the feed entry and "Show me" stop any inertia, then move |
+| Framed spots | When a view needs a spot on the glass (the `mold_found` colony, `big_bubble`), the jar turns to it during the camera's own move, so it costs no extra time. Reduce motion: a cut. The mold is always shown (rule 5) |
+| Inspect never forces a turn | The inspect spoon and camera-facing parts hang on the jar's anchor, not its turn (tech-architect) |
+| The counter | Horizontal drags stay with the feed (§25.4). No spin during a feed |
+| Sheets | A sheet still blocks 3D input, and a touch belongs to what it started on (§6) |
+| Reads nothing | A spin never makes a reading, a card or a sim change (gd §17.6) |
+| The share card | Renders the jar at the player's current turn |
+
+The old "Orbit yaw" threshold row (§6) becomes "Jar turn: unbounded, 0.5° per pt, τ 250 ms".
+
+### 26.9 Pouring past 200 g: full to the brim
+
+The user's answer: keep pouring until the jar is full to the edge, then stop. The numbers are the scientist's and game-designer's (gd §17.4):
+- The jar holds 777 g to the brim (723 ml, the lip 162 mm above the inner floor).
+- The stop counts what the jar holds after the action, stirred, at rise 1 (sci). A risen dome isn't "full".
+- The 5 g scrape floor stays.
+
+**The pour ramp** (§25.8 extended): 10 g/s for the first second, 30 g/s to 4 s, then **60 g/s**. At 60 g/s, 600 g takes about 14 s of holding, so a big feed is possible without being tedious.
+
+**The stop at the brim** (the user's "just stop pouring"):
+
+| Moment | What the player sees and feels |
+|---|---|
+| Approach | The ease starts at 10 g before the brim, or 0.5 s of flow at the current rate if that's more (30 g at 60 g/s). The stream thins down to 3 g/s, so the stop feels like a hand easing off, not a wall (gd, D-123) |
+| The brim | The surface meets the rim. The stream stops, the bag or jug tips back 10° and hovers while held, and returns on release. One light pulse (`feed_bound`, once) |
+| The note | `COUNTER_NOTE_FULL` changes to say "full to the brim" (narrative), 3 s, in the live plate's note slot. No red, no toast, no shake |
+| Room to rise | Above 259 g (a third of the brim), the live plate's note slot shows `COUNTER_NOTE_ROOM` ("Little room to rise"), right after the usual-range word (gd §16.6). Never during a pour, only when the stream stops |
+| The result card | Adds `RESULT_SPILL_FORECAST` ("It may rise over the top.") when the forecast spills |
+
+**If it runs over** (the sim, gd §17.4 and sci): the starter caps at brim ÷ rise as it rises. The player sees a smear down the outside of the jar (art), a toast-tier `info` event (§12), and a journal line ("About 120 g ran down the jar."). The smear stays until the next feed wipes it. Allowed words: "ran down the jar", "wipe it up". Never "exploded", "burst", "popped the lid" or "cracked", and never a hint to scoop it back.
+
+### 26.10 Pour streams, bubbles and the bag names
+
+**Pour streams (art-director builds them).** What UX needs from them:
+- Water reads as a liquid: a curved, clear stream with highlights and a small ripple where it lands. Flour reads as powder: a soft falling column with a puff where it lands. Neither is a flat line.
+- The stream's thickness follows the shown g/s, so the ramp and the ease at the brim are visible (§26.9). The sound already follows it (§25.16).
+- It must hold up at the counter view and in the stir view.
+- Reduce motion: the stream still shows, since it's the information, but with no splash or puff particles.
+
+**Bubbles up close (art-director, with the scientist's reference in `sourdough-science.md` §14).** UX needs them to look round, with depth and highlights, at the held jar's 3× zoom (§23.3), the deepest view in the game. They still come only from `VisualMapper` (rule 2): zoom shows the same signs bigger, never extra ones.
+
+**The bag names (`b_feed.png`).** The user couldn't tell the bags apart. Shapes and prints differ (art §24.6.3), but that isn't enough. So:
+
+| Part | Spec |
+|---|---|
+| Name tags | A tag on each bag and on the jug: the bag's 18 pt icon (`bag_*`, `counter_water`) and its name (`FLOUR_*`, `COUNTER_BTN_WATER`), Figtree bold 16, on a surface plate 30 tall with a 1.5 pt outline. Screen-space, anchored to each prop's top |
+| Placement | Above the prop, or below it when that would cover another prop (bread flour sits behind the jug in today's layout). Tags never overlap each other or the live plate. T3 places them from the props' node positions |
+| When | They show whenever the controls show (§25.5): on entry, and after any tap. They hide with the controls while you work by hand, so they never cover a pour |
+| Touch | A tag is not a button. A touch on it passes to its prop |
+| In 3D too | art may print the flour's icon on each bag. Any word printed in 3D must come from `tr()` (rule 3), so a Label3D, never text baked into a texture |
+
+### 26.11 Copy slots for narrative-designer
+
+Placeholders are in the mockups. Limits are characters with spaces, computed as §18 (360 pt wide, 0.47 em per character plus 10% slack, at 150% text).
+
+| Key (new unless noted) | Slot | Placeholder | Max |
+|---|---|---|---|
+| `SHARE_A11Y` | Share button name | Share | 20 |
+| `SHARE_TITLE` | Preview sheet title, {name} up to 16 | Share {name} | 28 |
+| `SHARE_BTN` | Primary button | Share | 16 |
+| `SHARE_DONE_TOAST` | Toast after a completed share | Shared. | 40 |
+| `SHARE_REASON_MOLD` | Toast, share locked while `moldy` | (narrative) | 60 |
+| `SHARE_NOTE_HONEST` | Note under the honest card | The card shows {name} as it is today. | 60 |
+| `CARD_SINCE` | Card, after the stage word | since {date} | 20 |
+| `CARD_DAY_BADGE` | Card sticker label | DAY | 4 |
+| `CARD_DAY_TOGETHER` | C's numeral label | days together | 16 |
+| `CARD_STAT_LAST_FEED` | Card tile label | Last feed | 12 |
+| `FLOUR_SHORT_*` | Card tile value after the ratio: bread, wheat, rye, spelt, blend | rye | 6 |
+| Stage words | Card line (gd §17.9) | Young, Steady, Mature, Seasoned | 10 |
+| `SETTINGS_SHARE_REMINDER` | Settings row | Daily share reminder | 34 |
+| `SETTINGS_SHARE_TIME` | Settings row | Reminder time | 20 |
+| `SETTINGS_TEXT_SIZE_NOTE` | Settings note | Text size follows your iPhone's Text Size setting. | 70 |
+| `SHARE_OFFER_TITLE` | Offer card title | A daily nudge to share? | 32 |
+| `SHARE_OFFER_BODY` | Offer card body | A note at 6:00 PM, at most once a day, to show off {name}. You can change it or turn it off in Settings. | 120 |
+| `SHARE_OFFER_YES` | Offer card primary | Turn on reminder | 20 |
+| `NOTIF_SHARE_TITLE`, `_BODY` | The nudge, plain and `_PEAK` and round-day variants | (narrative, gd §17.9) | 40, 110 |
+| `SETTINGS_START_OVER` | Settings row | Start a new starter | 28 |
+| `START_OVER_TITLE` | Confirm page title | Start a new starter? | 32 |
+| `START_OVER_BODY` | Confirm page body (also the start-over story, §26.7) | {name} retires, and a friend's spoonful of starter comes home in a clean jar. It's at its peak and ready for its first feed. | 160 |
+| `START_OVER_KEEP_HEAD`, `_FRESH_HEAD` | List headings | What you keep / What starts fresh | 24 |
+| `START_OVER_KEEP_1` to `_3`, `_FRESH_1` to `_2` | List items | see the mockup | 48 each |
+| `START_OVER_ERASE_HINT` | Pointer line | To wipe everything instead, use Erase all data. | 60 |
+| `START_OVER_YES`, `START_OVER_NO` | Buttons | Start a new starter / Keep {name} | 24 |
+| `MEMORIAL_CAUSE_RETIRED` | Memorial cause line | (narrative) | as the other causes |
+| `COUNTER_NOTE_FULL` (rewrite) | Live plate note at the brim | Full to the brim. | 40 |
+| `COUNTER_NOTE_ROOM` | Live plate note above 259 g | Little room to rise | 34 |
+| `RESULT_SPILL_FORECAST` | Result card line | It may rise over the top. | 40 |
+| Spill event and journal line | Toast and journal (gd §17.9) | About {grams} g ran down the jar. | 60 |
+| `ERASE_ITEM_SETTINGS` (rewrite) | Erase list item, today "like text size" | Your settings, like vibration | as today |
+| Retired | `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE`, `_LARGEST` | | |
+
+### 26.12 Choices for the user
+
+| # | Choice | Options | Recommendation |
+|---|---|---|---|
+| 1 | The look | A, B or C. Or B's colors and components on A's layout (one top plate, Feed as a tile), which keeps today's jar size | **B as mocked**. B on A's layout if the bigger jar matters more |
+| 2 | Where share lives | Top plate beside ⚙ only, or also in the journal | **Top plate only**, plus the notification |
+| 3 | The reminder | "At most daily" with skips and a 7-day pause after 3 ignored, or strictly every day | **At most daily** |
+| 4 | Start over | One confirm (journal and memorials kept), or two confirms like Erase | **One confirm** |
+| 5 | The turn | The jar spins on the counter (camera fixed), or the camera keeps orbiting ±70° | **The jar spins** |
+
+### 26.13 What Phase 8 changes elsewhere in this doc (if adopted)
+
+| Section | Change |
+|---|---|
+| §2, §4 | B's tag, strip and dock replace the HUD plate and the action bar. Jar regions as §26.3 |
+| §3 Screen map | New: the share preview (fit sheet), the reminder time sub-page, the start-over confirm page |
+| §5 | Feed moves to the dock's center (zone E for both hands) |
+| §6 | The orbit yaw row becomes the jar turn (§26.8) |
+| §14.3, §18, §21.1 | The text size row and its three keys retire. Sizes come from the iPhone (§26.6) |
+| §16, §16.1, §17 | The chosen direction's palette, type and components (§26.2) replace today's |
+| §21.1 | The new Settings order (§26.6) |
+| §25.3 | "No words on any bag" is reversed: name tags (§26.10) |
+| §25.8 | The 200 g limit becomes the brim, and the ramp gains 60 g/s (§26.9) |
+| vision.md (owner: game-designer) | The action order Feed, Smell, Inspect, Place, Journal becomes Smell, Inspect, Feed, Place, Journal on screen, if B is chosen |
+
+### 26.14 Open decisions
+
+| Item | Owner | Proposal |
+|---|---|---|
+| The on-screen action order under B | game-designer (vision.md) | Feed in the center. The canonical id order stays as data |
+| The memorial cause `retired` (new id) | game-designer | Add it |
+| The start-over story text on the confirm page instead of the restart page | game-designer | Yes, saves a tap |
+| Short flour words for the card (`FLOUR_SHORT_*`) | narrative-designer | Add them |
+| The wordmark on the card (the store title) | director | "Sourdough" until the store name is set |
+| A ribbon on round days (7, 30, 100, 365) | game-designer, narrative-designer | Yes, on the card only |
+| A text line with the shared image (like a hashtag) | director | No: image only. Most apps ignore it, and it would need translating |
+| A share entry in the journal | the user (§26.12, choice 2) | Not now |
+| The 12- or 24-hour clock in the time picker | tech-architect | Read it through the plugin |
+| New icons: `ui_share`, `info_thermo`, `info_calendar`, `info_weight`, `ui_bell`, `ui_textsize` | art-director | The mockups' drafts are in `docs/mockups/p8/icons/`, in the game's 24 pt stroke style |
+| C's light tone variants | art-director | Only if C is chosen |
 
 ## Sources
 

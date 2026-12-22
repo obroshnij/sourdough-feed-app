@@ -1,0 +1,22 @@
+/* Direction C, "Pantry Evening": deep and premium. Dark glass plates, cream text, a butter accent.
+   Contrast in ux §26.3. */
+body {
+  --surface: #1C1714; --surface-alt: #2B231E; --ink: #F7EFE2; --ink-muted: #CDBFAC; --outline: #8A7A6C;
+  --accent: #F2C75C; --on-accent: #1C1714; --accent-tint: #3A3022;
+  --good: #7CCB8D; --good-tint: #1F2A20; --watch: #E8C55E; --care: #D7B06E; --stop: #FF8F80; --rest: #93BBE6;
+  --plate: rgba(28, 23, 20, .9); --plate-r: 24px; --shadow: 0 10px 28px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --name-w: 600; --name-s: 24px; --name-var: "opsz" 72, "SOFT" 0; --title-w: 600;
+  --ib-bg: #2B231E; --btn2-bg: #2B231E; --sb: #F7EFE2;
+  --scrim: rgba(0, 0, 0, .5); --sheet: #1C1714; --group-bg: #26201B; --group-r: 18px; --sep: #3A312A;
+  --tg-on: #F2C75C; --tg-off: #2B231E; --card: #221C18; --card-r: 22px; --tag-bg: #F7EFE2; --tag-ink: #1C1714;
+  --standin: linear-gradient(#2E4A3E 0 52%, #5A3B26 52% 100%);
+}
+.pill { --tone: var(--good); --tone-tint: var(--good-tint); }
+.tg::after { background: #F7EFE2; }
+.tg.on::before { border-color: #1C1714; }
+.tg.on::after { background: #1C1714; }
+.tg.on::before { border-left-color: #F2C75C; border-bottom-color: #F2C75C; }
+.slot.feed .disc { position: absolute; top: 6px; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); z-index: -1; box-shadow: 0 0 18px rgba(242, 199, 92, .45); }
+.slot { position: relative; z-index: 0; }
+.slot.feed { color: var(--accent); }
+.slot.feed .i { color: var(--on-accent); }
