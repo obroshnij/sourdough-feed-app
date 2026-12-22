@@ -6,7 +6,8 @@ extends RefCounted
 ## 5c025cc) and per frame when it doesn't; no jar region change before the ending (REGION_CHANGES_MAX); a
 ## run that kept the window's focus; at a cap of 120 or more, at least 99% of frames in one refresh (D-124's bar,
 ## measured on this Mac at 99.89 to 99.96% with --max-fps=120, Mac estimate). Frame times are Mac estimates and are
-## only printed: the 20% regression rule needs a baseline run first (test-plan §7).
+## only printed: the 20% regression rule needs a baseline run first (test-plan §7). Phase 7: a cut that read its
+## frame back on the CPU fails (QA-P6-57); the Feed tap's own frame is printed as a watch item (QA-P6-58).
 ## Used by feed_pace_gate.gd (tools/qa/perf_6d_mac.sh) and tested headless by test_feed_pace.gd.
 
 ## ux §25.11: no prop moves more than 25 mm in one frame at 60 fps, which is 1.5 m/s (HandFeedView.PROP_STEP_MAX_MM).
@@ -30,6 +31,10 @@ const NUMBER: String = "(-?[0-9]+(?:\\.[0-9]+)?)"
 ## step_mm, step_prop, region_changes, cpu_p50, cpu_p95, cpu_max, gpu. Empty when the line isn't a `[feed]` line.
 ## t2-smooth's optional fields (5c025cc): step_refresh_mm and step_refresh_prop (-1 and "" without "prop step per
 ## refresh max"), staged (1 for "staged yes", 0 for "staged no", -1 without it).
+## Phase 7 fields (t2-smooth 8716831, QA-P6-57 and QA-P6-58), last on the line and optional: tap_ms (the Feed tap's
+## own frame, kept out of every statistic; -1 for "tap n/a" or a line without it), and for "begin" and "end" the
+## cut's CPU cost: <what>_cut ("gpu", "cpu" or "none" as the line says it, "" for "<what> cut none" or no field),
+## <what>_cut_ms (the total, -1 without a cost) and <what>_cut_parts ({copy, read, convert, upload, set} in ms).
 static func parse(line: String) -> Dictionary:
 	var at: int = line.find("[feed] ")
 	if at < 0:
@@ -81,9 +86,32 @@ static func parse(line: String) -> Dictionary:
 		refreshes[cap] = b
 	out["caps"] = caps
 	out["refreshes"] = refreshes
+	var tap: RegExMatch = RegEx.create_from_string(", tap %s ms" % NUMBER).search(s)
+	out["tap_ms"] = tap.get_string(1).to_float() if tap != null else -1.0
+	var cut := RegEx.create_from_string(
+		"(begin|end) cut %s ms on (gpu|cpu|none) \\(copy %s, read %s, convert %s, upload %s, set %s\\)"
+		% [NUMBER, NUMBER, NUMBER, NUMBER, NUMBER, NUMBER])
+	for what: String in ["begin", "end"]:
+		out[what + "_cut"] = ""
+		out[what + "_cut_ms"] = -1.0
+		out[what + "_cut_parts"] = {}
+	for c: RegExMatch in cut.search_all(s):
+		var what: String = c.get_string(1)
+		out[what + "_cut"] = c.get_string(3)
+		out[what + "_cut_ms"] = c.get_string(2).to_float()
+		var parts: Dictionary = {}
+		for i: int in 5:
+			parts[["copy", "read", "convert", "upload", "set"][i]] = c.get_string(i + 4).to_float()
+		out[what + "_cut_parts"] = parts
+	# The GPU text runs to the next field: the look (", crumb ") or, on a line with no look, the Phase 7 fields
+	# (", tap "), whichever comes first.
 	var gpu: String = s.substr(s.rfind("GPU"))
-	var look: int = gpu.find(", crumb ")
-	out["gpu"] = gpu.substr(0, look) if look >= 0 else gpu
+	var stop: int = gpu.length()
+	for after: String in [", crumb ", ", tap "]:
+		var i: int = gpu.find(after)
+		if i >= 0:
+			stop = mini(stop, i)
+	out["gpu"] = gpu.substr(0, stop)
 	return out
 
 
@@ -168,4 +196,29 @@ static func failures(f: Dictionary, cap: int, valid: bool) -> PackedStringArray:
 		out.append("jar region changes %d (want %d)" % [int(f["region_changes"]), REGION_CHANGES_MAX])
 	if int(f["frames"]) < 60:
 		out.append("only %d frames" % int(f["frames"]))
+	# QA-P6-57 (t2-smooth 8716831): with a RenderingDevice (the Mobile renderer, on the Mac and the iPhone) a cut
+	# copies its frame on the GPU. "on cpu" means it fell back to the readback that cost the commit frame 46.9 ms.
+	for what: String in ["begin", "end"]:
+		if String(f.get(what + "_cut", "")) == "cpu":
+			out.append("%s cut %.2f ms on cpu, a readback (want on gpu, QA-P6-57)" % [what, float(f[what + "_cut_ms"])])
 	return out
+
+
+## The Phase 7 fields as one report text: "tap 9.1 ms, begin cut 0.30 ms on gpu (copy 0.10, set 0.20), end cut none".
+## Parts at 0 are left out. The tap's frame is a watch item, not a bar (QA-P6-58).
+static func phase7_text(f: Dictionary) -> String:
+	var parts := PackedStringArray()
+	parts.append("tap %.1f ms" % float(f["tap_ms"]) if float(f.get("tap_ms", -1.0)) >= 0.0 else "tap n/a")
+	for what: String in ["begin", "end"]:
+		var how: String = String(f.get(what + "_cut", ""))
+		if how.is_empty():
+			parts.append("%s cut none" % what)
+			continue
+		var costs := PackedStringArray()
+		var by: Dictionary = f[what + "_cut_parts"]
+		for k: String in ["copy", "read", "convert", "upload", "set"]:
+			if float(by.get(k, 0.0)) > 0.0:
+				costs.append("%s %.2f" % [k, float(by[k])])
+		parts.append("%s cut %.2f ms on %s (%s)" % [what, float(f[what + "_cut_ms"]), how,
+			", ".join(costs) if not costs.is_empty() else "no part over 0"])
+	return ", ".join(parts)

@@ -1,7 +1,8 @@
 extends Node
 ## QA, Phase 5 (test-plan §9.3): the layout check for one iPhone size in a Mac window, at the device's point
 ## size and safe areas. The simulator can't render (D-044), so every number and capture here is a
-## Mac estimate, never a device result. Windowed only: the headless renderer draws nothing.
+## Mac estimate, never a device result. Windowed only: the headless renderer draws nothing, so a headless run
+## stops at once with LAYOUT_ERROR and exit 2 (Phase 7, QA-P5-6).
 ## Lives under tests/ so the iOS export leaves it out. Not a test file (no test_ prefix); the gate only
 ## parses it (tests/layout/test_layout_capture_parses.gd). Run it with tools/qa/layout_matrix.sh: the SE 3 and
 ## the 17 Pro Max at 100% by default (D-109), any of the four sizes and three text sizes by flag.
@@ -18,7 +19,8 @@ extends Node
 ##                        the stored settings again, so the driver keeps the text size in the store
 ##
 ## For each text size and view it prints one LAYOUT line, a CHECK line per failed rule, saves a PNG, and
-## ends with "LAYOUT_RESULT device=... views=N failed=K". Exit 0 when K is 0, 1 otherwise, 2 on bad args.
+## ends with "LAYOUT_RESULT device=... views=N failed=K". Exit 0 when K is 0, 1 otherwise, 2 on bad args or a
+## headless run.
 ## Each sheet tap prints a LAYOUT_TAP line: the button's signals, the longest frame in the tap and whether
 ## the sheet opened (QA-P6-27). A tap that opens nothing fails its view. There is no retry.
 ##
@@ -156,6 +158,14 @@ var _world: WorldView = null
 
 func _ready() -> void:
 	_parse_args()
+	# Phase 7 (QA-P5-6): windowed only. Headless, the renderer draws nothing and Controls never lay out the same
+	# way: the SE at 125% gave "buttons=0 labels=0" and a tap that "heard=nothing", false failures of a driver run
+	# the wrong way, never of the game. Refuse at once, before any boot, so a headless run can't read as a result.
+	if DisplayServer.get_name() == "headless":
+		printerr("LAYOUT_ERROR headless: this driver needs a window (the headless renderer draws nothing, so its "
+				+ "counts and taps mean nothing). Run tools/qa/layout_matrix.sh, which runs it windowed.")
+		get_tree().quit(2)
+		return
 	var device: String = _arg("device", "")
 	if not DEVICES.has(device):
 		printerr("LAYOUT_ERROR unknown --device=%s (one of %s)" % [device, ", ".join(DEVICES.keys())])

@@ -192,3 +192,21 @@ func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -
 	check(cycle.contains("NOTIFICATION_APPLICATION_FOCUS_OUT") and cycle.contains("NOTIFICATION_APPLICATION_FOCUS_IN"),
 			"the repro sends the app-level focus pair, which Session treats as background and resume")
 	check(src.contains("_arg(\"focus-cycle-before\", \"\")"), "--focus-cycle-before reaches the view loop")
+
+
+## Phase 7 (QA-P5-6, wave 1 task 5): run headless, the driver measured nothing real. The SE at 125% printed
+## "buttons=0 labels=0" and a tap that "heard=nothing", and failed 2 views, while the same row passed in a window.
+## The driver now refuses a headless run before it boots anything: exit 2 and a LAYOUT_ERROR line, no LAYOUT line,
+## so a headless run can never read as a layout result. This runs it headless for real (about 1 s).
+func test_layout_driver_refuses_a_headless_run() -> void:
+	var scene: String = "res://tests/layout/layout_capture.tscn"
+	var output: Array = []
+	var code: int = OS.execute(OS.get_executable_path(), QaChild.game_command(
+			PackedStringArray(["--device=iphone_se_3", "--texts=1.25", "--views=main"]), scene), output, true)
+	var text: String = ""
+	for chunk: Variant in output:
+		text += str(chunk)
+	check_eq(code, 2, "a headless run exits 2 (bad usage), not 0 or 1")
+	check(text.contains("LAYOUT_ERROR headless"), "and says why: %s" % text.strip_edges().right(300))
+	check(not text.contains("LAYOUT_ENV") and not text.contains("LAYOUT_RESULT"),
+			"before it boots the game or prints any layout line")
