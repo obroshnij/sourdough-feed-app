@@ -4,10 +4,16 @@ Plain Python 3, no dependencies. Reads Jar_Glass surface 1 (M_Glass_Inner) from 
 rebuilds the inner radius profile r(y) ring by ring, and integrates the volume of revolution from the
 inner floor up to each named height. Also reads the Rubber_Band node and the game's level conversion.
 
-    python3 -I art/blender/scripts/measure_jar_volume.py [path/to/jar_v0.glb]
+    python3 -I art/blender/scripts/measure_jar_volume.py [path/to/jar_v0.glb] [--table OUT.json]
 
 Prints a table in ml and in grams at the game's own level conversion. Exit 0.
+--table also writes the fill table for ContainerProfile (architecture §18.5, data-models §11.5): the
+fill height above the inner floor, in m, for every 5 ml from 0 to 725 ml. Volumes past the brim
+(723 ml) give the brim height. Heights come from the lathed inner surface, so the shoulder and the
+neck are in it.
 """
+
+import json
 
 import math
 import os
@@ -68,8 +74,61 @@ def radius_at(prof, y):
     return prof[-1][1]
 
 
+STEP_ML = 5.0
+TABLE_MAX_ML = 725.0
+# The sim's brim (spec §23.1): BRIM_G 776.5 g = 723.0 ml at 1.074 g/ml. The glass measures 723.4 ml, so a
+# reader draws any volume at or over 723.0 ml exactly at the lip (no 0.1 mm sliver of light under it).
+BRIM_SNAP_ML = 723.0
+
+
+def height_for(prof, ml):
+    """Fill height above the inner floor (m) that holds ml, by bisection on volume_to."""
+    floor_y, brim_y = prof[0][0], prof[-1][0]
+    target = ml * 1e-6
+    if target >= volume_to(prof, brim_y):
+        return brim_y - floor_y
+    lo, hi = floor_y, brim_y
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if volume_to(prof, mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi) - floor_y
+
+
+def write_table(prof, path, out):
+    n = int(round(TABLE_MAX_ML / STEP_ML)) + 1
+    heights = [round(height_for(prof, i * STEP_ML), 6) for i in range(n)]
+    data = {
+        "container": "classic_jar",
+        "source": "assets/3d/" + os.path.basename(path),
+        "made_by": "art/blender/scripts/measure_jar_volume.py --table",
+        "step_ml": STEP_ML,
+        "brim_ml": round(volume_to(prof, prof[-1][0]) * 1e6, 1),
+        "brim_snap_ml": BRIM_SNAP_ML,
+        "rule": "height for v ml: linear between the 5 ml entries; v >= brim_snap_ml gives the last entry (the lip)",
+        "inner_floor_y_m": round(prof[0][0], 6),
+        "heights_m": heights,
+    }
+    with open(out, "w") as f:
+        json.dump(data, f, indent=1)
+        f.write("\n")
+    print("TABLE %s: %d heights, 0 to %.0f ml every %.0f ml, last %.4f m, brim %.1f ml" %
+          (out, n, TABLE_MAX_ML, STEP_ML, heights[-1], data["brim_ml"]))
+    # Spot checks: the straight body is linear, the shoulder and neck are not.
+    for ml in (100.0, 300.0, 600.0, 650.0, 700.0, 720.0):
+        print("  %4.0f ml -> %.4f m" % (ml, heights[int(ml / STEP_ML)]))
+
+
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    args = list(sys.argv[1:])
+    table_out = None
+    if "--table" in args:
+        i = args.index("--table")
+        table_out = args[i + 1]
+        del args[i:i + 2]
+    path = args[0] if args else DEFAULT
     prof, band_y = inner_profile(path)
     floor_y = prof[0][0]
     brim_y = prof[-1][0]
@@ -110,6 +169,9 @@ def main():
             vol_ml = volume_to(prof, floor_y + fill_m) * 1e6
             print("  rise %.1f under the %-8s fed fill %5.1f mm, %4.0f ml, %4.0f g" %
                   (rise, name, fill_m * 1000, vol_ml, vol_ml * dens))
+    if table_out:
+        print()
+        write_table(prof, path, table_out)
     return 0
 
 

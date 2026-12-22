@@ -1950,3 +1950,421 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 - **Checking T2's port (QA).** Once the game shader has the §24.7.4 terms, add `--game-6d`: the "6d" shots then use the game's own shader, with the same looks file and file names, and `crumb` and `liquid` reach it through `VisualParams`. Measure those shots against §24.7.6. Without the flag, the "today" column is the game shader with `crumb` and `liquid` at 0, so it draws a paste, not a crumb.
 - `art/blender/scripts/render_crumb_reference.py`: the Cycles reference, about 40 s. `Blender -b -P art/blender/scripts/render_crumb_reference.py`.
 - Previews: `art/previews/starter_6d_reference.png` (Cycles: paste, damp crumb, floury crumb, whole wheat and rye crumbs, batter; side above, top below), `starter_6d_crumb_check.png` (rows: stiff paste, damp, floury, flour only, whole wheat, rye, watch, unhealthy, moldy, paste; columns: today top and side, 6D top and side), `starter_6d_wet_check.png` (fed 100, 167, 300, 567%, then the same at peak, then 300% after 48 h), `starter_6d_lowfill_check.png` (rows 5, 10, 20, 30, 50 g; columns fed today, fed 6D, peak today, peak 6D), `starter_6d_home_check.png` (home pose: floury crumb, damp crumb, batter, paste at peak, then the floury crumb as today draws it), `starter_6d_tierA_check.png`.
+
+## 25. Phase 8 proposals: the user's look requests (design round, art-p8, 2026-12-22)
+
+These are proposals only. Nothing here changes the game until the user picks and a Phase 8 plan accepts it. Every number from a render or a capture is a Mac estimate, not an iPhone measurement: renders are Blender Cycles with AgX, and captures are Godot 4.7.2 Mobile on an Apple M4. The previews are in `art/previews/p8/`.
+
+The requests covered:
+- water and ingredients that pour as "just a line" (§25.1)
+- bubbles that look flat when zoomed (§25.2)
+- jars and containers that need names or icons (§25.3)
+- colors that are too pale (§25.4, with ux-p7's three UI directions)
+- feeding past 200 g up to the brim (§25.5)
+- the free 360 degree turn (§25.6)
+
+### 25.1 Pour streams
+
+Look target: `art/previews/p8/pour_sheet.jpg`, with rows for water, flour and starter and columns for today and proposed. It is rendered by `art/blender/scripts/render_p8_pours.py` in direction B's colors.
+
+#### What changes
+
+| Pour | Today (hand_feed_view.gd `_make_stream`) | Proposed |
+|---|---|---|
+| Water from the jug | Straight 8-sided cylinder, r 2.2 to 1.6 mm, opaque, color (0.80, 0.86, 0.88), roughness 0.08 | A ballistic tube that leaves the spout sideways, curves down, necks as it speeds up, wobbles more toward the bottom, and lands with a small crown, 3 ripple rings and 8 droplets |
+| Flour from a bag | The same cylinder in FLOUR_DRY | A soft powdery curtain 15 mm wide at the lip, 25 mm at the landing, frayed edges and gaps, a few clumps, a low dust puff and a small mound where it lands |
+| Starter into the discard bowl | The same cylinder in starter cream | A heavy glossy rope, 11 mm thick at the lip, 7 mm at the bowl, with slow bulges and stretched bubbles, that folds into a coil on the pile |
+
+#### Rules shared by all three
+
+| Rule | Why |
+|---|---|
+| One static mesh per stream, bent in the vertex shader from uniforms. No per-frame mesh rebuild from GDScript | Constant cost, no CPU work, no garbage |
+| Opaque pass only (the flour uses alpha scissor, which still draws in the opaque pass) | D-009: everything inside the glass is opaque, so nothing sorts against the jar |
+| No screen or depth texture reads, no refraction, no GPUParticles | Forward Mobile on the A15; GPUParticles are out by the art §9 budget |
+| Splash, puff and droplets are one MultiMesh or one CPUParticles3D per stream, at most 64 instances in total, at most 2 systems alive at once (art §9) | Particle budget |
+| The path comes from physics: P(τ) = P0 + v0·τ + ½·g·τ², g = 9.81 m/s² | The stream curves the way a real one does, and the landing point moves when the prop tips more |
+| Status never rides on these looks (hard rule 7) | They are feedback for the hand, not state |
+
+#### Shader uniforms (one set per stream)
+
+| Uniform | Type | Meaning |
+|---|---|---|
+| `spout` | vec3 | Lip or spout point, world space (Godot already computes it: `carry_lip`, the tipped jar lip) |
+| `exit_vel` | vec3 | Exit velocity, m/s (direction from the prop's spout axis, speed from the table below) |
+| `gravity` | float | 9.81 |
+| `land_y` | float | Height of the surface below (`_surface_y()` for the jar, the pile top for the bowl) |
+| `rate` | float | Flow, g/s (already computed as the pour rate) |
+| `t_start`, `t_stop` | float | Seconds since the pour started and since it stopped (`t_stop` < 0 while pouring) |
+| `time` | float | `TIME` is enough; uniform only if the game pauses |
+| `wobble` | float | Wobble gain, 0 to 1 (water only) |
+
+The mesh carries, per vertex, the ring parameter `s` in [0, 1] (UV.y) and the angle around the tube (UV.x).
+The shader turns `s` into fall time τ, evaluates P(τ) and its velocity, and builds the frame from them. Every path
+lies in one plane (v0 and g), so the side axis is constant: `side = normalize(cross(exit_vel, vec3(0, -1, 0)))`,
+which avoids frame twisting without parallel transport.
+
+#### Start and stop
+
+| Moment | What the shader does |
+|---|---|
+| Start | The visible window is τ in [0, min(T_fall, t_start)]. The head falls ballistically, so the stream grows down from the lip and reaches the surface after T_fall. The splash starts when the head lands |
+| Pouring | The window is [0, T_fall] |
+| Stop | The window becomes [t_stop, T_fall]. The tail leaves the lip and falls on the same arc, so the last of it lands T_fall after the stop. The splash stops then |
+| Fall times at the counter (look-dev numbers) | Water 155 mm in 0.165 s, flour 155 mm in 0.170 s, starter 116 mm in 0.148 s |
+
+The window maps the mesh's rings onto τ, so ring density stays even while the stream is short. This replaces
+today's `TAIL_S` 0.12 lerp of the top to the bottom.
+
+#### Water
+
+| Item | Value |
+|---|---|
+| Mesh | Tube, 14 sides x 40 rings, no caps: 560 vertices, 1,092 triangles |
+| Exit speed | 0.30 m/s at 30 degrees below the spout axis (0.3 to 0.5 m/s is realistic) |
+| Radius at the spout | r0 = sqrt(Q / (ρ·π·v0)); 20 g/s gives 4.6 mm |
+| Necking | r(τ) = r0·sqrt(v0 / abs(v(τ))) by continuity; 4.6 mm at the spout, 1.8 mm at the landing (1.79 m/s) |
+| Off the spout | Flattened for the first 2 cm: 1.45 x by 0.70 x the radius, easing to round (exp(-s / 16 mm)) |
+| Wobble | r·(1 + A·sin(k·s - ω·t)), wavelength about 9·r (the fastest-growing Rayleigh-Plateau wave), A from 0 at the spout to 0.11 at the landing (smoothstep). ω = 2π·speed / wavelength, so the bumps travel down |
+| Flow rate to look | Higher rate: bigger r0 (sqrt of rate), lower wobble gain (A x clamp(10 / rate, 0.5, 1.5)). A trickle wobbles and beads, a gush is smooth |
+| Material | Opaque, roughness 0.03, specular 0.75, clearcoat 0.6 at 0.02. Albedo by fresnel: facing #A3B8C1, grazing #64808D. Flow streaks: a stretched noise (UV.y x 0.45 per cm, scrolled down at the local speed) mixes up to 40% #EEF4F6 and bumps the normal. Reflections from the scene's reflection probe or sky only |
+| Landing | Crown: a thin ragged ring 2.1·r_land + 0.6 mm wide, 1.1 mm high. Ripples: 3 rings at 6, 10, 15 mm radius, 0.4 mm high, expanding and fading by scale. A thin puddle disc, r 17.5 mm. One ring mesh (crown, ripples and puddle, about 300 triangles) with radius and height animated by uniforms |
+| Droplets | 8 instances of a 20-triangle sphere in one MultiMesh, r 0.45 to 0.9 mm, thrown 3 to 9 mm out and 2 to 8 mm up, same material |
+| Draw calls | 3 (stream, landing ring, droplets) |
+
+#### Flour
+
+| Item | Value |
+|---|---|
+| Mesh | Ribbon, 9 columns x 40 rings: 360 vertices, 624 triangles |
+| Facing | Turned toward the camera around the path axis in the vertex shader: `side = normalize(cross(tangent, view_dir))`. A ribbon fixed along the bag's lip is edge-on from the counter camera (yaw -12) for most bags |
+| Width | 15 mm at the lip to 25 mm at the landing (w = 15 + 10·f^0.8 mm, f = fall fraction), x sqrt(rate / 20 g/s) clamped 0.6 to 1.4. A slight bow (22% of the width) toward the camera and a sway of 1.2 mm with a 18 mm wavelength |
+| Exit | 0.12 m/s at 40 degrees below the bag's lip axis, so the curtain falls almost straight |
+| Alpha | Alpha scissor (threshold 0.5), plus alpha-to-coverage when MSAA is on. Three noises from one tileable 128 x 128 RGB8 noise texture, scrolled down with the flow: edge wander (4 across x 0.35 per cm), streaks (24 across x 0.9 per cm), breaks (9 across x 2.2 per cm). The solid core is 42% of the width at the lip and shrinks to 10% at the bottom, and the fray widens as it falls |
+| Color | FLOUR_DRY of the flour, darkened up to 12% by the streak noise. Roughness 1, no specular |
+| Clumps | 6 instances in one MultiMesh, r 0.7 to 1.4 mm, squashed 0.75, inside the curtain's width |
+| Dust puff | CPUParticles3D, 48 small quads (r 0.7 to 2.2 mm), up to 20 mm above the landing, clamped inside the jar. Opaque with alpha scissor on a round mask; they fade by shrinking, not by alpha (no blending inside the glass, D-009) |
+| Mound | Where it lands: r 11.5 mm, 4.8 mm high, a soft noisy cone. If the starter surface shader can already show dry flour, use that instead of a mesh. Otherwise a 24 x 8 disc, about 360 triangles |
+| Draw calls | 3 or 4 (curtain, clumps, puff, mound) |
+
+#### Starter (the discard)
+
+| Item | Value |
+|---|---|
+| Mesh | Tube, 16 sides x 64 rings, closed end: 1,025 vertices, about 2,030 triangles. One mesh covers the lip, the fall and the coil |
+| Over the lip | The first 2 cm is a flat tongue (1.40 x wide, 0.72 x thick, easing out with exp(-s / 14 mm)) that hugs the rim |
+| Exit | 0.06 m/s: a viscous paste barely leaves the lip, so it falls close to vertical |
+| Thickness | 11 mm at the lip, 7.2 mm in the coil. Thinning against speed with exponent 0.35 (not 0.5, a viscous rope thins less than water), floor 0.66 x |
+| Bulges | Two traveling sines, 9% at 31 mm and 6% at 13 mm, plus 5% noise, so it never reads as a regular bead chain |
+| Coil | The last quarter of the rings lies on a helix at the landing: radius 6.8 to 9 mm, 1.8 turns, 1.3 rope radii down per turn, flattened 18%, ending sunk into the pile. The turn count grows with the grams poured, up to 1.8 |
+| Material | Opaque paste: albedo #E5D3A9 (hue 42), roughness 0.26, clearcoat 0.3 at 0.12, no subsurface (the look-dev's subsurface scatter pulled the shadow side to hue 24 at saturation 0.47, too close to orange). Stretched bubbles: a Voronoi cell texture on (around x along) with cells 2.5 mm by 18 mm, the sparse cells darkened to #C4AA80, glossier (roughness 0.10) and dented |
+| Pile | The bowl's existing fill pile gets the same paste material |
+| Jar side | At the 35 degree tip limit only a nearly full jar can reach the lip, so the look-dev fills the tipped jar to the lip. In the game, keep the starter body as the sim shows it and start the rope at the lip: a stylized cheat, accepted for readability |
+| Draw calls | 1 |
+
+#### Cost per stream (estimate)
+
+Fragments at the counter view on the iPhone 13 Pro (3x, about 2.4 px per mm at the jar): an estimate from the
+preview framing, not a measurement.
+
+| Stream | Draw calls | Vertices (vertex shader) | Fragments |
+|---|---|---|---|
+| Water | 3 | 560 + about 300 + 8 x 12 | about 6,000 (stream 380 x 14 px) plus about 3,000 for the landing |
+| Flour | 3 to 4 | 360 + 6 x 12 + 48 x 4 + about 200 | about 20,000, doubled to about 40,000 depth-tested for the scissor edge |
+| Starter | 1 | 1,025 | about 8,000 |
+| Today's cylinder, for scale | 1 | 16 | about 2,000 |
+
+All three together stay under 2% of a 1170 x 2532 frame's pixels and under 3,000 vertices. Only one pour runs at a
+time. The iPhone is the real gate (OD-65): measure with the 6D perf script after it lands.
+
+### 25.2 Bubbles that hold up at 3x zoom
+
+The prototype is two files:
+- `art/godot/starter_p8_proto.gdshader`: the game's `starter.gdshader` plus the changes below.
+- `art/godot/p8_capture.gd`: captures it in the real `world.tscn` at the iPhone 13 Pro's 1170 x 2532, with the project's 0.75 3D scale and 2x MSAA, the jar lifted and held at 3x (ux §23.3).
+
+It runs windowed in about 4 s (Mac estimate).
+
+#### Why they look flat today
+
+| Cause | Detail |
+|---|---|
+| A tap bug | `starter.gdshader` uses `TAP = 1.5 / 512.0` for both gradient taps, but since 6B the side mask is 2048 x 512. So the u tap spans 6 texels (0.70 mm) and the v tap 1.5 (0.175 mm), and the pocket's "facing" and tilt lean about 4x toward horizontal. Fix: `TAP_SIDE = vec2(1.5 / 2048.0, 1.5 / 512.0)`. It is T2's file, and the fix changes the jar goldens. arch-p8 confirmed it and reported it to the director |
+| A pocket is shaded as a disc | It gets a tint, a cavity term in mask space that ignores where the key light is, a 0.35 normal tilt and roughness 0.18. Nothing moves when the view or the jar turns, and the lip casts no shadow |
+| Too few pockets | Measured on the side mask: the share of texels inside a pocket at each state's §6 values, against sci-p8's 1 - 0.9 / rise (SCI §14.2). freshly_fed 0.3% vs 10%, active 8.5% vs 47%, at_peak 30% vs 61%, collapsing 22% vs 53%, hungry 15% vs 28%. Today's mask tops out at about 46% (density 1, size 1) |
+
+#### The technique: an analytic pocket per fragment
+
+Each pocket is a spheroid cavity cut by the glass (on the side) or by the paste surface (cap pits). Its radius is 1 at the outline and its depth is k. The mask already gives what's needed: the gradient points to the pocket center, and `1 - depth01` is the fragment's distance from the center in pocket radii.
+
+Per fragment, `pocket_wall()` does three things:
+1. Solves where the view ray meets the cavity wall (one quadratic).
+2. Returns that wall's normal.
+3. Tests whether the lip shadows the wall from the key light (one ray to the opening).
+
+| Item | Value |
+|---|---|
+| Side cavity depth `p8_k_side` | 0.75 of the radius (the glass presses pockets flat) |
+| Cap pit depth `p8_k_top` | 0.9 |
+| Key light | `key_dir_world` = `WorldView.KEY_DIR`. The jar view already passes it to the counter and the glass |
+| Inside the lip's shadow | Albedo x 0.60, specular x 0.15 (no glint in shadow) |
+| The deep wall | Albedo x 0.90 at the bottom of a side pocket |
+| Pocket gloss | Roughness 0.10 (today 0.18). This is the wet glint on the lower wall, and it slides as the jar turns |
+| Wet contact ring | Roughness 0.26 on the paste lip just outside each side pocket (the `lip` term of `feature()`) |
+| Size fade | Full depth for pockets over about 10 px of radius, none under about 3 px: `1 - smoothstep(0.10, 0.30, fwidth(depth01))`. Small, far pockets don't alias, and the 1x home view stays calm |
+| Cap pits | Only 0.25 of the wall normal, occlusion down to 0.60 at the bottom, specular x 0.35. From above, a lit far wall reads as a dome (the crater illusion: on the cap the key comes from the screen's lower left), so the cap leans on occlusion |
+| Soup (`liquid`) | Depth x 0.4 on the side, x 0.5 on the cap, because a batter's bubbles are shallow |
+| Cost | Side: no new texture taps, only the existing gx and gy, fixed. Cap: 2 taps. About 60 ALU per starter fragment in all. Estimate 0.2 to 0.4 ms on the A15 when the starter fills the screen at 3x, within arch §18.9's 1.0 ms |
+| New VisualParams field | None for the depth. It reads `bubble_density`, `bubble_size`, `big_bubble` and `liquid`, as today |
+
+#### What the captures show
+
+| Sheet | Rows and columns | What I saw |
+|---|---|---|
+| `p8_bubbles_side.jpg` | Rows freshly_fed, active, at_peak, collapsing. Columns today, the tap fix only, the prototype. 440 px crops at 1:1 | Today and the tap fix read as tinted discs. The prototype reads as holes: a crescent of shadow under the upper lip, a wet glint low in each pocket, and a cream lip around it. The starter stays cream, never gray |
+| `p8_bubbles_turn.jpg` | Rows: at_peak and active seen 35 degrees off axis, then the cap of at_peak and of collapsing from 60 degrees above. Columns today, prototype | Off axis, the glints move to the lit lower walls and the far walls darken, so the depth holds while the jar turns. The cap pits improve only a little and can still read as soft bumps from above. That is an open item |
+| `p8_home.jpg` | Rows active and at_peak at the home pose (1x). Columns today, prototype. Crops at half size | At 1x the prototype is a little crisper, not busier or darker overall |
+| `p8_turn360.jpg` | The lifted at_peak jar every 45 degrees, prototype | No seam and no back side at any turn (§25.6) |
+
+#### Coverage from rise (VisualMapper, agreed with sci-p8)
+
+| Rule | Value |
+|---|---|
+| Driver | `rise`, continuously. Never a per-state table (hard rule 2), so the look moves inside a state and through catch-up |
+| Target | About (1 - 0.9 / rise) - 0.10, for readability and within sci's stated uncertainty. That's about 37% at rise 1.7 and 50% at 2.3 |
+| Monotonic | More rise always shows more pocket |
+| Cap | About 60% at rise 3.0, so paste walls always show between pockets |
+| Collapsing | May stay a little above what its current rise gives while it sinks, so merged pockets linger. Never above the peak's coverage |
+| How | Map rise to `bubble_density` and `bubble_size` with a measured coverage table (this round measured the mask). Regenerate the side mask (`art/textures/make_starter_masks.py`) with denser, partly merged large pockets, so about 60% is reachable. An optional `bubble_merge` (0 to 1 from rise_phase) for irregular merged pockets waits until mask v2 has been seen |
+
+#### Open items
+
+- The cap pits seen from above need another pass, such as a near-lip highlight and a darker core, before the depth there is worth shipping. The side, which the user zooms into, is ready to port.
+- The prototype hasn't been run on Tier A (Compatibility). The code uses nothing Tier A lacks, but it still needs a capture.
+
+### 25.3 Container labels
+
+Look targets:
+- `art/previews/p8/labels_counter.jpg`: the SE counter view.
+- `labels_bags.jpg`: the five labels close up.
+
+**Agreed with ux-p7 (ux-design §26.10):**
+- The word printed in 3D is only 4 to 6 pt cap height on the SE's counter view, so it can't be how a player tells the bags apart there.
+- The bag shape and the icon do the at-a-glance work.
+- ux's screen-space name tags carry the names whenever the controls show.
+- The 3D word is a bonus that reads on larger phones and when zoomed.
+- While a bag is held, 6D's pour tag already names it.
+
+#### Decision
+
+| Part | Decision |
+|---|---|
+| Label panel | Cream paper #F3EADB rounded rectangle (r 3.5 mm) with a thin ink rule 1.8 mm inside the edge, as geometry decals in the prop mesh with vertex colors, built by build_props.py the way the current prints are. 0.6 mm off the paper |
+| Icon | Flat geometry decal in the ink color #2B3A52, in the prop mesh's vertex colors, 1.1 mm off the paper. No texture, no new material, crisp at any zoom. Chosen over a shared icon atlas, which would add a texture, a material and alpha edges for 5 icons |
+| Word | A Label3D per container with text from `tr()`: FLOUR_WHITE_BREAD, FLOUR_WHOLE_WHEAT, FLOUR_RYE, FLOUR_SPELT, and for the jug COUNTER_BTN_WATER or a new key (narrative's call). Never baked (hard rule 3) |
+| Water jug | No paper: the drop icon and the word print straight on the glaze, turned 18 degrees toward the jar from the camera so the bread bag doesn't cover them |
+
+#### Icons
+
+| Container | Icon | Triangles |
+|---|---|---|
+| Bread flour (white_bread) | Plain wheat ear: stem, 4 pairs of grains, a top grain | 110 |
+| Whole wheat | The same ear with 9 bran dots around it | 164 |
+| Rye | A slimmer ear with long awns on every grain | 156 |
+| Spelt | A two-row ear: 4 pairs of grains, each in a hull ring | 322 |
+| Water jug | A drop with a highlight cut | 29 |
+
+At the SE counter view the icons are about 10 pt tall, so the shape differences (dots, awns, hulls) blur. The panel,
+the bag shape and the word carry the identity there. The differences read when the player looks closer.
+
+#### Label3D settings
+
+| Setting | Value |
+|---|---|
+| Font | Figtree (`assets/fonts/figtree/Figtree-Variable.ttf`), weight 500, cap height 0.700 em |
+| `modulate` | Ink #2B3A52 |
+| `shaded` | true (lit like the bag) |
+| `alpha_cut` | `ALPHA_CUT_OPAQUE_PREPASS` |
+| `double_sided`, `billboard`, `no_depth_test`, `fixed_size` | false, disabled, false, false |
+| `font_size` | 64 (glyph quality) |
+| `pixel_size` | Fit at runtime: min(cap_max / (0.70 x 64), inner_width / text_width_px), cap_max 11 mm. Long names shrink to fit, short names stop at 11 mm |
+| Look-dev result | Bread flour 7.6 mm cap (pixel_size 0.000170), Whole wheat 7.0 mm (0.000156), Rye and Spelt 11.0 mm (0.000246), Water 7.8 mm (0.000174) |
+| Position | Label center, baseline 2.8 mm + 0.31 cap above the panel's bottom edge, 1.1 mm out along the front normal, facing the front normal |
+| Round props (spelt sack, jug) | Label3D is flat, so it sits on the chord: 3.1 mm off the sack at the word's ends (31 mm word on r 40 mm), 2.1 mm on the jug. Invisible at the counter view |
+
+#### Label sizes and placement (look-dev)
+
+| Container | Panel w x h | Center height | Icon | Word cap | Cap on the SE (pt) |
+|---|---|---|---|---|---|
+| Bread flour | 52 x 46 mm, above the sage band | 91 mm | 17.5 mm | 7.6 mm | 4.8 |
+| Whole wheat | 58 x 46 mm, replaces the old cream label | 52 mm | 17.5 mm | 7.0 mm | 4.1 |
+| Rye | 64 x 42 mm, over the two bands | 38 mm | 16.8 mm | 11.0 mm | 5.7 |
+| Spelt | 52 x 46 mm arc, over the stripes | 46 mm | 17.5 mm | 11.0 mm | 5.9 |
+| Water jug | 36 x 32 mm, no panel | 76 mm | 13.4 mm | 7.8 mm | 4.9 |
+
+The SE counter view puts every word under 9 pt (4.1 to 5.9 pt). 9 pt would need about a 14 mm cap, so "Whole wheat"
+would be about 100 mm wide, wider than the bag (78 mm). Reaching 9 pt is a UX question, not an art one. ux-p7 answered it with screen-space name tags (see the top of this
+section).
+
+#### Bag color change
+
+| Look | Today | Brief's try | Proposed | Hue as sRGB | Rendered hue on the SE counter view (Mac estimate) |
+|---|---|---|---|---|---|
+| `kraft` (whole wheat) | #C4A47C (33 degrees) | #BFA677 (39) rendered 34.9 | #BDAA7A | 43 | 36.6, saturation 0.18 |
+| `kraft_dark` (rye) | #9A7D5E (31 degrees) | #957E5C (36) rendered 32.5 to 33.8 | #93835F | 42 | 36.3, saturation 0.33 |
+
+The warm key pulls hue down 2 to 4 degrees, so the brief's pair landed just under the 35 degree floor and the
+proposal nudges it yellower. Reserved-hue share (hue under 25 at saturation over 50%) is 0.000% on the counter view
+and on all label close-ups. The paper white bag renders at hue 32 with saturation 0.07 and the linen sack at 35.9
+with 0.10, both neutral. Godot's tonemapper is not AgX, so re-measure in the game.
+
+### 25.4 Scene directions for the refresh
+
+Three looks for the 3D scene, made with ux-p7 to sit under its three UI directions. The user picks one. Each is a recolor of the signed-off set: no new meshes, no new textures. The tile wall, grout, counter wood, rubber band, light colors and world are the only changes. The starter, the glass and the lid keep their signed-off look, so the jar reads the same in every direction (hard rule 2).
+
+Plates: `art/previews/p8/dir_<a|b|c>_{home,counter,share}.jpg`, `dir_b_share_unhealthy.jpg` and `dir_sheet.jpg` (one row per direction: home, counter view, share card; the swatch strip is tile, grout, counter, band, card). Script: `art/blender/scripts/render_p8_directions.py` (render only, about 130 s for all nine at 64 samples, Mac estimate; `-- --dirs b --frames home,share` redoes B's home and both share cards in about 45 s). `-- --home-band b=197,722` brings back B's first band.
+
+#### Palette per direction (sRGB hex)
+
+| Role | A "Sage and Honey" | B "Cobalt Morning" | C "Pantry Evening" |
+|---|---|---|---|
+| Wall tile (two tones) | #6E987F, #628C73 | #2F4E7A, #3A5C8C | #2D5A4A, #275043 |
+| Grout | #D9CDB6 | #E8E2D6 | #8C8572 |
+| Cabinet paint | #E2D8C3 | #ECE8E0 | #36443B |
+| Counter wood (light, dark) | honey oak #C6A566, #A0804A | pale ash #D9C8A8, #C4AF8C | walnut #5E5039, #4B4131 |
+| Rubber band | deep sage #5F7F55 | butter #D8B85A | brass olive #9A8A45 |
+| Lid | oak, unchanged (#AD9670, #6E5B3F) | unchanged | unchanged |
+| Starter | white_bread #F0E3C9, unchanged | unchanged | unchanged |
+| Share-card backdrop | sage #8FAA82 | cobalt #2F4E7A | bottle green #2E4A3E |
+
+The wall tiles are authored bluer than they render: the warm key and AgX pull green toward olive. Rendered wall patch: A #62794D, B #32608F, C reads deep green in the lit middle (#393A21 in the darker top left).
+
+#### Lights and world (multipliers of the signed-off counter rig)
+
+| | A | B | C |
+|---|---|---|---|
+| Key color, energy | #FFE4C8, x1.15 | #FAF3E8, x1.30 | #FFDDB2, x1.15 |
+| Key place | unchanged | unchanged | higher, above left: Godot (-0.34, 0.58, 0.24) |
+| Fill color, energy | #F4EEE4, x1.00 | #E4EBF5, x1.15 | #D6E0EA (cool), x0.60 |
+| Rim color, energy | #FFEBD6, x1.10 | #F2F6FC, x1.25 | #FFE4C4, x0.95 |
+| Top color, energy | #FFEFD9, x1.10 | #F7F8FA, x1.10 | #FFE6C6, x1.20 |
+| World top, bottom | #F2E4CC, #57524A | #EEF0F2, #4E545C | #B9C3C6, #24272A |
+| World strength | x1.00 | x1.10 | x0.60 |
+
+C's evening mood comes from a warm lamp on the jar against a cool, dim room. With a warm fill as well, the bottle green turned brown. Keep the fill cool.
+
+#### Checks (renders at 64 samples, Mac estimate)
+
+| | A | B | C |
+|---|---|---|---|
+| Reserved hues (§2.3), home / counter / share | 0.001% / 0.001% / 0.000% | 0.000% / 0.000% / 0.000% | 0.006% / 0.018% / 0.024% |
+| Counter as rendered, hue | #D4AD80, 32.4 deg | #DBCFC1, 32.3 deg | #9E784A, 32.6 deg |
+| Jar in the home plate (pt of 844) | 253 to 702, band 202 to 730 | 206 to 604, band 161 to 630 (caption strip 638 to 696 below it) | 208 to 699, band 151 to 730 |
+
+Every wood stays in the 30 to 45 degree range. The first honey and walnut picks rendered at 29 degrees and were moved yellower.
+
+#### Cameras
+
+| Frame | Values |
+|---|---|
+| Home | OrbitCamera as today: yaw -12, pitch 15, FOV 33.4 vertical, target (0, 0.1018, 0), distance and lens shift from `set_jar_region` for ux's band (A 0.666 m, shift 0.052; B 0.750 m, shift -0.031 for 161 to 630; C 0.607 m, 0.022). The jar sits about 10 pt below the band's middle, as in the game today (B's jar center is 405 pt for a band center of 395). Nothing of B's jar reaches below 604 pt |
+| Counter | `counter_pose` for the region 190 to 690 pt: yaw -12, pitch 30, distance 1.58 m, target (0, 0.0858, 0), shift 0.021. The jar on its scale spans 340 to 540 pt (23.7% of the height) |
+
+#### The share card's render (for Godot)
+
+| Item | Value |
+|---|---|
+| Viewport | SubViewport 1080 x 1350, rendered once on demand, own World3D |
+| Camera | yaw -18, pitch 7, distance 0.569 m, target (0, 0.0958, 0), FOV 33.4 vertical (keep height), lens shift -0.040 of the height (jar center 46% from the top) |
+| Jar | at_peak or the live state, lid on, base at the origin. Spans 203 to 1039 px (62% of the height): about 200 px free above for the title and 150 px below the slab for the stats |
+| Slab | 0.20 x 0.14 x 0.028 m, top at the jar's base, top edges rounded 5 mm, turned -18 degrees so its front faces the camera, in the direction's counter material |
+| Backdrop | an unshaded quad in the card color, 0.60 m behind the target on the view axis, facing the camera, lighting nothing. Its color is set so the output matches the card hex after tonemapping (the script finds it in 3 to 5 tiny renders; Blender output within 1.2 of 255). The glass refracts it, so a transparent background does not work for Tier A glass |
+| Lights | the direction's rig above, rim x1.5, plus a second rim strip 0.10 x 0.55 m at Godot (-0.32, 0.30, -0.36) aimed at (0, 0.08, 0), the rim's color, 0.6 of the rim's base energy. Both glass edges get a clear line |
+| Text | not part of the 3D render. ux lays the stats and the starter's age over the top and bottom bands |
+| Other states | the live state drives the starter, the same camera and lights. `dir_b_share_unhealthy.jpg` shows `unhealthy` (STATES["unhealthy"], §6): flat below the band, gray dull hooch with the crackle under it, pale residue streaks on the glass above, almost no bubbles, no fuzz. Reserved hues 0.000%. At pitch 7 the hooch reads mid gray rather than the darker gray of the §7 pose, because the top is seen nearly edge-on |
+
+#### What the user should pick
+
+| | Reads as | Strengths | Risks |
+|---|---|---|---|
+| A Sage and Honey | warm, bright, cozy | closest to today's set, so the least rework; honey wood and green tiles are much richer than today's | could still feel "the same app, a bit greener" |
+| B Cobalt Morning | fresh, modern, high contrast | the cream jar pops hardest against cobalt; the share card stands out in a feed; butter accents feel current | the lower half (pale ash counter, cream props) stays light; cool rather than cozy |
+| C Pantry Evening | moody, premium, warm lamp | the starter glows; the most "designed" look | dark all day long, close to the night look, so day and night tell apart less; text over the wall needs light-on-dark UI |
+
+**Recommendation: B, Cobalt Morning.** It answers the user's complaint most directly (not pale, not old) while the jar stays the brightest thing on screen, and its share card is the most recognizable in a feed. A is the fallback if the user wants to keep the warm, cozy feel.
+
+#### Open items
+
+- The kraft flour bags (`LOOKS["kraft"]` #C4A47C and `["kraft_dark"]` #9A7D5E in build_props.py) read peach under AgX in all three counter plates. They stay under the reserved threshold (saturation below 50%), but they lean pink. Move them toward 40 degrees whichever direction wins. The measured proposal is in §25.3: #BDAA7A and #93835F.
+- Godot rebuilds these as shader colors and light values: the tile wall is a baked atlas, so the winning direction needs a re-bake of `kitchen_wall.png` (and its night twin) with the new tile, grout and cabinet colors.
+
+### 25.5 The jar to the brim: volume, fill table, band and overflow
+
+The user said: "when the jar is full, just stop pouring. However it has to be full up to an edge, not just till rubber band." These numbers come from `art/blender/scripts/measure_jar_volume.py`, which measures Jar_Glass's inner surface in `assets/3d/jar_v0.glb` (`python3 -I art/blender/scripts/measure_jar_volume.py`, exit 0).
+
+#### Measurements
+
+| Height | Above the inner floor | Volume | At 1.074 g/ml |
+|---|---|---|---|
+| Today's cap, 200 g | 40 mm | 184 ml | 198 g |
+| The straight body ends | 129 mm | 598 ml | 642 g |
+| The neck starts (r 34.0 mm) | 141 mm | 648 ml | 696 g |
+| The brim (lip top, y 0.170) | 162 mm | 723.4 ml | 777 g |
+
+- The body holds 4.66 ml per mm. The game's 0.2 mm per g implies 1.074 g/ml, the density sci-p8 keeps (about 10% stirred-in air).
+- The sim's brim stays BRIM_G 776.5 g, which is 723.0 ml (spec §23.1).
+- The glass measures 723.4 ml. So any volume of 723.0 ml or more draws exactly at the lip, with no 0.1 mm sliver of light under it.
+
+#### The fill table (for ContainerProfile)
+
+The table is `assets/3d/classic_jar_fill_table.json`, written by `measure_jar_volume.py --table assets/3d/classic_jar_fill_table.json`.
+
+- It holds 146 heights in m above the inner floor (y 0.008), one per 5 ml from 0 to 725 ml.
+- Read it linearly between entries. `brim_snap_ml` 723.0 and over gives the last entry, which is the lip (0.162).
+- Spot checks: 300 ml is 0.0649 m, 600 ml is 0.1295 m, 700 ml is 0.1556 m. The first 10 ml aren't linear because of the floor fillet.
+- Above 129 mm the level can't come from grams in a straight line any more. VisualMapper reads the table for `level_m` and for the risen surface, `surface_m` (arch §18.5, data-models §11.5).
+- The file stays art's. Rerun the script if the glass changes, and BRIM_G moves with it.
+
+#### Meshes and the band
+
+| Item | Change |
+|---|---|
+| Starter_Body | Today it's a straight 38 mm cylinder with 10 side rings, so stretched past 129 mm it pokes through the shoulder. Rebuild it with about 24 side rings, denser at the shoulder, still under its 4,000-triangle budget. Clamp the vertex radius to the inner profile r(y) in the vertex shader, which also shrinks the cap disc into the neck. `custom_aabb` grows to the brim plus the dome (y 0.180) |
+| Starter_Liner | Today it's 125 mm tall with 4 rings. Rebuild it to the brim, following the shoulder, keeping UV v = height |
+| LEVEL_M_MAX | From 0.042 to 0.162 |
+| Rubber_Band | Rides the straight outer body only. For a fill above 129 mm it parks just under the shoulder (y 0.135) |
+| Hooch | Today's band caps at 14 mm, which understates a big fill: sci says hooch 1 at 357 g is about 107 g, about 21 mm. Proposal: take the hooch thickness from the hooch grams through the same table, capped at 25 mm |
+
+#### Overflow (sci-p8's physics, agreed with gd-p8 and arch-p8)
+
+The lid never lifts, bulges or pops. The paste squeezes out at the gap between the loose lid's skirt and the neck, and runs down the outside.
+
+| Step | What the jar shows | Need |
+|---|---|---|
+| Rising past the brim | The column stands at the brim under the lid | Minimum |
+| The streak line | The liner's high-water mark reaches the brim | Minimum |
+| After the fall | The level comes from `jar_g = min(fed grams, 776.5 / peak_rise)`, never from the fed grams. A brim-full 1:1:1 ends about 46% full | Minimum |
+| The smear | `Overflow_Smear` is one new mesh: a thin shell on the outside of the glass, from the neck thread to the foot, with 2 or 3 drip runs at fixed spots around the jar. Its shader reveals the runs from the spilled grams, and they dry from wet cream to a paler matte beige over a few hours of sim time. The next feed or adjust wipes it. It shows dried starter only, never mold colors and never fuzz (rule 5). 1 draw call, opaque | Can follow later |
+
+### 25.6 The free 360 degree turn
+
+I checked it in Godot at 8 turns, 45 degrees apart (`p8_turn360.jpg`): no seam and no back side.
+- The side mask wraps once around (D-097).
+- The liner tile repeats twice and is tileable.
+- The band is a closed ring.
+- The cap pits and the mold colonies are placed in the jar's own space, so they turn with it.
+
+A framing of a specific spot must take that spot through the jar's current turn, or turn the jar to it first (gd-p8, mechanics §17.6). That covers the `mold_found` colony close-up (D-023) and `big_bubble`.
+
+### 25.7 New assets this round would add (placeholder policy)
+
+| Asset | State |
+|---|---|
+| `assets/3d/classic_jar_fill_table.json` | Made, final data (regenerate it with the script) |
+| Starter_Body and Starter_Liner to the brim, `Overflow_Smear` in `jar_v0.glb` | Proposed, not built |
+| Stream, ribbon and rope meshes, the landing ring, droplet and clump instances | Proposed, not built (in code or a small GLB, T2's call) |
+| Label panels and icons in `kitchen_props.glb`, kraft colors #BDAA7A and #93835F | Proposed, not built |
+| `kitchen_wall.png` and its night twin in the chosen direction's colors | Proposed, not baked |
+| Side mask v2 (coverage to about 60%) | Proposed, not made |
+
+This round added no placeholder to the game.
