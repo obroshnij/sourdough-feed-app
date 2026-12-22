@@ -336,7 +336,7 @@ These were sent to `tech-architect`.
 | Step 3 | The main screen, with at most 1 prompt: an `attention` sheet, or else the newest valid `nudge`. |
 | Selection | A pure function, `ReturnSummary.build(catch_up_result)`. |
 | Keep priority | attention > milestone > peak > hunger and hooch > other info > ambient |
-| Drop order | Ambient first, then same-kind info merged into one line (for example hooch plus a sour smell becomes one hunger line), then the oldest info. A starter can't peak twice without a feed, so there are no repeated peaks to merge. |
+| Drop order | Ambient first, then same-kind info merged into one line (for example hooch plus a sour smell becomes one hunger line), then the oldest info. A starter can't peak twice without a feed, so there are no repeated peaks to merge. **Check (sci-p8, 2026-12-22):** it can, when it goes into the fridge before its peak and comes back to the counter with food left, so two peaks can fall in one absence. This rule is unchanged until QA checks how the summary handles it. |
 | Dropped items | Always written to the journal. |
 | Return to `moldy` | The time-lapse runs past the warning stages. The summary names when the warnings began. Then `mold_found`. |
 | More than 14 days away | Catch-up is capped (D-013). The summary says the time was long. A fridge starter is just `dormant`. |
@@ -1031,12 +1031,13 @@ If art's budget is tight, the minimum is the column at the brim, the ooze and th
 **The event** `rose_over_top` (new id, GD-P8-3; narrative owns the final id):
 - `info` tier, trigger type `threshold_cross`.
 - It fires on the first step since the last action where `spilled_g` reaches 5 g (sci-p8's tuned threshold). A few grams make only the smear, with no event and no journal line.
-- Once per rise cycle.
+- Why not "once per rise cycle": a starter can rise again without a feed. sci-p8's scratch run: brim-full 1:1:1, 1 h at the counter, then the fridge, peaks at 1.31× with 184 g spilled. Back at the counter after 24 h, food is left, so it rises to 1.74× and spills 108 g more (291 g in all).
+- Once between two actions (feed, adjust or discard), however many rises spill in between.
 - It fires in catch-up too, and goes in the return summary at "other info" priority.
 
 **The journal:**
-- One line per rise cycle that spilled 5 g or more: "About {g} g ran down the jar.", rounded to 10 g. From 5 g to under 10 g it reads "A little ran down the jar."
-- It's written when the cycle's spill is over: when `rise_phase` leaves `at_peak` (a starter can't rise again without a feed), or at the next commit, whichever comes first.
+- One line for everything that spilled since the last action, when that's 5 g or more: "About {g} g ran down the jar.", rounded to 10 g. From 5 g to under 10 g it reads "A little ran down the jar."
+- It's written only at the next commit (a feed or an adjust) or a discard (mold or start over), from `spilled_g`, just before that action's own entry. `spilled_g` = `mass_g` − `jar_g` already holds the whole total at any moment, so the line is exact, second rises included (sci-p8's option A).
 - Its tap line gives real practice: wipe the rim, the threads, the lid and the outside. What ran out is discard, never scooped back in.
 
 **Forbidden words** (sci-p8): explode, burst, popped the lid, cracked, ruined, "scoop it back", and anything about tasting or using what spilled.
@@ -1091,7 +1092,7 @@ For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12
 |---|---|---|
 | BT-33 | The brim stop (§17.4) | Scripted gestures: adding stops at 776.5 g and nowhere earlier, and pouring out still stops at 5 g. "Do it for me" never commits more than 776.5 g. Water alone, flour alone and blends all stop at the same grams. |
 | BT-34 | The spill (§17.4) | At 22 °C, the counter, `MATURE`:<br>- A brim-full 1:1:1 starts spilling within 60 min, and ends with 357 g ± 5 g in the jar and 420 g ± 5 g spilled.<br>- 50 + 100 + 100 never spills.<br>- 50 + 250 + 250 starts spilling at 5.4 h ± 0.2 h and spills 237 g ± 5 g.<br>Against a run with an unlimited brim, every state label, `vigor`, `mold_risk`, `maturity` and `starved_h` is identical at every step. |
-| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once per rise cycle at 5 g spilled, in catch-up too, and never for a cycle that spills under 5 g. One journal line per such cycle, rounded to 10 g, written before the feed's own line when the player feeds at the peak. The smear flag clears at the next commit (a feed or an adjust). |
+| BT-35 | Spill readers, the event and the journal (§17.4) | The info line, `hooch_g`, the keep clamp and the counter's starting contents all read `jar_g`. `rose_over_top` fires once between two actions, when 5 g has spilled, in catch-up too, and never when under 5 g spills. One journal line for the whole total since the last action, rounded to 10 g, written just before the next commit's or discard's own entry. sci-p8's fridge case (184 g, then 108 g more after a second rise) gives one event and one line of about 290 g (V38 when the reference sim is updated). The smear flag clears at the next commit (a feed or an adjust). |
 | BT-36 | Existing results (§17.4) | Vectors V1 to V37 pass, with V33's capacity value updated. All 31 golden traces are byte-identical, and only `manifest.json`'s `capacity_g` differs. |
 | BT-37 | The room-to-rise note (§17.4) | Shown after the settle and at the twist for 260 g and above, silent at 258 g and below. Never during a pour, and never blocks the lid. |
 | BT-38 | Share locks (§17.2) | `moldy` and the empty jar: no preview opens, a reason toast shows, and nothing renders. `unhealthy`, and any state with `mold_risk` ≥ 0.3: the card shows the true pill, with no stage word or Best rise. No preview opens over a waiting `attention` sheet. |

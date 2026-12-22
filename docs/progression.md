@@ -279,5 +279,5 @@ It's the same split as a mold loss (game-design §5, rule 5), with a `retired` m
 
 ### 9.4 The journal
 
-- **The spill line.** One per rise cycle: "About {g} g ran down the jar." It's the record of the spill, with its wipe-up tap line (mechanics §17.4). It's not a milestone, and nothing counts it.
+- **The spill line.** One for everything that spilled since the last action, written at the next feed, adjust or discard: "About {g} g ran down the jar." It's the record of the spill, with its wipe-up tap line (mechanics §17.4). It's not a milestone, and nothing counts it.
 - **The `retired` memorial page.** It closes a chapter on a start over (§9.2).
