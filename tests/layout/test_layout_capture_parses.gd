@@ -95,7 +95,7 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 
 ## Phase 6A (D-086, AC-38.15, AC-38.17): the driver checks T3's info line by the agreed hook names, and the matrix runs
 ## the 6A exit's three text sizes by default (roadmap: 100, 125 and 150%).
-func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> void:
+func test_layout_driver_checks_the_info_line_and_defaults_to_three_runs() -> void:
 	var script: GDScript = load(DRIVER) as GDScript
 	if not check(script != null and script.can_instantiate(), "layout_capture.gd parses"):
 		return
@@ -114,10 +114,12 @@ func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> voi
 	check_eq(trends.get(&"warming", &""), &"INFO_TREND_WARMING", "warming shows INFO_TREND_WARMING")
 	check_eq(trends.get(&"cooling", &""), &"INFO_TREND_COOLING", "cooling shows INFO_TREND_COOLING")
 	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
-	# D-109 (the user's call): the gate runs a small and a large phone at the default text size. The other
-	# devices and 125 and 150% stay available as flags.
-	check(sh.contains("DEVICES=\"iphone_se_3,iphone_17_pro_max\""), "layout_matrix.sh defaults to the SE 3 and the 17 Pro Max")
-	check(sh.contains("TEXTS=\"1.0\""), "at 100% text")
+	# D-109 (the user's call) as adjusted by D-128: the gate runs a small and a large phone at the default text size,
+	# plus the SE 3 at 150% (system text size, architecture §18.4). The other devices and sizes stay available as flags.
+	check(sh.contains("DEFAULT_RUNS=\"iphone_se_3:1.0,iphone_17_pro_max:1.0,iphone_se_3:1.5\""),
+		"layout_matrix.sh defaults to the SE 3 and the 17 Pro Max at 100%, and the SE 3 at 150%")
+	check(sh.contains("--runs=") and sh.contains("--devices=") and sh.contains("--texts="),
+		"and takes --runs, --devices and --texts for other sizes")
 	check(sh.contains("--texts=1.0,1.25,1.5") or sh.contains("1.0,1.25,1.5"), "and documents the larger sizes as a flag")
 	# QA-P6-48 (R-11): the windowed runs use this checkout's own user://, the same folder run.sh's Godot uses, so a
 	# layout run never reads or writes another checkout's saves, or the game's real ones.

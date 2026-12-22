@@ -252,12 +252,18 @@ func test_ac38_13_the_name_block_is_stop_and_the_hint_row_orbits() -> void:
 	await H.settle(tree)
 	check_eq(pressed[0], 1, "a press that moves 14 pt is not a tap")
 	var yaw0: float = rig.yaw
+	# Phase 8 (D-128, ux §26.8): a one-finger horizontal drag turns the jar (jar_turned) and the yaw stays home.
+	# Before T2's free turn it orbits the yaw. Either counts as the drag reaching the camera.
+	var turned_pt: Array[float] = [0.0]
+	if rig.has_signal(&"jar_turned"):
+		rig.connect(&"jar_turned", func(dx_pt: float) -> void: turned_pt[0] += absf(dx_pt))
 	_touch(0, block, true)
 	check(not rig.gestures.is_claimed(0), "a finger that starts on the name block is never the camera's")
 	for i: int in 12:
 		_drag(0, block + Vector2(10.0 * (i + 1), 4.0 * (i + 1)))
 	_touch(0, block + Vector2(120.0, 48.0), false)
 	check_eq(rig.yaw, yaw0, "a drag from the name block doesn't orbit")
+	check_eq(turned_pt[0], 0.0, "or turn the jar")
 	var jar: Vector2 = ui.jar_region().get_center()
 	_touch(2, jar, true)
 	check(rig.gestures.is_claimed(2), "control: a finger on the jar region is the camera's; under it: %s" % _catchers(jar))
@@ -270,7 +276,8 @@ func test_ac38_13_the_name_block_is_stop_and_the_hint_row_orbits() -> void:
 		for i: int in 12:
 			_drag(1, p + Vector2(10.0 * (i + 1), 0.0))
 		_touch(1, p + Vector2(120.0, 0.0), false)
-		check(rig.yaw != yaw0, "a drag from the hint row orbits (yaw %.2f to %.2f)" % [yaw0, rig.yaw])
+		check(rig.yaw != yaw0 or turned_pt[0] > 1.0, "a drag from the hint row turns the jar or orbits (yaw %.2f to %.2f, "
+			% [yaw0, rig.yaw] + "turn %.1f pt)" % turned_pt[0])
 	rig.free()
 
 
