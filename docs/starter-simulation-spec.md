@@ -788,6 +788,8 @@ d rise gas term × liq_f;   act × thin_f
 
 The level in mm is no longer grams × 0.2 above the straight body (129 mm, about 645 g). Art maps volume (grams ÷ 1.074 × rise) to height with the jar's shoulder profile.
 
+**Rounding (2026-12-22, arch-p8's question).** Art's fill table (`measure_jar_volume.py --table`) puts the brim at 723.4 mL; `BRIM_ML` is that value rounded to 723, and `BRIM_G` stays 776.5 g. The gap is 0.4 mL, about 0.1 mm under the lip at the 68 mm mouth and 0.06% of the volume, far inside the density's own uncertainty (1.00 to 1.19 g/mL, §23.1). `BRIM_G` is the authority for the pour stop and the overflow. The view draws a column of `BRIM_G` (723.0 mL) exactly at the lip: snap any volume of 723.0 mL or more to the lip height, so a full jar never shows a gap. Move both constants only if art changes the jar.
+
 ### 23.2 Overflow
 
 **Rule.** After every step, the paste that doesn't fit leaves the jar:
