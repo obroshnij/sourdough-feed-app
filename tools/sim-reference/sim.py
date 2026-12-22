@@ -4,7 +4,7 @@
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V38 (spec §18, §23.5)
+    python3 -I sim.py vectors       # test vectors V1 to V39 (spec §18, §23.5, §23.10)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -566,6 +566,56 @@ def usual_notes(s, kept_g, flours, water_g, stir_in=False):
 COUNTER = location('counter')
 
 
+# ------------------------------------------------------------------ the reference forecast and its early exit (spec §23.10)
+REF_TEMP_C = 22.0            # §14.1 warm_and_quick: the same feed at the counter, 22 C
+REF_HORIZON_STEPS = 48 * 60  # Forecast.HORIZON_STEPS
+AT_PEAK_RISE_MIN = 1.15      # §12.1: at_peak needs rise > 1.15 (the literal in rise_phase)
+EXIT_MARGIN = 1e-6           # §23.10: far above float rounding (Phi rose at most 2.2e-16 a step, measured)
+
+
+def early_exit_bounds(s):
+    """Spec §23.10: (C, K), constant between actions at 22 C. G <= C x D (gas gain against food use), and
+    G <= K x sf for every state reachable before the next action (yeast, lab <= 1.5; vigor, mat_f <= 1)."""
+    sp, ac, ab, rt = flour_props(s.flour_mix)
+    h_eff = clamp(s.culture_hydration / ab, P['h_eff_min'], P['h_eff_max'])
+    dry_f, liq_f, thin_f = hyd_extremes(h_eff)
+    dry_k = dry_ferm(dry_f)
+    hyd_ret = clamp((100.0 / h_eff) ** 0.5, 0.6, 1.35)
+    c = P['gas_gain'] * rt * hyd_ret * liq_f * dry_k / (P['eat'] * sp * thin_f)
+    k = (P['gas_gain'] * rt * hyd_ret * liq_f * dry_k * dry_k * ferm(REF_TEMP_C)
+         * (RANGES['yeast'][1] + P['lab_gas'] * RANGES['lab'][1]))
+    return c, k
+
+
+def rise_bounds(s, c, k):
+    """Spec §23.10: (Phi, M), two upper bounds on every later rise of a run at 22 C with no action."""
+    phi = s.rise + c * s.food
+    m = max(s.rise, 1.0 + k * (s.food / (P['ks_food'] + s.food)) / P['leak'])
+    return phi, m
+
+
+def reference_at_peak_s(after_feed, early_exit=True, on_step=None):
+    """Forecast.reference_at_peak_s (spec §14.1, §23.10): seconds from the post-feed state to its first at_peak step at
+    the counter at 22 C, or -1 within 48 h. Returns (value, steps run). With early_exit, -1 as soon as either bound of
+    §23.10 is at or under the at_peak floor: the identical value, proven there and checked by V39."""
+    if after_feed.moldy:
+        return -1, 0
+    s = copy_state(after_feed, temp_c=REF_TEMP_C)
+    c, k = early_exit_bounds(s)
+    floor = AT_PEAK_RISE_MIN - EXIT_MARGIN
+    for i in range(REF_HORIZON_STEPS):
+        if on_step:
+            on_step(i, s, c, k)
+        if early_exit:
+            phi, m = rise_bounds(s, c, k)
+            if phi <= floor or m <= floor:
+                return -1, i
+        if derive(s, COUNTER)[1] == 'at_peak':
+            return int(round(i * P['dt_s'])), i
+        s = step(s, COUNTER)
+    return -1, REF_HORIZON_STEPS
+
+
 def mature():
     """MATURE fixture: seed state, fed 50 g + 50 g white_bread + 50 g water, 12 h at counter, loose lid."""
     s = feed_ratio(State(temp_c=22.0))
@@ -704,7 +754,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V38 and asserts them against spec §18 and §23.5. Returns the number of failed checks."""
+    """Prints V1 to V39 and asserts them against spec §18, §23.5 and §23.10. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -900,6 +950,7 @@ def vectors():
     _free(c, base)
     _v37(c, base)
     _v38(c, base)
+    _v39(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -1648,6 +1699,137 @@ def _v38(c, base):
         c.true(f'V38.12 {name}: one run equals random splits (jar_g, overflow_g, every field, events)',
                one == cut and jar_g(one) == jar_g(cut) and overflow_g(one) == overflow_g(cut) and len(ev_one) == n_ev == 1)
     print("V38.12 split runs: jar_g, overflow_g and the rose_over_top count identical")
+
+
+def _v39_starts(start):
+    """The start states of spec §23.10's tests and of V39's sweep, all at 22 C."""
+    return {
+        'MATURE': start,
+        'young': copy_state(start, maturity=0.2),
+        '36 h unfed': advance(feed_ratio(start), 36.0, COUNTER),
+        '120 h unfed': advance(feed_ratio(start), 120.0, COUNTER),
+        '14 d fridge': advance(advance(feed_ratio(start), 1.0, COUNTER), 336.0, location('fridge')),
+        'crumb 1 d': advance(feed(start, 50.0, {'white_bread': 100.0}, 0.0), 24.0, COUNTER),
+        'rye': converted(start, 'rye'),
+        'seed': State(temp_c=22.0),
+        '3 h into 1:1:1': advance(feed_ratio(start), 3.0, COUNTER),
+        'vigor 0.15': copy_state(start, vigor=0.15, vigor_at_feed=0.15),
+        'brim': copy_state(start, mass_g=BRIM_G),
+    }
+
+
+def _v39_actions(s):
+    """(kept, flours, water) for V39's sweep: ordinary feeds, pinches, no-flour actions, the crumb and its edge, the
+    soups, blends and a brim-full feed. The keep is clamped to what is in the jar."""
+    W, j, k3 = 'white_bread', jar_g(s), BRIM_G / 3.0
+    return {
+        '1:1:1': (min(50.0, j), {W: 50.0}, 50.0), '1:10:10': (min(10.0, j), {W: 100.0}, 100.0),
+        '1:50:50': (min(2.0, j), {W: 99.0}, 99.0), 'pinch': (j, {W: 2.0}, 2.0),
+        '1:0.1': (min(100.0, j), {W: 10.0}, 10.0), '1:0.25': (min(100.0, j), {W: 25.0}, 25.0),
+        'water only': (min(100.0, j), {}, 50.0), 'stir only': (j, {}, 0.0), 'pour-out': (min(60.0, j), {}, 0.0),
+        'crumb': (min(50.0, j), {W: 100.0}, 0.0), 'crumb + 12 g': (min(50.0, j), {W: 100.0}, 12.0),
+        'crumb + 13 g': (min(50.0, j), {W: 100.0}, 13.0), 'crumb + 14 g': (min(50.0, j), {W: 100.0}, 14.0),
+        '1:1 at 33%': (min(20.0, j), {W: 20.0}, 0.0), '1:1 at 300%': (min(20.0, j), {W: 20.0}, 80.0),
+        '1:1 at 567%': (min(20.0, j), {W: 20.0}, 160.0), 'soup 1000%': (min(40.0, j), {}, 120.0),
+        'rye 1:1:1': (min(50.0, j), {'rye': 50.0}, 50.0),
+        'mix 1:1:1': (min(50.0, j), {'rye': 25.0, 'whole_wheat': 15.0, W: 10.0}, 50.0),
+        'all water': (0.001, {}, 199.999), 'brim 1:1:1': (min(k3, j), {W: k3}, k3),
+    }
+
+
+def _v39(c, base):
+    """Spec §23.10 V39: the reference forecast's early exit returns exactly what the full 48 h run returns. The 17
+    tests of §23.10 (exit step and value for each draw), a sweep of 11 starts x 21 actions x 3 draws, and the two
+    bounds checked at every step of the sweep's full runs."""
+    start = at_temp(base, 22.0)
+    st = _v39_starts(start)
+    FLOOR = AT_PEAK_RISE_MIN - EXIT_MARGIN
+
+    def both(s0, kept, flours, water, u):
+        after = feed(s0, kept, flours, water, u)
+        return after, reference_at_peak_s(after, True), reference_at_peak_s(after, False)
+
+    # The 17 tests: (start, action, expected value per draw, expected exit step per draw; None = the exit never fires)
+    rows = [
+        (1, 'MATURE', (50.0, {'white_bread': 100.0}, 0.0), (-1, -1, -1), (0, 0, 0)),
+        (2, 'MATURE', (50.0, {'white_bread': 100.0}, 12.0), (-1, -1, -1), (0, 0, 0)),
+        (3, 'MATURE', (50.0, {'white_bread': 100.0}, 13.0), (-1, -1, -1), (0, 0, 0)),
+        (4, 'MATURE', (150.0, {'white_bread': 2.0}, 2.0), (-1, -1, -1), (0, 0, 0)),
+        (5, '36 h unfed', (150.0, {'white_bread': 2.0}, 2.0), (-1, -1, -1), (0, 0, 0)),
+        (6, 'MATURE', (150.0, {}, 0.0), (-1, -1, -1), (0, 0, 0)),
+        (7, 'MATURE', (100.0, {}, 50.0), (-1, -1, -1), (0, 0, 0)),
+        (8, 'MATURE', (20.0, {'white_bread': 20.0}, 160.0), (-1, -1, -1), (0, 0, 0)),
+        (9, 'MATURE', (0.001, {}, 199.999), (-1, -1, -1), (0, 0, 0)),
+        (10, 'vigor 0.15', (100.0, {'white_bread': 10.0}, 10.0), (-1, -1, -1), (140, 140, 140)),
+        (11, 'rye', (20.0, {'white_bread': 20.0}, 0.0), (-1, -1, -1), (1478, 1465, 1453)),
+        (12, 'MATURE', (50.0, {'white_bread': 50.0}, 50.0), (22380, 21960, 21600), (None, None, None)),
+        (13, 'MATURE', (10.0, {'white_bread': 100.0}, 100.0), (49200, 47640, 46200), (None, None, None)),
+        (14, 'MATURE', (100.0, {'white_bread': 10.0}, 10.0), (5280, 5280, 5220), (None, None, None)),
+        (15, '14 d fridge', (50.0, {'white_bread': 100.0}, 14.0), (-1, 171120, 167220), (None, None, None)),
+        (16, '120 h unfed', (50.0, {'white_bread': 100.0}, 14.0), (-1, -1, -1), (None, None, None)),
+    ]
+    for n, sname, (kept, flours, water), values, exits in rows:
+        got = []
+        for u, want, ex in zip(U3, values, exits):
+            after, (v_on, n_on), (v_off, n_off) = both(st[sname], kept, flours, water, u)
+            got.append((v_on, n_on))
+            c.true(f'V39.{n} {sname} {kept:g}+{sum(flours.values()):g}+{water:g} u={u}: the same value with and without '
+                   f'the exit ({want})', v_on == v_off == want, f'{v_on} {v_off}')
+            if ex is None:
+                c.true(f'V39.{n} u={u}: the exit never fires (same steps)', n_on == n_off, f'{n_on} {n_off}')
+            else:
+                c.true(f'V39.{n} u={u}: the exit fires at step {ex}', n_on == ex and n_off == REF_HORIZON_STEPS, f'{n_on}')
+        print(f"V39.{n} {sname}, {kept:g} + {sum(flours.values()):g} + {water:g}: {[g[0] for g in got]}, steps "
+              f"{[g[1] for g in got]}")
+    a3 = feed(start, 50.0, {'white_bread': 100.0}, 13.0)
+    phi3, m3 = rise_bounds(copy_state(a3, temp_c=22.0), *early_exit_bounds(a3))
+    c.true('V39.3 the 13 g crumb exits by M only (Phi 1.3159, M 1.1338)', phi3 > FLOOR and m3 <= FLOOR
+           and abs(phi3 - 1.3159) < 1e-4 and abs(m3 - 1.1338) < 1e-4, f'{phi3} {m3}')
+    a4 = feed(start, 150.0, {'white_bread': 2.0}, 2.0)
+    phi4, m4 = rise_bounds(copy_state(a4, temp_c=22.0), *early_exit_bounds(a4))
+    c.true('V39.4 the pinch exits by Phi only (Phi 1.0731)', phi4 <= FLOOR and m4 > FLOOR and abs(phi4 - 1.0731) < 1e-4,
+           f'{phi4} {m4}')
+    cb = early_exit_bounds(feed(start, 50.0, {'white_bread': 100.0}, 0.0))
+    c.true('V39.1 the crumb: C = K = 0', cb == (0.0, 0.0), str(cb))
+    v17 = reference_at_peak_s(copy_state(start, moldy=True), True), reference_at_peak_s(copy_state(start, moldy=True), False)
+    c.true('V39.17 moldy: -1 before the loop', v17 == ((-1, 0), (-1, 0)), str(v17))
+
+    # The sweep, with both bounds audited at every step of every full run
+    audit = dict(phi_up=0.0, over_m=-1.0)
+
+    def watch(i, s, cc, kk, last=[None, 9.0]):
+        phi, m = rise_bounds(s, cc, kk)
+        if i == 0:
+            last[0], last[1] = None, 9.0
+        if last[0] is not None:
+            audit['phi_up'] = max(audit['phi_up'], phi - last[0])
+        audit['over_m'] = max(audit['over_m'], s.rise - last[1])
+        last[0], last[1] = phi, min(last[1], m)
+    n_cases = n_neg = full_steps = exit_steps = 0
+    bad = []
+    for sname, s0 in st.items():
+        for aname, (kept, flours, water) in _v39_actions(s0).items():
+            for u in U3:
+                after = feed(s0, kept, flours, water, u)
+                v_on, n_on = reference_at_peak_s(after, True)
+                v_off, n_off = reference_at_peak_s(after, False, watch)
+                n_cases += 1
+                if v_on != v_off:
+                    bad.append((sname, aname, u, v_on, v_off))
+                if v_off == -1:
+                    n_neg += 1
+                    full_steps += n_off
+                    exit_steps += n_on
+                elif n_on != n_off:
+                    bad.append((sname, aname, u, 'steps', n_on, n_off))
+    c.true(f'V39 sweep: {n_cases} cases (11 starts x 21 actions x 3 draws), the same value with and without the exit, '
+           f'and the same steps whenever a time is returned', not bad, str(bad[:3]))
+    c.true('V39 sweep: Phi never rises by more than float rounding (1e-12), and rise never passes an earlier M',
+           audit['phi_up'] <= 1e-12 and audit['over_m'] <= 1e-12, str(audit))
+    c.true('V39 sweep: the exit cuts the -1 runs to under a tenth of their steps', exit_steps * 10 < full_steps,
+           f'{exit_steps} of {full_steps}')
+    print(f"V39 sweep: {n_cases} cases, {n_neg} return -1; their full runs take {full_steps} steps, {exit_steps} with "
+          f"the exit. Largest Phi rise in a step {audit['phi_up']:.1e}, largest rise above an earlier M {audit['over_m']:.1e}")
 
 
 def calibration():
