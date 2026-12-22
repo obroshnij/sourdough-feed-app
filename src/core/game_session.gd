@@ -170,6 +170,13 @@ const SCREEN_HZ_UNREAD: int = -2
 const LEGACY_CAP_SOURCE: StringName = &"legacy"
 ## D-124: UiRoot's (T3) source, held from the Feed tap until the feed's ending. Its hold starts the feed's rate.
 const UI_CAP_SOURCE: StringName = &"ui"
+## Phase 8 (ux §26.7): start_over_row()'s answers.
+const START_OVER_HIDDEN: StringName = &"hidden"
+const START_OVER_ROW: StringName = &"start_over"
+const START_OVER_MOLD_FLOW: StringName = &"mold_flow"
+## Phase 8 (architecture §18.2): the share card's folder under OS.get_cache_dir(). Erase all data and every discard
+## (a start over or the mold discard, the coordinator's wave 2 ruling 3) delete it.
+const SHARE_CACHE_FOLDER: String = "share"
 ## D-124: World's (T2) source, held while any view animation runs. After the ending, the feed's rate lasts until
 ## it lets go, which is when the props have left.
 const VIEW_CAP_SOURCE: StringName = &"view"
@@ -265,6 +272,8 @@ var _job_id: int = -1
 ## The real app (start() and the resume notifications) catches up on a worker thread. Tests call boot() and
 ## on_resume(), which stay synchronous, or boot_async() plus wait_for_catch_up().
 var async_catch_up: bool = true
+## Phase 8: tests point the share card folder (share_cache_dir()) at a fresh folder ending in "/share".
+var share_cache_dir_override: String = ""
 var _timer: Timer = null
 var _idle_timer: Timer = null
 var _flags: DevFlags = DevFlags.new()
@@ -510,6 +519,12 @@ func set_screen_refresh_hz(hz: float) -> void:
 ## in a release build and on mobile.
 func ignores_focus_loss() -> bool:
 	return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature("mobile")
+
+
+## Phase 8 (QA's P8-Q1, MAN-P8.5): seconds from the background to the share nudge with --share-nudge-in, else 0
+## (the player's time). Always 0 in a release build.
+func share_nudge_debug_in_s() -> int:
+	return _flags.share_nudge_in_s if OS.is_debug_build() else 0
 
 
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
@@ -1498,10 +1513,24 @@ func is_feeding() -> bool:
 	return _feed_cap
 
 
-## Phase 8 start over (architecture §18.6). WAVE 0 STUB: false until the start-over flow lands in wave 2. The action
-## itself (DiscardStarterAction.to_empty_jar(&"retired")) already validates and records a retired memorial.
+## Phase 8 start over (architecture §18.6, mechanics §17.5, ux §26.7): true when apply() would accept
+## DiscardStarterAction.to_empty_jar(&"retired") now. False before boot and during a catch-up, in the tour (the
+## demo), before naming, on the empty jar, during a feed (is_feeding()) and while moldy (the mold is dealt with the
+## usual way). start_over_row() says what Settings shows.
 func can_start_over() -> bool:
-	return false
+	return start_over_row() == START_OVER_ROW
+
+
+## Phase 8 (ux §26.7): what the Settings row does now. START_OVER_HIDDEN before boot, during a catch-up, in the
+## tour, before naming, on the empty jar (it has "Start again" already) and during a feed. START_OVER_MOLD_FLOW while
+## moldy: the row shows and opens today's mold discard flow instead. Else START_OVER_ROW: the confirm page, then
+## apply(DiscardStarterAction.to_empty_jar(&"retired")), then naming, then StartAgainAction.
+func start_over_row() -> StringName:
+	if not _booted or _job != null or _demo != null or _starter.empty or is_first_run() or is_feeding():
+		return START_OVER_HIDDEN
+	if _starter.moldy or _derived.state == &"moldy":
+		return START_OVER_MOLD_FLOW
+	return START_OVER_ROW
 
 
 ## Phase 8 (data-models §11.2, architecture §18.1): the share card for the jar now, or null while moldy, on the
@@ -1755,6 +1784,10 @@ func erase_all_data() -> Error:
 	# cancel_all() above took the share nudge too; the settings erase below resets its backoff fields.
 	_share_plan = ShareNudgePlan.none(&"not_planned")
 	var err: Error = _store.erase_all()
+	if err != OK:
+		return err
+	# Phase 8 (architecture §18.2): the share card goes with everything else.
+	err = delete_share_cache()
 	if err != OK:
 		return err
 	var real_dir: String = _store.base_dir.trim_suffix(TIME_TRAVEL_SUFFIX)
@@ -2323,9 +2356,11 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 			_to_withdraw.append(e.uid)
 	var preset: StringName = restart_preset()
 	if action.cause == DiscardStarterAction.CAUSE_RETIRED:
-		# Phase 8: a start over always restarts from a friend's starter, freshly fed, and a waiting notification tap goes too.
+		# Phase 8: a start over always restarts from a friend's starter at its peak (the restart preset).
 		preset = &"restart"
-		_pending_open_kind = &""
+		_start_over_cleanup()
+	# The coordinator's wave 2 ruling 3: a finished starter's card has no reason to stay, whatever the cause.
+	delete_share_cache()
 	_memorials.append(m)
 	if action.keep_empty:
 		# Phase 4: committed at "Discard". The jar is washed and stays empty until StartAgainAction.
@@ -2334,6 +2369,55 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 		return entry
 	_new_starter_from(preset, action.new_name, now)
 	return entry
+
+
+## Phase 8 start over (architecture §18.6, mechanics §17.5): what goes with the old starter besides the memorial and
+## its waiting events. A waiting notification tap and an open draft are the old starter's. The share nudge is
+## canceled and its plan dropped; a nudge that never fired doesn't count toward the backoff, so share_planned_unix
+## goes to 0 uncounted, and the rest of the reminder's state stays (settings are kept). The card in cache/share/ goes
+## in _discard_starter(), for every cause. The warning alert follows the empty jar through apply()'s re-plan.
+func _start_over_cleanup() -> void:
+	_pending_open_kind = &""
+	_open_draft = null
+	_notifier.cancel_share()
+	_share_plan = ShareNudgePlan.none(&"not_planned")
+	if _settings != null and _settings.share_planned_unix != 0:
+		_settings.share_planned_unix = 0
+		_settings.save_settings()
+
+
+## Phase 8 (architecture §18.2): the folder the share card is written to, OS.get_cache_dir() + "/share", or
+## share_cache_dir_override when set (tests).
+func share_cache_dir() -> String:
+	if not share_cache_dir_override.is_empty():
+		return share_cache_dir_override
+	return OS.get_cache_dir().path_join(SHARE_CACHE_FOLDER)
+
+
+## Phase 8 (architecture §18.2): deletes the share card folder and what is in it. Erase all data and every discard
+## call it. OK when the folder is gone or never existed; else the first error, and what was deleted stays deleted.
+func delete_share_cache() -> Error:
+	var dir: String = share_cache_dir()
+	if dir.is_empty() or not dir.trim_suffix("/").ends_with("/" + SHARE_CACHE_FOLDER) \
+			or not DirAccess.dir_exists_absolute(dir):
+		return OK
+	return _delete_tree(dir)
+
+
+static func _delete_tree(dir: String) -> Error:
+	var da: DirAccess = DirAccess.open(dir)
+	if da == null:
+		return DirAccess.get_open_error()
+	da.include_hidden = true
+	for f: String in da.get_files():
+		var err: Error = DirAccess.remove_absolute(dir.path_join(f))
+		if err != OK:
+			return err
+	for sub: String in da.get_directories():
+		var err: Error = _delete_tree(dir.path_join(sub))
+		if err != OK:
+			return err
+	return DirAccess.remove_absolute(dir)
 
 
 ## "Start again" from the empty jar: a new starter from restart_preset(), named.
@@ -2409,17 +2493,34 @@ func _update_share_nudge() -> void:
 	var t0: int = Time.get_ticks_usec()
 	if gate != &"":
 		_share_plan = ShareNudgePlan.none(gate)
+		# The coordinator's ruling 6 (wave 1): the iPhone session reads this line, so it says why nothing ran.
+		_log_timing(share_timing_text(_share_plan, false), -1, -1)
 	else:
 		var at: PackedInt64Array = Notifier.share_candidates(real_now, offset, prefs.time_min)
+		var debug_in: int = share_nudge_debug_in_s()
+		if debug_in > 0:
+			# P8-Q1: one candidate, debug_in seconds from now; every other rule still applies.
+			at = PackedInt64Array([real_now + debug_in])
 		var forward: ForwardRun = ForwardRun.run(_starter, _env, at, real_now, offset)
-		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix)
-		_log_timing("share nudge plan (fires at %d, %s)" % [_share_plan.fire_unix,
-			_share_plan.variant if _share_plan.fire_unix > 0 else _share_plan.skip_reason], -1,
-			Time.get_ticks_usec() - t0)
+		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix,
+			at if debug_in > 0 else PackedInt64Array())
+		_log_timing(share_timing_text(_share_plan, true, debug_in), forward.steps, Time.get_ticks_usec() - t0)
 	var fire: int = _notifier.update_share(_share_plan, _starter.name)
 	if fire != _settings.share_planned_unix:
 		_settings.share_planned_unix = fire
 		_settings.save_settings()
+
+
+## Phase 8: the share plan's [timing] line text at background (architecture §18.3's cost probe, wave 1 ruling 6).
+## `ran` is false when Notifier.share_gate() stopped it before the forward run. No name, no device data.
+## `debug_in_s` > 0 marks a --share-nudge-in run (P8-Q1).
+static func share_timing_text(plan: ShareNudgePlan, ran: bool, debug_in_s: int = 0) -> String:
+	if not ran:
+		return "share nudge plan (background, not run: %s)" % plan.skip_reason
+	var debug: String = ", debug fire in %d s" % debug_in_s if debug_in_s > 0 else ""
+	if plan.fire_unix > 0:
+		return "share nudge plan (background%s, fires at %d, %s)" % [debug, plan.fire_unix, plan.variant]
+	return "share nudge plan (background%s, none: %s)" % [debug, plan.skip_reason]
 
 
 ## Phase 8 (mechanics §17.3): at launch and on resume the pending share nudge is canceled. One whose time passed

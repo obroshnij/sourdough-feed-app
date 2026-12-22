@@ -6,7 +6,7 @@ extends CoreCase
 ## Every flag DevFlags knows, each set to a value a debug build accepts.
 const ALL_FLAGS: PackedStringArray = [
 	"--fixture=res://x.json", "--time-scale=60", "--perf-log=user://p.csv", "--capture=user://c.png",
-	"--qa-save-loop", "--qa-hand-feed=commit", "--max-fps=120", "--ignore-focus-loss",
+	"--qa-save-loop", "--qa-hand-feed=commit", "--max-fps=120", "--ignore-focus-loss", "--share-nudge-in=120",
 ]
 ## The scripts that call OS.get_cmdline_user_args() themselves. DevFlags gates its own read. The others are dev
 ## scenes and a dev SceneTree script that main.tscn never instances: they run only when a debug run names them.
@@ -24,7 +24,7 @@ func _fields(f: DevFlags) -> Dictionary:
 	return {
 		"fixture": f.fixture, "time_scale": f.time_scale, "perf_log": f.perf_log, "capture": f.capture,
 		"qa_save_loop": f.qa_save_loop, "qa_hand_feed": f.qa_hand_feed, "max_fps": f.max_fps,
-		"ignore_focus_loss": f.ignore_focus_loss,
+		"ignore_focus_loss": f.ignore_focus_loss, "share_nudge_in_s": f.share_nudge_in_s,
 	}
 
 
@@ -49,6 +49,7 @@ func test_the_session_gets_its_flags_only_from_parse() -> void:
 	for line: String in [
 		"return _flags.qa_hand_feed if OS.is_debug_build() else &\"\"",
 		"if OS.is_debug_build() and _flags.max_fps > 0:",
+		"return _flags.share_nudge_in_s if OS.is_debug_build() else 0",
 		"return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature(\"mobile\")",
 		"if OS.is_debug_build() and _flags.qa_save_loop:",
 		"elif OS.is_debug_build() and _flags.qa_hand_feed != &\"\":",

@@ -154,6 +154,7 @@ static func peak_window(state: StarterState, env: EnvironmentState, feed: FeedAc
 			out.peak_rise_min = minf(out.peak_rise_min, peak)
 			out.peak_rise_max = maxf(out.peak_rise_max, peak)
 	out.has_window = true
+	out.mass_g = start.mass_g
 	return out
 
 
