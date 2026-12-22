@@ -53,6 +53,23 @@ var routine_hint: bool:
 		_routine_hint = value
 ## &"" when Mix would be accepted, else the reason key Session.apply() would return (MOLD_FEED_BLOCKED...).
 var reason_key: StringName = &""
+## Phase 8 wave 2 (D-128, mechanics §17.1): the grams this feed would spill at its forecast's highest peak
+## (PeakForecast.spill_g(): mass_g after the feed less BRIM_G / peak_rise_max). 0 where there is no forecast. A read
+## runs the waiting forecast, like `forecast`.
+var spill_forecast_g: float:
+	get:
+		_run_forecast()
+		return _forecast.spill_g() if _forecast != null else 0.0
+## RESULT_SPILL_FORECAST ("It may rise over the top.") for the result card when spill_forecast_g reaches
+## SimConstants.SPILL_LINE_G (5 g, the event's and the journal's line) and the card shows a forecast (window_key is
+## set), else &"". A read runs the waiting forecast.
+var spill_forecast_key: StringName:
+	get:
+		if window_key == &"" or spill_forecast_g < SimConstants.SPILL_LINE_G:
+			return &""
+		return SPILL_FORECAST_KEY
+
+const SPILL_FORECAST_KEY: StringName = &"RESULT_SPILL_FORECAST"
 
 var _forecast: PeakForecast = null
 var _window_key: StringName = &""

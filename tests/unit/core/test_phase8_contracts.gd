@@ -385,7 +385,7 @@ func test_a_start_over_keeps_ms_spare_for_the_first_loss() -> void:
 		"never before naming")
 	_close(first)
 	var s: GameSession = _session("retire")
-	check(not s.can_start_over(), "wave 0 stub: the flow lands in wave 2")
+	check(s.can_start_over(), "wave 2: a named starter can start over")
 	s.on_frame_cap_held(GameSession.UI_CAP_SOURCE, true)
 	check_eq(s.apply(DiscardStarterAction.to_empty_jar(&"retired")).reason_key, GameSession.NOT_READY_KEY,
 		"never during a feed")

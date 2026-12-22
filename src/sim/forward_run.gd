@@ -17,6 +17,8 @@ var labels: Array[StringName] = []
 var phases: Array[StringName] = []
 var mold_risks: PackedFloat64Array = PackedFloat64Array()
 var days: PackedInt32Array = PackedInt32Array()
+## Sim steps run() took (0 for a fake). For the share plan's [timing] line.
+var steps: int = 0
 
 
 ## Steps a copy of `state` in `env` and samples it at each of `at_unix` (wall-clock seconds, any order). Steps on
@@ -38,6 +40,7 @@ static func run(state: StarterState, env: EnvironmentState, at_unix: PackedInt64
 	for t: int in wanted:
 		while s.sim_time_unix < t + to_sim:
 			Sim.step(s, env)
+			out.steps += 1
 		var d: DerivedState = StateDeriver.derive(s, env)
 		out.add(t, d.state, d.rise_phase, s.mold_risk, StarterSnapshot.day_number_of(s, utc_offset_s))
 	return out

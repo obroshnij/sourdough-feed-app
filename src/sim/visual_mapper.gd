@@ -29,6 +29,28 @@ const HOOCH_M_MAX: float = 0.025
 const HOOCH_M_FLOOR: float = 0.0008
 const HOOCH_M_FLOOR_START: float = 0.05
 const HOOCH_M_FLOOR_FULL: float = 0.1
+## Phase 8 wave 2 (art §25.8.1, the scientist's review): the overflow smear dries from SPILL_DRY_FROM_S to
+## SPILL_DRY_TO_S after the feed. Partial fills spill at their peak, so fresh runs always come out wet.
+const SPILL_DRY_FROM_S: float = 7.0 * 3600.0
+const SPILL_DRY_TO_S: float = 12.0 * 3600.0
+## Phase 8 wave 2 (art §25.8.6, D-131): the side layer on side mask v2. side_density is
+## clamp(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (rise_eff - 1) / SIDE_DENSITY_RISE), and side_size is read from
+## SIDE_SIZE_BY_RISE, linearly between its rows, one per SIDE_RISE_STEP from rise 1.0 to 3.0. rise_eff is the rise
+## plus min(SIDE_PEAK_SHARE * (peak_rise - rise), SIDE_PEAK_CAP), so a collapsing starter keeps a little of its
+## peak's pockets and never more than the peak's.
+const SIDE_DENSITY_BASE: float = 0.15
+const SIDE_DENSITY_SPAN: float = 0.85
+const SIDE_DENSITY_RISE: float = 1.5
+const SIDE_PEAK_SHARE: float = 0.5
+const SIDE_PEAK_CAP: float = 0.2
+const SIDE_RISE_STEP: float = 0.1
+## A copy of art's rise table (art/textures/side_mask_v2_coverage.json, rise_table.rows[].bubble_size), solved for
+## white_bread with no liquid so v2's coverage meets max(0, 1 - 0.9 / rise - 0.10). The sim never reads the file
+## (hard rule 1); a sim test checks the copy against the JSON.
+const SIDE_SIZE_BY_RISE: Array[float] = [
+	0.0, 0.505, 0.661, 0.742, 0.764, 0.799, 0.826, 0.844, 0.844, 0.857, 0.866,
+	0.871, 0.871, 0.88, 0.893, 0.906, 0.924, 0.938, 0.951, 0.96, 0.973,
+]
 
 
 static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
@@ -90,6 +112,33 @@ static func empty_jar(env: EnvironmentState) -> VisualParams:
 	return v
 
 
+## Phase 8 wave 2 (art §25.8.6): the rise the side layer reads, rise + min(0.5 * (peak_rise - rise), 0.2), never
+## below the rise, clamped to the table's 1.0 to 3.0.
+static func side_rise_of(s: StarterState) -> float:
+	var keep: float = clampf(SIDE_PEAK_SHARE * (s.peak_rise - s.rise), 0.0, SIDE_PEAK_CAP)
+	return clampf(s.rise + keep, 1.0, 3.0)
+
+
+## Phase 8 wave 2 (art §25.8.6): the side layer's density for `rise_eff` (clamped to the table's 1.0 to 3.0), before
+## the mold and crumb gates.
+static func side_density_of(rise_eff: float) -> float:
+	var r: float = clampf(rise_eff, 1.0, 3.0)
+	return clampf(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (r - 1.0) / SIDE_DENSITY_RISE, 0.0, 1.0)
+
+
+## Phase 8 wave 2 (art §25.8.6): the side layer's size for `rise_eff` on white_bread with no liquid, linearly
+## between SIDE_SIZE_BY_RISE's rows.
+## 0 wet to 1 dry (art §25.8.1): smoothstep over the time since the feed. No save field: it follows since_feed_s.
+static func spill_dry_of(s: StarterState) -> float:
+	return smoothstep(SPILL_DRY_FROM_S, SPILL_DRY_TO_S, s.since_feed_s)
+
+
+static func side_size_of(rise_eff: float) -> float:
+	var x: float = clampf((rise_eff - 1.0) / SIDE_RISE_STEP, 0.0, float(SIDE_SIZE_BY_RISE.size() - 1))
+	var i: int = mini(floori(x), SIDE_SIZE_BY_RISE.size() - 2)
+	return lerpf(SIDE_SIZE_BY_RISE[i], SIDE_SIZE_BY_RISE[i + 1], x - float(i))
+
+
 static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState) -> VisualParams:
 	var v := VisualParams.new()
 	var up: float = clampf((s.rise - 1.0) / 1.3, 0.0, 1.0)
@@ -128,6 +177,11 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.bubble_density = (0.0 if s.moldy else clampf(0.05 + 0.85 * d.activity, 0.0, 1.0)) * (1.0 - c_on)
 	v.bubble_size = clampf((0.1 + 0.7 * up + 0.3 * fallen) * _blend(s, SimCatalog.SIZE_K) * (1.0 - 0.5 * liquid),
 		0.0, 1.0)
+	# Phase 8 wave 2 (art §25.8.6): the side layer from the rise, with today's gates (mold, the crumb) on the density
+	# and today's flour and liquid factors on the size. The cap and the pops keep bubble_density and bubble_size.
+	var rise_eff: float = side_rise_of(s)
+	v.side_density = (0.0 if s.moldy else side_density_of(rise_eff)) * (1.0 - c_on)
+	v.side_size = clampf(side_size_of(rise_eff) * _blend(s, SimCatalog.SIZE_K) * (1.0 - 0.5 * liquid), 0.0, 1.0)
 	v.peak_line = s.peak_rise if s.peak_rise > 1.0 else 0.0
 	# art-direction §6: about 0.8 while collapsing, 0.5 once hungry (the residue dries over about 6 h from
 	# hunger onset, near 5 weighted starved hours at the counter), 0.6 at unhealthy and moldy (crusted).
@@ -136,9 +190,10 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.streak_amount = streak * clampf((s.peak_rise - s.rise) / 0.3, 0.0, 1.0)
 	v.lumps = clampf((0.15 + 0.7 * fresh + 0.25 * stiff) * (1.0 - 0.5 * loose) * (1.0 - liquid), 0.0, 1.0)
 	v.hooch_depth = clampf(s.hooch, 0.0, 1.0)
-	# Phase 8 contract fields (PENDING_FIELDS until T2's shader declares them).
+	# Phase 8 contract fields: surface_m and hooch_m are uniforms since wave 2; spill_g waits in PENDING_FIELDS.
 	v.surface_m = surface_m_of(s)
 	v.spill_g = Sim.overflow_g(s)
+	v.spill_dry = spill_dry_of(s)
 	v.hooch_m = hooch_m_of(s, v.hooch_depth)
 	v.surface_dryness = clampf(s.dryness, 0.0, 1.0)
 	# dullness stays on mold_risk only: never the crumb or the hydration (D-118, QA's ask 7).
