@@ -3056,8 +3056,8 @@ The user's answer: keep pouring until the jar is full to the edge, then stop. Th
 | Name tags | A tag on each bag and on the jug: the bag's 18 pt icon (`bag_*`, `counter_water`) and its name (`FLOUR_*`, `COUNTER_BTN_WATER`), Figtree bold 16, on a surface plate 30 tall with a 1.5 pt outline. Screen-space, anchored to each prop's top |
 | Placement | Above the prop, or below it when that would cover another prop (bread flour sits behind the jug in today's layout). Tags never overlap each other or the live plate. T3 places them from the props' node positions |
 | When | They show whenever the controls show (§25.5): on entry, and after any tap. They hide with the controls while you work by hand, so they never cover a pour |
-| Touch | A tag is not a button. A touch on it passes to its prop |
-| In 3D too | art may print the flour's icon on each bag. Any word printed in 3D must come from `tr()` (rule 3), so a Label3D, never text baked into a texture |
+| Touch | A tag is not a button. A touch on it passes to its prop. While a bag or the jug is held, its own tag stays as a name chip beside the finger, so the name never disappears exactly when it matters (art-p8's proposal, folded in) |
+| In 3D too | A bonus, never the main way to read a bag. art measured a printed word at only 4 to 6 pt cap height on the SE's counter view, and 9 pt would need a cap wider than the whole wheat bag (art-p8, 7565d31). So the screen-space tags carry the names, and the icon and bag shape do the at-a-glance work. A word printed in 3D reads on larger phones and when zoomed. It must come from `tr()` (rule 3), so a Label3D, never text baked into a texture |
 
 ### 26.11 Copy slots for narrative-designer
 
