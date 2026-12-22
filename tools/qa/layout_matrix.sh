@@ -7,7 +7,10 @@
 # Phase 6A (D-086): the main view also checks the info line (on screen, no overlap, not squeezed, its numbers
 # equal the snapshot's), and every sheet checks the line never covers its panel.
 # D-109 (the user's call): the default is a small and a large phone at the default text size, the SE 3 and the
-# 17 Pro Max at 100%, so 2 boots. The 17e, the 17 Pro and 125 and 150% still run by hand with the flags.
+# 17 Pro Max at 100%. D-128 (Phase 8, the system text size) adds the SE 3 at 150%, the smallest screen at the
+# largest step, so the default is 3 boots: iphone_se_3 at 1.0, iphone_17_pro_max at 1.0, iphone_se_3 at 1.5.
+# The 17e, the 17 Pro and the other sizes still run by hand: --runs= names device:text pairs, and --devices=
+# or --texts= alone runs every device at every text size, as before.
 #
 # QA-P6-27: the driver's tap parses the press and the release in the same frame, so the real cursor moving or
 # the window losing focus can't cancel it, and each sheet view waits for the sheet's own open state. There is
@@ -20,9 +23,12 @@
 #
 # Usage, from the repo root (the Mac must be awake and unlocked; a window opens for each run, and a run on a
 # locked Mac stalls):
-#   tools/qa/layout_matrix.sh [--devices=iphone_se_3,iphone_17_pro_max]   (or add iphone_17e,iphone_17_pro)
+#   tools/qa/layout_matrix.sh [--runs=iphone_se_3:1.0,iphone_17_pro_max:1.0,iphone_se_3:1.5]   (the default)
+#                             [--devices=iphone_se_3,iphone_17_pro_max]   (or add iphone_17e,iphone_17_pro)
 #                             [--texts=1.0]   (or 1.0,1.25,1.5) [--fixture=res://tests/unit/ui/fixtures/at_peak.json]
 #                             [--scale=auto|1|2]
+#   --devices= and --texts= run every device at every text size; one given alone pairs with the other's
+#   D-109 default (iphone_se_3,iphone_17_pro_max or 1.0). --runs= wins over both.
 # Output: build/qa/layout/<stamp>-mac-estimate/ (gitignored): <device>_t<pct>.log, <device>_t<pct>_<view>.png,
 # contact_<device>_t<pct>.png when ffmpeg is installed, and summary.txt.
 # Exit 0 when every view passes, 1 when a check fails, 2 when a run crashes or the import fails.
@@ -31,21 +37,46 @@ set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
-DEVICES="iphone_se_3,iphone_17_pro_max"
-TEXTS="1.0"
+DEFAULT_RUNS="iphone_se_3:1.0,iphone_17_pro_max:1.0,iphone_se_3:1.5"
+RUNS=""
+DEVICES=""
+TEXTS=""
 FIXTURE="res://tests/unit/ui/fixtures/at_peak.json"
 SCALE="auto"
 VIEWS="main counter environment inspect settings journal held lid_off held_coach"
 
 for a in "$@"; do
 	case "$a" in
+		--runs=*) RUNS="${a#--runs=}" ;;
 		--devices=*) DEVICES="${a#--devices=}" ;;
 		--texts=*) TEXTS="${a#--texts=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--scale=*) SCALE="${a#--scale=}" ;;
-		-h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
+done
+
+# The runs as device:text pairs. Without --runs, --devices or --texts it is DEFAULT_RUNS (D-109 plus D-128).
+if [[ -z "$RUNS" ]]; then
+	if [[ -z "$DEVICES" && -z "$TEXTS" ]]; then
+		RUNS="$DEFAULT_RUNS"
+	else
+		IFS=',' read -r -a DEV_LIST <<< "${DEVICES:-iphone_se_3,iphone_17_pro_max}"
+		IFS=',' read -r -a TEXT_LIST <<< "${TEXTS:-1.0}"
+		for d in "${DEV_LIST[@]}"; do
+			for t in "${TEXT_LIST[@]}"; do
+				RUNS="${RUNS:+$RUNS,}$d:$t"
+			done
+		done
+	fi
+fi
+IFS=',' read -r -a RUN_LIST <<< "$RUNS"
+for r in "${RUN_LIST[@]}"; do
+	if [[ "$r" != *:* || -z "${r%%:*}" || -z "${r#*:}" ]]; then
+		echo "bad run \"$r\": each run is device:text, like iphone_se_3:1.5"
+		exit 2
+	fi
 done
 
 OUT="$ROOT/build/qa/layout/$(date +%Y%m%d-%H%M%S)-mac-estimate"
@@ -85,7 +116,7 @@ fi
 godot_qa() { env "$QA_ENV" "$GODOT" "$@"; }
 
 echo "Layout matrix, Mac estimate (not a device result). $(date '+%Y-%m-%d %H:%M')" | tee "$SUMMARY"
-echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  texts: $TEXTS  scale: $SCALE" | tee -a "$SUMMARY"
+echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  runs: $RUNS  scale: $SCALE" | tee -a "$SUMMARY"
 echo "user:// in $QA_DATA/app_userdata (QA-P6-48)" | tee -a "$SUMMARY"
 
 if ! godot_qa --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
@@ -149,14 +180,12 @@ total_taps=0
 lost_taps=0
 slowest_tap=0
 slowest_at=none
-IFS=',' read -r -a DEV_LIST <<< "$DEVICES"
-IFS=',' read -r -a TEXT_LIST <<< "$TEXTS"
-for d in "${DEV_LIST[@]}"; do
-	for t in "${TEXT_LIST[@]}"; do
-		pct=$(awk -v t="$t" 'BEGIN { printf "%d", t * 100 + 0.5 }')
-		run_one "$d" "$t" "$pct"
-		contact_sheet "$d" "$pct"
-	done
+for r in "${RUN_LIST[@]}"; do
+	d="${r%%:*}"
+	t="${r#*:}"
+	pct=$(awk -v t="$t" 'BEGIN { printf "%d", t * 100 + 0.5 }')
+	run_one "$d" "$t" "$pct"
+	contact_sheet "$d" "$pct"
 done
 
 echo "TAPS: $total_taps sheet taps, $lost_taps opened nothing, slowest frame in a tap ${slowest_tap} ms ($slowest_at)" | tee -a "$SUMMARY"

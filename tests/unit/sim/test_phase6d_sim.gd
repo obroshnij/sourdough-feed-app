@@ -51,13 +51,19 @@ func test_feed_limits_check_has_only_physical_limits() -> void:
 	check_eq(FeedLimits.check(_feed(-0.02, wb, 50.0), jar), GameAction.REASON_KEEP_RANGE, "a negative keep")
 	check_eq(FeedLimits.check(_feed(0.001, {&"rye": 10.0}, 0.0), jar), &"", "a pinch of starter: no ratio cap")
 	check_eq(FeedLimits.check(_feed(10.0, wb, 0.0), jar), &"", "flour with no water: no hydration range")
-	check_eq(FeedLimits.check(_feed(50.0, {&"white_bread": 100.0}, 50.0), jar), &"", "exactly 200 g")
-	check_eq(FeedLimits.check(_feed(50.0, {&"white_bread": 100.0}, 50.02), jar), GameAction.REASON_MASS,
-		"over 200 g")
-	# A jar under the scrape keeps all of it; a jar over 200 g may still be stirred or poured from.
+	# Phase 8 wave 1: the total stops at the brim, BRIM_G (200 g in 6D).
+	var to_brim: float = SimConstants.BRIM_G - 150.0
+	check_eq(FeedLimits.check(_feed(50.0, {&"white_bread": 100.0}, to_brim), jar), &"", "exactly BRIM_G")
+	check_eq(FeedLimits.check(_feed(50.0, {&"white_bread": 100.0}, to_brim + 0.02), jar), GameAction.REASON_MASS,
+		"over BRIM_G")
+	check_eq(FeedLimits.check(_feed(50.0, {&"white_bread": 100.0}, 50.02), jar), &"", "over 6D's 200 g is fine now")
+	# A jar under the scrape keeps all of it; a jar at the brim may still be stirred or poured from.
 	check_eq(FeedLimits.check(_feed(3.0, none, 0.0), _jar(3.0)), &"", "a 3 g jar: the scrape is the jar")
-	check_eq(FeedLimits.check(_feed(250.0, none, 0.0), _jar(250.0)), &"", "a 250 g jar can be stirred")
-	check_eq(FeedLimits.check(_feed(250.0, none, 1.0), _jar(250.0)), GameAction.REASON_MASS, "but not added to")
+	var brim: StarterState = _jar(SimConstants.BRIM_G)
+	brim.peak_rise = 1.0
+	check_eq(FeedLimits.check(_feed(SimConstants.BRIM_G, none, 0.0), brim), &"", "a full jar can be stirred")
+	check_eq(FeedLimits.check(_feed(SimConstants.BRIM_G, none, 1.0), brim), GameAction.REASON_MASS,
+		"but not added to")
 	# The hooch: a pour-off lowers the jar, a stir-in keeps it.
 	var hooched: StarterState = _jar(100.0, 0.5)
 	check_eq(FeedLimits.hooch_g(hooched), 0.3 * 0.5 * 100.0, "hooch_g = HOOCH_MASS_FRAC x hooch x mass")
@@ -284,7 +290,7 @@ func test_feed_recipe_from_dict_refuses_a_bad_file() -> void:
 		"no flour": {"first_feed": {"kept_g": 50, "flour_g": {}, "water_g": 50, "hooch_choice": "pour_off"}},
 		"a keep larger than a new jar": {"first_feed": {"kept_g": 60, "flour_g": {"white_bread": 50},
 			"water_g": 50, "hooch_choice": "pour_off"}},
-		"over capacity": {"first_feed": {"kept_g": 50, "flour_g": {"white_bread": 100}, "water_g": 60,
+		"over capacity": {"first_feed": {"kept_g": 50, "flour_g": {"white_bread": 700}, "water_g": 60,
 			"hooch_choice": "pour_off"}},
 		"an unknown hooch choice": {"first_feed": {"kept_g": 50, "flour_g": {"white_bread": 50}, "water_g": 50,
 			"hooch_choice": "keep"}},
@@ -319,7 +325,7 @@ func test_jar_draft_reads_are_exact_arithmetic() -> void:
 		return
 	var d: JarDraft = _draft()
 	check_eq(d.total_g(), 170.0, "kept, flours and water")
-	check_eq(d.room_g(), 30.0, "200 g less the total")
+	check_eq(d.room_g(), SimConstants.BRIM_G - 170.0, "BRIM_G less the total (Phase 8 wave 1)")
 	check_eq(d.flour_total_g(), 60.0, "both flours")
 	check_eq(d.loose_g(), 15.0, "loose flour and water")
 	check_eq(d.mixed_k(), 1.0 - 15.0 / 110.0, "the stirred share of what was added")
@@ -332,8 +338,8 @@ func test_jar_draft_reads_are_exact_arithmetic() -> void:
 	a.flour_g[&"spelt"] = 1.0
 	check(not d.flours_g.has(&"spelt"), "the action's flour map is a copy")
 	var full := JarDraft.new()
-	full.jar_g = 250.0
-	full.kept_g = 250.0
+	full.jar_g = SimConstants.BRIM_G + 50.0
+	full.kept_g = SimConstants.BRIM_G + 50.0
 	check_eq(full.room_g(), 0.0, "never a negative room")
 	check_eq(full.mixed_k(), 1.0, "nothing added: all mixed")
 	check(full.shares().is_empty(), "no flour, no shares")

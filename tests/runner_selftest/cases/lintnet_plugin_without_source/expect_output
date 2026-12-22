@@ -1,0 +1,3 @@
+FAIL res://tests/lint/test_lint_net.gd::test_lint_net_our_plugin_ships_with_its_source
+res://ios/plugins/SourdoughIOS.gdip is committed, so its source must be in res://native/ios
+PASS res://tests/lint/test_lint_net.gd::test_lint_net_plugins_link_no_network_framework

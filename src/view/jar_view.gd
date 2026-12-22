@@ -3,6 +3,9 @@ extends Node3D
 ## The jar: binds the jar_v0 GLB by its contract node names (art-direction.md §12), owns every
 ## material on it, and shows a VisualParams. Reads sim types only; never mutates state.
 ## Everything inside the glass is opaque (D-009): the starter, the liner (alpha scissor) and the band.
+## Phase 8 (architecture §18.7): this node is JarAnchor (position, lift, the hooch tip). Its child JarTurn
+## (turn_node) holds the yaw and the model, so the glass, the starter, the band, the pops and a lid on the jar
+## turn, while children added to the anchor (the inspect spoon) keep facing the camera. World writes both.
 
 const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
 ## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
@@ -44,6 +47,8 @@ var quality: QualityTier
 var tier: QualityTier.Tier = QualityTier.Tier.A
 var visuals: VisualParams = VisualParams.new()
 var pops: BubblePops
+## JarTurn: the model's parent, the jar's yaw (set_turn). Made at bind when the model hangs on the anchor.
+var turn_node: Node3D
 ## The lid's resting spot on the counter (art's Spot_Lid Empty, jar space at bind, which is the counter's
 ## own space: the jar stands at the origin then). The loose lid's origin when set down, upright.
 var lid_spot: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.01095, -0.085))
@@ -51,15 +56,24 @@ var lid_spot: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.01095, 
 var lid_extras: Dictionary = {}
 ## Contract problems found at bind time. Empty when the GLB matches.
 var contract_errors: PackedStringArray = PackedStringArray()
+## Phase 8 brim: true while the bound starter and liner show the brim meshes (JarGeometry.needs_brim_meshes()).
+var brim_meshes: bool = true
+var _body_low: Mesh = null
+var _body_brim: Mesh = null
+var _liner_low: Mesh = null
+var _liner_brim: Mesh = null
+var _tip_slope: float = 0.0
 ## QA-P6-57: every wall texture stays loaded once used (4 files, about 0.8 MB compressed). A feed away from the
 ## counter swaps the place's wall for the counter's and back. Without this the wall not shown was freed and read
 ## from disk again at each swap, in the Feed tap's frame and in the commit frame (about 1.4 ms each, Mac estimate).
 var _wall_cache: Dictionary[String, Texture2D] = {}
 
 
-## Finds the contract nodes under `model` and puts the view materials on them.
+## Finds the contract nodes under `model` and puts the view materials on them. The model's parent is the turn
+## node; a model hung straight on the anchor gets a JarTurn put between them.
 func bind(model: Node3D) -> PackedStringArray:
 	contract_errors = PackedStringArray()
+	_bind_turn(model)
 	for n: StringName in JarGeometry.REQUIRED_NODES:
 		if model.find_child(String(n), true, false) == null:
 			contract_errors.append("missing node %s" % n)
@@ -68,6 +82,22 @@ func bind(model: Node3D) -> PackedStringArray:
 	liner = model.find_child(String(JarGeometry.NODE_LINER), true, false) as MeshInstance3D
 	band = model.find_child(String(JarGeometry.NODE_BAND), true, false) as MeshInstance3D
 	counter = model.find_child(String(JarGeometry.NODE_COUNTER), true, false) as MeshInstance3D
+	# Phase 8 (art §25.8.1): the brim starter and liner replace the old two, which stay in the GLB, hidden. The old
+	# meshes stay in use on the brim nodes while nothing reaches the shoulder (JarGeometry.BRIM_MESH_FROM_M).
+	var old_body: MeshInstance3D = model.find_child(String(JarGeometry.NODE_STARTER_OLD), true, false) as MeshInstance3D
+	var old_liner: MeshInstance3D = model.find_child(String(JarGeometry.NODE_LINER_OLD), true, false) as MeshInstance3D
+	for o: MeshInstance3D in [old_body, old_liner]:
+		if o != null:
+			o.visible = false
+	for mi: MeshInstance3D in [starter, liner]:
+		if mi != null:
+			mi.visible = true
+	_body_brim = starter.mesh if starter != null else null
+	_liner_brim = liner.mesh if liner != null else null
+	_body_low = old_body.mesh if old_body != null else null
+	_liner_low = old_liner.mesh if old_liner != null else null
+	brim_meshes = true
+	_pick_meshes()
 	for cover: StringName in JarGeometry.COVER_NODES:
 		var node: MeshInstance3D = model.find_child(String(JarGeometry.COVER_NODES[cover]), true, false) as MeshInstance3D
 		if node != null:
@@ -76,7 +106,7 @@ func bind(model: Node3D) -> PackedStringArray:
 	var floor_node: Node3D = model.find_child(String(JarGeometry.NODE_FLOOR), true, false) as Node3D
 	if floor_node != null:
 		floor_y = floor_node.position.y
-	for mi: MeshInstance3D in [glass, starter, liner]:
+	for mi: MeshInstance3D in [glass, starter, liner, band]:
 		if mi != null:
 			var extras: Dictionary = mi.get_meta("extras", {}) as Dictionary
 			contract_errors.append_array(JarGeometry.check_extras(StringName(mi.name), extras))
@@ -93,8 +123,27 @@ func bind(model: Node3D) -> PackedStringArray:
 	pops = BubblePops.new()
 	pops.name = "BubblePops"
 	pops.floor_y = floor_y
-	add_child(pops)
+	turn_node.add_child(pops)
 	return contract_errors
+
+
+func _bind_turn(model: Node3D) -> void:
+	var parent: Node = model.get_parent()
+	if parent != null and parent != self and parent is Node3D:
+		turn_node = parent as Node3D
+		return
+	turn_node = Node3D.new()
+	turn_node.name = "JarTurn"
+	add_child(turn_node)
+	if parent != null:
+		parent.remove_child(model)
+	turn_node.add_child(model)
+
+
+## The jar's yaw (JarHold.basis()). Only World's _apply_jar_transform and ShareCapture call it.
+func set_turn(b: Basis) -> void:
+	if turn_node != null and not turn_node.basis.is_equal_approx(b):
+		turn_node.basis = b
 
 
 func _make_materials() -> void:
@@ -253,14 +302,15 @@ func starter_materials() -> Array[ShaderMaterial]:
 func apply_visuals(p: VisualParams, band_level_m: float = -1.0) -> void:
 	visuals = p
 	StarterUniforms.apply(p, starter_materials())
+	_pick_meshes()
 	if pops != null:
 		pops.set_params(p)
 	if band != null:
-		band.position.y = floor_y + (p.level_m if band_level_m < 0.0 else band_level_m)
+		band.position.y = JarGeometry.band_y(floor_y, p.level_m if band_level_m < 0.0 else band_level_m)
 	for cover: StringName in covers:
 		covers[cover].visible = cover == p.cover
 	if counter_mat != null:
-		counter_mat.set_shader_parameter(&"starter_top", floor_y + p.level_m * p.rise)
+		counter_mat.set_shader_parameter(&"starter_top", floor_y + JarGeometry.u_level(p))
 		counter_mat.set_shader_parameter(&"lid_on", 1.0 if p.cover == &"loose_lid" or p.cover == &"tight_lid" else 0.0)
 
 
@@ -276,7 +326,7 @@ func lid_cover() -> StringName:
 	return visuals.cover if visuals.cover in LID_COVERS and covers.has(visuals.cover) else &""
 
 
-## A lid cover's seated transform in jar space.
+## A lid cover's seated transform in the anchor's space, through the jar's current turn.
 func seated_lid(cover: StringName) -> Transform3D:
 	var mi: MeshInstance3D = covers[cover]
 	return _jar_space(mi.get_parent() as Node3D) * _cover_seat[cover]
@@ -334,10 +384,31 @@ func set_motion(on: bool) -> void:
 
 ## 6C: the jar's tip in degrees about its +Z (HandFeedView's hooch pour). The starter's surface and the hooch
 ## stay level with the world while the glass tips (tip_slope in starter_common).
-func set_tip(deg: float) -> void:
+func set_tip(deg: float, turn_deg: float = 0.0) -> void:
 	var slope: float = tan(deg_to_rad(clampf(deg, -60.0, 60.0)))
+	_tip_slope = slope
+	_pick_meshes()
+	# The world's +X seen from the turned jar (JarTurn's yaw undone): (cos, sin) of the turn.
+	var a: float = deg_to_rad(turn_deg)
+	var dir := Vector2(cos(a), sin(a))
 	for m: ShaderMaterial in starter_materials():
 		m.set_shader_parameter(&"tip_slope", slope)
+		m.set_shader_parameter(&"tip_dir", dir)
+
+
+
+## The brim meshes once something drawn can reach the shoulder, the pre-brim ones below it (they look exactly as
+## before Phase 8). Without the old nodes in the model it keeps the brim meshes.
+func _pick_meshes() -> void:
+	var want: bool = _body_low == null or _liner_low == null or (visuals != null
+			and JarGeometry.needs_brim_meshes(visuals, _tip_slope))
+	if want == brim_meshes:
+		return
+	brim_meshes = want
+	if starter != null:
+		starter.mesh = _body_brim if want else _body_low
+	if liner != null:
+		liner.mesh = _liner_brim if want else _liner_low
 
 
 ## Freezes or frees the shader clock (captures and tests use a fixed time).

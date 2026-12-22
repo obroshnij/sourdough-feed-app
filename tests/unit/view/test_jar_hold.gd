@@ -1,7 +1,8 @@
 extends TestCase
-## HOLD-01 (architecture §15.3, D-089, D-096, D-101): JarHold on its own, stepped with fixed deltas. The four
-## states, k's sine easing, the unbounded turn and its inertia, the Turn buttons, the set-down's short way to
-## a whole turn, a request turning a move around, snap_down(), and the reduce-motion jumps.
+## HOLD-01 (architecture §15.3, D-089, D-096, D-101) and the free turn (§18.7, D-128): JarHold on its own,
+## stepped with fixed deltas. The four states, k's sine easing, the unbounded turn and its inertia on the counter
+## and held, the Turn buttons, the turn kept over a lift and a put back, spot turns and the reset, a request
+## turning a move around, snap_down(), and the reduce-motion jumps.
 
 const DT: float = 1.0 / 60.0
 
@@ -51,7 +52,8 @@ func test_hold_01_lift_and_put_back_follow_the_d_101_times_with_sine_easing() ->
 func test_hold_01_the_turn_is_unbounded_and_coasts() -> void:
 	var h := JarHold.new()
 	h.drag_turn(100.0)
-	check_eq(h.turn_deg, 0.0, "no turn on the counter")
+	check_close(h.turn_deg, 50.0, 0.0, 1e-6, "§18.7: the jar turns on the counter too")
+	h.drag_turn(-100.0)
 	h.request(true, true)
 	h.drag_turn(1000.0)
 	check_close(h.turn_deg, 500.0, 0.0, 1e-6, "0.5 degrees per pt, past a whole turn")
@@ -91,26 +93,80 @@ func test_hold_01_turn_buttons_step_45_degrees_over_300_ms() -> void:
 	check_close(h.turn_deg, 45.0, 0.0, 1e-6, "reduce motion: at once")
 
 
-func test_hold_01_the_set_down_takes_the_short_way_to_a_whole_turn() -> void:
+## §18.7 refines D-096: the set-down no longer eases to a whole turn. The turn survives a lift and a put back,
+## with or without reduce motion, and a snap down.
+func test_free_turn_is_kept_over_lift_and_put_back() -> void:
 	for start: float in [500.0, 190.0, -170.0, 30.0, 720.0]:
+		for rm: bool in [false, true]:
+			var h := JarHold.new()
+			h.drag_turn(start / JarHold.TURN_DEG_PER_PT)
+			check_close(h.turn_deg, start, 0.0, 1e-4, "%.0f: turned on the counter" % start)
+			h.request(true, rm)
+			_run(h, JarHold.LIFT_S + DT)
+			check_eq(h.state, JarHold.HELD, "%.0f: held" % start)
+			check_close(h.turn_deg, start, 0.0, 1e-4, "%.0f (reduce motion %s): kept over the lift" % [start, rm])
+			h.request(false, rm)
+			_run(h, JarHold.SET_DOWN_S + DT)
+			check_eq(h.state, JarHold.ON_COUNTER, "%.0f: back on the counter" % start)
+			check_close(h.turn_deg, start, 0.0, 1e-4, "%.0f (reduce motion %s): kept over the put back" % [start, rm])
+			h.request(true, true)
+			h.snap_down()
+			check_close(h.turn_deg, start, 0.0, 1e-4, "%.0f: kept over a snap down" % start)
+
+
+## The counter's inertia coasts like the held one, and a lift or a stop_turn() ends it.
+func test_free_turn_coasts_on_the_counter_and_stops() -> void:
+	var h := JarHold.new()
+	h.drag_turn(20.0)
+	h.release_turn(400.0)
+	check_close(h.turn_vel_deg_s, 200.0, 0.0, 1e-6, "a fling on the counter turns at 200 deg/s")
+	check(h.is_moving() and h.is_turning(), "it moves")
+	h.step(DT)
+	check(h.turn_deg > 10.0, "and coasts on the counter")
+	h.stop_turn()
+	check_eq(h.turn_vel_deg_s, 0.0, "stop_turn() ends it")
+	check(not h.is_moving(), "nothing moves")
+	h.release_turn(400.0)
+	h.request(true, false)
+	check_eq(h.turn_vel_deg_s, 0.0, "a lift stops the coast")
+	_run(h, 0.1)
+	h.drag_turn(50.0)
+	var mid: float = h.turn_deg
+	check_eq(h.state, JarHold.LIFTING, "lifting")
+	h.drag_turn(50.0)
+	check_eq(h.turn_deg, mid, "no drag turn while it lifts")
+
+
+## Spot turns (§18.7): to any whole turn of the goal, the short way, with the camera's cubic ease over its time,
+## ending wrapped to -180..180. A cut with reduce motion. The reset (§18.6) is a spot turn to 0.
+func test_spot_turn_takes_the_short_way_and_reset_ends_at_zero() -> void:
+	for start: float in [500.0, 190.0, -170.0, 30.0, 720.0, -539.0]:
 		var h := JarHold.new()
-		h.request(true, true)
-		h.reduce_motion = false
 		h.drag_turn(start / JarHold.TURN_DEG_PER_PT)
-		var goal: float = JarHold.nearest_whole_turn(start)
-		check(absf(goal - start) <= 180.0 + 1e-6, "%.0f: the goal %.0f is within half a turn" % [start, goal])
-		check_close(fposmod(goal, 360.0), 0.0, 0.0, 1e-6, "%.0f: the goal is a whole turn" % start)
-		h.request(false, false)
-		var prev: float = h.turn_deg
-		var mono: bool = true
-		var dir: float = signf(goal - start)
-		while h.state == JarHold.SETTING_DOWN:
-			h.step(DT)
-			if h.state == JarHold.SETTING_DOWN:
-				mono = mono and (h.turn_deg - prev) * dir >= -1e-6
-				prev = h.turn_deg
-		check(mono, "%.0f: the turn moves one way only, toward %.0f" % [start, goal])
-		check(h.basis().is_equal_approx(Basis.IDENTITY), "%.0f: lands facing the way art composed it" % start)
+		var goal: float = start + wrapf(0.0 - start, -180.0, 180.0)
+		h.turn_to(0.0, 0.5)
+		check(h.is_moving() or is_equal_approx(goal, start), "%.0f: a spot turn moves" % start)
+		h.step(0.25)
+		if not is_equal_approx(goal, start):
+			var half: float = lerpf(start, goal, JarHold.ease_cubic(0.5))
+			check_close(h.turn_deg, half, 0.0, 1e-3, "%.0f: half way at half time (%.2f)" % [start, h.turn_deg])
+			check(absf(h.turn_deg - start) <= 90.0 + 1e-3, "%.0f: the short way" % start)
+		_run(h, 0.3)
+		check(not h.is_moving(), "%.0f: done" % start)
+		check_close(h.turn_deg, 0.0, 0.0, 1e-4, "%.0f: ends at 0, art's composed facing" % start)
+		check(h.basis().is_equal_approx(Basis.IDENTITY), "%.0f: facing home" % start)
+	var r := JarHold.new()
+	r.drag_turn(400.0)
+	r.reduce_motion = true
+	r.reset_turn(0.3)
+	check_eq(r.turn_deg, 0.0, "reduce motion: the reset is a cut")
+	check(not r.is_moving(), "and nothing moves after it")
+	var d := JarHold.new()
+	d.drag_turn(100.0)
+	d.turn_to(0.0, 0.5)
+	d.step(DT)
+	d.drag_turn(10.0)
+	check(not d.is_moving(), "a drag ends a spot turn")
 
 
 func test_hold_01_a_request_mid_move_turns_around_without_a_jump() -> void:
@@ -139,13 +195,13 @@ func test_hold_01_snap_down_and_reduce_motion_jumps() -> void:
 	check(h.snap_down(), "snap_down reports a change")
 	check_eq(h.state, JarHold.ON_COUNTER, "on the counter at once")
 	check_eq(h.k, 0.0, "k 0")
-	check_eq(h.turn_deg, 0.0, "no turn")
 	check(not h.is_moving(), "nothing moving")
 	check(not h.snap_down(), "a second snap changes nothing")
 	check(h.request(true, true), "reduce motion: a lift")
 	check_eq(h.state, JarHold.HELD, "held at once")
 	check_eq(h.k, 1.0, "k 1 at once")
+	var t0: float = h.turn_deg
 	h.drag_turn(100.0)
 	check(h.request(false, true), "reduce motion: a put back")
 	check_eq(h.state, JarHold.ON_COUNTER, "on the counter at once")
-	check(h.basis().is_equal_approx(Basis.IDENTITY), "facing home")
+	check_close(h.turn_deg, t0 + 50.0, 0.0, 1e-6, "keeping its turn (§18.7)")

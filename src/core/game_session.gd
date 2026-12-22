@@ -306,6 +306,8 @@ var _haptics: Haptics = Haptics.new()
 var _native: NativeBridge = null
 ## Phase 8: the latest notification tap (Notifier's id) that came before session_ready or resumed, &"" none.
 var _pending_open_kind: StringName = &""
+## Phase 8 (mechanics §17.3): the share nudge's latest plan, made at background (for tests and the F3 overlay).
+var _share_plan: ShareNudgePlan = ShareNudgePlan.none(&"not_planned")
 ## Phase 8 (architecture §18.4): the last text step sent on Bus.text_scale_changed (TextSizeMap.step_for()).
 var _text_step: float = TextSizeMap.STEP_DEFAULT
 ## The latest launch's load report (QA's kill-mid-save line) and the save count it loaded.
@@ -386,10 +388,15 @@ func start() -> void:
 		elif OS.is_debug_build() and _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
-		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
+		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else. The native bridge
+		# comes first (t1-ios, Phase 8 wave 1): the notification plugin's initialize() inside for_platform(clock)
+		# emits a tap queued while Godot loaded, and the bridge must already be connected to catch it. setup()
+		# resets to the stand-in, so the bridge is handed over after it; the tap is re-emitted deferred and waits
+		# in _pending_open_kind until session_ready.
+		var native := NativeBridge.new(DeviceNativeBridgeBackend.for_platform())
 		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
-		use_native_bridge(NativeBridge.new(DeviceNativeBridgeBackend.for_platform()))
+		use_native_bridge(native)
 		_settings.load_settings()
 	if OS.is_debug_build() and _flags.fixture != "":
 		boot_from_fixture(_flags.fixture)
@@ -622,6 +629,7 @@ func on_background() -> void:
 	if waited:
 		_print_qa_saved()
 	_update_notification(&"background")
+	_update_share_nudge()
 
 
 ## Returning (APPLICATION_RESUMED): clock rules, catch-up, save, resumed(summary). Synchronous: tests and
@@ -639,6 +647,7 @@ func on_resume() -> CatchUpResult:
 func _finish_resume(summary: CatchUpResult) -> void:
 	# The player is back, so the warning-signs notification has nothing left to say (D-057).
 	_notifier.cancel()
+	_settle_share_nudge()
 	# The player may have changed it in iOS Settings. Only once asked: iOS then answers with no prompt.
 	if _settings != null and _settings.notifications_asked:
 		_notifier.backend.recheck_permission()
@@ -1358,7 +1367,7 @@ func begin_feed() -> JarDraft:
 		draft.reason_key = GameAction.REASON_EMPTY_JAR
 	if draft.is_refused():
 		return draft
-	draft.jar_g = _starter.mass_g
+	draft.jar_g = Sim.jar_g(_starter)
 	draft.culture_hydration_pct = _starter.culture_hydration
 	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
 		draft.hooch_g = FeedLimits.hooch_g(_starter)
@@ -1434,15 +1443,14 @@ func feed_compare() -> Dictionary:
 
 ## 6D (architecture §17.4, mechanics §16.3): "Do it for me"'s plan for the jar now. FeedRecipe.repeat() from
 ## PlayerHistory.last_feed (the recipe's first_feed before any feed with flour), with the jar after the plan's
-## hooch choice: mass_g, less the hooch when it is visible and the plan pours it off. Read-only.
+## hooch choice: Sim.jar_g(), less the hooch when it is visible and the plan pours it off (FeedLimits.jar_g()), up
+## to BRIM_G (Phase 8 wave 1). Read-only.
 func repeat_feed_action() -> FeedAction:
 	var recipe: FeedRecipe = get_feed_recipe()
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	var choice: StringName = last.hooch_choice if last != null else recipe.first_feed.hooch_choice
-	var avail: float = _starter.mass_g
-	if choice == &"pour_off" and _starter.hooch >= CatchUp.HOOCH_VISIBLE:
-		avail = FeedLimits.jar_g(_starter, choice)
-	return recipe.repeat(last, avail, SimConstants.JAR_CAPACITY_G, SimConstants.SCRAPE_G)
+	var avail: float = FeedLimits.jar_g(_starter, choice)
+	return recipe.repeat(last, avail, SimConstants.BRIM_G, SimConstants.SCRAPE_G)
 
 
 ## 6D (architecture §17.4): the first feed and the routine ratio. Read once from FEED_RECIPE_PATH; if the file is
@@ -1637,7 +1645,7 @@ func _bus_emit(signal_name: StringName, args: Array) -> void:
 
 
 ## Which start the next discard gives: &"first_restart" (M.'s spare, RESTART_BODY_FIRST) or &"restart"
-## (a friend's spoonful, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
+## (a friend's starter, freshly fed: 150 g at its peak, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
 ## On an empty jar (Phase 4) the discard is already in the memorials, so the first loss is one memorial.
 ## Phase 8 (architecture §18.6): only mold memorials count, so M.'s spare stays the first loss's rescue, and the
 ## empty jar after a start over (a retired memorial) always gives &"restart".
@@ -1742,6 +1750,10 @@ func erase_all_data() -> Error:
 	_asking_for_intent = false
 	_test_after_grant_s = 0
 	_pending_open_kind = &""
+	# Phase 8 wave 1 (architect's pass): a draft open at the erase is the old starter's. Start over clears it too.
+	_open_draft = null
+	# cancel_all() above took the share nudge too; the settings erase below resets its backoff fields.
+	_share_plan = ShareNudgePlan.none(&"not_planned")
 	var err: Error = _store.erase_all()
 	if err != OK:
 		return err
@@ -1812,6 +1824,7 @@ func _finish_boot(summary: CatchUpResult, first_launch: bool) -> void:
 	_booted = true
 	_foreground = true
 	_notifier.cancel()
+	_settle_share_nudge()
 	_journal_transitions(summary)
 	var entries: Array[JournalEntry] = _record_events(summary.events)
 	_prepare_return(summary, first_launch)
@@ -2310,7 +2323,7 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 			_to_withdraw.append(e.uid)
 	var preset: StringName = restart_preset()
 	if action.cause == DiscardStarterAction.CAUSE_RETIRED:
-		# Phase 8: a start over always restarts from a friend's spoonful, and a waiting notification tap goes too.
+		# Phase 8: a start over always restarts from a friend's starter, freshly fed, and a waiting notification tap goes too.
 		preset = &"restart"
 		_pending_open_kind = &""
 	_memorials.append(m)
@@ -2323,7 +2336,7 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 	return entry
 
 
-## "Start again" from the empty jar: a fresh spoonful from restart_preset(), named.
+## "Start again" from the empty jar: a new starter from restart_preset(), named.
 func _start_again(action: StartAgainAction) -> void:
 	_new_starter_from(restart_preset(), action.starter_name, action.at_unix)
 
@@ -2379,6 +2392,57 @@ func _update_notification(why: StringName = &"background") -> void:
 		# AC-20.9 on the phone: say why no forecast ran, rather than print nothing.
 		_log_timing("notification forecast (background, not run: notifications %s, permission %s)" % [
 			"on" if _settings != null and _settings.notifications else "off", notification_permission()], -1, -1)
+
+
+## Phase 8 (mechanics §17.3, architecture §18.3): plans the share nudge at background, after the warning alert (so
+## its day is known). The cheap rules first (Notifier.share_gate()), so the 48 h forward run only steps for a player
+## who opted in. Stores the fire time in share_planned_unix (0 none) for the backoff, and saves the settings when it
+## changed. Real time only, as the warning's.
+func _update_share_nudge() -> void:
+	if _settings == null or _clock == null:
+		return
+	var real_now: int = _clock.real_now_unix()
+	var offset: int = _clock.local_utc_offset_s()
+	var granted: bool = _notifier.backend.permission_state() == NotifierBackend.PERMISSION_GRANTED
+	var prefs: ShareNudgePrefs = ShareNudgePrefs.from_settings(_settings, granted, real_now)
+	var gate: StringName = Notifier.share_gate(_starter, _env, prefs)
+	var t0: int = Time.get_ticks_usec()
+	if gate != &"":
+		_share_plan = ShareNudgePlan.none(gate)
+	else:
+		var at: PackedInt64Array = Notifier.share_candidates(real_now, offset, prefs.time_min)
+		var forward: ForwardRun = ForwardRun.run(_starter, _env, at, real_now, offset)
+		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix)
+		_log_timing("share nudge plan (fires at %d, %s)" % [_share_plan.fire_unix,
+			_share_plan.variant if _share_plan.fire_unix > 0 else _share_plan.skip_reason], -1,
+			Time.get_ticks_usec() - t0)
+	var fire: int = _notifier.update_share(_share_plan, _starter.name)
+	if fire != _settings.share_planned_unix:
+		_settings.share_planned_unix = fire
+		_settings.save_settings()
+
+
+## Phase 8 (mechanics §17.3): at launch and on resume the pending share nudge is canceled. One whose time passed
+## (share_planned_unix at or before now) was delivered: share_unanswered counts it, and the third in a row starts the
+## SHARE_PAUSE_S pause from its fire time (the count starts again after it). A completed share resets both
+## (_on_native_share_finished()).
+func _settle_share_nudge() -> void:
+	_notifier.cancel_share()
+	if _settings == null or _clock == null or _settings.share_planned_unix <= 0:
+		return
+	var planned: int = _settings.share_planned_unix
+	if planned <= _clock.real_now_unix():
+		_settings.share_unanswered += 1
+		if _settings.share_unanswered >= SettingsStore.SHARE_UNANSWERED_MAX:
+			_settings.share_pause_until_unix = planned + Notifier.SHARE_PAUSE_S
+			_settings.share_unanswered = 0
+	_settings.share_planned_unix = 0
+	_settings.save_settings()
+
+
+## Phase 8: the share nudge's latest plan (made at background), for tests and the F3 overlay.
+func share_nudge_plan() -> ShareNudgePlan:
+	return _share_plan
 
 
 ## The backend's permission changed or iOS answered. A pending request from the player turns the setting on
@@ -2558,10 +2622,11 @@ static func spill_grams(spilled_g: float) -> int:
 
 
 ## 6D (architecture §17.6, game-copy §11): an adjust's one entry, kind `adjust`. {grams} is everything poured out,
-## hooch included (mass before less the keep), {water_g} the water added, both whole grams. Pick: out and water
+## hooch included (Sim.jar_g() before less the keep: a spill has its own line), {water_g} the water added, both
+## whole grams. Pick: out and water
 ## _OUT_WATER, water _WATER, out and stirred _OUT_STIR, out _OUT, else _STIR.
 func _adjust_entry(feed: FeedAction, before: StarterState) -> JournalEntry:
-	var grams: int = maxi(0, roundi(before.mass_g - feed.kept_g))
+	var grams: int = maxi(0, roundi(Sim.jar_g(before) - feed.kept_g))
 	var water: int = roundi(feed.water_g)
 	var stirred: bool = _open_draft != null and _open_draft.stirred
 	var key: StringName = &"JOURNAL_LOG_ADJUST_STIR"

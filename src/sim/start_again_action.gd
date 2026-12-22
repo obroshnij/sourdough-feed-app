@@ -1,9 +1,9 @@
 class_name StartAgainAction
 extends GameAction
-## "Start again" from the empty jar (Phase 4, narrative §9.2 steps 6 and 7): a fresh spoonful, named.
+## "Start again" from the empty jar (Phase 4, narrative §9.2 steps 6 and 7): a new starter from restart_preset(), named.
 ## Valid only while the jar is empty (after DiscardStarterAction.to_empty_jar()). Session builds the start
 ## from Session.restart_preset(): `first_restart` (M.'s spare, cold dormant) after the first loss, else
-## `restart` (a friend's spoonful, at_peak). Earned knowledge and unlocks stay (game-design §5).
+## `restart` (a friend's starter, freshly fed: 150 g at its peak). Earned knowledge and unlocks stay (game-design §5).
 
 var starter_name: String = ""
 

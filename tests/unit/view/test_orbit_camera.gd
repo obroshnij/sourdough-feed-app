@@ -41,9 +41,14 @@ func test_home_pose_and_the_art_preview_pose() -> void:
 	check_close(pos.z, 0.5602, 0.0, 0.0005, "camera z (art-direction §7)")
 
 
+## Phase 8 (architecture §18.7, ux §26.8): the horizontal part of a free drag turns the jar (jar_turned, in pt;
+## JarHold turns 0.5 deg per pt), the vertical part pitches the camera, and the yaw never moves.
 func test_orbit_rates_per_pt() -> void:
+	var turned: Array[float] = [0.0]
+	rig.jar_turned.connect(func(dx: float) -> void: turned[0] += dx)
 	_drag(Vector2(100, 400), Vector2(40, 0), 4)
-	check_close(rig.yaw - OrbitCamera.HOME_YAW, -40.0 * 0.30, 0.01, 0.0, "yaw 0.30 deg per pt")
+	check_close(turned[0], 40.0, 0.0, 0.01, "the horizontal drag goes to the jar in pt")
+	check_eq(rig.yaw, OrbitCamera.HOME_YAW, "the camera's yaw stays at home")
 	rig.gestures.release(0, Vector2(140, 400), 50)
 	rig.stop_inertia()
 	var p0: float = rig.pitch
@@ -51,15 +56,46 @@ func test_orbit_rates_per_pt() -> void:
 	check_close(rig.pitch - p0, 30.0 * 0.20, 0.01, 0.0, "pitch 0.20 deg per pt")
 
 
-func test_long_drags_stay_inside_limits_plus_band_and_settle() -> void:
+func test_long_drags_keep_the_yaw_and_pitch_settles() -> void:
 	_drag(Vector2(0, 0), Vector2(10000, 0), 200)
-	check(rig.yaw >= -70.0 - 8.0 - 1e-6, "yaw >= -78 while held, got %s" % rig.yaw)
+	check_eq(rig.yaw, OrbitCamera.HOME_YAW, "a long horizontal drag never moves the yaw")
 	_drag(Vector2(0, 0), Vector2(0, 10000), 200)
 	check(rig.pitch <= 35.0 + 5.0 + 1e-6, "pitch <= 40 while held, got %s" % rig.pitch)
 	rig.gestures.release(0, Vector2.ZERO, 5000)
 	_step(2.0)
-	check_between(rig.yaw, -70.0, 70.0, "yaw settles inside")
+	check_eq(rig.yaw, OrbitCamera.HOME_YAW, "the yaw is still home")
 	check_between(rig.pitch, -5.0, 35.0, "pitch settles inside")
+
+
+## The drag's release sends its horizontal speed (pt per second) for the jar's inertia, a press stops the
+## jar's spin, and a drag in a focus preset or a feed never turns the jar.
+func test_turn_release_speed_press_stop_and_gates() -> void:
+	var got: Array[float] = []
+	var stops: Array[int] = [0]
+	var turned: Array[float] = [0.0]
+	rig.jar_turn_released.connect(func(v: float) -> void: got.append(v))
+	rig.jar_turn_stopped.connect(func() -> void: stops[0] += 1)
+	rig.jar_turned.connect(func(dx: float) -> void: turned[0] += dx)
+	rig.now_ms = func() -> int: return 0
+	var g: TouchGestures = rig.gestures
+	g.press(0, Vector2(100, 400), 0)
+	check_eq(stops[0], 1, "a press stops the jar's spin")
+	for i: int in 6:
+		g.move(0, Vector2(100 + 10 * (i + 1), 400), 16 * (i + 1))
+		rig._process(DT)
+	g.release(0, Vector2(160, 400), 100)
+	check_eq(got.size(), 1, "one release")
+	check(got.size() == 1 and got[0] > 100.0, "it carries the drag's speed, got %s" % [got])
+	turned[0] = 0.0
+	rig.focus_target = &"surface"
+	_drag(Vector2(100, 400), Vector2(40, 0), 4)
+	check_eq(turned[0], 0.0, "no turn in a focus preset")
+	rig.gestures.release(0, Vector2(140, 400), 200)
+	rig.focus_target = &""
+	rig.feed_mode = true
+	rig.route = OrbitCamera.ROUTE_ORBIT
+	_drag(Vector2(100, 400), Vector2(40, 0), 4)
+	check_eq(turned[0], 0.0, "no turn in a feed")
 
 
 func test_pinch_zoom_range_with_band() -> void:
@@ -80,11 +116,14 @@ func test_no_orbit_during_pinch_and_back_to_orbit_after() -> void:
 	var g: TouchGestures = rig.gestures
 	g.press(0, Vector2(100, 400), 0)
 	g.press(1, Vector2(200, 400), 0)
+	var turned: Array[float] = [0.0]
+	rig.jar_turned.connect(func(dx: float) -> void: turned[0] += dx)
 	g.move(0, Vector2(80, 400), 10)
-	check_eq(rig.yaw, OrbitCamera.HOME_YAW, "a pinch never orbits")
+	check_eq(turned[0], 0.0, "a pinch never turns the jar")
 	g.release(1, Vector2(200, 400), 20)
 	g.move(0, Vector2(90, 400), 30)
-	check_close(rig.yaw - OrbitCamera.HOME_YAW, -10.0 * 0.30, 0.01, 0.0, "one finger left: orbit resumes without a jump")
+	check_close(turned[0], 10.0, 0.0, 0.01, "one finger left: the turn resumes without a jump")
+	check_eq(rig.yaw, OrbitCamera.HOME_YAW, "and the yaw stays")
 
 
 ## 6B (architecture §15.2): the rig forwards a double tap to World, which lifts the jar, puts it back, or
@@ -114,21 +153,22 @@ func test_double_tap_is_forwarded_and_go_home_eases() -> void:
 
 
 func test_inertia_decays_with_tau_250ms() -> void:
-	rig.yaw_velocity = 30.0
+	rig.pitch = 20.0
+	rig.pitch_velocity = 10.0
 	_step(1.25)
-	check(absf(rig.yaw_velocity) < 0.3, "after 5 tau the speed is under 1%%, got %s" % rig.yaw_velocity)
+	check(absf(rig.pitch_velocity) < 0.1, "after 5 tau the speed is under 1%%, got %s" % rig.pitch_velocity)
 	_step(10.0)
-	var y: float = rig.yaw
+	var p: float = rig.pitch
 	_step(1.0)
-	check_close(rig.yaw, y, 0.0, 1e-9, "no drift after 10 s")
+	check_close(rig.pitch, p, 0.0, 1e-9, "no drift after 10 s")
 
 
 func test_reduce_motion_has_no_inertia() -> void:
 	rig.reduce_motion = true
-	rig.yaw_velocity = 100.0
-	var y: float = rig.yaw
+	rig.pitch = 20.0
+	rig.pitch_velocity = 100.0
 	_step(0.5)
-	check_close(rig.yaw, y, 0.0, 1e-6, "no coasting")
+	check_close(rig.pitch, 20.0, 0.0, 1e-6, "no coasting")
 
 
 func test_focus_presets_and_release() -> void:

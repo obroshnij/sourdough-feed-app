@@ -14,11 +14,19 @@ static func values(p: VisualParams) -> Dictionary[StringName, Variant]:
 	return out
 
 
+## Phase 8 contract fields the starter shaders declare and read while T1 still lists them in PENDING_FIELDS
+## (data-models §11.5). Both are 0 where not given, and the shader falls back to today's math.
+const SHADER_READS_PENDING: Array[StringName] = [&"surface_m", &"hooch_m"]
+
+
 static func apply(p: VisualParams, materials: Array[ShaderMaterial]) -> void:
 	var vals: Dictionary[StringName, Variant] = values(p)
 	# Fields T1 still lists as pending (crack) are declared in the shaders now: set them too.
 	for u: StringName in VisualParams.PENDING_UNIFORMS:
 		vals[u] = p.get(u)
+	for u: StringName in SHADER_READS_PENDING:
+		if u in p:
+			vals[u] = p.get(u)
 	for m: ShaderMaterial in materials:
 		for u: StringName in vals:
 			m.set_shader_parameter(u, vals[u])

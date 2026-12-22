@@ -534,10 +534,16 @@ func test_the_jug_stops_at_the_room_and_hovers_back() -> void:
 	draft.kept_g = 190.0
 	_changed()
 	_clear()
+	# The jar's room comes from the draft, so the test holds at either capacity (200 g, or the brim in Phase 8).
+	var limit: float = draft.total_g() + draft.room_g()
 	var at: Vector2 = _center(&"jug")
 	_press(at)
-	_frames(3.0)
-	check_close(draft.total_g(), SimConstants.JAR_CAPACITY_G, 0.0, 1e-3, "water up to the jar's room")
+	var waited: float = 0.0
+	while draft.room_g() > 1e-3 and waited < 120.0:
+		_frames(0.5)
+		waited += 0.5
+	_frames(0.5)
+	check_close(draft.total_g(), limit, 0.0, 1e-3, "water up to the jar's room (%.1f g, %.1f s)" % [limit, waited])
 	check_eq(_count(feedback, &"feed_bound"), 1, "feed_bound once at the limit")
 	var c: HandFeedView.Carry = world.hand_feed.carry(HandFeedProps.JUG)
 	check(c.full, "the jug knows it's full")

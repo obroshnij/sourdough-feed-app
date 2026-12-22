@@ -236,7 +236,7 @@ In 6D the player can feed any amounts in any order and mix flours. The only hard
 - A starter doubles or triples at its peak, so it needs a container that holds about three times its volume. **medium** [KA24S], [KA25F]
 - The jar should fit the starter at its highest point. A jar too small can overflow, and 150 to 250 g of starter suits a 3/4 liter jar. **medium** [PLJ]
 - An overfilled jar overflows: the starter climbs past the rim and runs down the outside. A screw lid that is only loosely on stays on its thread, so the paste squeezes out at the threads instead of lifting the lid (corrected 2026-12-22, §14.1). Dried starter on the rim and the outside is where mold and color show first. **low** for the picture (kitchen experience); **medium** for the mold link (§9, [KA18])
-- The game's jar holds about 577 mL up to the top of its liner (inner radius 38.35 mm, liner top 125 mm above the floor, art-direction jar table). At the view's scale of 0.2 mm per gram, 200 g of starter stands 40 mm deep (about 185 mL), so even tripled (120 mm, about 555 mL) it stays inside. So the cap is "as much as fits with room to rise", not an overflow event. **high** (arithmetic on the art-direction numbers). Phase 8 proposes filling to the brim (723 mL) and letting it run over: §14.1.
+- The game's jar holds about 577 mL up to the top of its liner (inner radius 38.35 mm, liner top 125 mm above the floor, art-direction jar table). At the view's scale of 0.2 mm per gram, 200 g of starter stands 40 mm deep (about 185 mL), so even tripled (120 mm, about 555 mL) it stays inside. So the cap is "as much as fits with room to rise", not an overflow event. **high** (arithmetic on the art-direction numbers). Phase 8 fills to the brim (723 mL) and lets it run over (spec §23, v1.4, D-128): §14.1.
 
 **The scrape that always stays**
 - A spoon or spatula can't get every bit out of a jar. A film stays on the floor and in the corner. In this jar (a 77 mm floor), a film 0.5 to 1 mm thick plus the corner comes to about 2.5 to 5 g. **low** (my estimate)
@@ -334,9 +334,9 @@ Both ends are real traditions, and bread can be made with a starter of any consi
 
 ---
 
-## 14. Phase 8 (proposed): a full jar, bubbles, sharing, starting over
+## 14. Phase 8: a full jar, bubbles, sharing, starting over
 
-Facts for the Phase 8 design round. The sim numbers built on them are proposals in spec §23 until the director accepts them.
+Facts for Phase 8. The sim numbers built on them are in spec §23, accepted as v1.4 (D-128, 2026-12-22).
 
 ### 14.1 A jar filled to the brim
 
