@@ -1367,8 +1367,20 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
   - Tests that hard-code 200: HF-02 and any literal in the 8 files that use `JAR_CAPACITY_G` (QA greps).
 - **View:**
   - `VisualParams` gains `spill_g` (from `overflow_g`). T2 draws it as a smear down the outside of the glass (art). The smear ages from `since_feed_s`, an approximation sci accepts, and is wiped at the next commit.
-  - The level can now reach the brim (776.5 g x 0.2 mm = 155.3 mm), so the starter shader's level range, `custom_aabb` (sized today for a 3.0x rise of 200 g, D-097's 103 mm) and the liner streak range must reach the glass top. Art says whether `Starter_Body` and `Starter_Liner` need new geometry or only new ranges.
-  - The band can be set anywhere up to the brim.
+  - **The jar isn't a plain cylinder (art-p8, measured from `jar_v0.glb` by `art/blender/scripts/measure_jar_volume.py`):**
+    - 162 mm inside, from the floor at y 8 mm to the lip top at y 170 mm, and 723 ml to the brim.
+    - The body is r 38.5 mm and straight up to 129 mm of fill. The shoulder runs from 129 to 141 mm, and the neck is r 34.0 mm up to the brim.
+    - So the level stops being linear in grams above 129 mm (642 g).
+  - **Level from volume (T1, in `src/sim/`, pure):**
+    - `VisualMapper` maps volume to height through a table that art generates from the GLB. The table is stored on `ContainerProfile` for `classic_jar` (data-models §11.5), with a pure lookup and linear interpolation.
+    - `LEVEL_M_MAX` goes from 0.042 to 0.162.
+    - The risen surface goes through the same table. `VisualParams` gains `surface_m`, the height for `jar_g * rise / PASTE_G_PER_ML`, and `JarGeometry` and the shader read it instead of `level_m * rise`. That's exact in the shoulder, and identical below 129 mm. It's a `VisualParams` contract change for T1 and T2 in wave 0.
+    - A QA test checks the table against art's script output.
+  - **Geometry (art):** the shader alone isn't enough.
+    - `Starter_Body` gets about 24 side rings, dense near the shoulder and still under its 4,000-triangle budget, plus a vertex-shader radius clamp to the inner profile r(y). The clamp also shrinks the cap disc.
+    - `custom_aabb` grows to the brim plus the dome (y 0.180).
+    - `Starter_Liner` is rebuilt to the brim, following the shoulder, with UV v = height kept.
+  - **Band:** it sits on the outside of the straight body only. It caps at 129 mm of fill (642 g), and above that it rests at the shoulder.
 - **Pour stop:** a pour stops at `room_g() == 0`, exactly as today. Only the number changes.
 
 ### 18.6 Start over
@@ -1422,21 +1434,32 @@ The jar turns on the table, not the camera (ADR-026, mechanics §17.6). The kitc
 
 ### 18.8 Ingredient labels, pour streams and close-up bubbles (view only)
 
-- **Labels:**
-  - Each flour bag and the water jug gets an icon in its texture (art, no words), plus a `Label3D` with its `tr()` key (the flour's display key).
+- **Labels (art-p8):**
+  - Each container has a printed paper patch that is part of the bag mesh (vertex color). On it, a `Label3D` shows the flour's name key through `tr()`.
+  - The label is shaded, so it takes the scene light, with an alpha-cut opaque prepass.
+  - The bags keep their distinct shapes and prints, so they read even without the word.
   - Words baked into a texture would break rule 3.
-  - `Label3D` uses the UI font as MSDF, one draw call each (5 in all).
-  - Layout and size are ux and art's call.
-- **Streams:** art-p8 picks the technique inside §18.9's budget. The rules:
-  - one mesh per stream (a ribbon or tube with a scrolling, displacing shader), not `GPUParticles3D`
-  - no screen texture or depth reads on Tier B
-  - at most 2 streams at once
-  - each stream's length and width come from the `feed_op` rate the view already has
-- **Bubbles up close:**
-  - The detail is shader-only, on the existing starter material: a fake-depth (parallax) bubble layer, and normals with a rim highlight, faded in above 1.5x zoom.
-  - No new draw calls.
-  - Reduce effects (Tier A) keeps today's look.
-  - The bubbles still come from `VisualMapper` (rule 2).
+  - That's 5 `Label3D` draw calls, during the feed only. The scale display already uses one.
+- **Streams (art-p8):**
+  - One static tube mesh per stream (12 sides by 32 rings, 768 triangles). The vertex shader deforms it from uniforms: spout point and velocity, gravity, landing height, rate and time. The CPU only sets uniforms.
+  - **The stream must be opaque.** `glass_front_b` overwrites what's behind it from the opaque-only screen copy, so a transparent stream inside the jar would vanish (D-009 holds). No screen or depth reads.
+  - Water: fresnel, a cubemap reflection and scrolling flow streaks. The splash is one ring quad plus 8 to 12 droplet quads in one `MultiMesh`.
+  - Flour: a flattened ribbon with dithered alpha-scissor edges, plus today's dust (`CPUParticles3D`, at most 40 quads) and a 12-quad puff.
+  - Starter: the same tube, thicker and slower, with bulges and a short coil where it lands.
+  - 2 draw calls per stream (the stream, and its splash or puff `MultiMesh`). No `GPUParticles3D`. At most 2 streams at once.
+  - Each stream's length and width come from the `feed_op` rate the view already has.
+- **Bubbles up close (art-p8):**
+  - Shader only, in `starter.gdshader`:
+    - concave sphere-cap normals from the mask gradient, using taps we already take
+    - one extra side-mask tap for parallax, so the pocket's back wall shifts with the view
+    - a wet contact rim
+    - pocket coverage from `rise`, about 1 - 0.9 / rise (sci-p8)
+  - No new draw calls, and no new `VisualMapper` field for depth. An optional `bubble_merge` (0 to 1, from the rise phase) for merged pockets at and after peak waits on art's prototype.
+  - The bubbles still come from the state (rule 2). Reduce effects (Tier A) keeps today's look.
+- **A bug in today's shader (art-p8 found it; I confirmed it in the source):**
+  - `src/view/shaders/starter.gdshader` line 36 has `const float TAP = 1.5 / 512.0;`, and lines 227 and 228 use it for both the u and v gradient taps on the 2048 x 512 wrap mask. So the u tap is 6 texels, not 1.5, and the cavity light and pocket tilt lean sideways.
+  - The fix is a separate `TAP_U = 1.5 / 2048.0`.
+  - It's T2's file, and the fix could go into Phase 7, since it changes the look and the jar goldens.
 
 ### 18.9 Performance budgets at 120 fps on the A15
 
@@ -1444,12 +1467,13 @@ Every row is **proposed** and must be measured. GPU time reads 0 on Metal in 4.7
 
 | Item | Device gate, iPhone 13 Pro at cap 120 | Mac estimate used for steering (Vulkan GPU time, 17 Pro pixels) |
 |---|---|---|
-| Feed with 1 pour stream | PERF-6D's bars hold: at least 99% of frames within one refresh (8.33 ms), and no frame over 25 ms besides the commit frame | Stream on vs. off: GPU p50 +0.5 ms or less, CPU +0.2 ms or less per frame, no per-frame allocation, at most 1 mesh rebuild per frame |
+| Feed with 1 pour stream (art-p8's guess: 0.2 to 0.4 ms on the A15) | PERF-6D's bars hold: at least 99% of frames within one refresh (8.33 ms), and no frame over 25 ms besides the commit frame | Stream on vs. off: GPU p50 +0.5 ms or less, CPU +0.2 ms or less per frame, no per-frame allocation, at most 1 mesh rebuild per frame |
 | Feed with 2 streams (flour and water) | Same bars | GPU p50 +0.9 ms or less |
-| Held jar at 3x, close-up bubbles | Same bars, plus D-124's lift, turn and zoom run, which is still owed | Close-up on vs. off: GPU p50 +0.8 ms or less. No extra draw calls |
+| Held jar at 3x, close-up bubbles (art-p8's guess: +1 tap and about 25 ALU per starter fragment, 0.2 to 0.4 ms when the starter fills the screen) | Same bars, plus D-124's lift, turn and zoom run, which is still owed | Close-up on vs. off: GPU p50 +0.8 ms or less. No extra draw calls |
 | Share capture | Off the gate. One long frame allowed, behind the "preparing" state. `[share] capture_ms` logged | Logged |
 | Free turn | Same as orbit today | 0 (a transform) |
 
+- **Draw calls:** a feed with 2 streams and the 5 labels adds 9 draw calls (2 x 2 + 5). §11's budget of under 30 in total still applies, and QA reads the count in the feed's `[render]` probe line.
 - **A/B switches:** T2 adds debug-only switches to `QualityTier` (`dbg_streams_off`, `dbg_close_bubbles_off`). The F3 overlay shows them, so each effect's cost is a measured difference on the device, not a guess.
 - **QA:** `tools/qa/perf_6d_mac.sh` gains `stream`, `stream2` and `close_bubbles` modes. The device run reads the existing `[render]` refresh-bucket probe lines.
 - **Fallback:** if the device misses a bar, Tier B drops the stream's displacement first, then the close-up layer. The frame rate never drops.
@@ -1487,7 +1511,7 @@ Contracts first (T1), then parallel worktrees, as in §14 and §17.9. T3 splits 
 
 | Wave | Runs in parallel | Merges in this order |
 |---|---|---|
-| 0, contracts (T1 alone, 1 to 2 days) | | Bus signals (`jar_picture_requested`, `jar_picture_ready`, `share_finished`, `notification_opened`, `text_scale_changed`, `jar_turned`); `SettingsStore` fields (data-models §11.1); `ShareCardData`; `NativeBridge` with its stand-in; `BRIM_G`, `Sim.jar_g()` and `Sim.overflow_g()`; `DiscardStarterAction.cause`; stubs that return null or false |
+| 0, contracts (T1 alone, 1 to 2 days) | | Bus signals (`jar_picture_requested`, `jar_picture_ready`, `share_finished`, `notification_opened`, `text_scale_changed`, `jar_turned`); `SettingsStore` fields (data-models §11.1); `ShareCardData`; `NativeBridge` with its stand-in; `BRIM_G`, `Sim.jar_g()` and `Sim.overflow_g()`; `VisualParams.surface_m` and `ContainerProfile.fill_table` (a linear placeholder until art's table lands in wave 1); `DiscardStarterAction.cause`; stubs that return null or false |
 | 1 | T1 (plugin source and build, `plan_share`, `jar_g` readers), T2 (turn and anchor split, jar picture), T3a (U0, then U1 once the user picks), art (brim range, streams, icons), sci (spec, V33, V38, traces), QA (lints, perf modes) | sci, then T1, then T2, then T3a |
 | 2 | T1 (start-over action, text size read), T2 (spill, streams and bubbles in the game), T3a (U2, U3), T3b (share preview and sheet, settings rows: nudge toggle and time, text size row removed) | T1, then T2, then T3a, then T3b |
 | 3 | T3a (U4 with the share entry), T3b (start-over flow), QA's full pass | T3a, then T3b, then QA |
@@ -1529,4 +1553,4 @@ S is 2 days or less, M is 3 to 5, L is 6 to 10, XL is more than 10. These are on
 | P8-OD-4 | Is the OS share sheet at the player's tap consistent with rule 6 (ADR-022)? | director | Yes. The app itself sends nothing, and LINT-NET keeps it so |
 | P8-OD-5 | With system text size, 150% becomes more common. Add the SE 3 at 150% to the layout matrix's default run (one more boot, about 25 s) | the user (D-109 was theirs) | Yes, for Phase 8's exit at least |
 | P8-OD-6 | A store link or hashtag in the share caption | the user, narrative | No link until there's a store listing |
-| P8-OD-7 | Stream technique and the close-up bubble layer, against §18.9's budget | art-p8, T2 | Mesh ribbons and a shader-only layer. Numbers from art are pending |
+| P8-OD-7 | Stream technique and the close-up bubble layer | art-p8, T2 | **Settled** with art-p8 (§18.8): opaque tube meshes with 2 draw calls per stream, and a shader-only bubble layer. Device numbers are still owed |

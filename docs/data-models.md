@@ -640,6 +640,10 @@ Built by `Session.share_card()`, a pure function of the state and the clock that
 | `Sim.jar_g(s) -> float` | g | 0 to `BRIM_G` | `min(s.mass_g, BRIM_G / s.peak_rise)`. What is in the jar now. Every display and limit reads this, never `mass_g` |
 | `Sim.overflow_g(s) -> float` | g | 0 or more | `s.mass_g - jar_g(s)`. What has run down the outside since the last action |
 | `StarterState.mass_g` | float, g | unchanged | Meaning unchanged: grams after the last action. It is never lowered between actions, so the save, catch-up and the traces are untouched |
+| `ContainerProfile.fill_table` (`classic_jar`) | PackedFloat32Array, m | heights from 0 to 0.162, one per 5 ml from 0 to 725 ml | Art generates it from the GLB (`measure_jar_volume.py`). `JarFill.height_m(volume_ml)` interpolates linearly, pure. It's linear up to 129 mm (642 g), then follows the shoulder and neck |
+| `VisualMapper.LEVEL_M_MAX` | float, m | 0.042 becomes 0.162 | The brim |
+| `VisualParams.level_m` | float, m | 0 to 0.162 | `JarFill.height_m(jar_g / PASTE_G_PER_ML)`. Before, it was `mass_g * LEVEL_M_PER_G` |
+| `VisualParams.surface_m` (new) | float, m | 0 to 0.162 | `JarFill.height_m(jar_g * rise / PASTE_G_PER_ML)`, the risen surface without the dome. `JarGeometry` and the starter shader read it instead of `level_m * rise` |
 | `VisualParams.spill_g` | float, g | 0 or more | `Sim.overflow_g(state)`. 0 hides the smear. It clears at the next commit, because the action resets `peak_rise` |
 | `DiscardStarterAction.cause` | StringName | `&"mold"` (default) or `&"retired"` | `retired` in any state except `moldy` and the empty jar. A new id, pending the director |
 | `Memorial.cause` | StringName | adds `&"retired"` | It already exists, optional on load with default `mold`. A retired memorial has no `MEMORIAL_CAUSE_UNFED` line and has its own cause key |
