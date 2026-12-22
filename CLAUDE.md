@@ -21,7 +21,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
-**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Wave 0 is done (D-130): T1's contracts, the Phase 8 copy, and palette B on the UI. Wave 1 is in progress: the brim and the reminder plan (T1), the iOS plugin, the free turn and the jar picture (T2), the art assets, and QA's lints. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
+**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 and 1 are done (D-130 to D-132): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 is in progress: start over and the side bubbles (T1), the spill, streams and close-up bubbles (T2), type and components (T3a), the share preview and the reminder settings (T3b), and the card rig (art). See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -49,7 +49,7 @@ Only commands that have actually been run go here.
 /Applications/Blender.app/Contents/MacOS/Blender --version  # Blender 5.3.0
 
 # Reference simulation: checks test vectors V1 to V37 against the spec (about 13 s)
-python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 1879 run, 0 failed" (V1 to V37, about 13 s), exit 0; exit 1 on any miss (spec v1.3)
+python3 -I tools/sim-reference/sim.py vectors   # ends "Checks: 2058 run, 0 failed" (V1 to V39, about 36 s), exit 0; exit 1 on any miss (spec v1.4)
 python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 rows"; diff -rq OUTDIR tests/golden/reference_traces: all 31 traces and manifest.json identical (6D, D-119)
 
 # Full test gate: imports first, runs every Godot test plus 7 lints; --strict fails on any skip (D-041).
@@ -59,10 +59,10 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
 # 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
 # tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1167 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 275 s wall" (0b50be0, 2026-12-22)
+tests/run.sh --strict   # "RUN: PASS (godot 1229 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 261 s wall" (0338f49's tree, 2026-12-23)
 
-# Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
-tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
+# Layout matrix (D-109, D-128: the SE 3 and the 17 Pro Max at 100%, the SE 3 at 150%; other sizes by --devices= and --texts=). Windowed.
+tools/qa/layout_matrix.sh   # "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate" (SE 3 and 17 Pro Max at 100%, SE 3 at 150%, D-128) and a TAPS line with 0 opened nothing
 
 # 6D feed checks on the Mac (windowed, never two Godot windows at once). Frame times here are estimates; the iPhone is the real gate (OD-65).
 tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)": hand p95 18.4 ms, cap 60 throughout (6D exit)

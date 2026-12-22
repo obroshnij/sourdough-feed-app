@@ -16,11 +16,16 @@ The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card a
 | Started early with wave 0: about 25 Phase 8 keys, `PRIVACY_BODY_3`, the photo permission line and its lint | `narr-p8` | done, merged at 62a0cfc, then the scientist's fixes at c87d5ed and the reminder catch-up at 838f76f: 881 strings (D-130) |
 | Started early with wave 0: U0 tokens, U1 B's palette with a contrast test, QA's two sheet test speedups | `t3a-p8` | done, merged at 2d042e5: U0 roles, U1 palette B, contrast test (440 checks), sheet speedups (D-130) |
 | Wave 0 docs passes: game design (§17, BT-35, §8), ux (§26, the toast and result card calls) | `gd-p8w`, `ux-p8w` | done, merged at f1d7e92 and 838f76f (D-130) |
-| Wave 1: the brim (`JAR_CAPACITY_G` to `BRIM_G` with every reader), the scientist's branch, the §23.10 early exit, the real `plan_share` | `t1-p8` | in progress |
+| Wave 1: the brim (`JAR_CAPACITY_G` to `BRIM_G` with every reader), the scientist's branch, the §23.10 early exit, the real `plan_share` | `t1-p8` | done, merged at e950330 (7178a66), with the scientist's branch (D-132) |
 | Wave 1: the `SourdoughIOS` plugin, the device bridge backend, the B launch color in `project.godot` and the storyboard | `t1-ios` | done, merged at 7673a57 (6dea312): unsigned build succeeds, rebuild check identical, nothing installed (D-131) |
-| Wave 1: the free 360° turn, the jar root split, `ShareCapture` | `t2-p8` | in progress, now with the brim switch (art §25.8.1) to land with T1's capacity move (D-131) |
-| Wave 1: LINT-NET, LINT-COLOR, the perf modes, the SE 3 at 150% in the matrix, the test plan's Phase 8 section | `qa-p8` | in progress |
+| Wave 1: the free 360° turn, the jar root split, `ShareCapture` | `t2-p8` | done, merged at 0338f49 (102b06a): the turn with coast, `ShareCapture`, the brim body. Combined gate 1229 passed (D-132) |
+| Wave 1: LINT-NET, LINT-COLOR, the perf modes, the SE 3 at 150% in the matrix, the test plan's Phase 8 section | `qa-p8` | done, merged at 0ef9993 (e1dc33d): LINT-NET, LINT-COLOR, A/B perf modes, 27-view matrix, test plan §3D (D-132) |
 | Wave 1 docs: the nudge variant and skip, `hooch_m`, `is_feeding()` | `arch-p8w1` | done, merged at a924944 (ad564f3) |
+| Wave 2: start over, the spill forecast line, the side bubble fields, the share folder, the nudge's debug fire time, then `surface_m` and `hooch_m` into the uniforms | `t1-p8` | in progress on `t1-p8-w2` |
+| Wave 2: the spill and smear, pour streams, the 3D label words, close-up bubbles with `TAP_SIDE`, B's lights, QA's A/B switches, the mold framing near the brim | `t2-p8` | in progress on `t2-p8-w2` |
+| Wave 2: U2 type and U3 components, `LAUNCH_BG` in B | `t3a-p8w2` | in progress on `t3a-p8-w2` |
+| Wave 2: share preview and card, the reminder toggle and time, the text size row removed and the system size wired, bag name tags, the spill line, the journal's spill kind | `t3b-p8` | in progress on `t3b-p8-w2` |
+| Wave 2: the card rig (slab, lights, numbers), the cap pass at the brim, the mold framing with T2, the places in B | `art-p8w2` | in progress on `art-p8-w2` |
 | Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
 | Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
 | Exit: full gate, vectors and traces, layout at 100% and the SE 3 at 150%, Mac perf, one iPhone session | director, QA, the user | after wave 3 |
