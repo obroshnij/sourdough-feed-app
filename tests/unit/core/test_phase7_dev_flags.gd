@@ -11,8 +11,8 @@ const ALL_FLAGS: PackedStringArray = [
 ## The scripts that call OS.get_cmdline_user_args() themselves. DevFlags gates its own read. The others are dev
 ## scenes and a dev SceneTree script that main.tscn never instances: they run only when a debug run names them.
 const CMDLINE_READERS: PackedStringArray = [
-	"res://src/core/dev/dev_flags.gd", "res://src/main/dev/integrated_capture.gd", "res://src/view/dev/feed_pace.gd",
-	"res://src/view/dev/look_probe.gd", "res://src/view/dev/scrubber.gd",
+	"res://src/core/dev/dev_flags.gd", "res://src/main/dev/integrated_capture.gd", "res://src/view/dev/cut_timing.gd",
+	"res://src/view/dev/feed_pace.gd", "res://src/view/dev/look_probe.gd", "res://src/view/dev/scrubber.gd",
 ]
 
 
