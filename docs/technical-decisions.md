@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011).
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011). Phase 8 design round (2026-12-22, `arch-p8-design`): ADR-021 to ADR-027, all proposed.
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -28,6 +28,13 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094, D-096 | **accepted** (the lid exception is in spec §21.5 and mechanics §14) |
 | 019 | Screen rays go through `OrbitCamera`, never `Camera3D.project_ray_normal()` (a 4.7.2 trap) | D-102 | **accepted** (**[ran]**; HOLD-07 in the gate; LINT-16 on QA's branch) |
 | 020 | 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (120 on a 120 Hz screen, else 60) | D-115, D-124 | **accepted** for the interfaces (agreed with ux, the game designer, the scientist and t2-smooth) and for the frame rate (D-124, measured on the iPhone 13 Pro (device)) |
+| 021 | Phase 8: one first-party iOS plugin (`SourdoughIOS`) for the share sheet and the text size | | proposed (Godot API absence **[ran]**; device checks pending) |
+| 022 | Phase 8: a share card leaves only through the OS share sheet, at the player's tap (rule 6) | | proposed (the director confirms the reading of rule 6) |
+| 023 | Phase 8: the share nudge is one planned one-shot, never a repeating notification | D-057 | proposed (agreed with gd-p8 and ux-p7; plugin behavior **[src]**) |
+| 024 | Phase 8: the text size follows iOS, in our three tested steps | D-109 | proposed |
+| 025 | Phase 8: the jar fills to the brim (776.5 g), and overflow is derived from stored state | D-091, D-093 | proposed (agreed with gd-p8 and sci-p8) |
+| 026 | Phase 8: the 360° turn turns the jar, never the camera | D-023, D-078, D-096 | proposed (agreed with ux-p7 and gd-p8) |
+| 027 | Phase 8: the UI rework lands token-first, in slices | D-062, D-109 | proposed |
 
 ---
 
@@ -360,6 +367,134 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 
 ---
 
+## ADR-021 Phase 8: one first-party iOS plugin for the share sheet and the text size
+- **Context.** The user wants to share a card of the starter, and wants the text size to follow the phone's own setting. Godot 4.7.2 can do neither: no `OS`, `DisplayServer` or `Window` method matches **[ran]**, and the iOS engine library has no `ContentSizeCategory`, `UIFontMetrics` or `ActivityView` strings **[ran, string search]**. ADR-009 allows a dependency only with a stated need, alternatives, license, maintenance, version support, size and a wrapper.
+- **Options.**
+  - (a) A third-party share plugin, plus something else for the text size. That's two binaries built for other Godot versions, and still no Dynamic Type.
+  - (b) GDExtension with godot-cpp. A newer path for us, with a larger download and a dynamic framework.
+  - (c) One classic iOS plugin of our own, `SourdoughIOS`, about 150 lines of Objective-C++, built against the 4.7.2 headers, using the same `.gdip` shape as the notification plugin (D-072).
+- **Decision.** (c) **proposed**. The API is three members and nothing more: `share_image(path, caption)`, signal `share_finished(completed)` and `text_size_category()` (architecture §18.1). The source lives in `native/ios/`, and the binaries in `ios/plugins/`. GDScript sees it only through `NativeBridge` and a desktop stand-in.
+- **Consequences.**
+  - We own a native build. That needs one download of the Godot 4.7.2 source for its headers, with the user's OK first (D-072's rule). The size is to be confirmed, and disk is tight.
+  - Built against 4.7.2 itself, so it carries less version risk than the notification plugin's rc2 build.
+  - The first OS-shown string, `NSPhotoLibraryAddUsageDescription`, can't go through `tr()` (P8-OD-3).
+  - Android needs its own share and font-scale code later (D-054).
+- **Evidence.** The probes above, and the notification plugin's `.gdip` as the working pattern (D-072, Phase 5 on the iPhone).
+- **Status.** Proposed. The device checks are in architecture §18.11's checklist.
+- **Revisit if:** a later Godot adds a share or font-scale API; the header download is refused; or the Android phase picks a cross-platform plugin.
+
+---
+
+## ADR-022 Phase 8: a share card leaves the app only through the OS share sheet, at the player's tap
+- **Context.** Hard rule 6: offline only, no network calls, accounts or analytics. Sharing to social media moves data out of the app.
+- **Options.**
+  - (a) Post through each network's API or SDK. That's network calls and accounts, against rule 6.
+  - (b) Hand one local file to the OS share sheet and let the player pick the target.
+  - (c) Only save the image to Photos.
+- **Decision.** (b) **proposed**.
+  - The game writes one JPEG to its cache directory and calls `UIActivityViewController`, only after the player's Share tap.
+  - No URL, tracking id or device data goes on the card.
+  - The completion comes back as a boolean only, never the target app.
+  - LINT-NET blocks networking classes in `src/` and networking APIs in `native/`.
+  - The privacy page gets one line in the same commit (gd-p8).
+- **Consequences.**
+  - The app still makes no network call. The target app the player chooses does the sending, as with a screenshot.
+  - "Save Image" needs the photo-library-add usage string.
+- **Evidence.** The design in architecture §18.2.
+- **Status.** Proposed. The director confirms that this reading of rule 6 holds.
+- **Revisit if:** the user wants a store link or a hashtag on the card (still no network call, but it's marketing copy, so narrative and the director decide), or wants direct posting.
+
+---
+
+## ADR-023 Phase 8: the share nudge is one planned one-shot, never a repeating notification
+- **Context.** The user wants a daily reminder to share, with an off switch. The plugin's repeating mode (`interval` of 60 s or more) schedules 64 one-shot triggers at once (`schedule_repeating_sequence(data, 64)`) **[src]**. That's iOS's whole 64-pending budget, and they keep firing for a player who stopped playing.
+- **Options.**
+  - (a) The plugin's repeating mode.
+  - (b) A week of one-shots, replanned on each visit. That was my first proposal: 21 native ids.
+  - (c) One pending one-shot per kind, planned at background and canceled at launch and resume, the D-057 model (gd-p8's product rule).
+- **Decision.** (c) **proposed**. `Notifier.plan_share()` is pure, shares the warning plan's forward run, and applies gd-p8's skip rules and backoff (architecture §18.3). It's a third native pool, `share_nudge`, at 4300 to 4302.
+- **Consequences.**
+  - At most 2 game notifications are pending, and at most 1 is delivered per local day (the warning wins).
+  - A player who stops opening the app gets one nudge, then silence. The backoff pauses 7 days after 3 unanswered.
+  - Tapping it opens the share preview through `notification_opened` **[src; the cold-start path is unverified on the device]**.
+- **Evidence.** The plugin source read above, and gd-p8's mechanics §17.
+- **Status.** Proposed (agreed with gd-p8 and ux-p7).
+- **Revisit if:** players say they miss the nudge after a few days away, or iOS changes its pending limit.
+
+---
+
+## ADR-024 Phase 8: the text size follows iOS, in our three tested steps
+- **Context.** The user asked to remove the in-app selector and use the system font size. D-109 limits layout checks to the SE 3 and the 17 Pro Max, and adds no new accessibility work.
+- **Options.**
+  - (a) Continuous scaling by `UIFontMetrics`. Every size is a new layout to test.
+  - (b) Map the iOS categories onto our 100%, 125% and 150% steps.
+  - (c) Keep the in-app selector.
+- **Decision.** (b) **proposed**, with ux-p7's table (architecture §18.4). It's read at boot and on focus-in. The in-app row and `SettingsStore.text_scale` are removed, and the old key drops quietly (D-081 pattern).
+- **Consequences.**
+  - More players land on 150%, because the iOS setting is global.
+  - The desktop and tests default to 100%, and `UiRoot.set_text_scale()` stays as the test hook.
+- **Evidence.** The probes in ADR-021. The type scale is unchanged (`src/ui/theme/type_scale.gd`).
+- **Status.** Proposed.
+- **Revisit if:** the 150% cap clips text for players at accessibility sizes, or Android's font scale needs a different mapping.
+
+---
+
+## ADR-025 Phase 8: the jar fills to the brim, and overflow is derived from stored state
+- **Context.** The user wants pours to stop only at the glass edge (about 777 g), not at 200 g. A full jar that rises 2 to 3x spills.
+- **Options.**
+  - (A) Visual only. The weight stays at the fed grams. That was my first proposal.
+  - (B) A per-step clamp that lowers `mass_g`, plus a stored `overflow_g` (gd-p8).
+  - (C) Derived: `jar_g = min(mass_g, BRIM_G / peak_rise)` and `overflow_g = mass_g - jar_g`, with no new field (sci-p8).
+- **Decision.** (C) **proposed**.
+- **Why not (A).** gd-p8 and sci-p8 both objected, and they're right. After the fall, the info line would read 777 g against a half-full jar. That contradicts the jar (rule 2, D-086's kitchen-scale reading).
+- **Why not (B).** It needs a new stored field and lowers `mass_g` between actions. (C) gives exactly the same numbers: equal to 1e-9 on every 60 s step in sci-p8's four scenarios. That works because mass only falls by spilling, and `peak_rise` is already the highest rise since the last feed (`sim.gd` sets it to 1.0 at a feed and to `maxf(old, rise)` each step) **[read]**.
+- **Consequences.**
+  - No save change, and catch-up stays exact.
+  - All 31 traces are byte-identical, and only V33's capacity check changes. V38 is new (sci-p8's run; QA reruns at the merge).
+  - Every reader of the jar's contents moves to `Sim.jar_g()`: the info line, the card, `hooch_g`, `FeedLimits`, `JarDraft` and `VisualMapper`. Missing one is the main risk, so a test guards it.
+  - The starter's draw range and `custom_aabb` grow to the brim (art).
+- **Evidence.** sci-p8's message and scratch run. The `sim.gd` lines read above.
+- **Status.** Proposed (agreed with gd-p8 and sci-p8).
+- **Revisit if:** a second container ships (the brim moves to `ContainerProfile`), or the paste density (1.074 g/ml, low confidence) is revised.
+
+---
+
+## ADR-026 Phase 8: the 360° turn turns the jar, never the camera
+- **Context.** The user wants to turn the jar all the way round. Free orbit stops at ±70° (D-023, D-036), and the kitchen wall is baked only to ±82° of camera yaw (D-078).
+- **Options.**
+  - (a) Orbit the camera 360°. That needs a whole room to look at: a large art bake, and a new wall test.
+  - (b) Turn the jar on the table, keep the camera's yaw, and keep pitch on the vertical drag.
+- **Decision.** (b) **proposed**.
+  - It's view-only, and the turn is unbounded with inertia.
+  - The jar root splits into `JarAnchor` and `JarTurn`, so the spoon and anything else facing the camera never turns.
+  - Framed spots (`mold_found`, `big_bubble`) turn the jar to the camera over the camera's own move (architecture §18.7).
+  - This extends ADR-016's held turn to the counter.
+- **Consequences.**
+  - The set-down no longer eases to a whole turn.
+  - Visual goldens stay at turn 0.
+  - The orbit yaw tests change to pitch-only.
+- **Evidence.** The held turn has run on the iPhone since 6B (D-089). The side bubble mask wraps (2048 x 512).
+- **Status.** Proposed (agreed with ux-p7 and gd-p8).
+- **Revisit if:** players miss seeing the room from the side (then (a), with art's full bake).
+
+---
+
+## ADR-027 Phase 8: the UI rework lands token-first, in slices that each keep the gate green
+- **Context.** The user wants a brighter, more modern UI, a full rework chosen from 2 or 3 directions. The layout matrix and the UI unit tests guard today's layout.
+- **Options.**
+  - (a) One big-bang branch.
+  - (b) Slices: tokens with no visible change (U0), palette (U1), type (U2), components (U3), HUD and the share entry (U4), each one merge.
+- **Decision.** (b) **proposed** (architecture §18.10). LINT-COLOR keeps colors in `UiPalette`, and a contrast test checks every role.
+- **Consequences.**
+  - U0 can land before the user picks a direction.
+  - Each slice runs the matrix at 100% and 150%.
+  - `ui_root.gd` is edited by one worktree per wave.
+- **Evidence.** 10 color literals sit outside `src/ui/theme/` today, and `UiPalette` has 16 colors **[ran, grep]**.
+- **Status.** Proposed.
+- **Revisit if:** the chosen direction changes layout so much that U3 and U4 can't keep the jar region rules (D-062). Then ux and the director rule on the rules first.
+
+---
+
 ## Verification log (what I ran)
 
 Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `/private/tmp/claude-502/.../scratchpad/tech-architect/` (`proj/`, and `fresh1/`, a copy without `.godot/`). Command form: `Godot --headless --path . -s res://tests/<probe>.gd`, exit code read with `echo $?` after a redirect (not through a pipe).
@@ -389,3 +524,17 @@ Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `
 | 6D, `scratchpad/sim13c/`: `git archive 3d2ad3e tools/sim-reference tests/golden/reference_traces`, then `vectors` and `trace out` | `== Checks: 1872 run, 0 failed`, exit 0. `wrote 31 traces, 4619 rows`. `diff -rq` against `sim13b/out`: only `manifest.json` (`dry_ramp` 0.1), so T01 to T31 are unchanged by the crumb fix. Against 3d2ad3e's goldens: only `manifest.json` |
 
 Source reads (`gh api repos/godotengine/godot/contents/<path>?ref=4.7.2-stable`): `core/io/dir_access.cpp` (`rename_absolute`, `create_for_path`), `drivers/unix/dir_access_unix.cpp` (`::rename`), `drivers/unix/file_access_unix.cpp` (no fsync, backup save), `drivers/unix/os_unix.cpp` and `drivers/apple_embedded/os_apple_embedded.*` (iOS uses the Unix drivers), `platform/android/os_android.cpp` (`ACCESS_USERDATA` is `DirAccessUnix`, `ACCESS_FILESYSTEM` is `DirAccessJAndroid`), and the Android Java files `FilesystemDirectoryAccess.kt`, `FileAccessHandler.kt`, `DataAccess.kt` and `FileData.kt` (`File.renameTo`). 6D (2026-12-18): `drivers/metal/rendering_device_driver_metal.cpp` (`timestamp_query_pool_get_results()` zeroes its buffer, line 2342) and `drivers/apple_embedded/os_apple_embedded.mm` (`iterate()` calls `Main::iteration()` and never `add_frame_delay`, line 221).
+
+### Phase 8 design round (2026-12-22, `arch-p8-design`)
+
+Scratch project `/private/tmp/claude-502/.../scratchpad/p8probe/` (just a `project.godot`), Godot 4.7.2 headless, Apple M4. Every timing is a Mac estimate.
+
+| Probe | What it showed |
+|---|---|
+| `probe.gd`: `ClassDB.class_get_method_list()` on `DisplayServer`, `OS`, `Engine`, `Window`, `SubViewport`, `Viewport`, `Image`, `TextServer`, filtered for share, font, text, access, content size and scale | No share method anywhere. No system font-scale or content-size method. `DisplayServer` has `accessibility_should_increase_contrast`, `_reduce_animation`, `_reduce_transparency` and `_screen_reader_active`, but nothing for text size |
+| `unzip -p ios.zip libgodot.ios.release.xcframework/ios-arm64/libgodot.a \| strings`, grepped for `ContentSizeCategory`, `UIFontMetrics`, `preferredFont`, `ActivityView`, `ReduceMotion` | No match for any of them (a string search of the shipped 4.7.2 template, not a device run). Control strings such as `UIApplication` selectors are present, so the search works |
+| `probe2.gd` | `OS.get_cache_dir()` exists (`/Users/dev/Library/Caches` on the Mac). `Image.save_png_to_buffer`, `save_jpg` and `save_webp` exist |
+| `enc.gd`: a 1080 x 1350 RGB8 image (FastNoiseLite plus grain), 2 runs | PNG 154.4 and 161.8 ms, 1,038 KiB. JPEG at 0.9: 8.2 and 6.9 ms, 345 KiB. WebP lossy at 0.9: 96.8 and 96.5 ms, 439 KiB. PNG through `WorkerThreadPool.add_task`: 155.8 and 154.7 ms, with posting under 0.1 ms on the calling thread |
+| Read `third_party/godot-notification-scheduler/ios/src/notification_scheduler_plugin.mm` and `nsp_service.mm` (v6.0) | `interval` of 60 s or more takes `schedule_repeating_sequence(data, 64)`: 64 one-shot `UNCalendarNotificationTrigger`s with `repeats:NO`. At `initialize()` it reschedules a repeating set when sequence 63 isn't pending. `cancel()` removes every `<id>_` sequence. `notification_opened` is emitted with the id, and taps during load are queued (`_process_queued_notifications`) |
+| Read `src/sim/sim.gd` | A feed sets `peak_rise = 1.0` (line 231), and each step sets `peak_rise = maxf(old_peak_rise, rise)` (line 175). That's the basis of ADR-025's derived `jar_g` |
+| `grep` in `src/ui` | 10 `Color(` or hex literals outside `src/ui/theme/`. `UiPalette` has 16 `Color(` values. 26 files under `src/`, `tests/` and `tools/` (besides `type_scale.gd`) reference `text_scale`, `TEXT_SCALES` or `TypeScale.` |

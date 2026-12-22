@@ -1,6 +1,6 @@
 # Data models
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: the 6A info line fields in `StarterSnapshot` (§8, D-086), the fixed feed amounts in `data/feed_amounts.json` replacing the schedule question (§4.1, D-087), synced to `t1-core`'s final 6A contract (5ba5e96) and D-090 to D-092. 6B and 6C (D-088, D-089, D-094): the hand feed's `FeedDraft` and `FeedBounds` (§4.2), the `feed_*` visual fields (§7), the by-hand journal line (§6), and the view-only hold and lid state (§10). 6D "Free feeding" (2026-12-18, D-115, ADR-020): `JarDraft`, `FeedLimits` and `FeedRecipe` in §4.3, which supersede §4.1's amounts and §4.2; `FeedAction` without a flour minimum (§4); the `adjust` journal kind (§6); the 6D meaning of the `feed_*` fields (§7); no save version bump (§9.5). On 2026-12-19, §4.1 and §4.2 record what 6D's wave 3 deleted (T1's 0135504). The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: the 6A info line fields in `StarterSnapshot` (§8, D-086), the fixed feed amounts in `data/feed_amounts.json` replacing the schedule question (§4.1, D-087), synced to `t1-core`'s final 6A contract (5ba5e96) and D-090 to D-092. 6B and 6C (D-088, D-089, D-094): the hand feed's `FeedDraft` and `FeedBounds` (§4.2), the `feed_*` visual fields (§7), the by-hand journal line (§6), and the view-only hold and lid state (§10). 6D "Free feeding" (2026-12-18, D-115, ADR-020): `JarDraft`, `FeedLimits` and `FeedRecipe` in §4.3, which supersede §4.1's amounts and §4.2; `FeedAction` without a flour minimum (§4); the `adjust` journal kind (§6); the 6D meaning of the `feed_*` fields (§7); no save version bump (§9.5). On 2026-12-19, §4.1 and §4.2 record what 6D's wave 3 deleted (T1's 0135504). The class files in `src/sim/` and `src/core/` are the source of truth for field names; this doc gives units, ranges and rules. Phase 8 design round (2026-12-22, `arch-p8-design`): proposed types and fields in §11, not built.
 Sources: `starter-simulation-spec.md` v1 (§1, §2, §4, §12, §13, §14, §16, §17), `game-designer` event and history needs (by message), `art-director` mesh contract (by message).
 
 ## 1. Conventions
@@ -568,3 +568,95 @@ None of this is game state. It lives in `src/view/` (T2), is never in the save o
 |---|---|---|
 | `JarHold` | `state` (`on_counter`, `lifting`, `held`, `setting_down`), `k` (0..1), `turn_deg` (unbounded, degrees), `turn_vel_deg_s`, `toward: Vector3` | Lift 35 mm up and 80 mm toward the camera at `k` = 1 (placeholders). Putting back eases the turn to the nearest whole turn. Snaps down at `APPLICATION_PAUSED` |
 | `JarLid` | `t` (0 on and screwed, 1 unscrewed, 2 at its spot), `state` (`on`, `opening`, `off`, `closing`), `holders: Dictionary[StringName, bool]` (`player`, `view`, `spoon`, `smell`, `feed_moment`), `last_cause` (`player`, `assist`, `auto`, `snap`) | One turn and 4.2 mm of thread between 0 and 1. On at launch; snaps on at `APPLICATION_PAUSED`, except during a hand feed (D-094, `architecture.md` §16.5). The sim's `cover` stays `loose_lid` throughout. **6D:** a carried lid dropped on the mouth while anything is loose waits 20 mm above it until the close stir ends (`architecture.md` §17.5). The `feed_moment` holder goes with the Mix sequence unless T2 finds another use |
+
+## 11. Phase 8 proposals (design round, 2026-12-22, nothing built)
+
+Status: **proposed**. The design is in `architecture.md` §18, and the reasons are in ADR-021 to ADR-027. Product rules come from gd-p8 (mechanics §17.3 to §17.6, at ac584bb), UI from ux-p7 (ux §26), and science from sci-p8 (spec §23). **The save keeps version 1**: no new saved field, and one new enum value before release (§11.6).
+
+### 11.1 `SettingsStore` (`user://settings.cfg`, section `prefs`)
+
+Every new key follows the `hold_coach_seen` rules:
+- optional on load, so a missing key gives the default
+- a bad type gives the default
+- never in the save
+- "Erase all data" resets it
+
+Start over keeps every setting (gd-p8).
+
+| Field | Type, unit | Default | Range and rule |
+|---|---|---|---|
+| ~~`text_scale`~~ | float | | **Removed.** The text size now follows iOS (architecture §18.4). An old key loads quietly and drops at the next `save_settings()` (the D-081 pattern) |
+| `share_reminder` | bool | true | The player's intent. The nudge only schedules once `share_offer_seen` is true and iOS permission is granted. "Not now" on the offer card sets it false |
+| `share_time_min` | int, minutes after local midnight | 1080 (18:00) | 480 to 1290 (08:00 to 21:30), in steps of 30. Out of range, or not on a step: the default |
+| `share_offer_seen` | bool | false | True once ux's share offer card has shown. That's after the first share, or at the first idle main screen on Day 3 |
+| `last_share_unix` | int, unix s (real time) | 0 | Set on `share_finished(true)`. A time later than now reads as 0 (the `routine_note_unix` rule) |
+| `share_planned_unix` | int, unix s | 0 | The fire time of the pending nudge, or 0. Set when it's scheduled. At launch or resume, a time in the past counts as delivered, and it's set back to 0 |
+| `share_unanswered` | int | 0 | 0 to 3. Delivered nudges with no completed share between them. A completed share sets it to 0 |
+| `share_pause_until_unix` | int, unix s | 0 | Set to `share_planned_unix + 7 * 86400` when `share_unanswered` reaches 3, which then goes back to 0. No nudge is planned before it |
+
+### 11.2 `ShareCardData` (RefCounted, `src/core/share_card_data.gd`, T1)
+
+Built by `Session.share_card()`, a pure function of the state and the clock that never touches the save. It returns null while `moldy`, on an empty jar, during the tour and before naming. ux §26 picks which fields the card shows. T1 fills them all.
+
+| Field | Type, unit | Range | Source |
+|---|---|---|---|
+| `starter_id` | String | | `StarterState.id` |
+| `name` | String | 1 to 24 chars | `StarterState.name` |
+| `age_days` | int, days | 0 or more | The info line's age function (D-086), so the two never disagree |
+| `state_id` | StringName | any canonical state except `moldy` | the derived state |
+| `status_key` | StringName | | the status word key. The card shows it with its icon (rule 7) |
+| `jar_g` | float, g | 0 to `BRIM_G` | `Sim.jar_g(state)` (§11.5), shown rounded like the info line |
+| `rise` | float, multiple of the fed level | 1.0 to `RISE_MAX` | `StarterState.rise` |
+| `feeds_count` | int | 0 or more | the history's feed count for this starter |
+| `last_flours` | Array[StringName] | canonical flour ids | the last feed's flours, largest first |
+| `location` | StringName | canonical location id | `EnvironmentState.location` |
+| `made_unix` | int, unix s | | real time when the card was built |
+
+### 11.3 Share nudge plan (`src/core/notifier.gd`, T1)
+
+| Type | Fields | Rules |
+|---|---|---|
+| `ShareNudgePrefs` (RefCounted) | `enabled: bool`, `offer_seen: bool`, `permission_granted: bool`, `time_min: int`, `last_share_unix: int`, `pause_until_unix: int` | Copied from `SettingsStore` and the permission state, so `plan_share` reads no singletons |
+| `ShareNudgePlan` (RefCounted) | `fire_unix: int` (0 = none), `variant: StringName` (`&"at_peak"` or `&"plain"`), `skip_reason: StringName` (for tests and the F3 overlay, never shown) | `Notifier.plan_share(...)`, a pure function (architecture §18.3). The ids are `share_nudge`, and the native pool is `4300` to `4302` |
+
+### 11.4 `NativeBridge` (`src/core/native_bridge.gd`, T1)
+
+| Member | Type | Rule |
+|---|---|---|
+| `supported` | bool | false on desktop and in tests (the stand-in) |
+| `share_image(path: String, caption: String) -> Error` | | OK, `ERR_BUSY` while a sheet is open, `ERR_UNAVAILABLE` on the stand-in. `path` must be under `OS.get_cache_dir()` |
+| signal `share_finished(completed: bool)` | | Only the boolean. Never an app name or activity type |
+| `text_size_category() -> String` | | The raw `UIContentSizeCategory` value, or `""` |
+| `TextSizeMap.step_for(category: String) -> float` | static, pure (`src/ui/theme/`, T3) | Returns 1.0, 1.25 or 1.5 (architecture §18.4's table). Unknown categories give 1.0 |
+
+### 11.5 Sim (T1, with sci-p8's spec §23)
+
+| Item | Type, unit | Value or range | Rule |
+|---|---|---|---|
+| `SimConstants.BRIM_ML` | float, ml | 723.0 | Art-p8's measure of `classic_jar` to the glass edge |
+| `SimConstants.PASTE_G_PER_ML` | float, g/ml | 1.074 | The game's existing 0.2 mm per g. Sci rates it medium confidence for the bounds, low for the exact value |
+| `SimConstants.BRIM_G` | float, g | 776.5, written as a literal | Replaces `JAR_CAPACITY_G` (200 g) as the pour limit |
+| `Sim.jar_g(s) -> float` | g | 0 to `BRIM_G` | `min(s.mass_g, BRIM_G / s.peak_rise)`. What is in the jar now. Every display and limit reads this, never `mass_g` |
+| `Sim.overflow_g(s) -> float` | g | 0 or more | `s.mass_g - jar_g(s)`. What has run down the outside since the last action |
+| `StarterState.mass_g` | float, g | unchanged | Meaning unchanged: grams after the last action. It is never lowered between actions, so the save, catch-up and the traces are untouched |
+| `VisualParams.spill_g` | float, g | 0 or more | `Sim.overflow_g(state)`. 0 hides the smear. It clears at the next commit, because the action resets `peak_rise` |
+| `DiscardStarterAction.cause` | StringName | `&"mold"` (default) or `&"retired"` | `retired` in any state except `moldy` and the empty jar. A new id, pending the director |
+| `Memorial.cause` | StringName | adds `&"retired"` | It already exists, optional on load with default `mold`. A retired memorial has no `MEMORIAL_CAUSE_UNFED` line and has its own cause key |
+
+### 11.6 Save schema: no version bump
+
+| Change | Why no bump |
+|---|---|
+| `overflow_g` and `jar_g` are derived, not stored | No new field. Sci-p8 checked the derived form against a per-step clamp: equal to 1e-9 on every step |
+| `BRIM_G` replaces `JAR_CAPACITY_G` | A constant, not saved. No save before release holds more than 200 g in the jar |
+| `Memorial.cause` gains `retired` | One added enum value before release (§9.5) |
+| Share and text size keys | In `settings.cfg`, not the save |
+| The jar's turn | View-only (§10). Never saved |
+
+### 11.7 View-only state (T2, never saved, adds to §10)
+
+| Class | Change |
+|---|---|
+| `JarHold` | `turn_deg` is kept on the counter, unbounded, and survives a lift, a put-back and a move. The set-down no longer eases it to a whole turn. Launch starts at 0 |
+| `JarAnchor` and `JarTurn` (new nodes) | The anchor holds position and lift. The turn node holds the yaw. Anything that must face the camera, like the inspect spoon, hangs on the anchor |
+| `ShareCapture` (new, `src/view/share_capture.gd`) | A `SubViewport` that shares the main `World3D` and is freed after one picture. It never exists while `moldy` |
