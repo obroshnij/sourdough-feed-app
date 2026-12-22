@@ -59,7 +59,9 @@ const NO_TINT := Color(1, 1, 1, 1)
 ## are white at 0.95 (ux §26.3), and never thinner at night.
 const PLATE_ALPHA_DAY: float = 0.95
 const PLATE_ALPHA_NIGHT: float = 0.95
-## B's scrim is navy at 0.42 (docs/mockups/p8/b.css). The shadow's alpha waits for U3, which owns shadows.
+## B's scrim is navy at 0.42 (docs/mockups/p8/b.css). The shadow (U3) is ink at 0.18 under B's plates, cards and
+## sheets: b.css draws 0.26, and the captures at both went to ux with T3a's wave 2 report. 0.18 ships unless
+## ux asks for 0.26.
 const SCRIM_ALPHA: float = 0.42
 const SHADOW_ALPHA: float = 0.18
 
