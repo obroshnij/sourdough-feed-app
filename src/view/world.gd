@@ -822,8 +822,8 @@ func hit_test(origin: Vector3, dir: Vector3) -> StringName:
 	var d: Vector3 = (inv.basis * dir).normalized()
 	if _ray_lid_on_jar(o, d) >= 0.0:
 		return &"lid"
-	var top: float = jar.floor_y + JarGeometry.surface_top_m(jar.visuals.level_m, jar.visuals.rise, jar.visuals.dome) \
-			+ JarGeometry.feed_layers_m(jar.visuals)
+	var top: float = jar.floor_y + minf(JarGeometry.surface_top_m(jar.visuals.level_m, jar.visuals.rise, jar.visuals.dome,
+			jar.visuals.surface_m) + JarGeometry.feed_layers_m(jar.visuals), JarGeometry.BRIM_H_M)
 	var t_starter: float = _ray_cylinder(o, d, JarGeometry.STARTER_RADIUS_M, jar.floor_y, top)
 	var t_glass: float = _ray_cylinder(o, d, JarGeometry.OUTER_RADIUS_M, 0.0, JarGeometry.HEIGHT_M)
 	var t_rest: float = _ray_lid_rest(origin, dir.normalized())
@@ -1221,7 +1221,7 @@ func _start_spoon_when_open() -> void:
 		return
 	_spoon_waiting = false
 	var v: VisualParams = jar.visuals
-	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome, v.surface_m), v.tint, reduce_motion)
 
 
 ## Back to the free orbit. The camera goes first; the view lets go of the lid once the camera no longer
@@ -1485,8 +1485,9 @@ func _show(p: VisualParams) -> void:
 
 func _set_starter_for_camera(p: VisualParams) -> void:
 	rig.starter_level_m = p.level_m
-	rig.starter_mid_y = jar.floor_y + 0.55 * p.level_m * p.rise
-	rig.starter_top_y = jar.floor_y + JarGeometry.surface_top_m(p.level_m, p.rise, p.dome) + JarGeometry.feed_layers_m(p)
+	rig.starter_mid_y = jar.floor_y + 0.55 * JarGeometry.u_level(p)
+	rig.starter_top_y = jar.floor_y + minf(JarGeometry.surface_top_m(p.level_m, p.rise, p.dome, p.surface_m)
+			+ JarGeometry.feed_layers_m(p), JarGeometry.BRIM_H_M)
 
 
 ## Reduce effects swaps the glass tier, reduce motion stops camera inertia. Read at session_ready
