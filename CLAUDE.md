@@ -19,7 +19,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 - **6C "Feed by hand" (code complete, gated at ed4b4df; the user's check on 2026-12-18 sent its flow back, D-115):** measure, add and mix the feed yourself, with a one-tap assist on every step (D-088, D-107 to D-114). Layout checks run on the SE 3 and the 17 Pro Max only, and no new accessibility work (D-109)
 - **6D "Free feeding" (done, D-115 to D-125; the Mac exit gate passed at 38f2018, and the feed runs at 120 fps on the iPhone, checked at 87963b3):** no amounts to pick, any order and any proportion, mixed flours, only physical limits, and the controls hide while you work by hand. Replaces 6C's guided flow
 
-**Phase 7, polish and fixes (D-125),** is being planned: no new features, only QA's backlog of open findings and the device checks 6D left.
+**Phase 7, polish and fixes (D-125, D-126),** is planned on branch `phase-7-polish` and waits on the user's OK: no new features, only QA's backlog (the pause when a feed is saved, gate time, the release export check, small fixes) and one iPhone session. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 

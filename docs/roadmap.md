@@ -1,6 +1,6 @@
 # Roadmap
 
-Owner: director. Phases 2 to 6, built from [`mvp-scope.md`](mvp-scope.md), [`architecture.md`](architecture.md) §14 and [`test-plan.md`](test-plan.md). Each phase works on its own branch, and merging waits for the user's review (D-014).
+Owner: director. Phases 2 to 7, built from [`mvp-scope.md`](mvp-scope.md), [`architecture.md`](architecture.md) §14 and [`test-plan.md`](test-plan.md). Each phase works on its own branch, and merging waits for the user's review (D-014).
 
 ## How every phase runs
 
@@ -153,6 +153,42 @@ The user's list, after playing Phase 5 on the iPhone. iOS only, free provisionin
 - **Polish:** smooth motion at the full frame rate through the whole feed, and a round spoon.
 - **Owners:** ux-designer (lead: the counter, the controls rule, the live line), game-designer (the usual range, "Do it for me", the journal line), sourdough-scientist (the sim for any ratio, blends, the scrape, the jar's capacity), tech-architect (the free-order draft, ADR-018 updated), art-director (the spoon, a bag per flour), narrative-designer (copy), sound-designer (if a new sound is needed), T1, T2, T3, QA.
 - **Done when:** a feed in any order and any proportion inside the jar works by hand and by buttons, the sim result matches the measured grams, nothing stops the player except the jar's capacity, the scrape and mold, the feed holds the PERF-6C bar on the iPhone, and the user feeds freely on the iPhone.
+
+## Phase 7: Polish and fixes (branch `phase-7-polish`, D-125, D-126)
+
+The user's pick after 6D: no new features. The scope is QA's backlog of open items (QA's report of 2026-12-22, recorded in `test-plan.md`). No S0 to S2 finding is open. iOS only, free provisioning. Two waves: fixes on the Mac first, then one iPhone session with the user.
+
+### Wave 1: fixes on the Mac
+
+- **The pause when a feed is saved (QA-P6-57, P1):** the commit frame read 108.3 ms on the iPhone. QA's Mac timing puts most of it in `Forecast.reference_at_peak_s()`, which `PlayerHistory.record_action()` runs inside `Session.apply()`; a crumb never peaks, so it runs all 2,880 steps. T1 moves that run off the commit frame for every feed, and the journal and forecast come out the same (DIFF-01, V1 to V37 and the golden traces unchanged, the scientist confirms). T2 times the staged cut's readback and upload, and avoids a synchronous readback if it costs more than a frame. T2 also adds the Feed tap's frame to the `[feed]` line (QA-P6-58). Goal: under 50 ms on the phone, both for a staged crumb and for a normal feed.
+- **Gate time (OD-57, P1):** the test run took 926.8 s at the 6C exit against a 1200 s limit, and 6D added 134 tests. QA profiles the slowest tests and brings the run well under the limit, aiming for 600 s. Raising the limit is the fallback, not the plan.
+- **Release export check (AC-35.5, P2, a P0 before any release build):** a macOS release pack run with every dev flag (`--max-fps`, `--qa-hand-feed`, `--ignore-focus-loss` and the rest) shown to do nothing. QA with T1. The license lint also covers the baked pack (D-084).
+- **Device timing lines (P2):** T1 prints catch-up, the background forecast and the save write on the device, so the phone session can read them.
+- **Small fixes (P2):** sheets that don't scroll end 26 pt from the right edge instead of 20, and a sliding sheet can be 1 pt short for a frame (T3, D-080). Art reviews the consistency spoon's look. QA looks for the asset behind Godot's first-import crash, retires or fixes the headless `layout_capture` tool, and closes the decided ODs still shown open in the test plan. ux updates §25.12 to PERF-6D's bar and the alert row's status.
+
+### Wave 2: one iPhone session with the user
+
+One build, one sitting, the phone set not to lock:
+- a normal feed at 120 with taps and a drag (EC-73), then home after it
+- the dry crumb again: the commit frame after the fix, then home after a relaunch (PERF-6D point 7)
+- a jar turn as the props leave (EC-74)
+- one feed in Low Power Mode (EC-72)
+- lift, turn and zoom at 120 with `--max-fps=120`, held at 3× while turning (D-124's open call, PERF-6B)
+- the stir's feel (`STIR_G_PER_CIRCLE` is still a 40 g placeholder, D-116)
+- optional, if the user has the time: 15 minutes of play for battery and heat (OD-52)
+
+The kill mid-save on the phone stays skipped (the user's call, OD-54).
+
+### Done when
+
+The full gate is green under `--strict` on a fresh clone, with the test time well under the limit. The layout matrix passes on the SE 3 and the 17 Pro Max, and `perf_6d_mac.sh` and the crumb look check pass. On the iPhone, the commit frame is under 50 ms for both feeds, and the user's session passes.
+
+### Not in Phase 7
+
+- **Android (D-054):** the SDK, NDK and emulators, 90 Hz screens (OD-66), the 56 dp floor, split screen, the Compatibility-renderer look rows and the adaptive icon.
+- **Store submission:** the seller name, the privacy and support URLs, age rating, the app name and price, the icon review and its variants, release signing.
+- **Features**, under the polish-only rule: dew-point fog on a jar from the fridge (D-094) and a °F setting (D-086).
+- **Still waiting on the user, not blocking:** the kitchen wall's shape (D-049).
 
 ## Top risks
 
