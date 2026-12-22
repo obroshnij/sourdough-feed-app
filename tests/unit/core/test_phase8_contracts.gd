@@ -395,18 +395,21 @@ func test_a_start_over_keeps_ms_spare_for_the_first_loss() -> void:
 	var m: Memorial = s.get_memorials()[s.get_memorials().size() - 1]
 	check_eq([m.cause, m.cause_key(), m.shows_tip()], [&"retired", &"MEMORIAL_CAUSE_RETIRED", false],
 		"a retired memorial")
-	check_eq(s.restart_preset(), &"restart", "a start over always restarts from a friend's spoonful")
+	check_eq(s.restart_preset(), &"restart", "a start over always restarts from a friend's starter")
 	check(s.apply(StartAgainAction.new("Pip")).ok, "the next starter")
 	check_eq(s.restart_preset(), &"first_restart", "the first mold loss still gets M.'s spare")
 	_close(s)
 
 
-func test_share_nudge_stub_plans_nothing() -> void:
+func test_share_nudge_defaults_plan_nothing_before_the_offer() -> void:
 	var prefs := ShareNudgePrefs.from_settings(SettingsStore.new("user://nowhere.cfg"), true, T0)
-	check_eq([prefs.enabled, prefs.time_min, prefs.permission_granted], [true, 1080, true], "prefs from settings")
-	var plan: ShareNudgePlan = Notifier.plan_share(SimFixtures.mature(), EnvironmentState.at_location(&"counter"),
+	check_eq([prefs.enabled, prefs.time_min, prefs.permission_granted, prefs.offer_seen], [true, 1080, true, false],
+		"prefs from settings")
+	var s: StarterState = SimFixtures.mature()
+	s.name = "Bubbles"
+	var plan: ShareNudgePlan = Notifier.plan_share(s, EnvironmentState.at_location(&"counter"), ForwardRun.new(),
 		prefs, T0, 0, 0)
-	check_eq([plan.fire_unix, plan.skip_reason], [0, &"not_built"], "wave 0: no nudge")
+	check_eq([plan.fire_unix, plan.skip_reason], [0, &"offer_not_seen"], "wave 1: nothing before the offer card")
 	check_eq(Notifier.SHARE_ID, "share_nudge", "its id")
 
 
