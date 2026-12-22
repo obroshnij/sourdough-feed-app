@@ -1380,7 +1380,7 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
     - `Starter_Body` gets about 24 side rings, dense near the shoulder and still under its 4,000-triangle budget, plus a vertex-shader radius clamp to the inner profile r(y). The clamp also shrinks the cap disc.
     - `custom_aabb` grows to the brim plus the dome (y 0.180).
     - `Starter_Liner` is rebuilt to the brim, following the shoulder, with UV v = height kept.
-  - **Band:** it sits on the outside of the straight body only. It caps at 129 mm of fill (642 g), and above that it rests at the shoulder.
+  - **Band:** it sits on the outside of the straight body only. It caps at 129 mm of fill (642 g), and above that it parks at the shoulder, y 0.135 (art-direction §25.5 at 5de3817, which also covers the `Starter_Body` and liner rebuild and the overflow look).
 - **Pour stop:** a pour stops at `room_g() == 0`, exactly as today. Only the number changes.
 
 ### 18.6 Start over
