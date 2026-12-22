@@ -2888,9 +2888,9 @@ These are estimates from the type scale (name line 34/42/46, body line 20/26/31,
 | Jar | The live jar, rendered by art's share framing on a plain backdrop, at the player's current turn | Copies the jar's `VisualMapper` state at that moment. The picture and the word come from the same sim state (rule 2, sci) |
 | Name | {name}, Fraunces, auto-fit to 85% before it ellipsizes | as the HUD |
 | Line under the name | "{stage word} · since {short date}", like "Steady · since Nov 11, 2026" | Stage words from gd §17.2 (Young, Steady, Mature, Seasoned) |
-| Day | "Day 42": a sticker (A, B) or a big numeral with "days together" (C). Up to 4 digits | The info line's Day count (D-090). Round days (7, 30, 100, 365) may get a ribbon, an open decision |
+| Day | "Day 42": a sticker (A, B) or a big numeral with "days together" (C). Up to 4 digits | The info line's Day count (D-090), days owned. On Day 7, 30, 100 and 365, on that day only, a small ribbon joins the Day (gd, d951d1a). Never on the honest card, and never worded as "older is better". Narrative writes it |
 | Status | The live icon plus word, in its tone, as a pill | The same winner as the HUD (§4) |
-| Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (or "· blend" for 2 or more flours), the place word with "22 °C" | gd §17.2. A tile with no data yet (Day 1, no peak or no feed) is left out, and the others widen |
+| Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (or "· blend" for 2 or more flours), the place word with "22 °C" | gd §17.2. Last feed reads **this starter's own journal**, never `PlayerHistory.last_feed`, which carries over to a new starter (gd). A tile with no data yet (Day 1, no peak or no feed) is left out, with no placeholder, and the others widen |
 | Wordmark | "Sourdough" | The store title is an open decision |
 
 **Never on the card** (gd §17.2, sci): vigor, mold risk, the maturity number or any hidden value, pH, a smell line, "safe", "healthy", "ready to bake", "ready to eat", health or probiotic claims, "older is better", "immortal". "Doubled" only when peak_rise is 1.85 or more. The card uses no "doubled" today.
@@ -2972,11 +2972,11 @@ The rules are game-designer's (mechanics §17.5). The UX:
 | Time | What happens |
 |---|---|
 | 0 | A full-screen `STOP` layer takes touches. The sheet closes (220 ms) |
-| 220 ms | The old chapter closes with the cause `retired` (open decision, gd). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
-| 600 ms | Naming opens in its restart version (§14.5): "Pick for me" confirms in 1 tap |
+| 220 ms | The old chapter closes with the cause `retired` (gd's open id GD-P8-4). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
+| 600 ms | Naming opens in its restart version (§14.5): "Pick for me" confirms in 1 tap. There's no restart page and no "Not today": "Keep {name}" was the way out. If the app closes during naming, the save holds the empty jar, and "Start again" shows, as after mold (§14.5) |
 | After naming | The jar fills as §14.5: a friend's spoonful at its peak (the `restart` preset: maturity 0.2, at the counter, Day 1), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
 
-gd asked for a new restart-page body for start over. This flow puts that text on the confirm page instead, which saves a tap and a page. That's an open decision for game-designer.
+The start-over story is the confirm page's body (`START_OVER_BODY`), not a restart page. That saves a tap and a page (agreed with game-designer, d951d1a).
 
 **What resets and what stays** (gd §17.5):
 
@@ -3122,18 +3122,17 @@ Placeholders are in the mockups. Limits are characters with spaces, computed as 
 | §21.1 | The new Settings order (§26.6) |
 | §25.3 | "No words on any bag" is reversed: name tags (§26.10) |
 | §25.8 | The 200 g limit becomes the brim, and the ramp gains 60 g/s (§26.9) |
-| vision.md (owner: game-designer) | The action order Feed, Smell, Inspect, Place, Journal becomes Smell, Inspect, Feed, Place, Journal on screen, if B is chosen |
+| vision.md (owner: the director) | The action order Feed, Smell, Inspect, Place, Journal becomes Smell, Inspect, Feed, Place, Journal on screen, if B is chosen |
 
 ### 26.14 Open decisions
 
 | Item | Owner | Proposal |
 |---|---|---|
-| The on-screen action order under B | game-designer (vision.md) | Feed in the center. The canonical id order stays as data |
-| The memorial cause `retired` (new id) | game-designer | Add it |
-| The start-over story text on the confirm page instead of the restart page | game-designer | Yes, saves a tap |
+| The on-screen action order under B | the director (vision.md). game-designer has no gameplay objection (d951d1a) | Feed in the center. The canonical id order stays as data, with no gameplay meaning |
+| The memorial cause `retired` (new id) | game-designer, open id GD-P8-4 | Add it |
 | Short flour words for the card (`FLOUR_SHORT_*`) | narrative-designer | Add them |
 | The wordmark on the card (the store title) | director | "Sourdough" until the store name is set |
-| A ribbon on round days (7, 30, 100, 365) | game-designer, narrative-designer | Yes, on the card only |
+| The round-day ribbon's words | narrative-designer | Agreed with game-designer: Day 7, 30, 100 and 365, card only, never on the honest card |
 | A text line with the shared image (like a hashtag) | director | No: image only. Most apps ignore it, and it would need translating |
 | A share entry in the journal | the user (§26.12, choice 2) | Not now |
 | The 12- or 24-hour clock in the time picker | tech-architect | Read it through the plugin |
