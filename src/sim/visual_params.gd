@@ -9,7 +9,7 @@ const UNIFORMS: Array[StringName] = [
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
 	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
-	&"crumb", &"liquid",
+	&"crumb", &"liquid", &"surface_m", &"hooch_m",
 ]
 ## Fields the starter shaders declare that T1 hasn't moved into UNIFORMS yet. StarterUniforms.apply() sets them,
 ## and T2's test_starter_uniforms checks them against the shaders (since fb6163a). copy() and to_dict() carry
@@ -18,9 +18,10 @@ const UNIFORMS: Array[StringName] = [
 const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
 ## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. 6D's crumb and
-## liquid moved into UNIFORMS with T2's shader. Phase 8 (data-models §11.5, wave 0) adds surface_m, spill_g and
-## hooch_m, and wave 2 (art §25.8.6, D-131) side_density and side_size.
-const PENDING_FIELDS: Array[StringName] = [&"surface_m", &"spill_g", &"hooch_m", &"side_density", &"side_size"]
+## liquid moved into UNIFORMS with T2's shader. Phase 8 (data-models §11.5, wave 0) added surface_m, spill_g and
+## hooch_m, and wave 2 (art §25.8.6, D-131) side_density and side_size. surface_m and hooch_m moved into UNIFORMS
+## in wave 2, once T2's starter_common.gdshaderinc declared them.
+const PENDING_FIELDS: Array[StringName] = [&"spill_g", &"side_density", &"side_size"]
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
