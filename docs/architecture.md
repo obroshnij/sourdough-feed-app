@@ -1201,7 +1201,9 @@ QA-P6-57: a feed's commit frame ran two forecasts inline, the preview's peak win
 
 **The save wait.** A feed or an adjust saves on a later frame (D-116). That save holds the feed's reference, so `_on_save_frame()` polls for it for at most `SAVE_WAIT_MAX_FRAMES = 4` process frames after the commit's. After that, `_save()` waits for the thread. D-121's save line now reads "every applied feed saves within 4 frames of the commit, once its reference is ready" (D-129). A kill in that window loses that one feed, so the window grew from 1 frame to at most 4. It's counted in frames, not ms: it's bounded and testable, and QA's 250 ms trial missed frames in HF-21.
 
-**Timing lines** (debug builds only): `[timing] feed preview forecast (worker thread, kept, main thread waited N ms)`, and the same for `feed reference`. On the Mac at 35144ce (Mac estimate), "main thread waited" read 0.0 ms, and the commit frames at 120 took 10.3 ms by hand and 9.6 ms by assist. A feed that never peaks (a crumb, a pinch) still runs all 2,880 reference steps, about 35 ms on the Mac (estimate), so its tail can land on the save's frame. The wave 2 iPhone session reads that line. If it's too long, the scientist adds an early exit that returns the identical -1 (D-129).
+**Timing lines** (debug builds only): `[timing] feed preview forecast (worker thread, kept, main thread waited N ms)`, and the same for `feed reference`. On the Mac at 35144ce (Mac estimate), "main thread waited" read 0.0 ms, and the commit frames at 120 took 10.3 ms by hand and 9.6 ms by assist. A feed that never peaks (a crumb, a pinch) still runs all 2,880 reference steps, about 35 ms on the Mac (estimate), so its tail can land on the save's frame.
+
+**The early exit (spec §23.10), accepted for T1 in wave 1** (the director, after the scientist's proof and V39). D-129 first made it depend on the iPhone's reading. `Forecast.reference_at_peak_s()` computes two upper bounds on every later rise before each step, and returns -1 when either is at or under the `at_peak` floor less 1e-6. The spec proves the answer is identical, and V39 checks it: 17 tests and a sweep of 693 cases, the same value with and without the exit in every case. In the sweep, the 334 runs that return -1 drop from 961,920 steps to 19,220. A few feeds still run all 2,880 steps, the ones that rise past 1.15 but never reach `at_peak` in 48 h (spec §23.10 tests 15 and 16). T1 adds the 17 tests. The wave 2 iPhone session still reads the "main thread waited" line, now as a check.
 
 **Ruling: `FeedPreview` keeps its wait hook** (D-129's question). `FeedPreview.wait_with(hook: Callable)` holds Session's `_off_frame.finish.bind(run)`, a core callback inside a sim object. Checked against the dependency rule (§1):
 - `feed_preview.gd` names no `Node`, singleton or core class. The hook is an opaque `Callable` that core injects, and LINT-01 passes.
@@ -1219,7 +1221,7 @@ Our code names three dev classes: `DevOverlay` (`src/main/main.gd`), `DeviceProb
 
 ## 18. Phase 8: Share and refresh (D-128)
 
-Status: **accepted** (D-128, 2026-12-22), except where a row says otherwise. Built in waves 0 to 3 on `phase-8-share-refresh` (`roadmap.md` Phase 8). The design round's proposals were on `arch-p8-design` (b0abbc6). Since the wave 0 update (`arch-p8-w0`), this section follows the merged design docs and D-128's rulings:
+Status: **accepted** (D-128, 2026-12-22), except where a row says otherwise. Built in waves 0 to 3 on `phase-8-share-refresh` (`roadmap.md` Phase 8). The design round's proposals were on `arch-p8-design` (b0abbc6). Since the wave 0 update (`arch-p8-w0`) and wave 1's docs pass (`arch-p8-w1`), this section follows the merged design docs, D-128's rulings and the director's rulings since:
 - product rules: mechanics §17.2 to §17.7 and progression §9 (game-designer), game-design §12;
 - science: spec §23 v1.4 (scientist, accepted);
 - looks: art-direction §25, direction B "Cobalt Morning" (art);
@@ -1242,6 +1244,18 @@ What D-128 settled differently from the design round, and where this section now
 | Bag names | `Label3D` only | screen-space tags carry the names, a printed word is a bonus (§18.8) |
 | Ownership | T1 without the rules | T1 also owns `src/sim/events/rules/**`, `tests/unit/sim/rules/**` and `src/main/dev/**` (§18.11, D-129) |
 | Layout checks | SE 3 and 17 Pro Max at 100% | plus the SE 3 at 150% (D-109 adjusted) |
+
+Wave 1's docs pass (`arch-p8-w1`) follows the rulings made after the wave 0 commit (cb80fd2):
+
+| Topic | At wave 0 | Now |
+|---|---|---|
+| The nudge's body | `at_peak` or `plain` | `round_day`, which wins over `at_peak`, which wins over `plain` (§18.3, mechanics §17.3) |
+| The nudge's skipped days | `unhealthy` or `moldy` at fire time | every day the card would be honest, the same test as `ShareCardData.honest`: `shows_danger` or `mold_risk` >= 0.3 (§18.3) |
+| "During a feed" | an open draft (`_open_draft`) | `Session.is_feeding()`, D-124's `_feed_cap` (§18.2, §18.6; T1's correction) |
+| The card's stage word for `seasoned` | not mapped | "Mature", through game-copy §3.9.2's table. `CARD_STAGE_SEASONED` is gone (data-models §11.2) |
+| `hooch_m` | waiting on art | settled with art's two fixes, built and tested by T1 (§18.5) |
+| `rose_over_top` | | fires in danger, and the daily info cap may drop it. The journal line at the next action carries the spill (§18.5; accepted by the director) |
+| The reference forecast's early exit | only if the iPhone's wait is too long (D-129) | accepted for T1 in wave 1, after the scientist's proof and V39 (spec §23.10, §17.11, ADR-028) |
 
 Evidence (verification log, Phase 8 rows):
 - **[ran]** Godot 4.7.2 has no share-sheet API and no system text size API. No method on `OS`, `DisplayServer` or `Window` matches.
@@ -1295,7 +1309,7 @@ Accepted (D-128, ADR-022). Flow: one tap on the Share button (in the top plate, 
 
 | Step | Owner | Detail |
 |---|---|---|
-| 1. Card data | T1 | `Session.share_card() -> ShareCardData` (data-models §11.2). Pure, from the state, with the same Day count, place and temperature as the info line (D-086, D-090). The last feed comes from **this starter's own journal chapter**, never `PlayerHistory.last_feed`. `visuals` is a copy of `VisualMapper.from_state()` for the same state the words come from (rule 2). Null while `moldy`, on the empty jar, in the tour, before naming, and while a feed is open or a catch-up job runs. `honest` is true when `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH` (0.3). The honest card shows the true word and icon, the HUD's own (`STATUS_UNHEALTHY_WORD`, "At risk", for `unhealthy`; settled by the director), and drops the stage word, the Best rise tile and the round-day ribbon (ux §26.4.1, rule 5) |
+| 1. Card data | T1 | `Session.share_card() -> ShareCardData` (data-models §11.2). Pure, from the state, with the same Day count, place and temperature as the info line (D-086, D-090). The last feed comes from **this starter's own journal chapter**, never `PlayerHistory.last_feed`. `visuals` is a copy of `VisualMapper.from_state()` for the same state the words come from (rule 2). Null while `moldy`, on the empty jar, in the tour, before naming, **during a feed**, and before boot or while a catch-up job runs. "During a feed" is `Session.is_feeding()`, D-124's `_feed_cap`: true from the Feed tap until the props have left. It isn't `_open_draft != null`: only a feed's commit (or `shutdown()`) clears the draft, so a feed the player leaves would keep the card away (T1's correction). `honest` is true when `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH` (0.3). The honest card shows the true word and icon, the HUD's own (`STATUS_UNHEALTHY_WORD`, "At risk", for `unhealthy`; settled by the director), and drops the stage word, the Best rise tile and the round-day ribbon (ux §26.4.1, rule 5). The stage word comes from `ShareCardData.stage_key()`, a table where `seasoned` shows "Mature" (game-copy §3.9.2) |
 | 2. Jar picture | T2 | T3b emits `Bus.jar_picture_requested(request_id: int, size: Vector2i, visuals: VisualParams)`. T2's `ShareCapture` (`src/view/share_capture.gd`, new) builds a `SubViewport` with **its own `World3D`** (`own_world_3d = true`) holding a jar drawn from `visuals` (glass, starter, band, lid on, no feed props), art's slab, the backdrop quad, the card's lights and camera (art §25.4: yaw -18°, pitch 7°, 0.569 m, FOV 33.4° vertical, lens shift -0.040). The jar turns to the player's current turn, which only the view knows. `UPDATE_ONCE`, `scaling_3d_scale` 1.0, the tier's MSAA. After `await RenderingServer.frame_post_draw`, `get_texture().get_image()`, `Bus.jar_picture_ready(request_id, image)`, and the viewport is freed. T3b ignores a picture whose id isn't its latest request. A `moldy` jar is never rendered, because step 1 returns null and no request is sent |
 | 3. Card layout | T3b | A 2D `SubViewport` (`src/ui/share/share_card_view.tscn`) at 1080 x 1350, with ux §26.4.1's slots: the picture, the name, "{stage} · since {date}", "Day N", the status pill (icon and word, rule 7), up to 3 tiles, the wordmark. Every string goes through `tr()`, the wordmark included. `UPDATE_ONCE`, then `get_image()` |
 | 4. Encode and write | T3b | JPEG at quality 0.9 on a `WorkerThreadPool` task (8 ms on the Mac, against 155 ms for PNG), written to `OS.get_cache_dir() + "/share/card.jpg"`, overwritten each time |
@@ -1329,14 +1343,19 @@ Accepted (D-128, ADR-023). This is game-designer's product rule (mechanics §17.
   - `forward` is the forward run that `Notifier.plan()` already steps for the warning alert, extended to the share horizon (at most 48 h). There's one run at background, not two **[cost unverified on the phone; about 1/7 of a 14-day catch-up's steps, which takes 230 ms on the Mac]**.
   - The plan picks the player's time (`share_time_min`, default 18:00 local, 08:00 to 21:30 in 30 min steps) on the next local day that passes every rule:
     - shared within 20 h: skip to the next day
-    - `unhealthy` or `moldy` at fire time in the forward run
+    - the card would be honest at fire time in the forward run: `RuleFacts.shows_danger(d)` (`unhealthy` or `moldy`) or `mold_risk >= SimConstants.MOLD_WATCH` (0.3) in any state. It's the same test as `ShareCardData.honest` (§18.2), so a nudge never invites a picture of a starter with warning signs, the watch stage included (director's ruling, mechanics §17.3). The player can still share an honest card from the button
     - in the fridge, empty, first run or unnamed
     - the warning alert planned for the same local day
     - the backoff pause
     - `share_reminder` off
     - the offer not yet seen (`share_offer_seen`)
     - permission not granted
-  - It also returns a body variant: `at_peak` when the run says `at_peak` or `near_peak` at fire time, else `plain`.
+  - It also returns a body variant, picked from the forward run at the fire time, in this order (director's ruling, mechanics §17.3, game-copy §15.1):
+    1. `round_day` when the fire time's Day N is 7, 30, 100 or 365. Day N is `StarterSnapshot.day_number_of()` on the run's state at the fire time, checked against `ShareCardData.ROUND_DAYS`, so it's the info line's count and the card's ribbon day.
+    2. Else `at_peak` when the run says `at_peak` or `near_peak`.
+    3. Else `plain`.
+
+    The body key is `NOTIF_SHARE_BODY_<VARIANT>`. A round day never meets warning signs, because honest days are skipped.
 - **The offer:** `share_offer_seen` turns true when the player answers the offer card (either button), and also when the player changes the reminder toggle in Settings first. ux §26.5 says the offer never shows after that, so without this a player who turned the reminder on in Settings would never get one. "Not now" on the card turns `share_reminder` off (mechanics §17.3). **Settled** by the director; mechanics §17.3 and BT-39 get the line in wave 1's docs pass.
 - **Backoff:**
   - Session stores `share_planned_unix` when it schedules.
@@ -1352,7 +1371,8 @@ Accepted (D-128, ADR-023). This is game-designer's product rule (mechanics §17.
 - **The time picker's clock:** ux §26.5 asked for the phone's 12- or 24-hour setting through the plugin. Ruling: no plugin member for it now. The picker formats with `Keys.format_time()` like every other time in the game (game-copy §1.3, 12-hour), so the picker and the notification agree. **Settled** by the director: a game-wide 24-hour option isn't on the user's Phase 8 list, so it goes to the roadmap's "Later" list (P8-OD-9 closed for Phase 8).
 - **Permission:** unchanged from D-057 and D-074. The ask happens only from the offer card's yes or the warning alert's own opt-in. One iOS permission covers both kinds.
 - **Tests (T1 units, QA rows):**
-  - Every skip rule, the 20 h rule, quiet hours and the time limits, as table tests on `plan_share` with a fake forward run (BT-39).
+  - Every skip rule, the 20 h rule, quiet hours and the time limits, as table tests on `plan_share` with a fake forward run (BT-39). A watch-stage day (`mold_risk` 0.3 in a state that isn't `unhealthy`) is skipped like an `unhealthy` one.
+  - The variant order: a round day at peak gives `round_day`, a peak on another day gives `at_peak`, and the rest give `plain`.
   - Backoff over launch and resume.
   - The pool rotation for a third id.
   - A cold-start tap held until `session_ready`.
@@ -1421,7 +1441,9 @@ Accepted (D-128, ADR-025, spec §23 v1.4). The user's rule: pours stop only when
   - D-091's "no drift" holds for stored state. The shown weight now falls when the starter spills.
   - No health or mold effect.
   - The lid is the loose lid: paste oozes through its threads. It never lifts, pops or bulges.
-  - The `rose_over_top` event fires once between two actions (feed, adjust or discard), when `overflow_g` first reaches 5 g, catch-up included. It isn't once per rise cycle, because a starter can rise again after the fridge without a feed (V38's fridge case; game-designer corrects mechanics §8). Under 5 g there's only the smear. The journal line ("About {g} g ran down the jar.") is written only at the next commit or discard, from the spilled grams, just before that action's own entry. The rule is evaluated at step boundaries like every rule (§7). T1 writes it in `src/sim/events/rules/` (§18.11).
+  - The `rose_over_top` event fires once between two actions (feed, adjust or discard), when `overflow_g` first reaches 5 g, catch-up included. It isn't once per rise cycle, because a starter can rise again after the fridge without a feed (V38's fridge case; game-designer corrects mechanics §8). Under 5 g there's only the smear. The journal line ("About {g} g ran down the jar.", journal kind `spill`) is written only at the next commit or discard, from `Sim.overflow_g()` of the state before the action, just before that action's own entry. The rule is evaluated at step boundaries like every rule (§7). T1 writes it in `src/sim/events/rules/` (§18.11).
+    - **It fires in danger.** A spill is a neutral physical fact, not good news, so the `shows_danger` guard on good-news rules (§7, D-048) doesn't apply to it.
+    - **The daily info cap can drop it.** It's an `info` event, so it counts toward the cap of 4 a day, and a busy day can leave it out. Nothing is lost: the journal line reads the grams from the state, not from the event, so it carries the spill either way. Both points were accepted by the director.
 - **Science checks (sci, wave 1):**
   - `sim.py` gains `jar_g`, `overflow_g` and V38. `vectors` passes with one change: V33's capacity check (200 becomes 776.5). V27 doesn't move.
   - All 31 golden traces stay byte-identical. Only `manifest.json`'s `capacity_g` changes.
@@ -1437,7 +1459,7 @@ Accepted (D-128, ADR-025, spec §23 v1.4). The user's rule: pours stop only when
   |---|---|---|
   | `level_m` | `JarFill.height_m(jar_g / PASTE_G_PER_ML)`. `LEVEL_M_MAX` goes from 0.042 to 0.162. Wave 0 keeps today's `mass_g * LEVEL_M_PER_G`, so nothing on screen moves until wave 1 | 0 to 0.162 m |
   | `surface_m` (new) | the risen top, `JarFill.height_m(jar_g * rise / PASTE_G_PER_ML)`. `JarGeometry` and the shader read it instead of `level_m * rise`. Exact in the shoulder, and identical below 129 mm | 0 to 0.162 m |
-  | `hooch_m` (new) | the hooch layer's thickness at the risen top: `v = jar_g * rise / PASTE_G_PER_ML`, then `height_m(v) - height_m(v - hooch_g / PASTE_G_PER_ML)`, capped at 0.025 (D-128, art §25.5), with art §24's 0.8 mm floor once `hooch_depth` >= 0.1. `hooch_depth` stays for the look. **The formula waits on art's confirmation** to tech-architect and the director (the field and its range are fixed) | 0 to 0.025 m |
+  | `hooch_m` (new) | **Settled** (art confirmed it with two fixes; T1 built it as `VisualMapper.hooch_m_of()` and tested it in `test_hooch_m_follows_arts_two_fixes`). The hooch layer's thickness, measured down from the risen top, with one density, 1.074 g/ml (`PASTE_G_PER_ML`), for the paste and the hooch alike:<br>`v = jar_g * rise / 1.074`<br>`m = height_m(v) - height_m(max(v - hooch_g / 1.074, 0.0))` (fix 1: the inner clamp)<br>`floor = 0.0008 * smoothstep(0.05, 0.10, hooch_depth)` (fix 2: today's `hooch_th()` ramp, so the band never pops on)<br>`hooch_m = min(max(m, floor), 0.025)` (D-128, art §25.5)<br>`hooch_g` is `FeedLimits.hooch_g(s)`. 0 while `hooch_depth` is 0. `hooch_depth` stays for the look | 0 to 0.025 m |
   | `spill_g` (new) | `Sim.overflow_g(s)`. T2 draws the smear down the outside (P1 in D-128: it ships if art's budget allows). The smear ages from `since_feed_s`, an approximation the scientist accepts, and the next action wipes it | 0 to `mass_g` |
   | the 6D loose layers (`feed_flour_m`, `feed_water_m`) | through `JarFill` too, above the settled top, so a big feed in the shoulder stacks right | as today |
 
@@ -1455,7 +1477,7 @@ Accepted (D-128, mechanics §17.5, ux §26.7, progression §9.2). It reuses toda
 
 - **Sim and core (T1):**
   - `DiscardStarterAction.to_empty_jar()` gains `cause: StringName` (default `&"mold"`). `&"retired"` is accepted (D-128, P8-OD-1).
-  - A `retired` discard is allowed in any state except `moldy` and the empty jar, and never during the tour, before naming or while a feed is open.
+  - A `retired` discard is allowed in any state except `moldy` and the empty jar, and never during the tour, before naming or during a feed (`Session.is_feeding()`, §18.2). `apply()` refuses it before naming or during a feed with the not-ready reason, and the tour is sandboxed.
   - While `moldy`, the Settings row opens today's mold flow instead, so the safety copy always runs (rule 5).
   - What follows: the memorial (cause `retired`, the same stats, no `MEMORIAL_CAUSE_UNFED` line), the empty jar, then straight to naming, with no restart page, then `StartAgainAction(name)`.
   - `restart_preset()` counts only `mold` memorials, so M.'s spare stays the first loss's rescue. A retired restart always uses `restart`.
@@ -1584,7 +1606,7 @@ Accepted (D-128, D-129). Contracts first (T1), then parallel worktrees, as in §
 | Wave | Runs in parallel | Merges in this order |
 |---|---|---|
 | 0, contracts (T1 alone) | Bus signals (`jar_picture_requested(request_id, size, visuals)`, `jar_picture_ready(request_id, image)`, `share_finished(completed)`, `notification_opened(kind)`, `text_scale_changed(step)`; not `jar_turned`, §18.7); `SettingsStore` fields (data-models §11.1); `ShareCardData`; `NativeBridge` with its stand-in; `TextSizeMap` in `src/core/`; `BRIM_G`, `Sim.jar_g()` and `Sim.overflow_g()`; `VisualParams.surface_m`, `hooch_m` and `spill_g` (pending fields); `ContainerProfile.fill_table` from art's merged table and `JarFill`; `DiscardStarterAction.cause`; `_start_job()` settles the waiting reference (§17.11); stubs that return null or false | T1 |
-| 1 | T1 (plugin source and build, `plan_share`, the `jar_g` readers, `level_m` through the table), T2 (turn and anchor split, `ShareCapture`), T3a (U0, U1, QA's two sheet test speedups), art (brim range, streams, labels, kitchen palette), sci (`sim.py`, V33, V38, traces), QA (lints, perf modes, the 150% matrix) | sci, then T1, then T2, then T3a |
+| 1 | T1 (plugin source and build, `plan_share` with the `round_day` variant and the honest-day skip, the `jar_g` readers, `level_m` through the table, the reference forecast's early exit from spec §23.10), T2 (turn and anchor split, `ShareCapture`), T3a (U0, U1, QA's two sheet test speedups), art (brim range, streams, labels, kitchen palette), sci (`sim.py`, V33, V38, traces), QA (lints, perf modes, the 150% matrix) | sci, then T1, then T2, then T3a |
 | 2 | T1 (start-over action, text size read, the nudge tap buffer), T2 (spill, streams and bubbles in the game, `TAP_SIDE` with the goldens rebaked once), T3a (U2, U3), T3b (share preview and card, settings rows: the reminder toggle and time, the text size row removed, the text size wiring, the bag name tags) | T1, then T2, then T3a, then T3b |
 | 3 | T3a (U4 with the Share button), T3b (the start-over flow, the offer card, the Share button's wiring), QA's full pass | T3a, then T3b, then QA |
 | Exit | `tests/run.sh --strict`, `sim.py vectors` and `trace` plus `diff -rq`, the layout matrix (SE 3 and 17 Pro Max at 100%, SE 3 at 150%), `perf_6d_mac.sh` with the new modes, and one iPhone session with the user's OK | |
@@ -1598,7 +1620,7 @@ The iPhone session's checklist:
 6. Text size follows Settings and Control Center.
 7. Frame-time bars with streams and close-up bubbles, and D-124's lift, turn and zoom run.
 8. `[share] capture_ms`.
-9. Phase 7's "main thread waited" line on a crumb feed (§17.11).
+9. Phase 7's "main thread waited" line on a crumb feed, now with the early exit (§17.11).
 
 ### 18.12 Sizes and risks
 

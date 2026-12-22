@@ -321,7 +321,7 @@ Every `*_unix` field is grid-aligned sim time (0 = never) unless it says "real t
 | `uid` | int | |
 | `starter_id` | String | Which starter. The journal outlives a starter (memorial, then a new one) |
 | `at_unix` | int | Real time of the act (not grid time). `state_change` and `event` entries use the sim time they happened. It can run backwards across a clock hold or re-anchor, so the journal is shown in `uid` order, never sorted by time |
-| `kind` | StringName | `feed`, `hooch`, `environment`, `smell`, `inspect`, `event`, `state_change`, `milestone`, `rename`, `memorial` (`JournalEntry.KINDS`). **6D adds `adjust`:** a lid put on after a pour-out, water or a stir with no flour. Its `data` is the `FeedAction` dict, as a feed's is. It isn't a `feed`, so the memorial's feed count and every feed rule skip it. Text keys are narrative's |
+| `kind` | StringName | `feed`, `hooch`, `environment`, `smell`, `inspect`, `event`, `state_change`, `milestone`, `rename`, `memorial` (`JournalEntry.KINDS`). **6D adds `adjust`:** a lid put on after a pour-out, water or a stir with no flour. Its `data` is the `FeedAction` dict, as a feed's is. It isn't a `feed`, so the memorial's feed count and every feed rule skip it. **Phase 8 adds `spill`** (§11.5): the overflow since the last action, written just before the next action's own entry. Text keys are narrative's |
 | `state_id` | StringName | State at that moment |
 | `text_key` | StringName | A tr key: `JOURNAL_LOG_FEED` (or `_AT_PEAK`, `_RESCUE`), `JOURNAL_LOG_FEED_GRAMS` (or `_GRAMS_AT_PEAK`; 6C, narrative, below), `JOURNAL_LOG_HOOCH_POURED` or `_STIRRED`, `JOURNAL_LOG_MOVE_<LOCATION>`, `JOURNAL_LOG_SMELL`, the readout's `INSPECT_..._OBS`, `JOURNAL_LOG_RENAME`, `EVENT_<ID>_JOURNAL_TITLE` (or `EVENT_PEAKED_WHILE_AWAY_AWAY_<WORD>`), `STATUS_<STATE>_WORD`, `JOURNAL_DAY_ONE_TITLE`, `MEMORIAL_TITLE` |
 | `args` | Dictionary | ints, Strings and bools for every placeholder. No decimals (§1). A feed sends `{"ratio": "1:5:5", "flour": "FLOUR_WHITE_BREAD", "grams": 14}`. **6C:** a feed that matches no amount (D-110, D-113: at some hydration preset, flour and water each within 1 g, and the keep within 1 g or smaller, read from the feed's own grams; so every quick feed matches, keep-all included, and only a hand feed can miss; the same test as the sheet's "Last time" option, one helper `FeedAmounts.matches_any(feed)`) uses the `_GRAMS` keys, with `keep_g`, `flour_g` and `water_g` added as whole grams, because a ratio like 5:97:98 doesn't fit `{ratio}`. `data` already holds the grams, so nothing else changes and old entries keep their keys. A rescue feed keeps `JOURNAL_LOG_FEED_RESCUE` whatever its grams: it has no placeholders and ignores its args (game-copy §11). There's no `_GRAMS_RESCUE` key. **6D:** one feed line format fits any grams (gd-6d, mechanics §16), so `matches_any()` goes and new entries never use the `_GRAMS` keys. Old entries keep the keys they were saved with, so those keys must stay in the catalog while any save may hold them. The user's phone holds 6C entries today. UI renders with `Session.format_text(text_key, args)`, which is `Keys.format(text_key, args, utc_offset_s)`: an arg that is itself a key is translated first, `time_unix` becomes a local `{time}`, and `start_unix` and `end_unix` become `{start_date}` and `{end_date}`. So the save stores keys and times, never text in one language. An `event` entry copies the whole event payload into `args`, so it can also hold floats no placeholder uses (`peak_rise`, stored as a hex string). Never put such a value in copy |
@@ -571,7 +571,7 @@ None of this is game state. It lives in `src/view/` (T2), is never in the save o
 
 ## 11. Phase 8: Share and refresh (D-128)
 
-Status: **accepted** (D-128, 2026-12-22), updated for wave 0 on `arch-p8-w0` with T1 (`t1-p8`), which builds these types in wave 0. The design is in `architecture.md` §18, and the reasons are in ADR-021 to ADR-027. Product rules come from mechanics §17.2 to §17.6 and progression §9, the card's slots from ux §26.4.1, and the science from spec §23 v1.4. **The save keeps version 1**: no new saved field, and one new enum value before release (§11.6).
+Status: **accepted** (D-128, 2026-12-22), updated for wave 0 on `arch-p8-w0` with T1 (`t1-p8`), which builds these types in wave 0, and for wave 1 on `arch-p8-w1`: the director's rulings since, and what T1 built at 12526fc (architecture §18's wave 1 table). The design is in `architecture.md` §18, and the reasons are in ADR-021 to ADR-027. Product rules come from mechanics §17.2 to §17.6 and progression §9, the card's slots from ux §26.4.1, and the science from spec §23 v1.4. **The save keeps version 1**: no new saved field, one new enum value and one new journal kind before release (§11.6).
 
 ### 11.1 `SettingsStore` (`user://settings.cfg`, section `prefs`)
 
@@ -596,7 +596,7 @@ Start over keeps every setting (mechanics §17.3, progression §9.2).
 
 ### 11.2 `ShareCardData` (RefCounted, `src/core/share_card_data.gd`, T1)
 
-Built by `Session.share_card()`, a pure function of the state, the history, the journal and the clock that never touches the save. It returns **null** while `moldy`, on the empty jar, during the tour, before naming, and while a feed is open (`_open_draft != null`) or a catch-up job runs. The fields are exactly what ux §26.4.1's slots show, no more. Nothing hidden (vigor, mold risk, the maturity number) is a field, so it can't reach the card by mistake (mechanics §17.2).
+Built by `Session.share_card()`, a pure function of the state, the history, the journal and the clock that never touches the save. It returns **null** while `moldy`, on the empty jar, during the tour, before naming, **during a feed**, and before boot or while a catch-up job runs. "During a feed" is `Session.is_feeding()`, D-124's `_feed_cap`: true from the Feed tap until the props have left. It isn't `_open_draft != null`: only a feed's commit (or `shutdown()`) clears the draft, so a feed the player leaves would keep the card away (T1's correction). The fields are exactly what ux §26.4.1's slots show, no more, and they're the list T1 built at 12526fc. Nothing hidden (vigor, mold risk, the maturity number) is a field, so it can't reach the card by mistake (mechanics §17.2).
 
 | Field | Type, unit | Range | Source and rule |
 |---|---|---|---|
@@ -604,27 +604,32 @@ Built by `Session.share_card()`, a pure function of the state, the history, the 
 | `name` | String | 1 to 24 chars | `StarterState.name` |
 | `day_number` | int, days | 1 to 9999 | `StarterSnapshot.day_number`, the info line's "Day N" (D-090: local calendar days, Day 1 is the adoption day) |
 | `born_unix` | int, unix s | | `StarterState.born_unix`, for "since {short date}". The UI formats it |
-| `maturity_stage` | StringName | `young`, `steady`, `mature`, `seasoned` | `SimConstants.maturity_stage(s.maturity)`, the word under the name. The honest card hides it |
+| `maturity_stage` | StringName | `young`, `steady`, `mature`, `seasoned`, or `&""` on the honest card | `SimConstants.maturity_stage(s.maturity)`, the id behind the word under the name. The UI never builds a key from it: `stage_key()` reads `STAGE_KEYS`, game-copy §3.9.2's table, which maps `young`, `steady` and `mature` to their own keys and **`seasoned` to `CARD_STAGE_MATURE`**. So the card shows "Mature" for a seasoned starter (director's ruling: the science doc calls "seasoned" folklore, and the share lint bans the word). `CARD_STAGE_SEASONED` is gone, so a key built from the id would miss. `stage_key()` returns `&""` on the honest card, whose UI shows `INFO_AGE` in its place |
 | `state_id` | StringName | any canonical state except `moldy` | the derived state, the same winner as the HUD |
 | `dormant_cause` | StringName | `&""`, `cold`, `dry`, `starved` | `StarterSnapshot.dormant_cause`. With `state_id`, the pill uses `StatusPill.set_status(state_id, dormant_cause)` and `Keys.status_word()`, as the HUD does (rule 7) |
 | `honest` | bool | | `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH` (0.3). When true, the card shows the true word and icon, the HUD's own (`STATUS_UNHEALTHY_WORD`, "At risk", for `unhealthy`; director's ruling), and drops the stage word, the Best rise tile and the round-day ribbon (rule 5) |
-| `best_rise` | float, multiple of the fed level | 0.0, or 1.0 to `RISE_MAX` | `PlayerHistory.best_rise`, which resets with each starter (progression §9.2). 0.0 means no tile |
+| `best_rise` | float, multiple of the fed level | 0.0, or 1.0 to `RISE_MAX` | `PlayerHistory.best_rise`, which resets with each starter (progression §9.2). 0.0 means no tile, and it's always 0.0 on the honest card |
 | `last_ratio_text` | String | like `"1:2:2"`, or `""` | this starter's last feed, from **its own journal chapter**, never `PlayerHistory.last_feed`, which carries over to a new starter. `FeedAction.ratio_text_free()` of that feed, the same text the journal line shows ("1:2:2", "1:0.5:0.5"). `""` means no tile |
 | `last_flours` | Array[StringName] | canonical flour ids, largest first, may be empty | from the same entry. The UI shows one flour's name, or "blend" for 2 or more |
 | `location` | StringName | canonical location id | `StarterSnapshot.location`, the "Lives in" tile. Never a real place |
 | `temperature_c` | float, °C | | `StarterSnapshot.temperature_c`, the info line's value, shown rounded |
-| `round_day` | bool | | `day_number` is 7, 30, 100 or 365, and not `honest`. The ribbon shows on that day only |
+| `round_day` | bool | | `ShareCardData.is_round_day(day_number, honest)`: `day_number` is in `ROUND_DAYS` (7, 30, 100 and 365), and not `honest`. The ribbon shows on that day only. The nudge's `round_day` variant reads the same `ROUND_DAYS` (§11.3) |
 | `visuals` | VisualParams | | a copy of `VisualMapper.from_state()` for the same state the fields above come from. `ShareCapture` renders from it, so the picture and the words can't disagree (rule 2) |
 | `made_unix` | int, unix s | | real time when the card was built |
 
-Removed from the design round's list, because nothing shows them: `age_days` (the card shows `day_number`), `status_key` (the pill derives it), `jar_g`, `rise` and `feeds_count`.
+| Constant or method | Rule |
+|---|---|
+| `ROUND_DAYS: Array[int]` | `[7, 30, 100, 365]` (mechanics §17.2). The one list the card and the nudge read |
+| `STAGE_KEYS: Dictionary[StringName, StringName]` | game-copy §3.9.2's table, with `seasoned` mapped to `CARD_STAGE_MATURE` |
+| `stage_key() -> StringName` | `STAGE_KEYS.get(maturity_stage, &"")` |
+| `static is_round_day(day: int, is_honest: bool) -> bool` | `not is_honest and ROUND_DAYS.has(day)` |
 
 ### 11.3 Share nudge plan (`src/core/notifier.gd`, T1)
 
 | Type | Fields | Rules |
 |---|---|---|
 | `ShareNudgePrefs` (RefCounted) | `enabled: bool`, `offer_seen: bool`, `permission_granted: bool`, `time_min: int`, `last_share_unix: int`, `pause_until_unix: int` | Copied from `SettingsStore` and the permission state, so `plan_share` reads no singletons |
-| `ShareNudgePlan` (RefCounted) | `fire_unix: int` (0 = none), `variant: StringName` (`&"at_peak"` or `&"plain"`), `skip_reason: StringName` (for tests and the F3 overlay, never shown) | `Notifier.plan_share(...)`, a pure function (architecture §18.3). The kind is `share_nudge`, and the native pool is `4300` to `4302` |
+| `ShareNudgePlan` (RefCounted) | `fire_unix: int` (0 = none), `variant: StringName` (`&"round_day"`, `&"at_peak"` or `&"plain"`), `skip_reason: StringName` (for tests and the F3 overlay, never shown) | `Notifier.plan_share(...)`, a pure function (architecture §18.3). The kind is `share_nudge`, and the native pool is `4300` to `4302`.<br>**`variant`**, from the forward run at the fire time, in this order (director's ruling, mechanics §17.3): `round_day` when the fire time's Day N (`StarterSnapshot.day_number_of()` on the run's state there) is in `ShareCardData.ROUND_DAYS`; else `at_peak` when the run says `at_peak` or `near_peak`; else `plain`. So `round_day` wins over `at_peak`, which wins over `plain`. The body key is `NOTIF_SHARE_BODY_<VARIANT>` (game-copy §15.1).<br>**Skipped days** include every day the card would be honest, the same test as `ShareCardData.honest`: `RuleFacts.shows_danger(d)` or `mold_risk >= SimConstants.MOLD_WATCH` (0.3) at the fire time. So a round day never meets warning signs |
 
 ### 11.4 `NativeBridge` (`src/core/native_bridge.gd`, T1) and `TextSizeMap`
 
@@ -663,9 +668,10 @@ The Phase 8 Bus signals (T1 writes them in wave 0, architecture §18.11):
 | `VisualMapper.LEVEL_M_MAX` | float, m | 0.042 becomes 0.162 | The brim, from wave 1 |
 | `VisualParams.level_m` | float, m | 0 to 0.162 | From wave 1, `JarFill.height_m(jar_g / PASTE_G_PER_ML)`. Wave 0 keeps `mass_g * LEVEL_M_PER_G`, so nothing on screen moves |
 | `VisualParams.surface_m` (new) | float, m | 0 to 0.162 | `JarFill.height_m(jar_g * rise / PASTE_G_PER_ML)`, the risen surface without the dome. `JarGeometry` and the starter shader read it instead of `level_m * rise` |
-| `VisualParams.hooch_m` (new) | float, m | 0 to 0.025 | The hooch layer's thickness at the risen top, from its grams through the table (D-128, art §25.5): with `v = jar_g * rise / PASTE_G_PER_ML`, `height_m(v) - height_m(v - hooch_g / PASTE_G_PER_ML)`, capped at 0.025, and at least 0.0008 once `hooch_depth` >= 0.1 (art §24's floor). 0 while `hooch_depth` is 0. The formula waits on art's confirmation; the field and range are fixed. `hooch_depth` stays for the look. Replaces §7's `hooch_depth × level_m ÷ 3` and its 14 mm cap |
+| `VisualParams.hooch_m` (new) | float, m | 0 to 0.025 | **Settled:** art confirmed the formula with two fixes, and T1 built it (`VisualMapper.hooch_m_of()`) and tested it (`test_hooch_m_follows_arts_two_fixes`). The hooch layer's thickness, measured down from the risen top, from its grams through the table (D-128, art §25.5). One constant, 1.074 g/ml (`PASTE_G_PER_ML`), for the paste and the hooch:<br>`v = jar_g × rise / 1.074`<br>`m = height_m(v) − height_m(max(v − hooch_g / 1.074, 0.0))` (fix 1: the inner clamp, so a tiny jar never gives a negative term)<br>the floor is `0.0008 × smoothstep(0.05, 0.10, hooch_depth)`, today's `hooch_th()` ramp (fix 2, so the band never pops on)<br>`hooch_m = min(max(m, floor), 0.025)`, capped at 0.025 m, with `hooch_g = FeedLimits.hooch_g(s)` and `height_m` = `JarFill.height_m`. 0 while `hooch_depth` is 0. Mid-feed, `during_feed()` sets it only while the hooch is still on top. `hooch_depth` stays for the look. Replaces §7's `hooch_depth × level_m ÷ 3` and its 14 mm cap |
 | `VisualParams.spill_g` (new) | float, g | 0 or more | `Sim.overflow_g(state)`. 0 hides the smear (P1 in D-128). It clears at the next commit, because the action resets `peak_rise` |
-| `DiscardStarterAction.cause` | StringName | `&"mold"` (default) or `&"retired"` | `retired` in any state except `moldy` and the empty jar. Accepted (D-128, P8-OD-1) |
+| `DiscardStarterAction.cause` | StringName | `&"mold"` (default) or `&"retired"` | `retired` in any state except `moldy` and the empty jar. Session also refuses it before naming and during a feed (`Session.is_feeding()`, §11.2). Accepted (D-128, P8-OD-1) |
+| `JournalEntry.kind` | StringName | adds `&"spill"` | One line for everything that spilled since the last action, when `Sim.overflow_g()` of the state before the action is 5 g or more (`SimConstants.SPILL_LINE_G`). Written just before the next feed's, adjust's or discard's own entry (and its hooch line). `JOURNAL_LOG_SPILL` with `{grams}` rounded to 10 g, or `JOURNAL_LOG_SPILL_LITTLE` under 10 g; `data.spilled_g` holds the exact total. It reads the state, never the `rose_over_top` event, so a spill the daily info cap dropped still gets its line |
 | `Memorial.cause` | StringName | adds `&"retired"` | It already exists, optional on load with default `mold`. A retired memorial has no `MEMORIAL_CAUSE_UNFED` line and has its own cause key |
 
 `surface_m`, `hooch_m` and `spill_g` sit in `VisualParams.PENDING_FIELDS` until T2's shaders declare them (the §7 pattern). `copy()` and `to_dict()` carry them.
@@ -677,6 +683,7 @@ The Phase 8 Bus signals (T1 writes them in wave 0, architecture §18.11):
 | `overflow_g` and `jar_g` are derived, not stored | No new field. The scientist checked the derived form against a per-step clamp: equal to 1e-9 on every step. Old saves need no migration: `mass_g` was at most 200 and `peak_rise` at most 3, which gives 600 < 776.5, so `jar_g` equals `mass_g` (spec §23.2) |
 | `BRIM_G` replaces `JAR_CAPACITY_G` | A constant, not saved. No save before release holds more than 200 g in the jar |
 | `Memorial.cause` gains `retired` | One added enum value before release (§9.5) |
+| `JournalEntry.kind` gains `spill` | One added journal kind, as 6D's `adjust` (§9.5). Nothing has shipped, so no bump |
 | Share and text size keys | In `settings.cfg`, not the save |
 | The jar's turn | View-only (§10). Never saved |
 
