@@ -1,6 +1,6 @@
 # Game design
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11. **6D pass (2026-12-18, D-115):** free feeding replaces the amount tiles and the guided hand feed: §1, §2, §3 (B7), §4, §7, §8, §10 (OD-14 to OD-21) and §11. Numbers checked against spec v1.3. **D-116 pass (2026-12-18):** OD-14 to OD-21 resolved (§10). All four flours from the first feed, so the flour unlocks become lessons: §3 (skip path), §4 and §7.
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11. **6D pass (2026-12-18, D-115):** free feeding replaces the amount tiles and the guided hand feed: §1, §2, §3 (B7), §4, §7, §8, §10 (OD-14 to OD-21) and §11. Numbers checked against spec v1.3. **D-116 pass (2026-12-18):** OD-14 to OD-21 resolved (§10). All four flours from the first feed, so the flour unlocks become lessons: §3 (skip path), §4 and §7. **Phase 8 proposals (2026-12-22, not built):** sharing with a daily nudge, pouring to the brim, start over and turning freely: §12, with choices for the user in §12.5.
 
 Companion docs:
 - [`game-mechanics.md`](game-mechanics.md): every rule and number.
@@ -115,6 +115,7 @@ Mold is the only loss (D-002).
 5. **What carries over:**
    - These are kept: unlocks, the journal (the old starter's chapter is closed), achievements, and the training-wheel fades. **The player's skill isn't lost.**
    - These reset: maturity, the trait and milestones that belong to that starter.
+   - **Phase 8 proposal:** a start over chosen by the player (mechanics §17.5) keeps and resets exactly the same things.
 
 ## 6. Is "real time with no catch-up help" fair to a busy adult?
 
@@ -182,6 +183,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | Target ratios, "correct" recipes, ratio quests | Numbers are an indication. One quiet usual-range word outside the usual range, silent inside it, never blocking (mechanics §16.5). |
 | A dexterity test | "Do it for me" finishes any feed from wherever the player is (6D), and nothing needs precision. |
 | Fear of missing out, limited-time events | Events come only from the starter's own state. |
+| Share pressure: share counts, rewards or streaks (Phase 8) | Sharing is never counted for the player and unlocks nothing. The daily nudge skips days after a share and backs off when ignored (mechanics §17.3). |
 | Paying or waiting to skip | Never (D-005). |
 | Pausing the clock or rescue tokens | Real tools: the fridge, ratio, forecast, time-lapse. |
 | Random events not grounded in the sim | Ambient flavor only when the state allows it (CLAUDE.md rule 2). |
@@ -212,7 +214,7 @@ These are my verdicts on [`vision.md`](vision.md) scope. "Smallest premium" is t
 | OD-13 | New UI-only ids for the amount tiles: `light`, `medium`, `hearty` (mechanics §2.2). Never saved. | Approve. Accepted in D-090. **6D:** retired as UI. They stay only as test references. |
 | OD-14 | 6D: "Do it for me" repeats the last feed exactly. If the jar holds less than the keep, or the feed is over capacity, it scales the whole feed and keeps the proportions. The first feed is 50 g kept, 50 g white flour, 50 g water. No one-tap feed from the main screen (mechanics §16.3). | **Accepted, D-116:** repeat the last feed with proportional clamps, and no one-tap feed from the main screen. (Mine: yes. Repeating keeps the player's own recipe, scaling keeps the timing they chose, and a one-tap feed from the main screen would throw starter away on a stray tap.) |
 | OD-15 | 6D: a new journal kind, `adjust`, for the lid going on after pouring out, adding water or stirring with no flour. It is not a feed: mass leaves, water stays, nothing resets (mechanics §16.7). It is the same `FeedAction` at feed strength 0, so there's no new action id (the scientist and tech-architect). | **Accepted, D-116:** `adjust` is a canonical journal kind (vision.md), the same `FeedAction` at feed strength 0. (Mine: yes. It's honest, and it keeps the memorial's feed count true.) |
-| OD-16 | 6D overflow: no overflow mechanic. Capacity stays at 200 g, "as much as the jar holds with room to rise" (mechanics §16.10). | **Accepted, D-116:** no overflow, 200 g. (Mine: yes. No feed can pass the rim at its peak, and a spill would be a chore that punishes experimenting.) |
+| OD-16 | 6D overflow: no overflow mechanic. Capacity stays at 200 g, "as much as the jar holds with room to rise" (mechanics §16.10). **Phase 8 proposal GD-P8-3 replaces this** (§12.4). | **Accepted, D-116:** no overflow, 200 g. (Mine: yes. No feed can pass the rim at its peak, and a spill would be a chore that punishes experimenting.) |
 | OD-17 | 6D: do flours stay unlocks, with only unlocked bags on the counter, or do all four stand there from the first feed? | **Resolved by the user, D-116: all four from the first feed.** This overrides my recommendation to keep the unlocks. Each flour's unlock moment becomes a journal lesson, written at the first feed with that flour (at least 10% of its flour) or at the old moment, whichever comes first (progression §3). `flour_tour` now asks for each flour as a feed's main flour (progression §6). |
 | OD-18 | 6D: water is free from the first feed, so the `hydration` unlock at stage `steady` gates nothing. Keep the moment as a lesson: its narrator line teaches stiff and runny instead of opening presets (progression §3). | **Accepted, D-116.** The lesson stays at `steady`. narrative-designer rewrites the line. (Mine: yes. Removing it would lose a good teaching beat.) |
 | OD-19 | 6D optional: the result card compares the timing with feeding like last time, when the recipe changed (mechanics §16.9, E2). One extra forecast at the commit. | **Accepted, D-116:** the extra forecast runs after the props leave, off the commit frame. (Mine: yes. It's the cheapest way to make an experiment's result visible.) |
@@ -233,3 +235,70 @@ The user asked for three things after playing on the iPhone: always knowing the 
 | Free feeding (6D, D-115) | The proportions and the flours, by hand, in any order. The user's words: "a place for experimentation". | Numbers are an indication, not targets: a live ratio and hydration, one quiet usual-range word, and only physical limits. "Do it for me" repeats the player's own last feed. The consequence is the next rise, shown in the jar, the forecast and the journal (mechanics §16). |
 
 Leniency is unchanged: mold is the only loss (D-025), and normal life never ruins the starter. A hand feed cut short applies nothing. In 6D no proportion can cause a loss, and a pinch of flour must not become a free mold reset (mechanics §16.12, S2).
+
+## 12. Phase 8: the user's requests, the design intent (proposals, 2026-12-22)
+
+**Status: proposals, not built.** After playing on the iPhone, the user asked for:
+- sharing, with a daily nudge;
+- pouring up to the jar's edge;
+- a start over;
+- turning the jar freely;
+- a fresh look (pours, bubbles, colors, the UI, labels on the jars, the system font size).
+
+The rules are in mechanics §17 and progression §9. They were agreed with ux-p7, arch-p8, art-p8 and sci-p8 on 2026-12-22.
+
+### 12.1 What each one adds to play
+
+| Piece | The player decision it adds | What keeps it honest and gentle |
+|---|---|---|
+| Share card (mechanics §17.2) | None. It's a keepsake: the jar as it is, its name and its Day. | The game's own render of the real state (rule 2). It's never offered while moldy, and an unhealthy starter is shown as it is. No counts and no rewards. |
+| Daily share nudge (§17.3) | When to show it off. The user's words: "just a nudge". | One a day at most, and only after the player has seen it offered. It skips a day after a share, while the starter needs care, in the fridge, or when the warning alert is due. It backs off after 3 with no share. A player who's away gets one. |
+| Fill to the brim (§17.4) | How much to keep, now with a real jar's consequence. | The pour stops only at the edge, as asked. A spill costs starter but never health. A note above a third of the jar explains why before it happens. |
+| Start over (§17.5) | Ending a starter by choice | It keeps the journal, the learning and the settings. A new starter is ready to feed at once. |
+| Turning freely (§17.6) | Where to look | No readings, nothing saved, and the mold close-up always finds the mold. |
+
+### 12.2 P0 / P1 / P2 for Phase 8
+
+| Item | Verdict | Reason |
+|---|---|---|
+| Share card and an entry on the main screen | **P0** | The user's first request. It's cheap in sim terms: one offscreen render and the OS share sheet. |
+| Daily share nudge | **P0, with the guards in §17.3** | The user asked for it. The guards are what make "daily" safe for the warning alert's permission. |
+| Pour to the brim with a real spill | **P0** for the brim stop, the spill in the sim, the note and the journal line. **P1** in the phase for the dried smear, if art's budget is tight. | The user asked for the brim. The spill is what keeps the jar, the weight line and the sim telling the same story (rule 2). |
+| Start over | **P1**, late in the phase ("let's add it eventually") | It reuses today's discard, memorial and restart path. Only the `retired` cause and the copy are new. |
+| Turning 360° on the table | **P0** | The user's request, and a view-only change. The one gameplay rule is that framed spots must find their spot. |
+| Labels or icons on the jars at the counter | **P0** (art and ux) | It's clarity, and rule 7 asks for an icon plus a word anyway. |
+| Pours, bubbles, colors, a UI rework, system font size | Not mine. Gameplay-neutral. | Constraint: every status stays an icon plus a word, and the rework mustn't add meters or bars (§8). |
+| "Keeping starters since" on the card (GD-P8-6) | **P2** | It's nice for long-time players, but it needs a player-level date and isn't what the user asked for. |
+
+### 12.3 Anti-pattern check
+
+| Risk | How the proposal avoids it |
+|---|---|
+| A daily nudge becomes a streak or guilt | No counts or streak words. It never mentions hunger. It skips days with a share, backs off after 3 ignored, and goes quiet for an absent player. |
+| A nudge uses the starter's health to pull the player back | It's skipped whenever the starter will be `unhealthy` or `moldy` at fire time. The warning alert is the only notification about health. |
+| Sharing as a scoreboard | Nothing counts shares or unlocks anything for them (progression §9). |
+| Showing unsafe starter as fine | Sharing is locked while moldy, and nothing renders a moldy jar. An unhealthy card shows "Needs care" and hides the stage word and Best rise (rule 5). |
+| A spill punishes experimenting (D-115) | No health effect and no loss. The pour is never stopped before the brim. A note above a third of the jar says why before it happens. |
+| A start over feels like failure | No mourning copy. The new starter is ready at once, and nothing the player learned is lost. |
+
+### 12.4 Open decisions (Phase 8)
+
+The labels are GD-P8-n so they can't collide with other Phase 8 teammates' work. The director assigns OD numbers.
+
+| ID | Decision | My recommendation |
+|---|---|---|
+| GD-P8-1 | Share card: what it shows, and that it's locked while `moldy` or empty, with an honest `unhealthy` card (mechanics §17.2) | Accept |
+| GD-P8-2 | A second notification kind, `share_nudge` (new id). It's on by default but schedules nothing until the share offer card has been seen and permission is granted. It skips health trouble and the fridge, gives way to the warning alert, and backs off. The user's request widens D-057's one opt-in kind (§17.3). | Accept |
+| GD-P8-3 | Pour to the brim (`BRIM_G` 776.5 g) with a real spill in the pure sim, no health effect, and a new `info` event, `rose_over_top` (new id). It replaces OD-16 and D-116's "no overflow, 200 g" (§17.4). | Accept. sci-p8 confirmed the physics, and arch-p8 accepted it over their visual-only first idea. |
+| GD-P8-4 | Start over: a new `Memorial.cause` id, `retired`. The new starter always uses the `restart` preset, and `restart_preset()` counts only `mold` memorials (§17.5). | Accept |
+| GD-P8-5 | The jar spins freely on the table, never saved, and framed spots turn the jar to them. It refines D-096's resting turn (§17.6). | Accept |
+| GD-P8-6 | A player-level "Keeping starters since {date}" line on the share card | P2. Not now. |
+| GD-P8-7 | The privacy page gains a line about sharing through the phone's share sheet, in the same commit as sharing (rule 6, `PRIVACY_BODY_3`). | Accept, as a requirement |
+
+### 12.5 Choices for the user
+
+1. **The share nudge's default.** On for everyone, as asked, but only once the player has seen sharing offered and allowed notifications, and it backs off when ignored. Or off until the player turns it on. **Recommend: on, with the guards,** because it's what the user asked for, and the guards protect the warning alert's permission.
+2. **The nudge's time.** A fixed time the player picks (18:00 by default), saying "at its peak" only when that's true, or always at the starter's own peak. **Recommend: a fixed time,** because it's predictable for a busy adult, and peaks often fall at night or at work.
+3. **Sharing an `unhealthy` starter.** Allowed with its true status, or locked like `moldy`. **Recommend: allowed and honest.** A starter that needs care is real and fixable, and sharing it is fine. A moldy one is never shared.
+4. **A brim-full starter that rises.** It really spills: starter runs down the jar, there's less of it, no health effect, and the mess is wiped at the next feed. Or the spill is only drawn, or the rise is capped. **Recommend: a real spill.** It's what really happens, and the other two make the jar and its weight disagree.
+5. **Start over.** A "Start a new starter" option that keeps the journal and what you've learned, beside "Erase all data", with the new starter as a friend's spoonful at its peak. **Recommend: yes.**
