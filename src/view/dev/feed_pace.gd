@@ -8,13 +8,16 @@ extends Node
 ## Windowed (the headless renderer draws nothing), with T1's QA save folder so the real save never changes.
 ## T3's driver opens the counter and stops at a point; this scene takes over from there:
 ##   Godot --path . res://src/view/dev/feed_pace.tscn -- --qa-hand-feed=open [--pace=4] [--mode=hand|assist]
-##     [--csv=<file name in user://>] [--keep-open] [--ignore-focus-loss] [--max-fps=<n>]
+##     [--csv=<file name in user://>] [--keep-open] [--ignore-focus-loss] [--max-fps=<n>] [--cut=readback]
 ## --pace     seconds of no input before each move (over GameSession.IDLE_AFTER_S lets a cap drop), default 4
 ## --mode     hand: real touches through Input on the props (the real routing): pour out by tipping the jar,
 ##            hold the white bread bag, hold the jug, circle with the spoon, slide the band, then carry the lid
 ##            back (the close stir runs if anything is loose). The lid's twist off uses its button (lid_requested).
 ##            assist: T3's "Do it for me" (HandFeedFlow.do_it()), from the point where the driver stopped.
 ## --csv      every frame (FeedFrameTrace.CSV_HEADER), default feed_pace_<mode>_<pace>.csv
+## --cut=readback  QA-P6-57: the cuts take their frame by a readback, as before Phase 7, to time it against the GPU
+##            copy (WorldView.cut_by_readback). A feed away from the counter (a fixture whose location isn't the
+##            counter) cuts at the tap and at the end; at the counter only an ending other than applied cuts.
 ## Prints FEED_PACE lines for each move, the [feed] line, and `FEED_PACE done <csv path>`, then quits unless
 ## --keep-open. A run that lost the window's focus is marked NOT VALID, unless Session ignores focus loss
 ## (T1's --ignore-focus-loss, debug and desktop only).
@@ -47,6 +50,8 @@ var _ended: bool = false
 var _ending: StringName = &""
 var _touch_down: bool = false
 var _touch_pos: Vector2 = Vector2.ZERO
+## The last drawn frame's time, for the Feed tap's own frame (QA-P6-58).
+var _last_draw_us: int = -1
 ## The window lost focus during the run: Session backgrounds, the flow pauses and the run is not valid.
 var _focus_lost: int = 0
 
@@ -61,6 +66,8 @@ func _ready() -> void:
 			csv_name = arg.trim_prefix("--csv=")
 		elif arg == "--keep-open":
 			keep_open = true
+		elif arg == "--cut=readback":
+			WorldView.cut_by_readback = true
 	if csv_name == "":
 		csv_name = "feed_pace_%s_%s.csv" % [mode, String.num(pace_s, 1)]
 	# Session backgrounds on a focus loss (the flow pauses), so ask for the front first.
@@ -124,11 +131,17 @@ func _on_draft(d: JarDraft, _v: VisualParams) -> void:
 		trace = FeedFrameTrace.new("paced %s, %.1f s pauses" % [mode, pace_s], DisplayServer.screen_get_refresh_rate())
 		trace.keep_rows = true
 		FeedFrameTrace.set_measuring(get_viewport(), true)
+		# QA-P6-58 and QA-P6-57, as DeviceProbe: the tap's frame from the last one drawn, and the feed's cuts.
+		trace.start_after(_last_draw_us)
+		trace.cut_begin = world.feed_cut_begin
+		trace.cut_end = world.feed_cut_end
 	if trace != null and world != null and world.staged_place() != &"":
 		trace.staged = true
 
 
 func _on_post_draw() -> void:
+	var now: int = Time.get_ticks_usec()
+	_last_draw_us = now
 	if trace == null:
 		return
 	var hf: HandFeedView = world.hand_feed
@@ -138,8 +151,7 @@ func _on_post_draw() -> void:
 		"reframe": world.rig.is_reframing(), "hf_anim": hf.is_animating(), "busy": world.is_busy(),
 		"jar_y_mm": world.jar.position.y * 1000.0,
 	}
-	trace.record(Time.get_ticks_usec(), _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags,
-		r.x, r.y)
+	trace.record(now, _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags, r.x, r.y)
 
 
 func _run() -> void:
@@ -267,6 +279,8 @@ func _drag_to(p: Vector2, secs: float) -> void:
 func _finish() -> void:
 	if trace != null:
 		trace.label = "paced %s, %.1f s pauses, ended %s" % [mode, pace_s, String(_ending) if _ending != &"" else "no"]
+		# The device's form (DeviceProbe): the look, then the Phase 7 fields, so QA's parser stops the GPU text there.
+		trace.look = FeedFrameTrace.look_text(world.jar.visuals)
 		print(trace.line() + " (Mac estimate)")
 		var path: String = "user://" + csv_name
 		trace.write_csv(path)
