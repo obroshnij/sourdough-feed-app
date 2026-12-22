@@ -16,7 +16,7 @@ Writes:
     art/previews/app_icon_check.png      the master at 1024, then 180, 120, 80, 60 and 40 px with the
                                          iOS corner mask on a light and a dark wallpaper, plus 60 and
                                          40 px magnified 4x
-    art/previews/launch_check.png        launch fill next to the day and night first frames
+    art/previews/launch_check.png        launch fill next to direction B's day and night first frames
 
 The scene is the game's jar (build_jar.py) with the runtime-mask starter at `at_peak`
 (render_starter_reference.py, the same masks and math as the Godot shader), so the icon shows what
@@ -68,9 +68,10 @@ WORLD_GAIN = 1.0               # times the preview world strength
 GROUT_SOFTEN = 0.75            # 0 = grout as authored, 1 = grout the tile color. Blur alone can't
                                # hide the grid at icon scale without softening the jar too
 
-# Launch screen (§23.3): the mean color of the day first frame, iPhone 390 x 844 pt
-# (captures/ui/iphone_17e_390x844_at_peak_day.png). Flat, no logo, no text.
-LAUNCH_BG = "#C2B79E"
+# Launch screen (§23.3, B since Phase 8, art-direction 25.8.7): the mean color of direction B's day first frame,
+# the re-baked cobalt kitchen in Godot with B's HUD plates laid in (#B4B4B2), checked against ux's B home mockup
+# (#ADB3B7). The 6D oat value was #C2B79E. Flat, no logo, no text. Ink #13213A on it is 7.70:1.
+LAUNCH_BG = "#B1B4B5"
 LAUNCH_FILL_PX = 64
 
 # Check sheet
@@ -86,8 +87,9 @@ MASTER = os.path.join(ICON_DIR, "app_icon_1024.png")
 LAUNCH_FILL = os.path.join(ICON_DIR, "launch_fill.png")
 SHEET = os.path.join(bj.REPO, "art", "previews", "app_icon_check.png")
 LAUNCH_SHEET = os.path.join(bj.REPO, "art", "previews", "launch_check.png")
-FIRST_FRAMES = (("Day first frame", os.path.join(bj.REPO, "captures", "ui", "iphone_17e_390x844_at_peak_day.png")),
-                ("Night first frame", os.path.join(bj.REPO, "captures", "ui", "iphone_17e_390x844_at_peak_night.png")))
+# Direction B's kitchen in Godot (3D only, no HUD yet), from art/godot/kitchen_b_capture.gd. Mac estimate.
+FIRST_FRAMES = (("B day, 3D", os.path.join(bj.REPO, "art", "previews", "p8", "kitchen_b_home_day.jpg")),
+                ("B night, 3D", os.path.join(bj.REPO, "art", "previews", "p8", "kitchen_b_home_night.jpg")))
 FONT = os.path.join(bj.REPO, "assets", "fonts", "figtree", "Figtree-Variable.ttf")
 
 
