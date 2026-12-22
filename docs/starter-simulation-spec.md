@@ -843,6 +843,7 @@ What fits without spilling after a 1:1:1 feed at 22 °C (scratch, feed_u 0.5): w
 | 50 g + 100 g + 100 g (250 g) | No overflow in 48 h (peak 2.353x; 588 g-equivalent < 776.5) |
 | 50 g + 250 g + 250 g (550 g) | Overflow starts 5.3 to 5.5 h; overflow at 48 h 235 to 240 g (237.3) |
 | Brim-full 1:1:1, 1 h at the counter, then `fridge` 48 h | Overflow 181 to 187 g (183.6); it keeps creeping while the jar cools (1.5 h lag) |
+| The same, after 24 h in the `fridge`, back to `counter` 12 h | A second rise with no feed: peak 1.72 to 1.76x (1.740) about 6 h after the move. Overflow grows from 183.6 g to 328 to 333 g (330.3). So a spill total is final only at the next action, never at the first exit from `at_peak`. |
 | Brim-full 1:1:1 at 30 °C (`env_at(30, 60)`), temp_c 30 | 24 h: jar_g 346 to 350 g (348.1), peak 2.22 to 2.24x |
 | Any action with kept + flour + water ≤ 258.8 g, any flours and hydration, 48 h | overflow_g exactly 0 (RISE_MAX bound) |
 | Split invariance | 5-day runs split at any point: jar_g and overflow_g identical (V17) |
