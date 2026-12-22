@@ -2336,7 +2336,7 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 	return entry
 
 
-## "Start again" from the empty jar: a fresh spoonful from restart_preset(), named.
+## "Start again" from the empty jar: a new starter from restart_preset(), named.
 func _start_again(action: StartAgainAction) -> void:
 	_new_starter_from(restart_preset(), action.starter_name, action.at_unix)
 
