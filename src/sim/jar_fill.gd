@@ -5,12 +5,17 @@ extends RefCounted
 ## the sim never reads a file (hard rule 1). A core test fails when the copy and the JSON differ.
 ##
 ## Heights are meters above the inner floor (the GLB's y 0.008), one per STEP_ML from 0 ml. Lookup rule (art's):
-## linear between the 5 ml entries, and any volume of BRIM_SNAP_ML or more gives the last entry, the lip, so a jar
+## linear between the 5 ml entries, and any volume of SNAP_FROM_ML or more gives the last entry, the lip, so a jar
 ## filled to SimConstants.BRIM_G never shows a gap under the lip. The first 10 ml are not linear (the floor fillet).
 
 const STEP_ML: float = 5.0
 ## The JSON's brim_snap_ml, equal to SimConstants.BRIM_ML. Art's measured 723.4 ml (brim_ml) is reference only.
 const BRIM_SNAP_ML: float = 723.0
+## Where the lookup snaps to the lip (Phase 8 wave 1): BRIM_G in ml, less SNAP_TOL_ML. BRIM_G / PASTE_G_PER_ML is
+## 722.998 ml, 0.002 ml under BRIM_SNAP_ML (776.5 is a rounded literal, spec §23.1), so a snap at 723.0 left a full
+## jar 0.36 mm under the lip. The tolerance absorbs float noise in jar_g x rise at the brim (about 1e-13 ml).
+const SNAP_TOL_ML: float = 1e-6
+const SNAP_FROM_ML: float = SimConstants.BRIM_G / SimConstants.PASTE_G_PER_ML - SNAP_TOL_ML
 ## 146 heights, 0 to 725 ml. Copied from the JSON; never compute it.
 const CLASSIC_JAR_M: Array[float] = [
 	0.0, 0.001317, 0.002434, 0.003522, 0.0046, 0.005677, 0.006754, 0.007831,
@@ -41,14 +46,14 @@ static func classic_jar_table() -> PackedFloat64Array:
 
 
 ## The height in meters above the inner floor of `volume_ml` in a jar whose table is `table` (one entry per
-## STEP_ML). The first entry at or under 0 ml; the last entry at BRIM_SNAP_ML or more. An empty table gives 0.
+## STEP_ML). The first entry at or under 0 ml; the last entry at SNAP_FROM_ML or more. An empty table gives 0.
 static func height_m(volume_ml: float, table: PackedFloat64Array) -> float:
 	var n: int = table.size()
 	if n == 0:
 		return 0.0
 	if volume_ml <= 0.0:
 		return table[0]
-	if volume_ml >= BRIM_SNAP_ML:
+	if volume_ml >= SNAP_FROM_ML:
 		return table[n - 1]
 	var at: float = volume_ml / STEP_ML
 	var i: int = floori(at)
@@ -63,7 +68,7 @@ static func classic_height_m(volume_ml: float) -> float:
 	var n: int = CLASSIC_JAR_M.size()
 	if volume_ml <= 0.0:
 		return CLASSIC_JAR_M[0]
-	if volume_ml >= BRIM_SNAP_ML:
+	if volume_ml >= SNAP_FROM_ML:
 		return CLASSIC_JAR_M[n - 1]
 	var at: float = volume_ml / STEP_ML
 	var i: int = floori(at)

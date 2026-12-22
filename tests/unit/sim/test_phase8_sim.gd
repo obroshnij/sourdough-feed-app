@@ -313,6 +313,9 @@ func test_fill_heights() -> void:
 	check_close(JarFill.height_m(700.0, t), 0.1556, 0.0, 0.00005, "700 ml")
 	check_eq([JarFill.height_m(723.0, t), JarFill.height_m(900.0, t)], [t[t.size() - 1], t[t.size() - 1]],
 		"at and past the snap: the lip")
+	var brim_ml: float = SimConstants.BRIM_G / SimConstants.PASTE_G_PER_ML
+	check_eq(JarFill.height_m(brim_ml, t), t[t.size() - 1], "BRIM_G's 722.998 ml is the lip too (wave 1 snap)")
+	check(JarFill.height_m(722.99, t) < t[t.size() - 1], "under it, the table")
 	check_close(t[t.size() - 1], 0.162, 0.0, 0.0005, "the lip is about 0.162 m")
 	check_eq(JarFill.height_m(-5.0, t), t[0], "under 0: the floor")
 	check_eq(JarFill.height_m(302.5, t), lerpf(t[60], t[61], 0.5), "linear between 5 ml entries")

@@ -1358,7 +1358,7 @@ func begin_feed() -> JarDraft:
 		draft.reason_key = GameAction.REASON_EMPTY_JAR
 	if draft.is_refused():
 		return draft
-	draft.jar_g = _starter.mass_g
+	draft.jar_g = Sim.jar_g(_starter)
 	draft.culture_hydration_pct = _starter.culture_hydration
 	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
 		draft.hooch_g = FeedLimits.hooch_g(_starter)
@@ -1434,15 +1434,14 @@ func feed_compare() -> Dictionary:
 
 ## 6D (architecture §17.4, mechanics §16.3): "Do it for me"'s plan for the jar now. FeedRecipe.repeat() from
 ## PlayerHistory.last_feed (the recipe's first_feed before any feed with flour), with the jar after the plan's
-## hooch choice: mass_g, less the hooch when it is visible and the plan pours it off. Read-only.
+## hooch choice: Sim.jar_g(), less the hooch when it is visible and the plan pours it off (FeedLimits.jar_g()), up
+## to BRIM_G (Phase 8 wave 1). Read-only.
 func repeat_feed_action() -> FeedAction:
 	var recipe: FeedRecipe = get_feed_recipe()
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	var choice: StringName = last.hooch_choice if last != null else recipe.first_feed.hooch_choice
-	var avail: float = _starter.mass_g
-	if choice == &"pour_off" and _starter.hooch >= CatchUp.HOOCH_VISIBLE:
-		avail = FeedLimits.jar_g(_starter, choice)
-	return recipe.repeat(last, avail, SimConstants.JAR_CAPACITY_G, SimConstants.SCRAPE_G)
+	var avail: float = FeedLimits.jar_g(_starter, choice)
+	return recipe.repeat(last, avail, SimConstants.BRIM_G, SimConstants.SCRAPE_G)
 
 
 ## 6D (architecture §17.4): the first feed and the routine ratio. Read once from FEED_RECIPE_PATH; if the file is
@@ -1637,7 +1636,7 @@ func _bus_emit(signal_name: StringName, args: Array) -> void:
 
 
 ## Which start the next discard gives: &"first_restart" (M.'s spare, RESTART_BODY_FIRST) or &"restart"
-## (a friend's spoonful, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
+## (a friend's starter, freshly fed: 150 g at its peak, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
 ## On an empty jar (Phase 4) the discard is already in the memorials, so the first loss is one memorial.
 ## Phase 8 (architecture §18.6): only mold memorials count, so M.'s spare stays the first loss's rescue, and the
 ## empty jar after a start over (a retired memorial) always gives &"restart".
@@ -1742,6 +1741,8 @@ func erase_all_data() -> Error:
 	_asking_for_intent = false
 	_test_after_grant_s = 0
 	_pending_open_kind = &""
+	# Phase 8 wave 1 (architect's pass): a draft open at the erase is the old starter's. Start over clears it too.
+	_open_draft = null
 	var err: Error = _store.erase_all()
 	if err != OK:
 		return err
@@ -2310,7 +2311,7 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 			_to_withdraw.append(e.uid)
 	var preset: StringName = restart_preset()
 	if action.cause == DiscardStarterAction.CAUSE_RETIRED:
-		# Phase 8: a start over always restarts from a friend's spoonful, and a waiting notification tap goes too.
+		# Phase 8: a start over always restarts from a friend's starter, freshly fed, and a waiting notification tap goes too.
 		preset = &"restart"
 		_pending_open_kind = &""
 	_memorials.append(m)
@@ -2558,10 +2559,11 @@ static func spill_grams(spilled_g: float) -> int:
 
 
 ## 6D (architecture §17.6, game-copy §11): an adjust's one entry, kind `adjust`. {grams} is everything poured out,
-## hooch included (mass before less the keep), {water_g} the water added, both whole grams. Pick: out and water
+## hooch included (Sim.jar_g() before less the keep: a spill has its own line), {water_g} the water added, both
+## whole grams. Pick: out and water
 ## _OUT_WATER, water _WATER, out and stirred _OUT_STIR, out _OUT, else _STIR.
 func _adjust_entry(feed: FeedAction, before: StarterState) -> JournalEntry:
-	var grams: int = maxi(0, roundi(before.mass_g - feed.kept_g))
+	var grams: int = maxi(0, roundi(Sim.jar_g(before) - feed.kept_g))
 	var water: int = roundi(feed.water_g)
 	var stirred: bool = _open_draft != null and _open_draft.stirred
 	var key: StringName = &"JOURNAL_LOG_ADJUST_STIR"

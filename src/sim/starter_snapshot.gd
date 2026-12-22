@@ -29,8 +29,9 @@ var temperature_c: float = 22.0
 ## "warming up" or "cooling down" next to temperature_c. A sim step can flip it back to steady (about 3.3 h
 ## after leaving the fridge), and tick() sends that with the next state_changed.
 var temperature_trend: StringName = &"steady"
-## The starter's own weight in grams (StarterState.mass_g), not counting the jar. Only a feed changes it.
-## 0 for an empty jar.
+## The starter's own weight in grams, not counting the jar: what is in the jar now, Sim.jar_g() (Phase 8 wave 1,
+## mechanics §17.4). An action sets it; between actions only a spill over the brim lowers it (StarterState.mass_g
+## less Sim.overflow_g()). The info line's weight (D-086). 0 for an empty jar.
 var mass_g: float = 0.0
 ## Whole days since adoption (born_unix), measured on the sim clock (sim_time_unix), so daylight saving or a
 ## time zone change never changes it. A clock set back more than 6 h re-anchors the sim clock and lowers it,
@@ -58,7 +59,7 @@ static func make(s: StarterState, d: DerivedState, env: EnvironmentState, utc_of
 		snap.can_feed = false
 		snap.maturity_stage = &""
 		return snap
-	snap.mass_g = s.mass_g
+	snap.mass_g = Sim.jar_g(s)
 	snap.temperature_trend = trend_of(s.temp_c, env.temperature_c)
 	snap.age_days = age_days_of(s)
 	snap.day_number = day_number_of(s, utc_offset_s)

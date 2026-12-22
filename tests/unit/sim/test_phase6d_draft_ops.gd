@@ -129,11 +129,13 @@ func test_hooch_leaves_whole_then_the_scrape_applies() -> void:
 func test_pours_stop_at_capacity_and_stirs_mix_the_loose_layers() -> void:
 	if not require(&"p6d_contracts"):
 		return
-	var d: JarDraft = _open(100.0)
+	# Phase 8 wave 1: pours stop at the brim, BRIM_G (200 g in 6D). A jar 100 g under it, just fed (peak_rise 1).
+	var d: JarDraft = _open(SimConstants.BRIM_G - 100.0)
+	d.state_at_open.peak_rise = 1.0
 	check_close(d.pour_flour(30.0), 30.0, EPS, EPS, "30 g of white_bread")
-	check_close(d.pour_water(80.0), 70.0, EPS, EPS, "the water stops at 200 g")
+	check_close(d.pour_water(80.0), 70.0, EPS, EPS, "the water stops at the brim")
 	check_eq(d.last_limit, JarDraft.LIMIT_FULL, "the limit is full")
-	check_close(d.total_g(), 200.0, EPS, EPS, "exactly 200 g")
+	check_close(d.total_g(), SimConstants.BRIM_G, EPS, EPS, "exactly BRIM_G")
 	check_eq(d.pour_flour(1.0), 0.0, "nothing more fits")
 	check_close(d.loose_g(), 100.0, EPS, EPS, "all of it loose")
 	check_eq(d.stir_by(1.0), 1.0, "one circle")
@@ -210,8 +212,8 @@ func test_the_landings_are_exact_and_one_way() -> void:
 	check_eq(d.water_g, 41.9, "water lands exactly")
 	check_eq(d.pour_water_to(10.0), 0.0, "only up")
 	check_eq(d.pour_flour_to(&"barley", 5.0), 0.0, "not a bag")
-	d.pour_water_to(500.0)
-	check_close(d.total_g(), 200.0, EPS, EPS, "a landing stops at capacity")
+	d.pour_water_to(SimConstants.BRIM_G)
+	check_close(d.total_g(), SimConstants.BRIM_G, EPS, EPS, "a landing stops at capacity, the brim")
 	check_eq(d.last_limit, JarDraft.LIMIT_FULL, "full")
 	var low: JarDraft = _open(20.0)
 	low.pour_flour(10.0)
@@ -304,8 +306,8 @@ func test_do_it_for_me_lands_exactly_on_the_plan() -> void:
 	check_eq([a.kept_g, a.flour_g, a.water_g, a.hooch_choice], [50.0, {&"white_bread": 50.0}, 50.0, &"pour_off"],
 		"exactly the plan (HF-14)")
 	check_eq(d.loose_g(), 0.0, "nothing loose")
-	check_close(d.band_k, 150.0 * VisualMapper.LEVEL_M_PER_G / VisualMapper.LEVEL_M_MAX, EPS, EPS,
-		"the band at the fed surface")
+	check_close(d.band_k, JarFill.classic_height_m(150.0 / SimConstants.PASTE_G_PER_ML) / VisualMapper.LEVEL_M_MAX,
+		EPS, EPS, "the band at the fed surface (JarFill, Phase 8 wave 1)")
 	var si: JarDraft = _open(150.0, 0.5, &"stir_in")
 	check_eq(_ops(si), [&"stir_to", &"pour_out", &"pour_flour", &"pour_water", &"stir_to", &"band", &"close_lid"],
 		"a stir_in plan stirs first")
@@ -330,12 +332,14 @@ func test_do_it_for_me_mid_feed_moves_only_the_way_physics_allows() -> void:
 	check_eq([d.kept_g, d.flours_g[&"white_bread"]], [before["kept"], before["flour"]], "keep and flour stay")
 	check_eq(d.water_g, 50.0, "water up to the plan")
 	check_eq(d.band_k, 0.3, "a band the player placed stays")
+	# Water up to 5 g under the brim (BRIM_G since Phase 8 wave 1; 200 g in 6D), so the flour has 5 g left.
+	var water_to: float = SimConstants.BRIM_G - 105.0
 	var full: JarDraft = _open(100.0)
-	full.pour_water(95.0)
+	full.pour_water(water_to)
 	for st: Dictionary in full.assist_ops():
 		_run(full, st)
-	check(full.total_g() <= SimConstants.JAR_CAPACITY_G + EPS, "never past capacity")
-	check_eq(full.water_g, 95.0, "the water never goes down")
+	check(full.total_g() <= SimConstants.BRIM_G + EPS, "never past capacity")
+	check_eq(full.water_g, water_to, "the water never goes down")
 	check_eq(full.kept_g, 100.0, "something was added: no pour-out, which would take the water too")
 	check_close(full.flours_g[&"white_bread"], 5.0, EPS, EPS, "the flour fills the 5 g left")
 	var hooch: JarDraft = _open(100.0, 0.5)
