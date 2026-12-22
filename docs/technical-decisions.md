@@ -402,7 +402,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Consequences.**
   - The app still makes no network call. The target app the player chooses does the sending, as with a screenshot.
   - "Save Image" needs the photo-library-add usage string.
-- **Evidence.** The design in architecture §18.2. The picture renders in its own `World3D` from the same `VisualParams` the card's words come from (rule 2).
+- **Evidence.** The design in architecture §18.2. The picture renders in its own `World3D`, with art's fixed card rig and a plain backdrop (the director's ruling, P8-OD-8), from the same `VisualParams` the card's words come from, the live state only (rule 2).
 - **Status.** Accepted (D-128): the director confirmed this reading of rule 6.
 - **Revisit if:** the user wants a store link or a hashtag on the card (still no network call, but it's marketing copy, so narrative and the director decide), or wants direct posting.
 
@@ -469,7 +469,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - (b) Turn the jar on the table, keep the camera's yaw, and keep pitch on the vertical drag.
 - **Decision.** (b) **accepted** (D-128).
   - It's view-only, and the turn is unbounded with inertia. The lid turns with the jar only while it's on.
-  - It needs no Bus signal: the drag, the turn and the jar are all in the view. D-128's list named `jar_turned`, and I've asked the director to drop it (architecture §18.7).
+  - It needs no Bus signal: the drag, the turn and the jar are all in the view. D-128's list named `jar_turned`; the director dropped it and amends D-128 (architecture §18.7).
   - The jar root splits into `JarAnchor` and `JarTurn`, so the spoon and anything else facing the camera never turns.
   - Framed spots (`mold_found`, `big_bubble`) turn the jar to the camera over the camera's own move (architecture §18.7).
   - This extends ADR-016's held turn to the counter.
