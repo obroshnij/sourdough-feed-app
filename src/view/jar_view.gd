@@ -51,6 +51,10 @@ var lid_spot: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.01095, 
 var lid_extras: Dictionary = {}
 ## Contract problems found at bind time. Empty when the GLB matches.
 var contract_errors: PackedStringArray = PackedStringArray()
+## QA-P6-57: every wall texture stays loaded once used (4 files, about 0.8 MB compressed). A feed away from the
+## counter swaps the place's wall for the counter's and back. Without this the wall not shown was freed and read
+## from disk again at each swap, in the Feed tap's frame and in the commit frame (about 1.4 ms each, Mac estimate).
+var _wall_cache: Dictionary[String, Texture2D] = {}
 
 
 ## Finds the contract nodes under `model` and puts the view materials on them.
@@ -218,12 +222,19 @@ func set_place_look(p: Dictionary, wall_b_mix: float, night_n: float) -> void:
 func set_wall_textures(a_day: String, a_night: String, a_floor: Color, b_day: String, b_night: String, b_floor: Color) -> void:
 	if backdrop_mat == null:
 		return
-	backdrop_mat.set_shader_parameter(&"wall_tex", load(a_day) as Texture2D)
-	backdrop_mat.set_shader_parameter(&"night_tex", load(a_night) as Texture2D)
+	backdrop_mat.set_shader_parameter(&"wall_tex", _wall_tex(a_day))
+	backdrop_mat.set_shader_parameter(&"night_tex", _wall_tex(a_night))
 	backdrop_mat.set_shader_parameter(&"night_floor", a_floor)
-	backdrop_mat.set_shader_parameter(&"wall_tex_b", load(b_day) as Texture2D)
-	backdrop_mat.set_shader_parameter(&"night_tex_b", load(b_night) as Texture2D)
+	backdrop_mat.set_shader_parameter(&"wall_tex_b", _wall_tex(b_day))
+	backdrop_mat.set_shader_parameter(&"night_tex_b", _wall_tex(b_night))
 	backdrop_mat.set_shader_parameter(&"night_floor_b", b_floor)
+
+
+## A wall texture, loaded the first time and kept (_wall_cache).
+func _wall_tex(path: String) -> Texture2D:
+	if not _wall_cache.has(path):
+		_wall_cache[path] = load(path) as Texture2D
+	return _wall_cache[path]
 
 
 ## Night factor for the wall (D-043), 0 day to 1 night.
