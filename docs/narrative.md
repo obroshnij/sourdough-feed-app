@@ -396,7 +396,7 @@ Sources for the safety lines: King Arthur Baking says pink or orange streaks mea
 | 3. Confirm | "Discard it" opens a confirmation. | `MOLD_CONFIRM_*` |
 | 4. Discard | The jar is emptied and washed on screen (art-director). One toast. | `MOLD_DONE_TOAST` |
 | 5. Memorial | A journal page closes the starter's chapter. Stats, an epitaph, what happened, one tip. | `MEMORIAL_*` |
-| 6. Start again | A page offers a fresh spoonful. "Not today" leaves a clean, empty jar. | `RESTART_*`, `EMPTY_JAR_*`. Slice: "Start again" only. "Not today" and the empty jar are Phase 4 (D-047). |
+| 6. Start again | A page offers a fresh starter: M.'s spare after a first loss, a friend's after later ones (§9.4). "Not today" leaves a clean, empty jar. | `RESTART_*`, `EMPTY_JAR_*`. Slice: "Start again" only. "Not today" and the empty jar are Phase 4 (D-047). |
 | 7. New starter | Naming (§6), then normal play. Earned knowledge stays (game-design §5). | `NAME_*` |
 
 ### 9.3 Memorial strings
@@ -436,7 +436,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 | `MEMORIAL_TIP` | Worth knowing: in the fridge, a starter can wait weeks between feeds. | 90 |
 | `RESTART_TITLE` | Start again? | 26 |
 | `RESTART_BODY_FIRST` | In the fridge, a small jar with M.'s writing on the lid: "Spare. Just in case." | 120 |
-| `RESTART_BODY_LATER` | A friend has a spoonful of starter to spare. It's young, but it's ready. | 120 |
+| `RESTART_BODY_LATER` | A friend has starter to spare, freshly fed and at its peak. It's young, but it's ready for your first feed. | 120 |
 | `RESTART_BTN_YES` | Start again | 18 |
 | `RESTART_BTN_LATER` | Not today | 18 |
 | `EMPTY_JAR_TITLE` | An empty jar | 26 |
@@ -455,7 +455,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 ### 9.4 Restart frame
 
 - **First loss:** M.'s spare in the fridge (`RESTART_BODY_FIRST`). It closes M.'s thread kindly. Agreed with `game-designer` (mechanics §8.2) and the scientist. As built, it is the `first_restart` preset (`src/sim/starter_presets.gd`): fed, 1 h out, then 14 days in the fridge, at maturity 0.2 like every preset, so it is `young` and earns all three stage lines (D-073). It starts cold `dormant` on the counter and warms up. The first feed gives `recovering`, and the rise is normal by the second. That reuses `REACT_FRIDGE_OUT_NEUTRAL`, `waking_up` and `back_to_strength`, so the restart is an active beat, not a wait.
-- **Later losses:** "a spoonful from a friend" (`RESTART_BODY_LATER`), starting at `at_peak`, so a second loss never brings another wait.
+- **Later losses:** a friend's starter, freshly fed (`RESTART_BODY_LATER`), the `restart` preset: 150 g at `at_peak`, maturity 0.2, at the counter, Day 1. So a second loss never brings another wait. It was "a spoonful from a friend" until 2026-12-22. The weight line shows 150 g, which no spoonful weighs, so it now uses `START_OVER_BODY`'s wording (game-copy §3.10), the same preset. "Young" is true (maturity 0.2), and "ready for your first feed" says what comes next without implying it's ready to bake.
 
 ### 9.5 Start over (Phase 8, D-128)
 
@@ -478,8 +478,8 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 OD-N1 (traits), OD-N2 (the M. frame) and OD-N5 (renaming, P1) were accepted in D-022. OD-N3 (skip path starts at `at_peak`) and OD-N4 (M.'s spare starts cold `dormant`) were settled with `game-designer` (game-mechanics §8.1, §8.2).
 
 **Phase 8 (D-128), open for the director or the named owner:**
-- OD-N6: the share reminder gets a third variant, `round_day` (Day 7, 30, 100 or 365), ahead of `at_peak` (game-copy §15.1). It needs T1's `ShareNudgePlan.variant` to add the id. Until then, round days use the plain line.
-- OD-N7: the share reminder still fires on a watch-stage day (`mold_risk` ≥ 0.3 in a state that isn't `unhealthy`), when the card is the honest one. The copy is written to stay true then. Skipping those days too, as the card already treats them as warning days, is game-designer's call.
+- OD-N6, **settled (director's ruling, mechanics §17.3):** the share reminder has a third variant, `round_day`. The order is `_ROUND_DAY` on Days 7, 30, 100 and 365, then `_AT_PEAK`, then `_PLAIN` (game-copy §15.1). `ShareNudgePlan.variant` carries all three ids.
+- OD-N7, **settled (director's ruling, mechanics §17.3):** the share reminder skips every day the card would be honest, `RuleFacts.shows_danger` or `mold_risk` ≥ 0.3 in any state, the watch stage included. So no nudge fires beside warning signs (game-copy §15.1).
 - OD-N8: the `rose_over_top` toast has no journal entry to open at fire time, because the spill line is written at the next action. Narrative's assumption: a tap on it only dismisses it (events-catalog §4.12). ux to confirm.
 - OD-N9: a brim-full feed fires the `rose_over_top` toast about 3 minutes after the feed (spec §23.3), so the player may still be on the result card. Where it shows then is ux's call (events-catalog §4.12).
 - OD-N10: where the result card has no forecast (the fridge, a crumb), narrative assumes it has no spill line either, and the toast and the journal tell a spill (game-copy §7.4). ux and T3b to confirm.
