@@ -206,3 +206,31 @@ func test_preview_feed_carries_the_spill_forecast() -> void:
 	var small: FeedPreview = s.preview_feed(FeedAction.from_ratio(1.0, 1.0, &"white_bread"))
 	check_eq([small.spill_forecast_g, small.spill_forecast_key], [0.0, &""], "a 1:1:1 feed fits")
 	_close(s)
+
+
+# ------------------------------------------------------------------ the debug fire time (QA's P8-Q1, MAN-P8.5)
+func test_share_nudge_in_fires_seconds_after_the_background_in_a_debug_build() -> void:
+	check_eq(DevFlags.parse_args(PackedStringArray(["--share-nudge-in=90"]), true).share_nudge_in_s, 90, "parsed")
+	for bad: String in ["0", "-5", "1.5", "x", str(DevFlags.SHARE_NUDGE_IN_MAX_S + 1)]:
+		check_eq(DevFlags.parse_args(PackedStringArray(["--share-nudge-in=" + bad]), true).share_nudge_in_s, 0,
+			"ignored: %s" % bad)
+	check_eq(DevFlags.parse_args(PackedStringArray(["--share-nudge-in=90"]), false).share_nudge_in_s, 0,
+		"a release build reads nothing")
+	var b: NotifierBackend = _granted()
+	var s: GameSession = _session("debug_nudge", b)
+	check_eq(s.share_nudge_debug_in_s(), 0, "no flag: the player's time")
+	s.get_settings().share_offer_seen = true
+	s._flags = DevFlags.parse_args(PackedStringArray(["--share-nudge-in=120"]), true)
+	check_eq(s.share_nudge_debug_in_s(), 120 if OS.is_debug_build() else 0, "the flag, in a debug build only")
+	s.on_background()
+	var plan: ShareNudgePlan = s.share_nudge_plan()
+	check_eq(plan.fire_unix, NOW + 120, "fires 2 min after the background, not at 18:00")
+	var item: Dictionary = b.pending.get(Notifier.SHARE_ID, {})
+	check_eq(int(item.get("fire_unix", 0)), NOW + 120, "pending at that time")
+	check_eq(s.get_settings().share_planned_unix, NOW + 120, "and counted by the backoff like any nudge")
+	check_eq(GameSession.share_timing_text(plan, true, 120),
+		"share nudge plan (background, debug fire in 120 s, fires at %d, %s)" % [NOW + 120, plan.variant],
+		"the [timing] line says it was the debug time")
+	s.on_resume()
+	check(not b.pending.has(Notifier.SHARE_ID), "canceled on resume as usual")
+	_close(s)

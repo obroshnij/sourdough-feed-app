@@ -83,12 +83,16 @@ static func plan(state: StarterState, env: EnvironmentState, now_unix: int, utc_
 ## When every candidate is skipped, skip_reason is the last one's. The body (variant) is &"round_day" on Days 7, 30,
 ## 100 and 365 (ShareCardData.ROUND_DAYS), else &"at_peak" when the run says at_peak or near_peak, else &"plain".
 static func plan_share(state: StarterState, env: EnvironmentState, forward: ForwardRun, prefs: ShareNudgePrefs,
-		now_unix: int, utc_offset_s: int, warning_fire_unix: int) -> ShareNudgePlan:
+		now_unix: int, utc_offset_s: int, warning_fire_unix: int,
+		candidates: PackedInt64Array = PackedInt64Array()) -> ShareNudgePlan:
 	var gate: StringName = share_gate(state, env, prefs)
 	if gate != &"":
 		return ShareNudgePlan.none(gate)
 	var reason: StringName = &"no_candidate"
-	for fire: int in share_candidates(now_unix, utc_offset_s, prefs.time_min):
+	# `candidates` replaces share_candidates() only for the debug fire time (DevFlags --share-nudge-in, P8-Q1).
+	var at: PackedInt64Array = candidates if not candidates.is_empty() \
+		else share_candidates(now_unix, utc_offset_s, prefs.time_min)
+	for fire: int in at:
 		if prefs.last_share_unix > 0 and fire - prefs.last_share_unix < SHARE_RECENT_S:
 			reason = &"shared_recently"
 			continue

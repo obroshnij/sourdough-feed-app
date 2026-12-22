@@ -521,6 +521,12 @@ func ignores_focus_loss() -> bool:
 	return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature("mobile")
 
 
+## Phase 8 (QA's P8-Q1, MAN-P8.5): seconds from the background to the share nudge with --share-nudge-in, else 0
+## (the player's time). Always 0 in a release build.
+func share_nudge_debug_in_s() -> int:
+	return _flags.share_nudge_in_s if OS.is_debug_build() else 0
+
+
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
 func qa_loaded_line() -> String:
 	var r: SaveLoadReport = _last_load if _last_load != null else SaveLoadReport.new()
@@ -2491,9 +2497,14 @@ func _update_share_nudge() -> void:
 		_log_timing(share_timing_text(_share_plan, false), -1, -1)
 	else:
 		var at: PackedInt64Array = Notifier.share_candidates(real_now, offset, prefs.time_min)
+		var debug_in: int = share_nudge_debug_in_s()
+		if debug_in > 0:
+			# P8-Q1: one candidate, debug_in seconds from now; every other rule still applies.
+			at = PackedInt64Array([real_now + debug_in])
 		var forward: ForwardRun = ForwardRun.run(_starter, _env, at, real_now, offset)
-		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix)
-		_log_timing(share_timing_text(_share_plan, true), forward.steps, Time.get_ticks_usec() - t0)
+		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix,
+			at if debug_in > 0 else PackedInt64Array())
+		_log_timing(share_timing_text(_share_plan, true, debug_in), forward.steps, Time.get_ticks_usec() - t0)
 	var fire: int = _notifier.update_share(_share_plan, _starter.name)
 	if fire != _settings.share_planned_unix:
 		_settings.share_planned_unix = fire
@@ -2502,12 +2513,14 @@ func _update_share_nudge() -> void:
 
 ## Phase 8: the share plan's [timing] line text at background (architecture §18.3's cost probe, wave 1 ruling 6).
 ## `ran` is false when Notifier.share_gate() stopped it before the forward run. No name, no device data.
-static func share_timing_text(plan: ShareNudgePlan, ran: bool) -> String:
+## `debug_in_s` > 0 marks a --share-nudge-in run (P8-Q1).
+static func share_timing_text(plan: ShareNudgePlan, ran: bool, debug_in_s: int = 0) -> String:
 	if not ran:
 		return "share nudge plan (background, not run: %s)" % plan.skip_reason
+	var debug: String = ", debug fire in %d s" % debug_in_s if debug_in_s > 0 else ""
 	if plan.fire_unix > 0:
-		return "share nudge plan (background, fires at %d, %s)" % [plan.fire_unix, plan.variant]
-	return "share nudge plan (background, none: %s)" % plan.skip_reason
+		return "share nudge plan (background%s, fires at %d, %s)" % [debug, plan.fire_unix, plan.variant]
+	return "share nudge plan (background%s, none: %s)" % [debug, plan.skip_reason]
 
 
 ## Phase 8 (mechanics §17.3): at launch and on resume the pending share nudge is canceled. One whose time passed
