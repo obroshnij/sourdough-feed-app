@@ -13,6 +13,10 @@ const PHASE5: Array[StringName] = [&"stage_mature", &"stage_seasoned"]
 const SLICE_AND_NEUTRAL: Array[StringName] = [&"first_rise", &"peak_now", &"peaked_while_away",
 	&"hooch_forming", &"back_to_strength", &"first_acetone", &"off_to_nap"]
 
+## Phase 8 (D-128, spec §23.6): info rules that are not good news and fire in danger too. A spill is a neutral
+## physical fact with no health effect, and its toast never says the starter is fine (rule 5 holds).
+const NEUTRAL_IN_DANGER: Array[StringName] = [&"rose_over_top"]
+
 ## The scenarios run once per file (one instance runs every test here).
 var _found: Dictionary[StringName, Catch] = {}
 
@@ -220,7 +224,9 @@ func test_every_info_rule_is_listed_here() -> void:
 	listed.append_array(SLICE_AND_NEUTRAL)
 	listed.append_array(PHASE5)
 	for r: EventRule in RuleIndex.all():
-		if r.tier == &"info":
+		if NEUTRAL_IN_DANGER.has(r.id):
+			check(r.tier == &"info" and not listed.has(r.id), "%s is a neutral info rule, not guarded" % r.id)
+		elif r.tier == &"info":
 			check(listed.has(r.id), "%s is an info rule with a guard test" % r.id)
 		else:
 			check(not listed.has(r.id), "%s (%s) is not good news" % [r.id, r.tier])

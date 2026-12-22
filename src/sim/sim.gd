@@ -311,11 +311,26 @@ static func is_crumb(s: StarterState) -> bool:
 	return dry_factor(s) < SimConstants.DRY_DORMANT
 
 
-## Grams kept, clamped to the jar. KEPT_MIN_G is a numeric guard; the scrape is a UI limit (§22.1). Sim.feed()
-## and FeedLimits.notes() both read it, so a note's ratio is the sim's.
+## Spec v1.4 §23.2 (ADR-025): what is in the jar now. A risen starter above the brim spills, and peak_rise is the
+## highest rise since the last action, so the grams left are min(mass_g, BRIM_G / peak_rise). Derived, never stored:
+## mass_g keeps its meaning (grams after the last action), so old saves need no migration and any split of a
+## catch-up gives the same value (V17). Never rises between actions. Readers of "what is in the jar" switch to it
+## in wave 1; with JAR_CAPACITY_G at 200 g it equals mass_g in play (200 x RISE_MAX 3.0 < BRIM_G).
+static func jar_g(s: StarterState) -> float:
+	return minf(s.mass_g, SimConstants.BRIM_G / s.peak_rise)
+
+
+## Spec v1.4 §23.2: the grams that ran down the outside since the last action. 0 or more, never falls between
+## actions; the next action resets it (it resets peak_rise and sets mass_g).
+static func overflow_g(s: StarterState) -> float:
+	return s.mass_g - jar_g(s)
+
+
+## Grams kept, clamped to what is in the jar (jar_g(), spec v1.4 §23.2). KEPT_MIN_G is a numeric guard; the
+## scrape is a UI limit (§22.1). Sim.feed() and FeedLimits.notes() both read it, so a note's ratio is the sim's.
 static func kept(s: StarterState, kept_g: float) -> float:
 	return _kept(s, kept_g)
 
 
 static func _kept(s: StarterState, kept_g: float) -> float:
-	return maxf(SimConstants.KEPT_MIN_G, minf(kept_g, s.mass_g))
+	return maxf(SimConstants.KEPT_MIN_G, minf(kept_g, jar_g(s)))

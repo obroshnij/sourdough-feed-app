@@ -16,6 +16,12 @@ const ALERT_OFFER_ARMED_AWAY: StringName = &"armed_away"
 const ALERT_OFFER_DONE: StringName = &"done"
 const ALERT_OFFER_STATES: Array[StringName] = [ALERT_OFFER_NONE, ALERT_OFFER_ARMED_WARNING, ALERT_OFFER_ARMED_AWAY,
 	ALERT_OFFER_DONE]
+## Phase 8: the share reminder's time row (data-models §11.1), minutes after local midnight, and the backoff count.
+const SHARE_TIME_DEFAULT: int = 18 * 60
+const SHARE_TIME_MIN: int = 8 * 60
+const SHARE_TIME_MAX: int = 21 * 60 + 30
+const SHARE_TIME_STEP: int = 30
+const SHARE_UNANSWERED_MAX: int = 3
 
 var path: String = "user://settings.cfg"
 var text_scale: float = 1.0
@@ -54,6 +60,29 @@ var routine_note_unix: int = 0
 ## 6D (a T3 ask). How many times the counter has opened, counted by T3. The same rules: optional on load, not in
 ## the save, and "Erase all data" sets it back to 0.
 var counter_visits: int = 0
+
+## Phase 8 (data-models §11.1, architecture §18.3), the daily share reminder. Every key follows the hold_coach_seen
+## rules: optional on load (a missing or bad key gives the default), never in the save, and "Erase all data" resets
+## it. Start over keeps every setting (gd-p8).
+## The player's intent for the reminder. The nudge only schedules once share_offer_seen is true and iOS permission is
+## granted. "Not now" on the offer card sets it false.
+var share_reminder: bool = true
+## Minutes after local midnight, SHARE_TIME_MIN to SHARE_TIME_MAX in steps of SHARE_TIME_STEP. Anything else on load
+## gives SHARE_TIME_DEFAULT (18:00).
+var share_time_min: int = SHARE_TIME_DEFAULT
+## True once ux's share offer card has shown (after the first share, or at the first idle main screen on Day 3), or
+## once the player changes the reminder row in Settings (Session.set_share_reminder(), ux §26.5).
+var share_offer_seen: bool = false
+## Real time (unix s) of the last completed share, 0 never. Read it with last_share_at(), where a time later than now
+## reads as 0 (the routine_note_unix rule).
+var last_share_unix: int = 0
+## Delivered nudges with no completed share between them, 0 to SHARE_UNANSWERED_MAX. A completed share sets it to 0.
+var share_unanswered: int = 0
+## Real time (unix s) before which no nudge is planned, 0 none. Set to share_planned_unix + 7 days when
+## share_unanswered reaches SHARE_UNANSWERED_MAX.
+var share_pause_until_unix: int = 0
+## Real time (unix s) of the pending nudge, 0 none. At launch or resume, a time in the past counts as delivered.
+var share_planned_unix: int = 0
 
 
 func _init(file_path: String = "user://settings.cfg") -> void:
@@ -94,6 +123,17 @@ func _read(cfg: ConfigFile) -> void:
 	hold_invite_seen = _bool(cfg, "hold_invite_seen", false)
 	routine_note_unix = _int(cfg, "routine_note_unix", 0)
 	counter_visits = _int(cfg, "counter_visits", 0)
+	share_reminder = _bool(cfg, "share_reminder", true)
+	share_time_min = _int(cfg, "share_time_min", SHARE_TIME_DEFAULT)
+	if not is_share_time(share_time_min):
+		share_time_min = SHARE_TIME_DEFAULT
+	share_offer_seen = _bool(cfg, "share_offer_seen", false)
+	last_share_unix = _int(cfg, "last_share_unix", 0)
+	share_unanswered = _int(cfg, "share_unanswered", 0)
+	if share_unanswered > SHARE_UNANSWERED_MAX:
+		share_unanswered = 0
+	share_pause_until_unix = _int(cfg, "share_pause_until_unix", 0)
+	share_planned_unix = _int(cfg, "share_planned_unix", 0)
 
 
 func save_settings() -> Error:
@@ -111,7 +151,25 @@ func save_settings() -> Error:
 	cfg.set_value(SECTION, "hold_invite_seen", hold_invite_seen)
 	cfg.set_value(SECTION, "routine_note_unix", routine_note_unix)
 	cfg.set_value(SECTION, "counter_visits", counter_visits)
+	cfg.set_value(SECTION, "share_reminder", share_reminder)
+	cfg.set_value(SECTION, "share_time_min", share_time_min)
+	cfg.set_value(SECTION, "share_offer_seen", share_offer_seen)
+	cfg.set_value(SECTION, "last_share_unix", last_share_unix)
+	cfg.set_value(SECTION, "share_unanswered", share_unanswered)
+	cfg.set_value(SECTION, "share_pause_until_unix", share_pause_until_unix)
+	cfg.set_value(SECTION, "share_planned_unix", share_planned_unix)
 	return cfg.save(path)
+
+
+## True when `minutes` is a reminder time the settings row offers: SHARE_TIME_MIN to SHARE_TIME_MAX, on a
+## SHARE_TIME_STEP step.
+static func is_share_time(minutes: int) -> bool:
+	return minutes >= SHARE_TIME_MIN and minutes <= SHARE_TIME_MAX and minutes % SHARE_TIME_STEP == 0
+
+
+## last_share_unix as of `now_unix`: 0 when never, or when it is later than now (a clock set back; stale).
+func last_share_at(now_unix: int) -> int:
+	return 0 if last_share_unix > now_unix else last_share_unix
 
 
 ## Every field back to its default, in memory only.

@@ -17,6 +17,13 @@ const CRACK_FLOOR: float = 0.35
 const FEED_LOOK_U: float = 0.5
 ## The loose flour and water layers' top (data-models §7), about 150 g at the paste's LEVEL_M_PER_G.
 const FEED_LAYER_M_MAX: float = 0.03
+## Phase 8 (data-models §11.5, art's fix 2): hooch_m's cap, and its floor, which ramps in with
+## smoothstep(HOOCH_M_FLOOR_START, HOOCH_M_FLOOR_FULL, hooch_depth) as the shader's hooch_th() does today, so the
+## band never pops on.
+const HOOCH_M_MAX: float = 0.025
+const HOOCH_M_FLOOR: float = 0.0008
+const HOOCH_M_FLOOR_START: float = 0.05
+const HOOCH_M_FLOOR_FULL: float = 0.1
 
 
 static func from_state(s: StarterState, env: EnvironmentState) -> VisualParams:
@@ -53,6 +60,7 @@ static func during_jar(s: StarterState, env: EnvironmentState, draft: JarDraft) 
 	else:
 		v = from_state(s, env)
 	v.hooch_depth = clampf(s.hooch, 0.0, 1.0) if draft.hooch_state == JarDraft.HOOCH_ON_TOP else 0.0
+	v.hooch_m = hooch_m_of(s, v.hooch_depth) if draft.hooch_state == JarDraft.HOOCH_ON_TOP else 0.0
 	var loose_flour: float = 0.0
 	for id: StringName in draft.loose_flours_g:
 		loose_flour += draft.loose_flours_g[id]
@@ -118,6 +126,11 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.streak_amount = streak * clampf((s.peak_rise - s.rise) / 0.3, 0.0, 1.0)
 	v.lumps = clampf((0.15 + 0.7 * fresh + 0.25 * stiff) * (1.0 - 0.5 * loose) * (1.0 - liquid), 0.0, 1.0)
 	v.hooch_depth = clampf(s.hooch, 0.0, 1.0)
+	# Phase 8 contract fields (PENDING_FIELDS until T2's shader declares them). level_m keeps its mass_g scale in
+	# wave 0, so nothing on screen moves; it goes through JarFill with the other jar_g readers in wave 1.
+	v.surface_m = surface_m_of(s)
+	v.spill_g = Sim.overflow_g(s)
+	v.hooch_m = hooch_m_of(s, v.hooch_depth)
 	v.surface_dryness = clampf(s.dryness, 0.0, 1.0)
 	# dullness stays on mold_risk only: never the crumb or the hydration (D-118, QA's ask 7).
 	v.dullness = dull
@@ -132,6 +145,29 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.time_override = -1.0
 	v.cover = env.cover
 	return v
+
+
+## Phase 8: the risen surface's height (VisualParams.surface_m), JarFill's height of jar_g * rise / PASTE_G_PER_ML,
+## with rise clamped as from_derived() clamps it.
+static func surface_m_of(s: StarterState) -> float:
+	var rise: float = clampf(s.rise, SimConstants.RISE_MIN, SimConstants.RISE_MAX)
+	return JarFill.classic_height_m(Sim.jar_g(s) * rise / SimConstants.PASTE_G_PER_ML)
+
+
+## Phase 8 (data-models §11.5, as art fixed it): the hooch layer's thickness (VisualParams.hooch_m), measured
+## down from the risen top. v = jar_g x rise / PASTE_G_PER_ML (the one density, hooch too). hooch_m is
+## height_m(v) - height_m(max(v - hooch_g / PASTE_G_PER_ML, 0)) (fix 1: the inner clamp), at least
+## HOOCH_M_FLOOR x smoothstep(HOOCH_M_FLOOR_START, HOOCH_M_FLOOR_FULL, hooch_depth) (fix 2: today's ramp), at most
+## HOOCH_M_MAX. hooch_g is HOOCH_MASS_FRAC x hooch x jar_g. 0 with no hooch.
+static func hooch_m_of(s: StarterState, hooch_depth: float) -> float:
+	if hooch_depth <= 0.0:
+		return 0.0
+	var v: float = Sim.jar_g(s) * clampf(s.rise, SimConstants.RISE_MIN, SimConstants.RISE_MAX) \
+		/ SimConstants.PASTE_G_PER_ML
+	var hooch_ml: float = FeedLimits.hooch_g(s) / SimConstants.PASTE_G_PER_ML
+	var m: float = JarFill.classic_height_m(v) - JarFill.classic_height_m(maxf(v - hooch_ml, 0.0))
+	var floor_m: float = HOOCH_M_FLOOR * smoothstep(HOOCH_M_FLOOR_START, HOOCH_M_FLOOR_FULL, hooch_depth)
+	return minf(maxf(m, floor_m), HOOCH_M_MAX)
 
 
 static func _tint(s: StarterState) -> Color:

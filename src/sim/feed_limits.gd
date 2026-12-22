@@ -23,10 +23,10 @@ const NOTE_RUNNY: StringName = &"runny"
 const NOTES: Array[StringName] = [NOTE_SMALL_FEED, NOTE_BIG_FEED, NOTE_DRY, NOTE_STIFF, NOTE_RUNNY]
 
 
-## Spec §21.3, sim.py's hooch_g(s): grams of hooch in the jar. Part of mass_g; a pour-off lowers the scale by it.
-## Moved unchanged from 6C's FeedBounds.
+## Spec §21.3, §23.2, sim.py's hooch_g(s): grams of hooch in the jar. Part of Sim.jar_g() (v1.4: what ran over the
+## top is gone); a pour-off lowers the scale by it. Moved from 6C's FeedBounds.
 static func hooch_g(s: StarterState) -> float:
-	return SimConstants.HOOCH_MASS_FRAC * s.hooch * s.mass_g
+	return SimConstants.HOOCH_MASS_FRAC * s.hooch * Sim.jar_g(s)
 
 
 ## The jar a feed starts from: mass_g, less hooch_g() after a pour-off of hooch the jar shows. Hooch under
