@@ -39,7 +39,7 @@ BANNED = [
 QA_SAFETY_PREFIX = re.compile(
     r"^(STATUS_MOLDY|STATUS_UNHEALTHY|SMELL_MUSTY|SMELL_MOLDY|INSPECT_\w*_MOLDY|"
     r"INSPECT_\w*_UNHEALTHY|INSPECT_SURFACE_HOOCH_DARK|EVENT_WARNING_SIGNS|EVENT_MOLD_FOUND|"
-    r"MOLD_|MEMORIAL_|NOTIF_WARNING|REASON_MOLDY|REASON_NOT_MOLDY)")
+    r"MOLD_|MEMORIAL_|NOTIF_WARNING|REASON_MOLDY|REASON_NOT_MOLDY|SHARE_REASON_MOLD)")
 QA_SAFETY_BAD = ["safe to", "still good", "scrape", "skim off", "just remove", "fine to use",
                  "fine to eat", "ok to eat", "okay to eat"]
 QA_HUNGER_PREFIX = re.compile(
@@ -63,7 +63,25 @@ RANGE_BAD = re.compile(r"(?<![a-z])(wrong|mistake\w*|error\w*|incorrect|should|b
                        r"better|worse|best|ideal)(?![a-z])")
 # moldy messages that must say "discard" (titles, words, observations, buttons are always shown beside one)
 MUST_DISCARD = re.compile(r"^(STATUS_MOLDY_(HINT|TAP)|SMELL_MOLDY_BODY|INSPECT_\w*MOLDY\w*_MEAN|"
-                          r"MOLD_SHEET_BODY\w*|MOLD_FEED_BLOCKED|REASON_MOLDY_LOCKED|EVENT_MOLD_FOUND_JOURNAL_BODY)$")
+                          r"MOLD_SHEET_BODY\w*|MOLD_FEED_BLOCKED|REASON_MOLDY_LOCKED|EVENT_MOLD_FOUND_JOURNAL_BODY|"
+                          r"SHARE_REASON_MOLD)$")
+# Phase 8 (D-128). The share card and every share line (sci-p8, mechanics §17.2): a record of care,
+# never a ranking or a safety or health claim. "Doubled" is banned outright: the card uses none.
+SHARE_PREFIX = re.compile(r"^(CARD_|SHARE_|NOTIF_SHARE_|FLOUR_SHORT_)")
+SHARE_BAD = re.compile(r"(?<![a-z])(health\w*|ready to (bake|eat|use)|older|oldest|aged|immortal|doubl\w*|"
+                       r"ph|best|better|perfect\w*)(?![a-z])")
+# the share reminder and its offer: an invitation, never guilt, hunger, streaks or counts (mechanics §17.3)
+NUDGE_PREFIX = re.compile(r"^(NOTIF_SHARE_|SHARE_OFFER_)")
+NUDGE_BAD = re.compile(r"(?<![a-z])(forget\w*|forgot\w*|miss(es|ed|ing)?|streak\w*|hungry|hunger|lonely|"
+                       r"neglect\w*|waiting|in a row|haven't|been a while|come back|mold\w*|warning\w*)(?![a-z])")
+# the spill (sci-p8, mechanics §17.4): a mess to wipe, never a disaster, never scooped back or eaten
+SPILL_PREFIX = re.compile(r"^(EVENT_ROSE_OVER_TOP|JOURNAL_LOG_SPILL|COUNTER_NOTE_ROOM|COUNTER_NOTE_FULL|RESULT_SPILL)")
+SPILL_BAD = re.compile(r"(?<![a-z])(explo\w*|burst\w*|pop(s|ped|ping)?|crack\w*|ruin\w*|scoop\w*|"
+                       r"tast(e|ed|es|ing)|eat(s|en|ing)?|overflow\w*|use it|disaster\w*)(?![a-z])")
+# start over (mechanics §17.5): a choice, never guilt, failure, or a hint that the old starter was unsafe
+START_PREFIX = re.compile(r"^(START_OVER_|SETTINGS_START_OVER|MEMORIAL_CAUSE_RETIRED)")
+START_BAD = re.compile(r"(?<![a-z])(abandon\w*|unsafe|give up|gave up|giving up|fail\w*|guilt\w*|sorry|"
+                       r"spoil\w*|contaminat\w*|ruin\w*|throw (it )?(away|out)|gone (bad|off)|deserv\w*|sad)(?![a-z])")
 
 # Phase 6D (ux §25.7, QA-P6-46): slots measured in points, not characters. Each rule is
 # (key pattern, font size in pt, line width in pt, most lines). The width is the slot's inner
@@ -134,6 +152,10 @@ def wrapped_lines(text: str, size: float, width: float) -> int:
 METRICS = font_metrics(root / FONT) if (root / FONT).exists() else None
 
 ROW = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*$")
+# Phase 8 (D-128, rule 3's second exception): strings iOS shows itself, from the app's Info.plist. They
+# can't go through tr(), so they never reach en.csv. Their rows have a 4th column, where they ship (a
+# backticked path), which keeps them out of ROW and out of build_catalog.py.
+OS_ROW = re.compile(r"^\|\s*`(NS\w+UsageDescription)`\s*\|\s*(.*?)\s*\|\s*(\d+)\s*\|\s*`([^`]+)`.*\|\s*$")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 errors, rows, seen = [], [], {}
 
@@ -184,6 +206,11 @@ def lint(where: str, key: str, val: str) -> None:
             if n > most:
                 errors.append(f"{where}: {key} wraps to {n} lines at {width} pt ({size} pt Figtree), "
                               f"most {most}: {val}")
+    for rx, bad, name in [(SHARE_PREFIX, SHARE_BAD, "share"), (NUDGE_PREFIX, NUDGE_BAD, "nudge"),
+                          (SPILL_PREFIX, SPILL_BAD, "spill"), (START_PREFIX, START_BAD, "start over")]:
+        if rx.match(key):
+            for mm in bad.finditer(low):
+                errors.append(f"{where}: {name} lint '{mm.group(0)}' in {key}")
     if MUST_DISCARD.match(key) and "discard" not in low:
         errors.append(f"{where}: moldy message {key} lacks 'discard'")
 
@@ -206,6 +233,52 @@ for d in DOCS:
         worst = PLACEHOLDER.sub(lambda mm: "X" * WORST.get(mm.group(1), 10), val)
         if len(worst) > mx:
             errors.append(f"{d}:{i}: {key} is {len(worst)} > {mx} (worst case): {val}")
+
+# OS-shown strings: the same word lint as any line, plus what a plist value can't hold. Once the
+# file they ship in exists, its line must hold exactly the doc's text.
+os_rows, os_notes = [], []
+for d in DOCS:
+    for i, line in enumerate((root / d).read_text(encoding="utf-8").splitlines(), 1):
+        m = OS_ROW.match(line)
+        if not m:
+            continue
+        key, val, mx, ships = m.group(1), m.group(2), int(m.group(3)), m.group(4)
+        where = f"{d}:{i}"
+        os_rows.append((d, i, key, val, mx, ships))
+        if key in seen:
+            errors.append(f"{where}: duplicate key {key} (also {seen[key]})")
+        seen[key] = where
+        if len(val) > mx:
+            errors.append(f"{where}: {key} is {len(val)} > {mx}: {val}")
+        if PLACEHOLDER.search(val) or "{" in val or "}" in val:
+            errors.append(f"{where}: {key} is shown by iOS and can't hold a placeholder or brace")
+        if '"' in val or "\\" in val or "\u201c" in val or "\u201d" in val:
+            errors.append(f"{where}: {key} can't hold a double quote or backslash (plist value)")
+        if "!" in val:
+            errors.append(f"{where}: exclamation mark in {key}")
+        low = val.lower()
+        for b in BANNED:
+            if re.search(r"(?<![a-z])" + re.escape(b) + r"(?![a-z])", low):
+                errors.append(f"{where}: banned '{b}' in {key}")
+        for b in QA_ANY_BAD:
+            if b in low:
+                errors.append(f"{where}: QA any lint '{b}' in {key}")
+        target = root / ships
+        if not target.exists():
+            os_notes.append(f"{key}: {ships} not there yet, so the shipped text isn't compared")
+            continue
+        found = []
+        for j, sl in enumerate(target.read_text(encoding="utf-8").splitlines(), 1):
+            sm = re.match(r"^\s*" + key + r"(?::(\w+))?\s*=\s*\"(.*)\"\s*$", sl)
+            if sm:
+                found.append((j, sm.group(1), sm.group(2)))
+        if not found:
+            errors.append(f"{ships}: no {key} line, but {where} says it ships there")
+        for j, typ, shipped in found:
+            if typ not in (None, "string"):
+                errors.append(f"{ships}:{j}: {key} must be a plain string (got :{typ})")
+            if shipped != val:
+                errors.append(f"{ships}:{j}: {key} differs from {where}: {shipped!r} != {val!r}")
 
 keys = set(seen)
 DESCS = ["wet_flour", "mildly_fruity", "fresh_yeasty", "yogurt", "pleasantly_tangy",
@@ -285,10 +358,13 @@ for d, *_ in rows:
     by_doc[d] = by_doc.get(d, 0) + 1
 print("strings:", len(rows), by_doc)
 print("pending:", sum(by_pending.values()), by_pending)
+print("os strings:", len(os_rows), [r[2] for r in os_rows])
+for n in os_notes:
+    print("  note: " + n)
 if errors:
     print(f"{len(errors)} problem(s):")
     for e in errors:
         print("  " + e)
     sys.exit(1)
-print("OK: lengths, line wraps, keys, em dashes, banned words, QA lint lists, coverage, "
-      "variant rule, pending CSVs")
+print("OK: lengths, line wraps, keys, em dashes, banned words, QA lint lists, Phase 8 lints, coverage, "
+      "variant rule, pending CSVs, OS strings")

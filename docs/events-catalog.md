@@ -1,6 +1,6 @@
 # Events catalog
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26.
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 8, 2026-12-22 (D-128): `rose_over_top` (§4.12).
 
 **Sources:**
 - Event ids, triggers, tiers, caps and cooldowns: [`game-mechanics.md`](game-mechanics.md) §7, by `game-designer`. Their ids are kept unchanged.
@@ -46,8 +46,9 @@ Voice rules: [`narrative.md`](narrative.md) §4. Every string is in a `Key | Tex
 | `mold_found` | ✓ (debug) | attention | negative | state_enter | once | Discard it / Not yet |
 | `stage_mature` | | info | positive | action_outcome (feed only, D-073) | one-time per starter | |
 | `stage_seasoned` | | info | positive | action_outcome (feed only, D-073) | one-time per starter | |
+| `rose_over_top` (Phase 8) | | info | neutral | threshold_cross | once between two actions | |
 
-**17 events, 6 in the vertical slice.** Positive 9, neutral 6, negative 2 (the old count said positive 6, one short even before D-073), plus the `peak_now` variant. Tier mix: 13 info, 2 nudge, 2 attention.
+**18 events, 6 in the vertical slice.** Positive 9, neutral 7, negative 2 (the old count said positive 6, one short even before D-073), plus the `peak_now` variant. Tier mix: 14 info, 2 nudge, 2 attention. Phase 8 added `rose_over_top` (D-128).
 
 **D-017:** `mold_found` and the memorial are also built in the vertical slice, reachable through the debug time scale, so the safety copy is tested on screen early.
 
@@ -333,6 +334,23 @@ The `_AWAY_` peak lines double as the journal's peak log lines, so peaks read th
 
 `steady` gets no event. Its feed already raises `getting_stretchy` (unless the starter is mostly rye) and `trait_revealed`, so its stage line is journal-only and `MILESTONE_STAGE_STEADY_TOAST` is removed.
 
+### 4.12 `rose_over_top` (Phase 8, D-128)
+
+| Field | Value |
+|---|---|
+| Trigger | `threshold_cross`: the first step since the last action (a feed, an adjust or a discard) where `spilled_g` reaches 5 g. `spilled_g` = `mass_g` − `Sim.jar_g()`: the starter rose past the brim (`BRIM_G`, 776.5 g) and capped there, and the rest ran down the outside (spec §23, mechanics §17.4). Under 5 g there's only the smear, with no event and no journal line. |
+| Tier, cooldown | `info`. Once between two actions, however many rises spill in between (a starter can rise again without a feed, spec V38). It fires in catch-up too, and goes in the return summary at "other info" priority. |
+| Journal | None at fire time. The next commit (feed or adjust) or discard (mold or start over) writes one `spill` line just before its own entry: `JOURNAL_LOG_SPILL` ("About {grams} g ran down the jar.", rounded to 10 g) or `JOURNAL_LOG_SPILL_LITTLE` (5 g to under 10 g), with the wipe-up body `JOURNAL_LOG_SPILL_BODY` ([`game-copy.md`](game-copy.md) §11). So the toast has no entry to open: a tap only dismisses it (narrative OD-N8, ux to confirm). |
+| Teaches | A jar needs room to rise, about three times the starter (King Arthur, spec §23). It's a mess to wipe, never a disaster: the weight drops, and the starter's health is unaffected. |
+| Words | Allowed: "over the top", "ran down the jar", "wipe". Never explode, burst, popped the lid, cracked, ruined, "scoop it back", or anything about tasting or using what spilled (sci-p8). The lid never lifts. The spill lint enforces it ([`game-copy.md`](game-copy.md) §16). |
+
+| Key | Text | Max |
+|---|---|---|
+| `EVENT_ROSE_OVER_TOP_TOAST` | Up and over the top. Some of it ran down the jar. | 60 |
+| `EVENT_ROSE_OVER_TOP_AWAY` | It rose over the top and ran down the jar. | 44 |
+
+The toast doesn't say how much, because the amount is only final at the next action, and the journal line gives it then. It doesn't tell the player to wipe now: the smear stays until the next feed wipes it, and the journal says how a baker does it.
+
 ---
 
 ## 5. Return summary order
@@ -344,6 +362,7 @@ Rows are built by `ReturnSummary.build()` (mechanics §8). Narrative ordering on
 4. The "Now" row reuses the status word and hint (ux). No new string.
 5. Moments that aren't events (resting in the fridge, a quiet stretch) use the `AWAY_*` rows in [`game-copy.md`](game-copy.md) §10.
 6. If catch-up was capped (away more than 14 days, D-024), `AWAY_CAPPED` is always kept, as the last row before "Now". It takes one of the 3 slots.
+7. `EVENT_ROSE_OVER_TOP_AWAY` is "other info" (mechanics §17.4): it keeps a slot only when the warning and peak rows leave one. Its journal line comes at the next action whether or not the row showed.
 
 ## 6. Decisions (events)
 
@@ -353,3 +372,4 @@ None open.
 - OD-E3: `fed_before_peak` says peaks come later (dilution). Settled with the scientist.
 - OD-E4: `game-designer`'s event ids kept.
 - OD-E5: no pink or orange tint in the MVP. Accepted, D-026. The two tint strings stay unused.
+- OD-E6: `rose_over_top` keeps game-designer's working id (GD-P8-3, D-128). Narrative owns the final id, and keeps it.

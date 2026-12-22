@@ -40,6 +40,18 @@ AWAY_RECOVERING,It’s still getting its strength back.
 AWAY_ROSE,It rose steadily.
 AWAY_TITLE,While you were away
 AWAY_TITLE_LONG,Welcome back
+CARD_DAY_BADGE,Day
+CARD_RIBBON_100,100 days
+CARD_RIBBON_30,First month
+CARD_RIBBON_365,First year
+CARD_RIBBON_7,First week
+CARD_SINCE,since {start_date}
+CARD_STAGE_MATURE,Mature
+CARD_STAGE_SEASONED,Seasoned
+CARD_STAGE_STEADY,Steady
+CARD_STAGE_YOUNG,Young
+CARD_STAT_LAST_FEED,Last feed
+CARD_WORDMARK,Sourdough
 CONTAINER_CERAMIC_CROCK,Ceramic crock
 CONTAINER_CLASSIC_JAR,Classic jar
 CONTAINER_FERMENTATION_VESSEL,Fermenter
@@ -67,8 +79,10 @@ COUNTER_NOTE_BIG_FEED,Big feed
 COUNTER_NOTE_BIG_FEED_TAP,Over ten times its weight in flour. A little starter in lots of food peaks late.
 COUNTER_NOTE_DRY,Too dry to rise
 COUNTER_NOTE_DRY_TAP,"Too dry to reach its food, so it can’t rise. Water wakes it. Add water and flour soon."
-COUNTER_NOTE_FULL,That’s full. The rest is room to rise.
+COUNTER_NOTE_FULL,Full to the brim.
 COUNTER_NOTE_LAST_TIME,"Last time: {ratio_text}, {pct}% water"
+COUNTER_NOTE_ROOM,Little room to rise
+COUNTER_NOTE_ROOM_TAP,Past a third full. A jar about three times the starter leaves room for a big rise.
 COUNTER_NOTE_ROUTINE,Once a day? Keep less and feed more.
 COUNTER_NOTE_RUNNY,Runny
 COUNTER_NOTE_RUNNY_TAP,"Runny, like a thin batter. Gas slips out, so it rises less and makes more hooch."
@@ -176,6 +190,8 @@ EVENT_PEAK_NOW_PATIENT,"At its peak. No fuss, no hurry, just there."
 EVENT_PEAK_NOW_RESILIENT,At its peak. Steady as ever.
 EVENT_PEAK_NOW_SENSITIVE,At its peak. It seems to like being noticed.
 EVENT_PEAK_NOW_TOAST,"At its peak. Tall, domed and rather pleased with itself."
+EVENT_ROSE_OVER_TOP_AWAY,It rose over the top and ran down the jar.
+EVENT_ROSE_OVER_TOP_TOAST,Up and over the top. Some of it ran down the jar.
 EVENT_TRAIT_DRIFT_JOURNAL_BODY,"Lately it has seemed like a different sort of starter. The journal has updated its opinion. Character, not chemistry: it rises the same as ever."
 EVENT_TRAIT_DRIFT_JOURNAL_TITLE,A change of character
 EVENT_TRAIT_DRIFT_TOAST,{name} seems to have changed its ways lately.
@@ -211,6 +227,11 @@ FEED_FIT_FRIDGE,It’ll barely rise in the cold. It picks up once it warms up.
 FEED_RESCUE_NOTE,Good call. Fresh food gives it a clean start.
 FEED_SKIP_ANIM_BTN,Skip
 FLOUR_RYE,Rye
+FLOUR_SHORT_BLEND,blend
+FLOUR_SHORT_RYE,rye
+FLOUR_SHORT_SPELT,spelt
+FLOUR_SHORT_WHITE_BREAD,bread
+FLOUR_SHORT_WHOLE_WHEAT,wheat
 FLOUR_SPELT,Spelt
 FLOUR_WHITE_BREAD,Bread flour
 FLOUR_WHOLE_WHEAT,Whole wheat
@@ -412,6 +433,9 @@ JOURNAL_LOG_MOVE_WARM_SPOT,Moved to the warm spot.
 JOURNAL_LOG_MOVE_WINDOW_SILL,Moved to the window sill.
 JOURNAL_LOG_RENAME,Renamed to {name}.
 JOURNAL_LOG_SMELL,Smell: {smell}.
+JOURNAL_LOG_SPILL,About {grams} g ran down the jar.
+JOURNAL_LOG_SPILL_BODY,"Wipe the rim, the screw threads, the lid and the outside of the jar. What ran out is discard, so it stays out."
+JOURNAL_LOG_SPILL_LITTLE,A little ran down the jar.
 JOURNAL_RENAME_BTN,Rename
 JOURNAL_RENAME_TITLE,A new name
 JOURNAL_SCREEN_TITLE,Journal
@@ -435,6 +459,7 @@ LOC_WARM_SPOT_SUB,Faster rise
 LOC_WINDOW_SILL,Window sill
 LOC_WINDOW_SILL_SUB,Slower rise
 MEMORIAL_BTN_NEXT,Continue
+MEMORIAL_CAUSE_RETIRED,"Retired by choice, to make room for a fresh start. Bakers do that now and then."
 MEMORIAL_CAUSE_UNFED,It went about {days} days without a feed at room temperature. That’s long enough for mold to take hold.
 MEMORIAL_DATES,{start_date} to {end_date}
 MEMORIAL_EPITAPH_1,It rose and fell and rose again. A good life for flour and water.
@@ -550,6 +575,10 @@ NOTIF_OPEN_SETTINGS_BTN,Open iOS Settings
 NOTIF_PEAK_SOON_BODY,{name} should peak soon. A good time to feed it.
 NOTIF_PEAK_SOON_TITLE,Nearly at its peak
 NOTIF_PERM_DENIED_NOTE,Notifications are off for Sourdough in iOS Settings.
+NOTIF_SHARE_BODY_AT_PEAK,Standing tall in the jar right now. A good moment for a picture.
+NOTIF_SHARE_BODY_PLAIN,"Tap to see today’s card. Share it, or just admire it."
+NOTIF_SHARE_BODY_ROUND_DAY,{day} days together today. Want a picture to mark it?
+NOTIF_SHARE_TITLE,"{name}, Day {day}"
 NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
 NOTIF_WARNING_TITLE,Warning signs
 ONBOARD_COUNTER_FLOUR,"Hold any flour bag to pour in about {flour_g} g, or hold Flour."
@@ -588,8 +617,8 @@ PLACE_TEMP_LABEL,Temperature
 PLACE_TITLE,Where it lives
 PRIVACY_BODY_1,Sourdough collects nothing about you.
 PRIVACY_BODY_2,"It works fully offline and never uses the internet. No accounts, no sign-in, no ads, no analytics, no tracking."
-PRIVACY_BODY_3,"Your starter, its journal and your settings are saved only on this phone. Nothing is sent to us or anyone else."
-PRIVACY_BODY_4,The warning alert is off unless you turn it on. Your phone schedules it from the game’s own forecast. Nothing is sent.
+PRIVACY_BODY_3,Your starter and its journal stay on this phone. The game sends nothing. A card you share goes only where you send it.
+PRIVACY_BODY_4,The warning alert and share reminder come only if you allow them. Your phone schedules both. Nothing is sent.
 PRIVACY_BODY_5,"Your phone’s own backups, like iCloud Backup, can include the game’s save, as they can for any app."
 PRIVACY_BODY_6,"To remove it from this phone, use Erase all data in Settings, or delete the app."
 PRIVACY_TITLE,Privacy
@@ -638,6 +667,7 @@ RESTART_BODY_LATER,"A friend has a spoonful of starter to spare. It’s young, b
 RESTART_BTN_LATER,Not today
 RESTART_BTN_YES,Start again
 RESTART_TITLE,Start again?
+RESULT_SPILL_FORECAST,It may rise over the top.
 SETTINGS_A11Y,Settings
 SETTINGS_CREDITS,Credits and licenses
 SETTINGS_ERASE,Erase all data
@@ -645,14 +675,31 @@ SETTINGS_HAPTICS,Vibration
 SETTINGS_KEEP_MESSAGES,Keep messages on screen
 SETTINGS_PRIVACY,Privacy
 SETTINGS_REDUCE_MOTION,Reduce motion
+SETTINGS_SHARE_REMINDER,Daily share reminder
+SETTINGS_SHARE_TIME,Reminder time
+SETTINGS_START_OVER,Start a new starter
 SETTINGS_TEXT_LARGE,Large
 SETTINGS_TEXT_LARGEST,Largest
 SETTINGS_TEXT_SIZE,Text size
+SETTINGS_TEXT_SIZE_NOTE,Text size follows your iPhone’s Text Size setting.
 SETTINGS_TEXT_STANDARD,Standard
 SETTINGS_TIME_LAPSE,Time-lapse on return
 SETTINGS_TITLE,Settings
 SETTINGS_WARNING_ALERT,Warning alert
 SETTINGS_WARNING_ALERT_NOTE,One alert if warning signs start while away. Never at night.
+SHARE_A11Y,Share
+SHARE_BTN,Share
+SHARE_DONE_TOAST,Done.
+SHARE_FAILED,Couldn’t open sharing. Please try again.
+SHARE_NOTE_HONEST,The card shows {name} as it is today.
+SHARE_OFFER_BODY,"A reminder at {time}, at most once a day, to show off {name}. You can change it or turn it off in Settings."
+SHARE_OFFER_NO,Not now
+SHARE_OFFER_OFF,"No reminder, then. It’s in Settings if you change your mind."
+SHARE_OFFER_ON,Reminder on. You can change it any time in Settings.
+SHARE_OFFER_TITLE,Want a share reminder?
+SHARE_OFFER_YES,Turn on reminder
+SHARE_REASON_MOLD,No card while there’s mold. Please discard it.
+SHARE_TITLE,Share {name}
 SMELL_ACETONE_1,"Sharp and solvent, like nail polish remover."
 SMELL_ACETONE_2,"Sharp and chemical. Nail polish remover, clearly."
 SMELL_ACETONE_3,"Like nail polish remover. Odd, from flour and water."
@@ -729,6 +776,18 @@ SMELL_YOGURT_3,Like a freshly opened tub of yogurt.
 SMELL_YOGURT_MEANING,The bacteria are at work. Lactic acid gives that yogurt note.
 SMELL_YOGURT_NOTE,yogurt
 SMELL_YOGURT_TITLE,Yogurt
+START_OVER_BODY,"{name} retires. It’s poured away, and the jar is washed. Then a friend’s spoonful of starter comes home, at its peak and ready for its first feed."
+START_OVER_ERASE_HINT,"To wipe everything instead, use Erase all data."
+START_OVER_FRESH_1,"The starter, from Day 1"
+START_OVER_FRESH_2,The jar goes back on the counter
+START_OVER_FRESH_HEAD,What starts fresh
+START_OVER_KEEP_1,"The journal, with a page for {name}"
+START_OVER_KEEP_2,Everything you’ve learned and unlocked
+START_OVER_KEEP_3,Your settings and reminders
+START_OVER_KEEP_HEAD,What you keep
+START_OVER_NO,Keep {name}
+START_OVER_TITLE,Start a new starter?
+START_OVER_YES,Start a new starter
 STATUS_A11Y,Status: {word}. {hint}
 STATUS_ACTIVE_HINT,Bubbly and climbing steadily
 STATUS_ACTIVE_TAP,Busy making gas. That gas is what raises bread.
