@@ -372,6 +372,7 @@ All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `arch
 | `M_Mold_Fuzz_preview` | Blender-only hair | Godot shells (§6) |
 | `M_Prop` (`kitchen_props.glb`) | By design: it ignores the vertex contract | T2's `props.gdshader` (§24.4) |
 | `Scale_Digits_preview`, `JarTip_preview`, `M_Digits_preview` | Blender-only, in `kitchen_props.blend` | The `Label3D` and T2's tip animation |
+| `InspectSpoon` meshes (`src/view/inspect_spoon.gd`, T2) | Primitive sphere and cylinders, the same strand for every state | P-1 to P-3 and the state strand (§24.8), or `Prop_Spoon` if the director picks oak |
 
 ## 15. Open items
 
@@ -1655,6 +1656,7 @@ The discard step frames the mouth, the bowl and the display. Flour and water fra
 - **6D, the spelt sack's outline** is a 14-sided polygon. It reads as a soft sack at 46 to 70 pt wide; a rounder one costs about 25 tris the cap doesn't have.
 - **6D, new starter looks** from free feeding: the dry crumb, the wet end and low fills are §24.7 (D-116). Rye's cracked top is §20 and unchanged.
 - **6D, T2:** port §24.7.4 into `starter.gdshader` and the include, then measure the crumb's frame time on the iPhone 13 Pro (§24.7.4, cost).
+- **Phase 7, the consistency spoon (§24.8):** T2's polish asks P-1 to P-4; the steel-or-oak call; P-5's lower view (ux-designer); the state strand's `VisualParams.consistency` field (T1), checked by sourdough-scientist.
 
 ### 24.6 The 6D props: a round spoon, a bag per flour, the counter layout (D-115)
 
@@ -1950,3 +1952,91 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 - **Checking T2's port (QA).** Once the game shader has the §24.7.4 terms, add `--game-6d`: the "6d" shots then use the game's own shader, with the same looks file and file names, and `crumb` and `liquid` reach it through `VisualParams`. Measure those shots against §24.7.6. Without the flag, the "today" column is the game shader with `crumb` and `liquid` at 0, so it draws a paste, not a crumb.
 - `art/blender/scripts/render_crumb_reference.py`: the Cycles reference, about 40 s. `Blender -b -P art/blender/scripts/render_crumb_reference.py`.
 - Previews: `art/previews/starter_6d_reference.png` (Cycles: paste, damp crumb, floury crumb, whole wheat and rye crumbs, batter; side above, top below), `starter_6d_crumb_check.png` (rows: stiff paste, damp, floury, flour only, whole wheat, rye, watch, unhealthy, moldy, paste; columns: today top and side, 6D top and side), `starter_6d_wet_check.png` (fed 100, 167, 300, 567%, then the same at peak, then 300% after 48 h), `starter_6d_lowfill_check.png` (rows 5, 10, 20, 30, 50 g; columns fed today, fed 6D, peak today, peak 6D), `starter_6d_home_check.png` (home pose: floury crumb, damp crumb, batter, paste at peak, then the floury crumb as today draws it), `starter_6d_tierA_check.png`.
+
+### 24.8 The consistency spoon (Phase 7 review, D-126)
+
+The `consistency` inspection (ux §10, the `top` preset at 50 degrees) dips `InspectSpoon` (`src/view/inspect_spoon.gd`, T2) into the starter and lifts a strand. This is art's review of it as the running game draws it. Nothing in art's own files needed a change: the spoon is primitive meshes in T2's script, and `kitchen_props.glb` is untouched. The fixes below are asks for T2, and the strand that follows the state is a proposal for T1 and T2, not built.
+
+#### 24.8.1 How it was captured (Mac estimate)
+
+`art/godot/consistency_capture.gd` (dev only) runs `world.tscn` with the project's own settings: Mobile renderer, Tier B, 3D scale 0.75, 1170 × 2532 px (the iPhone 13 Pro at 3 px per pt), and the jar band the inspect sheet leaves (55 to 489.5 pt). Each case is a real sim state: `SimFixtures.mature()`, one feed, then `Sim.step` minute by minute until `Inspection.read(..., &"consistency")` gives the wanted key. It then opens the inspection the game's way (`_on_focus_requested(&"top")`), waits for the lid and the spoon, freezes the world and poses the spoon at three moments: mid-lift (1.40 s), full stretch (1.90 s) and falling (2.08 s). Every pose is drawn three times (all, no strand, no spoon) so the strand and the spoon are measured as masks.
+
+| Case | Made from | State | Key |
+|---|---|---|---|
+| `fresh_thick` | 50 g kept, 50 g white bread at 100% | `freshly_fed` | `thick_batter` |
+| `peak_webby` | the same, 366 min later | `at_peak` | `airy_webby` |
+| `hungry_soupy` | the same, 1410 min later | `hungry` | `slack_soupy` |
+| `fridge_cold` | the same in the fridge | `dormant` | `firm_cold` |
+| `stiff` | fed at 40% | `freshly_fed` | `stiff_dough` |
+| `crumb` | 50 g kept, 100 g flour, no water | `dormant` | `dry_crumb` |
+| `loose` | fed at 160% | `freshly_fed` | `loose_batter` |
+| `watery` | fed at 400% | `freshly_fed` | `watery` |
+| `rye_peak` | rye at 100% | `active` | `airy_pasty` |
+
+#### 24.8.2 What it looks like today (measured, Mac estimate)
+
+| Measure | Value |
+|---|---|
+| Scale at the spoon | 9.5 to 10.3 px/mm, so 3.2 to 3.4 pt/mm on the 13 Pro |
+| Strand at full stretch | 44 pt tall (`freshly_fed`) to 54 pt (`at_peak`), about 9 pt (3 mm) wide |
+| Strand at mid-lift | Hidden behind the bowl: 1 px at `freshly_fed`, 5 pt at `at_peak`. The bowl's 28 mm long axis points at the camera |
+| Strand color | `#B4A68C` against the surface `#E3D8C7`: 23% darker and yellower than the starter it came from (CREAM × tint on a matte material). Rye: `#99866B` against `#C7B5A0` |
+| Spoon | Handle luma 0.36 to 0.40 (reads graphite), bowl up to 0.98 (chrome) |
+| Reserved hues (§2.3) | 0.000% in all 27 crops |
+| Lid | Every case: off at `Spot_Lid` (95, 11, -85 mm), not "slid 120 mm aside" as the board item says |
+
+#### 24.8.3 Review against this bible
+
+| # | Finding | Rule | Ask |
+|---|---|---|---|
+| 1 | The strand is the same in all 9 states. A dry crumb lifts a glossy strand; `watery` lifts the same strand as `stiff_dough`. Rye lifts a web, but §20.4 asks for "a short paste blob for rye" | Hard rule 2: the jar never shows what the sim didn't produce. §20.4 | §24.8.5 (T1 and T2) |
+| 2 | The handle's lower end sits visibly inside the spoonful. It reads as a stick poked through a ring, not a spoon | Role rule: no primitive that reads as one | P-2 |
+| 3 | The strand reads as a matte tan stick, darker than the starter, like the handle continuing under the bowl | §2.1 the starter is warm ivory, §16 creamy and glossy | P-1 |
+| 4 | At `at_peak` the bowl at full lift is seen through the shoulder and neck glass, which slices it into bands. The sight line from the bowl's front rim meets the glass about 29 mm above the rim (the perspective camera sees the bowl at about 55 degrees, steeper than the preset's 50) | §1 the jar must be lovely | P-4, P-5 |
+| 5 | Steel bowl and handle read as two materials, and the handle is dark | §2.3 low chroma, warm | P-3 |
+| 6 | Two spoons in one kitchen: steel here, the oak round `Prop_Spoon` in the hand feed (§24.6.2) and the `freshly_fed` icon (§11) | §24.4 meant `Prop_Spoon` to replace these primitives | Open, see below |
+| 7 | `hungry_soupy`: the bowl dips through the brown hooch layer and lifts a clean cream strand | Plausible (the spoon reaches the starter under the hooch) | None now; §24.8.5 gives `slack_soupy` a drip |
+
+**Steel or oak (open, director with ux-designer):** recommend keeping a steel tasting spoon here, refined by P-2 and P-3. The oak `Prop_Spoon` bowl is 55.5 × 35.6 mm and would hide about twice the surface and the strand's base. The icon stays oak. If the director wants one spoon in the kitchen, T2 can load `Prop_Spoon` from `kitchen_props.glb` with its extras (`handle_dir`, `up_dir`, `bowl_m`), and art re-checks the hidden share. Until one of these is chosen, the primitive spoon is listed in §14.
+
+#### 24.8.4 Polish asks for T2 (no new fields), mocked
+
+`consistency_capture.gd --polish` draws P-1 to P-4 by changing the spoon's nodes and materials at run time; `src/` is not changed. Numbers are at full stretch, Mac estimate.
+
+| Ask | Change | Measured |
+|---|---|---|
+| P-1 strand and spoonful | Albedo = `VisualParams.tint` (not CREAM × tint), roughness 0.35, `diffuse_mode = DIFFUSE_LAMBERT_WRAP` | Strand `#C0B6A5` against `#B4A68C` today (surface `#E3D8C7`); rye `#A59580` against `#C7B5A0`. Still darker, because a 3 mm cylinder lit from the side is half in shade. The full fix is the starter shader's `grade()` on the strand, T2's call |
+| P-2 bowl and handle | Bowl 28 mm along the handle, 20 mm toward the camera; the handle joins the bowl's end, 2 mm up, not its middle. Bowl center at (-8, +12) mm from the jar axis | The handle no longer pierces the spoonful, and the strand clears the bowl sooner. Handle axis at the rim height 19 to 23 mm from the jar axis, inside the 34 mm neck |
+| P-3 steel | One material for bowl and handle: metallic 0.6, roughness 0.35 | Handle luma 0.49 to 0.59 against 0.36 to 0.40 today |
+| P-4 lift cap | The sight line from the bowl's front rim to the camera meets the glass at least 2 mm under the shoulder (138 mm). Solved from the camera's real position: bowl center at most 107.7 mm above the jar base at the `top` preset. Lift = clamp(107.7 mm - surface, 25 mm, 45 mm) | Only `at_peak` is capped (25.1 mm). The bowl is clean of bands. The handle still bands where it crosses the neck in view, which is real glass and reads fine |
+
+**The cost of P-4, and P-5 (open, ux-designer and T2).** With the cap, the `at_peak` strand shows only 23 pt, the shortest of all, in the very state where it should be longest (`airy_webby`). A lower view fixes both: the `top` preset's yaw and distance at 20 degrees of pitch, aimed at the strand's middle. The mock shows a 150 pt strand (3.9 pt/mm) at every state, the bowl edge on, seen through the side glass, with no cap needed. This changes ux §10's 50 degree preset, so it is not polish. Recommend it for the state-driven strand (§24.8.5), where the strand is the whole point.
+
+Previews (Mac estimate):
+- `art/previews/consistency_spoon_godot.png`: today, 9 rows in the §24.8.1 order, columns mid-lift, full stretch, falling.
+- `art/previews/consistency_spoon_frame.png`: the whole 13 Pro screen at `at_peak`, full stretch, with the sheet's area dimmed.
+- `art/previews/consistency_spoon_polish.png`: today (left) and P-1 to P-4 (right) at full stretch, 9 rows.
+- `art/previews/consistency_spoon_low_view.png`: P-5 at 20 degrees, `freshly_fed`, `at_peak`, `hungry`.
+
+Command (windowed, about 35 s, one Godot window at a time): `Godot --path . -s <absolute path>/art/godot/consistency_capture.gd -- --out=<dir> [--sheet=<png>] [--frame=<png>] [--polish] [--compare=<dir of today's crops>] [--only=<case,...>] [--poses=<pose,...>] [--cap=<m>] [--pitch=<deg>]`. It prints CASE, LID, HANDLE, POSE and WROTE lines and exits 0.
+
+#### 24.8.5 Proposal: a strand that follows the state (not built)
+
+The readout names one of 9 consistency keys (spec v1.3 §14), but the view can't tell them apart. Two ways to fix it:
+
+- **Option A, no sim change:** T2 guesses from today's fields (`crumb`, `liquid`, the rye tint, `activity`). It can find the crumb and the watery end, but not `stiff_dough`, `firm_cold`, `thick_batter` and `loose_batter` apart, and it copies the sim's rule into the view, where it can drift.
+- **Option B, recommended:** T1 adds one non-uniform field, `VisualParams.consistency: StringName`, set by `VisualMapper` from the same function as `Inspection._consistency`, so the strand and the readout agree by construction (like `cover`). T2 maps the key to the table below. Budget: the same strand cylinder plus one small sphere for a blob or a drop, no textures, under 300 more tris, at most one more draw call, only while the spoon is out.
+
+| Key | What the spoon shows | Reach | Base | Break | Surface |
+|---|---|---|---|---|---|
+| `dry_crumb` | No strand. A dry clump sits in the bowl, and 2 or 3 crumbs drop off as it lifts | 0 | n/a | n/a | The §24.7 crumb colors, matte |
+| `stiff_dough` | A short, thick tear that snaps | 8 to 10 mm | 6 mm | Snaps in 0.15 s, the ends spring back | Satin, roughness 0.5 |
+| `firm_cold` | Like `stiff_dough`, a little longer and slower | 12 mm | 5 mm | 0.4 s | Satin, 5% duller |
+| `thick_batter` | A strand that thins, then breaks (today's look) | 25 to 30 mm | 5 mm | Thins to 1.5 mm, then breaks | Glossy, 0.35 |
+| `loose_batter` | A flat ribbon that thins fast and folds onto the surface | 20 mm | 4 mm ribbon | Falls as a ribbon | Glossy |
+| `airy_webby` | The longest strand, thinning to a thread, with 2 to 4 small holes near the base (the web) | 45 mm | 5 mm | Slow recoil, 0.5 s | Glossiest, 0.25 |
+| `airy_pasty` | A short, bubbly paste blob that drops back whole (§20.4) | 10 mm | 7 mm blob | Drops back in one piece | Rye tint, satin |
+| `slack_soupy` | A runny ribbon that drips 2 or 3 drops | 15 mm, then drips | 3 mm | Drips | Glossy, faintly gray-brown at the top when there is hooch |
+| `watery` | No strand: a thin stream runs off the bowl's tip, then drops | A stream | 2 mm | Runs out | Glossy, liquid |
+
+Every look keeps the §2.3 hue rule, and reduce motion holds the frame at full reach as today. These are art's reading of the 9 keys and the readout text. sourdough-scientist should check each tell against `docs/sourdough-science.md` before T2 builds it. P-5's lower view is assumed: at 50 degrees most of these differences are 20 to 50 pt tall.

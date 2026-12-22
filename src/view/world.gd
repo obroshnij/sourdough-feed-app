@@ -102,6 +102,19 @@ var cut_left: float = 0.0
 var _cut_s: float = 0.0
 var _cut_layer: CanvasLayer
 var _cut_rect: TextureRect
+## QA-P6-57: the cut's frame copied on the GPU (the Mobile renderer), a RenderingDevice texture shown through
+## a Texture2DRD, kept until the fade ends. Invalid and null between cuts.
+var _snap_rd: RID = RID()
+var _snap_tex: Texture2DRD = null
+## Dev seam (feed_pace's --cut=readback, cut_timing): take the cut's frame by a readback even where the GPU copy
+## works, to time the two side by side. Never set by the game.
+static var cut_by_readback: bool = false
+## QA-P6-57: what the last hand feed's cuts cost on the CPU, at the Feed tap (staging the counter) and at the
+## ending, for the dev probes' [feed] line. New ones at each feed's start.
+var feed_cut_begin := CutCost.new()
+var feed_cut_end := CutCost.new()
+## Where _on_cut adds its parts while one of those moments runs, else null.
+var _cut_cost: CutCost = null
 
 ## 6B: the held jar and the screw lid (architecture §15.3, §15.7). World owns the one instance of each.
 var hold := JarHold.new()
@@ -1202,14 +1215,20 @@ func sight_crosses(box: AABB) -> bool:
 
 ## Reduce motion's crossfade cut (ux-design §16): the last frame stays on top of the 3D (below the UI)
 ## and fades out over fade_s while the camera is already at its new pose. No frame to grab headless.
+## QA-P6-57: the frame is copied on the GPU where a RenderingDevice runs (the Mobile renderer), so the CPU never
+## waits for it. A readback is the fallback (Compatibility). Both show the same pixels, opaque, on the same layer.
 func _on_cut(fade_s: float) -> void:
 	_cut_s = maxf(fade_s, 0.001)
 	cut_left = _cut_s
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return
-	var img: Image = get_viewport().get_texture().get_image()
-	if img == null or img.is_empty():
+	var cost: CutCost = _cut_cost if _cut_cost != null else CutCost.new()
+	var tex: Texture2D = null if cut_by_readback else _frame_on_gpu(cost)
+	if tex == null:
+		tex = _frame_by_readback(cost)
+	if tex == null:
 		return
+	cost.cuts += 1
 	if _cut_layer == null:
 		_cut_layer = CanvasLayer.new()
 		_cut_layer.name = "CutFade"
@@ -1221,9 +1240,74 @@ func _on_cut(fade_s: float) -> void:
 		_cut_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cut_layer.add_child(_cut_rect)
 		add_child(_cut_layer)
-	_cut_rect.texture = cut_texture(img)
+	_cut_rect.texture = tex
 	_cut_rect.modulate.a = 1.0
 	_cut_layer.visible = true
+
+
+## QA-P6-57: the viewport's last drawn frame copied into a texture of the cut's own, on the GPU. The copy is
+## recorded in this frame's commands ahead of this frame's draw, so it holds the frame on screen now, and the CPU
+## never waits for the GPU (a readback waits for every frame in flight). The copy's view reads alpha as 1, so it
+## shows opaque, as the readback's RGB8 frame does. Null where it can't run (no RenderingDevice, as in
+## Compatibility, or rendering off this thread): the caller reads back instead.
+func _frame_on_gpu(cost: CutCost) -> Texture2D:
+	var t0: int = Time.get_ticks_usec()
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if rd == null or not RenderingServer.is_on_render_thread():
+		return null
+	var src: RID = RenderingServer.texture_get_rd_texture(
+		RenderingServer.viewport_get_texture(get_viewport().get_viewport_rid()))
+	if not src.is_valid() or not rd.texture_is_valid(src):
+		return null
+	var f: RDTextureFormat = rd.texture_get_format(src)
+	if f.samples != RenderingDevice.TEXTURE_SAMPLES_1 \
+			or (f.usage_bits & RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT) == 0:
+		return null
+	if not _snap_rd.is_valid():
+		var nf := RDTextureFormat.new()
+		nf.texture_type = RenderingDevice.TEXTURE_TYPE_2D
+		nf.width = f.width
+		nf.height = f.height
+		nf.format = f.format
+		# Copy-from too, so the dev tool cut_timing can read it back to check its pixels.
+		nf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT \
+			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+		var view := RDTextureView.new()
+		view.swizzle_a = RenderingDevice.TEXTURE_SWIZZLE_ONE
+		_snap_rd = rd.texture_create(nf, view)
+		if not _snap_rd.is_valid():
+			return null
+		if _snap_tex == null:
+			_snap_tex = Texture2DRD.new()
+		_snap_tex.texture_rd_rid = _snap_rd
+	else:
+		var have: RDTextureFormat = rd.texture_get_format(_snap_rd)
+		if have.width != f.width or have.height != f.height or have.format != f.format:
+			# The window changed size between two cuts that overlap: start over next time, read back now.
+			return null
+	if rd.texture_copy(src, _snap_rd, Vector3.ZERO, Vector3.ZERO, Vector3(f.width, f.height, 1), 0, 0, 0, 0) != OK:
+		return null
+	cost.copy_ms += float(Time.get_ticks_usec() - t0) / 1000.0
+	cost.gpu = true
+	return _snap_tex
+
+
+## The cut's frame by a readback (no RenderingDevice): the CPU waits for the GPU, then converts and uploads it.
+func _frame_by_readback(cost: CutCost) -> Texture2D:
+	var t0: int = Time.get_ticks_usec()
+	var img: Image = get_viewport().get_texture().get_image()
+	var t1: int = Time.get_ticks_usec()
+	cost.read_ms += float(t1 - t0) / 1000.0
+	if img == null or img.is_empty():
+		return null
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var t2: int = Time.get_ticks_usec()
+	cost.convert_ms += float(t2 - t1) / 1000.0
+	var tex: ImageTexture = cut_texture(img)
+	cost.upload_ms += float(Time.get_ticks_usec() - t2) / 1000.0
+	cost.gpu = false
+	return tex
 
 
 ## The cut's frame as a texture, always RGBA8 (QA-P6-54). An opaque viewport reads back as RGB8, which Metal
@@ -1244,6 +1328,19 @@ func _step_cut(delta: float) -> void:
 		if cut_left <= 0.0:
 			_cut_layer.visible = false
 			_cut_rect.texture = null
+			_free_snap()
+
+
+## Frees the GPU copy once nothing shows it, so a cut holds no memory between cuts (as the readback's texture).
+func _free_snap() -> void:
+	if not _snap_rd.is_valid():
+		return
+	if _snap_tex != null:
+		_snap_tex.texture_rd_rid = RID()
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if rd != null and rd.texture_is_valid(_snap_rd):
+		rd.free_rid(_snap_rd)
+	_snap_rd = RID()
 
 
 func _process(delta: float) -> void:
@@ -1767,6 +1864,7 @@ func _exit_tree() -> void:
 	if bus != null and bus.has_signal(FRAME_CAP_HELD):
 		bus.emit_signal(FRAME_CAP_HELD, FRAME_CAP_SOURCE, false)
 	_busy = false
+	_free_snap()
 
 
 ## QA seam: a feed is on (from the first Bus.feed_draft_changed to hand_feed_ended).
@@ -1841,12 +1939,16 @@ func _on_feed_draft_changed(draft: JarDraft, visuals: VisualParams) -> void:
 func _begin_hand_feed(draft: JarDraft, visuals: VisualParams) -> void:
 	_hf_stored = null
 	_hf_before = easer.goal.copy() if easer.goal != null else null
+	feed_cut_begin = CutCost.new()
+	feed_cut_end = CutCost.new()
+	_cut_cost = feed_cut_begin
 	if not hold.is_on_counter():
 		_snap_down(true)
 	_lid_tap_pending = false
 	spoon.stop()
 	if PlacePresets.resolve(place) != &"counter":
-		_stage_counter()
+		_timed_set(_stage_counter)
+	_cut_cost = null
 	hand_feed.begin(draft, visuals, easer.shown.level_m if easer.shown != null else -1.0)
 	rig.set_feed_mode(true)
 	_update_counter_pose()
@@ -1871,7 +1973,9 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		if shown != null:
 			follow_visuals(shown)
 	else:
+		_cut_cost = feed_cut_end
 		_on_cut(ENDING_FADE_S if ending != JarDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)
+		_cut_cost = null
 		hand_feed.end(ending, false)
 		rig.feed_frame(rig.home_pose(), 0.0)
 		if shown != null:
@@ -1884,11 +1988,25 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		# Bus.lid_changed goes out in this frame.
 		_step_lid(0.0)
 	if _staged_from != &"":
-		_unstage_counter()
+		_cut_cost = feed_cut_end
+		_timed_set(_unstage_counter)
+		_cut_cost = null
 	_jar_dirty = true
 	_apply_jar_transform()
 	_refresh_lock()
 	_update_pop_mute()
+
+
+## QA-P6-57: runs a set's swap (_stage_counter or _unstage_counter) and adds its CPU time, less any cut it took
+## inside, to the moment being timed (_cut_cost) as its set part.
+func _timed_set(swap: Callable) -> void:
+	var cost: CutCost = _cut_cost
+	var frame_before: float = cost.frame_ms() if cost != null else 0.0
+	var t0: int = Time.get_ticks_usec()
+	swap.call()
+	if cost != null:
+		cost.set_ms += float(Time.get_ticks_usec() - t0) / 1000.0 - (cost.frame_ms() - frame_before)
+		cost.swaps += 1
 
 
 ## The hand feed's props are the counter's (art §24.4): away from the counter the set and lights cut to the

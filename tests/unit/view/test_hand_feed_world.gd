@@ -1037,6 +1037,7 @@ func _probe_commit_at(cap: int) -> void:
 			var probe := DeviceProbe.new(world)
 			world.add_child(probe)
 			probe.set_process(false)
+			probe._on_post_draw()  # the frame drawn before the Feed tap's (QA-P6-58)
 			_begin(0.0, false)
 			_changed()
 			for i: int in 30:
@@ -1056,7 +1057,22 @@ func _probe_commit_at(cap: int) -> void:
 				_device_frame(probe, &"", dt)
 			check(flushed_at >= 0, "%s: the trace flushes" % tag)
 			check_eq(trace.look, FeedFrameTrace.look_text(world.jar.visuals), "%s: QA-P6-55, the look at the flush" % tag)
-			check(trace.line().ends_with(", " + trace.look), "%s: after the GPU: %s" % [tag, trace.line()])
+			check(trace.line().ends_with(", %s, %s" % [trace.look, trace.phase7_text()]),
+					"%s: the look after the GPU, then Phase 7's fields: %s" % [tag, trace.line()])
+			# QA-P6-57: headless takes no frame, so only the staged feed's set swaps show, in and out.
+			var staged: bool = place != &"counter"
+			check(trace.cut_begin == world.feed_cut_begin and trace.cut_end == world.feed_cut_end,
+					"%s: the trace holds this feed's cut records" % tag)
+			check_eq(trace.cut_begin.cuts + trace.cut_end.cuts, 0, "%s: no frame headless" % tag)
+			check_eq(trace.cut_begin.swaps, 1 if staged else 0, "%s: staged in at the tap" % tag)
+			check_eq(trace.cut_end.swaps, 1 if staged else 0, "%s: and back at the end" % tag)
+			var cuts_text: String = ", begin cut none, end cut none" if not staged \
+				else ", begin cut %s, end cut %s" % [trace.cut_begin.text("begin").trim_prefix("begin cut "),
+					trace.cut_end.text("end").trim_prefix("end cut ")]
+			check(trace.line().ends_with(cuts_text), "%s: in the line: %s" % [tag, trace.line()])
+			check(not staged or trace.line().contains(" ms on none (copy 0.00, read 0.00"),
+					"%s: a set swap, no frame: %s" % [tag, trace.line()])
+			check(trace.tap_ms > 0.0, "%s: QA-P6-58, the tap's frame (%.2f ms)" % [tag, trace.tap_ms])
 			check_eq(trace.staged, place != &"counter", "%s: staged only away from the counter" % tag)
 			check(trace.line().contains(", staged %s, " % ("yes" if place != &"counter" else "no")),
 					"%s: the line says where it ran" % tag)

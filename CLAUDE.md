@@ -54,7 +54,7 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # "import retried after signal N". Any phase-exit report must quote that note. A second crash fails the run.
 # The run is killed after 1200 s. PERF-03 is a Mac estimate with a 250 ms budget; under heavy load it can miss,
 # so rerun the perf tests alone before calling it a regression: tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RESULT: 1090 passed, 0 failed, 0 skipped" / "RUN: PASS (... lints 7 passed ...)" on a fresh clone (6D exit, 38f2018; about 16 min in all)
+tests/run.sh --strict   # "RUN: PASS (godot 1104 passed, 0 failed, 0 skipped; lints 7 passed ...)" on a fresh clone (c981cd7, 2026-12-22; 16 min 10 s in all)
 
 # Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
@@ -64,8 +64,8 @@ tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)":
 tools/qa/crumb_look_check.sh   # "CRUMB_LOOK_RESULT PASS (Mac estimate)", about 40 s; PORT 0.00 V points against art's prototype (6D exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 901 strings, "OK: ... pending CSVs", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 901 strings", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 823 strings since D-123 removed the 6A and 6C keys, "OK: ... pending CSVs", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 823 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
