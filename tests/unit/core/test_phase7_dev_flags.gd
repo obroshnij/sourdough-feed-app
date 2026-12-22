@@ -10,9 +10,13 @@ const ALL_FLAGS: PackedStringArray = [
 ]
 ## The scripts that call OS.get_cmdline_user_args() themselves. DevFlags gates its own read. The others are dev
 ## scenes and a dev SceneTree script that main.tscn never instances: they run only when a debug run names them.
+## Phase 8: T2's share_check.gd (a windowed -s SceneTree script for the share card, never instanced by main.tscn)
+## arrives with T2's wave 1. An entry whose file isn't in the tree yet is left out of the comparison, so this branch
+## and the combined tree both pass.
 const CMDLINE_READERS: PackedStringArray = [
 	"res://src/core/dev/dev_flags.gd", "res://src/main/dev/integrated_capture.gd", "res://src/view/dev/cut_timing.gd",
 	"res://src/view/dev/feed_pace.gd", "res://src/view/dev/look_probe.gd", "res://src/view/dev/scrubber.gd",
+	"res://src/view/dev/share_check.gd",
 ]
 
 
@@ -66,7 +70,10 @@ func test_the_command_line_readers_are_known() -> void:
 		if text.contains("OS.get_cmdline_args()"):
 			engine_args.append(path)
 	found.sort()
-	var known: PackedStringArray = CMDLINE_READERS.duplicate()
+	var known: PackedStringArray = PackedStringArray()
+	for path: String in CMDLINE_READERS:
+		if FileAccess.file_exists(path):
+			known.append(path)
 	known.sort()
 	check_eq(found, known, "only these scripts read the command line (a new one needs a release gate or a reason)")
 	check_eq(engine_args, PackedStringArray(), "nothing reads the engine's own arguments")

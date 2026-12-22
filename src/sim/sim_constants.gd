@@ -31,11 +31,8 @@ const HOOCH_MASS_FRAC: float = 0.3
 
 # --- 6D free feeding (spec v1.3 §22.1, §22.7; sim.py's FREE dict and P's kept_min_g and culture_hyd_max).
 # FeedLimits and JarDraft read these (architecture §17.3). 6C's hand-feed bounds (sim.py's HAND) are not ported.
-## The most the jar holds, every part counted (FREE['capacity_g']). Pours stop at it. Moves to ContainerProfile
-## when a second container ships (P2).
-const JAR_CAPACITY_G: float = 200.0
-# --- Phase 8: fill to the brim and the spill (spec v1.4 §23.1 to §23.3, D-128, ADR-025). Sim.jar_g() and
-# Sim.overflow_g() read them. Wave 0 adds them; JAR_CAPACITY_G stays the pour limit until the wave 1 readers switch.
+# --- Phase 8: fill to the brim and the spill (spec v1.4 §23.1 to §23.3, D-128, ADR-025). Sim.jar_g(),
+# Sim.overflow_g(), FeedLimits, JarDraft and VisualMapper read them.
 ## The jar's volume to the glass edge in ml (art's 723.4 ml measure of jar_v0.glb, rounded; JarFill.BRIM_SNAP_ML).
 const BRIM_ML: float = 723.0
 ## Grams of stirred paste per ml, for every mix (spec §23.1, §23.10). Grams to volume for the level and the brim.
@@ -43,9 +40,13 @@ const PASTE_G_PER_ML: float = 1.074
 ## The brim in grams: the pour stop and the overflow line. A literal, never BRIM_ML * PASTE_G_PER_ML
 ## (776.5020000000001), so no float noise reaches the UI or a trace manifest.
 const BRIM_G: float = 776.5
+## The most the jar holds, every part counted (FREE['capacity_g']): BRIM_G since Phase 8 wave 1 (200 g in 6D). Pours
+## stop at it. Kept as the 6D name for sim.py's FREE knob and the tests that read it; new code reads BRIM_G. Moves to
+## ContainerProfile when a second container ships (P2).
+const JAR_CAPACITY_G: float = BRIM_G
 ## The smallest overflow (g) that gets the rose_over_top event and a journal line (spec §23.3's spill line).
 const SPILL_LINE_G: float = 5.0
-## The little_room note's edge (spec §23.3, §23.9): BRIM_G / RISE_MAX, 258.83 g, as sim.py has it. Read in wave 1.
+## The little_room note's edge (spec §23.3, §23.9): BRIM_G / RISE_MAX, 258.83 g, as sim.py has it. FeedLimits.little_room().
 const LITTLE_ROOM_G: float = BRIM_G / RISE_MAX
 ## What a spoon can't get out, of the total contents (FREE['scrape_g']). A pour-out stops at it.
 const SCRAPE_G: float = 5.0

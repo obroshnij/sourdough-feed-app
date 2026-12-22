@@ -28,7 +28,7 @@ static func preview(state: StarterState, env: EnvironmentState, history: PlayerH
 	p.kept_g = roundi(action.kept_g)
 	p.flour_g = roundi(action.flour_total_g())
 	p.water_g = roundi(action.water_g)
-	p.discard_g = roundi(maxf(state.mass_g - action.kept_g, 0.0))
+	p.discard_g = roundi(maxf(Sim.jar_g(state) - action.kept_g, 0.0))
 	p.ratio_text = action.ratio_text()
 	var d: DerivedState = StateDeriver.derive(state, env)
 	p.timing = PlayerHistory.feed_timing_class(d)

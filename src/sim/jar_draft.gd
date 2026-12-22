@@ -75,7 +75,8 @@ const SAME_G: float = 1e-9
 ## next_hint(): a part more than this far from the plan still needs its move (mechanics §16.6).
 const HINT_SLACK_G: float = 2.0
 
-## mass_g when the counter opened, hooch included.
+## What was in the jar when the counter opened, hooch included: Sim.jar_g() (Phase 8 wave 1; mass_g less any
+## spill since the last action, spec v1.4 §23.2).
 var jar_g: float = 0.0
 ## culture_hydration when the counter opened. hydration_pct() reads it.
 var culture_hydration_pct: float = 100.0
@@ -309,9 +310,15 @@ func total_g() -> float:
 	return kept_g + flour_total_g() + water_g
 
 
-## How much more the jar takes: JAR_CAPACITY_G less total_g(), never under 0.
+## How much more the jar takes: BRIM_G less total_g(), never under 0 (spec v1.4 §23.3: pours stop only at the
+## lip; 200 g in 6D).
 func room_g() -> float:
-	return maxf(SimConstants.JAR_CAPACITY_G - total_g(), 0.0)
+	return maxf(SimConstants.BRIM_G - total_g(), 0.0)
+
+
+## Spec v1.4 §23.3: the quiet "little room to rise" note (FeedLimits.little_room() of total_g()). Never a stop.
+func little_room() -> bool:
+	return FeedLimits.little_room(total_g())
 
 
 func flour_total_g() -> float:
@@ -463,9 +470,11 @@ func assist_ops() -> Array[Dictionary]:
 	return out
 
 
-## The band's level at the surface the jar's total would have once fed, 0..1 (VisualMapper's level over its top).
+## The band's level at the surface the jar's total would have once fed, 0..1: JarFill's height of total_g() over
+## VisualMapper.LEVEL_M_MAX, the brim (Phase 8 wave 1). The view parks the band under the shoulder (art §25.5).
 func surface_k() -> float:
-	return clampf(total_g() * VisualMapper.LEVEL_M_PER_G / VisualMapper.LEVEL_M_MAX, 0.0, 1.0)
+	return clampf(JarFill.classic_height_m(total_g() / SimConstants.PASTE_G_PER_ML) / VisualMapper.LEVEL_M_MAX,
+		0.0, 1.0)
 
 
 ## COMMIT_FEED when flour was added; COMMIT_ADJUST with no flour but a pour-out (hooch included), water or a

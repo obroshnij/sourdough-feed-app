@@ -2,9 +2,9 @@
 
 Owner: `sourdough-scientist`. This is the authority for every starter number. Science claims behind it live in [`sourdough-science.md`](sourdough-science.md) (cited as **SCI §n**).
 
-**Status:** v1.3, Phase 6D. Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
+**Status:** v1.4, Phase 8 (D-128). Every equation below is implemented in the reference model [`tools/sim-reference/sim.py`](../tools/sim-reference/sim.py) (60 s explicit Euler, the §7 step order), and the numbers in §15 and §18 come from it. Regenerate them with `python3 -I tools/sim-reference/sim.py all`. Readout tables in §14 were derived from the same curves; the reference model does not code them (the game layer does). Each number is marked **sourced** (with an SCI reference) or **tuned** (tuned for game).
 
-**v1.4 proposed (2026-12-22), Phase 8 design round. Not in force until the director accepts it.** §23 (new): fill to the brim (capacity 200 g → 776.5 g) with overflow as `jar_g = min(mass_g, BRIM_G / peak_rise)`, no new stored field; what a share card may show; starting over. `sim.py` unchanged; a scratch run with §23.2 patched in changes only V33's capacity check, and traces T01 to T31 stay byte-identical. Science: SCI §14.
+**v1.4 changes (2026-12-22), Phase 8, accepted (D-128).** §23 (new): fill to the brim (capacity 200 g → 776.5 g) with overflow as `jar_g = min(mass_g, BRIM_G / peak_rise)`, no new stored field, and the `rose_over_top` event rule; what a share card may show; starting over. `sim.py` v1.4 implements it: V33's capacity check changes, V38 is new, and V39 checks §23.10 (`vectors` ends "== Checks: 2058 run, 0 failed"). Traces T01 to T31 are byte-identical; `manifest.json` changes in two lines only (spec v1.4, `capacity_g` 776.5). §19, §20, §21.1, §21.3 and §22.1 take §23's changes. §23.10 (accepted by the director for wave 1): an early exit for the reference forecast that returns the identical -1 (D-129). Science: SCI §14.
 
 **v1.3 changes (2026-12-18), Phase 6D free feeding (D-115).** A feed may be any grams, in any order, with mixed flours; only the jar's size and a 5 g scrape are hard limits. Inside the v1.2 domain (effective hydration 40 to 200%, fresh flour share 0.40 or more) every new factor is exactly 1 (or 0), so V1 to V26 and traces T01 to T26 are byte-identical (checked: `diff -rq` against `tests/golden/reference_traces` differs only in `manifest.json`, which now says v1.3 and lists the new parameters). Five traces are added for qa-engineer: T27 to T31.
 - §22 (new): physical limits, one action for every change to the jar, feed strength q, the dry end (a crumb reads `dormant`, cause `dry`), the wet end, blends, the usual range and the live line, stirring, readouts at the extremes, and what 6D retires from §21.4.
@@ -59,7 +59,7 @@ Conventions: grams, °C, seconds in data; rates below are written **per hour**, 
 | `moldy` | bool | | stored | Latched when `mold_risk` reaches 1.0. Never cleared. |
 | `temp_c` | °C | 0..40 | stored | Temperature of the starter itself. Lags the environment. |
 | `since_feed_s` | s | ≥ 0 | stored | Time since the last feed. |
-| `mass_g` | g | ≥ 0.001 | stored | Starter in the jar, hooch included. Changes only at feeds and other actions (§22.2). The info line shows it (§21.1). |
+| `mass_g` | g | ≥ 0.001 | stored | Starter after the last action, hooch included. Changes only at feeds and other actions (§22.2). What is in the jar now is `jar_g(s)` (§23.2), which equals `mass_g` unless the jar ran over; the info line shows it (§21.1). |
 | `culture_hydration` | % | 0..10000 | stored | Water ÷ flour of the culture, blended at each action. v1.2 feeds kept it within 40 to 200; free feeds (§22) can go anywhere, guarded at 10,000. |
 | `flour_mix` | share per flour id | sums to 1 | stored | Flour composition of the culture, blended at each feed. |
 | `feed_u` | 0..1 | [0, 1) | stored | The uniform draw made at the last feed (§17). |
@@ -168,7 +168,7 @@ only if flour_g > 0: since_feed_s = 0;  feed_u, feed_jitter = rng draw (§17)
 ```
 At q = 1 each line gives exactly the v1.2 value (written so that floats match too: `x × (0.3 + 0.7 × 0.0)` is exactly `x × 0.3`).
 `pour_off` and `stir_in` both end with hooch = 0. `pour_off` has no other sim effect (journal only). Its grams leave the jar, so a scale reads `hooch_g` less (§21.3). The keep comes from what's left. `stir_in` adds a little water: at hooch 0.46 it raised culture hydration from 100.0 to 100.8% and changed the next peak by under 0.03 h (V20). Neither choice changes acid or flavor.
-A small keep is simply a big dilution (1 g + 50 g flour + 50 g water peaks in about 18 h at 22 °C). v1.3: the sim clamps `kept_g` to [0.001, mass_g], a numeric guard, so `mass_g` always equals the scale; the 5 g scrape and the 200 g capacity are the UI's (§22.1).
+A small keep is simply a big dilution (1 g + 50 g flour + 50 g water peaks in about 18 h at 22 °C). v1.3: the sim clamps `kept_g` to [0.001, mass_g], a numeric guard, so `mass_g` always equals the scale; the 5 g scrape and the capacity (776.5 g since v1.4) are the UI's (§22.1). v1.4: the clamp's top is `jar_g` (§23.2), so a keep can't include paste that ran over.
 
 ## 7. Rate equations (per hour)
 
@@ -526,7 +526,9 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | V30 | Actions with no flour (§22.2), each at feed_u 0, 0.5, 1: water only on `MATURE` (50 g + 50 g water); water only on a starter 30 h unfed (100 g + 50 g water); pour-out only (keep 100 g); a stir only (keep all 150 g) | q 0. Exactly unchanged: food, starved_h, mold_risk, since_feed_s, maturity, vigor, food_at_feed, vigor_at_feed, feed_u, feed_jitter. Identical results for all three draws (no RNG draw). yeast, lab, acid × kept/total (1e-12). Rise 1, hooch 0, dryness 0, mass = the total. Hydration = (kept water + water) ÷ kept flour × 100 (1e-9). 3 h into a 1:1:1 feed: a stir re-rises to 1.77 to 1.83x at 3.1 to 3.6 h; keep 100 g + 50 g water re-rises to 1.53 to 1.59x at 3.8 to 4.3 h. Water on the starter 30 h unfed: still `hungry` (or `dormant`) at 1 h and 12 h. |
 | V31 | Small feeds on a neglected starter: 1:1:1, then 120 h unfed (`unhealthy`, mold_risk 0.572). A pinch (150 g + 2 g + 2 g), 1:0.1 (100 g + 10 g + 10 g), 1:1:1 (50 g + 50 g + 50 g), and water only (100 g + 50 g water). 72 h after | Every feed lowers mold_risk, by exactly × (0.3 + 0.7 × (1 − q)) (L-9). Pinch: q 0.064 to 0.066, mold 0.546, `unhealthy` at 1, 24 and 72 h. 1:0.1: q 0.41 to 0.42, mold 0.405, `recovering` at 1 h, `unhealthy` again at 72 h (not a rescue). 1:1:1: q 1, mold 0.172, `recovering` at 1 h, `hungry` at 72 h. Water only: mold_risk unchanged, still `unhealthy`. |
 | V32 | Blends: keep 50 g + rye 25 g + whole wheat 15 g + white 10 g + 50 g water on `MATURE`; a rye starter (3 rye conversion feeds), then three 1:1:1 white feeds 12 h apart; 1:1:1 with white, half rye (25 + 25 g), and rye, 24 h | Flour mix: white 35/75, rye 25/75, whole wheat 15/75 (1e-12), sums to 1. Rye share 26/27 after the rye feeds, then a third of the last at each white feed (0.963, 0.321, 0.107, 0.036; 1e-12). Half rye sits between white and rye in both peak time and height for every draw: 5.5 to 5.9 h at 1.96 to 2.00x (white 6.1 to 6.3 h at 2.17x, rye 5.2 to 5.4 h at 1.81x). |
-| V33 | Physical limits (§22.1). `free_feed_bounds` for a jar of 3 g and 150 g. Keep 0 g + 10 g + 10 g. Sweep at 200 g in all: keep 2, 5, 20 g × 40, 50, 60, 100% water, feed_u 1, 30 h | Bounds: keep all 3 g; 5 g to 150 g, capacity 200 g. Keep 0 g becomes 0.001 g: mass 20.001 g, yeast under 0.01, in range. Tallest 200 g free feed 2.80 to 2.95x (measured 2.892x: 2 g + 132 g + 66 g, 50%, at 23.9 h), level 115.7 mm, under RISE_MAX 3.0 and the 125 mm liner top. |
+| V33 | Physical limits (§22.1). `free_feed_bounds` for a jar of 3 g and 150 g. Keep 0 g + 10 g + 10 g. Sweep at 200 g in all: keep 2, 5, 20 g × 40, 50, 60, 100% water, feed_u 1, 30 h | Bounds: keep all 3 g; 5 g to 150 g, capacity 776.5 g (200 g before v1.4). Keep 0 g becomes 0.001 g: mass 20.001 g, yeast under 0.01, in range. Tallest 200 g free feed 2.80 to 2.95x (measured 2.892x: 2 g + 132 g + 66 g, 50%, at 23.9 h), level 115.7 mm, under RISE_MAX 3.0 and the 125 mm liner top (kept as a record of 6D's cap). |
+| V38 | The jar filled to the brim (§23, v1.4): twelve cases, §23.5 | `jar_g`, `overflow_g`, the `rose_over_top` rule, `hooch_g` and the keep clamp on `jar_g`, split invariance. Table and numbers in §23.5. |
+| V39 | The reference forecast's early exit (§23.10): its 17 tests, and 11 starts × 21 actions × 3 draws at 22 °C | `reference_at_peak_s` returns the identical value with and without the exit in every case, and the same steps whenever it returns a time. The exit fires at the listed step (step 0 for the crumb, the pinch and the no-flour actions; 140 and 1,453 to 1,478 mid-run) and never before a peak (47.53 h at the latest). Φ never rises and rise never passes an earlier M at any step. |
 | V34 | Extremes: keep 0.001, 5, 150 g × flour 0, 0.1, 10, 150 g × water 0, 0.1, 50, 150 g (200 g at most), white and a rye and spelt mix: 70 cases, 12 h at the counter and 6 h at 30 °C, checked every step. An all-water jar (0.001 g + 199.999 g water), and water onto it | Every step: every variable finite and in its §1 range, culture_hydration within 0 to 10,000. The all-water jar's hydration sits at the 10,000% guard. Water onto it stays finite. |
 | V35 | Catch-up at both ends: the V29 crumb, and 1:1 at 566.7% | 48 h in one run equals 48 one-hour runs exactly (every field). |
 | V36 | Usual-range notes (§22.7) on `MATURE`, and `jar_hydration` on a starter 36 h unfed (hooch on) | 50/50/50 none. 50/50/20 (60%) none; 50/50/19 `stiff`. 50/50/68.75 (125%) none; 50/50/70 `runny`. 50/49/49 `small_feed`. 10/100/80 (1:10) none; 10/101/79 `big_feed`. 50/100/0 and 50/100/10 `dry`; 50/100/14 `stiff`. Rye 50/100/19 `dry`; rye 50/100/21 `stiff`. 100 g + 50 g water only `runny`. 150/0/0 and 100/0/0 none. 40/20/0 `small_feed`, `stiff`. Every `dry` note matches the sim's `dormant` (`dry`). `jar_hydration` = (kept water + water) ÷ (kept flour + flour) × 100, with the stir-in water when `stir_in` (1e-9). Edge tolerance (QA-P6-51): float noise in the keep reads no note (50.00000000000001 g + 50 g, ratio 0.9999999999999999; 9.999999999999998 g + 100 g, ratio 10.000000000000002; 9.99999999999998 g + 10 g + 4 g, 59.99999999999998%; + 13.75 g, 125.00000000000003%), while 5 g + 4.999 g + 4.999 g reads `small_feed`, 10 g + 100.01 g reads `big_feed`, and 10 g + (100 + 1e-7) g, a ratio past eps, reads `big_feed`. |
@@ -557,7 +559,11 @@ Fixture `MATURE`: start from the stored defaults (food 0.05, yeast 0.9, lab 0.95
 | `fresh_full` | 0.40 | Feed strength q (§22.3). Lower it and smaller feeds earn a full reset; keep it at or below 0.44 or v1.2 feeds change |
 | `dry_zero`, `dry_full`, `dry_dormant`, `dry_ramp` | 20, 40, 0.5, 0.1 | The dry end (§22.4): where `dry_f` is 0 and 1, where a crumb and `dormant` (`dry`) start (h_eff 30), and the `dry_f` span over which fermentation fades in above the crumb (h_eff 30 to 32). Keep `dry_k` at 0 wherever `dry_f` < `dry_dormant`, or a crumb rises |
 | `wet_from`, `wet_to`, `wet_ret_min` | 200, 500, 0.1 | The wet end (§22.5): how fast a thin batter loses its rise. `thin_ref` = 100 + `wet_from` keeps thin_f continuous; change them together |
-| `FREE` capacity, scrape | 200 g, 5 g | Physical limits (§22.1). The capacity goes with RISE_MAX and the 125 mm liner. Proposed for Phase 8: 776.5 g (§23.9) |
+| `FREE` capacity, scrape | 776.5 g (`BRIM_G`), 5 g | Physical limits (§22.1). v1.4: the capacity is the brim (§23.1); 200 g in 6D |
+| `BRIM_G` | 776.5 g | Capacity and the overflow line (§23). Follows `BRIM_ML` × `PASTE_G_PER_ML` if art changes the jar; store the literal |
+| `PASTE_G_PER_ML` | 1.074 | Grams to volume for the level and the brim. Sourced range 1.00 to 1.19 (SCI §14.1) |
+| `little_room` | `BRIM_G` ÷ `RISE_MAX` = 258.8 g | When the quiet "little room to rise" note shows (§23.3) |
+| Spill line (`SPILL_LINE_G`) | 5 g | Smallest overflow that fires `rose_over_top` and gets a journal line (§23.3) |
 | `FREE` usual bands | 1 to 10, 60 to 125% | The quiet notes (§22.7). Copy only; the sim doesn't read them |
 
 Changing a knob means rerunning the §18 vectors.
@@ -569,20 +575,24 @@ Changing a knob means rerunning the §18 vectors.
 - No day and night temperature swing. Each location is one constant temperature.
 - No heat damage. Proofing is capped at 30 °C in game; the curves still behave sensibly to 40 °C.
 - Mold timing is a game rule built on real risk factors, not a prediction.
-- `mass_g` changes only at feeds. A real starter loses about 1 g a day (§21.1).
+- `mass_g` changes only at actions. A real starter loses about 1 g a day (§21.1). Since v1.4 the grams in the jar (`jar_g`) also fall when it runs over (§23.2).
 - Pouring off hooch doesn't make the kept culture stiffer. Measured effect on the next peak: under 0.05 h (V25).
 - The lid off for minutes is not modeled (§21.5).
 - Mixed flours act as their gram-weighted average at once. A real community follows a flour change over days to weeks (§22.6, SCI §12.6).
 - Every action is fully mixed. Real unmixed flour starts slower and leaves dry spots; the game stirs anything loose before the lid seats (§22.8).
 - A flour-only crumb is treated like neglect, conservatively: it can't ferment, and it can mold on an unfed starter's clock (§22.4). Real dry storage (spread thin, air-dried until brittle) is not offered.
 - A very thin starter doesn't separate into layers while it is fed; its hooch follows §5 as before.
+- Overflow (v1.4, §23) is an upper bound on the loss: all of the paste above the brim leaves, none of the gas escapes through it instead, and a dome above the brim is ignored (the lid presses it flat).
+- One paste density (1.074 g/mL) for every mix and every flour (§23.1).
+- The 1.5 h thermal lag is kept for any mass. A full jar (about 777 g) really warms and cools more slowly, about 2.4 h by volume over surface (SCI §14.1, low). This only stretches a cold `dormant` by tens of minutes.
+- A spill doesn't change `mold_risk`. Real dried starter on the rim is where discoloration shows first, so copy says to wipe it (SCI §14.1).
 
 ## 21. Phase 6: hands-on care
 
 What the info line (D-086), the screw lid (D-088, D-089) and the feed by hand (D-088) need from the sim. Nothing here changes a stored variable, a rate, the feed rule or a state rule. Science is in SCI §12.
 
 ### 21.1 Weight on the info line
-- Show `mass_g` in whole grams. It is the starter, hooch included, without the jar.
+- Show `jar_g` (§23.2) in whole grams. It is the starter, hooch included, without the jar. It equals `mass_g` unless the jar ran over since the last action (v1.4).
 - `mass_g` changes only at feeds. A real starter loses a little between feeds: CO2 of about 2% of the fed flour by the peak, and evaporation of about 0.25% of its water per day under a lid that doesn't seal, with none measurable in the fridge (SCI §12.1, low). For 150 g fed 1:1:1, a kitchen scale would read 150 g after the feed, 149 g after the peak, and about 147 g after a week unfed.
 - So the line is exact right after a feed and within 1 g over a normal day. That is honest enough for a number shown in whole grams, so the sim does not drift. Copy must not claim the weight is exact after time has passed, or that it changes on its own.
 
@@ -603,9 +613,9 @@ After a fridge-to-counter move, temp_c is 9 °C at 30 min, 13 °C at 1 h, 17 °C
 
 ### 21.3 Hooch grams
 ```
-hooch_g = HOOCH_MASS_FRAC × hooch × mass_g        HOOCH_MASS_FRAC = 0.3   (tuned)
+hooch_g = HOOCH_MASS_FRAC × hooch × jar_g        HOOCH_MASS_FRAC = 0.3   (tuned; jar_g = mass_g before v1.4, §23.2)
 ```
-- Hooch separates out of the starter, so it is part of `mass_g` while it is in the jar (SCI §12.1). After a pour-off, the scale reads `mass_g − hooch_g`, and the keep is measured from that. After a stir-in, it reads `mass_g`.
+- Hooch separates out of the starter, so it is part of `jar_g` while it is in the jar (SCI §12.1). After a pour-off, the scale reads `jar_g − hooch_g`, and the keep is measured from that. After a stir-in, it reads `jar_g`.
 - 0.3 matches the drawn band: hooch 1 is a third of the column (1 cm of 3 cm at 150 g), and hooch is a little lighter than paste. Examples at 150 g: 4.5 g at the visible threshold (0.1), 20.7 g at 36 h unfed (0.46), 45 g at 1.0.
 - Once totals vary (6C, 50 to 200 g), the band should be drawn as a share of the column (hooch × level / 3) rather than a fixed 10 mm, or a 50 g starter would show a band as tall as itself. That's the art director's and T2's call; the grams above assume it.
 - The sim's `pour_off` keeps the culture's hydration. Taking the hooch water out of the kept part instead (paste 72% at 36 h) moves the next peak by under 0.05 h (V25), so the sim doesn't.
@@ -662,14 +672,14 @@ Every v1.3 change is exactly 1 (or 0) inside the v1.2 domain (effective hydratio
 
 | Limit | Value | Kind | Why |
 |---|---|---|---|
-| Capacity | 200 g in all (`FREE.capacity_g`) | UI, a gentle stop | Bakers use a jar that holds about 3× the starter (SCI §12.6: [KA24S], [PLJ]). 200 g fills 40 mm of classic_jar, and RISE_MAX 3.0x would reach 120 mm, under the 125 mm liner top. The tallest free feed swept (V33: keep 2 g + 132 g flour + 66 g water, 50%) peaks at 2.89x, 115.7 mm. A stir on a jar already over 200 g is allowed (tech-architect: total at most max(200, the jar)). |
+| Capacity | 776.5 g in all (`FREE.capacity_g` = `BRIM_G`, v1.4, §23.1). 6D's value, 200 g, is kept below as a record | UI, a gentle stop | 6D: bakers use a jar that holds about 3× the starter (SCI §12.6: [KA24S], [PLJ]). 200 g fills 40 mm of classic_jar, and RISE_MAX 3.0x would reach 120 mm, under the 125 mm liner top. The tallest free feed swept (V33: keep 2 g + 132 g flour + 66 g water, 50%) peaks at 2.89x, 115.7 mm. A stir on a jar already over 200 g is allowed (tech-architect: total at most max(200, the jar)); moot since v1.4, because `jar_g` is never over 776.5 g (§23.3). |
 | Scrape | 5 g of whatever is in the jar (`FREE.scrape_g`); under 5 g, all of it | UI | What a spoon can't get out: a 0.5 to 1 mm film on the 77 mm floor plus the corner, about 2.5 to 5 g (SCI §12.6, low). 5 g is The Perfect Loaf's small keep [PLS] and the 6C floor. It applies to the total contents, so a pour-out after an addition also stops at 5 g. |
-| Overflow | Not modeled | Recommendation | `rise` is clamped to RISE_MAX every step, and no feed under the cap reaches it. Real overflow (over the rim, lifting the lid, down the glass) would punish experimenting, and "as much as fits, with room to rise" already says why the cap is there. |
+| Overflow | Modeled since v1.4: `jar_g`, `overflow_g` and `rose_over_top` (§23.2, §23.3) | Sim | The user's call (D-128): pouring stops only at the glass edge, and paste that rises past the brim runs down the outside. 6D's reason for not modeling it (a 200 g cap never reached the liner top) no longer holds. |
 | Numeric guards | keep ≥ 0.001 g; `culture_hydration` ≤ 10,000%; rates read h_eff clamped to 1 to 1000% | Sim only | Any grams give finite numbers (V34), and `mass_g` always equals the scale. |
 
-`free_feed_bounds(jar_g)` returns the keep's floor min(5, jar_g), its top jar_g, and the 200 g capacity.
+`free_feed_bounds(jar_g)` returns the keep's floor min(5, jar_g), its top jar_g, and the capacity: 776.5 g since v1.4 (200 g in 6D). Here jar_g is §23.2's `jar_g(s)`, less `hooch_g` after a pour-off.
 
-Phase 8 proposal (not in force): capacity 776.5 g to the brim, and overflow modeled through `jar_g` (§23).
+v1.4 (D-128): capacity 776.5 g to the brim, and overflow modeled through `jar_g` (§23).
 
 ### 22.2 One action
 
@@ -773,16 +783,16 @@ d rise gas term × liq_f;   act × thin_f
 - V27 to V37 (§18). Their ranges are the sim's own outputs, tuned for game; only the directions are sourced (SCI §12.6). `python3 -I tools/sim-reference/sim.py vectors` ends "== Checks: 1879 run, 0 failed".
 - New traces for qa-engineer: T27 (1:0.1 and 1:50 at the edges), T28 (a flour-only crumb to mold), T29 (a crumb woken with water, then fed), T30 (a stir, water, a pour-out, a pinch and a 1,000% soup), T31 (mixed flours, 54 to 300%). `trace` writes 31 traces, 4,619 rows.
 
-## 23. Phase 8: a jar filled to the brim, sharing, starting over (v1.4, proposed)
+## 23. Phase 8: a jar filled to the brim, sharing, starting over (v1.4)
 
-**Status: proposed, not accepted.** Nothing here is in force until the director accepts it. `sim.py` is unchanged in this round. The numbers below come from a scratch run that imports `sim.py` read-only and patches the readers listed in §23.2 (2026-12-22). Science: SCI §14. Agreed with game-designer (mechanics §17.3); tech-architect picks the storage (§23.2).
+**Status: accepted (D-128, 2026-12-22).** `sim.py` v1.4 implements §23.1 to §23.3 (commit 4d1a06c), and the numbers in §23.5 are its V38 output. Science: SCI §14. Agreed with game-designer (mechanics §17.3); tech-architect chose the closed form (architecture §18). §23.10 (the early exit, D-129) was accepted by the director for wave 1.
 
 ### 23.1 Constants
 
 | Name | Value | Kind | Basis |
 |---|---|---|---|
 | `BRIM_ML` | 723 mL | art | The jar's volume to the lip top, measured on `jar_v0.glb` by art-director (162 mm above the inner floor; straight body to 129 mm, then the shoulder). |
-| `PASTE_G_PER_ML` | 1.074 g/mL | sourced range, value tuned | The existing 0.2 mm per g level scale. A bubbly starter is 1.00 to 1.06 times water [KAW], an air-free 1:1 paste about 1.19, so a just-stirred paste with about 10% air sits between (SCI §14.1, low to medium). One value for every mix (§23.10). |
+| `PASTE_G_PER_ML` | 1.074 g/mL | sourced range, value tuned | The existing 0.2 mm per g level scale. A bubbly starter is 1.00 to 1.06 times water [KAW], an air-free 1:1 paste about 1.19, so a just-stirred paste with about 10% air sits between (SCI §14.1, low to medium). One value for every mix (§20). |
 | `BRIM_G` | 776.5 g | derived | 723 × 1.074 = 776.502. Store the literal 776.5, never the product, so no float noise reaches the UI or a trace manifest. |
 | `FREE.capacity_g` | 200 g → **776.5 g** | UI, a gentle stop | The user's call: pouring stops only at the glass edge. |
 
@@ -805,7 +815,7 @@ jar_g(s)      = min(mass_g, BRIM_G / peak_rise)
 overflow_g(s) = mass_g - jar_g(s)               grams that ran over since the last action
 ```
 
-Checked in scratch: the per-step rule and the closed form agree to 1e-9 on every 60 s step in seven scenarios (brim-full 1:1:1 at 22 °C and 30 °C, 1:2:2 at 250 g, 1:5:5 at 550 g, a third-full 1:1:1, a 1:34 stiff feed, brim-full then the fridge after 1 h).
+`sim.py` v1.4 implements the closed form (`jar_g()`, `overflow_g()`). Checked in scratch in the design round: the per-step rule and the closed form agree to 1e-9 on every 60 s step in seven scenarios (brim-full 1:1:1 at 22 °C and 30 °C, 1:2:2 at 250 g, 1:5:5 at 550 g, a third-full 1:1:1, a 1:34 stiff feed, brim-full then the fridge after 1 h).
 
 - **No new stored field.** `mass_g` keeps its meaning: grams after the last action (D-091 holds: it never drifts between actions). Everything that means "what is in the jar now" reads `jar_g(s)`: the info line's weight (§21.1), `hooch_g` (§21.3), the keep's top in `free_feed_bounds` and the keep clamp in `feed()` (`_kept`), the level and band drawing, and a share card's weight. The next action then sets `mass_g = kept + flour + water` as today, so the loss becomes permanent there.
 - A stored `overflow_g` (game-designer's first form) gives identical numbers. Tech-architect's choice; the closed form needs no save migration.
@@ -821,9 +831,21 @@ Checked in scratch: the per-step rule and the closed form agree to 1e-9 on every
 |---|---|---|
 | Capacity | kept + flour + water ≤ 776.5 g | Every action stirs (§22.2), so the stop counts the stirred grams at rise 1, not the height of a risen dome. The old "stir allowed on a jar over 200 g" rule (§22.1) becomes moot: `jar_g` is never over 776.5. |
 | `little_room` note (game-designer) | jar_g after the action > BRIM_G ÷ RISE_MAX = 258.8 g | A jar should hold about 3 times the starter [KA24S]. At 258.8 g even the sim's highest rise (3.0x) just fits, so the note is honest at its edge. A note, never a stop; word it "little room to rise", never "it will overflow". |
-| Spill line | `overflow_g` ≥ 5 g, rounded to 10 g in copy | Tuned. Under 5 g reads as a smear, not an event. |
+| Spill line (`SPILL_LINE_G`) | `overflow_g` ≥ 5 g, rounded to 10 g in copy | Tuned. Under 5 g reads as a smear, not an event. |
 
-What fits without spilling after a 1:1:1 feed at 22 °C (scratch, feed_u 0.5): white 356.7 g (peak 2.177x), whole wheat 389.4 g (1.994x), spelt 389.2 g (1.995x), rye 427.0 g (1.818x).
+**`rose_over_top` (D-128).** The event fires on the one 60 s step where the overflow since the last action first reaches the spill line:
+
+```
+rose_over_top(before, after) = overflow_g(before) < 5 g <= overflow_g(after)      evaluated on every step, catch-up included
+```
+
+- It fires at most once between two actions: `mass_g` doesn't change between actions and `peak_rise` never falls, so `overflow_g` never falls. A later rise with no feed (the fridge case, §23.5) adds to the spill but fires nothing new.
+- An action resets it: the next action sets `mass_g` to what was kept plus what was added and `peak_rise` to 1, so `overflow_g` is 0 again.
+- The journal line is written at the next action (commit or discard) from the total `overflow_g` then (game-mechanics §17). The total is final only at that action, never at the first exit from `at_peak`.
+- A brim-full feed spills from its first step (rise > 1 after 60 s) and fires 3 minutes after the feed. A spill under 5 g never fires (V38 case 6).
+- `sim.py`: `rose_over_top(before, after)`, `SPILL_LINE_G`, `little_room(total_g)`, `LITTLE_ROOM_G`.
+
+What fits without spilling after a 1:1:1 feed at 22 °C (design-round scratch, feed_u 0.5): white 356.7 g (peak 2.177x), whole wheat 389.4 g (1.994x), spelt 389.2 g (1.995x), rye 427.0 g (1.818x).
 
 ### 23.4 Copy guard (rule 5)
 - Allowed: "About {g} g ran down the jar." "Wipe it up." What ran out is discard.
@@ -832,29 +854,28 @@ What fits without spilling after a 1:1:1 feed at 22 °C (scratch, feed_u 0.5): w
 ### 23.5 Vectors and traces
 
 - **V33** changes in one check: capacity 200 g → 776.5 g. Its "tallest 200 g free feed stays under the 125 mm liner top" check stays true and stays as a record.
-- **Traces T01 to T31 are byte-identical.** No trace holds more than 200 g, so `jar_g` = `mass_g` in all of them. Checked in scratch with the §23.2 readers and the 776.5 g capacity patched in: `vectors` gives "1879 run, 1 failed" (only V33's capacity check), and `trace` output differs from `tests/golden/reference_traces` only in `manifest.json` (`capacity_g`).
-- **V38 (new)**, from `MATURE` at 22 °C, `counter`, loose lid, white_bread, feed_u 0.5 unless noted:
+- **Traces T01 to T31 are byte-identical.** No trace row has `mass_g` × `peak_rise` above 544.6 g (T06: 210 g at 2.59x), under 776.5 g, so `jar_g` = `mass_g` in all of them. `trace` then `diff -rq OUTDIR tests/golden/reference_traces`: all 31 traces identical; `manifest.json` differs in two lines only, `"spec"` (v1.3 → v1.4) and `"capacity_g"` (200.0 → 776.5). The director chose to regenerate the manifest (2026-12-22), so it records the constants that wrote it.
+- **V38 (new).** From `MATURE` at 22 °C, `counter`, loose lid, white_bread, feed_u 0.5 unless noted. A brim-full start is `MATURE`'s culture with more of it in the jar: `mass_g` set to 776.5 g, every concentration unchanged (a 258.8 g keep from 150 g would clamp). Its feed is 776.5 ÷ 3 = 258.8333 g of each, which sums to exactly 776.5. Values in brackets are feed_u 0, 0.5, 1. With V38, `vectors` ended "== Checks: 1955 run, 0 failed"; with V39 (§23.10) it ends "== Checks: 2058 run, 0 failed".
 
-| Case | Expected (measured in scratch) |
-|---|---|
-| Brim-full 1:1:1: 258.833 g + 258.833 g + 258.833 g (776.5 g) | Overflow from the first step (rise > 1). jar_g at 1 h 670 to 680 g (675.3), at 4 h 440 to 447 (443.6), at 24 h 355 to 359 (356.74); overflow at 24 h 417 to 422 (419.76); peak_rise 2.17 to 2.19x. jar_g never rises between actions. |
-| The same, feed_u 0 and 1 | 24 h: jar_g 358.0 and 355.6 g (±1 g) |
-| The same, `derive()` every hour for 48 h | Identical to an 86.28 g + 86.28 g + 86.28 g feed (V23: only ratios matter) |
-| The same, 72 h | hooch 1.0; `hooch_g` 107.0 g on jar_g (not 232.9 g on mass_g) |
-| A keep of 500 g after 24 h | Clamped to jar_g 356.74 g |
-| 50 g + 100 g + 100 g (250 g) | No overflow in 48 h (peak 2.353x; 588 g-equivalent < 776.5) |
-| 50 g + 250 g + 250 g (550 g) | Overflow starts 5.3 to 5.5 h; overflow at 48 h 235 to 240 g (237.3) |
-| Brim-full 1:1:1, 1 h at the counter, then `fridge` 48 h | Overflow 181 to 187 g (183.6); it keeps creeping while the jar cools (1.5 h lag) |
-| The same, after 24 h in the `fridge`, back to `counter` 12 h | A second rise with no feed: peak 1.72 to 1.76x (1.740) about 6 h after the move. Overflow grows from 183.6 g to 328 to 333 g (330.3). So a spill total is final only at the next action, never at the first exit from `at_peak`. |
-| Brim-full 1:1:1 at 30 °C (`env_at(30, 60)`), temp_c 30 | 24 h: jar_g 346 to 350 g (348.1), peak 2.22 to 2.24x |
-| Any action with kept + flour + water ≤ 258.8 g, any flours and hydration, 48 h | overflow_g exactly 0 (RISE_MAX bound) |
-| Split invariance | 5-day runs split at any point: jar_g and overflow_g identical (V17) |
+| # | Case | Expected (`sim.py` v1.4) |
+|---|---|---|
+| 1 | Brim-full 1:1:1 (3 × 258.833 g = 776.5 g), 72 h | All in the jar at rise 1; overflow from the first step (1.79 g after 60 s). jar_g at 1 h 670 to 680 g (675.30), at 4 h 440 to 447 (443.64), at 24 h 355 to 359 (356.744); overflow at 24 h 417 to 422 (419.756); peak_rise 2.17 to 2.19x (2.1766). `mass_g` never changes, `overflow_g` never falls and `jar_g` never rises between steps. `rose_over_top` exactly once, on step 3 (0.05 h). |
+| 2 | The same, feed_u 0 and 1 | jar_g at 24 h 358.0 and 355.6 g (±1 g; 357.98, 355.58). One event each, at 0.05 h. |
+| 3 | The same vs 3 × 86.28 g (258.8 g), every hour for 48 h | `derive()`, the smells and the smell check identical; rise within 1e-12 (V23: only ratios matter). The small feed never spills. |
+| 4 | Case 1 at 72 h | hooch 1.0; `hooch_g` 106.5 to 107.5 g (107.02) = 0.3 × hooch × jar_g exactly (on mass_g it would be 232.95 g). |
+| 5 | A keep of 500 g after 24 h | Clamped to jar_g 356.2 to 357.3 g (356.744), exactly `jar_g`; after the action overflow 0 and `mass_g` = the keep. `free_feed_bounds(jar_g)`: keep 5 g to jar_g, capacity 776.5 g. `feed_strength` reads the clamped keep. |
+| 6 | 50 g + 100 g + 100 g (250 g), 48 h | No overflow and no event; peak 2.34 to 2.37x (2.3406, 2.3526, 2.3638), 585 to 591 g-equivalent. Under the line, from a start of 400 g: 1:1:1 of 361 g spills 3.5 to 4.9 g (4.256) with no event; 362 g spills 5.0 to 6.0 g (5.256) and fires once (6.15 h). |
+| 7 | 50 g + 250 g + 250 g (550 g), 48 h | Overflow starts 5.25 to 5.6 h (5.55, 5.40, 5.27), one event 0.1 h later; overflow at 48 h 235 to 240 g (235.22, 237.32, 239.24). |
+| 8 | Case 1, 1 h at the counter, then `fridge` 48 h | Overflow 100.6 to 101.8 g at 1 h; 181 to 187 g (181.75, 183.58, 185.42) at 24 h and the same at 48 h: it keeps creeping while the jar cools (the 1.5 h lag), then stops. peak_rise 1.30 to 1.32x. One `rose_over_top`, at 0.05 h, still at the counter; none in the fridge. |
+| 9 | The same with 24 h in the `fridge`, then `counter` 12 h | A second rise with no feed: peak 1.72 to 1.76x (1.7433, 1.7404, 1.7371) 5.2 to 5.4 h after the move (5.40, 5.28, 5.18). Overflow grows from 183.6 g to 328 to 333 g (331.08, 330.33, 329.48). No second event. |
+| 10 | Brim-full 1:1:1 at 30 °C (`env_at(30, 60)`, temp_c 30), 24 h | jar_g 346 to 350 g (348.97, 348.14, 347.35), peak 2.22 to 2.24x. |
+| 11 | Any action of 258.8 g in all: 3 starts (`MATURE`, rye-converted, 36 h unfed) × keep 5, 50, 150 g × white, rye, and a rye-whole wheat-spelt mix × 40, 60, 100, 200% water; 48 h at the counter and 24 h at 30 °C (108 runs) | `overflow_g` exactly 0 at every step, no event (RISE_MAX bound). `LITTLE_ROOM_G` = 258.83 g; `little_room(258.8)` false, `little_room(258.9)` true. |
+| 12 | Split invariance: case 1 for 120 h at the counter, and 1 h counter + 24 h fridge + 95 h counter, each split at random (1 to 180 steps) | Every field, `jar_g`, `overflow_g` and the event count (1) identical to one run (V17). |
 
-### 23.6 Known simplifications (add to §20 when accepted)
-- The loss is an upper bound: all of the paste above the brim leaves, none of the gas escapes through it instead, and a dome above the brim is ignored (the lid presses it flat).
-- One density (1.074 g/mL) for every mix and every flour.
-- The 1.5 h thermal lag is kept for any mass. A full jar (about 777 g) really warms and cools more slowly, about 2.4 h by volume over surface (SCI §14.1, low). This only stretches a cold `dormant` by tens of minutes.
-- A spill doesn't change `mold_risk`. Real dried starter on the rim is where discoloration shows first, so copy says to wipe it (SCI §14.1).
+Planted-bug check (scratch copies of `sim.py`, 2026-12-22): `hooch_g` on `mass_g` fails 2 checks, the keep clamp on `mass_g` 2, `jar_g` from `rise` instead of `peak_rise` 35, the event without its `before < 5 g` test 15, `BRIM_G` as the product 776.502 3.
+
+### 23.6 Known simplifications
+Folded into §20 (v1.4): the loss as an upper bound, one density, the thermal lag kept for any mass, no effect on `mold_risk`.
 
 ### 23.7 Share card (sim side)
 
@@ -879,11 +900,71 @@ What the sim can honestly give a card, and what it must block. Game-designer own
 - Start over resets: the starter (preset state), `mass_g` to the preset's grams, age to Day 1. The jar is washed (SCI §14.5). No sim value carries over.
 - Hunger, hooch, the fridge and `unhealthy` are all fixable by feeding (§10, V31). A start-over confirm may say so; it must not imply the old starter was unsafe unless it was `moldy`.
 
-### 23.9 Knobs (add to §19 when accepted)
+### 23.9 Knobs
+Folded into §19 (v1.4): `BRIM_G`, `PASTE_G_PER_ML`, `little_room`, the spill line, and `FREE` capacity 776.5 g.
 
-| Knob | Value | Effect |
-|---|---|---|
-| `BRIM_G` | 776.5 g | Capacity and the overflow line. Follows `BRIM_ML` × `PASTE_G_PER_ML` if art changes the jar. |
-| `PASTE_G_PER_ML` | 1.074 | Grams to volume for the level and the brim. Sourced range 1.00 to 1.19. |
-| `little_room` | BRIM_G ÷ 3 = 258.8 g | When the quiet note shows. |
-| Spill line | 5 g | Smallest overflow that gets an event line. |
+### 23.10 The reference forecast's early exit (D-129; accepted, director, wave 1)
+
+**Status: accepted (director, Phase 8 wave 1, 2026-12-22).** T1 builds it in `Forecast.reference_at_peak_s()`. `sim.py` has the reference: `early_exit_bounds()`, `rise_bounds()` and `reference_at_peak_s(after_feed, early_exit)`, checked by V39 (§18).
+
+**The wait.** `Forecast.reference_at_peak_s(after_feed)` copies the post-feed state, sets `temp_c` to 22 °C and steps at the `counter` until the first `at_peak` step, for at most 2,880 steps (48 h). A feed that can never peak (D-129: a crumb, a pinch) runs all 2,880 steps before it returns -1.
+
+**The exit.** Before deriving each step, compute two upper bounds on every later `rise`. Return -1 when either is at or under the `at_peak` floor (rise > 1.15, §12.1) less a 1e-6 margin.
+
+```
+once per call (flour_mix and culture_hydration don't change between actions, §7):
+  sp, ab, rt  = speed, absorb, retain of the flour mix                        (§4)
+  h_eff       = clamp(culture_hydration / ab, 1, 1000)                        (§22.4)
+  dry_f, liq_f, thin_f = hyd_extremes(h_eff);   dry_k = dry_ferm(dry_f)       (§22.4, §22.5)
+  hyd_ret     = clamp((100 / h_eff)^0.5, 0.6, 1.35)                           (§5)
+  C = gas_gain × rt × hyd_ret × liq_f × dry_k / (eat × sp × thin_f)
+  K = gas_gain × rt × hyd_ret × liq_f × dry_k² × ferm(22) × (1.5 + lab_gas × 1.5)
+
+at step i, before derive():
+  phi = rise + C × food
+  m   = max(rise, 1 + K × food / (ks_food + food) / leak)
+  if phi <= 1.15 - 1e-6 or m <= 1.15 - 1e-6:  return -1
+```
+
+**Proof that it returns the identical -1.** The run is at exactly 22 °C: `temp_c` is set to 22 and the counter is 22 °C, so §7 step 7 keeps it at 22.0. Between actions `flour_mix` and `culture_hydration` never change, so C, K and ferm(22) are constants. `at_peak` needs rise > 1.15. So it is enough to show that each bound, from step i on, is never exceeded by `rise`. Write G for the gain in r_rise (gas_gain × gas × rt × hyd_ret × liq_f × dry_k), D for the food use (−r_food = eat × act × sp), L = leak × (rise − 1) × (1 + leak_acid × acid) ≥ 0, and dt = 1/60 h.
+
+1. **rise' ≤ rise + dt × G.** rise' = clamp(rise + dt × (G − L), 1, 3). rise ≥ 1 and G ≥ 0, so the lower clamp only lifts it to 1 ≤ rise + dt × G, and the upper clamp only lowers it.
+2. **G ≤ C × D.** From §7, G ÷ D = C × (y + 0.35 l) ÷ (y + 0.6 l) × v ÷ min(1, 0.5 + 0.5 v) × mat_f, and every factor after C is at most 1 (l ≥ 0.001; v ≤ 1; mat_f ≤ 1). When D = 0, G = 0 too: both carry f, sf and dry_k.
+3. **The food clamp never binds at 22 °C.** D ≤ eat × 1.35 × 2.4 × ferm(22) × (food ÷ ks_food) × (1100 ÷ 300), using sp ≤ 1.35, y + 0.6 l ≤ 2.4, sf ≤ food ÷ ks_food and thin_f ≤ 3.67. So dt × D ≤ 0.937 × food, and food' = food − dt × D exactly.
+4. **Bound Φ never rises.** From 1 to 3: Φ' = rise' + C × food' ≤ rise + dt × G + C × food − C × dt × D ≤ Φ. So rise at any later step ≤ Φ there ≤ Φ at step i.
+5. **Bound M is never passed.** Food never rises (r_food ≤ 0), so sf never rises, and with y, l ≤ 1.5, v ≤ 1, mat_f ≤ 1: G ≤ K × sf_i at every later step. Let R = 1 + K × sf_i ÷ leak. With L ≥ leak × (rise − 1), rise' ≤ max(1, (1 − dt × leak) × rise + dt × leak × R), a weighted mean of rise and R (dt × leak = 0.0014). So rise ≤ M implies rise' ≤ M, and by induction rise stays ≤ M from step i on.
+6. If either bound at step i is ≤ 1.15 − 1e-6, neither step i nor any later step can be `at_peak`, so the full loop also returns -1. A state that turns moldy mid-run freezes (§7) and has no rise phase, so it can't peak either, and the bounds still hold.
+
+The 1e-6 margin is far above float rounding. Measured over 1,493 full 48 h runs (below): Φ rose by at most 2.2e-16 in one step, and `rise` never passed an earlier M (largest excess 0.0).
+
+**Scope.** Only `reference_at_peak_s`, because the proof needs a constant 22 °C. `peak_window` and `peak_s_at` run at the place's temperature with `temp_c` moving. There, step 3 holds only while ferm(T) ≤ 0.947 (T ≤ 23.05 °C), and K would need ferm's highest value over the path. `peak_window` already returns early for `dormant`, `hungry`, `unhealthy` and `moldy` (NO_WINDOW_STATES); `peak_s_at` (the feed comparison) doesn't. Not proposed unless the iPhone shows a wait there.
+
+**What it saves (Python mirror of `reference_at_peak_s`, scratch, 2026-12-22).** 693 fixed cases (11 start states × 21 actions × 3 draws) and 800 seeded random cases (seed 129: random feeds and places before a random action): 1,493 cases, 0 differences.
+- The 800 cases that return -1: 2,304,000 steps without the exit, 30,720 with it (98.7% fewer). Most exit at step 0.
+- The other 693 cases return a time: the exit never fires, so the same steps and the same answer.
+- Not caught: 5 of the 800 still run all 2,880 steps. Each rises past 1.15 but never reaches `at_peak` in 48 h, like a 120 h unfed starter (vigor 0.33) fed a near-crumb at 31.2% (it tops out at 1.16 to 1.17x), or a starter at the vigor floor on a 32% paste. Only a run tells those apart from the same feed that peaks at 47.5 h (test 15).
+- Cost: two bounds per step (about ten float operations, beside a full `Sim.step` and `derive`), and two constants once per call.
+
+**Tests for T1.** Each runs `reference_at_peak_s` with and without the exit and expects the identical value, and the exit at the step listed. Starts at 22 °C. `36 h unfed`: 1:1:1 (50 + 50 + 50) on `MATURE`, then 36 h at the counter. `14 d fridge`: 1:1:1, 1 h counter, 336 h fridge. `120 h unfed`: 1:1:1, then 120 h at the counter. `vigor 0.15`: `MATURE` with vigor and vigor_at_feed 0.15. `rye`: three rye conversion feeds (V22). White flour unless named; feed_u 0.5 unless listed as (0, 0.5, 1).
+
+| # | Start | Action (kept + flour + water) | Returns | The exit |
+|---|---|---|---|---|
+| 1 | `MATURE` | Crumb: 50 + 100 + 0 (20%) | -1 | Step 0: C = K = 0, Φ = M = 1.0 |
+| 2 | `MATURE` | 50 + 100 + 12 (29.6%, still a crumb) | -1 | Step 0: C = K = 0 |
+| 3 | `MATURE` | 50 + 100 + 13 (30.4%, the dry ramp) | -1 | Step 0, by M only: Φ 1.3159 (C 0.3949), M 1.1338 (K 0.0118). The full run tops out at 1.029x |
+| 4 | `MATURE` | Pinch: 150 (all) + 2 + 2 | -1 | Step 0, by Φ: food 0.026, Φ 1.0731 (M 5.41) |
+| 5 | `36 h unfed` | Pinch: 150 + 2 + 2 | -1 | Step 0, Φ 1.0731 |
+| 6 | `MATURE` | Stir only: 150 + 0 + 0 | -1 | Step 0: food 0, Φ = M = 1.0 |
+| 7 | `MATURE` | Water only: 100 + 0 + 50 | -1 | Step 0 |
+| 8 | `MATURE` | 1:1 at 567%: 20 + 20 + 160 | -1 | Step 0, by Φ: 1.0506 (C 0.0759; M 1.546) |
+| 9 | `MATURE` | All water: 0.001 + 0 + 199.999 | -1 | Step 0 |
+| 10 | `vigor 0.15` | 1:0.1: 100 + 10 + 10 | -1 | Step 140 (0, 0.5, 1): Φ falls as the food is used |
+| 11 | `rye` | 1:1 at 33%: 20 + 20 white + 0 | -1 | Step 1478, 1465, 1453 (0, 0.5, 1) |
+| 12 | `MATURE` | 1:1:1: 50 + 50 + 50 | 22,380, 21,960, 21,600 s | Never fires (Φ 2.875) |
+| 13 | `MATURE` | 1:10:10: 10 + 100 + 100 | 49,200, 47,640, 46,200 s | Never fires |
+| 14 | `MATURE` | 1:0.1: 100 + 10 + 10 | 5,280, 5,280, 5,220 s | Never fires |
+| 15 | `14 d fridge` | 50 + 100 + 14 (31.2%) | -1, 171,120, 167,220 s (47.53 h at 0.5) | Never fires; feed_u 0 runs all 2,880 steps |
+| 16 | `120 h unfed` | 50 + 100 + 14 (31.2%) | -1 (all three) | Never fires: all 2,880 steps (tops out at 1.16 to 1.17x) |
+| 17 | Moldy | Any | -1 | Before the loop, as today |
+
+V39 runs these 17 tests in `sim.py`, and a sweep of 11 starts × 21 actions × 3 draws (693 cases, 334 of them -1): the same value with and without the exit in every case, the same steps whenever a time comes back, and both bounds checked at every step of the full runs (largest Φ rise 0.0, largest rise above an earlier M 0.0). The exit cuts those -1 runs from 961,920 steps to 19,220. Any change to the §7 rates, the §12.1 `at_peak` rule, `RANGES` or the reference temperature means redoing the proof; tests 1 to 17 catch a drift in the meantime.

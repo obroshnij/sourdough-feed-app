@@ -3,8 +3,8 @@ extends RefCounted
 ## 6D's only limits on a feed (D-115; spec v1.3 §22.1, §22.7; architecture §17.3; data-models §4.3). Pure, never
 ## saved. Replaces 6C's FeedBounds (removed in 6D's wave 3).
 ##
-## The hard limits are physical: the jar holds JAR_CAPACITY_G in all, and a pour-out always leaves SCRAPE_G of the
-## total. There is no flour minimum, no hydration range and no ratio cap, so a feed with no flour (an adjust) is
+## The hard limits are physical: the jar holds BRIM_G in all (spec v1.4 §23.3; it was 200 g in 6D), and a pour-out
+## always leaves SCRAPE_G of the total. There is no flour minimum, no hydration range and no ratio cap, so a feed with no flour (an adjust) is
 ## valid. The usual range (flour / kept 1 to 10, the jar's hydration 60 to 125%) only ever gives soft notes.
 ##
 ## FeedAction.validate() ends with check(). notes() runs Sim.feed() from spec §22 on a copy.
@@ -29,32 +29,41 @@ static func hooch_g(s: StarterState) -> float:
 	return SimConstants.HOOCH_MASS_FRAC * s.hooch * Sim.jar_g(s)
 
 
-## The jar a feed starts from: mass_g, less hooch_g() after a pour-off of hooch the jar shows. Hooch under
-## CatchUp.HOOCH_VISIBLE stays in the keep, as begin_feed() leaves it (QA-P6-44: otherwise a jar over 200 g with
-## a trace of hooch refused every commit).
+## The jar a feed starts from: Sim.jar_g() (what is in the jar now, spec v1.4 §23.2), less hooch_g() after a
+## pour-off of hooch the jar shows. Hooch under CatchUp.HOOCH_VISIBLE stays in the keep, as begin_feed() leaves
+## it (QA-P6-44: otherwise a full jar with a trace of hooch refused every commit). A different function from
+## Sim.jar_g(), despite the name.
 static func jar_g(s: StarterState, hooch_choice: StringName) -> float:
+	var in_jar: float = Sim.jar_g(s)
 	if hooch_choice == &"pour_off" and s.hooch >= CatchUp.HOOCH_VISIBLE:
-		return s.mass_g - hooch_g(s)
-	return s.mass_g
+		return in_jar - hooch_g(s)
+	return in_jar
+
+
+## Spec v1.4 §23.3, sim.py's little_room(total_g): the quiet "little room to rise" note (COUNTER_NOTE_ROOM), never
+## a stop. True when the stirred grams after the action (jar_g then, since the action resets peak_rise to 1) are
+## over LITTLE_ROOM_G, BRIM_G / RISE_MAX (258.8 g): at or under it even the sim's highest rise fits under the brim.
+static func little_room(total_g: float) -> bool:
+	return total_g > SimConstants.LITTLE_ROOM_G
 
 
 ## What FeedAction.validate() calls after its moldy, canonical-id, non-negative and hooch-choice checks (from
 ## p6d_core). Each limit has CHECK_TOL_G:
-## - the keep from KEPT_MIN_G (Sim.feed()'s floor, spec §22.1) to state.mass_g, else REASON_KEEP_RANGE;
+## - the keep from KEPT_MIN_G (Sim.feed()'s floor, spec §22.1) to Sim.jar_g(state), else REASON_KEEP_RANGE;
 ## - the total at least min(SCRAPE_G, jar_g()), else REASON_KEEP_RANGE;
-## - the total at most max(JAR_CAPACITY_G, jar_g()), else REASON_MASS. The max keeps a stir or a pour-out valid
-##   on a jar that already holds more than 200 g.
+## - the total at most max(BRIM_G, jar_g()), else REASON_MASS. jar_g() is never over BRIM_G (spec §23.3), so the
+##   max is a guard only (it kept 6D's stir valid on a jar over its 200 g).
 ## &"" when the action fits.
 static func check(action: FeedAction, state: StarterState) -> StringName:
 	var e: float = CHECK_TOL_G
 	var k: float = action.kept_g
-	if k < SimConstants.KEPT_MIN_G - e or k > state.mass_g + e:
+	if k < SimConstants.KEPT_MIN_G - e or k > Sim.jar_g(state) + e:
 		return GameAction.REASON_KEEP_RANGE
 	var total: float = action.mass_after_g()
 	var jar: float = jar_g(state, action.hooch_choice)
 	if total < minf(SimConstants.SCRAPE_G, jar) - e:
 		return GameAction.REASON_KEEP_RANGE
-	if total > maxf(SimConstants.JAR_CAPACITY_G, jar) + e:
+	if total > maxf(SimConstants.BRIM_G, jar) + e:
 		return GameAction.REASON_MASS
 	return &""
 

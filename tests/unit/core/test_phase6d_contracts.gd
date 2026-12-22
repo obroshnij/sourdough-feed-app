@@ -237,15 +237,23 @@ func test_the_6d_limits_equal_the_reference() -> void:
 	if not check(free != null, "sim.py sets FREE"):
 		return
 	var found: Dictionary[String, float] = {}
-	# A number may use an exponent: usual_eps is 1e-9 (QA-P6-51).
-	var knob: RegEx = RegEx.create_from_string("(\\w+)=([0-9.]+(?:[eE][-+]?[0-9]+)?)")
+	# A number may use an exponent: usual_eps is 1e-9 (QA-P6-51). Since spec v1.4 a knob may name a module constant
+	# (capacity_g=BRIM_G); its value is that constant's own literal in sim.py.
+	var knob: RegEx = RegEx.create_from_string("(\\w+)=([0-9.]+(?:[eE][-+]?[0-9]+)?|[A-Z][A-Z0-9_]*)")
 	for m: RegExMatch in knob.search_all(free.get_string(1)):
-		found[m.get_string(1)] = m.get_string(2).to_float()
+		var value: String = m.get_string(2)
+		if value.is_valid_float():
+			found[m.get_string(1)] = value.to_float()
+			continue
+		var named: RegExMatch = RegEx.create_from_string("(?m)^%s\\s*=\\s*([0-9.]+)\\b" % value).search(src)
+		if check(named != null, "sim.py sets %s as a number" % value):
+			found[m.get_string(1)] = named.get_string(1).to_float()
 	check_eq(found.size(), FREE_KNOBS.size(), "sim.py's FREE has %d knobs" % FREE_KNOBS.size())
 	for k: String in FREE_KNOBS:
 		var cname: String = FREE_KNOBS[k]
 		if check(consts.has(cname), "SimConstants.%s exists" % cname) and check(found.has(k), "sim.py FREE.%s" % k):
 			check_eq(float(consts[cname]), found[k], "SimConstants.%s equals sim.py's FREE['%s']" % [cname, k])
+	check_eq(float(consts["JAR_CAPACITY_G"]), float(consts["BRIM_G"]), "the pour limit is the brim (Phase 8 wave 1)")
 	for k: String in P_GUARDS:
 		var m: RegExMatch = RegEx.create_from_string("\\b%s=([0-9.]+)" % k).search(src)
 		var cname: String = P_GUARDS[k]

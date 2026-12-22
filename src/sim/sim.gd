@@ -314,8 +314,8 @@ static func is_crumb(s: StarterState) -> bool:
 ## Spec v1.4 §23.2 (ADR-025): what is in the jar now. A risen starter above the brim spills, and peak_rise is the
 ## highest rise since the last action, so the grams left are min(mass_g, BRIM_G / peak_rise). Derived, never stored:
 ## mass_g keeps its meaning (grams after the last action), so old saves need no migration and any split of a
-## catch-up gives the same value (V17). Never rises between actions. Readers of "what is in the jar" switch to it
-## in wave 1; with JAR_CAPACITY_G at 200 g it equals mass_g in play (200 x RISE_MAX 3.0 < BRIM_G).
+## catch-up gives the same value (V17). Never rises between actions. Every reader of "what is in the jar" reads it
+## (Phase 8 wave 1): the keep clamp, FeedLimits, JarDraft, the info line's weight and VisualMapper's heights.
 static func jar_g(s: StarterState) -> float:
 	return minf(s.mass_g, SimConstants.BRIM_G / s.peak_rise)
 
