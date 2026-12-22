@@ -1391,14 +1391,14 @@ gd-p8's rules (mechanics §17.5), on today's mold path, with no new action class
   - `DiscardStarterAction.to_empty_jar()` gains `cause: StringName` (default `&"mold"`). `&"retired"` is a new id, pending the director.
   - A `retired` discard is allowed in any state except `moldy` and the empty jar, and never during the tour, before naming or mid-feed.
   - While `moldy`, the UI's start-over entry opens today's mold flow, so the safety copy always runs (rule 5).
-  - What follows is unchanged: the memorial (cause `retired`, the same stats, no `MEMORIAL_CAUSE_UNFED` line), the empty jar, then `StartAgainAction(name)`.
+  - What follows: the memorial (cause `retired`, the same stats, no `MEMORIAL_CAUSE_UNFED` line), the empty jar, then straight to naming, with no restart page (ux-p7, mechanics at d951d1a), then `StartAgainAction(name)`.
   - `restart_preset()` counts only `mold` memorials, so M.'s spare stays the first loss's rescue. A retired restart always uses `restart`.
 - **Kept and reset:** exactly as for a mold restart. `reset_for_new_starter()` runs, the old starter's pending events are withdrawn, and the preset's environment is used. Kept: the journal (the old starter's chapter closes), `last_feed`, unlocks, the trait ring, settings and coach flags.
 - **Notifications:** the `apply()` path already runs `Notifier.update()`. The warning alert is canceled because the jar is empty, and so is the share nudge (empty is a skip rule).
 - **Share cache:** deleted.
 - **Safety:**
   - One `apply()` means one atomic save, and `save.prev` keeps the pre-discard save as today.
-  - A kill after the commit relaunches to the empty jar, as for mold.
+  - A kill after the commit, naming included, relaunches to the empty jar, as for mold. The save holds the empty jar until `StartAgainAction` commits.
   - There's no undo in the UI. ux's two-step confirm is the guard.
   - "Erase all data" (D-062) stays in Settings as the full wipe.
 - **Save:** `Memorial.cause` already exists. A new value needs no bump pre-release.

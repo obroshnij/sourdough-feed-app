@@ -608,7 +608,7 @@ Built by `Session.share_card()`, a pure function of the state and the clock that
 | `jar_g` | float, g | 0 to `BRIM_G` | `Sim.jar_g(state)` (§11.5), shown rounded like the info line |
 | `rise` | float, multiple of the fed level | 1.0 to `RISE_MAX` | `StarterState.rise` |
 | `feeds_count` | int | 0 or more | the history's feed count for this starter |
-| `last_flours` | Array[StringName] | canonical flour ids | the last feed's flours, largest first |
+| `last_flours` | Array[StringName] | canonical flour ids, may be empty | this starter's own last feed, read from its journal chapter, largest first. Never `PlayerHistory.last_feed`, which carries over to a new starter after a start over or a mold restart (mechanics at d951d1a). Empty before the starter's first feed |
 | `location` | StringName | canonical location id | `EnvironmentState.location` |
 | `made_unix` | int, unix s | | real time when the card was built |
 | `honest` | bool | | `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH`. When true, the card leads with the warning word and icon, so a starter at risk is never shown as fine (rule 5). Sharing stays locked only when `moldy` or empty |
