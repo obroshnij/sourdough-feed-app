@@ -99,7 +99,7 @@ Never present a starter with fuzz or pink, orange or red color as safe or fixabl
 - Days 2 to 3 often bring a "false rise" from a bacterial bloom, with cheesy, sock or vomit smells that fade by about day 4. This is normal. **medium** [SJb]
 - A young starter "hasn't yet developed the defenses" of a mature one. **medium** [KA18]
 - Community selection happens once per feed-and-grow cycle, and a bigger dilution means more doublings per cycle. The sim uses this to weight maturity. **low** (my reasoning from backslopping practice, not a measured result)
-- "Older starters make better bread" and "seasoned" starters are folklore. There is no measured benefit beyond stabilization. **low**
+- "Older starters make better bread" and "seasoned" starters are folklore. There is no measured benefit beyond stabilization. **medium** (baker consensus, no lab study: King Arthur asked several professional bakers, who said a starter's health and care matter more than its age [KAAGE], and lists it among sourdough myths [KAM]; see §14.3)
 
 ## 8. Common problems and recovery
 
@@ -161,7 +161,7 @@ Truly ending a mature starter takes heat (near 60 °C), mold, or spoilage. Hunge
 | Stiff and cool means more sour (acetic); wet and warm means milder | **Partly.** Firm builds more total acid; the temperature effect is disputed. | low to medium [DC14], [FQ92] |
 | Acetone smell always means hunger | **Usually**, but not always | medium [TFL], [SJa] |
 | The float test proves readiness | **Unreliable** | medium [PL] |
-| Older starters are better | **Unproven folklore** | low |
+| Older starters are better | **Folklore.** Bakers say care and health matter more than age. | medium [KAAGE], [KAM] (baker consensus, no lab study) |
 | A starter needs air, so the lid must let it "breathe" | **False.** It doesn't need air to ferment. The lid stays loose so gas can get out. | medium [KAS] |
 | Water must go in before flour (or the reverse) | **No source says the order matters.** Either works if it ends smooth. | low |
 | A thin, runny starter is a weak one | **Not necessarily.** A runny starter can be healthy. It rises less because a thin batter can't hold its gas, and it separates more liquid. Thickening it with flour brings the rise back. | medium [KASD], [PL21]; low [RUN] |
@@ -235,8 +235,8 @@ In 6D the player can feed any amounts in any order and mix flours. The only hard
 **The jar's size and overflow**
 - A starter doubles or triples at its peak, so it needs a container that holds about three times its volume. **medium** [KA24S], [KA25F]
 - The jar should fit the starter at its highest point. A jar too small can overflow, and 150 to 250 g of starter suits a 3/4 liter jar. **medium** [PLJ]
-- An overfilled jar overflows: the starter climbs past the rim, lifts a loose lid and runs down the outside. Dried starter on the rim and the outside is where mold and color show first. **low** for the picture (kitchen experience); **medium** for the mold link (§9, [KA18])
-- The game's jar holds about 577 mL up to the top of its liner (inner radius 38.35 mm, liner top 125 mm above the floor, art-direction jar table). At the view's scale of 0.2 mm per gram, 200 g of starter stands 40 mm deep (about 185 mL), so even tripled (120 mm, about 555 mL) it stays inside. So the cap is "as much as fits with room to rise", not an overflow event. **high** (arithmetic on the art-direction numbers)
+- An overfilled jar overflows: the starter climbs past the rim and runs down the outside. A screw lid that is only loosely on stays on its thread, so the paste squeezes out at the threads instead of lifting the lid (corrected 2026-12-22, §14.1). Dried starter on the rim and the outside is where mold and color show first. **low** for the picture (kitchen experience); **medium** for the mold link (§9, [KA18])
+- The game's jar holds about 577 mL up to the top of its liner (inner radius 38.35 mm, liner top 125 mm above the floor, art-direction jar table). At the view's scale of 0.2 mm per gram, 200 g of starter stands 40 mm deep (about 185 mL), so even tripled (120 mm, about 555 mL) it stays inside. So the cap is "as much as fits with room to rise", not an overflow event. **high** (arithmetic on the art-direction numbers). Phase 8 proposes filling to the brim (723 mL) and letting it run over: §14.1.
 
 **The scrape that always stays**
 - A spoon or spatula can't get every bit out of a jar. A film stays on the floor and in the corner. In this jar (a 77 mm floor), a film 0.5 to 1 mm thick plus the corner comes to about 2.5 to 5 g. **low** (my estimate)
@@ -321,3 +321,120 @@ Both ends are real traditions, and bread can be made with a starter of any consi
 | [RUN] | Kate Freebairn, The Pantry Mama (updated 2022-09-13). Why is my sourdough starter runny?: little rise, fewer bubbles, more liquid on top; thicken it with more flour (1:2:2 or 1:2:1). https://pantrymama.com/why-is-my-sourdough-starter-runny/ Read 2026-12-18. Blog, low authority. |
 | [KASD] | King Arthur Baking. How to Bake Sourdough, FAQ "My starter develops lots of small bubbles when I feed it, but it's not really rising": a starter can be too thin to expand, so the bubbles rise and escape; feed a little more flour, or bread flour, to thicken it. https://www.kingarthurbaking.com/sourdough Read 2026-12-18. |
 | [SCR] | Keeping only the jar's scrapings between bakes: Maricruz Avalos, Sourdough starter without discard, https://www.maricruzavalos.com/sourdough-starter-without-discard/ ; The Fresh Loaf, Making a sourdough starter with minimal discard, https://www.thefreshloaf.com/node/65095/making-sourdough-starter-minimal-discard . Via summary, low authority. |
+| [KAW] | King Arthur Baking. Ingredient weight chart: "Sourdough starter, 1 cup, 8 to 8 1/2 oz, 227 to 241 g"; water 227 g a cup; all-purpose flour 120 g; whole wheat 113 g; rye flour blend and pumpernickel 106 g. https://www.kingarthurbaking.com/learn/ingredient-weight-chart Read 2026-12-22. |
+| [KA16] | King Arthur Baking (2016-05-17). Ripe sourdough starter: what it looks like before, at and after ripeness; "the more bubbles in it, the less a cup of active, ripe starter weighs"; a fridge starter with a grayish liquid layer on top and a few tiny bubbles at the bottom. https://www.kingarthurbaking.com/blog/2016/05/17/ripe-sourdough-starter Read 2026-12-20; author not confirmed. |
+| [TO12] | Turbin-Orger A, Boller E, Chaunier L, Chiron H, Della Valle G, Réguerre A-L (2012). Kinetics of bubble growth in wheat flour dough during proofing studied by computed X-ray micro-tomography. *J Cereal Sci* 56(3):676-683. https://doi.org/10.1016/j.jcs.2012.08.008 Via summary (bread dough, not starter). |
+| [HAN19] | Han W, Ma S, Li L, Zheng X, Wang X (2019). Impact of wheat bran dietary fiber on gluten and gluten-starch microstructure formation in dough. *Food Hydrocolloids*. https://doi.org/10.1016/j.foodhyd.2018.10.033 Via summary (abstract on the FAO AGRIS record; bread dough, not starter). |
+| [CH88] | Chang CS (1988). Measuring density and porosity of grain kernels using a gas pycnometer. *Cereal Chem* 65:13-15 (wheat true density about 1.47 g/cm³). https://cerealsgrains.org/publications/cc/backissues/1988/Documents/CC1988a03.html Via summary (abstract). |
+| [DEL] | Delesse's principle of stereology: on a random plane section, the area fraction of a phase equals its volume fraction. Standard reference (any stereology text, e.g. Russ JC, DeHoff RT, *Practical Stereology*, 2nd ed., 2000), not fetched this session. |
+| [KAAGE] | King Arthur Baking (2024-03-25), Rossi Anastopoulo. Does sourdough starter get better with age?: bakers say age matters less than health and care; Maurizio Leo's starter is about 12 years old. https://www.kingarthurbaking.com/blog/2024/03/25/does-sourdough-starter-get-better-with-age Read 2026-12-20. |
+| [KAM] | King Arthur Baking (2024-04-24). Sourdough myths: "Is sourdough starter like fine wine, getting better with age?" No. https://www.kingarthurbaking.com/blog/2024/04/24/sourdough-myths Via summary, 2026-12-22. |
+| [KASS] | King Arthur Baking. Sourdough starter recipe: 5 days (keep feeding on days 6 and 7, or as long as needed) at about 70 °F, ideal 70 to 78 °F; day 3 brings bubbling, a fruity smell and some expansion; ready when it at least doubles in about 6 to 8 h; a 1/2 to 1 quart container, covered loosely. https://www.kingarthurbaking.com/recipes/sourdough-starter-recipe Read 2026-12-22. |
+| [KANW] | King Arthur Baking (2021-11-08), PJ Hamel. I have sourdough starter, now what?: treat a starter from a friend as unfed storage starter; keep 50 g, feed 50 g flour and 50 g water; ready once it reliably doubles within about 8 h of a feed; a starter not doubling after 3 to 4 days of feeds should be replaced. https://www.kingarthurbaking.com/blog/2021/11/08/i-have-sourdough-starter-now-what Read 2026-12-20. |
+
+---
+
+## 14. Phase 8 (proposed): a full jar, bubbles, sharing, starting over
+
+Facts for the Phase 8 design round. The sim numbers built on them are proposals in spec §23 until the director accepts them.
+
+### 14.1 A jar filled to the brim
+
+The user wants pouring to stop only at the glass edge. What really happens when a full jar rises:
+
+| Claim | Confidence |
+|---|---|
+| A starter doubles or triples at its peak, so bakers use a jar that holds about three times its volume, and a jar too small can overflow. | medium [KA24S], [PLJ] |
+| The starter climbs to the rim and the paste that doesn't fit goes over the edge. The gas is held in the paste, so what leaves is risen starter, the same mix as what stays. | low (physical reasoning and kitchen reports; no source measured it) |
+| How much leaves: at most what doesn't fit at the highest point, so mass in the jar ≤ brim volume × paste density ÷ rise. A brim-full jar that doubles loses about half. Some gas escapes through the paste as it squeezes out, and a dome sags, so the real loss can be less. | low (an upper bound by arithmetic) |
+| A loosely closed lid lets gas out, so no pressure builds. Only an airtight container pressurizes, and a push-on seal can then lift. | medium [PLJ], [KAS] |
+| A screw lid that is still on its thread can't lift without turning. The paste squeezes out where the lid's skirt meets the neck and runs down the outside of the glass. | low (reasoning; [PLJ] notes the threads get "gunked up" with dried starter) |
+| What ran out is discard. Wipe the rim, threads, lid and outside, or move the starter to a clean jar. | medium [PLJ] (wipes the top and rim at every feed; a clean jar when crusted), [ILL] |
+| Never scoop what ran down the outside back in. | low (a conservative call; no source tested it) |
+| Dried starter on the rim and walls is where discoloration shows first. Pink or orange on a dried crust means discard. | medium [KA18], §9 |
+
+**Density: grams to milliliters**
+
+| Quantity | Value | Source | Confidence |
+|---|---|---|---|
+| A cup of active starter | 227 to 241 g where a cup of water is 227 g: 1.00 to 1.06 times water | [KAW] | medium |
+| More bubbles, lighter | "The more bubbles in it, the less a cup ... weighs" | [KA16] | medium |
+| An air-free 1:1 paste | About 1.19 g/mL: 100 g of flour at a solid density near 1.47 g/cm³ fills about 68 mL, plus 100 mL of water | [CH88] for the kernel density; the rest is my arithmetic | medium for the bound; using kernel density for flour solids is low |
+| The game's 1.074 g/mL (the view's 0.2 mm per g) | About 10% air in a just-stirred paste, between a bubbly cup and air-free | between the two rows above | low to medium |
+| Loose dry flour | 0.45 to 0.51 g/mL (106 to 120 g a cup) | [KAW] | medium |
+
+- So one density for every mix is a fair simplification for stirred paste. Water alone would fill the brim at 723 g; a heap of dry flour takes about twice the room of the same flour once mixed. **medium**
+- The game's jar is 723 mL to the brim (art-p8, measured on `jar_v0.glb`: lip top 162 mm above the inner floor; the body is straight to 129 mm, then a shoulder to a 68 mm mouth). At 1.074 g/mL that is 776.5 g. **high** (arithmetic on art's numbers)
+- A bigger mass warms and cools more slowly: about 2.4 h instead of 1.5 h for a full jar, by volume over surface. **low** (my estimate; spec §23 keeps 1.5 h as a simplification)
+
+### 14.2 What bubbles look like (reference for art)
+
+The starter is opaque, so from the side only pockets touching the glass show. Everything below must be driven by the sim (hard rule 2).
+
+**Why bubbles read flat, and what fixes it**
+- A pocket at the glass is a cut cavity, not a disc: a flat face on the glass, a curved back wall going into the paste, shade inside, a faintly lit far wall, and a thin bright wet line where paste meets glass. **high** for the geometry; **low** for the look (observation)
+- Paste walls separate the pockets. Near the peak, more than half of the glass can be pocket.
+
+**How much of the glass is pocket**
+
+Gas share of the volume ≈ 1 − 0.9 ÷ rise, where 0.9 is the stirred paste's non-gas share (§14.1). On a section, the area share equals the volume share [DEL].
+
+| rise | 1.0 | 1.3 | 1.7 | 2.2 | 3.0 |
+|---|---|---|---|---|---|
+| Gas share, so glass covered | about 10% | about 31% | about 47% | about 59% | about 70% |
+
+**high** for the arithmetic; **low to medium** for treating the glass as a fair section (the wall can drag or gather bubbles).
+
+**Sizes and shapes**
+- No study I found measured bubble sizes in a starter. In bread dough (X-ray tomography) the mean cell grew from about 0.41 to 0.68 mm over 40 to 180 min of proofing, walls stayed about 0.2 mm thick, most cells merged into connected ones by the end, and the structure became uneven: growth first, then merging. **high** for dough, via summary [TO12]; applying it to a starter is **low**
+- Dough bubble sizes are strongly skewed: very many small, few large. **low** (dough imaging literature seen only in search summaries)
+- A thin batter can't hold its gas: bubbles rise and escape at the top, with little dome. **medium** [KASD], [RUN]
+- Small bubbles are round. Big ones are irregular, from merging. **medium** [TO12]. Stretching along the glass as the paste rises: **low** (reasoning)
+- Sizes for the game, **tuned for game**: early, pinholes 0.3 to 1 mm; active, a mix of 0.5 to 3 mm with a few to 5 mm; near the peak, merged irregular pockets up to about 10 mm among many small ones.
+
+**By phase**
+
+| Phase | Look | Source |
+|---|---|---|
+| Just fed | Smooth, few pinholes (stirred-in air) | low |
+| Rising | Bubbles at the glass, a dome; bubbles reach the top "in slow motion" | [KA16], [PL] medium |
+| Peak | Domed or just flattening, many bubbles at the surface, a web-like structure | [PL] medium |
+| Past peak | The center sinks, streaks on the glass above, small bubbles on top | [PL], [KA16] medium |
+| Hungry | Flat, few loose holes, often hooch | [KA23] high |
+| From the fridge | A grayish liquid layer on top, a few tiny bubbles low down | [KA16] medium |
+
+**Hooch:** a thin liquid on top that darkens the longer it sits. A sheen means mildly underfed; more than about half an inch, very hungry. **high** [KA23]. Flat and glossy, no bubbles in it: **low** (observation).
+
+**Flours**
+- Whole wheat: tan with bran flecks. In dough, bran loosens the gluten and gives more large gas cells that rupture early. **medium** for dough [HAN19], via summary; so more irregular, short-lived pockets and a lower dome in a starter: **low**
+- Rye: little gluten. A bubbly paste with pinholes, no web, and the top cracks as it rises. **low** [RYE]. It peaks lower (§5).
+- Stiff: distinct pockets held in a taller dome. **medium** [PL21], [DC14]. Very runny: froth at the top, little dome. **medium** [KASD]
+- A dry crumb has no bubbles (§12.6).
+
+Fuzz, or pink, orange or red, never appears except when the sim says `moldy` (§1).
+
+### 14.3 Starter age ("longevity")
+- Age does not make a starter or its bread better. Bakers asked by King Arthur put care and health first; one would rather use a starter a few weeks old that is well kept. **medium** [KAAGE], [KAM] (baker consensus)
+- A starter can be kept going for many years; Maurizio Leo's is about 12. **medium** [KAAGE]. Claims of century-old starters are anecdotes, and the microbes follow the flour, the kitchen and the care, so an old starter is not the same culture it began as. **medium** [SUC], [L21]
+- So age is a care record: how long this jar has been kept alive. It is fine to celebrate it as that. Never imply that older is better or that a starter can't die (§8: heat, mold or spoilage end one).
+
+### 14.4 What a share card may say (rule 5)
+
+| May show | Must never show |
+|---|---|
+| The status word and its icon, exactly as the sim states them | "Safe", "healthy", "ready to bake", "ready to eat" |
+| "Day N" or "N days together" | Any health, gut or probiotic claim (the game gives no health advice, §1) |
+| Number of feeds, the last ratio, the place (a game place, never a real location) | pH or any hidden sim value; a smell line |
+| "Doubled" only if it really doubled since the last feed (spec §14.1: 1.85x) | "Older is better", rankings by age, "immortal" |
+| The jar picture from the same moment as the status | A celebration frame on a starter with warning signs (spec §23.7) |
+| | A moldy jar, in a card or a preview: sharing is locked |
+
+Never suggest tasting raw starter (§12.5, [CDC]).
+
+### 14.5 Starting over
+- **From scratch** (flour and water only): about 5 to 7 days at about 70 to 78 °F (21 to 26 °C). Day 2 may show nothing, day 3 bubbles and a fruity smell; ready when it at least doubles in about 6 to 8 h. **medium** [KASS]. Other guides: 6 to 10 days [KA18]; stable after 7 to 14 days [SUC]. Days 2 to 3 often bring a false rise with odd smells that fade [SJb].
+- The sim has no from-scratch phase: every start has a working culture (maturity 0.2 or more). A real scratch start would need a new early phase (spec §23.8, an open decision).
+- **From a friend's starter:** treat it as unfed storage starter, keep a little, feed it, and it is ready once it reliably doubles within about 8 h of a feed. If it isn't doubling after 3 to 4 days of feeds, replace it. **medium** [KANW]. The game's `restart` preset ("a spoonful from a friend") matches this.
+- **From dried starter:** soak and feed small amounts over a few days. **medium** [KA15H]
+- **Starting over is rarely needed for hunger.** A hungry, flat, hooch-covered or fridge-cold starter almost always comes back with feeding. **high** [KA18], [KA23]. So a "Start over" confirm can say so honestly. Only fuzz of any color, or pink, orange or red, means discard (§1).
+- **After a discard:** throw out all of it, never a spoonful saved from a moldy jar. **high** [KA18], [USDA]. Wash the jar well before reuse. **low** (kitchen practice; low-authority sources disagree on details)
