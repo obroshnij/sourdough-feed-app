@@ -1,6 +1,6 @@
 # Architecture
 
-Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. §17.9 records what 6D's wave 3 deleted (2026-12-19, in T1's 0135504 and 781e74e, T2's 17876bb and QA's 4945e8f). §17.7 point 4 and §11 carry D-124's feed cap (2026-12-19), with T1's calls from 122ccd3 (2026-12-21). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them.
+Owner: `tech-architect`. Status: **v1, synced to the code** on `phase-3-slice` at e94b644 (2026-11-27, D-040 to D-050). Last updated 2026-12-06 on `phase-6-hands-on`: 6A in §3.3 and §4 (the info line's updates, the fixed feed amounts, D-086, D-087, D-090 to D-092); 6B "Hold the jar" in §15 and 6C "Feed by hand" in §16 (D-088, D-089); Phase 6 file ownership in §14.4. 6B exit catch-up on 27c2436: §3.3, §9, §14.4 and §15 match what was built and decided (D-096, D-099, D-101, D-102, D-104, D-105). 6D "Free feeding" in §17 (2026-12-18, D-115, ADR-020): it replaces §16's step machine and the feed sheet, and §11's idle row has a feed exception. §17.9 records what 6D's wave 3 deleted (2026-12-19, in T1's 0135504 and 781e74e, T2's 17876bb and QA's 4945e8f). §17.7 point 4 and §11 carry D-124's feed cap (2026-12-19), with T1's calls from 122ccd3 (2026-12-21). Engine: Godot 4.7.2, typed GDScript. The call sequences the UI follows are in the top doc comment of `src/core/game_session.gd`; this doc doesn't repeat them. Phase 8 design round (2026-12-22, `arch-p8-design`): proposals in §18, not built.
 Related: [`data-models.md`](data-models.md) (every type named here), [`technical-decisions.md`](technical-decisions.md) (why, with evidence).
 
 Claims about Godot 4.7.2 are marked **[ran]** (verified with a headless run in a scratch project, details in `technical-decisions.md`), **[src]** (read in the 4.7.2-stable source), or **[unverified]**.
@@ -1176,3 +1176,381 @@ Same tracks: T1 `t1-core`, T2 `t2-view`, T3 `t3-ui`. No file has two writers.
 | AC-21.5 | `feed_target` leaves the haptic-sound pairs. Any new moment ux adds gets a pair or joins D-111's silent list |
 | AC-23 | Gains HF-19's feed hold |
 | PERF-6D (new) | t2-smooth's `[feed]` DeviceProbe line on the iPhone 13 Pro (device), at the feed's cap (§17.7 point 4). On a 120 Hz screen (D-124), at least 99% of frames in the 120 Hz bucket and no prop step over 12.5 mm. At the 60 cap:<br>- every frame within one 60 Hz period, read from the line's "over 33.4 ms" count and refresh buckets, not the p95 (director, 2026-12-19);<br>- 0 cap changes from the Feed tap to the props leaving;<br>- no frame over 33.4 ms between the props' entry and the lid going on;<br>- no prop step over 25 mm between two frames (1.5 m/s, §17.7 point 6).<br>The commit frame (apply, save, the result's forecast) is measured on its own, and QA sets its bar from the device number. The Mac shows 48 to 66 ms there. Mac runs count only while the window keeps focus, because `Session` treats `FOCUS_OUT` as the background and pauses the feed (t2-smooth's pace tool flags those runs). The props budget is PERF-6C's plus art's bags. The `--max-fps=120` run passed, and D-124 ruled on point 4 of §17.7. Lifting, turning and zooming at 120 need their own device run |
+
+## 18. Phase 8 proposals (design round, 2026-12-22, nothing built)
+
+Status: **proposed**. These are tech-architect's designs for the user's Phase 8 list: sharing, a daily share reminder, pours that look like pours, filling to the brim, labeled ingredients, a brighter UI, a free 360° turn, deeper bubbles, system text size and start over. No code in `src/` changes in this round.
+
+Product rules come from gd-p8 (mechanics §17.3 to §17.6, with tests BT-33 to BT-42 in §17.7, on `gd-p8-design` at ac584bb) and ux-p7 (ux §26), and science from sci-p8 (spec §23, proposed). This section follows them. Where it says "pending", a teammate's answer or the director's ruling is still open. Why each choice was made: ADR-021 to ADR-027 in `technical-decisions.md`. The new types are in `data-models.md` §11.
+
+Evidence used here, all from this round (verification log, Phase 8 rows):
+- **[ran]** Godot 4.7.2 has no share-sheet API and no system text size API. No method on `OS`, `DisplayServer` or `Window` matches.
+- **[ran]** The iOS export template's `libgodot.a` (release, arm64) contains no `ContentSizeCategory`, `UIFontMetrics`, `preferredFont` or `ActivityView` strings, so the engine never reads Dynamic Type. This is a string search, not a device run.
+- **[ran]** Encoding a 1080 x 1350 RGB image, headless on the Mac (Mac estimate, synthetic image):
+
+  | Format | Time | Size |
+  |---|---|---|
+  | PNG | 155 to 162 ms | 1,038 KiB |
+  | JPEG at quality 0.9 | 7 to 8 ms | 345 KiB |
+  | WebP at 0.9 | 97 ms | 439 KiB |
+
+  Posting the PNG encode to `WorkerThreadPool` took under 0.1 ms on the calling thread.
+- **[src]** The notification plugin v6.0 (`third_party/godot-notification-scheduler/ios/src/notification_scheduler_plugin.mm`):
+  - Its "repeating" mode (an `interval` of 60 s or more) is not a native repeat. `schedule_repeating_sequence(data, 64)` adds 64 one-shot calendar triggers. That's iOS's whole 64-pending budget for one notification.
+  - It emits `notification_opened(notification_id)`.
+  - It queues taps that arrive while Godot loads (`_process_queued_notifications()` in `initialize()`).
+- **sci-p8's scratch run of `sim.py`:**
+  - The derived overflow form below equals a per-step clamp to 1e-9 on every 60 s step, in 4 scenarios.
+  - With it, `vectors` fails only V33's "capacity 200 g" check.
+  - All 31 traces are byte-identical, and only `manifest.json`'s `capacity_g` differs. I haven't rerun this myself.
+
+### 18.1 One first-party iOS plugin: `SourdoughIOS`
+
+Two of the requests need iOS calls that Godot 4.7.2 lacks: the share sheet and Dynamic Type. Both go into one small plugin of our own (ADR-021). No third-party share plugin is used.
+
+| Part | Path | Owner |
+|---|---|---|
+| Objective-C++ source, about 150 lines | `native/ios/sourdough_ios/` | T1 |
+| Build script (xcframework, debug and release) | `native/ios/build.sh` | T1 |
+| Shipped binary and config | `ios/plugins/SourdoughIOS.gdip`, `.debug.xcframework`, `.release.xcframework` | T1 |
+| GDScript wrapper and desktop stand-in | `src/core/native_bridge.gd`, `src/core/native_bridge_backend.gd`, `src/core/device_native_bridge_backend.gd` | T1 |
+
+The singleton's API, and nothing else:
+
+| Method or signal | What it does |
+|---|---|
+| `share_image(path: String, caption: String) -> int` | Presents `UIActivityViewController` with one local image file and one short caption, from the root view controller. On iPad it also sets the popover's source view to the root view's center. The game is iPhone only (`targeted_device_family=0`), so that is a guard **[unverified]**. Returns OK, or ERR_BUSY while a sheet is open |
+| signal `share_finished(completed: bool)` | From `completionWithItemsHandler`. Only the boolean crosses into Godot. The activity type (which app) is dropped in native code, so the game never knows where a card went (§18.2, rule 6) |
+| `text_size_category() -> String` | `UIApplication.sharedApplication.preferredContentSizeCategory`, for example `UICTContentSizeCategoryL` |
+
+- **`.gdip`:** `[dependencies] system=["Foundation.framework", "UIKit.framework"]`, `linker_flags=["-ObjC"]`, no Photos framework.
+- **Plist:** `[plist]` adds `NSPhotoLibraryAddUsageDescription`. The share sheet's "Save Image" needs it, and an app that saves without it is terminated by iOS **[unverified on our device; documented iOS behavior]**. This is the first OS-shown string in the build. It can't go through `tr()`, so it needs a ruling (P8-OD-3).
+- **Build:** a classic iOS plugin is compiled against the Godot 4.7.2 engine headers. That needs a one-time download of the 4.7.2 source, with the user's OK first (D-072's rule). Its size is to be confirmed before asking. The plugin is built with the same flags as the notification plugin's v6.0 build scripts. The build runs on the Mac only, and the binaries are committed like the notification plugin's.
+- **Desktop and tests:** `NativeBridgeBackend` is the stand-in. It has `supported = false`, `share_image` returns ERR_UNAVAILABLE, and `text_size_category()` returns `""`, which maps to 100%. Tests inject a fake that records calls and can emit `share_finished`.
+- **Network rule (rule 6):** the plugin imports only Foundation and UIKit. QA adds LINT-NET to the gate. It fails on any of these:
+  - in `src/`: `HTTPRequest`, `HTTPClient`, `StreamPeerTCP`, `StreamPeerTLS`, `PacketPeerUDP`, `UDPServer`, `TCPServer`, `WebSocketPeer`, `WebRTC`, `ENet`, `JavaScriptBridge`
+  - in `native/`: `NSURLSession`, `NSURLConnection`, `CFNetwork`, `Network/`, `nw_`
+
+### 18.2 Share card
+
+Flow: one tap on the share entry (where it sits is ux §26), then the preview, then the player's Share tap, then the iOS share sheet. Nothing is shared without that last tap, and never straight from a notification.
+
+| Step | Owner | Detail |
+|---|---|---|
+| 1. Card data | T1 | `Session.share_card() -> ShareCardData` (data-models §11.2). Pure, from the state. It uses the same age and `jar_g()` as the info line (D-086, §18.5), so the card and the line always agree. Null while `moldy`, on an empty jar, during the tour and before naming (gd-p8). Every other state can share, honestly: `honest` is true when `RuleFacts.shows_danger(d) or s.mold_risk >= SimConstants.MOLD_WATCH` (0.3), and the card then shows the warning word and icon instead of a proud stat (gd-p8 at 195ca22, rule 5) |
+| 2. Jar picture | T2 | `Bus.jar_picture_requested(size: Vector2i)`. `World` adds a `SubViewport` that shares the main `World3D`, with its own `Camera3D` at the share framing (ux §26). The jar is at the player's current turn with the lid on, in the place's light, as `VisualMapper` draws it now (rule 2). Settings: `UPDATE_ONCE`, `scaling_3d_scale` 1.0, the tier's MSAA. After `await RenderingServer.frame_post_draw`, `get_texture().get_image()` and `Bus.jar_picture_ready(image)`, then the viewport is freed. It never renders a `moldy` jar, because step 1 returns null and the request is never sent |
+| 3. Card layout | T3 | A 2D `SubViewport` (`src/ui/share/share_card_view.tscn`) at 1080 x 1350: the picture, the name, the age, the status icon and word (rule 7), and the stats ux picks. Every string goes through `tr()`. `UPDATE_ONCE`, then `get_image()` |
+| 4. Encode and write | T3 | JPEG at quality 0.9 on a `WorkerThreadPool` task (8 ms on the Mac, against 155 ms for PNG), written to `OS.get_cache_dir() + "/share/card.jpg"`, overwritten each time |
+| 5. Hand-off | T1 | `Session.share_file(path, caption) -> bool` calls the bridge. On `share_finished(completed)`, Session stores `last_share_unix` when `completed` is true and resets the nudge backoff (§18.3), then emits `Bus.share_finished(completed)` |
+
+- **Cost:** one extra 3D frame plus two GPU readbacks (the 3D picture and the 2D card). Each readback stalls one frame. The 300 to 600 ms "preparing" state (ux) covers it **[unverified on the iPhone; T2 logs a `[share] capture_ms` probe line]**.
+- **Frame cap:** the capture holds the active cap (`Bus.frame_cap_held(&"share", true)`) until the sheet opens.
+- **Erase all data and Start over:** both delete `cache/share/`.
+- **Offline rule (rule 6, ADR-022):**
+  - The game makes no network call.
+  - It hands one local file and one caption to the OS share sheet, only at the player's tap.
+  - The card has no URL, no tracking id and no device data.
+  - The completion boolean is used locally and never logged.
+  - The privacy page says nothing is sent anywhere (`PRIVACY_BODY_3`), so narrative adds one line in the same commit, saying that a card goes only where the player sends it (gd-p8).
+
+### 18.3 Daily share nudge (`share_nudge`)
+
+This is gd-p8's product rule (mechanics §17.3, on `gd-p8-design` at ac584bb), on the D-057 model: one more notification kind next to `warning_signs`.
+
+- **When:**
+  - At most 1 pending per kind.
+  - Planned when the app goes to the background, and canceled at launch and resume. Same hooks as today's warning alert (`Session` on `NOTIFICATION_APPLICATION_PAUSED` and `FOCUS_OUT`, `Notifier.update()`).
+  - Never the plugin's repeating mode. That mode alone would fill the 64-pending budget, and a player who stops playing would still get nudges. With this rule, they get one nudge, then silence.
+- **Pure plan:**
+  ```
+  Notifier.plan_share(state: StarterState, env: EnvironmentState, forward: ForwardRun, prefs: ShareNudgePrefs,
+                      now_unix: int, utc_offset_s: int, warning_fire_unix: int) -> ShareNudgePlan  # fire_unix 0 = none
+  ```
+  - `forward` is the forward run that `Notifier.plan()` already steps for the warning alert, extended to the share horizon (at most 48 h). There's one run at background, not two **[cost unverified on the phone; about 1/7 of a 14-day catch-up's steps, which takes 230 ms on the Mac]**.
+  - The plan picks the player's time (default 18:00 local, 08:00 to 21:30, in 30 min steps) on the next local day that passes every rule:
+    - shared within 20 h: skip to the next day
+    - `unhealthy` or `moldy` at fire time in the forward run
+    - in the fridge, empty, first run or unnamed
+    - the warning alert planned for the same local day (at most 1 game notification per day; the warning wins)
+    - the backoff pause
+    - `share_reminder` off
+    - the offer card not yet seen
+    - permission not granted
+  - It also returns a body variant: `at_peak`, when the run says `at_peak` or `near_peak` at fire time, else `plain`.
+- **Backoff:**
+  - Session stores `share_planned_unix` when it schedules.
+  - At launch or resume, a `share_planned_unix` in the past counts as delivered (`share_unanswered += 1`).
+  - At 3, `share_pause_until_unix = planned + 7 days`.
+  - A completed share resets both.
+- **Native ids:** `DeviceNotifierBackend.POOL_BASE` gains `"share_nudge": 4300`, with the same `POOL_SIZE` 3. That's 9 native ids in all, and 2 pending at most, far under iOS's 64. `_sweep()` and `all_native_ids()` cover the new pool, because they loop over `POOL_BASE`.
+- **Tap:**
+  - `DeviceNotifierBackend` connects the plugin's `notification_opened` signal and maps the native id back to our id.
+  - Session emits `Bus.notification_opened(kind)`. For `share_nudge`, T3 opens the share preview once `session_ready` has fired.
+  - A cold-start tap relies on the plugin's queue, which has to be checked on the iPhone (§18.11).
+- **Permission:** unchanged from D-057 and D-074. The ask happens only from the offer card's "Yes" (ux §26) or the warning alert's own opt-in. A player who already granted permission for the warning alert still gets no nudge until the offer card has been seen (gd-p8).
+- **Tests (T1 units, QA rows):**
+  - Every skip rule, the 20 h rule, quiet hours and the time limits, as table tests on `plan_share` with a fake forward run.
+  - Backoff over launch and resume.
+  - The pool rotation for a third id.
+  - Erase and start over cancel it.
+
+### 18.4 System text size replaces the in-app selector
+
+- **Read:** `NativeBridge.text_size_category()` at boot and on `NOTIFICATION_APPLICATION_FOCUS_IN`. Both the Settings app and the Control Center slider take focus from the game, so focus-in catches every change without a native observer.
+- **Map (ux-p7's table):** a pure `TextSizeMap.step_for(category: String) -> float` in `src/ui/theme/`:
+
+  | iOS category | Our step |
+  |---|---|
+  | `XS`, `S`, `M`, `L` (the default), unknown, `""` | 1.0 |
+  | `XL`, `XXL` | 1.25 |
+  | `XXXL` and every accessibility size (`AccessibilityM` to `AccessibilityXXXL`) | 1.5, the cap |
+
+  The three steps keep their tested layouts (D-109). `TypeScale` is unchanged. The bar labels keep their 16 pt cap, and the long-press popup stays at 200%.
+- **Flow:**
+  - Session emits `Bus.text_scale_changed(step)` when the step changes.
+  - `UiRoot.set_text_scale()` already rebuilds the Theme, and tests keep calling it directly.
+  - The layout matrix's `--texts=` flag keeps forcing steps.
+- **Removed:**
+  - the settings sheet's text size row and its `text_scale_chosen` signal
+  - `SettingsStore.text_scale` and `TEXT_SCALES`
+  - `UiRoot._on_text_scale_chosen`
+  - the row's copy keys
+- **Migration:** none. An old `settings.cfg` with `text_scale` loads quietly, the key is ignored and dropped at the next `save_settings()` (the D-081 pattern). The save is untouched, and nothing has shipped.
+- **Risk:** players with large system text now land on 150% without choosing it. That makes 150% on the SE 3 a likelier layout than it was (P8-OD-5).
+
+### 18.5 Filling to the brim, and overflow
+
+The user's rule: pours stop only when the jar is full to the glass edge, not at the band. Numbers and physics are sci-p8's (spec §23 v1.4, proposed, on `sci-p8-design` at 20437a0: constants §23.1, readers §23.2, V38 §23.5). Game rules are gd-p8's (mechanics §17.4).
+
+- **Constants (T1, `SimConstants`):**
+
+  | Constant | Value | Meaning |
+  |---|---|---|
+  | `BRIM_ML` | 723.0 | Art-p8's measure from the GLB |
+  | `PASTE_G_PER_ML` | 1.074 | The game's existing 0.2 mm per g. Sci rates it medium confidence for the bounds, low for the exact value |
+  | `BRIM_G` | 776.5 | Written as its own literal, not `BRIM_ML * PASTE_G_PER_ML`, which gives 776.5020000000001 |
+
+  `BRIM_G` replaces `JAR_CAPACITY_G` (200 g) as the pour limit. Its users:
+  - `JarDraft.room_g()`
+  - `FeedLimits.check()`
+  - `FeedRecipe.repeat(last, avail_g, capacity_g, scrape_g)`, which already takes it as an argument, so only `GameSession` changes
+  It moves to `ContainerProfile` when a second container exists.
+- **Overflow is derived, not stored (ADR-025).** A risen starter above the brim spills, and the grams that spill are really gone. Mass only ever falls by spilling, and `peak_rise` is already the highest rise since the last action, so the whole history of the spill is one pure function of stored fields:
+  ```
+  jar_g(s)      = min(s.mass_g, BRIM_G / s.peak_rise)    # what is in the jar now
+  overflow_g(s) = s.mass_g - jar_g(s)                    # what ran down the outside since the last action
+  ```
+  - `mass_g` keeps its meaning, "grams after the last action". No new save field, no version bump. An old save needs no migration: `mass_g` was at most 200 and `peak_rise` at most 3, which gives 600 < 776.5, so `jar_g` equals `mass_g` (sci-p8).
+  - The capacity rule counts kept + flour + water at rise 1, because every action stirs (spec §23).
+  - Catch-up stays exact (V17 holds, because it's a pure function of stored fields), and the forecast gets it for free.
+  - The next action realizes the loss: its keep clamp reads `jar_g`, and it sets `mass_g` = kept + flour + water as today.
+  - Every reader of "what is in the jar" switches from `mass_g` to `jar_g()`:
+    - the info line's weight (D-086)
+    - the share card
+    - `hooch_g`
+    - `FeedLimits`' jar and the kept clamp
+    - `JarDraft`'s starting contents
+    - `VisualMapper`'s level and the band
+  - A new pure helper, `Sim.jar_g(state)` and `Sim.overflow_g(state)`, is the only place the formula lives. T1 adds a lint-style test that no file outside `src/sim/` reads `mass_g` for display or limits (QA list).
+  - D-091's "no drift" holds for stored state. The shown weight now falls when the starter spills.
+  - No health or mold effect.
+  - The lid is the loose lid: paste oozes through its threads. It never lifts, pops or bulges (gd-p8).
+  - The `rose_over_top` event fires once between two actions (feed, adjust or discard), when `overflow_g` first reaches 5 g, catch-up included. It isn't once per rise cycle, because a starter can rise again after the fridge without a feed. Under 5 g there's only the smear. The journal line is written only at the next commit or discard, from the spilled grams, just before that action's own entry. There is no "leaves `at_peak`" trigger (mechanics §17.4 at 85d944e, sci-p8's option A). The rule is evaluated at step boundaries like every rule, and `rose_over_top` is a new id (P8-OD-1).
+- **Science checks (sci-p8, proposed):**
+  - `vectors` passes with one change: V33's capacity check (200 becomes 776.5). V27 doesn't move.
+  - V38 is new, for the overflow: 11 cases with ranges (spec §23.5). Sci-p8's scratch checks:
+    - Keeping 500 g after a brim-full 1:1:1 at 24 h clamps to 356.74 g.
+    - A 120 h run split at 0.5, 7.3, 33 and 119 h gives bit-identical `jar_g`.
+  - `sim.py` changes only once this is accepted, when sci adds `jar_g`, `overflow_g` and V38 to the reference.
+  - All 31 golden traces are byte-identical. Only `manifest.json`'s `capacity_g` changes.
+  - QA reruns `sim.py vectors` and `trace` plus `diff -rq` at the merge.
+  - Tests that hard-code 200: HF-02 and any literal in the 8 files that use `JAR_CAPACITY_G` (QA greps).
+- **View:**
+  - `VisualParams` gains `spill_g` (from `overflow_g`). T2 draws it as a smear down the outside of the glass (art). The smear ages from `since_feed_s`, an approximation sci accepts, and is wiped at the next commit.
+  - **The jar isn't a plain cylinder (art-p8, measured from `jar_v0.glb` by `art/blender/scripts/measure_jar_volume.py`):**
+    - 162 mm inside, from the floor at y 8 mm to the lip top at y 170 mm, and 723 ml to the brim.
+    - The body is r 38.5 mm and straight up to 129 mm of fill. The shoulder runs from 129 to 141 mm, and the neck is r 34.0 mm up to the brim.
+    - So the level stops being linear in grams above 129 mm (642 g).
+  - **Level from volume (T1, in `src/sim/`, pure):**
+    - `VisualMapper` maps volume to height through a table that art generates from the GLB. The table is stored on `ContainerProfile` for `classic_jar` (data-models §11.5), with a pure lookup and linear interpolation.
+    - `LEVEL_M_MAX` goes from 0.042 to 0.162.
+    - The risen surface goes through the same table. `VisualParams` gains `surface_m`, the height for `jar_g * rise / PASTE_G_PER_ML`, and `JarGeometry` and the shader read it instead of `level_m * rise`. That's exact in the shoulder, and identical below 129 mm. It's a `VisualParams` contract change for T1 and T2 in wave 0.
+    - Art's file is `assets/3d/classic_jar_fill_table.json` (146 heights, one per 5 ml, from `measure_jar_volume.py --table`). T1 copies it, and a QA test fails if the copy and the JSON differ. Art's script gives 723.4 ml to the brim. `BRIM_ML` stays 723.0 and `BRIM_G` 776.5, the only authority for the pour stop and the overflow (spec §23.1 at 15a817f). `JarFill.height_m()` draws any volume of 723.0 ml or more exactly at the lip, so a full jar never shows a gap.
+  - **Geometry (art):** the shader alone isn't enough.
+    - `Starter_Body` gets about 24 side rings, dense near the shoulder and still under its 4,000-triangle budget, plus a vertex-shader radius clamp to the inner profile r(y). The clamp also shrinks the cap disc.
+    - `custom_aabb` grows to the brim plus the dome (y 0.180).
+    - `Starter_Liner` is rebuilt to the brim, following the shoulder, with UV v = height kept.
+  - **Band:** it sits on the outside of the straight body only. It caps at 129 mm of fill (642 g), and above that it parks at the shoulder, y 0.135 (art-direction §25.5 at 5de3817, which also covers the `Starter_Body` and liner rebuild and the overflow look).
+- **Pour stop:** a pour stops at `room_g() == 0`, exactly as today. Only the number changes.
+
+### 18.6 Start over
+
+gd-p8's rules (mechanics §17.5), on today's mold path, with no new action class:
+
+- **Sim and core (T1):**
+  - `DiscardStarterAction.to_empty_jar()` gains `cause: StringName` (default `&"mold"`). `&"retired"` is a new id, pending the director.
+  - A `retired` discard is allowed in any state except `moldy` and the empty jar, and never during the tour, before naming or mid-feed.
+  - While `moldy`, the UI's start-over entry opens today's mold flow, so the safety copy always runs (rule 5).
+  - What follows: the memorial (cause `retired`, the same stats, no `MEMORIAL_CAUSE_UNFED` line), the empty jar, then straight to naming, with no restart page (ux-p7, mechanics at d951d1a), then `StartAgainAction(name)`.
+  - `restart_preset()` counts only `mold` memorials, so M.'s spare stays the first loss's rescue. A retired restart always uses `restart`.
+- **Kept and reset:** exactly as for a mold restart. `reset_for_new_starter()` runs, the old starter's pending events are withdrawn, and the preset's environment is used. Kept: the journal (the old starter's chapter closes), `last_feed`, unlocks, the trait ring, settings and coach flags.
+- **Notifications:** the `apply()` path already runs `Notifier.update()`. The warning alert is canceled because the jar is empty, and so is the share nudge (empty is a skip rule).
+- **Share cache:** deleted.
+- **Safety:**
+  - One `apply()` means one atomic save, and `save.prev` keeps the pre-discard save as today.
+  - A kill after the commit, naming included, relaunches to the empty jar, as for mold. The save holds the empty jar until `StartAgainAction` commits.
+  - There's no undo in the UI. ux's two-step confirm is the guard.
+  - "Erase all data" (D-062) stays in Settings as the full wipe.
+- **Save:** `Memorial.cause` already exists. A new value needs no bump pre-release.
+
+### 18.7 The free 360° turn
+
+The jar turns on the table, not the camera (ADR-026, mechanics §17.6). The kitchen wall is baked only to ±82° of camera yaw (ADR-016, D-078), so a camera orbit all the way around would show the unbaked back of the room.
+
+- **Gesture (ux-p7):**
+  - A one-finger horizontal drag on the main screen turns the jar about its vertical axis, without limit and with inertia.
+  - The vertical part still pitches the camera.
+  - The camera's yaw stays at the home yaw (-12°).
+  - Feed mode is unchanged: drags there stay with the feed, and the jar doesn't spin.
+- **Code (T2):**
+  - `OrbitCamera` sends the horizontal part of a main-screen drag as `jar_turned(dx_pt)`, the existing held route's `held_turned` generalized. `YAW_LIMIT` and `YAW_BAND` stop applying to free orbit, and only focus presets set yaw.
+  - `JarHold` keeps `turn_deg` on the counter. The set-down no longer eases to the nearest whole turn (`jar_hold.gd` lines 99 to 156 today).
+  - `World._apply_jar_transform()` stays the only writer of the jar's transform.
+- **Split the jar root (T2):**
+  - `JarAnchor` holds position and lift.
+  - Its child `JarTurn` holds the yaw.
+  - These turn with the jar: the glass, starter, band and lid.
+  - The inspect spoon (today `jar.add_child(spoon)`, `world.gd:189`) and anything else that must face the camera hang on the anchor. So inspect never forces a turn (ux-p7).
+- **Turning to a spot:** views that frame a spot on the jar turn it to the spot over the camera's own move, the short way, with a cut under reduce motion. Those are the `mold_found` colony close-up (rule 5: the mold must be seen) and `big_bubble`.
+- **Inertia** stops before any inspect, smell, feed or event camera move.
+- **Idle return:** none for the jar (ux-p7). The camera pitch keeps its 20 s return.
+- **State:** view-only. `turn_deg` is never saved and never in the sim. Launch shows turn 0, art's composed facing. The turn survives a lift, a put-back and a move, which refines D-096.
+- **Shader:** the side bubble mask wraps around (2048 x 512, `SIDE_REPEATS` 1), and the liner streaks repeat twice, so every angle is valid. A transform change costs nothing measurable.
+- **Tests:**
+  - Visual goldens stay at turn 0.
+  - `test_phase3_rows` AC-03.8 checks pitch only.
+  - New: unbounded turn, the turn kept over lift and put-back, the spoon facing the camera at any turn, and the spot-turn for `mold_found`.
+  - LINT-16 (rays through `OrbitCamera`) is unchanged.
+
+### 18.8 Ingredient labels, pour streams and close-up bubbles (view only)
+
+- **Labels (art-p8):**
+  - Each container has a printed paper patch that is part of the bag mesh (vertex color). On it, a `Label3D` shows the flour's name key through `tr()`.
+  - The label is shaded, so it takes the scene light, with an alpha-cut opaque prepass.
+  - The bags keep their distinct shapes and prints, so they read even without the word.
+  - Words baked into a texture would break rule 3.
+  - That's 5 `Label3D` draw calls, during the feed only. The scale display already uses one.
+- **Streams (art-p8):**
+  - One static tube mesh per stream (12 sides by 32 rings, 768 triangles). The vertex shader deforms it from uniforms: spout point and velocity, gravity, landing height, rate and time. The CPU only sets uniforms.
+  - **The stream must be opaque.** `glass_front_b` overwrites what's behind it from the opaque-only screen copy, so a transparent stream inside the jar would vanish (D-009 holds). No screen or depth reads.
+  - Water: fresnel, a cubemap reflection and scrolling flow streaks. The splash is one ring quad plus 8 to 12 droplet quads in one `MultiMesh`.
+  - Flour: a flattened ribbon with dithered alpha-scissor edges, plus today's dust (`CPUParticles3D`, at most 40 quads) and a 12-quad puff.
+  - Starter: the same tube, thicker and slower, with bulges and a short coil where it lands.
+  - 2 draw calls per stream (the stream, and its splash or puff `MultiMesh`). No `GPUParticles3D`. At most 2 streams at once.
+  - Each stream's length and width come from the `feed_op` rate the view already has.
+- **Bubbles up close (art-p8):**
+  - Shader only, in `starter.gdshader`:
+    - concave sphere-cap normals from the mask gradient, using taps we already take
+    - one extra side-mask tap for parallax, so the pocket's back wall shifts with the view
+    - a wet contact rim
+    - pocket coverage from `rise`, about 1 - 0.9 / rise (sci-p8)
+  - No new draw calls, and no new `VisualMapper` field for depth. An optional `bubble_merge` (0 to 1, from the rise phase) for merged pockets at and after peak waits on art's prototype.
+  - The bubbles still come from the state (rule 2). Reduce effects (Tier A) keeps today's look.
+- **A bug in today's shader (art-p8 found it; I confirmed it in the source):**
+  - `src/view/shaders/starter.gdshader` line 36 has `const float TAP = 1.5 / 512.0;`, and lines 227 and 228 use it for both the u and v gradient taps on the 2048 x 512 wrap mask. So the u tap is 6 texels, not 1.5, and the cavity light and pocket tilt lean sideways.
+  - The fix is a separate `TAP_U = 1.5 / 2048.0`.
+  - It's T2's file, and the fix could go into Phase 7, since it changes the look and the jar goldens.
+
+### 18.9 Performance budgets at 120 fps on the A15
+
+Every row is **proposed** and must be measured. GPU time reads 0 on Metal in 4.7.2, so the device gate is frame time.
+
+| Item | Device gate, iPhone 13 Pro at cap 120 | Mac estimate used for steering (Vulkan GPU time, 17 Pro pixels) |
+|---|---|---|
+| Feed with 1 pour stream (art-p8's guess: 0.2 to 0.4 ms on the A15) | PERF-6D's bars hold: at least 99% of frames within one refresh (8.33 ms), and no frame over 25 ms besides the commit frame | Stream on vs. off: GPU p50 +0.5 ms or less, CPU +0.2 ms or less per frame, no per-frame allocation, at most 1 mesh rebuild per frame |
+| Feed with 2 streams (flour and water) | Same bars | GPU p50 +0.9 ms or less |
+| Held jar at 3x, close-up bubbles (art-p8's prototype, Mac estimate: no extra taps on the side beyond the TAP fix, and +2 taps and about 60 ALU on the cap. Guess: 0.2 to 0.4 ms when the starter fills the screen) | Same bars, plus D-124's lift, turn and zoom run, which is still owed | Close-up on vs. off: GPU p50 +0.8 ms or less. No extra draw calls |
+| Share capture | Off the gate. One long frame allowed, behind the "preparing" state. `[share] capture_ms` logged | Logged |
+| Free turn | Same as orbit today | 0 (a transform) |
+
+- **Draw calls:** a feed with 2 streams and the 5 labels adds 9 draw calls (2 x 2 + 5). §11's budget of under 30 in total still applies, and QA reads the count in the feed's `[render]` probe line.
+- **A/B switches:** T2 adds debug-only switches to `QualityTier` (`dbg_streams_off`, `dbg_close_bubbles_off`). The F3 overlay shows them, so each effect's cost is a measured difference on the device, not a guess.
+- **QA:** `tools/qa/perf_6d_mac.sh` gains `stream`, `stream2` and `close_bubbles` modes. The device run reads the existing `[render]` refresh-bucket probe lines.
+- **Fallback:** if the device misses a bar, Tier B drops the stream's displacement first, then the close-up layer. The frame rate never drops.
+
+### 18.10 Landing the UI rework
+
+The rework is ux-p7's §26, with the user picking one of 2 or 3 directions. It lands in slices that each pass `tests/run.sh --strict` and the layout matrix. The matrix checks rules (insets, overlaps, taps, the info line, the jar region), not pixels. Each slice is one merge.
+
+| Slice | What | Files | Size | Risk |
+|---|---|---|---|---|
+| U0 | Tokens first. Move the 10 color literals outside `src/ui/theme/` into `UiPalette` roles (surface, raised, ink, ink-muted, accent, accent-ink, status, scrim). `ThemeBuilder` reads only roles. QA adds LINT-COLOR (no `Color(` or hex literals in `src/ui` outside `theme/`). No visible change | `src/ui/theme/**`, the 10 literal sites | S | Low. No geometry |
+| U1 | The chosen palette: new values for the 16 roles. A contrast test computes WCAG ratios from the tokens (body text at least 4.5:1, large text and icons at least 3:1), plus the status icon-and-word rule (rule 7) | `src/ui/theme/ui_palette.gd`, a new `tests/unit/ui/test_palette_contrast.gd` (QA) | S | Low. Screens change color only. The 4 tests that name palette fields update |
+| U2 | Type: font weights and sizes, and §18.4's system text size | `src/ui/theme/**`, `settings_sheet.gd`, `ui_root.gd` | M | Medium. Text widths change, so run the matrix at 100% and 150% |
+| U3 | Components: buttons, chips, cards, sheet chrome, corner radii, shadows | `src/ui/components/**`, `theme_builder.gd` | M to L | Medium. Geometry changes in every sheet |
+| U4 | HUD layout and the share entry point | `src/ui/hud/**`, `ui_root.gd` | L | Higher. The jar region rules (D-062's 160 pt under sheets, ADR-020's fixed feed framing) must still pass |
+
+- **Order:** U0 lands before ux's direction is final, so the pick only touches values.
+- **3D scene:** the kitchen and lighting palette is art's, in a parallel track, with the jar goldens rebaked by art.
+- **Hot file:** `ui_root.gd` (about 1,200 lines) is edited by only one T3 worktree per wave (§18.11).
+
+### 18.11 Ownership and merge order for Phase 8
+
+Contracts first (T1), then parallel worktrees, as in §14 and §17.9. T3 splits in two so the rework and the features never edit the same files in the same wave.
+
+| Track | Owns in Phase 8 |
+|---|---|
+| T1 sim and core | `src/sim/**`, `src/core/**`, `native/ios/**`, `ios/plugins/SourdoughIOS.*`, `export_presets.cfg`, `project.godot` |
+| T2 view | `src/view/**` (turn and anchor split, jar picture, spill, streams, close-up bubbles, labels) |
+| T3a UI look | `src/ui/theme/**`, `src/ui/components/**`, `src/ui/hud/**` |
+| T3b UI features | `src/ui/share/**` (new), `src/ui/sheets/settings_sheet.gd`, the start-over flow (`src/ui/overlays/start_over_*`, new), `ui_root.gd` wiring in waves 2 and 3 only |
+| art | `assets/3d/**`, `assets/textures/**`, `assets/icons/**`, `art/**` (brim range, spill, streams, bag icons, the kitchen palette) |
+| sci | the spec (§23), `tools/sim-reference/**`, `tests/golden/reference_traces/**` |
+| narrative | copy keys through the pending CSVs, `PRIVACY_BODY_3`, the photo permission string |
+| QA | `tests/**` except track unit tests, `tools/qa/**` (LINT-NET, LINT-COLOR, the perf modes, matrix flags) |
+
+| Wave | Runs in parallel | Merges in this order |
+|---|---|---|
+| 0, contracts (T1 alone, 1 to 2 days) | | Bus signals (`jar_picture_requested`, `jar_picture_ready`, `share_finished`, `notification_opened`, `text_scale_changed`, `jar_turned`); `SettingsStore` fields (data-models §11.1); `ShareCardData`; `NativeBridge` with its stand-in; `BRIM_G`, `Sim.jar_g()` and `Sim.overflow_g()`; `VisualParams.surface_m` and `ContainerProfile.fill_table` (a linear placeholder until art's table lands in wave 1); `DiscardStarterAction.cause`; stubs that return null or false |
+| 1 | T1 (plugin source and build, `plan_share`, `jar_g` readers), T2 (turn and anchor split, jar picture), T3a (U0, then U1 once the user picks), art (brim range, streams, icons), sci (spec, V33, V38, traces), QA (lints, perf modes) | sci, then T1, then T2, then T3a |
+| 2 | T1 (start-over action, text size read), T2 (spill, streams and bubbles in the game), T3a (U2, U3), T3b (share preview and sheet, settings rows: nudge toggle and time, text size row removed) | T1, then T2, then T3a, then T3b |
+| 3 | T3a (U4 with the share entry), T3b (start-over flow), QA's full pass | T3a, then T3b, then QA |
+| Exit | `tests/run.sh --strict`, `sim.py vectors` and `trace` plus `diff -rq`, the layout matrix (SE 3 and 17 Pro Max, 100% and 150%), `perf_6d_mac.sh` with the new modes, and one iPhone session with the user's OK | |
+
+The iPhone session's checklist (no device work in this round):
+1. The plugin loads on 4.7.2.
+2. The share sheet opens with the card.
+3. Save Image works and shows our permission string.
+4. `completed` is true or false as expected.
+5. A nudge tapped on a cold start opens the preview.
+6. Text size follows Settings and Control Center.
+7. Frame-time bars with streams and close-up bubbles.
+8. `[share] capture_ms`.
+
+### 18.12 Sizes and risks
+
+S is 2 days or less, M is 3 to 5, L is 6 to 10, XL is more than 10. These are one developer's days, with tests.
+
+| Item | Size | Main risk |
+|---|---|---|
+| `SourdoughIOS` plugin | M | The engine header download (needs the user's OK, and disk is tight). Built against 4.7.2 itself, so less version risk than the notification plugin's rc2 build |
+| Share card (capture, layout, hand-off) | L | Readback stall on the A15. The card has to look good (ux and art) |
+| Share nudge | M | Forward-run cost inside the background notification. A cold-start tap depends on the plugin's queue |
+| System text size | M | More players at 150%, so more layout cases |
+| Brim and overflow | M (T1) plus art | Missing a `mass_g` reader that should read `jar_g`. The starter mesh range and the spill look |
+| Start over | M | Copy and confirm flow. The sim change is small |
+| 360° turn | M | The anchor split touches every jar child. The spot-turn for `mold_found` |
+| Streams and close-up bubbles | L (art plus T2) | The 120 fps bar on the A15 |
+| UI rework U0 to U4 | XL | Layout matrix churn. `ui_root.gd` as a hot file |
+
+### 18.13 Open decisions from this design round
+
+| Id | Question | Who decides | My recommendation |
+|---|---|---|---|
+| P8-OD-1 | New ids: `retired` (Memorial cause), `share_nudge` (notification kind), `rose_over_top` (event), and the Bus signals in §18.11 wave 0 | director | Accept. Each one has a single meaning and a test |
+| P8-OD-2 | Download the Godot 4.7.2 source once, for the plugin's headers (size to confirm, disk is tight) | the user | Yes. Without it there's no share sheet and no system text size |
+| P8-OD-3 | `NSPhotoLibraryAddUsageDescription` is OS-shown English text that can't go through `tr()`. Make it rule 3's second exception, with narrative owning the words and `check_copy.py` linting them | director, narrative | Yes. The alternative is to exclude "Save Image" from the share sheet, which players expect |
+| P8-OD-4 | Is the OS share sheet at the player's tap consistent with rule 6 (ADR-022)? | director | Yes. The app itself sends nothing, and LINT-NET keeps it so |
+| P8-OD-5 | With system text size, 150% becomes more common. Add the SE 3 at 150% to the layout matrix's default run (one more boot, about 25 s) | the user (D-109 was theirs) | Yes, for Phase 8's exit at least |
+| P8-OD-6 | A store link or hashtag in the share caption | the user, narrative | No link until there's a store listing |
+| P8-OD-7 | Stream technique and the close-up bubble layer | art-p8, T2 | **Settled** with art-p8 (§18.8): opaque tube meshes with 2 draw calls per stream, and a shader-only bubble layer. Device numbers are still owed |
