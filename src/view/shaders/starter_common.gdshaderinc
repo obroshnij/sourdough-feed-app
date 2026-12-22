@@ -51,6 +51,9 @@ uniform vec3 feed_flour_tint : source_color = vec3(0.957, 0.937, 0.902);
 // mouth toward -X). The starter tips with the glass, so its surface and the hooch tilt back by this to stay
 // level with the world (art note on the tipped jar). 0 whenever the jar stands.
 uniform float tip_slope = 0.0;
+// Phase 8 (architecture §18.7): the world's +X in the starter's own xz, so a turned jar still levels across the
+// world's tip, not its own. (1, 0) at turn 0.
+uniform vec2 tip_dir = vec2(1.0, 0.0);
 
 // Art-direction.md §5. Mirror these in jar_geometry.gd.
 const float DOME_MAX_M = 0.010;
@@ -158,7 +161,7 @@ float edge_height() {
 // 6C: what the tip adds to the surface at xz to keep it level with the world: up on the low side (-X), down
 // on the high side, never under 1 mm above the floor. 0 when the jar stands.
 float tip_term(vec2 xz) {
-	return max(-tip_slope * xz.x, 0.001 - edge_height());
+	return max(-tip_slope * dot(xz, tip_dir), 0.001 - edge_height());
 }
 
 // Surface height above the floor on the cap.

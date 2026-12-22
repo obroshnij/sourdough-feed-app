@@ -22,6 +22,11 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 ## before the camera leaves, so the lid is out of the way before the camera passes the rim. Checked frame
 ## by frame in tests/unit/view/test_lid_sight.gd.
 const LID_LEAD_T: float = 1.5
+## The turn to a framed spot (§18.7), by camera preset, in degrees (any whole turn of it, the short way).
+## `big_bubble` has no framing view yet, so it has no row.
+const SPOT_TURNS: Dictionary[StringName, float] = {&"mold": 0.0}
+## A start over's turn back to 0 (ux §26.7: the jar crossfades to the empty jar over 300 ms).
+const RESET_TURN_S: float = 0.3
 ## T1's frame cap hold (Bus.frame_cap_held, wave 2) and the view's source name in it.
 const FRAME_CAP_HELD: StringName = &"frame_cap_held"
 const FRAME_CAP_SOURCE: StringName = &"view"
@@ -45,7 +50,8 @@ const HIT_RIM_SAMPLES: int = 32
 ## mount the UI at a device size inside the 64 x 64 headless window, so they set it.
 var screen_h_pt: float = 0.0
 
-@onready var jar: JarView = $Jar
+## JarAnchor (position, lift, tip). Its child JarTurn holds the yaw (architecture §18.7).
+@onready var jar: JarView = $JarAnchor
 @onready var rig: OrbitCamera = $CameraRig
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var key_light: DirectionalLight3D = $KeyLight
@@ -55,6 +61,8 @@ var screen_h_pt: float = 0.0
 var renderer: String = ""
 var look: ViewLook
 var tier: QualityTier.Tier = QualityTier.Tier.A
+## The share card's picture (Bus.jar_picture_requested, architecture §18.2).
+var share: ShareCapture = null
 var reduce_effects: bool = false
 var reduce_motion: bool = false
 ## Live easing toward Session's VisualParams, and the feed sequence on top of it.
@@ -151,6 +159,13 @@ var _jar_dirty: bool = true
 var _jar_xz_shown: Vector2 = Vector2.INF
 var _lid_t_shown: float = -1.0
 var _lid_jar_shown: Transform3D = Transform3D()
+## The jar's turn and the lid's own yaw last shown: a lid that lies still is rewritten as the jar turns under it.
+var _lid_turn_shown: Vector2 = Vector2.ZERO
+## The screw lid's yaw (degrees) on top of the jar's turn while it's on, and its own yaw where it lies once
+## it's off (§18.7: the lid turns with the jar only while it's on). Each follows the other: the lid set down
+## keeps the yaw it had on the jar, and goes back on at the yaw it lies at, so a carry never spins it.
+var _lid_yaw_deg: float = 0.0
+var _lid_rest_yaw_deg: float = 0.0
 var _lid_moved: bool = false
 var _lid_state_shown: StringName = JarLid.ON
 var _moldy: bool = false
@@ -169,14 +184,15 @@ var _hf_stored: VisualParams = null
 var _hf_before: VisualParams = null
 ## The real place while a hand feed is staged on the counter (view only), else &"".
 var _staged_from: StringName = &""
-## The tip last given to the starter's shaders (JarView.set_tip).
+## The tip last given to the starter's shaders (JarView.set_tip), and the turn it was given at.
 var _tip_shown: float = 0.0
+var _tip_turn_shown: float = 0.0
 
 
 func _ready() -> void:
 	renderer = RenderingServer.get_current_rendering_method()
 	look = ViewLook.for_renderer(renderer)
-	jar.bind($Jar/Model as Node3D)
+	jar.bind($JarAnchor/JarTurn/Model as Node3D)
 	jar.bind_wall($Wall as Node3D)
 	var places_root: Node3D = get_node_or_null(^"Places") as Node3D
 	if places_root != null:
@@ -189,8 +205,9 @@ func _ready() -> void:
 	rig.tapped.connect(_on_tapped)
 	rig.double_tapped.connect(_on_double_tapped)
 	rig.cut.connect(_on_cut)
-	rig.held_turned.connect(_on_held_turned)
-	rig.held_turn_released.connect(_on_held_turn_released)
+	rig.jar_turned.connect(_on_jar_turned)
+	rig.jar_turn_released.connect(_on_jar_turn_released)
+	rig.jar_turn_stopped.connect(stop_turn)
 	rig.lid_dragged.connect(_on_lid_dragged)
 	rig.lid_released.connect(_on_lid_released)
 	rig.held_zoom_changed.connect(_on_held_zoom_changed)
@@ -203,6 +220,11 @@ func _ready() -> void:
 	audio = JarAudio.new()
 	audio.name = "Audio"
 	add_child(audio)
+	# Phase 8 share card (architecture §18.2 step 2): draws its own jar in its own World3D on request.
+	share = ShareCapture.new()
+	share.name = "ShareCapture"
+	share.world = self
+	add_child(share)
 	jar.pops.popped.connect(audio.play_pop)
 	_make_hand_feed()
 	var bus: Node = get_node_or_null(^"/root/Bus")
@@ -216,6 +238,7 @@ func _ready() -> void:
 		bus.connect(&"feed_moment", _on_feed_moment)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
+		bus.connect(&"event_presented", _on_event_presented)
 		bus.connect(&"starter_tapped", _on_starter_tapped)
 		bus.connect(&"smell_moment_started", _on_smell_started)
 		bus.connect(&"smell_moment_finished", _on_smell_finished)
@@ -440,23 +463,26 @@ func _set_wall_textures() -> void:
 
 # ------------------------------------------------------------------ the jar's transform
 
-## The only writer of the Jar's transform (§15.4): the place move's height composed with the hold. Also
-## moves what follows the jar: Tier B's axis, the counter's shadow and ring, the camera's held jar and
-## the lid. Runs only on frames where something moved.
+## The only writer of the jar's transform (§15.4, §18.7): JarAnchor gets the place move's height composed with
+## the hold's lift (and the hooch tip), JarTurn the hold's turn. Also moves what follows the jar: Tier B's
+## axis, the counter's shadow and ring, the camera's held jar and the lid. Runs only on frames where something
+## moved.
 func _apply_jar_transform() -> void:
 	_jar_dirty = false
 	var on_scale: float = hand_feed.lift_m() if hand_feed != null else 0.0
-	var xf := Transform3D(hold.basis(), Vector3(0.0, _place_y + on_scale, 0.0) + hold.offset())
+	jar.set_turn(hold.basis())
+	var xf := Transform3D(Basis.IDENTITY, Vector3(0.0, _place_y + on_scale, 0.0) + hold.offset())
 	var tip: float = hand_feed.tip_deg() if hand_feed != null else 0.0
 	if tip != 0.0:
 		# The hooch pour tips the jar about the rounded base edge toward the bowl (art §24.4, Spot_Tip_Pivot).
 		var pv: Vector3 = hand_feed.tip_pivot()
 		xf = Transform3D(Basis(Vector3.BACK, deg_to_rad(tip)), pv) * Transform3D(Basis.IDENTITY, -pv) * xf
 	jar.transform = xf
-	if tip != _tip_shown:
-		# The starter's surface and the hooch stay level with the world while the glass tips.
+	if tip != _tip_shown or (tip != 0.0 and hold.turn_deg != _tip_turn_shown):
+		# The starter's surface and the hooch stay level with the world while the glass tips, at any turn.
 		_tip_shown = tip
-		jar.set_tip(tip)
+		_tip_turn_shown = hold.turn_deg
+		jar.set_tip(tip, hold.turn_deg)
 	var xz := Vector2(jar.position.x, jar.position.z)
 	if xz != _jar_xz_shown:
 		_jar_xz_shown = xz
@@ -695,14 +721,44 @@ func _step_lid_tap() -> void:
 		lid.assist(lid.tap_direction_open())
 
 
-func _on_held_turned(dx_pt: float) -> void:
+## The horizontal part of a one-finger drag (OrbitCamera.jar_turned): turns the jar on the counter or held
+## (§18.7, ux §26.8). The camera only sends it outside focus presets, feeds and hold moves.
+func _on_jar_turned(dx_pt: float) -> void:
 	hold.drag_turn(dx_pt)
 	_jar_dirty = true
 
 
-func _on_held_turn_released(vel_pt_s: float) -> void:
+func _on_jar_turn_released(vel_pt_s: float) -> void:
 	hold.release_turn(vel_pt_s)
 	_jar_dirty = true
+
+
+## Stops the jar's spin: a press, and every camera move (inspect, "Show me", the mold close-up, smell, an
+## event, a feed and an attention sheet; §18.7, mechanics §17.6). A Turn step or a spot turn keeps going.
+func stop_turn() -> void:
+	hold.stop_turn()
+
+
+## Turns the jar back to 0, art's composed facing (§18.6: the jar empties on a start over, and after a mold
+## discard), the short way over RESET_TURN_S, or at once with reduce motion. The lid on it goes back to its
+## own 0 with it. Public, so a later wave can call it directly.
+func reset_turn() -> void:
+	hold.reset_turn(RESET_TURN_S)
+	_lid_yaw_deg = 0.0
+	_jar_dirty = true
+
+
+## A view that frames a spot on the jar turns the jar to it over the camera's own move (§18.7): the mold
+## close-up's colonies were placed and reviewed at turn 0 (D-023, rule 5: the mold must be seen).
+func _turn_to_spot(preset: StringName) -> void:
+	if not SPOT_TURNS.has(preset):
+		return
+	hold.turn_to(SPOT_TURNS[preset], 0.0 if reduce_motion else OrbitCamera.FOCUS_S)
+	_jar_dirty = true
+
+
+func _on_event_presented(_event_id: StringName, _tier: StringName) -> void:
+	stop_turn()
 
 
 func _on_held_zoom_changed(can_in: bool, can_out: bool) -> void:
@@ -874,7 +930,7 @@ func _carry_path() -> PackedVector2Array:
 	var cover: StringName = jar.lid_cover()
 	var cam: Camera3D = rig.camera
 	var j: Transform3D = jar.transform
-	var seat: Transform3D = j * jar.seated_lid(cover) * lid.seat_offset(1.0) if cover != &"" else j
+	var seat: Transform3D = j * _lid_yaw() * jar.seated_lid(cover) * lid.seat_offset(1.0) if cover != &"" else j
 	return PackedVector2Array([cam.unproject_position(lid_rest().origin), cam.unproject_position(seat.origin)])
 
 
@@ -928,20 +984,24 @@ func _on_lid_requested(open: bool) -> void:
 func _apply_lid_pose() -> void:
 	var j: Transform3D = jar.transform
 	var rattle: float = lid.rattle_deg()
+	_follow_lid_yaw()
 	var rest: Transform3D = lid_rest()
+	rest.basis = Basis(Vector3.UP, deg_to_rad(_lid_rest_yaw_deg)) * rest.basis
 	if is_equal_approx(lid.t, _lid_t_shown) and j.is_equal_approx(_lid_jar_shown) and rattle == 0.0 and not lid.is_rattling() \
-			and rest.is_equal_approx(_lid_rest_shown) and lid.hover_k == _lid_hover_shown:
+			and rest.is_equal_approx(_lid_rest_shown) and lid.hover_k == _lid_hover_shown \
+			and Vector2(hold.turn_deg, _lid_yaw_deg) == _lid_turn_shown:
 		return
 	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown) or lid.hover_k != _lid_hover_shown
 	_lid_t_shown = lid.t
 	_lid_jar_shown = j
+	_lid_turn_shown = Vector2(hold.turn_deg, _lid_yaw_deg)
 	_lid_rest_shown = rest
 	_lid_hover_shown = lid.hover_k
 	var poses: Dictionary[StringName, Transform3D] = {}
 	for cover: StringName in JarView.LID_COVERS:
 		if not jar.covers.has(cover):
 			continue
-		var w: Transform3D = lid.world_pose(lid.t, j * jar.seated_lid(cover), rest)
+		var w: Transform3D = lid.world_pose(lid.t, j * _lid_yaw() * jar.seated_lid(cover), rest)
 		if rattle != 0.0:
 			w.basis = w.basis * Basis(Vector3.UP, deg_to_rad(rattle))
 		poses[cover] = w
@@ -953,6 +1013,20 @@ func _apply_lid_pose() -> void:
 			h = poses[&"loose_lid"].origin.y - rest.origin.y
 		jar.counter_mat.set_shader_parameter(&"lid_rest_k", lid.rest_shadow_k(h))
 	rig.set_held_jar(jar.position, lid.is_off())
+
+
+## §18.7: the lid on the jar turns with it, so where it would lie follows the turn; once it's off, it lies
+## still, and the yaw it would go back on at follows the jar instead. Wrapped, so the numbers stay small.
+func _follow_lid_yaw() -> void:
+	if lid.t <= 1.0 + JarLid.LIFT_U:
+		_lid_rest_yaw_deg = wrapf(hold.turn_deg + _lid_yaw_deg, -180.0, 180.0)
+	else:
+		_lid_yaw_deg = wrapf(_lid_rest_yaw_deg - hold.turn_deg, -180.0, 180.0)
+
+
+## The lid's own yaw on the jar, about the jar's axis, in the anchor's space (before JarTurn's turn).
+func _lid_yaw() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_lid_yaw_deg)), Vector3.ZERO)
 
 
 ## Each frame: the lid's time, the holders' waits (a view's camera, the spoon, the wisps, the dust), its
@@ -1083,6 +1157,7 @@ func _run_pending() -> void:
 ## Focus requests and reframes wait for a lift to end (§19.4, at most 1.3 s), and for a held jar to be
 ## put back (§15.6).
 func _on_focus_requested(target: StringName) -> void:
+	stop_turn()
 	if not hold.is_on_counter():
 		_unqueue(&"focus")
 		_put_back_then(&"focus", _on_focus_requested.bind(target))
@@ -1129,7 +1204,10 @@ func _focus(target: StringName) -> void:
 func _go(target: StringName) -> void:
 	# A reduce-motion lid jumped in _focus: show it where it is before the camera's cut.
 	_apply_lid_pose()
-	rig.focus(_camera_preset(target))
+	var preset: StringName = _camera_preset(target)
+	stop_turn()
+	_turn_to_spot(preset)
+	rig.focus(preset)
 	if target == &"top" and not empty_jar and jar.visuals.mold <= 0.0:
 		lid.hold(&"spoon")
 		_spoon_holding = true
@@ -1505,7 +1583,7 @@ func _poll_night(delta: float) -> void:
 ## cap's frames.
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() or hand_feed.showing() \
-			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or rig.is_reframing() or not easer.is_settled() or absf(rig.pitch_velocity) > 0.0 \
 			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion) or _lid_wait != &"" \
 			or hold.is_moving() or lid.is_busy() or _lid_tap_pending or _spoon_waiting
 
@@ -1560,6 +1638,8 @@ func set_empty(empty: bool) -> void:
 		return
 	empty_jar = empty
 	jar.set_empty(empty)
+	if empty:
+		reset_turn()
 	_refresh_lock()
 	if not empty:
 		audio.play("starter_new")
@@ -1620,6 +1700,7 @@ func _on_feed_moment(step: StringName) -> void:
 ## The smell moment: the lid comes off (smell holds it), wisps tinted by what the sim smells like once
 ## it's off, a small camera dolly.
 func _on_smell_started() -> void:
+	stop_turn()
 	if not hold.is_on_counter():
 		_unqueue(&"smell")
 		_put_back_then(&"smell", _on_smell_started)
@@ -1703,6 +1784,7 @@ func _on_starter_tapped(where: StringName) -> void:
 ## cut (§15.6).
 func _on_sheet_opened(_sheet_id: StringName) -> void:
 	_sheets_open += 1
+	stop_turn()
 	_update_pop_mute()
 	audio.on_sheet(true)
 	rig.set_input_enabled(false)
@@ -1937,6 +2019,7 @@ func _on_feed_draft_changed(draft: JarDraft, visuals: VisualParams) -> void:
 
 
 func _begin_hand_feed(draft: JarDraft, visuals: VisualParams) -> void:
+	stop_turn()
 	_hf_stored = null
 	_hf_before = easer.goal.copy() if easer.goal != null else null
 	feed_cut_begin = CutCost.new()

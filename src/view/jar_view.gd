@@ -3,6 +3,9 @@ extends Node3D
 ## The jar: binds the jar_v0 GLB by its contract node names (art-direction.md §12), owns every
 ## material on it, and shows a VisualParams. Reads sim types only; never mutates state.
 ## Everything inside the glass is opaque (D-009): the starter, the liner (alpha scissor) and the band.
+## Phase 8 (architecture §18.7): this node is JarAnchor (position, lift, the hooch tip). Its child JarTurn
+## (turn_node) holds the yaw and the model, so the glass, the starter, the band, the pops and a lid on the jar
+## turn, while children added to the anchor (the inspect spoon) keep facing the camera. World writes both.
 
 const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
 ## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
@@ -44,6 +47,8 @@ var quality: QualityTier
 var tier: QualityTier.Tier = QualityTier.Tier.A
 var visuals: VisualParams = VisualParams.new()
 var pops: BubblePops
+## JarTurn: the model's parent, the jar's yaw (set_turn). Made at bind when the model hangs on the anchor.
+var turn_node: Node3D
 ## The lid's resting spot on the counter (art's Spot_Lid Empty, jar space at bind, which is the counter's
 ## own space: the jar stands at the origin then). The loose lid's origin when set down, upright.
 var lid_spot: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.095, 0.01095, -0.085))
@@ -57,9 +62,11 @@ var contract_errors: PackedStringArray = PackedStringArray()
 var _wall_cache: Dictionary[String, Texture2D] = {}
 
 
-## Finds the contract nodes under `model` and puts the view materials on them.
+## Finds the contract nodes under `model` and puts the view materials on them. The model's parent is the turn
+## node; a model hung straight on the anchor gets a JarTurn put between them.
 func bind(model: Node3D) -> PackedStringArray:
 	contract_errors = PackedStringArray()
+	_bind_turn(model)
 	for n: StringName in JarGeometry.REQUIRED_NODES:
 		if model.find_child(String(n), true, false) == null:
 			contract_errors.append("missing node %s" % n)
@@ -93,8 +100,27 @@ func bind(model: Node3D) -> PackedStringArray:
 	pops = BubblePops.new()
 	pops.name = "BubblePops"
 	pops.floor_y = floor_y
-	add_child(pops)
+	turn_node.add_child(pops)
 	return contract_errors
+
+
+func _bind_turn(model: Node3D) -> void:
+	var parent: Node = model.get_parent()
+	if parent != null and parent != self and parent is Node3D:
+		turn_node = parent as Node3D
+		return
+	turn_node = Node3D.new()
+	turn_node.name = "JarTurn"
+	add_child(turn_node)
+	if parent != null:
+		parent.remove_child(model)
+	turn_node.add_child(model)
+
+
+## The jar's yaw (JarHold.basis()). Only World's _apply_jar_transform and ShareCapture call it.
+func set_turn(b: Basis) -> void:
+	if turn_node != null and not turn_node.basis.is_equal_approx(b):
+		turn_node.basis = b
 
 
 func _make_materials() -> void:
@@ -276,7 +302,7 @@ func lid_cover() -> StringName:
 	return visuals.cover if visuals.cover in LID_COVERS and covers.has(visuals.cover) else &""
 
 
-## A lid cover's seated transform in jar space.
+## A lid cover's seated transform in the anchor's space, through the jar's current turn.
 func seated_lid(cover: StringName) -> Transform3D:
 	var mi: MeshInstance3D = covers[cover]
 	return _jar_space(mi.get_parent() as Node3D) * _cover_seat[cover]
@@ -334,10 +360,14 @@ func set_motion(on: bool) -> void:
 
 ## 6C: the jar's tip in degrees about its +Z (HandFeedView's hooch pour). The starter's surface and the hooch
 ## stay level with the world while the glass tips (tip_slope in starter_common).
-func set_tip(deg: float) -> void:
+func set_tip(deg: float, turn_deg: float = 0.0) -> void:
 	var slope: float = tan(deg_to_rad(clampf(deg, -60.0, 60.0)))
+	# The world's +X seen from the turned jar (JarTurn's yaw undone): (cos, sin) of the turn.
+	var a: float = deg_to_rad(turn_deg)
+	var dir := Vector2(cos(a), sin(a))
 	for m: ShaderMaterial in starter_materials():
 		m.set_shader_parameter(&"tip_slope", slope)
+		m.set_shader_parameter(&"tip_dir", dir)
 
 
 ## Freezes or frees the shader clock (captures and tests use a fixed time).

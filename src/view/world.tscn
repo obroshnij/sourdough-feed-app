@@ -32,9 +32,11 @@ script = ExtResource("3_rig")
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 current = true
 
-[node name="Jar" type="Node3D" parent="."]
+[node name="JarAnchor" type="Node3D" parent="."]
 script = ExtResource("2_jar")
 
-[node name="Model" parent="Jar" instance=ExtResource("4_glb")]
+[node name="JarTurn" type="Node3D" parent="JarAnchor"]
+
+[node name="Model" parent="JarAnchor/JarTurn" instance=ExtResource("4_glb")]
 
 [node name="Vfx" type="Node3D" parent="."]
