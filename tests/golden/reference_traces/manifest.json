@@ -1,5 +1,5 @@
 {
- "spec": "starter-simulation-spec.md v1.3",
+ "spec": "starter-simulation-spec.md v1.4",
  "dt_s": 60.0,
  "row_rule": "every whole hour, after that minute's events, before that minute's step",
  "start_states": {
@@ -72,7 +72,7 @@
   "thin_ref": 300.0
  },
  "free": {
-  "capacity_g": 200.0,
+  "capacity_g": 776.5,
   "scrape_g": 5.0,
   "usual_ratio_min": 1.0,
   "usual_ratio_max": 10.0,
