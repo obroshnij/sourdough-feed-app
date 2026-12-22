@@ -240,7 +240,7 @@ func open() -> void:
 	_shown_h = -1.0
 	_layout()
 	_last_h = sheet_height()
-	_animate(0.0, UiMotion.sheet_open(), Tween.EASE_OUT)
+	_animate(0.0, UiMotion.sheet_open() * UiMotion.time_scale, Tween.EASE_OUT)
 	opened.emit(sheet_id)
 
 
@@ -248,7 +248,7 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
-	_animate(1.0, UiMotion.sheet_close(), Tween.EASE_IN)
+	_animate(1.0, UiMotion.sheet_close() * UiMotion.time_scale, Tween.EASE_IN)
 	closed.emit(sheet_id)
 
 
