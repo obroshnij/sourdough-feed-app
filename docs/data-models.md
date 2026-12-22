@@ -634,13 +634,13 @@ Built by `Session.share_card()`, a pure function of the state and the clock that
 
 | Item | Type, unit | Value or range | Rule |
 |---|---|---|---|
-| `SimConstants.BRIM_ML` | float, ml | 723.0 | Art-p8's measure of `classic_jar` to the glass edge |
+| `SimConstants.BRIM_ML` | float, ml | 723.0 | Art-p8's measure of `classic_jar` to the glass edge. **Open:** art's table script gives 723.4 ml, which would make `BRIM_G` 776.9. sci-p8 decides whether to keep 776.5 (about 0.4 g apart) |
 | `SimConstants.PASTE_G_PER_ML` | float, g/ml | 1.074 | The game's existing 0.2 mm per g. Sci rates it medium confidence for the bounds, low for the exact value |
 | `SimConstants.BRIM_G` | float, g | 776.5, written as a literal | Replaces `JAR_CAPACITY_G` (200 g) as the pour limit |
 | `Sim.jar_g(s) -> float` | g | 0 to `BRIM_G` | `min(s.mass_g, BRIM_G / s.peak_rise)`. What is in the jar now. Every display and limit reads this, never `mass_g` |
 | `Sim.overflow_g(s) -> float` | g | 0 or more | `s.mass_g - jar_g(s)`. What has run down the outside since the last action |
 | `StarterState.mass_g` | float, g | unchanged | Meaning unchanged: grams after the last action. It is never lowered between actions, so the save, catch-up and the traces are untouched |
-| `ContainerProfile.fill_table` (`classic_jar`) | PackedFloat32Array, m | heights from 0 to 0.162, one per 5 ml from 0 to 725 ml | Art generates it from the GLB (`measure_jar_volume.py`). `JarFill.height_m(volume_ml)` interpolates linearly, pure. It's linear up to 129 mm (642 g), then follows the shoulder and neck |
+| `ContainerProfile.fill_table` (`classic_jar`) | PackedFloat32Array, m above the inner floor (y 0.008) | 146 heights, one per 5 ml from 0 to 725 ml, 0 to 0.162 | Art's file is `assets/3d/classic_jar_fill_table.json`, written by `python3 -I art/blender/scripts/measure_jar_volume.py --table ...`, and stays art's. T1 copies the values into the profile, and a test fails if the copy and the JSON differ. `JarFill.height_m(volume_ml)` interpolates linearly, pure. Art's spot checks: 300 ml is 0.0649 m, 600 ml is 0.1295 m (the shoulder starts), 700 ml is 0.1556 m, and 725 ml is 0.162 m. The first 10 ml aren't linear (the floor fillet). Art measures the brim at 723.4 ml, against sci's `BRIM_ML` of 723.0 (§11.5's open point) |
 | `VisualMapper.LEVEL_M_MAX` | float, m | 0.042 becomes 0.162 | The brim |
 | `VisualParams.level_m` | float, m | 0 to 0.162 | `JarFill.height_m(jar_g / PASTE_G_PER_ML)`. Before, it was `mass_g * LEVEL_M_PER_G` |
 | `VisualParams.surface_m` (new) | float, m | 0 to 0.162 | `JarFill.height_m(jar_g * rise / PASTE_G_PER_ML)`, the risen surface without the dome. `JarGeometry` and the starter shader read it instead of `level_m * rise` |

@@ -1375,7 +1375,7 @@ The user's rule: pours stop only when the jar is full to the glass edge, not at 
     - `VisualMapper` maps volume to height through a table that art generates from the GLB. The table is stored on `ContainerProfile` for `classic_jar` (data-models §11.5), with a pure lookup and linear interpolation.
     - `LEVEL_M_MAX` goes from 0.042 to 0.162.
     - The risen surface goes through the same table. `VisualParams` gains `surface_m`, the height for `jar_g * rise / PASTE_G_PER_ML`, and `JarGeometry` and the shader read it instead of `level_m * rise`. That's exact in the shoulder, and identical below 129 mm. It's a `VisualParams` contract change for T1 and T2 in wave 0.
-    - A QA test checks the table against art's script output.
+    - Art's file is `assets/3d/classic_jar_fill_table.json` (146 heights, one per 5 ml, from `measure_jar_volume.py --table`). T1 copies it, and a QA test fails if the copy and the JSON differ. Art's script gives 723.4 ml to the brim, against `BRIM_ML` 723.0, so sci-p8 picks one (data-models §11.5).
   - **Geometry (art):** the shader alone isn't enough.
     - `Starter_Body` gets about 24 side rings, dense near the shoulder and still under its 4,000-triangle budget, plus a vertex-shader radius clamp to the inner profile r(y). The clamp also shrinks the cap disc.
     - `custom_aabb` grows to the brim plus the dome (y 0.180).
@@ -1469,7 +1469,7 @@ Every row is **proposed** and must be measured. GPU time reads 0 on Metal in 4.7
 |---|---|---|
 | Feed with 1 pour stream (art-p8's guess: 0.2 to 0.4 ms on the A15) | PERF-6D's bars hold: at least 99% of frames within one refresh (8.33 ms), and no frame over 25 ms besides the commit frame | Stream on vs. off: GPU p50 +0.5 ms or less, CPU +0.2 ms or less per frame, no per-frame allocation, at most 1 mesh rebuild per frame |
 | Feed with 2 streams (flour and water) | Same bars | GPU p50 +0.9 ms or less |
-| Held jar at 3x, close-up bubbles (art-p8's guess: +1 tap and about 25 ALU per starter fragment, 0.2 to 0.4 ms when the starter fills the screen) | Same bars, plus D-124's lift, turn and zoom run, which is still owed | Close-up on vs. off: GPU p50 +0.8 ms or less. No extra draw calls |
+| Held jar at 3x, close-up bubbles (art-p8's prototype, Mac estimate: no extra taps on the side beyond the TAP fix, and +2 taps and about 60 ALU on the cap. Guess: 0.2 to 0.4 ms when the starter fills the screen) | Same bars, plus D-124's lift, turn and zoom run, which is still owed | Close-up on vs. off: GPU p50 +0.8 ms or less. No extra draw calls |
 | Share capture | Off the gate. One long frame allowed, behind the "preparing" state. `[share] capture_ms` logged | Logged |
 | Free turn | Same as orbit today | 0 (a transform) |
 
