@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3).
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3). **Phase 8 proposals, 2026-12-22 (not built):** longevity, start over, and sharing as not progress, in §9.
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -107,7 +107,7 @@ The last column says what the code writes today (Phase 5, `16b68a7`). Rows marke
 | `one_week`, `one_month` | Starter | Post-MVP | Calendar days since `adopted_at`: days owned, not days played. If built, they use the info line's "Day N" count (mechanics §1), so `one_week` is the day the line first reads Day 8 | Post-MVP (D-068) |
 | `flour_<id>` | Player | Post-MVP | First feed with each flour | Post-MVP (D-068). The flour lessons (§3) mark the first feed with a flour whenever that feed comes first. |
 | `trait_revealed` | Starter | P1 | Paired with the `trait_revealed` event | The trait page |
-| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). | The memorial page |
+| `memorial` | Starter | P0 | `moldy`. Closes the starter's journal chapter (game-design §5). **Phase 8 proposal:** also a start over, with cause `retired` (§9.2). | The memorial page |
 
 ### 4.1 Stage milestones (OD-46)
 
@@ -243,3 +243,41 @@ The trait ids follow narrative's list. New ids need the director (game-design OD
 - No loss of unlocks or knowledge when a starter is lost.
 - No numbers or bars for maturity or traits on the main screen.
 - No traits that change the sim, and no "bad" traits.
+- No counts, rewards or streaks for sharing (Phase 8, §9.3).
+
+## 9. Phase 8 proposals (2026-12-22, not built)
+
+The rules are in mechanics §17, and the intent and the user's choices are in game-design §12.
+
+### 9.1 Longevity
+
+| Rule | Value |
+|---|---|
+| What "longevity" means | "Day N" with this starter, the info line's count (D-090). The share card shows it big, with "since {date}" (mechanics §17.2). |
+| A new starter | Day 1 again, whether it follows a mold loss or a start over, because `born_unix` resets at adoption. |
+| The player's own time | Not shown now. A "Keeping starters since" line is P2 (GD-P8-6). |
+| Not a streak | Days owned, not days played (§8). Sharing never adds to it, and missing a day never takes from it. |
+
+### 9.2 Start over: what resets and what stays
+
+It's the same split as a mold loss (game-design §5, rule 5), with a `retired` memorial instead of a `mold` one (mechanics §17.5).
+
+| Resets with the starter | Stays with the player |
+|---|---|
+| Maturity (0.2), stage lines (§4.1), Day N, the trait reveal | Unlocks and flour lessons (§3) |
+| Starter milestones (§4, scope "Starter") | Player milestones (§4, scope "Player") |
+| Its history: feeds, peaks, best rise | The journal, with the old chapter closed, and every memorial |
+| | The 14-day trait ring (D-064), `last_feed`, achievements, settings, coach flags, the share reminder's state |
+
+- The `memorial` milestone (§4) also fires on a start over, with cause `retired`. The page has the same stats, a farewell instead of a loss, and no "unfed" line.
+- `long_haul` (§6) still needs 100 days with one starter, so a start over honestly ends that count. Nothing else counts it.
+
+### 9.3 Sharing is not progress
+
+- No milestone, achievement, unlock or lesson for sharing, and no share count anywhere.
+- The nudge's round-day lines (Day 7, 30, 100, 365) are copy, not milestones. They add no journal entry.
+
+### 9.4 The journal
+
+- **The spill line.** One for everything that spilled since the last action, written at the next feed, adjust or discard: "About {g} g ran down the jar." It's the record of the spill, with its wipe-up tap line (mechanics §17.4). It's not a milestone, and nothing counts it.
+- **The `retired` memorial page.** It closes a chapter on a start over (§9.2).
