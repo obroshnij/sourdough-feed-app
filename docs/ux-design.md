@@ -1,6 +1,6 @@
 # UX design
 
-Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104. **6D pass (2026-12-18):** the user sent 6C's guided feed back (D-115). New §25, "Free feeding": straight to the counter, any order, only physical limits, mixed flours, and manual or buttons, never both. It replaces most of §24, the feed sheet (§8.1, §8.2, §22.2) and the feed rows of §7. **D-116 (2026-12-18):** all four flours on the counter from the first feed, the dry crumb's look in 6D, the open items decided (§25.16), and B7 on the counter, agreed with narrative (§25.10, §14.4).
+Owner: `ux-designer`. Status: Phase 1, wave A draft (2026-11-26). **Phase 4 pass (2026-11-27):** iOS first (D-054), no screen-reader work (D-055). Changed: §3 (sheet sizing, HUD tuck), §7, §8 (compact feed sheet), §9 (smell check), §10 (5 chips, "What it means"), §11.1 (forecast hint), §13 (5 places), §14 (journal and traits, rename, settings, onboarding, empty jar), §15, §16, §17, §18, §20. **Phase 5 pass (2026-12-03):** iOS validation on free provisioning (D-072). New §21: "Erase all data", privacy, credits and licenses, the warning alert's permission states, and the HUD height tween. Rows added to §3, §7, §15 and §17. §4 and §14.3 point to §21. Same day: the sheet's right edge in §3 (D-080), and no Sound or Volume settings (D-081). **Last updated 2026-12-05:** views into the jar lift the lid aside first, and at mold the jar stays closed (D-079, §10 and §15). No room tone: when nothing happens, the game is silent (D-082, §21.2 and §21.11). **Phase 6 pass (2026-12-06):** hands-on care (D-085 to D-092). New §22 (6A: the info line, the readings card, one-line hints, the feed sheet's amounts), §23 (6B: hold the jar, the screw lid) and §24 (6C: feed by hand). §4, §11 and §11.1 point to them. **6B exit (2026-12-06):** §23, and the mold row in §24.5, match the build and D-096, D-099, D-101 and D-104. **6D pass (2026-12-18):** the user sent 6C's guided feed back (D-115). New §25, "Free feeding": straight to the counter, any order, only physical limits, mixed flours, and manual or buttons, never both. It replaces most of §24, the feed sheet (§8.1, §8.2, §22.2) and the feed rows of §7. **D-116 (2026-12-18):** all four flours on the counter from the first feed, the dry crumb's look in 6D, the open items decided (§25.16), and B7 on the counter, agreed with narrative (§25.10, §14.4). **Phase 7 pass (2026-12-22):** polish only, no design changes. §18.1's alert row, and §22 to §25, now match the build and D-107 to D-126. §25.12 points to PERF-6D's bars (D-124, D-125).
 
 This document covers the portrait, one-handed mobile experience: screens, layout, gestures, flows, motion, accessibility, the components for the Godot Theme, and the copy slots.
 
@@ -1062,7 +1062,7 @@ narrative-designer added all of these (commit aef63eb). Listed here so the slot 
 | `ONBOARD_SKIP_TOUR_BTN` | 18 | Every tour coach mark, and the B6 page (§14.4) |
 | `REASON_EMPTY_JAR` | 60 | Toast on a locked bar button in the empty jar (§14.5) |
 | `SETTINGS_TIME_LAPSE` | 24 | Settings row 5 (§14.3), row 6 in §21.1 |
-| `SETTINGS_WARNING_ALERT`, `_NOTE` | 24 / 60 | Settings row 6 (§14.3), row 2 in §21.1, **deferred** until D-057's plugin is wired |
+| `SETTINGS_WARNING_ALERT`, `_NOTE` | 24 / 60 | Settings row 6 (§14.3), row 2 in §21.1. **Built in Phase 5** (`src/ui/sheets/alert_row.gd`, §21.5) with D-057's iOS plugin. It shows on iOS and hides, with its divider, where there's no plugin (desktop, Android) |
 
 `FEED_STEP_HYDRATION` now reads "Water", which keeps the Water row inline at 125% (§8.1).
 
@@ -1569,7 +1569,7 @@ Added 2026-12-06. The user asked to always see the temperature and the starter's
 |---|---|---|---|
 | Place | `location` | The place's name | `LOC_*` (14) |
 | Temperature | `temperature_c`, the place's **set** temperature (the proofing box's dial value), `roundi` | "22 °C" | `PLACE_TEMP_C` "{temp} °C" (12) |
-| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `assets/icons/info_warming.svg` and `info_cooling.svg` (art, committed at faec7a5, waiting for the director's merge): a thermometer with a solid bulb and an up or down arrow beside it, so the shape carries it, checked at 16, 20 and 24 pt in ink_muted on the plate. Until they land, the word shows alone and the ladder measures only the text (T3). Once drawn, the icon box is the text size plus a 4 pt gap, and the ladder adds it to the measure | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
+| Trend (D-091) | `StarterSnapshot.temperature_trend` (t1-core): `&"warming"` when the place is more than 2 °C above the starter's own `temp_c`, `&"cooling"` when more than 2 °C below (strict), else `&"steady"`, which adds nothing. The starter's `temp_c` itself is **never** shown | An icon plus a word, right after the temperature: "22 °C ↑ warming up". Icons `assets/icons/info_warming.svg` and `info_cooling.svg` (art, faec7a5, merged and drawn by the HUD's `TrendIcon`): a thermometer with a solid bulb and an up or down arrow beside it, so the shape carries it, checked at 16, 20 and 24 pt in ink_muted on the plate. The icon box is the text size plus a 4 pt gap, and the ladder adds it to the measure | `INFO_TEMP_TREND` "{temp} °C {trend}", where {trend} is the icon plus `INFO_TREND_WARMING` / `_COOLING` (14 each) |
 | Age | `day_number`: game-designer's "Day N", local calendar days in the player's care, Day 1 on the adoption day, computed in core (D-090) | "Day 12" | `INFO_AGE` (12) |
 | Weight | `mass_g`, the starter alone without the jar, `roundi`. It changes only at feeds (D-091). Hooch counts, because it's in the jar | "148 g" | `INFO_WEIGHT` (12) |
 | The line | Parts joined in this order: place and temperature (with any trend), age, weight. Narrative's templates take `{temp_text}`, which is `PLACE_TEMP_C` or, while trending, `INFO_TEMP_TREND` | "Counter 22 °C · Day 12 · 148 g" | `INFO_LINE` "{place} {temp_text} · Day {day} · {grams} g" |
@@ -1618,7 +1618,8 @@ So, when steady: at 100%, rung 1 on every phone. At 125%, the SE drops the weigh
 | Empty jar (§14.5) | Only the place and its temperature, under `EMPTY_JAR_TITLE`: `INFO_PLACE` ("Counter, 22 °C"), body Regular ink_muted, never a trend, no age or weight. It's a plain label (`IGNORE`), not a button. This keeps the user's "always" for temperature (t3-ui and narrative asked). The variant keeps the gear in its name row and grows by one body line (about 22 / 27 / 32 pt) |
 | Moldy | Shown, as normal |
 | Return time-lapse (§12) | The HUD is hidden. It comes back showing the final values at once, with no count-up |
-| A sheet open | Tucks away with the plate (§3). The feed and place sheets show their own numbers |
+| A sheet open | Tucks away with the plate (§3). The place sheet shows its own numbers |
+| A feed (6D) | Tucked for the whole feed. The scale's display and the live plate show the grams, ratio and hydration instead (§25.7) |
 | The smell moment | Dims with the HUD (§9) |
 | Toast or card showing | Unchanged |
 
@@ -1627,7 +1628,7 @@ So, when steady: at 100%, rung 1 on every phone. At 125%, the SE drops the weigh
 | Change | When the line changes |
 |---|---|
 | A place change, the proofing-box dial | At the tap. The plate is tucked behind the place sheet, so it comes back already showing the new place, and the trend if one starts |
-| A feed | At the settle beat, with the pill's change to `freshly_fed`, never ahead of the jar. T1 sends `state_changed` at Mix, so T3 keeps the last shown reading until `feed_moment(&"settle")` |
+| A feed or an adjust (6D) | At the settle beat, together with any change to the pill, never ahead of the jar (§25.9). The Session applies when the lid goes on, so UiRoot holds the last shown reading (`hold_hud()`) until `feed_moment(&"settle")`, 0.6 s after the commit (`HAND_SETTLE_DELAY_S`) |
 | A new day | On the first snapshot after local midnight. T1 ticks every 60 s on the grid |
 | The trend starting or ending | On the snapshot where it crosses the 2 °C threshold |
 | Motion | A 250 ms crossfade of the whole line. No pulse, haptic or sound: it's a reading, not news. Reduce motion: a 120 ms crossfade |
@@ -1683,9 +1684,11 @@ Every other hint and window passes. The longest is "Bubbly and climbing steadily
 - Each hint key, and `FORECAST_HINT` with every `WINDOW_*`, renders 1 line in the SE plate at 150%.
 - The name block is at least 44 tall.
 - §4's no-digits rule exempts only the info line and the readings card (their numbers and units).
-- After a feed, the line changes at the settle beat, not at Mix.
+- After a feed, the line changes at the settle beat, not at the commit when the lid goes on (6D).
 
 ### 22.2 The feed sheet: "How much to feed?" (D-087)
+
+**6D retired this sheet (D-115, §25.1).** Feed opens the counter (§25.2), and the sheet's code and keys were deleted (D-123). The routine note now lives in the live plate's note slot (`COUNTER_NOTE_ROUTINE`, §25.7). Kept for the history.
 
 The schedule question and its 3 tiles go. In their place, the same 3 ratios become amounts. The ids are game-designer's: `light` 1:1:1, `medium` 1:2:2 and `hearty` 1:5:5, UI-only and never saved. The sim, `FeedAction.from_preset` and the calibration don't change. This replaces §8.1's block 2 and the footer's first line. Everything else in §8.1 and §8.2 holds, including the Phase 5 tile-fit rules (QA-P5-1, QA-P5-3).
 
@@ -1743,6 +1746,8 @@ At 150% the sheet is full (§8.1), and no tile row stacks. T3's and QA's measure
 
 ### 22.3 Copy for 6A (narrative's keys, slots set here)
 
+The feed sheet's rows below (`FEED_AMOUNT_*`, `ONBOARD_FEED_AMOUNT`), `ONBOARD_FEED_DISCARD` and the routine hint's `FEED_ROUTINE_NOTE` left the catalog with the sheet (D-123). The info line and readings card keys are live.
+
 | Key | Max | Slot |
 |---|---|---|
 | `INFO_LINE`, `INFO_LINE_NO_WEIGHT` | 60 each | The info line, rungs 1 and 2. Narrative's guard; the real fit is the measured ladder |
@@ -1771,9 +1776,9 @@ Retired (narrative): `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_*_TITLE`, `FEED_OPTI
 | §1 principle 2, §4 "No digits rule" | The info line and the readings card are the only exceptions: a baker's three readings (D-086). No digits anywhere else on the main screen |
 | §4 HUD variants | Normal: row 1 is the name block (name + info line), row 2 the pill with the gear. Unnamed: unchanged. Empty: unchanged |
 | §7 | New rows: read the readings when the line is shortened = 1 (the name block). "Feed with a different ratio" now reads "a different amount" |
-| §8.1 | Block 2 and the footer as §22.2. The §8.1 wireframe and fit table are Phase 4's, kept for the history |
+| §8.1 | Block 2 and the footer as §22.2. The §8.1 wireframe and fit table are Phase 4's, kept for the history. 6D then retired the whole sheet (§25.15) |
 | §11.1, §18 | The hint slot is 1 line at every size, Max 28 |
-| §14.4 B7 | As §22.2 |
+| §14.4 B7 | As §22.2. 6D moved B7 to the counter (§25.10) |
 | §21.6 | The gear changes rows only between normal and empty. The hint no longer changes the plate's height |
 
 ---
@@ -1782,7 +1787,7 @@ Retired (narrative): `FEED_SCHEDULE_QUESTION`, `FEED_OPTION_*_TITLE`, `FEED_OPTI
 
 Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the jar, the sheets and the inspection presets (D-089). Holding is a separate mode for close looking. Rules and the "no readings while held" line are game-designer's (mechanics §13, §14). Gestures, layout and motion are set here. Measured widths use the method in §22.
 
-**All times, rates and haptic pulses in §23 are placeholders** until the user tries them on the iPhone 13 Pro (D-096, D-101). Updated at the 6B exit (2026-12-06) to match the build and D-096, D-099, D-101 and D-104.
+**The times, rates and haptic pulses in §23 stand as built.** They were placeholders (D-096, D-101) until the user played 6B on the iPhone 13 Pro and approved it (D-107). Updated at the 6B exit (2026-12-06) to match the build and D-096, D-099, D-101 and D-104. Lifting, turning and zooming run at the 60 fps cap. They move to 120 only if a device run says so (D-124), which Phase 7's iPhone session measures.
 
 ### 23.1 Modes
 
@@ -1790,7 +1795,7 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 |---|---|---|---|---|
 | Counter (today) | Default | Orbit, pinch, inspection presets (§6) | Action bar | Shown |
 | Held | A double tap on the jar, or Inspect → "Pick it up" | Turn, look, zoom anywhere (§23.3) | Hold bar (§23.4) | Tucked, as for a sheet |
-| Hand feed (6C) | Feed → "By hand" | Step framings, no orbit (§24) | Step panel | Tucked |
+| Feed on the counter (6D, D-115) | Feed | The counter view, no orbit (§25.3) | Counter bar and pill row (§25.6), with the live plate on top (§25.7) | Tucked |
 
 ### 23.2 Lift and put back
 
@@ -1810,15 +1815,15 @@ Added 2026-12-06. Today's view stays as it is: the orbit, the pinch toward the j
 
 **The jar's hit area** is its screen-projected bounding rect (glass, band and the lid while it's on the jar; not a lid resting on the counter, not the shadow), padded by 8 pt on each side and recomputed each frame. At the SE home frame the jar with its lid is about 146 × 351 pt, so the hit area is about 162 × 367 pt with the pad (estimate: t3-ui's layout matrix on the Mac; D-105).
 
-**When lifting is off.** During the tour (until B8 ends), and while a sheet, the smell moment, an inspection framing, the feed sequence, the hand feed or the return time-lapse owns the screen. A double tap there does what it does today. A moldy jar and an empty jar can be held (mechanics §13).
+**When lifting is off.** During the tour (until B8 ends), and while a sheet, the smell moment, an inspection framing, a feed on the counter (until its settle beat, §25.9) or the return time-lapse owns the screen. A double tap there does what it does today. A moldy jar and an empty jar can be held (mechanics §13).
 
 **The button way in.** Inspect's grid has 5 chips in 6 slots. The 6th becomes a "Pick it up" chip (`INSPECT_CHIP_HOLD`), styled like the others with a hand icon. It closes the sheet and lifts. That's 2 taps, for players who can't double tap. It's a UI action, not an inspection kind.
 
-The times below are ux's, as built: D-101 (QA-P6-16) kept them over D-096's 0.45 and 0.40 s. Placeholders until the iPhone 13 Pro tryout.
+The times below are ux's, as built: D-101 (QA-P6-16) kept them over D-096's 0.45 and 0.40 s. The user approved them on the iPhone 13 Pro (D-107).
 
 | Motion | Spec |
 |---|---|
-| Lift | 500 ms, sine in and out for both the jar and the camera, as built (D-105). If the lift feels flat on the iPhone, try `CUBIC` `EASE_OUT`, the first spec. Every lift starts at 1× zoom (D-101). In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
+| Lift | 500 ms, sine in and out for both the jar and the camera, as built (D-105) and approved on the iPhone (D-107). The first spec was `CUBIC` `EASE_OUT`. Every lift starts at 1× zoom (D-101). In the same 500 ms the camera eases to the home pose, at the home yaw (−12°, the yaw the wall coverage was composed at; tech-architect), and holds that yaw while held. So the baked wall (D-078) is behind the held jar. The jar rises off the counter and comes toward the player, ending centered in the free region with its height at about 70% of it at 1× zoom (SE: the region is about 559 pt with the plate tucked). Art and T2 set the exact pose |
 | Plate and bar | The top plate tucks (§3's tuck, 280 ms). The action bar crossfades to the hold bar on the same 72 pt plate (200 ms) |
 | Contact ring and shadow | Fade out over the lift and back in over the put back. At +60° pitch the ring would sit right behind the held jar (art-director) |
 | Put back | 450 ms, sine in and out for both the jar and the camera, as built (D-105; the first spec was `CUBIC` `EASE_IN_OUT`). The jar returns to its spot with its original rotation and the camera resumes from home. As the put back starts, the hold bar's buttons stop acting and the jar region goes back to the counter's, so the camera eases home during it. As the jar lands, the hold bar crossfades back and the plate untucks (D-101) |
@@ -1858,7 +1863,7 @@ Both parts of a one-finger drag apply at once, like today's orbit. Art measured 
 | Closer | Zoom × 1.5 toward the look point, up to 3× or the 0.12 m stop (§23.3), 300 ms | The one-handed zoom D-089 asks for: tap a spot, then Closer. Dims at the top, which the 0.12 m stop can bring before 3× (`jar_hold_zoom_changed`, D-099) |
 | Turn (right) | Turns 45° to the right | |
 
-Every hold gesture has a button here (mechanics §13). Long-press shows the large label popup (§6). While the jar is being set down, the buttons do nothing (D-101). Reduce motion: the steps are cuts. The 45° and ×1.5 steps and their 300 ms are placeholders until the iPhone 13 Pro tryout. Labels are measured at 16 pt SemiBold: "Farther" 53, "Closer" 47, "Turn" 32, "Put back" 64. Two-word labels don't fit: "Turn right" is 71 against 63.
+Every hold gesture has a button here (mechanics §13). Long-press shows the large label popup (§6). While the jar is being set down, the buttons do nothing (D-101). Reduce motion: the steps are cuts. The 45° and ×1.5 steps and their 300 ms are as built and approved on the iPhone 13 Pro (D-107). Labels are measured at 16 pt SemiBold: "Farther" 53, "Closer" 47, "Turn" 32, "Put back" 64. Two-word labels don't fit: "Turn right" is 71 against 63.
 
 ### 23.5 Events, background and edge cases
 
@@ -1873,7 +1878,7 @@ Every hold gesture has a button here (mechanics §13). Long-press shows the larg
 
 ### 23.6 The screw lid (counter only)
 
-Two lid trips keep their own times (D-101, QA-P6-17). The **assist** (a tap on the lid, or the "Put lid on" pill) takes 0.8 s. The **automatic trip** a holder runs on its own (smell, the inspect views into the jar, the place move's close, mold) takes 0.7 s: 0.35 s to unscrew and 0.35 s to carry. Both are placeholders until the iPhone 13 Pro tryout.
+Two lid trips keep their own times (D-101, QA-P6-17). The **assist** (a tap on the lid, or the "Put lid on" pill) takes 0.8 s. The **automatic trip** a holder runs on its own (smell, the inspect views into the jar, the place move's close, mold) takes 0.7 s: 0.35 s to unscrew and 0.35 s to carry. Both are as built and approved on the iPhone 13 Pro (D-107).
 
 | Interaction | Spec |
 |---|---|
@@ -1885,9 +1890,9 @@ Two lid trips keep their own times (D-101, QA-P6-17). The **assist** (a tap on t
 | Size | Hit rects are the lid's projected rect padded by 8 pt, as for the jar, and clear 60 × 60 pt (art-director, measured). The seated screw lid's hit rect on the SE home frame is 146 × 87 pt, as built (D-104). The 146 × 62 pt in earlier drafts was the old, shorter lid. Resting, it sits behind and right of the jar, 61 pt clear of the glass on the SE (58 with the info line), fully on screen. On phones 390 pt wide, like the 13 Pro, its right edge trims 19 pt (T2, measured at bc59be7; D-105). Its padded rect can overlap the glass, and a press where the glass or the starter is in front goes to the jar, never to the resting lid (QA-P6-23) |
 | Smell, views into the jar | Lid on: they open and close it themselves with the 0.7 s automatic trip, still 1 tap (D-079, D-101). A view into the jar waits until the lid is three quarters of the way through its trip (`LID_LEAD_T` 1.5 of 2) before the camera leaves (D-104). Lid off: they use the open jar and leave it off |
 | Place | Screws the lid on with the 0.7 s automatic trip before the jar moves |
-| Not saved | On at every launch and every return from the background. Exception: a hand feed resumed within 10 minutes keeps it off (§24.6) |
+| Not saved | On at every launch and every return from the background. Exception: a feed resumed within 10 minutes keeps the lid as it was left (§25.9) |
 | Moldy, empty jar | Can't be opened. A tap or twist rattles it (3° and back, 200 ms, two light haptics). Moldy adds the existing `REASON_MOLDY_LOCKED` toast. If `moldy` begins while the lid is off, it goes back on with the 0.7 s automatic trip before the `mold_found` sheet. The sheet waits for the lid to be on, with a 3 s cap that should never fire (D-101). While mold locks the lid, smell shows no wisps (D-104) |
-| When lifting is off | Lid gestures follow lifting (§23.2, "When lifting is off"; D-099). While it's off, a press on the lid orbits and a tap on it tinks, like the glass. A request from a button (`lid_requested`) still works. In the tour that means lid gestures are off outside B7's hand feed |
+| When lifting is off | Lid gestures follow lifting (§23.2, "When lifting is off"; D-099). While it's off, a press on the lid orbits and a tap on it tinks, like the glass. A request from a button (`lid_requested`) still works. In the tour that means lid gestures are off outside B7's feed on the counter (§25.10). During a feed the twist and carry work, and the one-tap assist and the "Put lid on" pill are off (§25.4) |
 | Covers | Lid gestures exist for `loose_lid` and `tight_lid` only, never `cloth` (D-104) |
 | Reduce motion | The twist still follows the finger. The arc, seat, assist and automatic trip become 200 ms crossfades |
 
@@ -2152,7 +2157,7 @@ Added 2026-12-18. The user played 6C on the iPhone and sent the guided flow back
 - art-director: the bags, the spoon and the prop placement.
 - This section: the entry, the counter, the gestures, the controls rule, the button path, the live plate, the limits' feel, the endings, B7 and the motion.
 
-**Every time, rate and haptic here is a placeholder** until the user's iPhone check (as D-101). D-109 holds: layout checks on the SE 3 and the 17 Pro Max at 100% text, no new accessibility work, and hard rule 7 stays. **All wording here is placeholder.** Narrative writes the copy into the keys in §25.13.
+**The times, rates and haptics here stand as built.** The user fed freely on the iPhone 13 Pro and closed 6D at 120 fps (D-125), and MAN-P6D.1 to .8 are recorded as accepted (D-126). One feel number is still a placeholder: the stir's `STIR_G_PER_CIRCLE` (40 g, D-116), which Phase 7's iPhone session checks. D-109 holds: layout checks on the SE 3 and the 17 Pro Max at 100% text, no new accessibility work, and hard rule 7 stays. **Wording quoted here was ux's placeholder.** Narrative's copy is in the catalog under the keys in §25.13 (game-copy §7.4), and the catalog wins where they differ.
 
 ### 25.1 What 6D replaces and what survives
 
@@ -2165,7 +2170,7 @@ Added 2026-12-18. The user played 6C on the iPhone and sent the guided flow back
 | §24.5 Going back and leaving | Back rules retire, because there are no steps. **Survive unchanged:** ✕, Android back as ✕, resume within 10 minutes, drop after, kill drops, `moldy` mid-feed, events wait for the lid |
 | §24.6 Applying the feed | **Survives:** one commit when the lid goes on (ADR-018), the settle beat, the result card, no draft in the pill or info line. **New:** the adjust commit and the stir at the close (§25.9) |
 | §24.7 Tour, §24.8 Motion, §24.9 Tap budgets | **Replaced** by §25.10, §25.11 and §25.12 |
-| §24.11 Copy slots | Most retire (§25.13) |
+| §24.11 Copy slots | The 6C keys are retired (D-123). The 6B keys stay, and so do `FEED_BTN_DO_IT`, `HAND_TOAST_STOPPED` and `HAND_A11Y_CLOSE` (§25.13) |
 | §24.12 Open items | "Where the feed happens" (D-095, D-096) survives. "Do the rest" is answered: "Do it for me" mid-feed finishes the feed (§25.6) |
 
 ### 25.2 Entry and leaving
@@ -2173,7 +2178,7 @@ Added 2026-12-18. The user played 6C on the iPhone and sent the guided flow back
 | Item | Spec |
 |---|---|
 | Feed (action bar) | Opens the counter at once. No sheet, nothing to pick |
-| Jar away from the counter | It's carried to the counter first, with a 300 ms crossfade (D-095). The sim's place doesn't change |
+| Jar away from the counter | It's carried to the counter first under a 200 ms crossfade (`OrbitCamera.CUT_S`, D-095), and back at the end under a 300 ms one (`World.ENDING_FADE_S`), applied or not, so a staged feed's settle has no camera move. The sim's place doesn't change. As built; T2 times the cut's screen readback in Phase 7 (QA-P6-57) |
 | `moldy` | Feed stays locked (§4): the `MOLD_FEED_BLOCKED` toast, no counter. Mold blocks every feed (rule 5) |
 | Empty jar | No Feed (§14.5), as today |
 | Opening state | The jar on the scale with its lid on. The controls are shown. The live plate reads "Just starter", and the note slot shows last time's recipe (§25.7) |
@@ -2284,7 +2289,7 @@ Only manual gestures act on the jar.
 | Band | Drag up or down, on the band or anywhere on the jar | Follows the finger 1:1 on screen, relative from the press | Release: eases to the current surface, 300 ms | none | Works |
 | A flour bag | Press and hold | The bag lifts and arcs over the mouth (350 ms, longer for the back bags, §25.11), tips (180 ms) and pours its flour while held: 10 g/s for the first second, then 30 g/s | Release: the grams stop at once, and the bag tips back and returns. Or capacity (§25.8) | `feed_hold`, `feed_tick` every 5 g | Hovers over the lid, `lid_bump`, nothing pours |
 | Jug | Press and hold | The same, with water | The same | The same | The same |
-| Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. 4 circles mix everything that's loose. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid: `lid_bump` |
+| Spoon | Press and hold, or drag | It goes into the jar (350 ms) and the camera eases to the stir view (45°, 450 ms). Then circle anywhere on screen. Every 360° the finger's path turns is one circle. Each circle mixes up to 40 g of what's loose (`JarDraft.STIR_G_PER_CIRCLE`, a placeholder for the iPhone session, D-116), so 50 g flour and 50 g water mix in 2.5 circles and the most the jar can hold loose (195 g) in about 5. Anything added afterward is loose again | Release: it scrapes down the glass and returns (600 ms). The camera starts back 300 ms after the release, so a quick re-press catches the spoon | `stir_circle` per circle, `stir_done` when all is mixed | Bumps the lid: `lid_bump` |
 | Scale, bowl, counter, wall | none | A tap there shows the controls (§25.5) | | | |
 
 **Hooch** (game-designer): a tip while hooch is on top pours it off, and the whole layer runs off with that first pour. If the finger lifts mid-layer, the jar keeps its tip until the layer is gone (at most 0.6 s), then rights. A stir while hooch is on top stirs it in. Whichever comes first decides.
@@ -2487,14 +2492,14 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 
 | # | Rule | Why |
 |---|---|---|
-| 1 | From the Feed tap until the props have left, the frame cap is the screen's refresh rate when the screen reports at least 120 Hz (120 on the 13 Pro), else 60, with no cap change in between (D-124, arch-6d, T2). Everything else is unchanged: 60 while interacting, so lifting, turning and zooming the jar too until a device run says otherwise, and 30 when idle | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first. At 120 on the iPhone 13 Pro (device), 99.45% of an applied feed's frames held one refresh, and the user found it "Smoother, phone cool" (D-124) |
+| 1 | From the Feed tap until the props have left, the frame cap is the screen's refresh rate when the screen reports at least 120 Hz (120 on the 13 Pro), else 60, with no cap change in between (D-124, arch-6d, T2). Everything else is unchanged: 60 while interacting, so lifting, turning and zooming the jar too until a device run says otherwise, and 30 when idle | In 6C the cap dropped to 30 fps 3 s after a touch. On iOS that lags the screen by up to 100 ms, and each switch back to 60 drains slow frames first. At 120 on the iPhone 13 Pro (device), 99.45% of an applied feed's frames held one refresh, and the user found it "Smoother, phone cool" (D-124). On D-124's own build with no flags, a dry crumb's feed held one refresh for 99.9% of its frames at cap 120, with 0 cap changes (87963b3, D-125) |
 | 2 | Every motion is time-based and starts from the current pose, rotation as well as position. A new input mid-motion turns it around and never snaps | 6C's spoon jumped from the stir straight to the rim to start the scrape (122 mm in one frame, 146 mm in a low jar), and snapped 60° upright at each landing (T2, fixed in 6C) |
 | 3 | A prop never moves faster than its own timing, whatever the gram rate, and its sound follows the motion shown, not the grams (§25.4). No prop moves faster than 1.5 m/s: 12.5 mm a frame at 120 fps, 25 mm at 60 (PERF-6D, `HandFeedView.PROP_STEP_MAX_MM`, architecture). The timings in this section are durations and speeds, so they hold at either cap. A cubic in-out move peaks at 3 × distance ÷ time, so 15 cm needs at least 300 ms. The bag and jug arcs use a trapezoid instead, which peaks at 1.5 × path ÷ time, so the back bags arc in about 0.55 s rather than art's measured 0.85 to 0.9 s for a cubic | 6C's spoon jumped 127 mm and the scoop 74 mm in one frame, because they made one trip per 15 g |
 | 4 | The free region never changes during the feed (§25.3) | 6C stacked 12 reframes on its step moves |
 | 5 | The camera never moves while a finger owns a gesture, except the stir view at the spoon's pick-up | Things stay under the finger |
 | 6 | Finger-following (the jar's tip, the band, the spoon's phase) goes through a critically damped smoother, about 50 ms | 120 Hz touch samples never jitter |
 | 7 | The jar's level and the stream follow a smoothed rate, about 80 ms, not the whole-gram reading | A 1 g tap or an assist starting no longer jumps the level, and the stream no longer flickers at 6C's 0.1 s quiet check (T2). The user liked the level easing behind the scale |
-| 8 | The props, the scale's label and the pour stream are built once at launch, under the launch cover | The first feed never compiles a material mid-motion. The Mac shows no first-use hitch (entry max 17 to 20 ms on a fresh launch), but the label's and the stream's materials are built in code, so the phone is unverified. The device probe's entry max on the first and second feed settles it (T2) |
+| 8 | The props, the scale's label and the pour stream are built once at launch, under the launch cover | The first feed never compiles a material mid-motion. The Mac shows no first-use hitch (entry max 17 to 20 ms on a fresh launch), but the label's and the stream's materials are built in code. On the iPhone 13 Pro (device), the first feed after a launch read an entry max of 12.0 ms at 120 (87963b3, PERF-6D), so no first-use hitch showed. The Feed tap's own frame isn't in that line yet (QA-P6-58, T2 in Phase 7) |
 
 | Moment | Time | Easing |
 |---|---|---|
@@ -2534,11 +2539,11 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 | Each stir circle / all mixed | `stir_circle` (light) / `stir_done` (medium, silent in 6D: the scrape plays when the spoon meets the glass on release) |
 | Lid off and on | As §23.6 |
 | The feed or adjust applied | No pulse of its own. As the lid snugs, `lid_snug`'s one pulse (and its sound) is the only one, and the feed moment is `settle` only (QA-P6-37, D-120, D-116). This replaces §24.6's `success` at the snug |
-| `feed_target` | Retires: no targets |
+| `feed_target` | Deleted with the 6C code: no targets (D-123) |
 
 - Every haptic follows the Haptics setting.
 - No reduce-motion variants (D-109).
-- Sounds are sound-designer's. Two may be new: a continuous flour pour from a bag (6C's `feed_flour` was one scoop per 15 g), and thick starter landing in the bowl (`hooch_pour` and `feed_spoon` may cover it).
+- Sounds are sound-designer's, done in 6D (audio-direction §11, 968f256; §25.16). A bag's pour is the `flour_pour` loop, and starter poured into the bowl is the `starter_pour` loop.
 
 ### 25.12 Tap budgets and QA
 
@@ -2573,12 +2578,13 @@ The rules, from T2's 6C findings (2026-12-18, d454142, Mac estimates; the device
 - Smoothness:
   - From the Feed tap until the props leave, the cap is the screen's refresh rate when it reports at least 120 Hz, else 60, with 0 cap changes (D-124).
   - No prop moves faster than 1.5 m/s, rotations never snap, and no prop sound plays without its motion (T2's probe).
-  - The bars are PERF-6D's (test plan §7, D-120, D-124), which replace PERF-6C's. On a 120 Hz screen: at least 99% of frames in one refresh, and no prop step over 12.5 mm. On a 60 Hz screen: PERF-6D's 60 bars, among them no frame over 33.4 ms and no prop step over 25 mm.
+  - The bars are PERF-6D's (test plan §7, D-124, D-125). On a screen that reports at least 120 Hz, the feed runs at 120 with the 120 bars: at least 99% of frames in one refresh, and prop steps at most 12.5 mm. Otherwise it runs at 60 with the 60 bars: every frame within one 60 Hz period (a rare one-refresh slip allowed), no frame over 33.4 ms, and prop steps at most 25 mm.
+  - The commit frame, the first frame after the lid goes on, is PERF-6D point 5, with a bar per case (OD-68, D-126). Phase 7's goal is under 50 ms for both a staged crumb and a normal feed (QA-P6-57).
 - Nothing shows or suggests tasting the starter or licking the spoon (mechanics §15.9).
 
-### 25.13 Copy slots (narrative writes them; every word here is placeholder)
+### 25.13 Copy slots (narrative wrote them; the words quoted here were placeholders)
 
-At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1) and 311 pt below it.
+Narrative's lines are in the catalog (92ce600, then 95c8e9c to e86fc4a). At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1) and 311 pt below it.
 
 | Key | Max | Slot |
 |---|---|---|
@@ -2591,8 +2597,8 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | `COUNTER_LINE_WATER` | 14 | "{pct}% water". Code adds the " · " joiner, and builds the ratio with " : ". Worst line 1, measured: "1 : <0.1 : <0.1" (105 pt) plus " · 10000% water" (116) is 221 pt, inside 255 |
 | `COUNTER_LINE_SHARE` | 18 | "{flour} {pct}%", joined with " · " by code |
 | `COUNTER_NOTE_SMALL_FEED`, `_BIG_FEED`, `_STIFF`, `_RUNNY`, `_DRY` | 18 each | The usual-range words. Two can show joined by " · ". Never "wrong". The scientist checks `_DRY`'s wording: a dry crumb reads `dormant` (cause `dry`) |
-| `COUNTER_NOTE_<word>_TAP` (5) | At most 2 lines at 311 pt, measured (the SE's note width). The longest today, `COUNTER_NOTE_DRY_TAP`, is 86 characters and 576 pt. narr-6d sets the matching character limit in check_copy | A tap on the word (§25.7) |
-| `COUNTER_NOTE_FULL`, `COUNTER_NOTE_SCRAPE` | 40 each | The limits. Never an error. "Scrape" is a banned word in the copy checker, so narrative finds another word |
+| `COUNTER_NOTE_<word>_TAP` (5) | At most 2 lines at 311 pt, measured (the SE's note width). The longest today, `COUNTER_NOTE_DRY_TAP`, is 86 characters and 576 pt. check_copy wraps each one with the shipped Figtree at 16 pt in 307 pt (the 311 less a 4 pt margin) and fails a third line (D-122, 8f32279) | A tap on the word (§25.7) |
+| `COUNTER_NOTE_FULL`, `COUNTER_NOTE_SCRAPE` | 40 each | The limits. Never an error. "Scrape" is a banned word in the copy checker, and narrative's line avoids it |
 | `COUNTER_NOTE_LAST_TIME` | 40 | "Last time: {ratio_text}, {pct}% water" |
 | `COUNTER_NOTE_ROUTINE` | 40 | game-designer's routine note, reworded without "hearty" |
 | `COUNTER_HINT_LID_OFF`, `_HOOCH`, `_POUR_OUT`, `_FLOUR`, `_WATER`, `_STIR`, `_LID_ON` | 40 each | The usual next move |
@@ -2601,7 +2607,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | `COUNTER_COACH_FIRST` | 90 | The skip path's one read coach |
 | `ONBOARD_COUNTER_INTRO` | 90 | B7's first coach |
 | `ONBOARD_COUNTER_{LID_OFF,POUR_OUT,FLOUR,WATER,STIR,LID_ON}` | 70 each | B7's do-coaches, each naming the gesture first, then the button. `{keep_g}`, `{flour_g}` and `{water_g}` (3 each, already in the checker) carry the grams |
-| Adjust toasts (game-designer's lines, or narrative's own keys) | 60 each | "Poured out 40 g." and the like |
+| Adjust toasts: the adjust's own journal line, `JOURNAL_LOG_ADJUST_*` (D-121) | 60 each | "Poured out 40 g." and the like |
 | `HAND_TOAST_STOPPED` | 60 | Reused after ✕ when the jar reverts |
 
 **New placeholders for the checker's worst-case table:**
@@ -2610,7 +2616,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 - `COUNTER_TAG_OUT` ("−{grams} g") uses U+2212. Figtree-Variable.ttf has the glyph (`FontFile.has_char(0x2212)` is true in Godot 4.7.2, run 2026-12-18).
 - `{flour}` (11) and `{grams}` (3) as today.
 
-**Retire at the 6D docs catch-up** (narrative checks every use first):
+**Retired in 6D wave 3** (D-123: narrative grepped every use first, and 78 keys left the catalog):
 - The feed sheet's keys: the amount question and tiles, `FEED_LAST_TIME_*`, `FEED_BTN_BY_HAND`, and the sheet's hydration and footer lines.
 - `HAND_STEP_*`, `HAND_ACTION_*`, `HAND_BTN_NEXT`, `HAND_TARGET_*`, `HAND_ON_TARGET`, `HAND_NOTE_*`, `HAND_BTN_MORE_FLOUR`, `HAND_A11Y_PROGRESS`, `HAND_A11Y_BACK`.
 - `ONBOARD_FEED_BY_HAND` and `ONBOARD_HAND_*`.
@@ -2653,7 +2659,7 @@ At 100% on the SE (D-109). The live plate's lines have 255 pt beside ✕ (line 1
 | A live forecast while pouring | **No** (D-116). The result card gives the forecast for the grams poured, compared with last time |
 | ✕ with no confirm | **Accepted** (D-116) |
 | The 1 g tap | **Accepted, on the button path only** (D-116). A tap in 3D never acts |
-| The counter framing (40% of the free region, at least 160 pt) and the trapezoid arcs | **Accepted** (D-116; the 160 pt floor and the 2-line `_TAP` cap for QA-P6-46, 2026-12-19). T2 confirms the framing in the running game with the layout matrix |
+| The counter framing (40% of the free region, at least 160 pt) and the trapezoid arcs | **Accepted** (D-116; the 160 pt floor and the 2-line `_TAP` cap for QA-P6-46, 2026-12-19). **Built:** the layout matrix asserts the framing on both phones (D-122, bc9433e) |
 | Sounds | **Done** (sound-designer, 968f256, audio-direction §11). Land sounds follow the motion you see. The stream's volume follows the shown g/s, full from 30 g/s, down to −12 dB. Silent: the tip back, the return arcs, the spoon going in, and the limits. `scale_beep` plays as the display comes on |
 | B7 on the counter | §25.10, agreed with narrative-designer |
 
