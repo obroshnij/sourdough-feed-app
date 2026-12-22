@@ -381,7 +381,12 @@ PROP_EXTRAS = {
 }
 for _f in FLOURS:
     PROP_EXTRAS[BAG + _f] = BAG_EXTRAS
-PROPS_TRI_CAP = 2600            # D-112: the feed set under 16k with every cover; QA's props test caps 2,600 too
+PROPS_TRI_CAP = 2600            # D-112; QA's props test caps 2,600 too
+# D-131 (art §25.8.2): the feed set's budget is 19k, amending D-031's 16k for the feed only; frame time on the
+# iPhone stays the real gate. The check counts the shown labels and the heaviest pour stream, which is built in
+# T2's code (the starter rope, 16 sides x 64 rings, about 2,030 tris), so it is a reserve here, not a mesh.
+FEED_BUDGET = 19000
+STREAM_RESERVE = 2030
 PROPS_DRAW_SURFACES = 9         # one per prop; the scale's Label3D is one more draw call
 CODES = (0.0, 0.25, 0.5, 1.0)
 GAP_MIN = 0.005                 # props on the counter keep 5 mm apart at every height
@@ -697,14 +702,13 @@ def verify_props(path, g, binary):
         base = jar_base_tris(node_tris, home=False)
         for cover in COVERS:
             vis = base + node_tris(cover) + wall + total
-            print("feed set with %-14s %d + %d + %d = %d tris (budget %d)"
-                  % (cover + ":", base + node_tris(cover), wall, total, vis, VISIBLE_BUDGET))
-            if vis > VISIBLE_BUDGET:
-                errors.append("feed set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
-            # Information only while the labels ship hidden: the same set once T2 shows them.
-            shown = vis + label_total
-            print("  info: with the labels shown %d tris%s" % (
-                shown, "" if shown <= VISIBLE_BUDGET else ", %d over the budget" % (shown - VISIBLE_BUDGET)))
+            heaviest = vis + label_total + STREAM_RESERVE
+            print("feed set with %-14s %d + %d + %d = %d tris; with the labels (%d) and the heaviest stream (%d) "
+                  "%d (budget %d, D-131)" % (cover + ":", base + node_tris(cover), wall, total, vis, label_total,
+                                             STREAM_RESERVE, heaviest, FEED_BUDGET))
+            if heaviest > FEED_BUDGET:
+                errors.append("feed set with %s, the labels and a stream is %d tris, over %d"
+                              % (cover, heaviest, FEED_BUDGET))
     else:
         errors.append("jar_v0.glb or kitchen_wall.glb not found next to the props; feed set not checked")
     if errors:
@@ -713,7 +717,8 @@ def verify_props(path, g, binary):
             print("  -", e)
         sys.exit(1)
     print("PASS: props nodes, identity rotation/scale, positions, one M_Prop surface each, vertex codes, UVs, extras, "
-          "footprints, %d tris, feed set under 16k; %d hidden labels, %d tris" % (total, len(LABELS), label_total))
+          "footprints, %d tris, feed set under 19k with the labels and a stream (D-131); %d hidden labels, %d tris"
+          % (total, len(LABELS), label_total))
     return total
 
 
