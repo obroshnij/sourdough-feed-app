@@ -4,13 +4,17 @@ Owner: director (the only writer). Teammates report by message. Last updated 202
 
 ## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)
 
-The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card and daily reminder, pouring to the brim with a real spill, pour streams, container labels, the UI rework in direction B, the free turn, close-up bubbles, the system text size and start over. The branch starts from `phase-7-polish` at 926a553, so Phase 7's fixes are in it. Work starts on the user's go-ahead.
+The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card and daily reminder, pouring to the brim with a real spill, pour streams, container labels, the UI rework in direction B, the free turn, close-up bubbles, the system text size and start over. The branch starts from `phase-7-polish` at 926a553, so Phase 7's fixes are in it. The user approved it on 2026-12-22 ("Start Phase 8"). Tracks that don't need T1's contracts start in wave 0 with it, and still merge in the plan's order. For Phase 8, T1 also owns `src/sim/events/rules/**` and `tests/unit/sim/rules/**`, because there is no T4. After each merge, the director removes the agent's worktree if it is clean and fully merged.
 
 | Step | Owner | Status |
 |---|---|---|
 | Godot 4.7.2 source for the plugin's headers (47,744,300 bytes, SHA-256 and SHA-512 match the release) | director | done, kept outside the repo |
-| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-core` | waiting for the go-ahead |
-| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `tech-architect` | waiting for the go-ahead |
+| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-p8` | in progress |
+| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `arch-p8w` | in progress |
+| Started early with wave 0: V33 and V38 in `sim.py`, the traces unchanged, and the crumb's early-exit proposal (D-129) | `sci-p8w` | in progress |
+| Started early with wave 0: the brim range, streams, labels, the five UI icons, the kitchen in B's colors, side mask v2 | `art-p8w` | in progress |
+| Started early with wave 0: about 25 Phase 8 keys, `PRIVACY_BODY_3`, the photo permission line and its lint | `narr-p8` | in progress |
+| Started early with wave 0: U0 tokens, U1 B's palette with a contrast test, QA's two sheet test speedups | `t3a-p8` | in progress |
 | Wave 1: plugin and nudge plan (T1), turn and jar split (T2), U0 and U1 plus QA's sheet test speedups (T3a), brim range, streams, icons, kitchen palette (art), V33 and V38 (sci), LINT-NET, LINT-COLOR, perf modes, 150% matrix (QA) | all tracks | after wave 0 |
 | Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
 | Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
