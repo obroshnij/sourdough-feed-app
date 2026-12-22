@@ -12,8 +12,23 @@ The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wav
 | Phase 7 plan (D-126) | director | done, approved by the user 2026-12-22 |
 | Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | in progress |
 | Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | in progress |
-| Wave 1: device timing lines, sheet right gap (D-080), consistency spoon review, ux §25.12 | `t1-core`, `t3-ui`, `art-director`, `ux-designer` | in progress |
+| Wave 1: device timing lines, sheet right gap (D-080) | `t1-core`, `t3-ui` | in progress |
+| Wave 1: ux §18.1 and §22 to §25 match the build and D-107 to D-126 | `ux-designer` | done, merged at 46efac9. Open: what a tap on the scale does (D-121) and whether the 6 s "Do it for me" target was met, asked of T2 and T3 |
+| Wave 1: consistency spoon review (art §24.8) | `art-director` | done, merged at 3570aca. Follow-ups: T2's polish P-1 to P-4 (strand material, bowl turn, one steel, lift cap), T1's `VisualParams.consistency` field so the strand follows the state (today a dry crumb lifts a glossy strand, against hard rule 2), the scientist's check of the §24.8.5 look table, and ux's call on a lower camera (P-5). Steel stays, refined (art's pick) |
 | Wave 2: one iPhone session (normal feed at 120, crumb and its commit frame, EC-74, Low Power Mode, lift, turn and zoom at 120, the stir's feel, optional battery) | director and the user, QA reads | after wave 1 |
+
+## Phase 8 design round (the user's list of 2026-12-22)
+
+The user asked for a daily share reminder and a share card, real pour streams, filling to the brim (not the rubber band), names or icons on the containers, a brighter full UI/UX rework picked from 2 or 3 mockup directions, turning the jar 360 degrees at any time, deeper bubbles, the system font size instead of the text-size setting, and a way to discard all and start over. Design only until the user picks a direction and approves the plan.
+
+| Step | Owner | Status |
+|---|---|---|
+| UI/UX directions with mockups, share entry and flow, settings, start over, 360 gestures | `ux-designer` (ux-p7) | in progress |
+| Pour streams, deeper bubbles, container labels or icons, the scene in each direction, share card render, the jar's brim volume | `art-director` (art-p8) | in progress |
+| Share card stats and reminder rules, brim fill and overflow, start over | `game-designer` (gd-p8) | in progress |
+| Share plugin and card render, daily reminder, system font size, capacity change, start over, 360 turning, perf budgets, how the rework lands | `tech-architect` (arch-p8) | in progress |
+| Brim overflow science and spec proposal, bubble reference, safe share stats, what a fresh start means | `sourdough-scientist` (sci-p8) | in progress |
+| Phase 8 plan, decisions and mockups for the user | director | after the round |
 
 ## Phase 6: hands-on starter care (branch `phase-6-hands-on`, D-085)
 
@@ -192,7 +207,7 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | If the starter feels static on the iPhone (MAN-D3), slowly move the side bubbles (art §16.4), then re-measure AC-02.1 | art, T2 |
 | Compatibility-renderer look rows (PB2, PB5, WS5, FL2, FL5) for the Android phase (D-065) | T2, art |
 | The iOS "warning signs" notification plugin: download (asked first, with its size), wire, and check on the iPhone (D-057, MAN-D6) | T1 |
-| The consistency spoon's look (steel, 200 mm handle, 10° lean, the lid slid 120 mm aside) for art to review. The strand is the same for every state, because `VisualParams` has no consistency field (T1 could add one) | art, T2, T1 |
+| The consistency spoon's look. Reviewed by art in Phase 7 (art §24.8, merged at 3570aca; the lid rests at `Spot_Lid`, not 120 mm aside). Follow-ups on the Phase 7 board | art, T2, T1 |
 | About 300 "Unicode parsing error" lines on stderr from `tests/save/` (QA's corrupt-save fixtures); harmless, but noise in the gate log | QA |
 
 ## Phase 4 follow-ups raised in Phase 3
