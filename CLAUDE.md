@@ -21,7 +21,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
-**Phase 8, share and refresh (D-128),** is planned on branch `phase-8-share-refresh`, started from `phase-7-polish`, and waits for the user's go-ahead. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. The design round is merged (ux §26, art §25, game-design §12, architecture §18, spec §23). See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
+**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Wave 0 is done (D-130): T1's contracts, the Phase 8 copy, and palette B on the UI. Wave 1 is in progress: the brim and the reminder plan (T1), the iOS plugin, the free turn and the jar picture (T2), the art assets, and QA's lints. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -59,7 +59,7 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
 # 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
 # tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1125 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 274 s wall" (35144ce, 2026-12-22)
+tests/run.sh --strict   # "RUN: PASS (godot 1167 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 275 s wall" (0b50be0, 2026-12-22)
 
 # Layout matrix (D-109: the SE 3 and the 17 Pro Max at 100%; other sizes by --devices= and --texts=). Windowed, about 50 s.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (18 views, 0 failed, 0 crashed) Mac estimate" and a TAPS line with 0 opened nothing (6D exit)
@@ -69,8 +69,8 @@ tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)":
 tools/qa/crumb_look_check.sh   # "CRUMB_LOOK_RESULT PASS (Mac estimate)", about 40 s; PORT 0.00 V points against art's prototype (6D exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 823 strings since D-123 removed the 6A and 6C keys, "OK: ... pending CSVs", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 823 strings", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 881 strings since the Phase 8 copy (D-130), "OK: ... pending CSVs, OS strings", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 881 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
@@ -90,11 +90,13 @@ tools/build/export_ios_sim.sh --run          # boot check only; crashes in the G
 tools/build/export_ios_device.sh --run
 tools/build/export_ios_device.sh --launch-only   # relaunch the installed build and read the probe lines
 tools/build/export_ios_device.sh --verify        # unsigned build only, proves export and compile
+tools/build/build_sourdough_ios.sh --check        # rebuilds the SourdoughIOS plugin from ~/dev/godot-4.7.2-src headers; "identical to the committed one" for both (about 4 s)
 
 # Jar GLB contract and triangle budgets: "PASS: contract nodes ..." and exit 0
 python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 
-# Rebuild the jar .blend, GLB and preview renders (about 100 s, run by art-director)
+# Rebuild the jar .blend, GLB and preview renders (about 100 s, plus about 20 s for the 3 brim shots; -- --p8-only renders
+# just those, -- --no-p8 skips them; run by art-director). The jar verify ends "... brim nodes hidden, extras, liner v, band park"
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py
 
 # Kitchen wall contract (D-049): "PASS: kitchen wall node ..." and exit 0
@@ -108,7 +110,7 @@ python3 -I art/blender/scripts/verify_glb.py assets/3d/places.glb
 
 # 6C kitchen props (art §24.4, D-112): "PASS: props nodes ..." and exit 0. Rebuild with build_props.py
 # (about 90 s with previews, 0.8 s with -- --no-preview; run by art-director; ends "PASS: props 2594 tris ...")
-python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb
+python3 -I art/blender/scripts/verify_glb.py assets/3d/kitchen_props.glb   # "... feed set under 19k with the labels and a stream (D-131); 5 hidden labels, 543 tris"
 /Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_props.py
 
 # Rebuild the kitchen wall GLB, day and night textures and check sheet (about 60 s, run by art-director).

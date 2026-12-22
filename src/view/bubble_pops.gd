@@ -40,7 +40,8 @@ func _ready() -> void:
 	multimesh.mesh = mesh
 	multimesh.visible_instance_count = 0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-0.04, 0.0, -0.04), Vector3(0.08, 0.15, 0.08))
+	# Phase 8 (art §25.8.1 step 3): up to the brim plus the dome, world y 0.180.
+	custom_aabb = AABB(Vector3(-0.04, 0.0, -0.04), Vector3(0.08, 0.185, 0.08))
 
 
 func set_params(p: VisualParams) -> void:
@@ -67,10 +68,18 @@ static func pop_spot(n: int) -> Vector3:
 	return Vector3(0.85 * sqrt(u1), TAU * u2, u3)
 
 
-## Height of the top surface above the jar origin at radius fraction r (mirrors cap_height, no lumps).
+## Height of the top surface above the jar origin at radius fraction r (mirrors cap_height, no lumps). Phase 8:
+## the risen surface is surface_m (JarGeometry.u_level()), and nothing is above the brim.
 static func surface_y(p: VisualParams, r: float, floor_y: float) -> float:
 	var flat: float = smoothstep(0.0, 0.15, p.hooch_depth)
-	return floor_y + p.level_m * p.rise + (1.0 - r * r) * p.dome * JarGeometry.DOME_MAX_M * (1.0 - flat)
+	var h: float = JarGeometry.u_level(p) + (1.0 - r * r) * p.dome * JarGeometry.DOME_MAX_M * (1.0 - flat)
+	return floor_y + minf(h, JarGeometry.BRIM_H_M)
+
+
+## The pop's radius in m at radius fraction r on a surface at `h` above the floor: the shader's neck_scale() pulls
+## the cap in through the shoulder, so the pops follow it.
+static func spot_radius_m(r: float, h: float) -> float:
+	return r * JarGeometry.STARTER_RADIUS_M * JarGeometry.neck_scale(h)
 
 
 static func pop_radius_m(p: VisualParams, size_u: float) -> float:
@@ -125,8 +134,9 @@ func _write() -> void:
 	multimesh.visible_instance_count = _ages.size()
 	for i: int in _ages.size():
 		var spot: Vector3 = pop_spot(_serials[i])
-		var r_m: float = spot.x * JarGeometry.STARTER_RADIUS_M
-		var pos := Vector3(cos(spot.y) * r_m, surface_y(params, spot.x, floor_y) + 0.0003, sin(spot.y) * r_m)
+		var y: float = surface_y(params, spot.x, floor_y)
+		var r_m: float = spot_radius_m(spot.x, y - floor_y)
+		var pos := Vector3(cos(spot.y) * r_m, y + 0.0003, sin(spot.y) * r_m)
 		var s: float = pop_radius_m(params, spot.z)
 		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), pos))
 		multimesh.set_instance_custom_data(i, Color(_ages[i] / LIFE_S, 0.0, 0.0, 0.0))

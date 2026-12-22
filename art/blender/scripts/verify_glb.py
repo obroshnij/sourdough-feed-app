@@ -26,20 +26,42 @@ MESH_NODES = {
     "Cloth_Cover": (2, False),
     "Rubber_Band": (1, False),
     "Counter": (1, False),
+    # Phase 8 brim range (art-direction 25.8.1): shipped hidden until T2 switches to them.
+    "Starter_Body_Brim": (1, True),
+    "Starter_Liner_Brim": (1, False),
+    "Overflow_Smear": (1, False),
 }
 EMPTY_NODES = ("StarterFloor", "StarterRim", "Spot_Lid")
+HIDDEN_NODES = ("Starter_Body_Brim", "Starter_Liner_Brim", "Overflow_Smear")
+LINERS = ("Starter_Liner", "Starter_Liner_Brim")
+# Starter_Body_Brim must carry Starter_Body's contract extras unchanged, so T2's switch keeps check_extras.
+BRIM_SAME_EXTRAS = ("inner_radius_m", "starter_radius_m", "starter_authored_height_m", "starter_foot_top_m", "floor_y_m")
+BRIM_EXTRAS = ("brim_h_m", "shoulder_h_m", "neck_inner_r_m", "clamp_gap_m", "inner_profile", "t2_switch")
+OUTER_SHOULDER_Y = 0.138      # the outer straight body ends; the parked band must stay under it
 # Phase 6B (art-direction §24.1): the screw lid rests at Spot_Lid, right side up on its skirt. It must sit
 # on the counter, clear the jar, and fit inside the proofing box (inner back wall at z -0.14, §19.3).
 JAR_R = 0.042
 BOX_INNER_BACK_Z = -0.14
 BOX_INNER_HALF_X = 0.282
-TRI_BUDGET = {"Jar_Glass": 5000, "Starter_Body": 4000, "_total": 30000}
+TRI_BUDGET = {"Jar_Glass": 5000, "Starter_Body": 4000, "Starter_Body_Brim": 4000, "Starter_Liner_Brim": 800,
+              "Overflow_Smear": 600, "_total": 30000}
 # architecture.md section 11: the rendered scene is 16k tris or fewer. Only one cover
 # shows at a time, so check the base set plus the heaviest cover. The kitchen wall lives in
 # kitchen_wall.glb; its check adds the wall to this set.
 VISIBLE_BASE = ("Jar_Glass", "Starter_Body", "Starter_Liner", "Rubber_Band", "Counter")
+# After T2's Phase 8 switch: the brim nodes, plus the smear in the home view after an overflow (never during
+# the feed, which wipes it, art-direction 25.8.1).
+VISIBLE_BASE_BRIM = ("Jar_Glass", "Starter_Body_Brim", "Starter_Liner_Brim", "Rubber_Band", "Counter")
+HOME_EXTRA = ("Overflow_Smear",)
 COVERS = ("Jar_Lid_Loose", "Jar_Lid_Tight", "Cloth_Cover")
 VISIBLE_BUDGET = 16000
+
+
+def jar_base_tris(node_tris, home=True):
+    """The heavier of today's jar set and the Phase 8 brim set (with the smear in a home view)."""
+    today = sum(node_tris(nm) for nm in VISIBLE_BASE)
+    brim = sum(node_tris(nm) for nm in VISIBLE_BASE_BRIM) + (sum(node_tris(nm) for nm in HOME_EXTRA) if home else 0)
+    return max(today, brim)
 
 
 def load(path):
@@ -199,7 +221,7 @@ def verify_wall(path, g, binary):
             if name not in jn:
                 return 0
             return sum(jg["accessors"][pr["indices"]]["count"] // 3 for pr in jg["meshes"][jn[name]["mesh"]]["primitives"])
-        base = sum(node_tris(nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(node_tris)
         worst = base + max(node_tris(c) for c in COVERS) + tris
         print("visible scene with this wall, heaviest cover: %d tris (budget %d)"
               % (worst, VISIBLE_BUDGET))
@@ -287,7 +309,7 @@ def verify_places(path, g, binary):
             if name not in nodes:
                 return 0
             return sum(gg["accessors"][pr["indices"]]["count"] // 3 for pr in gg["meshes"][nodes[name]["mesh"]]["primitives"])
-        base = sum(node_tris(jg, jn, nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(lambda nm: node_tris(jg, jn, nm))
         wall_tris = node_tris(wg, {nd.get("name"): nd for nd in wg["nodes"]}, "Kitchen_Wall")
         worst = base + max(node_tris(jg, jn, c) for c in COVERS) + wall_tris + tris
         print("visible scene in the proofing box (jar, heaviest cover, wall, box): %d tris (budget %d)"
@@ -359,11 +381,30 @@ PROP_EXTRAS = {
 }
 for _f in FLOURS:
     PROP_EXTRAS[BAG + _f] = BAG_EXTRAS
-PROPS_TRI_CAP = 2600            # D-112: the feed set under 16k with every cover; QA's props test caps 2,600 too
+PROPS_TRI_CAP = 2600            # D-112; QA's props test caps 2,600 too
+# D-131 (art §25.8.2): the feed set's budget is 19k, amending D-031's 16k for the feed only; frame time on the
+# iPhone stays the real gate. The check counts the shown labels and the heaviest pour stream, which is built in
+# T2's code (the starter rope, 16 sides x 64 rings, about 2,030 tris), so it is a reserve here, not a mesh.
+FEED_BUDGET = 19000
+STREAM_RESERVE = 2030
 PROPS_DRAW_SURFACES = 9         # one per prop; the scale's Label3D is one more draw call
 CODES = (0.0, 0.25, 0.5, 1.0)
 GAP_MIN = 0.005                 # props on the counter keep 5 mm apart at every height
 GAP_NEAR = 0.03                 # pairs farther apart than this (bounding boxes) are reported as "> 30"
+# P8 container labels (art §25.3, §25.8.3): one child mesh per container under its prop, exported hidden
+# (KHR_node_visibility) until T2 shows them with a Label3D each. Not in QA's 2,600 props cap.
+LABELS = {
+    "Label_White_Bread": BAG + "white_bread",
+    "Label_Whole_Wheat": BAG + "whole_wheat",
+    "Label_Rye": BAG + "rye",
+    "Label_Spelt": BAG + "spelt",
+    "Label_Water": "Prop_Water_Jug",
+}
+LABEL_EXTRAS = ("text_key", "panel_center_m", "panel_size_m", "front_normal", "label3d_yaw_deg", "word_bottom_m",
+                "baseline_cap_k", "inner_width_m", "cap_max_m", "font", "font_weight", "font_size", "cap_em",
+                "pixel_size_lookdev", "modulate", "label3d", "pixel_size_rule", "t2_switch")
+LABEL_TRI_CAP = 600             # all five together; 5 more draw calls (+ 5 Label3D) while T2 shows them
+LABEL_CAP_MAX = 0.011
 
 
 def _hull(pts):
@@ -486,7 +527,7 @@ def verify_props(path, g, binary):
     errors = []
     acc = g["accessors"]
     by_name = {n.get("name"): n for n in g["nodes"]}
-    extra = sorted(set(by_name) - set(PROPS) - set(PROP_EMPTIES))
+    extra = sorted(set(by_name) - set(PROPS) - set(PROP_EMPTIES) - set(LABELS))
     if extra:
         errors.append("unexpected nodes: " + ", ".join(extra))
     if [m["name"] for m in g.get("materials", [])] != ["M_Prop"]:
@@ -643,6 +684,7 @@ def verify_props(path, g, binary):
         else:
             print("info: %s is %.1f mm from %s (the feed uses Spot_Lid_Feed)" % (label, worst[0] * 1000.0, other))
     print("props: %d tris (cap %d), %d surfaces (+ the scale's Label3D)" % (total, PROPS_TRI_CAP, surfaces))
+    label_total = verify_labels(g, binary, by_name, errors)
     if total > PROPS_TRI_CAP:
         errors.append("props are %d tris, over the %d cap" % (total, PROPS_TRI_CAP))
     if surfaces != PROPS_DRAW_SURFACES:
@@ -657,13 +699,16 @@ def verify_props(path, g, binary):
             if name not in jn:
                 return 0
             return sum(jg["accessors"][q["indices"]]["count"] // 3 for q in jg["meshes"][jn[name]["mesh"]]["primitives"])
-        base = sum(node_tris(nm) for nm in VISIBLE_BASE)
+        base = jar_base_tris(node_tris, home=False)
         for cover in COVERS:
             vis = base + node_tris(cover) + wall + total
-            print("feed set with %-14s %d + %d + %d = %d tris (budget %d)"
-                  % (cover + ":", base + node_tris(cover), wall, total, vis, VISIBLE_BUDGET))
-            if vis > VISIBLE_BUDGET:
-                errors.append("feed set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
+            heaviest = vis + label_total + STREAM_RESERVE
+            print("feed set with %-14s %d + %d + %d = %d tris; with the labels (%d) and the heaviest stream (%d) "
+                  "%d (budget %d, D-131)" % (cover + ":", base + node_tris(cover), wall, total, vis, label_total,
+                                             STREAM_RESERVE, heaviest, FEED_BUDGET))
+            if heaviest > FEED_BUDGET:
+                errors.append("feed set with %s, the labels and a stream is %d tris, over %d"
+                              % (cover, heaviest, FEED_BUDGET))
     else:
         errors.append("jar_v0.glb or kitchen_wall.glb not found next to the props; feed set not checked")
     if errors:
@@ -672,7 +717,80 @@ def verify_props(path, g, binary):
             print("  -", e)
         sys.exit(1)
     print("PASS: props nodes, identity rotation/scale, positions, one M_Prop surface each, vertex codes, UVs, extras, "
-          "footprints, %d tris, feed set under 16k" % total)
+          "footprints, %d tris, feed set under 19k with the labels and a stream (D-131); %d hidden labels, %d tris"
+          % (total, len(LABELS), label_total))
+    return total
+
+
+def verify_labels(g, binary, by_name, errors):
+    """The P8 container labels: each a hidden child of its prop with no transform of its own, one M_Prop
+    surface, plain code only, and the Label3D placement in its extras. Returns their triangle total."""
+    acc = g["accessors"]
+    index = {n.get("name"): i for i, n in enumerate(g["nodes"])}
+    used = g.get("extensionsUsed", [])
+    if "KHR_node_visibility" not in used:
+        errors.append("extensionsUsed has no KHR_node_visibility (the labels must ship hidden)")
+    if "KHR_node_visibility" in g.get("extensionsRequired", []):
+        errors.append("KHR_node_visibility is in extensionsRequired; it belongs in extensionsUsed only")
+    total = 0
+    for name, parent in LABELS.items():
+        n = by_name.get(name)
+        if n is None:
+            errors.append("missing label node " + name)
+            continue
+        par = by_name.get(parent)
+        if par is None or index[name] not in par.get("children", []):
+            errors.append("%s is not a child of %s" % (name, parent))
+        if any(k in n for k in ("translation", "rotation", "scale", "matrix")):
+            errors.append("%s has its own transform (it must sit at its prop's origin)" % name)
+        vis = n.get("extensions", {}).get("KHR_node_visibility", {})
+        if vis.get("visible") is not False:
+            errors.append("%s is not hidden (KHR_node_visibility visible false)" % name)
+        if n.get("children"):
+            errors.append("%s has children" % name)
+        prims = g["meshes"][n["mesh"]]["primitives"] if "mesh" in n else []
+        if len(prims) != 1:
+            errors.append("%s has %d surfaces, expected 1" % (name, len(prims)))
+            continue
+        p = prims[0]
+        a = p["attributes"]
+        if any(attr not in a for attr in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0")):
+            errors.append("%s lacks POSITION, NORMAL, TEXCOORD_0 or COLOR_0" % name)
+            continue
+        if "material" not in p or g["materials"][p["material"]]["name"] != "M_Prop":
+            errors.append(name + " is not on M_Prop")
+        col = read_attr(g, binary, a["COLOR_0"])
+        uv = read_attr(g, binary, a["TEXCOORD_0"])
+        if any(abs(c[3]) > 1.0 / 255.0 for c in col):
+            errors.append("%s has a non-plain vertex code (labels are code 0)" % name)
+        if min(min(u) for u in uv) < -1e-6 or max(max(u) for u in uv) > 1 + 1e-6:
+            errors.append(name + " UV0 outside 0..1")
+        if min(c[0] for c in col) < 0.02:
+            errors.append(name + " has a near-black vertex color")
+        tris = acc[p["indices"]]["count"] // 3
+        total += tris
+        ex = n.get("extras", {})
+        for k in LABEL_EXTRAS:
+            if k not in ex:
+                errors.append("%s extras has no %s" % (name, k))
+        fn = ex.get("front_normal")
+        if fn and (abs(math.sqrt(sum(c * c for c in fn)) - 1.0) > 1e-3 or abs(fn[1]) > 1e-6):
+            errors.append("%s front_normal is not a level unit vector" % name)
+        if ex.get("cap_max_m", 0.0) > LABEL_CAP_MAX + 1e-9:
+            errors.append("%s cap_max_m is over %g" % (name, LABEL_CAP_MAX))
+        if ex.get("modulate") != "#2B3A52" or ex.get("font_size") != 64:
+            errors.append("%s Label3D modulate or font_size differs from art §25.3" % name)
+        pos = read_attr(g, binary, a["POSITION"])
+        lo = min(q[1] for q in pos)
+        hi = max(q[1] for q in pos)
+        c = ex.get("panel_center_m", [0.0, 0.0, 0.0])
+        print("%-20s under %-27s %4d tris, y %.4f..%.4f, center (%.4f, %.4f, %.4f), yaw %s, key %s, hidden %s"
+              % (name, parent, tris, lo, hi, c[0], c[1], c[2], ex.get("label3d_yaw_deg"), ex.get("text_key"),
+                 vis.get("visible") is False))
+    print("labels: %d tris (cap %d), %d surfaces, hidden until T2 shows them (then +%d draw calls with their Label3D)"
+          % (total, LABEL_TRI_CAP, len(LABELS), 2 * len(LABELS)))
+    if total > LABEL_TRI_CAP:
+        errors.append("labels are %d tris, over the %d cap" % (total, LABEL_TRI_CAP))
     return total
 
 
@@ -740,12 +858,18 @@ def main():
                             errors.append("%s UV2.y orientation wrong (top %.3f, floor %.3f)"
                                           % (name, uv2[top][1], uv2[low][1]))
                         notes.append("uv2.y top=%.2f floor=%.2f" % (uv2[top][1], uv2[low][1]))
-                if name == "Starter_Liner":
+                if name in LINERS:
                     uv0 = read_floats(g, binary, a["TEXCOORD_0"])
                     pos = read_floats(g, binary, a["POSITION"])
                     top = max(range(len(pos)), key=lambda i: pos[i][1])
                     if abs(uv0[top][1] - 1.0) > 1e-4:
-                        errors.append("Starter_Liner v at the top is %.3f, expected 1" % uv0[top][1])
+                        errors.append("%s v at the top is %.3f, expected 1" % (name, uv0[top][1]))
+                    lh = (n.get("extras") or {}).get("liner_height_m", 0.0)
+                    if abs(pos[top][1] - lh) > 1e-5:
+                        errors.append("%s top is at %.5f, liner_height_m says %.5f" % (name, pos[top][1], lh))
+                    worst_v = max(abs(uv[1] - p[1] / lh) for uv, p in zip(uv0, pos)) if lh else 1.0
+                    if worst_v > 1e-4:
+                        errors.append("%s v is not height / liner_height_m (off by %.5f)" % (name, worst_v))
                     notes.append("v top=%.3f" % uv0[top][1])
             notes.append("bounds y %.4f..%.4f, r %.4f" % (lo[1], hi[1], max(abs(lo[0]), hi[0])))
             total_tris += tris
@@ -760,6 +884,36 @@ def main():
     extra = sorted(set(by_name) - set(MESH_NODES) - set(EMPTY_NODES))
     if extra:
         errors.append("unexpected nodes: " + ", ".join(extra))
+    # Phase 8 (art-direction 25.8.1): the brim nodes ship hidden, everything the game reads today stays shown.
+    hidden = sorted(nm for nm, nd in by_name.items()
+                    if ((nd.get("extensions") or {}).get("KHR_node_visibility") or {}).get("visible", True) is False)
+    if hidden != sorted(HIDDEN_NODES):
+        errors.append("hidden nodes are [%s], expected [%s]" % (", ".join(hidden), ", ".join(sorted(HIDDEN_NODES))))
+    if hidden and "KHR_node_visibility" not in g.get("extensionsUsed", []):
+        errors.append("KHR_node_visibility is not in extensionsUsed")
+    body, brim = by_name.get("Starter_Body"), by_name.get("Starter_Body_Brim")
+    if body is not None and brim is not None:
+        be, xe = body.get("extras") or {}, brim.get("extras") or {}
+        for k in BRIM_SAME_EXTRAS:
+            if be.get(k) != xe.get(k):
+                errors.append("Starter_Body_Brim extra %s is %s, Starter_Body has %s" % (k, xe.get(k), be.get(k)))
+        for k in BRIM_EXTRAS:
+            if k not in xe:
+                errors.append("Starter_Body_Brim has no %s extra" % k)
+        if tris_by_node.get("Starter_Body_Brim") != tris_by_node.get("Starter_Body"):
+            errors.append("Starter_Body_Brim has %s tris, Starter_Body %s (the switch is meant to cost nothing)"
+                          % (tris_by_node.get("Starter_Body_Brim"), tris_by_node.get("Starter_Body")))
+    band = by_name.get("Rubber_Band")
+    if band is not None:
+        park = (band.get("extras") or {}).get("park_y_m")
+        half = max(abs(acc[p["attributes"]["POSITION"]]["min"][1]) for p in g["meshes"][band["mesh"]]["primitives"])
+        if park is None:
+            errors.append("Rubber_Band has no park_y_m extra")
+        elif park + half > OUTER_SHOULDER_Y:
+            errors.append("the parked band reaches y %.4f, over the outer shoulder at %.3f" % (park + half, OUTER_SHOULDER_Y))
+        else:
+            print("Rubber_Band parks at y %.3f: its top at %.4f, under the outer shoulder at %.3f"
+                  % (park, park + half, OUTER_SHOULDER_Y))
     spot, lid = by_name.get("Spot_Lid"), by_name.get("Jar_Lid_Loose")
     if spot is not None and lid is not None:
         prims = g["meshes"][lid["mesh"]]["primitives"]
@@ -777,12 +931,14 @@ def main():
         if sz - lid_r < BOX_INNER_BACK_Z or abs(sx) + lid_r > BOX_INNER_HALF_X:
             errors.append("the lid at Spot_Lid leaves the proofing box's inside")
     print("total tris:", total_tris, "(budget %d)" % TRI_BUDGET["_total"])
-    base = sum(tris_by_node.get(n, 0) for n in VISIBLE_BASE)
-    for cover in COVERS:
-        vis = base + tris_by_node.get(cover, 0)
-        print("visible with %-14s %6d tris (budget %d)" % (cover + ":", vis, VISIBLE_BUDGET))
-        if vis > VISIBLE_BUDGET:
-            errors.append("visible set with %s is %d tris, over %d" % (cover, vis, VISIBLE_BUDGET))
+    sets = (("", VISIBLE_BASE), ("brim, smear, ", VISIBLE_BASE_BRIM + HOME_EXTRA))
+    for label, names in sets:
+        base = sum(tris_by_node.get(n, 0) for n in names)
+        for cover in COVERS:
+            vis = base + tris_by_node.get(cover, 0)
+            print("visible with %s%-14s %6d tris (budget %d)" % (label, cover + ":", vis, VISIBLE_BUDGET))
+            if vis > VISIBLE_BUDGET:
+                errors.append("visible set with %s%s is %d tris, over %d" % (label, cover, vis, VISIBLE_BUDGET))
     if total_tris > TRI_BUDGET["_total"]:
         errors.append("total tris over budget")
     if errors:
@@ -790,7 +946,8 @@ def main():
         for e in errors:
             print("  -", e)
         sys.exit(1)
-    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, lid spot, budgets (all-variants and visible 16k)")
+    print("PASS: contract nodes, identity rotation/scale, surfaces, UV2, lid spot, budgets (all-variants and visible 16k); "
+          "brim nodes hidden, extras, liner v, band park")
 
 
 if __name__ == "__main__":

@@ -11,11 +11,14 @@ Options (after a bare "--"):
     --out DIR            write renders to DIR instead of art/previews
     --phase6-only        render only the screw lid shots (jar_v0_lid_off_home and the close-ups)
     --no-phase6          skip the screw lid shots
+    --p8-only            render only the Phase 8 brim shots (art/previews/p8/jar_p8_brim_*.jpg)
+    --no-p8              skip the Phase 8 brim shots
 
 Writes:
     art/blender/jar_v0.blend
     assets/3d/jar_v0.glb
     art/previews/jar_v0_<state>.png
+    art/previews/p8/jar_p8_brim_<shot>.jpg (Phase 8 brim range, art-direction 25.8.1)
 
 Everything is built from the parameters below. The script, not the .blend, is
 the source of truth: change a number, re-run, done.
@@ -93,6 +96,34 @@ LINER_GAP = 0.00015
 LINER_H = 0.125               # top of the liner above the inner floor, below the shoulder
 LINER_RINGS = 4                # no vertex work in the liner shader: 4 rings keep UV v exact (Phase 6: was 24)
 LINER_R = INNER_R - LINER_GAP
+
+# --- Phase 8 brim range (art-direction §25.5, §25.8.1, D-128) --------------------------
+# New hidden nodes beside today's, so the game looks the same until T2 switches to them. Heights are
+# above the inner floor (y 0.008). The inner profile is the glass's own: straight r 38.5 mm to 129 mm,
+# an S-shoulder (smoothstep, 6 segments in Jar_Glass) to r 34.0 mm at 141.2 mm, the neck to 160.25 mm,
+# then the lip's inner round-over to its top at 162 mm.
+BRIM_H = JAR_H - BASE_T                              # 0.162, the lip top: a full jar's surface
+LIP_IN_H = JAR_H - WALL / 2.0 - BASE_T               # 0.16025, the neck's straight inner wall ends
+SHOULDER_IN_H0 = SHOULDER_Z0 - 0.0010 - BASE_T       # 0.129, the inner straight body ends
+SHOULDER_IN_H1 = SHOULDER_Z1 - 0.0008 - BASE_T       # 0.1412, the inner neck starts
+# Starter_Body_Brim: the same 3,360 triangles as Starter_Body. Its side is exact for any linear stretch,
+# so rings are only needed where T2's radius clamp bends it: one long span, then every 0.025 of the
+# stretch weight from 0.775, which covers the shoulder for every surface from 129 mm to the brim.
+BRIM_SIDE_W = (0.775, 0.80, 0.825, 0.85, 0.875, 0.90, 0.925, 0.95, 0.975, 1.0)
+# Starter_Liner_Brim: 5 rings' worth of segments (480 triangles). 0.2 mm off the glass, 3 shoulder
+# segments sampled at these fractions of the shoulder (0 = 129 mm, 1 = 141.2 mm). Checked below: 0.12 to
+# 0.28 mm from Jar_Glass's own polyline everywhere.
+BRIM_LINER_GAP = 0.0002
+BRIM_LINER_SHOULDER_T = (0.0, 0.2, 0.8, 1.0)
+BRIM_LINER_H = LIP_IN_H                              # liner top and its UV v = 1
+BAND_PARK_Y = 0.135           # world y of the band's center when the level is above 127 mm (outer shoulder 0.138)
+# Overflow_Smear (P1): paste squeezed out under the lid skirt, running down the outside. Three runs,
+# each 4 of the 48 lathe segments wide, on Jar_Glass's own outer polyline offset by SMEAR_GAP.
+SMEAR_TOP_Y = 0.1592          # just under the loose lid's skirt foot (y 0.15905); the skirt's inside is r 39.5 mm
+SMEAR_GAP = 0.0004
+SMEAR_RUNS = (17, 28, 6)      # first lathe segment of each run, in reveal order: front left, front right, back
+                              # (segment i starts at 90 + 7.5 i degrees in Blender, seen from +Z)
+SMEAR_RUN_SEGS = 4
 
 # --- Covers (cover ids: loose_lid, tight_lid, cloth) ----------------------------
 # Jar_Lid_Loose (Phase 6B): a turned oak screw lid. No gasket, wood on glass, so it never seals.
@@ -250,7 +281,11 @@ PREVIEW_DIR = os.path.join(REPO, "art", "previews")
 
 EXPORT_NAMES = ["Jar_Glass", "Starter_Body", "Starter_Liner", "Jar_Lid_Loose",
                 "Jar_Lid_Tight", "Cloth_Cover", "Rubber_Band", "Counter",
-                "StarterFloor", "StarterRim", "Spot_Lid"]
+                "StarterFloor", "StarterRim", "Spot_Lid",
+                "Starter_Body_Brim", "Starter_Liner_Brim", "Overflow_Smear"]
+# Phase 8: exported hidden (KHR_node_visibility, written after the export) until T2 switches to them.
+HIDDEN_NAMES = ("Starter_Body_Brim", "Starter_Liner_Brim", "Overflow_Smear")
+FILL_TABLE = os.path.join(REPO, "assets", "3d", "classic_jar_fill_table.json")
 
 EPS = 1e-7
 GN_IDS = {}   # GN input name -> socket identifier (kept out of the GLB extras)
@@ -295,7 +330,7 @@ def ease_pts(a, b, n):
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"render": True, "states": list(STATES), "samples": RENDER_SAMPLES, "scale": 100,
-            "cover": PREVIEW_COVER, "out": PREVIEW_DIR, "phase6": True}
+            "cover": PREVIEW_COVER, "out": PREVIEW_DIR, "phase6": True, "p8": True, "p8_out": None}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -320,6 +355,11 @@ def parse_args():
             opts["states"] = []
         elif a == "--no-phase6":
             opts["phase6"] = False
+        elif a == "--p8-only":        # only the Phase 8 brim shots (art-direction 25.8.1)
+            opts["states"] = []
+            opts["phase6"] = False
+        elif a == "--no-p8":
+            opts["p8"] = False
         i += 1
     return opts
 
@@ -552,11 +592,12 @@ def starter_stretch(z):
     return max(0.0, min(1.0, (z - lo) / (hi - lo)))
 
 
-def build_starter(coll, mats):
+def build_starter(coll, mats, name="Starter_Body", side_w=None):
     """Closed starter body. Origin = inner floor center.
 
     The foot is concentric with the glass inner corner, offset by STARTER_GAP,
     so it never pokes through rounded glass. Only vertices above the foot move.
+    side_w: stretch weights of the side rings (None = today's STARTER_SIDE_RINGS uniform rings).
     """
     R, H, rr, g = STARTER_R, STARTER_H, STARTER_RIM_R, STARTER_GAP
     icx = INNER_R - INNER_CORNER_R          # foot arc center (same as the glass)
@@ -565,8 +606,12 @@ def build_starter(coll, mats):
         P.append((icx * k / STARTER_BOTTOM_RINGS, g))
     P += arc(icx, INNER_CORNER_R, INNER_CORNER_R - g, -90, 0, 4)[1:]   # ends (R, foot)
     n_bottom = len(P) - 1                    # segments before this are floor + foot
-    for j in range(1, STARTER_SIDE_RINGS + 1):
-        P.append((R, STARTER_FOOT + (H - rr - STARTER_FOOT) * j / STARTER_SIDE_RINGS))
+    if side_w is None:
+        for j in range(1, STARTER_SIDE_RINGS + 1):
+            P.append((R, STARTER_FOOT + (H - rr - STARTER_FOOT) * j / STARTER_SIDE_RINGS))
+    else:
+        for w in side_w:
+            P.append((R, STARTER_FOOT + (H - rr - STARTER_FOOT) * w))
     P += arc(R - rr, H - rr, rr, 0, 90, 4)[1:]
     n_strip_end = len(P) - 1                 # segments up to here are side + rim
     for k in range(1, STARTER_CAP_RINGS + 1):
@@ -595,7 +640,7 @@ def build_starter(coll, mats):
             else:                   # side + rim: strip across the bottom half
                 u, v = loop[uv0].uv
                 loop[uv0].uv = (u, 0.5 * (v - s0) / (s1 - s0))
-    ob = make_object("Starter_Body", bm, coll, location=(0, 0, BASE_T),
+    ob = make_object(name, bm, coll, location=(0, 0, BASE_T),
                      sharp_angle=None, mats=mats)
     ob["inner_radius_m"] = INNER_R
     ob["starter_radius_m"] = R
@@ -607,6 +652,213 @@ def build_starter(coll, mats):
     return ob
 
 
+# --- Phase 8 brim range (art-direction §25.5, §25.8.1) ----------------------------------
+BRIM_PROFILE_TEXT = ("r_in(h) = 0.034 + 0.0045 * smoothstep(0, 1, (0.1412 - h) / 0.0122), h in m above the inner "
+                     "floor: 0.0385 up to h 0.129, 0.034 from h 0.1412 up (the lip flares outward above 0.16025, "
+                     "so 0.034 is the safe side). Matches Jar_Glass's 6-segment shoulder within 0.1 mm")
+
+
+def inner_r_at(h):
+    """The glass's inner radius h m above the inner floor, the smooth curve T2's clamp uses."""
+    t = (SHOULDER_IN_H1 - h) / (SHOULDER_IN_H1 - SHOULDER_IN_H0)
+    return NECK_IN_R + (INNER_R - NECK_IN_R) * smooth(t)
+
+
+def glass_inner_polyline():
+    """Jar_Glass's inner wall as built, (r, h above the floor), bottom to top: from the floor fillet's
+    top (h 0.004) to where the lip's round-over starts (h 0.16025)."""
+    prof, lip_top = glass_profile()
+    pts = [(r, z - BASE_T) for r, z in reversed(prof[lip_top:])]
+    return [(r, h) for r, h in pts
+            if INNER_CORNER_R - 1e-9 <= h <= LIP_IN_H + 1e-9 and r >= NECK_IN_R - 1e-9]
+
+
+def glass_outer_polyline(top_y):
+    """Jar_Glass's outer wall as built, (r, z world), top to bottom: cut at top_y on the neck, down to
+    the ring that stands on the counter. Collinear points are dropped (exact for straight runs)."""
+    prof, lip_top = glass_profile()
+    cx = JAR_OUTER_R - BASE_CORNER_R
+    up = [p for p in prof[:lip_top + 1] if p[0] >= cx - 1e-9]
+    out = []
+    for a, b in zip(up, up[1:]):
+        out.append(a)
+        if a[1] < top_y <= b[1]:
+            t = (top_y - a[1]) / (b[1] - a[1])
+            out.append((a[0] + (b[0] - a[0]) * t, top_y))
+            break
+    keep = [out[0]]
+    for p, q in zip(out[1:], out[2:]):
+        a = keep[-1]
+        if abs((p[0] - a[0]) * (q[1] - a[1]) - (p[1] - a[1]) * (q[0] - a[0])) > 1e-12:
+            keep.append(p)
+    keep.append(out[-1])
+    return list(reversed(keep))
+
+
+def offset_polyline(P, g):
+    """Offset a 2D polyline by g to its left (walking from the first point to the last), mitered."""
+    segs = []
+    for a, b in zip(P, P[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy)
+        segs.append((-dy / ln, dx / ln))
+    out = []
+    for i, p in enumerate(P):
+        adj = [segs[j] for j in (i - 1, i) if 0 <= j < len(segs)]
+        n = (sum(v[0] for v in adj), sum(v[1] for v in adj))
+        ln = math.hypot(*n)
+        n = (n[0] / ln, n[1] / ln)
+        k = 1.0 / max(0.2, n[0] * adj[0][0] + n[1] * adj[0][1])
+        out.append((p[0] + n[0] * g * k, p[1] + n[1] * g * k))
+    return out
+
+
+def polyline_gap(L, G, steps=50):
+    """(min, max) 2D distance from points along polyline L to polyline G."""
+    def seg_d(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+        return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+    lo, hi = 1e9, 0.0
+    for a, b in zip(L, L[1:]):
+        for k in range(steps + 1):
+            t = k / steps
+            p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            d = min(seg_d(p, c, e) for c, e in zip(G, G[1:]))
+            lo, hi = min(lo, d), max(hi, d)
+    return lo, hi
+
+
+def brim_clamp_check():
+    """Simulate T2's clamp on Starter_Body_Brim's profile for every surface from 125 mm to the brim and
+    return the smallest distance to Jar_Glass's inner polyline (no dome; the cap only scales)."""
+    G = glass_inner_polyline()
+    R, H, rr = STARTER_R, STARTER_H, STARTER_RIM_R
+    worst = (1e9, 0.0)
+    for k in range(75):
+        S = 0.125 + 0.0005 * k
+        prof = []
+        for w in (0.0,) + BRIM_SIDE_W:
+            h = STARTER_FOOT + (H - rr - STARTER_FOOT) * w + w * (S - H)
+            prof.append((R, h))
+        prof += [(x, z + S - H) for x, z in arc(R - rr, H - rr, rr, 0, 90, 4)[1:]]
+        prof = [(r * min(1.0, (inner_r_at(h) - STARTER_GAP) / R), min(h, BRIM_H)) for r, h in prof]
+        lo, _ = polyline_gap([p for p in prof if p[1] >= SHOULDER_IN_H0 - 0.01] or prof[-2:], G, 20)
+        if lo < worst[0]:
+            worst = (lo, S)
+    return worst
+
+
+def build_starter_brim(coll, mats):
+    """Starter_Body_Brim: Starter_Body for fills up to the brim. Same profile, UVs, UV2 and extras; only
+    the side rings move (BRIM_SIDE_W), so it has the same 3,360 triangles."""
+    ob = build_starter(coll, mats, name="Starter_Body_Brim", side_w=BRIM_SIDE_W)
+    ob["brim_h_m"] = BRIM_H
+    ob["shoulder_h_m"] = (SHOULDER_IN_H0, SHOULDER_IN_H1)
+    ob["neck_inner_r_m"] = NECK_IN_R
+    ob["clamp_gap_m"] = STARTER_GAP
+    ob["side_w"] = BRIM_SIDE_W
+    ob["inner_profile"] = BRIM_PROFILE_TEXT
+    ob["t2_switch"] = ("Hidden in the GLB. Bind it instead of Starter_Body, then in the vertex shader, after every "
+                       "y term: y = min(y, brim_h_m); VERTEX.xz *= min(1, (r_in(y) - clamp_gap_m) / starter_radius_m). "
+                       "custom_aabb top y 0.180 (world). See art-direction 25.8.1")
+    return ob
+
+
+def brim_liner_profile():
+    def curve(t):
+        h = SHOULDER_IN_H0 + (SHOULDER_IN_H1 - SHOULDER_IN_H0) * t
+        return (inner_r_at(h), h)
+    P = [(INNER_R, STARTER_FOOT)] + [curve(t) for t in BRIM_LINER_SHOULDER_T] + [(NECK_IN_R, BRIM_LINER_H)]
+    return offset_polyline(P, BRIM_LINER_GAP)
+
+
+def build_liner_brim(coll, mats):
+    """Starter_Liner_Brim: the streak liner from the foot to where the lip's round-over starts (h 0.16025),
+    following the shoulder. UV v = height above the inner floor / liner_height_m, as Starter_Liner."""
+    P = brim_liner_profile()
+    lo, hi = polyline_gap(P, glass_inner_polyline())
+    if lo < 0.0001:
+        raise RuntimeError("Starter_Liner_Brim comes within %.3f mm of the glass" % (lo * 1000.0))
+    print("BRIM LINER: %d segments, %.3f to %.3f mm from Jar_Glass's inner polyline" % (len(P) - 1, lo * 1e3, hi * 1e3))
+    bm, _ = lathe(P)
+    uv = bm.loops.layers.uv["UVMap"]
+    for f in bm.faces:
+        for loop in f.loops:
+            loop[uv].uv = (loop[uv].uv[0], 1.0 - loop.vert.co.z / BRIM_LINER_H)   # Godot: v = height
+
+    def outward(f):
+        c = f.calc_center_median()
+        return f.normal.dot(Vector((c.x, c.y, 0.0))) > 0
+
+    orient_normals(bm, outward)
+    ob = make_object("Starter_Liner_Brim", bm, coll, location=(0, 0, BASE_T), mats=mats)
+    ob["liner_height_m"] = BRIM_LINER_H
+    ob["floor_y_m"] = BASE_T
+    ob["double_sided"] = True
+    ob["uv"] = "u = angle, v = height above inner floor / liner_height_m"
+    ob["gap_m"] = BRIM_LINER_GAP
+    ob["t2_switch"] = ("Hidden in the GLB. Bind it instead of Starter_Liner (same shader). The shader reads only "
+                       "UV.x and the position, so nothing else changes. See art-direction 25.8.1")
+    return ob
+
+
+def build_smear(coll, mats):
+    """Overflow_Smear: three runs of paste down the outside of the glass, from under the lid skirt to the
+    counter, on Jar_Glass's own outer polyline offset by SMEAR_GAP. u = (run + across) / 3, v = 0 at the
+    top to 1 at the counter by arc length (Godot). Run 0 is the first to show."""
+    G = glass_outer_polyline(SMEAR_TOP_Y)
+    P = offset_polyline(G, SMEAR_GAP)
+    lo, hi = polyline_gap(P, G)
+    if lo < 0.0003:
+        raise RuntimeError("Overflow_Smear comes within %.3f mm of the glass" % (lo * 1000.0))
+    lengths = [0.0]
+    for a, b in zip(P, P[1:]):
+        lengths.append(lengths[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    total = lengths[-1]
+    print("SMEAR: %d segments down, %.1f mm long, %.3f to %.3f mm off the glass" % (len(P) - 1, total * 1e3, lo * 1e3, hi * 1e3))
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    n_runs = len(SMEAR_RUNS)
+    for run, i0 in enumerate(SMEAR_RUNS):
+        rows = []
+        for r, z in P:
+            row = []
+            for c in range(SMEAR_RUN_SEGS + 1):
+                ang = math.pi / 2 + 2.0 * math.pi * (i0 + c) / SEGMENTS
+                row.append(bm.verts.new((r * math.cos(ang), r * math.sin(ang), z)))
+            rows.append(row)
+        for j in range(len(P) - 1):
+            for c in range(SMEAR_RUN_SEGS):
+                vs = [rows[j][c], rows[j][c + 1], rows[j + 1][c + 1], rows[j + 1][c]]
+                f = bm.faces.new(vs)
+                for loop, (cc, jj) in zip(f.loops, ((c, j), (c + 1, j), (c + 1, j + 1), (c, j + 1))):
+                    u = (run + 0.02 + 0.96 * cc / SMEAR_RUN_SEGS) / n_runs
+                    loop[uv].uv = (u, 1.0 - lengths[jj] / total)        # glTF flips V: Godot v = 0 at the top
+
+    def outward(f):
+        c = f.calc_center_median()
+        return f.normal.dot(Vector((c.x, c.y, 0.0))) > 0
+
+    orient_normals(bm, outward)
+    ob = make_object("Overflow_Smear", bm, coll, mats=mats)
+    ob["meaning"] = "starter that rose over the brim and ran down the outside (art-direction 25.5, 25.8.1)"
+    ob["runs"] = n_runs
+    dirs = []
+    for i0 in SMEAR_RUNS:
+        a = math.pi / 2 + 2.0 * math.pi * (i0 + SMEAR_RUN_SEGS / 2.0) / SEGMENTS
+        dirs += [round(math.cos(a), 4), round(-math.sin(a), 4)]
+    ob["run_dir_xz_godot"] = tuple(dirs)          # x, z per run: the direction from the jar's axis to its middle
+    ob["run_width_deg"] = 360.0 * SMEAR_RUN_SEGS / SEGMENTS
+    ob["uv"] = ("u = (run + 0.02 + 0.96 * across) / runs, across 0..1 left to right seen from outside; "
+                "v = 0 under the lid skirt (y %.4f) to 1 on the counter, by arc length" % SMEAR_TOP_Y)
+    ob["length_m"] = round(total, 5)
+    ob["double_sided"] = True
+    ob["t2_switch"] = ("Hidden in the GLB. Show it while VisualParams.spill_g > 0, except during the feed. Opaque "
+                       "with alpha scissor, cull_disabled, 1 draw call. Reveal, colors and drying: art-direction 25.8.1")
+    return ob
+
+
 def _sock(sockets, name, kind=None):
     """Pick a socket by name and, for multi-type nodes, by type (VALUE, VECTOR...)."""
     for s in sockets:
@@ -615,8 +867,10 @@ def _sock(sockets, name, kind=None):
     raise KeyError("%s/%s" % (name, kind))
 
 
-def add_starter_shape_modifier(ob, mold_mat):
+def add_starter_shape_modifier(ob, mold_mat, brim=False):
     """Geometry Nodes twin of the Godot starter vertex shader. Same math, same names.
+    brim=True adds the Phase 8 clamp T2 adds (art-direction 25.8.1): the cap stops at the brim and xz
+    scales to the glass's inner profile r_in(y), so the column follows the shoulder into the neck.
 
         w   = UV2.y * (1 - UV2.x^2)                      # 0 on side, floor, foot
         y'  = y + UV2.y * (level - authored_h) + w * (dome + lumps * (noise - 0.5))
@@ -624,7 +878,7 @@ def add_starter_shape_modifier(ob, mold_mat):
     Plus render-only mold fuzz (curves) when Mold > 0. The GLB is exported from the
     raw mesh, so none of this reaches Godot.
     """
-    ng = bpy.data.node_groups.new("GN_StarterShape", "GeometryNodeTree")
+    ng = bpy.data.node_groups.new("GN_StarterShapeBrim" if brim else "GN_StarterShape", "GeometryNodeTree")
     if hasattr(ng, "is_modifier"):
         ng.is_modifier = True
     it = ng.interface
@@ -689,9 +943,23 @@ def add_starter_shape_modifier(ob, mold_mat):
     cushion = m("MULTIPLY", m("MULTIPLY", swell.outputs[0], m("LESS_THAN", crgb.outputs[0], gin.outputs["Mold"])),
                 m("MULTIPLY", w_cap, m("MULTIPLY", gin.outputs["Mold"], MOLD_CUSHION / 0.75)))
     z = m("ADD", z, cushion)
+    x_out, y_out = psep.outputs[0], psep.outputs[1]
+    if brim:
+        z = m("MINIMUM", z, BRIM_H)
+        tt = N.new("ShaderNodeMath")
+        tt.operation = "DIVIDE"
+        tt.use_clamp = True
+        L.new(m("SUBTRACT", SHOULDER_IN_H1, z), tt.inputs[0])
+        tt.inputs[1].default_value = SHOULDER_IN_H1 - SHOULDER_IN_H0
+        t = tt.outputs[0]
+        sm = m("MULTIPLY", m("MULTIPLY", t, t), m("SUBTRACT", 3.0, m("MULTIPLY", t, 2.0)))
+        rin = m("ADD", m("MULTIPLY", sm, INNER_R - NECK_IN_R), NECK_IN_R)
+        k = m("MINIMUM", m("DIVIDE", m("SUBTRACT", rin, STARTER_GAP), STARTER_R), 1.0)
+        x_out = m("MULTIPLY", psep.outputs[0], k)
+        y_out = m("MULTIPLY", psep.outputs[1], k)
     comb = N.new("ShaderNodeCombineXYZ")
-    L.new(psep.outputs[0], comb.inputs[0])
-    L.new(psep.outputs[1], comb.inputs[1])
+    L.new(x_out, comb.inputs[0])
+    L.new(y_out, comb.inputs[1])
     L.new(z, comb.inputs[2])
     setp = N.new("GeometryNodeSetPosition")
     L.new(gin.outputs["Geometry"], setp.inputs["Geometry"])
@@ -1049,6 +1317,9 @@ def build_band(coll, mats):
     ob = make_object("Rubber_Band", bm, coll, location=(0, 0, BASE_T + FED_LEVEL),
                      sharp_angle=60.0, mats=mats)
     ob["meaning"] = "starter level right after the last feed"
+    # Phase 8 (art-direction 25.5, 25.8.1): the band rides the straight outer body only. Its center's y is
+    # min(floor_y + level_m, park_y_m), so above 127 mm of fill it parks just under the shoulder (0.138).
+    ob["park_y_m"] = BAND_PARK_Y
     return ob
 
 
@@ -1592,6 +1863,52 @@ def mat_simple(name, hexc, rough, coat=0.0, subsurf=0.0, bump_scale=0.0, bump_st
     return m
 
 
+def mat_smear():
+    """M_Overflow_Smear, a preview of art-direction 25.8.1's runs for the Blender shots only (Godot gets T2's
+    shader, same shape rules). Run k reaches v = 0.9, 0.575 or 0.3 of the way down: wide where it leaves the
+    lid skirt, narrowing, a bulb near its rounded end, wobbly edges, a rounded wet profile."""
+    m, t = new_mat("M_Overflow_Smear")
+    tc = t.n("ShaderNodeTexCoord")
+    uvs = t.sep(tc.outputs["UV"])
+    v = t.math("SUBTRACT", 1.0, uvs[1])                                  # undo the V pre-flip
+    u3 = t.math("MULTIPLY", uvs[0], 3.0)
+    run = t.math("FLOOR", u3)
+    length = t.math("ADD", t.math("SUBTRACT", 0.9, t.math("MULTIPLY", run, 0.35)),
+                    t.math("MULTIPLY", t.math("MULTIPLY", run, run), 0.025))   # 0.9, 0.575, 0.3
+    reach = t.math("DIVIDE", v, length)
+    fine = t.n("ShaderNodeTexNoise")
+    t.put(fine.inputs["Vector"], tc.outputs["Object"])
+    fine.inputs["Scale"].default_value = 140.0
+    drift = t.n("ShaderNodeTexNoise")
+    t.put(drift.inputs["Vector"], tc.outputs["Object"])
+    drift.inputs["Scale"].default_value = 22.0
+    # Distance from the run's wandering middle, in strip widths.
+    x = t.math("SUBTRACT", t.math("SUBTRACT", u3, run),
+               t.math("ADD", 0.5, t.math("MULTIPLY", t.math("SUBTRACT", drift.outputs["Fac"], 0.5), 0.16)))
+    hw = t.math("SUBTRACT", 0.24, t.math("MULTIPLY", reach, 0.12))
+    hw = t.math("ADD", hw, t.maprange(reach, 0.12, 0.0, 0.0, 0.20))            # squeezed out under the skirt
+    hw = t.math("ADD", hw, t.maprange(t.math("ABSOLUTE", t.math("SUBTRACT", reach, 0.92)), 0.07, 0.0, 0.0, 0.05))
+    hw = t.math("ADD", hw, t.math("MULTIPLY", t.math("SUBTRACT", fine.outputs["Fac"], 0.5), 0.07))
+    e = t.math("MAXIMUM", t.math("DIVIDE", t.math("SUBTRACT", reach, 0.95), 0.05), 0.0)
+    d2 = t.math("ADD", t.math("POWER", t.math("DIVIDE", x, hw), 2.0), t.math("MULTIPLY", e, e))
+    inside = t.math("LESS_THAN", d2, 1.0)
+    height = t.math("SQRT", t.math("MAXIMUM", t.math("SUBTRACT", 1.0, d2), 0.0))
+    bump = t.n("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.6
+    bump.inputs["Distance"].default_value = 0.0006
+    t.put(bump.inputs["Height"], height)
+    p = t.principled(Base_Color=hexcol(C["starter"]["white_bread"]), Roughness=0.22, Coat_Weight=0.5,
+                     Subsurface_Weight=0.15, Subsurface_Scale=0.002)
+    t.put(p.inputs["Normal"], bump.outputs[0])
+    tr = t.n("ShaderNodeBsdfTransparent")
+    mix = t.n("ShaderNodeMixShader")
+    t.put(mix.inputs["Fac"], inside)
+    t.put(mix.inputs[1], tr.outputs[0])
+    t.put(mix.inputs[2], p.outputs[0])
+    t.out(mix.outputs[0])
+    return m
+
+
 def mat_counter():
     m, t = new_mat("M_Counter_Wood")
     tc = t.n("ShaderNodeTexCoord")
@@ -1874,6 +2191,118 @@ def render_phase6(objs, starter_vals, liner_vals, out_dir):
 
 
 # =============================================================================
+# PHASE 8 BRIM SHOTS (art-direction 25.8.1)
+# =============================================================================
+def fill_height(ml):
+    """The fill table, read as ContainerProfile reads it: m above the inner floor for ml."""
+    import json
+    with open(FILL_TABLE) as f:
+        d = json.load(f)
+    hs, step = d["heights_m"], d["step_ml"]
+    if ml >= d["brim_snap_ml"]:
+        return hs[-1]
+    x = max(ml, 0.0) / step
+    i = min(int(x), len(hs) - 2)
+    return hs[i] + (hs[i + 1] - hs[i]) * (x - i)
+
+
+def show_brim(objs, on, smear=False):
+    for a, b in (("Starter_Body", "Starter_Body_Brim"), ("Starter_Liner", "Starter_Liner_Brim")):
+        objs[a].hide_render = on
+        objs[b].hide_render = not on
+    objs["Overflow_Smear"].hide_render = not smear
+
+
+def apply_brim_state(name, objs, starter_vals, liner_vals, surface_h, fed_h, streak_top_h=0.0):
+    """A preview state on the brim nodes: surface_h is the risen top, fed_h the fed level (the band)."""
+    apply_state(name, objs, starter_vals, liner_vals)
+    s = STATES[name]
+    set_starter_shape(objs["Starter_Body_Brim"], surface_h, s["dome"], s["lumps"], s["mold"])
+    starter_vals["level"].outputs[0].default_value = min(surface_h, BRIM_H)
+    liner_vals["level_frac"].outputs[0].default_value = surface_h / BRIM_LINER_H
+    liner_vals["top_frac"].outputs[0].default_value = min(streak_top_h, BRIM_LINER_H) / BRIM_LINER_H
+    objs["Rubber_Band"].location.z = min(BASE_T + fed_h, BAND_PARK_Y)
+
+
+def render_p8_brim(objs, starter_vals, liner_vals, out_dir):
+    """Three shots of the brim range: brim full with the lid set down, the column in the shoulder up close,
+    and the fall after an overflow (streaks to the neck, the smear's runs, the parked band does not apply)."""
+    sc = bpy.context.scene
+    cam = sc.camera
+    keep = (sc.render.resolution_x, sc.render.resolution_y, cam.data.shift_y, cam.data.dof.use_dof,
+            tuple(cam.location), tuple(cam.rotation_euler), sc.render.image_settings.file_format)
+    sc.render.image_settings.file_format = "JPEG"
+    sc.render.image_settings.quality = 88
+    os.makedirs(out_dir, exist_ok=True)
+    show_cover(objs, "Jar_Lid_Loose")
+    peak = STATES["at_peak"]["rise"]
+    kept_ml = 723.0 / peak                       # spec 23: after a brim-full peak, jar_g = BRIM_G / peak_rise (723 ml)
+    shoulder_h = 0.140
+    home_target = (0.0, JAR_CENTER_Y, 0.0)
+    near = (0.0, BASE_T + 0.122, 0.0)
+
+    def home():
+        place_cam(cam, orbit_position(HOME_YAW_DEG, HOME_PITCH_DEG, home_fit()[0], home_target),
+                  home_target, home_fit()[1])
+    shots = [
+        # The column stands at the brim (peak 2.3 on the 314 ml it keeps); the band stays at the fed level.
+        ("brim_full", (540, 960), "at_peak", BRIM_H, fill_height(kept_ml), 0.0, False, dict(spot=True), home),
+        # Fed to 140 mm, in the shoulder: the side follows the glass inward, the cap shrinks with it, and
+        # the band parks under the outer shoulder (y 0.135).
+        ("shoulder", (640, 800), "freshly_fed", shoulder_h, shoulder_h, 0.0, False,
+         dict(spot=True), lambda: place_cam(cam, orbit_position(-18.0, 7.0, 0.20 + NECK_R, near), near)),
+        # After the overflow: falling (rise 1.4 on the 314 ml left), streaks up to the neck, three runs outside.
+        ("overflow_after", (540, 960), "collapsing", fill_height(kept_ml * 1.4), fill_height(kept_ml),
+         BRIM_LINER_H, True, dict(), home),
+    ]
+    for name, res, state, surface_h, fed_h, streak_h, smear, pose, frame in shots:
+        t1 = time.time()
+        show_brim(objs, True, smear)
+        apply_brim_state(state, objs, starter_vals, liner_vals, surface_h, fed_h, streak_h)
+        lid_pose(objs, **pose)
+        frame()
+        sc.render.resolution_x, sc.render.resolution_y = res
+        sc.render.filepath = os.path.join(out_dir, "jar_p8_brim_%s.jpg" % name)
+        bpy.ops.render.render(write_still=True)
+        print("RENDERED %s (surface %.1f mm, band y %.4f) in %.1fs"
+              % (sc.render.filepath, surface_h * 1e3, objs["Rubber_Band"].location.z, time.time() - t1))
+    show_brim(objs, False)
+    lid_pose(objs)
+    sc.render.resolution_x, sc.render.resolution_y = keep[0], keep[1]
+    cam.data.shift_y, cam.data.dof.use_dof = keep[2], keep[3]
+    cam.location, cam.rotation_euler = keep[4], keep[5]
+    sc.render.image_settings.file_format = keep[6]
+
+
+def mark_hidden(path, names):
+    """Ship these nodes hidden: glTF KHR_node_visibility, which Blender 5.3's exporter does not write and
+    Godot 4.7.2 imports as visible = false (checked with a scratch project, 2026-12-22). The binary chunk
+    is kept byte for byte."""
+    import json
+    import struct
+    with open(path, "rb") as f:
+        data = f.read()
+    clen = struct.unpack_from("<I", data, 12)[0]
+    g = json.loads(data[20:20 + clen])
+    rest = data[20 + clen:]
+    found = 0
+    for n in g["nodes"]:
+        if n.get("name") in names:
+            n.setdefault("extensions", {})["KHR_node_visibility"] = {"visible": False}
+            found += 1
+    if found != len(names):
+        raise RuntimeError("mark_hidden found %d of %d nodes" % (found, len(names)))
+    used = g.setdefault("extensionsUsed", [])
+    if "KHR_node_visibility" not in used:
+        used.append("KHR_node_visibility")
+    js = json.dumps(g, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    head = struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<I4s", len(js), b"JSON")
+    with open(path, "wb") as f:
+        f.write(head + js + rest)
+
+
+# =============================================================================
 # MAIN
 # =============================================================================
 def main():
@@ -1911,7 +2340,18 @@ def main():
     objs["Rubber_Band"] = build_band(export_coll, (m_band,))
     objs["Counter"] = build_counter(export_coll, (m_counter,))
     objs.update(build_empties(export_coll))
-    add_starter_shape_modifier(objs["Starter_Body"], mat_mold_fuzz())
+    # Phase 8 brim range (art-direction 25.8.1): exported hidden beside today's nodes.
+    objs["Starter_Body_Brim"] = build_starter_brim(export_coll, (m_starter,))
+    objs["Starter_Liner_Brim"] = build_liner_brim(export_coll, (m_liner,))
+    objs["Overflow_Smear"] = build_smear(export_coll, (mat_smear(),))
+    gap, at_s = brim_clamp_check()
+    print("BRIM CLAMP: Starter_Body_Brim stays %.3f mm or more from the glass for surfaces 125 to 162 mm "
+          "(closest at %.1f mm)" % (gap * 1e3, at_s * 1e3))
+    if gap < 0.0001:
+        raise RuntimeError("the brim clamp brings Starter_Body_Brim within %.3f mm of the glass" % (gap * 1e3))
+    mold_mat = mat_mold_fuzz()
+    add_starter_shape_modifier(objs["Starter_Body"], mold_mat)
+    add_starter_shape_modifier(objs["Starter_Body_Brim"], mold_mat, brim=True)
     objs.update(build_wall_preview(render_coll))
     setup_lights_camera(render_coll)
 
@@ -1927,7 +2367,10 @@ def main():
         export_cameras=False, export_lights=False, export_animations=False,
         export_texcoords=True, export_normals=True, export_tangents=False,
         export_materials="EXPORT", export_image_format="NONE")   # placeholders only, no images
-    print("EXPORTED", GLB_OUT, os.path.getsize(GLB_OUT), "bytes")
+    mark_hidden(GLB_OUT, HIDDEN_NAMES)
+    print("EXPORTED", GLB_OUT, os.path.getsize(GLB_OUT), "bytes, hidden:", ", ".join(HIDDEN_NAMES))
+    for n in HIDDEN_NAMES:
+        objs[n].hide_render = True
 
     # --- Save the .blend at a nice-looking default state -----------------------
     setup_render(opts["samples"], opts["scale"])
@@ -1950,6 +2393,8 @@ def main():
             print("RENDERED %s in %.1fs" % (sc.render.filepath, time.time() - t1))
         if opts["phase6"]:
             render_phase6(objs, starter_vals, liner_vals, opts["out"])
+        if opts["p8"]:
+            render_p8_brim(objs, starter_vals, liner_vals, opts["p8_out"] or os.path.join(opts["out"], "p8"))
     print("DONE in %.1fs" % (time.time() - t0))
 
 

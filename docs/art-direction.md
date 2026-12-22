@@ -340,13 +340,16 @@ Agreed with tech-architect and godot-developer. **The node names are an interfac
 | `Jar_Lid_Loose` | (0, 0.170, 0) rim top | Turned oak screw lid with a skirt and a knob (§24.1). The closed pose is baked in: a quarter turn short of snug, its ceiling 1.05 mm above the lip. Bounds y -0.0110 to +0.0273 | 3072 | Cover `loose_lid`. Extras: thread_pitch_m, unscrew_turns, unscrew_dir, seat_gap_m, skirt_m, lift_clear_m, rest_spot |
 | `Jar_Lid_Tight` | (0, 0.170, 0) | Enamel screw cap | 1536 | Cover `tight_lid` |
 | `Cloth_Cover` | (0, 0.170, 0) | Draped 150 mm square linen with folds, short skirt that never hides the starter, plus twine (surface 1) | 3576 | Cover `cloth`. Single-sided, render double-sided |
-| `Rubber_Band` | (0, 0.038, 0) its center | A band on the body with a rounded outer face: two arcs and the flat inner face, 8 points round the section (6D; was 12) | 768 | y = floor + `level_m` |
+| `Rubber_Band` | (0, 0.038, 0) its center | A band on the body with a rounded outer face: two arcs and the flat inner face, 8 points round the section (6D; was 12) | 768 | y = floor + `level_m`. Phase 8: extra `park_y_m` 0.135, so y = min(floor + `level_m`, 0.135) (§25.8.1) |
 | `Counter` | (0, 0, 0) top surface | Slab 2.20 m wide (x ±1.10), z from -0.45 to +0.24 m, 35 mm thick, rounded front edge | 32 | Widened from 0.90 m in Phase 3 so it runs under the kitchen wall's ends (§18). At the preview pose this moved the `at_peak` preview by 0.21/255 on average, so the previews were not re-rendered |
 | `StarterFloor` | (0, 0.008, 0) | Empty | | Fallback for extras |
 | `StarterRim` | (0.0385, 0.133, 0) | Empty | | Inner radius, liner top |
 | `Spot_Lid` | (0.095, 0.01095, -0.085) | Empty (Phase 6) | | Where `Jar_Lid_Loose`'s origin goes when the lid rests on the counter, with no yaw: its foot touches y 0. Same spot in every place (§24.1) |
+| `Starter_Body_Brim` | (0, 0.008, 0) | Phase 8, **hidden** (`KHR_node_visibility`). Starter_Body with its 10 side rings moved to w 0.775 to 1.0, so they land in the shoulder at the brim | 3360 | Starter_Body's extras plus brim_h_m, shoulder_h_m, neck_inner_r_m, clamp_gap_m, side_w, inner_profile, t2_switch (§25.8.1) |
+| `Starter_Liner_Brim` | (0, 0.008, 0) | Phase 8, **hidden**. Liner to h 0.16025, through the shoulder 0.12 to 0.28 mm inside the glass | 480 | UV v = height / 0.16025. Extras: liner_height_m, floor_y_m, gap_m, double_sided, uv, t2_switch |
+| `Overflow_Smear` | (0, 0, 0) | Phase 8, **hidden**. Thin shell outside the glass, 3 runs from under the lid skirt to the counter | 408 | UV u = run and across, v = down by arc length. Extras: runs, run_dir_xz_godot, run_width_deg, length_m, uv, double_sided, t2_switch |
 
-All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 12,464, tight lid 10,928, cloth 12,968. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 13,240. **6D:** the band went from 1,152 to 768 tris so the feed set with the cloth fits the round spoon and the four bags (§24.6); at the home frame it reads the same (`jar_v0_at_peak.png`). Phase 6 numbers: the thread added 816 to the glass and the screw lid 480 to the loose lid, and the 4-ring liner took 1,920 off. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2, and checks that `Spot_Lid` puts the lid on the floor, at least 20 mm clear of the jar and inside the proofing box. Last run (2026-12-06, Phase 6 lid): PASS for the jar, the wall and `places.glb`.
+All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `architecture.md` §11 budget 16k): loose lid 12,464, tight lid 10,928, cloth 12,968. With `Kitchen_Wall` (272 tris since D-078), the heaviest visible set is 13,240. **6D:** the band went from 1,152 to 768 tris so the feed set with the cloth fits the round spoon and the four bags (§24.6); at the home frame it reads the same (`jar_v0_at_peak.png`). Phase 6 numbers: the thread added 816 to the glass and the screw lid 480 to the loose lid, and the 4-ring liner took 1,920 off. The previews draw a render-only copy of the curved wall (`Kitchen_Wall_preview`, `Kitchen_Cabinet_preview`, not exported). Since D-078 that copy carries the side returns' tiled part and the cabinet to y -1.10; the §7 pose sees neither, so the jar previews were not re-rendered. Verify after every export: `python3 -I art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb` (asserts both budgets, exits 1 on any break). The same script checks `kitchen_wall.glb` against §18.2, and checks that `Spot_Lid` puts the lid on the floor, at least 20 mm clear of the jar and inside the proofing box. Last run (2026-12-06, Phase 6 lid): PASS for the jar, the wall and `places.glb`. **Phase 8 wave 1:** all variants 21,824 with the three hidden brim nodes; the visible sets above are unchanged until T2 switches, then 12,968 / 11,432 / 13,472 with the smear (§25.8.1). The script also checks that exactly the three brim nodes are hidden, that the brim body keeps Starter_Body's extras and triangle count, and that the parked band stays under the outer shoulder.
 
 ## 13. Asset conventions and budgets
 
@@ -354,7 +357,7 @@ All variants: 17,576 tris (budget 30k). **Visible set** (base + one cover, `arch
 - **Pipeline:** one script per asset in `art/blender/scripts/`, parameters at the top, headless:
   `/Applications/Blender.app/Contents/MacOS/Blender -b -P art/blender/scripts/build_jar.py [-- --no-render | --states a,b | --samples N | --scale P | --cover NAME | --out DIR | --phase6-only | --no-phase6]`.
   The full run takes about 140 s (build, export, .blend, 8 state renders and the 4 lid shots of §24.1; measured 137 s on 2026-12-06). The GLB is exported with `export_image_format="NONE"`: its materials are placeholders, and an embedded image made Godot extract stray PNGs next to the GLB. The .blend keeps a live Geometry Nodes modifier, `StarterShape` (Level, Dome, Lumps, Mold), that mirrors §5.
-- **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. All variants in the GLB are 30k or less. Lathed parts share 48 segments.
+- **Polycount:** glass 5k or less, starter 4k or less. The rendered scene (base plus one cover) is 16k or less. The feed set is 19k or less since D-131, with frame time as the real gate (§25.8.2). All variants in the GLB are 30k or less. Lathed parts share 48 segments.
 - **Textures:** 1024 px max, ASTC or ETC2, 8 MB VRAM for the whole scene. Prefer procedural shader detail over big maps. **One exception (Phase 6, agreed with tech-architect):** `starter_side_bubbles_wrap.png` is 2048 x 512, so the held jar never shows the same bubbles twice (§24.2). 2048 px is the largest texture size OpenGL ES 3.0 guarantees (spec, not run on a device).
 - **Draw calls:** the jar is under 10 draw surfaces (`architecture.md` §11): glass 4 (2 surfaces x 2 passes), starter, liner, band, cover 1 or 2. The counter and the kitchen wall (one surface) are 2 more.
 - **Kitchen set textures:** `kitchen_wall.png` about 0.63 MB (1024 x 640, ASTC 4x4), `kitchen_wall_night.png` 0.16 MB or less, counter 0.35 MB, lid 0.09 MB. About 1.2 MB in all.
@@ -1404,12 +1407,12 @@ The sheet's Lanczos resize matches Godot's own exported `Icon-180`, `Icon-60` an
 
 ### 23.2 The launch screen: one flat color
 
-**`launch_bg` = `#C2B79E`**, a warm oat. No jar, no logo, no text.
+**`launch_bg` = `#B1B4B5`**, a cool light mist, since Phase 8 (direction B, §25.8.7). It was `#C2B79E`, a warm oat, through Phase 7. No jar, no logo, no text.
 
 - **Why a color and not a render.** The first frame depends on the place (5) and the time of day (day, night). One image could match at most one of those 10 first frames and would jump on the rest.
-- **Why this color.** It is the mean of the day first frame at 390 x 844 pt (`captures/ui/iphone_17e_390x844_at_peak_day.png`), so the default start changes content, not brightness. The night first frame averages darker (about `#6B5E4F`), so a night start still steps down. The start fade softens that (§23.3).
+- **Why this color.** It is the mean of the default first frame, so the start changes content, not brightness. In Phase 5 that was the oat day frame at 390 x 844 pt (`captures/ui/iphone_17e_390x844_at_peak_day.png`). In B it is the cobalt kitchen's day frame with B's HUD plates (#B4B4B2, Mac estimate, §25.8.7). B's night frame averages darker (about `#A1978B` with the plates), so a night start still steps down a little. The start fade softens that (§23.3).
 - **Also used by** ux's "Erase all data" cover (ux-design §21.2).
-- **Godot quirk, checked.** With no custom storyboard image, the iOS export puts `application/boot_splash/image` in the storyboard, or Godot's own logo when that is empty. Today's iPhone build (`build/ios/`, 2026-12-03) shows the Godot logo on gray 0.14 for exactly this reason. So a color-only launch still needs a flat fill image: `assets/icons/app/launch_fill.png`, 64 x 64 of `#C2B79E`. Godot's own boot splash runs after the storyboard, so it gets the same color with its image off.
+- **Godot quirk, checked.** With no custom storyboard image, the iOS export puts `application/boot_splash/image` in the storyboard, or Godot's own logo when that is empty. Today's iPhone build (`build/ios/`, 2026-12-03) shows the Godot logo on gray 0.14 for exactly this reason. So a color-only launch still needs a flat fill image: `assets/icons/app/launch_fill.png`, 64 x 64 of `launch_bg` (`#B1B4B5` since Phase 8). Godot's own boot splash runs after the storyboard, so it gets the same color with its image off.
 
 ### 23.3 Values for `t1-core` (owner of `export_presets.cfg` and `project.godot`)
 
@@ -1421,19 +1424,21 @@ storyboard/image_scale_mode=4
 storyboard/custom_image@2x="res://assets/icons/app/launch_fill.png"
 storyboard/custom_image@3x="res://assets/icons/app/launch_fill.png"
 storyboard/use_custom_bg_color=true
-storyboard/custom_bg_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+storyboard/custom_bg_color=Color(0.6941176, 0.7058824, 0.7098039, 1)
 ```
 
 `project.godot`:
 
 ```ini
 [application]
-boot_splash/bg_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+boot_splash/bg_color=Color(0.6941176, 0.7058824, 0.7098039, 1)
 boot_splash/show_image=false
 
 [rendering]
-environment/defaults/default_clear_color=Color(0.7607843, 0.7176471, 0.61960787, 1)
+environment/defaults/default_clear_color=Color(0.6941176, 0.7058824, 0.7098039, 1)
 ```
+
+These are B's values (`#B1B4B5`, Phase 8). The Phase 5 oat was `Color(0.7607843, 0.7176471, 0.61960787, 1)`, and the export check below was run with it.
 
 The clear color covers any frame drawn before the world's environment is set. `image_scale_mode=4` is "Scale" (UIKit `scaleToFill`); any mode works for a flat image.
 
@@ -2043,7 +2048,7 @@ Every look keeps the §2.3 hue rule, and reduce motion holds the frame at full r
 
 ## 25. Phase 8 proposals: the user's look requests (design round, art-p8, 2026-12-22)
 
-These are proposals only. Nothing here changes the game until the user picks and a Phase 8 plan accepts it. Every number from a render or a capture is a Mac estimate, not an iPhone measurement: renders are Blender Cycles with AgX, and captures are Godot 4.7.2 Mobile on an Apple M4. The previews are in `art/previews/p8/`.
+These were proposals. D-128 picked B, "Cobalt Morning", and §25.8 records what wave 1 built. Nothing here changes the game until T1 and T2 switch to it. Every number from a render or a capture is a Mac estimate, not an iPhone measurement: renders are Blender Cycles with AgX, and captures are Godot 4.7.2 Mobile on an Apple M4. The previews are in `art/previews/p8/`.
 
 The requests covered:
 - water and ingredients that pour as "just a line" (§25.1)
@@ -2364,9 +2369,9 @@ Every wood stays in the 30 to 45 degree range. The first honey and walnut picks 
 
 | Item | Value |
 |---|---|
-| Viewport | SubViewport 1080 x 1350, rendered once on demand, own World3D |
+| Viewport | SubViewport 1080 x 1350, rendered once on demand, own World3D. Always this fixed rig on the plain backdrop below, never the place's light or time of day (D-128, arch §18.2) |
 | Camera | yaw -18, pitch 7, distance 0.569 m, target (0, 0.0958, 0), FOV 33.4 vertical (keep height), lens shift -0.040 of the height (jar center 46% from the top) |
-| Jar | at_peak or the live state, lid on, base at the origin. Spans 203 to 1039 px (62% of the height): about 200 px free above for the title and 150 px below the slab for the stats |
+| Jar | the live state only (D-128), lid on, base at the origin. Spans 203 to 1039 px (62% of the height): about 200 px free above for the title and 150 px below the slab for the stats |
 | Slab | 0.20 x 0.14 x 0.028 m, top at the jar's base, top edges rounded 5 mm, turned -18 degrees so its front faces the camera, in the direction's counter material |
 | Backdrop | an unshaded quad in the card color, 0.60 m behind the target on the view axis, facing the camera, lighting nothing. Its color is set so the output matches the card hex after tonemapping (the script finds it in 3 to 5 tiny renders; Blender output within 1.2 of 255). The glass refracts it, so a transparent background does not work for Tier A glass |
 | Lights | the direction's rig above, rim x1.5, plus a second rim strip 0.10 x 0.55 m at Godot (-0.32, 0.30, -0.36) aimed at (0, 0.08, 0), the rim's color, 0.6 of the rim's base energy. Both glass edges get a clear line |
@@ -2423,7 +2428,7 @@ The table is `assets/3d/classic_jar_fill_table.json`, written by `measure_jar_vo
 | Starter_Liner | Today it's 125 mm tall with 4 rings. Rebuild it to the brim, following the shoulder, keeping UV v = height |
 | LEVEL_M_MAX | From 0.042 to 0.162 |
 | Rubber_Band | Rides the straight outer body only. For a fill above 129 mm it parks just under the shoulder (y 0.135) |
-| Hooch | Today's band caps at 14 mm, which understates a big fill: sci says hooch 1 at 357 g is about 107 g, about 21 mm. Proposal: take the hooch thickness from the hooch grams through the same table, capped at 25 mm |
+| Hooch | Today's band caps at 14 mm, which understates a big fill: sci says hooch 1 at 357 g is about 107 g, about 21 mm. Adopted (D-128): the hooch thickness comes from the hooch grams through the same table, capped at 25 mm. Art confirmed arch §18.5's formula with two fixes (§25.8.1) |
 
 #### Overflow (sci-p8's physics, agreed with gd-p8 and arch-p8)
 
@@ -2451,10 +2456,297 @@ A framing of a specific spot must take that spot through the jar's current turn,
 | Asset | State |
 |---|---|
 | `assets/3d/classic_jar_fill_table.json` | Made, final data (regenerate it with the script) |
-| Starter_Body and Starter_Liner to the brim, `Overflow_Smear` in `jar_v0.glb` | Proposed, not built |
-| Stream, ribbon and rope meshes, the landing ring, droplet and clump instances | Proposed, not built (in code or a small GLB, T2's call) |
-| Label panels and icons in `kitchen_props.glb`, kraft colors #BDAA7A and #93835F | Proposed, not built |
-| `kitchen_wall.png` and its night twin in the chosen direction's colors | Proposed, not baked |
-| Side mask v2 (coverage to about 60%) | Proposed, not made |
+| `Starter_Body_Brim`, `Starter_Liner_Brim`, `Overflow_Smear` in `jar_v0.glb` | Built, hidden until T2 switches (§25.8.1) |
+| Stream, ribbon and rope meshes, the landing ring, droplet and clump instances | Built in T2's code from §25.1, no GLB (§25.8.2) |
+| `Label_*` panels and icons in `kitchen_props.glb`, kraft colors #BDAA7A and #93835F | Built, labels hidden until T2 (§25.8.3) |
+| `kitchen_wall.png` and its night twin in B | Baked (§25.8.4) |
+| Five UI icons | Made (§25.8.5) |
+| Side mask v2 (coverage to about 60%) | Made, read only by the prototype until T2 ports it (§25.8.6) |
+| `launch_fill.png` in B | Made (§25.8.7) |
 
-This round added no placeholder to the game.
+Wave 1 added no placeholder to the game. Every GLB material stays a named placeholder that Godot replaces (§12), `M_Overflow_Smear` included.
+
+### 25.8 Phase 8 wave 1: what was built (art-p8, 2026-12-22)
+
+D-128 picked B. Wave 1 built the art side on branch `art-p8-w1`. The game looks the same with these files in: everything new is either hidden in its GLB or not read yet, until T1 and T2 switch to it. Every number from a render or a capture is a Mac estimate.
+
+| Item | Commit | Section |
+|---|---|---|
+| The jar to the brim, the overflow smear | the wave's last commit | 25.8.1 |
+| Pour streams: the spec for T2's code | doc only | 25.8.2 |
+| Container labels, kraft colors | 3b89bdd | 25.8.3 |
+| The kitchen wall in B | 133af5e | 25.8.4 |
+| Five UI icons | 187c260 | 25.8.5 |
+| Side mask v2 and the cap pits | 9773950 | 25.8.6 |
+| The launch fill in B | 37cd142 | 25.8.7 |
+
+#### 25.8.1 The jar to the brim (built, wave 1)
+
+Three new nodes in `assets/3d/jar_v0.glb`, exported hidden. `build_jar.py` adds `KHR_node_visibility` (`visible: false`, in `extensionsUsed` only) to the GLB after Blender's export and keeps the binary chunk byte for byte.
+
+**Nothing the game reads today changed.** Positions, normals, UVs, indices, transforms and extras of all 11 old nodes are byte-identical to the 6D export, checked node by node with a scratch script. The one exception is a new extra on `Rubber_Band`, `park_y_m`. A headless Godot 4.7.2 load lists all 14 nodes, with the three new ones at `visible = false`.
+
+| Node | Built as | Tris |
+|---|---|---|
+| `Starter_Body_Brim` | Starter_Body's mesh with its 10 side rings moved up: stretch weights w = 0.775 to 1.0 in steps of 0.025, instead of evenly from the foot. The side is linear in w per column, so the rings change nothing below the shoulder, and at the brim they land in the shoulder. Same 48 segments, 16 cap rings, UV0, UV2, origin and the five contract extras, plus `brim_h_m` 0.162, `shoulder_h_m` [0.129, 0.1412], `neck_inner_r_m` 0.034, `clamp_gap_m` 0.0005, `side_w`, `inner_profile` and `t2_switch` | 3,360, the same as today |
+| `Starter_Liner_Brim` | Open tube from the foot top (4 mm) to h 0.16025, where the lip starts to round over. Straight to 129 mm, 3 segments through the shoulder (at 0, 0.2, 0.8 and 1 of it), straight in the neck. 0.116 to 0.282 mm inside Jar_Glass's inner polyline. UV v = height / 0.16025, top v = 1. Extras `liner_height_m` 0.16025, `floor_y_m`, `gap_m` 0.0002, `double_sided`, `uv`, `t2_switch` | 480 (+96) |
+| `Overflow_Smear` | A thin shell outside the glass, 0.40 to 0.42 mm off it, from under the lid skirt (y 0.1592) over the thread and shoulder down to the counter: 3 runs 30 degrees wide, 17 segments down, outward normals. UV u = (run + 0.02 + 0.96 x across) / 3, v = 0 under the skirt to 1 on the counter, by arc length (165.8 mm). Extras `runs`, `run_dir_xz_godot` (front left, front right, back), `run_width_deg`, `length_m`, `uv`, `double_sided`, `meaning`, `t2_switch` | 408 |
+| `Rubber_Band` | Mesh unchanged. New extra `park_y_m` 0.135 | 768 |
+
+**Budgets** (`verify_glb.py`, PASS):
+
+| Set | Today's nodes | After T2's switch |
+|---|---|---|
+| All variants | 21,824 (budget 30k) | same |
+| Visible, loose / tight / cloth | 12,464 / 10,928 / 12,968, unchanged | 12,968 / 11,432 / 13,472 with the smear |
+| Feed set with the cloth (smear hidden) | 15,834 | 15,930, and 18,503 with the labels and the heaviest stream, of D-131's 19,000 |
+| Heaviest wall and place set | 13,744 / 14,188 | same (the checks take the heavier set) |
+
+**The clamp stays off the glass.** `build_jar.py` runs the shader's clamp on the brim body's side columns for every surface from 125 to 162 mm and measures the gap to Jar_Glass's inner polyline. The closest is 0.271 mm, at a 158.5 mm surface. The build stops if it goes under 0.1 mm. The Blender preview uses the same clamp in its geometry nodes (`GN_StarterShapeBrim`).
+
+**What T2 switches** (also in each node's `t2_switch` extra):
+1. Bind `Starter_Body_Brim` and `Starter_Liner_Brim` instead of `Starter_Body` and `Starter_Liner`, with the same shaders.
+2. In the starter's vertex shader, after every y term (level, feed, cap, tip, meniscus, low floor):
+   - `y = min(y, 0.162)`
+   - `VERTEX.xz *= min(1.0, (r_in(y) - 0.0005) / 0.038)`, with `r_in(h) = 0.034 + 0.0045 * smoothstep(0.0, 1.0, (0.1412 - h) / 0.0122)` and h above the inner floor.
+   - This also shrinks the cap disc into the neck. Tilting the side normal by the profile's slope is optional: the renders read fine without it.
+3. `custom_aabb` top to world y 0.180, the brim plus the dome. `bubble_pops.gd` reads `surface_m` instead of `level_m * rise`, and its own AABB grows the same way.
+4. `JarGeometry`: `LINER_HEIGHT_M` 0.16025, `LEVEL_MAX_M` 0.162, `HOOCH_MAX_M` 0.025, and the `EXTRAS` keys for the new node names.
+5. The band: `y = min(floor_y + level_m, park_y_m)`. It parks from a 127 mm fill, its top at y 0.1372, under the outer shoulder at 0.138.
+6. The liner shader reads only UV.x and the position, so it needs no change. In the neck the liner's radius is 33.8 mm against the 38.35 mm in its arc constant, so the streak tiles there are 12% narrower. That doesn't show in the renders.
+
+**Hooch: confirmed with two fixes** (ruling 3, sent to arch-p8w and the director). Arch §18.5's formula stands with:
+- `hooch_m = height_m(v) - height_m(max(v - hooch_g / 1.074, 0))`, with v = jar_g x rise / 1.074, capped at 0.025. The max keeps a layer from reaching under the floor.
+- The floor keeps §5's ramp, `0.0008 * smoothstep(0.05, 0.10, hooch_depth)`, not a hard step at 0.1.
+
+**The smear (P1, it fits the budget).** For T2's shader, built in wave 2 from this table. The Blender material `M_Overflow_Smear` previews the shape with fixed lengths, without the pinholes. The reveal numbers were accepted by sourdough-scientist, and the drying window and the tint rule follow the scientist's review (wave 1b).
+
+| Item | Value |
+|---|---|
+| Shown | While `spill_g` > 0, except during the feed, which wipes it. Opaque with alpha scissor, `cull_disabled`, shadows off, 1 draw call |
+| Reveal | Run k reaches v = L_k x clamp((spill_g - s_k) / span_k, 0, 1), with L = (0.90, 0.575, 0.30), s = (0, 10, 30) g and span = (40, 60, 80) g, in the order front left, front right, back. Accepted by the scientist |
+| Big spills | Run 1 (front left) reaches the counter: L_1 = 0.90 + 0.10 x clamp((spill_g - 150) / 150, 0, 1), so 1.0 from 300 g. At v 1 its round end sits on the counter line. No puddle on the counter: that would need a decal and another draw call |
+| Shape | Per run, with r = v / L_k: offset x = across - 0.5 - 0.08 x (drift noise - 0.5). Half width hw = 0.24 - 0.12 r, plus up to 0.20 where it squeezes out under the skirt (r under 0.12), plus a 0.05 bulb around r 0.92, plus or minus 0.035 of fine noise. A round end past r 0.95. Inside where (x / hw)^2 + e^2 < 1 |
+| Wet profile | Height sqrt(1 - d^2) into the normal, so each run reads rounded and glossy |
+| Color | The flour paste's own tint only: cream for white, tan for whole wheat, gray-brown for rye. Roughness 0.22 and a little clearcoat while wet. It never takes the mold overlay or the streak colors, it is never pink, orange or red, and it never shows fuzz. It never changes color on its own: only the drying below moves it (hard rules 2 and 5) |
+| Pinholes | A few while wet, so it reads as risen starter, not icing. Cell noise in the shader, no texture: cells about 2 mm, a hole in about 1 cell in 4, radius 0.25 to 0.45 mm. Only where the run is over 2 mm wide, never at the ragged edges. Each hole is a dent in the normal and the paste's own tint x 0.85, with roughness 0.12, so it reads as a glossy pit. When dry they stay as faint pits at half the darkening. Not in the Blender preview: art checks them in T2's first capture |
+| Drying | `smoothstep(7 h, 12 h, since_feed_s)` toward the liner's dried color (0.7605, 0.6939, 0.5776) and roughness 0.8. Partial fills spill at their peak, up to about 6 h after the feed, so fresh runs always come out wet. This is the scientist's option 2 and adds no save field. A stored spill start is on the Later list |
+
+**Previews** (Blender Cycles, 48 samples, Mac estimate), from `build_jar.py -- --p8-only` in about 20 s. `-- --no-p8` skips them.
+
+| File | Shows |
+|---|---|
+| `art/previews/p8/jar_p8_brim_brim_full.jpg` | at_peak standing at the brim (rise 2.3 on the 314 ml it keeps), lid set down on its spot, the band at the fed level (y 0.076) |
+| `art/previews/p8/jar_p8_brim_shoulder.jpg` | freshly fed to 140 mm, close: the side follows the glass inward, the cap narrows with the neck, the band parked at 0.135 |
+| `art/previews/p8/jar_p8_brim_overflow_after.jpg` | collapsing after an overflow (rise 1.4 on 314 ml), lid on: streaks to the neck, two runs down the front, the third behind |
+
+What I saw: the column fills the neck with no gap and nothing pokes through at the shoulder. The parked band clears the shoulder. The runs read as wet cream, not as stripes or mold, and the starter stays cream.
+
+#### 25.8.2 Pour streams: in code, not a GLB
+
+The streams are built in T2's code as §25.1 specifies: one static tube, ribbon or rope per stream, bent in the vertex shader from uniforms. A GLB would add nothing, because the rings, sides and UVs are a loop and the shape comes from the uniforms. §25.1 has every number. The meshes in one place:
+
+| Stream | Mesh, built once in code | Per vertex | Extras | Tris |
+|---|---|---|---|---|
+| Water | Tube, 14 sides x 40 rings, no caps | UV.x = angle 0 to 1, UV.y = s 0 to 1 | Landing ring (crown, 3 ripples, puddle), about 300 tris; 8 droplets, 20-tri spheres in one MultiMesh | about 1,550 |
+| Flour | Ribbon, 9 columns x 40 rings | UV.x = across, UV.y = s | 6 clumps (MultiMesh), 48 puff quads (CPUParticles3D), the mound about 360 | about 1,200 |
+| Starter | Tube, 16 sides x 64 rings, closed end | as water | none | about 2,030 |
+
+Rules: one stream at a time (arch §18.8), opaque pass only, no GPUParticles, no screen reads, no mesh rebuild per frame.
+
+**The feed's triangle budget: 19k (D-131).** After the brim switch the feed set with the cloth is 15,930. A stream adds 1,200 to 2,030 and the shown labels 543, so the heaviest feed reaches about 18,500 triangles, over D-031's 16k. The director raised the feed set's budget to 19k, amending D-031 for the feed only. Frame time on the iPhone stays the real gate. `verify_glb.py`'s props check enforces 19k on the heaviest case: the jar, a cover, the wall, the props, the shown labels and the heaviest stream (the starter rope, 2,030). The home and place sets keep 16k.
+
+
+#### 25.8.3 Container labels (built, wave 1)
+
+Built by `art/blender/scripts/build_props.py` into `assets/3d/kitchen_props.glb`. Preview: `art/previews/p8/labels_v1.jpg` (the counter view and the five labels close up).
+
+| Part | As built |
+|---|---|
+| Nodes | `Label_White_Bread`, `Label_Whole_Wheat`, `Label_Rye`, `Label_Spelt`, `Label_Water`, one child mesh under each bag and the jug, so a carried prop takes its label along. No transform of its own |
+| Geometry | Cream paper #F3EADB, r 3.5 mm, 0.6 mm off the prop. Ink rule #2B3A52 0.45 mm wide, 1.8 mm inside the edge. Icon in ink 1.1 mm off. The drop's highlight cut in the glaze color 1.4 mm off. The sack's paper and rule split at its ridges and its 32 mm ring, so every piece lies flat |
+| Material | M_Prop, one surface per label, code 0 (plain), AO baked against the parent prop and the counter. No texture |
+| Visibility | Exported hidden with `KHR_node_visibility` (`visible: false`, in `extensionsUsed` only). Godot 4.7.2 imports them as `visible = false`, so the game is unchanged until T2 |
+| Kept apart | Not part of the 9 prop meshes, so QA's 2,600 props cap (2,594 today) and "one surface per prop" are untouched |
+
+| Container | Panel w x h | Center height | Icon | Triangles | Label3D yaw |
+|---|---|---|---|---|---|
+| Bread flour | 52 x 46 mm | 91 mm | Ear, 17.5 mm | 74 | -12.61 |
+| Whole wheat | 58 x 46 mm, over the old cream print | 52 mm | Ear with 9 bran dots, 17.5 mm | 110 | -9.43 |
+| Rye | 64 x 42 mm, over the two bands | 38 mm | Ear with awns, 16.8 mm | 108 | -12.51 |
+| Spelt | 52 x 46 mm arc | 46 mm | Two-row ear with hull rings, 17.5 mm | 234 | -6.20 |
+| Water jug | 36 x 32 mm, no paper, turned 18 degrees toward the jar | 76 mm | Drop with a highlight cut, 13.4 mm | 17 | -35.21 |
+| All five | | | | 543 (cap 600) | |
+
+Draw calls while shown: 5 for the label meshes, 10 with T2's Label3D words.
+
+##### Extras on each label node (prop space, Godot meters)
+
+| Key | What |
+|---|---|
+| `text_key` | FLOUR_WHITE_BREAD, FLOUR_WHOLE_WHEAT, FLOUR_RYE, FLOUR_SPELT, COUNTER_BTN_WATER (narrative may give the jug a new key) |
+| `panel_center_m`, `panel_size_m`, `front_normal`, `label3d_yaw_deg` | Where the panel is and which way it faces |
+| `word_bottom_m`, `baseline_cap_k` | The word box's bottom center (2.8 mm above the panel's edge, 1.1 mm out) and the baseline rule (0.31, Rye 0.36) |
+| `inner_width_m`, `cap_max_m` | Word box width (w - 6.8 mm) and cap limit (11 mm, the jug 7.8 mm) |
+| `font`, `font_weight`, `font_size`, `cap_em`, `modulate`, `label3d` | Figtree 500, 64, 0.700, #2B3A52, and the §25.3 Label3D settings |
+| `pixel_size_rule`, `pixel_size_lookdev` | min(cap_max / (cap_em x font_size), inner_width / text width in px), and the look-dev's English results |
+| `t2_switch` | The steps below |
+
+##### T2 switch
+
+1. Give the label mesh the props' material (`material_override = HandFeedProps.make_material()`, as `HandFeedView.build()` does for the props), shadows off, and set `visible = true` while the feed shows.
+2. Add one Label3D child: `tr(text_key)`, the font, size, modulate and settings from the extras, `rotation_degrees (0, label3d_yaw_deg, 0)`, `pixel_size` by `pixel_size_rule`.
+3. Put the baseline's center at `word_bottom_m + (0, baseline_cap_k x cap, 0)`, with cap = pixel_size x cap_em x font_size. With Label3D's default centered alignment, raise the node by (ascent - descent) / 2 x pixel_size.
+4. On the spelt sack and the jug the word is flat, so its ends float up to 3.1 mm and 2.1 mm off the surface. This is invisible at the counter view.
+5. If the feed's draw calls get tight, the 5 `Label3D` words go first (D-128, arch §18.8). The screen-space tags carry the names, and the panels and icons can stay.
+
+##### Kraft as built (Mac estimate, Cycles AgX, the props preview lights)
+
+| Look | Color | Counter view | Close-up |
+|---|---|---|---|
+| `kraft` (whole wheat) | #BDAA7A | hue 33.5, saturation 0.24 | hue 33.4, saturation 0.26 |
+| `kraft_dark` (rye) | #93835F | hue 33.1, saturation 0.36 | hue 33.3, saturation 0.39 |
+
+These run about 3 degrees under the look-dev's 36.6 and 36.3 because the props preview still uses 6D's warm counter key, not B's lights. Re-measure in the game. Reserved hues (hue under 25 at saturation over 50%) measured 0.000% on the counter view and on all five close-ups (Mac estimate).
+
+##### Note for QA
+
+The labels are not in any budget yet. `verify_glb.py` reports them apart: `labels: 543 tris (cap 600)`, plus an info line per cover with the labels counted. Shown, the feed set is 15,873 tris with the loose lid, 14,337 with the tight lid and **16,377 with the cloth cover, 377 over the 16k budget**. D-131 has since set the feed's budget to 19k, and `verify_glb.py` counts the shown labels in it (§25.8.2). Before T2 shows the labels, the props test or a feed-set test should count the `Label_*` children (find them under each prop by name). It should also decide whether the cloth cover case keeps the labels, gets leaner icons or gets a budget change.
+
+#### 25.8.4 The kitchen in B (built, wave 1)
+
+`bake_kitchen_wall.py` bakes direction B: tile #2F4E7A / #3A5C8C, grout #E8E2D6, cabinet #ECE8E0, under B's lights and world (§25.4). The floor tone (#7A6450), the night lamp (#FFD7A8) and today's warm counter wood stay. B's pale ash counter would read cool, and the warm wood, warm grout and warm lamp keep the kitchen cozy around the cobalt. The wall GLB is unchanged (byte-identical), and the atlas sizes are unchanged (1024 x 640 RGB, 512 x 320 gray).
+
+| Check | Result |
+|---|---|
+| `verify_glb.py assets/3d/kitchen_wall.glb` | PASS, 272 tris |
+| Coverage misses within the limits (general, default framing, jar bands, held jar) | 0 / 0 / 0 / 0 |
+| Band check, sky pixels above the sheet | 0 |
+| Reserved hues (§2.3): atlas, Blender preview pose, Godot home day, Godot home night | 0.000% each (Mac estimate) |
+
+| Patch (Mac estimate) | Value |
+|---|---|
+| Blender preview pose, tile row (360, 150) | #6B7B91 (H 214, S 27%, V 57%) |
+| Godot home day, wall behind the jar | #5E738C (H 213, S 32%, V 55%) |
+| Godot home night, wall behind the jar | #433C37 (H 25, S 18%, V 26%) |
+| Godot home night, darkest wall away from the jar | #201C1A (V 12%) |
+| Atlas cabinet mean | #504F4D (H 42, S 3%) |
+
+At night the wall reads warm dark brown with a faint tile grid. N3's value and saturation pass, and so does N4. N3's hue lands at 25, just under the sage-era range of 30 to 60. The suggested B-era targets are a tile row of hue 205 to 220 and N3 hue 20 to 40. Captures: `art/previews/p8/kitchen_b_home_{day,night}.jpg`, from `art/godot/kitchen_b_capture.gd` (iPhone 13 Pro frame, B's band 161 to 630 pt, today's lights). Godot needs B's light and world values from §25.4 so the jar matches the baked wall. The window sill and proofing box textures carry sage tiles until `build_places.py` is re-run.
+
+#### 25.8.5 New UI icons (built, wave 1)
+
+Five icons in the §11 style: 24 pt grid, 2 pt round stroke, white on transparent. Each imports at `svg/scale` 4 with mipmaps, like the rest. `textsize` was dropped.
+
+| Icon | Shape | Used by |
+|---|---|---|
+| `ui_share` | a tray open at the top, an arrow up out of it | the share button in the top plate (ux §26) |
+| `info_thermo` | `info_warming`'s thermometer alone, centered, solid bulb | the temperature chip |
+| `info_calendar` | a calendar page with two rings, a header line and one day marked | the age chip ("day N") |
+| `info_weight` | a kitchen weight with a ring handle, rounded corners | the weight chip |
+| `ui_bell` | a bell with a top knob and a round clapper | the daily reminder setting |
+
+Checked at 24, 20 and 16 px in ink on B's #EDF1F7 and in ink_muted on white (`art/previews/p8/icons_p8_check.png`). All five read at 16 px. The calendar's single dot can't form a face.
+
+#### 25.8.6 Close-up bubbles: side mask v2 and the cap pits (built, wave 1)
+
+Built on `art-p8-w1` (9773950). The game reads none of it until T1 and T2 port it. The three masks it reads today are byte-identical (SHA-256 checked before and after).
+
+**Side mask v2.** `assets/textures/starter_side_mask_v2.png` comes from `art/textures/make_starter_masks.py`, drawn after the other masks from its own seed (20261222). It has the same size (2048 x 512), scale (0.1166 mm/px), channels (L feature field, A presence rank), wrap and import settings as `starter_side_bubbles_wrap.png`.
+
+| | v1 (wrap mask) | v2 |
+|---|---|---|
+| Classes per 512 tile (times 4) | 30 / 110 / 260 / 520 | 9 big lobed (3.0 to 5.4 mm) / 36 / 150 / 340 / 700 |
+| Merge share, two biggest classes | 0.40, 0.18 | 0.60, 0.40 |
+| Spacing, two biggest classes | 0.90, 0.92 | 0.86, 0.88 |
+| Rank weights (size, cluster, random) | 0.40, 0.25, 0.35 | 0.25, 0.25, 0.50 |
+| Features | 3865 | 5035 in 3919 voids |
+| Coverage at density 1, size 1 | 45.6% | 62.4% |
+
+In v2, overlapping features share one rank: the largest member's. Without that, a pocket shown while its neighbor was hidden got cut along the line where the rank switched, leaving a hard dark jagged edge.
+
+**Coverage** is the share of texels inside a pocket, as feature() draws it, on the 8-bit masks. These are mask measurements, not renders. The full grids are in `art/textures/side_mask_v2_coverage.json`.
+
+| Density | v1, size 0.2 / 0.4 / 0.6 / 0.8 / 1.0 | v2, size 0.2 / 0.4 / 0.6 / 0.8 / 1.0 |
+|---|---|---|
+| 0.2 | 1.8 / 4.6 / 8.7 / 13.8 / 19.7 | 2.2 / 5.5 / 10.3 / 16.4 / 23.0 |
+| 0.4 | 3.3 / 8.4 / 15.8 / 25.1 / 35.7 | 3.8 / 9.7 / 18.2 / 28.8 / 40.4 |
+| 0.6 | 3.9 / 10.0 / 18.7 / 29.7 / 42.4 | 4.8 / 12.3 / 23.1 / 36.6 / 51.5 |
+| 0.8 | 4.1 / 10.5 / 19.6 / 31.2 / 44.6 | 5.6 / 14.2 / 26.6 / 42.2 / 59.5 |
+| 1.0 | 4.2 / 10.7 / 20.1 / 31.9 / 45.6 | 5.8 / 14.9 / 27.9 / 44.2 / 62.4 |
+
+**The rise path (T1)** drives new `side_density` and `side_size`, for the side layer only. The cap and the bubble pops keep `bubble_density` and `bubble_size`.
+- Target: `max(0, 1 - 0.9 / rise - 0.10)`.
+- `side_density = clamp(0.15 + 0.85 * (rise_eff - 1) / 1.5)`.
+- `side_size` is read from the table, linearly between rows. The table is for white bread; keep today's flour and liquid factors on top.
+- `rise_eff = rise + min(0.5 * (peak - rise), 0.2)`: a collapsing starter keeps a little of its peak's pockets, never more than the peak's.
+
+| Rise | 1.0 | 1.2 | 1.4 | 1.7 | 2.0 | 2.3 | 2.6 | 3.0 |
+|---|---|---|---|---|---|---|---|---|
+| Target | 0% | 15.0% | 25.7% | 37.1% | 45.0% | 50.9% | 55.4% | 60.0% |
+| side_density | 0.150 | 0.263 | 0.377 | 0.547 | 0.717 | 0.887 | 1.000 | 1.000 |
+| side_size | 0.000 | 0.661 | 0.764 | 0.844 | 0.866 | 0.880 | 0.924 | 0.973 |
+| v2 coverage | 0.2% | 15.1% | 25.8% | 37.2% | 45.2% | 51.0% | 55.7% | 60.3% |
+
+Collapsing (rise 1.9, peak 2.3) reads rise 2.1: 47.2%, against 42.6% for its own rise and 51.0% at the peak.
+
+**The cap pits.** The eye assumes light from the top of the screen. So a pit lit as the key really lights it (from the screen's lower left) reads as a raised pillow: the crater illusion. The pass shades each pit as an inset lit from the top of the screen instead:
+- a dark band inside the far edge,
+- a lighter band inside the near edge,
+- a thin bright lip on the paste just below the near edge.
+
+Near and far come from the view against the cap's existing gradient taps, so there are no new taps.
+
+| Built | Value | Design round |
+|---|---|---|
+| Wall normal share | 0.05 | 0.25 |
+| Lit / shadowed shade | 0.82 / 0.74 | 0.92 / 0.58 |
+| Bottom | 0.64 | 0.60 |
+| Far-edge band | 0.55 | none |
+| Near-side lift | +0.16 | none |
+| Near-lip highlight | +0.26 (0.15 of it all around) | none |
+| Specular inside pits | 0.20 | 0.35 |
+
+**Captures** are in `art/previews/p8/*_v2*.jpg`. Every number is a Mac estimate, and the reserved-hue share was 0.000% on every crop.
+
+| Luma | Today | Design round | v2 |
+|---|---|---|---|
+| Side at 3x, at_peak | 0.701 | 0.664 | 0.627 |
+| Side at 3x, active | 0.723 | 0.714 | 0.642 |
+| Cap from 60 degrees, at_peak | 0.855 | 0.852 | 0.854 |
+| Home at 1x, side wall, at_peak | 0.718 | | 0.700 |
+| Home at 1x, side wall, active | 0.783 | | 0.760 |
+
+- At 1x the v2 jar is busier: that is the coverage target showing. It stays cream.
+- Tier A (Compatibility) renders the same look, with a whiter near lip.
+- No wrap seam shows in a 360 degree turn.
+
+**Open:**
+- Whether 1x should keep flat pockets (depth tied to the hold zoom).
+- A Tier A rim grade of about 0.18 (untested).
+- Frame time on the iPhone.
+
+#### 25.8.7 The launch color in B
+
+**`launch_bg` = `#B1B4B5`**, a cool light mist (§23.2 and §23.3 updated). The method is §23.2's: the mean color of the default first frame, so the start changes content, not brightness.
+
+| Frame, measured with a headless Godot script (Mac estimate) | Mean |
+|---|---|
+| 6D day first frame (oat), re-measured | #C3B8A1, matching #C2B79E |
+| B kitchen in Godot, day, with B's HUD plates laid in | #B4B4B2 |
+| ux's B home mockup | #ADB3B7 |
+| B kitchen in Godot, day, 3D only | #9FA09F |
+| B kitchen in Godot, night, with the plates | #A1978B |
+
+The pick sits between the Godot frame with plates and ux's mockup. Ink #13213A on it is 7.70:1 (WCAG formula). Godot value: `Color(0.6941176, 0.7058824, 0.7098039, 1)`.
+
+Built: `LAUNCH_BG` in `render_app_icon.py`, `assets/icons/app/launch_fill.png` (64 px, one color) and `art/previews/launch_check.png`, which now shows the fill beside B's day and night frames. The app icon is unchanged. T1 sets the storyboard and `project.godot` values (§23.3), and T3a sets `UiPalette.LAUNCH_BG`, in one step with this fill. Re-measure once U4's HUD lands.
+
+#### 25.8.8 Rulings folded in from the architect's cross-check (D-128)
+
+1. The share card uses art's fixed card rig in its own World3D, on the plain backdrop, never the place's light (§25.4).
+2. The card shows the live state only (§25.4).
+3. Hooch comes from its grams through the fill table: confirmed with two fixes (§25.8.1).
+4. If the feed's draw calls get tight, the 5 `Label3D` words go first (§25.8.3).
+5. The feed set's triangle budget is 19k, amending D-031's 16k for the feed (director, D-131). Frame time on the iPhone stays the real gate. `verify_glb.py` enforces it (§25.8.2).
+6. The smear dries over 7 to 12 h after the feed, and takes only the flour paste's own tint (scientist's review, §25.8.1).

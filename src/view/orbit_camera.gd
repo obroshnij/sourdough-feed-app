@@ -3,19 +3,23 @@ extends Node3D
 ## The jar camera rig (D-036, ux-design.md §6 and §15, art-direction.md §7).
 ## - Claims a finger when its press reaches _unhandled_input (no Control took it), then follows
 ##   that finger in _input until release, so an orbit keeps going over the action bar.
-## - One finger orbits (yaw 0.30 deg/pt, pitch 0.20 deg/pt) with inertia (tau 250 ms).
+## - Phase 8 (architecture §18.7, ux §26.8): one finger turns the jar, not the camera. Its horizontal part goes
+##   to World as jar_turned (JarHold turns the jar 0.5 deg/pt, unbounded, with its own inertia); its vertical part
+##   pitches the camera 0.20 deg/pt with inertia (tau 250 ms). The camera's yaw stays at home: only focus presets,
+##   the reset and captures set it.
 ## - Our own pinch zooms 1.0x (home distance) to 2.2x, with an 8% rubber band while held.
 ## - A double tap goes to World (double_tapped), which lifts the jar, puts it back, or eases home over
 ##   350 ms (go_home). 20 s idle eases home over 1.5 s.
 ## - 6B (architecture §15.2, §15.5): at each press press_router (set by World) picks the finger's route
-##   until release: orbit (today), lid_twist or lid_carry (World moves the lid, never the camera), held
-##   (the jar is held: horizontal turns the jar, vertical pitches the camera) or none. While held the
+##   until release: orbit (turns the jar and pitches the camera), lid_twist or lid_carry (World moves the lid,
+##   never the camera), held (the jar is held: horizontal turns the jar, vertical pitches the camera) or none.
+##   While held the
 ##   camera keeps the home yaw, zooms 1x to 3x toward the point under the fingers, never closer than
 ##   CLOSE_M to the jar's outside, pans with two fingers inside the jar's box, and has no inertia, idle
 ##   return or nudge.
 ## - Home: yaw -12 deg (toward the key side), pitch 15 deg, the art preview distance and target.
-## - Free orbit: yaw +-70 deg from the front (8 deg band), pitch -5 to +35 deg (5 deg band). Focus presets
-##   (inspection) may go past these.
+## - Free orbit: pitch -5 to +35 deg (5 deg band). No yaw limit: a drag never changes the yaw (§18.7). Focus
+##   presets (inspection) may go past these.
 ## - Frame shift: an off-axis frustum centers the jar in the region the UI leaves free, and the home
 ##   distance fits the whole jar in it (past FIT_DIST_MAX, a wider frustum does). That region is the
 ##   only framing input: with a sheet open, UiRoot sends the band between safe top + 8 and the sheet's
@@ -26,10 +30,12 @@ extends Node3D
 signal tapped(screen_pos: Vector2)
 ## The second tap of a double tap, with both presses' positions (TouchGestures sends no tapped for it).
 signal double_tapped(first_pos: Vector2, second_pos: Vector2)
-## Held: the horizontal part of a one-finger drag, in pt, for JarHold.drag_turn, and at its release the
-## horizontal speed in pt per second for JarHold.release_turn.
-signal held_turned(dx_pt: float)
-signal held_turn_released(vel_pt_s: float)
+## The horizontal part of a one-finger drag, in pt, for JarHold.drag_turn (on the counter and held, §18.7), and
+## at its release the horizontal speed in pt per second for JarHold.release_turn. View-internal: never on Bus
+## (D-130). jar_turn_stopped: a press began, so the jar's spin stops (it can't drift between two taps).
+signal jar_turned(dx_pt: float)
+signal jar_turn_released(vel_pt_s: float)
+signal jar_turn_stopped()
 ## A lid finger's drag in pt, once it has passed the tap slop (a tap never moves the lid), and its release
 ## after such a drag. route is &"lid_twist" or &"lid_carry".
 signal lid_dragged(route: StringName, delta_pt: Vector2, pos: Vector2)
@@ -51,16 +57,11 @@ const HOME_DISTANCE: float = 0.58
 ## In game the home pose turns 12 degrees toward the key side (director, after the art review).
 ## Captures for sign-off use yaw 0, the reference pose.
 const HOME_YAW: float = -12.0
-## Free-orbit yaw limits are measured from the front (ux-design §6), not from home.
-const FRONT_YAW: float = 0.0
 const HOME_PITCH: float = 15.0
 const FOV_DEG: float = 33.4
 const NEAR: float = 0.01
 
-const YAW_PER_PT: float = 0.30
 const PITCH_PER_PT: float = 0.20
-const YAW_LIMIT: float = 70.0
-const YAW_BAND: float = 8.0
 const PITCH_MIN: float = -5.0
 const PITCH_MAX: float = 35.0
 const PITCH_BAND: float = 5.0
@@ -158,7 +159,6 @@ var frame_dist: float = HOME_DISTANCE
 ## Frustum size multiplier, 1.0 unless the region is too short for the jar at FIT_DIST_MAX. It eases
 ## with the shift and the distance.
 var frame_scale: float = 1.0
-var yaw_velocity: float = 0.0
 var pitch_velocity: float = 0.0
 var input_enabled: bool = true
 var reduce_motion: bool = false
@@ -206,7 +206,6 @@ var _free_pose: Pose = null
 var _interacting: bool = false
 var _nudge_from: float = -1.0
 var _idle_s: float = 0.0
-var _frame_dyaw: float = 0.0
 var _frame_dpitch: float = 0.0
 var _last_move_ms: int = 0
 var _region_shift: float = 0.0
@@ -223,7 +222,7 @@ var _screen_h_pt: float = 0.0
 var _lid_buffer: Vector2 = Vector2.ZERO
 var _lid_dragging: bool = false
 var _lid_pos: Vector2 = Vector2.ZERO
-## Held: this frame's horizontal drag (pt) and the speed it gives at release (pt per second).
+## This frame's horizontal drag (pt, held or free) and the speed it gives at release (pt per second).
 var _frame_dturn: float = 0.0
 var _turn_vel_pt_s: float = 0.0
 ## A lift or set-down move is running: a press doesn't stop it.
@@ -298,7 +297,6 @@ func set_pose(p_yaw: float, p_pitch: float, p_distance: float, p_target: Vector3
 	pitch = p_pitch
 	zoom = home_dist / maxf(p_distance, 0.001)
 	target = p_target
-	yaw_velocity = 0.0
 	pitch_velocity = 0.0
 	apply_pose()
 
@@ -322,7 +320,6 @@ func focus(what: StringName) -> void:
 	focus_target = what
 	var pose: Pose = focus_pose(what)
 	gestures.cancel_all()
-	yaw_velocity = 0.0
 	pitch_velocity = 0.0
 	if reduce_motion:
 		_move_to(development_still_pose() if what == &"development" else pose, 0.0, Ease.IN_OUT_CUBIC)
@@ -471,7 +468,6 @@ func _finish_reframe() -> void:
 
 
 func stop_inertia() -> void:
-	yaw_velocity = 0.0
 	pitch_velocity = 0.0
 
 
@@ -568,6 +564,7 @@ func _on_began() -> void:
 		_then = null
 	stop_inertia()
 	_turn_vel_pt_s = 0.0
+	jar_turn_stopped.emit()
 	_set_interacting(true)
 
 
@@ -576,8 +573,8 @@ func _on_ended() -> void:
 	var resting: bool = reduce_motion or (now_ms.call() as int) - _last_move_ms > REST_MS
 	if resting:
 		stop_inertia()
-	if route == ROUTE_HELD and held_mode:
-		held_turn_released.emit(0.0 if resting else _turn_vel_pt_s)
+	if (route == ROUTE_HELD and held_mode) or (route == ROUTE_ORBIT and _turns_jar()):
+		jar_turn_released.emit(0.0 if resting else _turn_vel_pt_s)
 		_turn_vel_pt_s = 0.0
 	elif (route == ROUTE_LID_TWIST or route == ROUTE_LID_CARRY) and _lid_dragging:
 		lid_released.emit(route, _lid_pos)
@@ -585,8 +582,13 @@ func _on_ended() -> void:
 		feed_released.emit(_lid_pos)
 	_lid_dragging = false
 	_lid_buffer = Vector2.ZERO
-	if yaw_velocity == 0.0 and pitch_velocity == 0.0:
+	if pitch_velocity == 0.0:
 		_set_interacting(false)
+
+
+## A free-orbit drag turns the jar: not during a focus preset, a hold or its move, or a feed.
+func _turns_jar() -> bool:
+	return focus_target == &"" and not held_mode and not _hold_move and not feed_mode
 
 
 func _on_orbited(delta_pt: Vector2) -> void:
@@ -610,13 +612,13 @@ func _on_orbited(delta_pt: Vector2) -> void:
 			return
 		ROUTE_NONE:
 			return
-	if focus_target != &"" or held_mode or _hold_move or feed_mode:
+	if not _turns_jar():
 		return
-	var dyaw: float = -delta_pt.x * YAW_PER_PT
+	# §18.7: the horizontal part turns the jar (World, JarHold); the yaw stays where it is.
+	jar_turned.emit(delta_pt.x)
+	_frame_dturn += delta_pt.x
 	var dpitch: float = delta_pt.y * PITCH_PER_PT
-	yaw = _banded(yaw, dyaw, FRONT_YAW - YAW_LIMIT, FRONT_YAW + YAW_LIMIT, YAW_BAND)
 	pitch = _banded(pitch, dpitch, PITCH_MIN, PITCH_MAX, PITCH_BAND)
-	_frame_dyaw += dyaw
 	_frame_dpitch += dpitch
 
 
@@ -765,7 +767,7 @@ func _update_caps() -> void:
 ## One finger while held: the horizontal part turns the jar (World feeds JarHold), the vertical part
 ## pitches the camera around the held jar, both at once like the orbit.
 func _held_drag(delta_pt: Vector2) -> void:
-	held_turned.emit(delta_pt.x)
+	jar_turned.emit(delta_pt.x)
 	_frame_dturn += delta_pt.x
 	if _hold_move:
 		return
@@ -932,11 +934,10 @@ func _process(delta: float) -> void:
 	if dragging and route == ROUTE_HELD:
 		_turn_vel_pt_s = lerpf(_turn_vel_pt_s, _frame_dturn / dt, 0.5)
 	elif dragging and route == ROUTE_ORBIT:
-		yaw_velocity = lerpf(yaw_velocity, _frame_dyaw / dt, 0.5)
+		_turn_vel_pt_s = lerpf(_turn_vel_pt_s, _frame_dturn / dt, 0.5)
 		pitch_velocity = lerpf(pitch_velocity, _frame_dpitch / dt, 0.5)
 	elif not gestures.active():
 		_coast(delta)
-	_frame_dyaw = 0.0
 	_frame_dpitch = 0.0
 	_frame_dturn = 0.0
 	_animate(delta)
@@ -977,29 +978,20 @@ func _coast(delta: float) -> void:
 		stop_inertia()
 	if feed_mode:
 		return
-	var moving: bool = yaw_velocity != 0.0 or pitch_velocity != 0.0
-	yaw += yaw_velocity * delta
+	var moving: bool = pitch_velocity != 0.0
 	pitch += pitch_velocity * delta
 	var decay: float = exp(-delta / INERTIA_TAU)
-	yaw_velocity *= decay
 	pitch_velocity *= decay
-	if absf(yaw_velocity) < 0.05:
-		yaw_velocity = 0.0
 	if absf(pitch_velocity) < 0.05:
 		pitch_velocity = 0.0
 	if focus_target == &"" and _anim_t < 0.0:
 		var k: float = 1.0 - exp(-SETTLE_RATE * delta)
-		var y_lo: float = FRONT_YAW - YAW_LIMIT
-		var y_hi: float = FRONT_YAW + YAW_LIMIT
-		if yaw > y_hi or yaw < y_lo:
-			yaw_velocity = 0.0
-			yaw = _settle(clampf(yaw, y_lo - YAW_BAND, y_hi + YAW_BAND), y_lo, y_hi, k)
 		if pitch > PITCH_MAX or pitch < PITCH_MIN:
 			pitch_velocity = 0.0
 			pitch = _settle(pitch, PITCH_MIN, PITCH_MAX, k)
 		if zoom > ZOOM_MAX or zoom < 1.0:
 			zoom = _settle(zoom, 1.0, ZOOM_MAX, k)
-	if moving and yaw_velocity == 0.0 and pitch_velocity == 0.0:
+	if moving and pitch_velocity == 0.0:
 		_set_interacting(false)
 
 

@@ -5,6 +5,10 @@
 // that wall's normal (so the key light's glint lands on the lower wall and moves as the jar turns)
 // and whether the lip shadows it from the key light. No new texture taps on the side, two on the cap.
 // p8_depth = 0 keeps today's look with only the tap fix.
+// Wave 1 (art-direction §25.8.6): the capture binds side mask v2 (starter_side_mask_v2.png) to side_mask and
+// sets the side layer's own amounts (p8_side_density, p8_side_size), and the cap pass (p8_cap) shades pits
+// seen from above as an inset: a dark band inside the far edge, a lighter near side and a bright near lip.
+// No new texture taps: the lip is feature()'s lip term, the direction comes from the cap's two taps.
 // Starter body (Starter_Body). One opaque shader for every state (D-010).
 // Vertex: art-direction.md §5. Fragment: the art masks with §16.4 and §16.5.
 // Everything inside the glass is opaque (D-009).
@@ -44,6 +48,32 @@ uniform float p8_depth = 1.0;
 // Cavity depth over its radius at the glass: 1 is a half sphere, under 1 is pressed flat by the glass.
 uniform float p8_k_side = 0.75;
 uniform float p8_k_top = 0.9;
+// Side layer amounts (§25.8.6): VisualMapper's new rise path (T1), side layer only. Under 0 means
+// bubble_density and bubble_size, as today. The cap and the bubble pops keep reading those two.
+uniform float p8_side_density = -1.0;
+uniform float p8_side_size = -1.0;
+// Cap pass (§25.8.6). The eye assumes light from the top of the screen, so a pit lit as the key
+// really lights it (from the screen's lower left on the cap) reads as a bump: the crater illusion.
+// The pass shades a pit as a sunken shape lit from the top of the screen instead, like an inset
+// emboss: a dark band inside the far edge (screen top), a lighter band inside the near edge and a
+// thin bright lip on the paste just below the near edge. The key light keeps only a trace.
+// p8_cap = 0 is the design round's cap, for the before and after captures.
+uniform float p8_cap = 1.0;
+// Share of the cavity wall normal on the cap (design round 0.25). Its key-light shading is what drew
+// the pillow, so the pass keeps only a trace.
+uniform float p8_cap_wall = 0.05;
+// The pit's overall shade where the key lights the wall and where the lip shadows it (design round
+// 0.92 and 0.58: that contrast drew the pillow).
+uniform float p8_cap_lit = 0.82;
+uniform float p8_cap_shadow = 0.74;
+// The bottom, multiplied in by depth (design round 0.60).
+uniform float p8_cap_core = 0.64;
+// The dark band inside the far edge: the far lip's shadow.
+uniform float p8_cap_edge = 0.55;
+// The lighter band inside the near edge: the lit floor and far wall seen past the near lip.
+uniform float p8_cap_near = 0.16;
+// The near-lip highlight on the paste just outside the near edge (a trace all around).
+uniform float p8_cap_rim = 0.26;
 // The world key light direction (toward the light), world.gd KEY_DIR. Lights the cavity's lip shadow.
 uniform vec3 key_dir_world = vec3(-0.557, 0.766, 0.321);
 
@@ -252,8 +282,10 @@ void fragment() {
 	vec4 ms = texture(side_mask, uv_side);
 	float hfrac = clamp(p.y / max(lvl, 0.001), 0.0, 1.0);
 	float big = big_bubble * (1.0 - smoothstep(0.02, 0.10, ms.a)) * 0.5;
-	float size_s = clamp(bubble_size * (0.85 + 0.3 * hfrac) + big, 0.0, 1.0);
-	vec3 fs = feature(ms, bubble_density, size_s);
+	float side_d = p8_side_density < 0.0 ? bubble_density : p8_side_density;
+	float side_z = p8_side_size < 0.0 ? bubble_size : p8_side_size;
+	float size_s = clamp(side_z * (0.85 + 0.3 * hfrac) + big, 0.0, 1.0);
+	vec3 fs = feature(ms, side_d, size_s);
 	// 6D: no bubbles in a crumb (it can't hold gas, spec §22.4).
 	float c_on = crumb_on();
 	float c_dry = crumb_dry();
@@ -280,6 +312,8 @@ void fragment() {
 	// A dry skin hides the pits (§20.3): no open pits through it.
 	ft.x *= 1.0 - surface_dryness;
 	float cav_t = mix(0.86 - 0.28 * ft.y, 0.97, 0.7 * liq);
+	// Rye's fissures keep today's cap shade (cav_t changes below for the pits only).
+	float cav_t0 = cav_t;
 
 	// P8 pocket depth (§25.2). Object-space frame at this fragment.
 	vec3 n_geo = n_obj;
@@ -317,14 +351,25 @@ void fragment() {
 		vec3(dot(v_obj, e1), dot(v_obj, e2), dot(v_obj, n_geo)),
 		vec3(dot(l_obj, e1), dot(l_obj, e2), dot(l_obj, n_geo)), p8_k_top, lit_t, zz_t);
 	vec3 n_pock_t = normalize(e1 * nw_t.x + e2 * nw_t.y + n_geo * nw_t.z);
+	// e1 points into the pit, so a texel on the pit's near side (or its near lip) has e1 pointing away
+	// from the camera. 0.35 is most of the view's tangent part at 60 degrees above (0.5).
+	float near_t = smoothstep(0.0, 0.35, -dot(v_obj, e1));
+	float far_t = smoothstep(0.0, 0.35, dot(v_obj, e1));
 	float px_t = 1.0 - smoothstep(0.10, 0.30, fwidth(ft.y));
-	float w_t = 0.25 * p8_depth * ft.x * px_t * (1.0 - 0.5 * liq) * top_w;
+	float w_t = mix(0.25, p8_cap_wall, p8_cap) * p8_depth * ft.x * px_t * (1.0 - 0.5 * liq) * top_w;
 	// The lip's shadow and a dim deep wall replace today's facing term inside the pocket.
 	cav_s = mix(cav_s, mix(0.60, 1.0, lit_s) * mix(1.0, 0.90, zz_s), p8_depth * px_s);
 	// From above, a lit far wall reads as a dome (the crater illusion: the key comes from the
 	// screen's lower left on the cap). So a pit gets only a little of the wall normal, and its shading
 	// is mostly occlusion: darkest at the bottom, so it still reads as a hole.
-	cav_t = mix(cav_t, mix(0.58, 0.92, lit_t) * mix(1.0, 0.60, zz_t), p8_depth * px_t);
+	float cav_t_dr = mix(0.58, 0.92, lit_t) * mix(1.0, 0.60, zz_t);
+	// Cap pass: an even, darker inside, a dark band inside the far edge and a soft lighter band inside
+	// the near edge (ft.y is 0 at the outline, 1 at the center). A batter's pinholes stay shallow.
+	float edge_in = 1.0 - smoothstep(0.0, 0.35, ft.y);
+	float cav_t_new = mix(p8_cap_shadow, p8_cap_lit, lit_t) * mix(1.0, p8_cap_core, smoothstep(0.2, 1.0, ft.y))
+		* mix(1.0, p8_cap_edge, edge_in * far_t) * (1.0 + p8_cap_near * (1.0 - ft.y) * near_t);
+	cav_t_new = mix(cav_t_new, 0.97, 0.7 * liq);
+	cav_t = mix(cav_t, mix(cav_t_dr, cav_t_new, p8_cap), p8_depth * px_t);
 
 	float air = mix(fs.x, ft.x, top_w) * (1.0 - in_hooch) * (1.0 - layer);
 	float dep = mix(fs.y, ft.y, top_w);
@@ -361,6 +406,12 @@ void fragment() {
 	paste = mix(paste, flake_col, flake * 0.85 * flake_k * (1.0 - air));
 	vec3 albedo = mix(paste, pocket, air * (0.55 + 0.35 * dep) * pocket_k);
 	albedo *= mix(1.0, cav, air * pocket_k);
+	// P8 cap pass: the near-lip highlight, on the paste just outside each pit (feature()'s lip term),
+	// on the rim nearest the camera, a trace all around. step() keeps it off plain paste, where a
+	// near-full size would put the lip term on every texel.
+	float rim_t = p8_depth * p8_cap * p8_cap_rim * ft.z * ft.z * mix(0.15, 1.0, near_t) * step(0.004, mt.r) * px_t * top_w
+		* (1.0 - c_on) * (1.0 - surface_dryness) * (1.0 - in_hooch) * (1.0 - layer) * (1.0 - liq);
+	albedo *= 1.0 + rim_t;
 
 	// 6D: the dry crumb (art-direction §24.7). Rounded lumps of 2 to 6 mm piled on each other, two
 	// sizes, with shadowed gaps between them. The damp end (crumb 0.5) has the darkest gaps; at the
@@ -422,7 +473,7 @@ void fragment() {
 	float fissure = (1.0 - smoothstep(cw * 0.35, cw, ce)) * con;
 	float shoulder = (1.0 - smoothstep(cw, cw * 2.2, ce)) * con;
 	albedo = mix(albedo, pocket, fissure * 0.85 + shoulder * 0.25);
-	albedo *= mix(1.0, cav_t, fissure);
+	albedo *= mix(1.0, cav_t0, fissure);
 
 	vec4 colony = mold_colony(p.xz) * top_w;
 	albedo = mix(albedo, colony.rgb, colony.a);
@@ -486,7 +537,7 @@ void fragment() {
 	CLEARCOAT = clearcoat_on * sheen * mix(0.25, 0.6, top_w) * (1.0 - dry) * (1.0 - colony.a) * (1.0 - layer) * (1.0 - c_on);
 	CLEARCOAT_ROUGHNESS = 0.08;
 	// P8: no glint inside the lip's shadow.
-	SPECULAR *= mix(1.0, mix(0.15, 1.0, lit_s), w_s) * mix(1.0, 0.35, p8_depth * ft.x * px_t * top_w);
+	SPECULAR *= mix(1.0, mix(0.15, 1.0, lit_s), w_s) * mix(1.0, mix(0.35, 0.20, p8_cap), p8_depth * ft.x * px_t * top_w);
 	float thru = (1.0 - 0.75 * air) * (1.0 - in_hooch) * (1.0 - dry) * (1.0 - colony.a);
 	// 6D: a crumb is opaque (no scatter); a soup lets more light through.
 	thru *= (1.0 - 0.6 * c_on) * (1.0 + 0.6 * liq);

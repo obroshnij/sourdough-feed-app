@@ -1,0 +1,6 @@
+[config]
+name="SourdoughIOS"
+binary="SourdoughIOS.xcframework"
+
+[dependencies]
+system=["Foundation.framework", "UIKit.framework"]

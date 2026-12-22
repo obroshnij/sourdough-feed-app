@@ -15,6 +15,9 @@ const U := preload("res://tests/unit/view/view_test_util.gd")
 const DT: float = 1.0 / 60.0
 const PRESETS: Array[StringName] = [&"bubbles", &"surface", &"height", &"top", &"development", &"mold"]
 const LEVELS: Array[String] = ["low", "mid", "high"]
+## "high" is the pre-brim maximum (200 g at rise 3 and full dome), what this rule was built for. The brim (Phase 8)
+## has its own test below.
+const PRE_BRIM_LEVEL_M: float = 0.042
 ## The inspect sheet's band on a 390 x 844 pt screen, as UiRoot sends it.
 const BAND: Rect2 = Rect2(0.0, 55.0, 390.0, 358.0)
 const SCREEN_H_PT: float = 844.0
@@ -107,7 +110,8 @@ func _lid_box() -> AABB:
 ## The starter top's center in world space, from the shown visuals (not the camera's copy).
 func _top() -> Vector3:
 	var v: VisualParams = world.jar.visuals
-	return world.jar.to_global(Vector3(0.0, world.jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), 0.0))
+	return world.jar.to_global(Vector3(0.0, world.jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome,
+			v.surface_m), 0.0))
 
 
 ## True when the camera's line to the starter top's center crosses `box`.
@@ -154,8 +158,13 @@ static func look(level: String, moldy: bool = false) -> VisualParams:
 			p.rise = StateLooks.look_for(&"at_peak").rise
 			p.dome = StateLooks.look_for(&"at_peak").dome
 		"high":
-			p.level_m = JarGeometry.LEVEL_MAX_M
+			p.level_m = PRE_BRIM_LEVEL_M
 			p.rise = JarGeometry.RISE_MAX
+			p.dome = 1.0
+		"brim":
+			p.level_m = JarGeometry.LEVEL_MAX_M
+			p.surface_m = JarGeometry.BRIM_H_M
+			p.rise = 1.0
 			p.dome = 1.0
 	p.time_override = 0.0
 	return p
@@ -445,6 +454,35 @@ func test_at_mold_the_jar_stays_closed_and_every_view_still_sees_the_top() -> vo
 	_new_world(look("mid", true))
 	world._focus(&"surface")
 	check_eq(world.rig.focus_target, &"mold", "surface at mold frames the mold close-up")
+
+
+## Phase 8, hard rule 5 toward the brim: a moldy jar keeps its lid on, and the mold close-up must see the top. Up to
+## the shoulder (129 mm) it does. Above it the lid's skirt and the neck close over the top: the scan prints the
+## highest surface the close-up still sees, an open decision for the director (T2's wave 1 report).
+func test_toward_the_brim_the_mold_close_up_sees_the_top_up_to_the_shoulder() -> void:
+	var last_seen: float = -1.0
+	var table: PackedStringArray = []
+	for mm: int in [100, 120, 125, 129, 135, 140, 145, 150, 155, 162]:
+		var p: VisualParams = look("brim", true)
+		p.surface_m = float(mm) / 1000.0
+		p.level_m = p.surface_m
+		_new_world(p)
+		var rest: AABB = _lid_box()
+		world._focus(&"mold")
+		for i: int in int(round(2.0 / DT)):
+			_frame()
+		var seen: bool = not _blocked(rest)
+		check(_at_rest(rest), "%d mm, moldy: the lid stays on" % mm)
+		if seen:
+			last_seen = maxf(last_seen, float(mm) / 1000.0)
+		table.append("    surface %3d mm, moldy, mold close-up: top %s" % [mm, "seen" if seen else "HIDDEN by the lid"])
+		if float(mm) / 1000.0 <= JarGeometry.SHOULDER_LO_M + 1e-9:
+			check(seen, "%d mm (up to the shoulder), moldy: the mold close-up sees the top" % mm)
+		world._on_focus_released()
+		_frames(0.6)
+	print("\n".join(table))
+	print("    highest surface the mold close-up sees with the lid on: %.0f mm (brim %.0f mm)" % [last_seen * 1000.0,
+			JarGeometry.BRIM_H_M * 1000.0])
 
 
 func test_the_empty_jar_keeps_its_lid_on() -> void:

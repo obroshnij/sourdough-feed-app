@@ -68,8 +68,10 @@ LOOKS = {
     "jug_in": ("#8E9F86", PLAIN, 0.28, 0.2),    # sage inside the lip
     # 6D flour bags (§24.6): paper and linen, told apart by shape and print as well as color (hard rule 7)
     "paper_white": ("#F2EBDD", PLAIN, 0.86, 0.08),   # white_bread: tall bleached-paper bag
-    "kraft":       ("#C4A47C", PLAIN, 0.86, 0.12),   # whole_wheat: kraft paper
-    "kraft_dark":  ("#9A7D5E", PLAIN, 0.88, 0.12),   # rye: darker kraft, squat
+    # P8 (art §25.3): moved off peach toward 40 degrees. The old pair (#C4A47C, #9A7D5E) read peach under the
+    # warm key; these render at hue 36 to 37 on the SE counter view (Mac estimate).
+    "kraft":       ("#BDAA7A", PLAIN, 0.86, 0.12),   # whole_wheat: kraft paper
+    "kraft_dark":  ("#93835F", PLAIN, 0.88, 0.12),   # rye: darker kraft, squat
     "linen":       ("#E3D8C3", PLAIN, 0.92, 0.18),   # spelt: a round linen sack
     "print_sage":  ("#8E9F86", PLAIN, 0.72, 0.0),    # printed band and sack stripes
     "print_cream": ("#F3EADB", PLAIN, 0.72, 0.0),    # printed label and stripes
@@ -77,6 +79,10 @@ LOOKS = {
     "flour_whole_wheat": ("#D9C6A6", PLAIN, 0.95, 0.75),  # speckle as bran
     "flour_rye":         ("#C8B9A5", PLAIN, 0.95, 0.45),
     "flour_spelt":       ("#EDE1C6", PLAIN, 0.95, 0.20),
+    # P8 container labels (art §25.3): cream paper, B's ink navy, and the jug glaze for the drop's highlight cut
+    "label_paper": ("#F3EADB", PLAIN, 0.78, 0.0),
+    "label_ink":   ("#2B3A52", PLAIN, 0.55, 0.0),
+    "label_cut":   ("#F0E8DA", PLAIN, 0.24, 0.3),
 }
 LOOK_NAMES = list(LOOKS)
 SPECK_HEX = "#7A6A55"
@@ -178,6 +184,40 @@ SPOON_NECK_DEG, SPOON_NECK_BLEND = 70.0, 0.6                    # neck stations 
 SPOON_HANDLE = [(0.0335, 0.0041, 0.0030, -0.0030), (0.1250, 0.0052, 0.0033, -0.0025),
                 (0.1660, 0.0058, 0.0035, -0.0021), (0.1726, 0.0045, 0.0028, -0.0021)]
 SPOON_END = 0.1752
+
+# --- Container labels (P8, art §25.3, built in wave 1: §25.8.3) --------------------------------------
+# One child mesh per container, under its bag or the jug, so it follows the prop when carried. Cream paper with
+# a thin ink rule and a flat ink icon, all geometry on M_Prop (code 0, plain), no texture. Never a word: the
+# name is a Label3D from tr() that T2 adds (hard rule 3). Exported hidden (KHR_node_visibility), so the game
+# looks the same until T2 shows them. Kept out of the prop meshes: QA's props test caps those at 2,600 tris.
+LABEL_PAPER_OFF = 0.0006     # the paper above the prop's print plane (bags: BAG_PRINT_OFF off the paper)
+LABEL_INK_OFF = 0.0011       # the ink above the same plane
+LABEL_CUT_OFF = 0.0014       # the drop's highlight cut, above the ink
+LABEL_PAD = 0.0028           # inner margin: the icon's top and the word's box keep this off the edge
+LABEL_RC = 0.0035            # paper corner radius
+LABEL_RULE_IN = 0.0018       # the ink rule's centerline, inside the edge
+LABEL_RULE_W = 0.00045
+LABEL_CAP_MAX = 0.011        # one size class: short names stop at 11 mm caps
+LABEL_FONT_SIZE = 64
+LABEL_BASELINE_K = 0.31      # the baseline sits LABEL_PAD + 0.31 cap above the panel's bottom edge (Rye 0.36:
+                             # its "y" descends, as in the look-dev)
+INK_HEX = "#2B3A52"
+# key: node, parent, w, h (m; arc length on round props), center height on the prop, icon, tr() key,
+#      the look-dev's fitted English cap (mm) and pixel_size (§25.3), paper or not, turn from the camera (deg)
+LABELS = {
+    "white_bread": dict(node="Label_White_Bread", parent="Prop_Flour_Bag_white_bread", w=0.052, h=0.046,
+                        zc=0.091, icon="ear", key="FLOUR_WHITE_BREAD", cap_mm=7.6, px=0.000170),
+    "whole_wheat": dict(node="Label_Whole_Wheat", parent="Prop_Flour_Bag_whole_wheat", w=0.058, h=0.046,
+                        zc=0.052, icon="ear_bran", key="FLOUR_WHOLE_WHEAT", cap_mm=7.0, px=0.000156),
+    "rye":         dict(node="Label_Rye", parent="Prop_Flour_Bag_rye", w=0.064, h=0.042,
+                        zc=0.038, icon="ear_awns", key="FLOUR_RYE", cap_mm=11.0, px=0.000246, base_k=0.36),
+    "spelt":       dict(node="Label_Spelt", parent="Prop_Flour_Bag_spelt", w=0.052, h=0.046,
+                        zc=0.046, icon="ear_two_row", key="FLOUR_SPELT", cap_mm=11.0, px=0.000246),
+    "water":       dict(node="Label_Water", parent="Prop_Water_Jug", w=0.036, h=0.032,
+                        zc=0.076, icon="drop", key="COUNTER_BTN_WATER", cap_mm=7.8, px=0.000174,
+                        paper=False, turn=-18.0),
+}
+LABEL_TRI_CAP = 600          # all five; shown only in the feed (5 draw calls + 5 Label3D)
 
 AO_RAYS = 64
 AO_DIST = 0.03
@@ -339,9 +379,10 @@ def hemisphere(nr):
 HEMI = hemisphere(AO_RAYS)
 
 
-def finish(pm, coll, loc_godot, counter=True, counter_weight=1.0, mat=None):
+def finish(pm, coll, loc_godot, counter=True, counter_weight=1.0, mat=None, ao_bvh=None):
     """Triangulates, sets the custom normals, bakes AO into the vertex color, writes UV0 and makes the
-    object at its Godot position (translation only)."""
+    object at its Godot position (translation only). ao_bvh: occlude with this tree instead of the mesh's
+    own (the labels take their prop's, so a label shades like the paper under it)."""
     bm = pm.bm
     for a, b in pm.sharp:
         e = bm.edges.get((a, b))
@@ -352,7 +393,7 @@ def finish(pm, coll, loc_godot, counter=True, counter_weight=1.0, mat=None):
     if loose:
         bmesh.ops.delete(bm, geom=loose, context="VERTS")
     bm.normal_update()
-    bvh = BVHTree.FromBMesh(bm)
+    bvh = ao_bvh if ao_bvh is not None else BVHTree.FromBMesh(bm)
     me = bpy.data.meshes.new(pm.name)
     bm.to_mesh(me)
     bm.free()
@@ -883,6 +924,294 @@ def build_bag(coll, mat, flour):
     return ob
 
 
+# =============================================================================
+# CONTAINER LABELS (P8, §25.3)
+# =============================================================================
+def _ell(cx, cy, a, b, rot, n):
+    c, s = math.cos(rot), math.sin(rot)
+    return [(cx + a * math.cos(t) * c - b * math.sin(t) * s, cy + a * math.cos(t) * s + b * math.sin(t) * c)
+            for t in (2.0 * math.pi * k / n for k in range(n))]
+
+
+def _bar(x0, y0, x1, y1, w):
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    nx, ny = -dy / L * w / 2, dx / L * w / 2
+    return [(x0 + nx, y0 + ny), (x0 - nx, y0 - ny), (x1 - nx, y1 - ny), (x1 + nx, y1 + ny)]
+
+
+def label_icon(kind):
+    """The §25.3 icons, lean for the feed set's budget: flat polygons in mm, bottom at y 0, centered on x 0.
+    Returns (ink polygons, cut polygons). The shapes match the look-dev (render_p8_pours.py) with fewer sides."""
+    P, cut = [], []
+    if kind in ("ear", "ear_bran"):
+        P.append(_bar(0, 0, 0, 12.5, 0.75))
+        for k in range(4):
+            y = 4.2 + 2.9 * k
+            P.append(_ell(-1.45, y, 2.15, 1.05, math.radians(90 + 32), 8))
+            P.append(_ell(1.45, y, 2.15, 1.05, math.radians(90 - 32), 8))
+        P.append(_ell(0, 4.2 + 2.9 * 4 - 0.4, 2.1, 1.0, math.radians(90), 8))
+        if kind == "ear_bran":
+            for x, y in ((-5.0, 3.0), (5.2, 4.2), (-5.6, 8.0), (5.6, 9.4), (-4.6, 12.6), (4.4, 14.4),
+                         (-3.0, 16.4), (2.6, 1.2), (-2.8, 0.6)):
+                P.append(_ell(x, y, 0.5, 0.5, 0.0, 6))
+    elif kind == "ear_awns":
+        P.append(_bar(0, 0, 0, 12.0, 0.6))
+        for k in range(5):
+            y = 3.4 + 2.15 * k
+            for sgn in (-1, 1):
+                ang = math.radians(90 - sgn * 24)
+                cx, cy = sgn * 1.05, y
+                P.append(_ell(cx, cy, 1.65, 0.8, ang, 8))
+                tx, ty = cx + 1.65 * math.cos(ang), cy + 1.65 * math.sin(ang)
+                P.append(_bar(tx, ty, tx + 5.2 * math.cos(ang - sgn * 0.12), ty + 5.2 * math.sin(ang - sgn * 0.12),
+                              0.32))
+        P.append(_ell(0, 3.4 + 2.15 * 5, 1.6, 0.8, math.radians(90), 8))
+        P.append(_bar(0, 3.4 + 2.15 * 5 + 1.5, 0, 3.4 + 2.15 * 5 + 7.0, 0.32))
+    elif kind == "ear_two_row":
+        P.append(_bar(0, 0, 0, 14.0, 0.75))
+        for k in range(4):
+            y = 3.6 + 3.2 * k
+            for sgn in (-1, 1):
+                rot = math.radians(90 - sgn * 10)
+                outer = _ell(sgn * 1.55, y, 2.0, 1.3, rot, 8)
+                inner = _ell(sgn * 1.55, y, 2.0 - 0.42, 1.3 - 0.42, rot, 8)
+                P += [[outer[i], outer[(i + 1) % 8], inner[(i + 1) % 8], inner[i]] for i in range(8)]
+                P.append(_ell(sgn * 1.55, y, 1.05, 0.55, rot, 6))
+    elif kind == "drop":
+        tip, cy, r = 15.0, 6.2, 4.6
+        al = math.asin(r / (tip - cy))
+        a0, a1 = math.pi / 2 + (math.pi / 2 - al), math.pi / 2 - (math.pi / 2 - al) + 2 * math.pi
+        P.append([(0.0, tip)] + [(r * math.cos(a), cy + r * math.sin(a)) for a in np.linspace(a0, a1, 12)])
+        cut.append(_ell(-1.7, 6.6, 0.7, 1.8, math.radians(-20), 8))     # a highlight cut, in the jug's glaze
+    return P, cut
+
+
+def _facet_r(r, a, seg):
+    m = (math.floor(a / seg) + 0.5) * seg
+    return r * math.cos(seg / 2.0) / math.cos(a - m)
+
+
+def label_surface(key):
+    """The label's frame on its prop, in the prop's local Blender space (origin = the prop's footprint center
+    on the counter). Returns S(x, y, off) -> point, N(x, y) -> unit normal, the x breaks where the surface
+    folds (facet ridges) and the y breaks (profile rings), with x right as seen from the front, y up from the
+    label's center and off out of the surface. Ported from render_p8_pours.py's look-dev."""
+    spec = LABELS[key]
+    up = Vector((0.0, 0.0, 1.0))
+    if key == "water":
+        jx, _, jz = POS["Prop_Water_Jug"]
+        cx, cz = counter_cam_xz()
+        f = Vector((cx - jx, -(cz - jz), 0.0)).normalized()          # Blender XY from the jug toward the camera
+        phase = math.atan2(jz, -jx)                                  # build_jug's lathe phase: toward the jar
+        prof = JUG_PROF[1:6]
+        zs, rs = [p[1] for p in prof], [p[0] for p in prof]
+        seg = 2.0 * math.pi / JUG_SEG
+        a_front = math.atan2(f.y, f.x) + math.radians(spec.get("turn", 0.0))
+
+        def ang(x, y):
+            z = spec["zc"] + y
+            return a_front + x / float(np.interp(z, zs, rs))
+
+        def S(x, y, off):
+            z = spec["zc"] + y
+            r = float(np.interp(z, zs, rs))
+            a = a_front + x / r
+            # build_jug's spout warp: ring 5 (z 0.096) bulges up to 4 mm within 40 degrees of the spout
+            d = abs((a - phase + math.pi) % (2.0 * math.pi) - math.pi)
+            push = 0.004 * max(0.0, 1.0 - d / math.radians(40.0)) ** 1.5
+            rr = _facet_r(r, (a - phase) % (2.0 * math.pi), seg) + off + float(np.interp(z, [0.068, 0.096], [0.0, push]))
+            return Vector((math.cos(a) * rr, math.sin(a) * rr, z))
+
+        def N(x, y):
+            z = spec["zc"] + y
+            a = ang(x, y)
+            dr = (float(np.interp(z + 1e-4, zs, rs)) - float(np.interp(z - 1e-4, zs, rs))) / 2e-4
+            return Vector((math.cos(a), math.sin(a), -dr)).normalized()
+        return S, N, [], [], a_front
+    u, w, face = bag_axes(key)
+    b = BAGS[key]
+    right = up.cross(w)
+    if b["kind"] == "paper":
+        D, H = b["D"], b["H"]
+
+        def S(x, y, off):
+            z = spec["zc"] + y
+            return right * x + up * z + w * (D / 2 + 0.0006 * z / H + BAG_PRINT_OFF + off)
+        return S, (lambda x, y: w.copy()), [], [], math.atan2(w.y, w.x)
+    R, H = b["R"], b["H"]
+    prof = [(R - 0.0045, 0.0), (R, 0.032), (R - 0.0045, H)]
+    zs, rs = [p[1] for p in prof], [p[0] for p in prof]
+    seg = 2.0 * math.pi / SACK_SEG
+    phase = math.atan2(w.y, w.x)
+
+    def S(x, y, off):
+        z = spec["zc"] + y
+        r = float(np.interp(z, zs, rs))
+        a = x / R
+        rr = _facet_r(r, a % (2.0 * math.pi), seg) + BAG_PRINT_OFF + off
+        return Vector((math.cos(phase + a) * rr, math.sin(phase + a) * rr, z))
+
+    def N(x, y):
+        z = spec["zc"] + y
+        a = phase + x / R
+        dr = (float(np.interp(z + 1e-4, zs, rs)) - float(np.interp(z - 1e-4, zs, rs))) / 2e-4
+        return Vector((math.cos(a), math.sin(a), -dr)).normalized()
+    half = spec["w"] / 2.0
+    xb = [k * seg * R for k in range(-3, 4) if abs(k * seg * R) < half - 1e-4]
+    yb = [p[1] - spec["zc"] for p in prof if abs(p[1] - spec["zc"]) < spec["h"] / 2.0 - 1e-4]
+    return S, N, xb, yb, phase
+
+
+def _breaks(lo, hi, cuts):
+    return [lo] + [c for c in cuts if lo + 1e-5 < c < hi - 1e-5] + [hi]
+
+
+def build_label(coll, mat, key, parent):
+    """One label as a child mesh of its prop. Returns (object, Label3D placement extras)."""
+    spec = LABELS[key]
+    pm = PropMesh(spec["node"])
+    S, N, xb, yb, a_front = label_surface(key)
+    w, h, rc = spec["w"], spec["h"], LABEL_RC
+    has_paper = spec.get("paper", True)
+
+    def poly(pts2d, off, look):
+        vs = [pm.v(S(x, y, off)) for x, y in pts2d]
+        ns = [N(x, y) for x, y in pts2d]
+        cx = sum(p[0] for p in pts2d) / len(pts2d)
+        cy = sum(p[1] for p in pts2d) / len(pts2d)
+        pm.face(vs, look, ns, want=N(cx, cy))
+
+    if has_paper:
+        # The paper: cells split at every fold of the surface (the sack's ridges and its profile ring), with
+        # rounded corners (3 points each). A flat bag is one outline polygon.
+        xs = _breaks(-w / 2 + rc, w / 2 - rc, xb)
+        ys = _breaks(-h / 2 + rc, h / 2 - rc, yb)
+        if not xb and not yb:
+            outline = []
+            for cu, cw, a0 in ((1, 1, 0.0), (-1, 1, 90.0), (-1, -1, 180.0), (1, -1, 270.0)):
+                for k in range(3):
+                    a = math.radians(a0 + 45.0 * k)
+                    outline.append((cu * (w / 2 - rc) + rc * math.cos(a), cw * (h / 2 - rc) + rc * math.sin(a)))
+            poly(outline, LABEL_PAPER_OFF, "label_paper")
+        else:
+            gx = [-w / 2] + xs + [w / 2]
+            gy = [-h / 2] + ys + [h / 2]
+            for j in range(len(gy) - 1):
+                for i in range(len(gx) - 1):
+                    x0, x1, y0, y1 = gx[i], gx[i + 1], gy[j], gy[j + 1]
+                    corner = (i in (0, len(gx) - 2)) and (j in (0, len(gy) - 2))
+                    if corner:
+                        sx = 1.0 if i else -1.0
+                        sy = 1.0 if j else -1.0
+                        ccx, ccy = sx * (w / 2 - rc), sy * (h / 2 - rc)
+                        arc = [(ccx + rc * math.cos(math.radians(t)) * sx, ccy + rc * math.sin(math.radians(t)) * sy)
+                               for t in (0.0, 45.0, 90.0)]
+                        poly([(ccx, ccy)] + arc, LABEL_PAPER_OFF, "label_paper")
+                    else:
+                        poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], LABEL_PAPER_OFF, "label_paper")
+        # The thin ink rule, its bars split at the same folds.
+        bw, bh, t = w / 2 - LABEL_RULE_IN, h / 2 - LABEL_RULE_IN, LABEL_RULE_W
+        for yy in (-bh, bh):
+            xx = _breaks(-bw, bw, xb)
+            for xa, xc in zip(xx, xx[1:]):
+                poly(_bar(xa, yy, xc, yy, t), LABEL_INK_OFF, "label_ink")
+        for xx0 in (-bw, bw):
+            yy = _breaks(-bh, bh, yb)
+            for ya, yc in zip(yy, yy[1:]):
+                poly(_bar(xx0, ya, xx0, yc, t), LABEL_INK_OFF, "label_ink")
+    # The icon on top, the word's box below it.
+    ih = min(0.0175, 0.40 * h) if has_paper else 0.42 * h
+    top = h / 2 - LABEL_PAD - 0.0006
+    ink, cut = label_icon(spec["icon"])
+    ys_all = [p[1] for pl in ink for p in pl]
+    k = ih / (max(ys_all) - min(ys_all))       # meters per icon unit
+    y_off = top - ih - min(ys_all) * k
+    for pl in ink:
+        poly([(x * k, y * k + y_off) for x, y in pl], LABEL_INK_OFF, "label_ink")
+    for pl in cut:
+        poly([(x * k, y * k + y_off) for x, y in pl], LABEL_CUT_OFF, "label_cut")
+
+    pme = parent.data
+    pbvh = BVHTree.FromPolygons([v.co.copy() for v in pme.vertices], [tuple(q.vertices) for q in pme.polygons])
+    ob = finish(pm, coll, (0.0, 0.0, 0.0), mat=mat, ao_bvh=pbvh)
+    ob.parent = parent
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    ob.location = (0.0, 0.0, 0.0)
+
+    icon_bottom = top - ih
+    cap_max = min((icon_bottom - 0.0022 + h / 2 - LABEL_PAD) / 1.31, LABEL_CAP_MAX)
+    n0 = N(0.0, 0.0)
+    nh = Vector((n0.x, n0.y, 0.0)).normalized()                     # the Label3D stands upright
+    ng = Vector(b2g(nh))
+    yaw = math.degrees(math.atan2(ng.x, ng.z))
+    inner_w = w - 2 * LABEL_PAD - 0.0012
+    ex = {
+        "text_key": spec["key"],
+        "panel_center_m": r4(b2g(S(0.0, 0.0, LABEL_PAPER_OFF))),
+        "panel_size_m": [w, h],
+        "front_normal": r4(b2g(nh)),
+        "label3d_yaw_deg": round(yaw, 2),
+        "word_bottom_m": r4(b2g(S(0.0, -h / 2 + LABEL_PAD, LABEL_INK_OFF))),
+        "baseline_cap_k": spec.get("base_k", LABEL_BASELINE_K),
+        "inner_width_m": round(inner_w, 5),
+        "cap_max_m": round(cap_max, 5),
+        "font": "res://assets/fonts/figtree/Figtree-Variable.ttf",
+        "font_weight": 500,
+        "font_size": LABEL_FONT_SIZE,
+        "cap_em": FIGTREE_CAP_EM,
+        "pixel_size_lookdev": spec["px"],
+        "cap_lookdev_mm": spec["cap_mm"],
+        "modulate": INK_HEX,
+        "label3d": ("shaded true, alpha_cut ALPHA_CUT_OPAQUE_PREPASS, double_sided false, billboard disabled, "
+                    "no_depth_test false, fixed_size false, cast_shadow off"),
+        "pixel_size_rule": "min(cap_max_m / (cap_em * font_size), inner_width_m / text width in px at font_size)",
+        "t2_switch": ("Hidden in the GLB (KHR_node_visibility), so the game is unchanged until T2. To show it: "
+                      "1) give this mesh the props' material (material_override = HandFeedProps.make_material(), "
+                      "as the props get in HandFeedView.build()), cast_shadow off, visible = true while the feed "
+                      "shows. 2) Add one Label3D child: text tr(text_key), font at font_weight, font_size, "
+                      "modulate, the label3d settings, rotation_degrees (0, label3d_yaw_deg, 0), pixel_size by "
+                      "pixel_size_rule. 3) Its baseline's center goes at word_bottom_m + (0, baseline_cap_k * cap, "
+                      "0), cap = pixel_size * cap_em * font_size; with Label3D's default centered alignment, raise "
+                      "the node by (font.get_ascent(font_size) - font.get_descent(font_size)) / 2 * pixel_size. "
+                      "Positions are in the parent prop's space, so the label follows a carried prop. Round props "
+                      "(spelt, jug): the flat word floats up to 3.1 mm (sack) or 2.1 mm (jug) off the surface at "
+                      "its ends, as in art-direction 25.3. 2 more draw calls per label while shown."),
+        "meaning": ("the container's label: cream paper, ink rule and icon as geometry (code 0, plain); the "
+                    "name is the Label3D, never baked (hard rule 3). art-direction §25.3 and §25.8.3"),
+    }
+    for kk, vv in ex.items():
+        ob[kk] = vv
+    return ob, ex
+
+
+def hide_in_glb(path, prefix):
+    """Marks every node whose name starts with prefix as hidden (glTF KHR_node_visibility, which Godot 4.7.2
+    imports as visible = false). Blender 5.3's exporter does not write the extension. Returns the names."""
+    import json
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read()
+    jlen = struct.unpack("<I", data[12:16])[0]
+    j = json.loads(data[20:20 + jlen])
+    rest = data[20 + jlen:]
+    hidden = []
+    for n in j["nodes"]:
+        if n.get("name", "").startswith(prefix):
+            n.setdefault("extensions", {})["KHR_node_visibility"] = {"visible": False}
+            hidden.append(n["name"])
+    used = j.setdefault("extensionsUsed", [])
+    if hidden and "KHR_node_visibility" not in used:
+        used.append("KHR_node_visibility")
+    js = json.dumps(j, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + len(rest)) + struct.pack("<II", len(js), 0x4E4F534A) \
+        + js + rest
+    with open(path, "wb") as fh:
+        fh.write(out)
+    return hidden
+
+
 def empty(coll, name, pos_godot, **extras):
     e = bpy.data.objects.new(name, None)
     e.empty_display_type = "PLAIN_AXES"
@@ -1207,6 +1536,100 @@ def v1_previews(sc, cam, samples, fill, table):
     set_fill(fill, table, 60.0)
 
 
+def _hue_sat(rgb):
+    mx, mn = max(rgb), min(rgb)
+    sat = (mx - mn) / max(mx, 1e-6)
+    r, g, b = rgb
+    if mx - mn < 1e-6:
+        return 0.0, sat
+    if mx == r:
+        hue = (60.0 * (g - b) / (mx - mn)) % 360.0
+    elif mx == g:
+        hue = 60.0 * (b - r) / (mx - mn) + 120.0
+    else:
+        hue = 60.0 * (r - g) / (mx - mn) + 240.0
+    return hue, sat
+
+
+def labels_preview(samples, fill, table):
+    """P8 (§25.8.3): the counter view and the five labels close up, one JPEG. The labels show here; in the
+    game they stay hidden until T2 adds the Label3D words. Measures the kraft bags' rendered hue."""
+    from bpy_extras.object_utils import world_to_camera_view
+    sc = bpy.context.scene
+    cam = sc.camera
+    cam.data.dof.use_dof = False
+    set_fill(fill, table, 0.0)
+    out_dir = os.path.join(PREV, "p8")
+    os.makedirs(out_dir, exist_ok=True)
+    yaw, pitch, _ = COUNTER_CAM
+    cam.data.shift_y = 0.0
+    bkw.place_camera(cam, yaw, pitch, 0.88, (0.0, 0.075, -0.045))
+    W0, H0 = 640, 1138
+    counter = render(sc, os.path.join(bpy.app.tempdir, "labels_counter.png"), W0, H0, samples)
+    def kraft(arr, where):
+        """The kraft bags' paper as rendered: a 7 x 7 patch on the front above each label (display values)."""
+        hh, ww = arr.shape[:2]
+        for fl, zz in (("whole_wheat", 0.085), ("rye", 0.064)):
+            bag = bpy.data.objects["Prop_Flour_Bag_" + fl]
+            _, w, _ = bag_axes(fl)
+            b = BAGS[fl]
+            p = bag.matrix_world @ (Vector((0.0, 0.0, zz)) + w * (b["D"] / 2 + 0.0006 * zz / b["H"]))
+            v = world_to_camera_view(sc, cam, p)
+            px, py = int(round(v.x * ww)), int(round((1.0 - v.y) * hh))
+            if not (3 <= px < ww - 3 and 3 <= py < hh - 3) or v.z <= 0.0:
+                continue
+            patch = arr[py - 3:py + 4, px - 3:px + 4].reshape(-1, 3).mean(axis=0)
+            hue, sat = _hue_sat([float(c) for c in patch])
+            print("KRAFT %-12s %s in the %s at pixel (%d, %d): hue %.1f, saturation %.2f (Mac estimate, Cycles AgX)"
+                  % (fl, LOOKS[b["look"]][0], where, px, py, hue, sat))
+
+    kraft(counter, "counter view")
+    tiles = []
+    T = 360
+    shown = {"Counter", "Kitchen_Wall"}
+    for key, spec in LABELS.items():
+        ob = bpy.data.objects[spec["node"]]
+        c = Vector(list(ob["panel_center_m"]))
+        par = ob.parent
+        target = Vector(b2g(par.location)) + c
+        # A clean close-up: only this prop, its label, the counter and the wall render.
+        hidden = [o for o in sc.objects if o.type in ("MESH", "FONT") and not o.hide_render
+                  and o.name not in shown | {par.name, ob.name}]
+        for o in hidden:
+            o.hide_render = True
+        bkw.place_camera(cam, ob["label3d_yaw_deg"] - 8.0, 14.0, 0.15 if spec.get("paper", True) else 0.12,
+                         tuple(target))
+        tiles.append(render(sc, os.path.join(bpy.app.tempdir, "label_%s.png" % key), T, T, samples))
+        if key in ("whole_wheat", "rye"):
+            kraft(tiles[-1], "close-up")
+        for o in hidden:
+            o.hide_render = False
+    gap = 6
+    Wd, Hd = W0 + gap + 2 * T + gap, max(H0, 3 * T + 2 * gap)
+    sheet = np.ones((Hd, Wd, 3), np.float32)
+    sheet[0:H0, 0:W0] = counter
+    for i, t in enumerate(tiles):
+        r, cc = divmod(i, 2)
+        y0, x0 = r * (T + gap), W0 + gap + cc * (T + gap)
+        sheet[y0:y0 + T, x0:x0 + T] = t
+    path = os.path.join(out_dir, "labels_v1.jpg")
+    img = bpy.data.images.new("labels_v1", Wd, Hd, alpha=False, float_buffer=False)
+    px4 = np.ones((Hd, Wd, 4), np.float32)
+    px4[..., :3] = np.clip(sheet[::-1], 0.0, 1.0)
+    img.pixels.foreach_set(px4.ravel())
+    img.filepath_raw = path
+    img.file_format = "JPEG"
+    try:
+        img.save(filepath=path, quality=84)
+    except TypeError:
+        img.save()
+    bpy.data.images.remove(img)
+    print("WROTE %s %dx%d, %d KB, reserved hues %.3f%% (counter view %.3f%%)"
+          % (os.path.relpath(path, REPO), Wd, Hd, os.path.getsize(path) // 1024, 100 * bp.reserved_share(sheet),
+             100 * bp.reserved_share(counter)))
+    set_fill(fill, table, 60.0)
+
+
 def previews(samples, objs, rig, mat_t, fill, table):
     sc = bpy.context.scene
     cam = sc.camera
@@ -1327,6 +1750,12 @@ def main():
     spoon = build_spoon(coll, mat)
     bags = [build_bag(coll, mat, fl) for fl in BAGS]
     props = [scale, bowl, fill, jug, spoon] + bags
+    by_node = {o.name: o for o in props}
+    labels = []
+    for key, spec in LABELS.items():
+        ob, ex = build_label(coll, mat, key, by_node[spec["parent"]])
+        labels.append(ob)
+    bpy.context.view_layer.update()
 
     jx, _, jz = POS["Prop_Water_Jug"]
     spout_g = Vector(b2g(tip)) + Vector((jx, 0.0, jz))
@@ -1358,6 +1787,14 @@ def main():
     for e in empties:
         print("%-20s %-28s" % (e.name, "(%.4f, %.4f, %.4f)" % b2g(e.location)))
     print("TOTAL props tris %d (cap %d), mesh surfaces %d" % (total, BUDGET_TRIS, len(props)))
+    label_total = 0
+    for o in labels:
+        n = tri_count(o)
+        label_total += n
+        print("LABEL %-18s under %-27s %5d verts %4d tris, yaw %7.2f, cap_max %.1f mm, center %s"
+              % (o.name, o.parent.name, len(o.data.vertices), n, o["label3d_yaw_deg"], 1000.0 * o["cap_max_m"],
+                 list(o["panel_center_m"])))
+    print("TOTAL label tris %d (cap %d), 5 surfaces, hidden until T2 shows them" % (label_total, LABEL_TRI_CAP))
     print("SPOON rests tilted %.2f degrees, handle_dir %s, up_dir %s" % (spoon["rest_tilt_deg"], list(spoon["handle_dir"]),
                                                                          list(spoon["up_dir"])))
     for b in bags:
@@ -1367,14 +1804,16 @@ def main():
 
     os.makedirs(os.path.dirname(GLB_OUT), exist_ok=True)
     if "--check-only" not in argv:
-        export(props + empties)
+        export(props + empties + labels)
+        hidden = hide_in_glb(GLB_OUT, "Label_")
+        print("HIDDEN (KHR_node_visibility) %s, %d bytes" % (", ".join(hidden), os.path.getsize(GLB_OUT)))
 
     # --- The preview set (never exported) ---------------------------------------------------------------
     rcoll = bpy.data.collections.new("Render_Only")
     sc.collection.children.link(rcoll)
     objs, rig = preview_set(rcoll)
     add_digits(rcoll, disp)
-    for o in props:
+    for o in props + labels:
         o.visible_shadow = False        # Godot draws no shadow maps; the counter shader fakes the jar's only
     bj.setup_render(samples, 100)
     sc.camera.data.dof.use_dof = False
@@ -1404,11 +1843,15 @@ def main():
     if "--check-only" not in argv:
         bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT, compress=True)
         print("SAVED", os.path.relpath(BLEND_OUT, REPO))
-    if "--no-preview" not in argv and "--check-only" not in argv:
+    if "--labels-preview" in argv:
+        labels_preview(samples, fill, table)
+    elif "--no-preview" not in argv and "--check-only" not in argv:
         previews(samples, objs, rig, mat_t, fill, table)
-    ok = total <= BUDGET_TRIS and worst <= 0.0 and tip_ok and gap_ok and pour_ok and wall_ok
-    print("%s: props %d tris, fill edge hidden %s, tip clear %s, counter gaps %s, pour clear %s, wall clear %s" % (
-        "PASS" if ok else "FAIL", total, worst <= 0.0, tip_ok, gap_ok, pour_ok, wall_ok))
+    ok = total <= BUDGET_TRIS and worst <= 0.0 and tip_ok and gap_ok and pour_ok and wall_ok \
+        and label_total <= LABEL_TRI_CAP
+    print("%s: props %d tris, labels %d tris, fill edge hidden %s, tip clear %s, counter gaps %s, pour clear %s, "
+          "wall clear %s" % ("PASS" if ok else "FAIL", total, label_total, worst <= 0.0, tip_ok, gap_ok, pour_ok,
+                             wall_ok))
     print("DONE in %.1fs" % (time.time() - t0))
     if not ok:
         sys.exit(1)

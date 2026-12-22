@@ -255,7 +255,7 @@ func _pose_for_view(view: String) -> void:
 	var crop_h: float = win.x * float(CLOSE_SIZE.y) / float(CLOSE_SIZE.x)
 	var half: float = atan(tan(deg_to_rad(OrbitCamera.FOV_DEG) * 0.5) * win.y / crop_h)
 	rig.fov_deg = rad_to_deg(2.0 * half)
-	var level: float = params.level_m * params.rise
+	var level: float = JarGeometry.u_level(params)
 	var cam_pos: Vector3
 	var look_at: Vector3
 	if view == "side":

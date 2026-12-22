@@ -36,6 +36,11 @@ uniform float feed_mix = 0.0;
 uniform float crumb = 0.0;
 // 6D (§24.7): the wet end, smoothstep(125, 250, h_eff). 1 exactly when consistency reads watery.
 uniform float liquid = 0.0;
+// Phase 8 (data-models §11.5, art §25.8.1). surface_m: the risen surface without the dome, through the fill table
+// (exact in the shoulder). hooch_m: the hooch layer's thickness through the same table, floor and cap included.
+// 0 means not given (StateLooks, older params): then u_level() is level_m * rise and hooch_th() keeps 6C's share.
+uniform float surface_m = 0.0;
+uniform float hooch_m = 0.0;
 
 // View only. authored_h comes from the GLB extras (starter_authored_height_m).
 uniform float authored_h = 0.030;
@@ -51,11 +56,21 @@ uniform vec3 feed_flour_tint : source_color = vec3(0.957, 0.937, 0.902);
 // mouth toward -X). The starter tips with the glass, so its surface and the hooch tilt back by this to stay
 // level with the world (art note on the tipped jar). 0 whenever the jar stands.
 uniform float tip_slope = 0.0;
+// Phase 8 (architecture §18.7): the world's +X in the starter's own xz, so a turned jar still levels across the
+// world's tip, not its own. (1, 0) at turn 0.
+uniform vec2 tip_dir = vec2(1.0, 0.0);
 
 // Art-direction.md §5. Mirror these in jar_geometry.gd.
 const float DOME_MAX_M = 0.010;
 const float LUMPS_MAX_M = 0.003;
-const float HOOCH_MAX_M = 0.014;
+const float HOOCH_MAX_M = 0.025;
+// Phase 8 brim (art §25.8.1), heights above the inner floor. Mirror these in jar_geometry.gd.
+const float BRIM_H_M = 0.162;
+const float SHOULDER_LO_M = 0.129;
+const float SHOULDER_HI_M = 0.1412;
+const float NECK_INNER_R_M = 0.034;
+const float GLASS_INNER_R_M = 0.0385;
+const float CLAMP_GAP_M = 0.0005;
 const float BREATH_M = 0.0006;
 // 6D (§24.7.4). View uniform: Starter_Body's foot top, the GLB extra starter_foot_top_m (JarView sets it).
 uniform float foot_top_m = 0.004;
@@ -110,14 +125,30 @@ float shape_time(float t) {
 	return time_override >= 0.0 ? time_override : t;
 }
 
-// Fed level times rise: the art contract's u_level, above the inner floor.
+// The risen surface above the inner floor, the art contract's u_level: surface_m when given, else fed level times
+// rise. Never above the brim.
 float u_level() {
-	return level_m * rise;
+	return min(surface_m > 0.0 ? surface_m : level_m * rise, BRIM_H_M);
+}
+
+// Phase 8 (art §25.8.1): the glass's inner radius at height h above the inner floor. 0.0385 up to the shoulder,
+// 0.034 in the neck.
+float r_in(float h) {
+	return NECK_INNER_R_M + (GLASS_INNER_R_M - NECK_INNER_R_M) * smoothstep(0.0, 1.0, (SHOULDER_HI_M - h) / (SHOULDER_HI_M - SHOULDER_LO_M));
+}
+
+// The xz scale that keeps a starter vertex at height h CLAMP_GAP_M inside the glass. 1 below the shoulder.
+float neck_scale(float h) {
+	return min(1.0, (r_in(h) - CLAMP_GAP_M) / starter_r);
 }
 
 // 6C (art-direction §5, §24.3; data-models §7): the band keeps its share of the fed column, so it reads
 // at 50 g and at 200 g. It uses the fed level_m, not u_level(). A 0.8 mm floor once hooch_depth is 0.1.
+// Phase 8: hooch_m when given (its grams through the fill table, art §25.8.1's two fixes).
 float hooch_th() {
+	if (hooch_m > 0.0) {
+		return min(hooch_m, HOOCH_MAX_M);
+	}
 	float floor_m = 0.0008 * smoothstep(0.05, 0.10, hooch_depth);
 	return min(max(hooch_depth * level_m / 3.0, floor_m), HOOCH_MAX_M);
 }
@@ -158,7 +189,7 @@ float edge_height() {
 // 6C: what the tip adds to the surface at xz to keep it level with the world: up on the low side (-X), down
 // on the high side, never under 1 mm above the floor. 0 when the jar stands.
 float tip_term(vec2 xz) {
-	return max(-tip_slope * xz.x, 0.001 - edge_height());
+	return max(-tip_slope * dot(xz, tip_dir), 0.001 - edge_height());
 }
 
 // Surface height above the floor on the cap.

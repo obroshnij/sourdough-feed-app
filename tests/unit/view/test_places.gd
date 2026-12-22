@@ -16,7 +16,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	world.queue_free()
+	world.free()
 
 
 func _run(seconds: float) -> void:
