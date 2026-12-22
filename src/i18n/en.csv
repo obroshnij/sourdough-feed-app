@@ -662,7 +662,7 @@ REASON_WATER,Too much or too little water for a starter.
 RECOVERED_BODY,"Your saved starter couldn’t be read, so a new one is here. The old file is set aside, not deleted."
 RECOVERED_TITLE,Your save couldn’t be read
 RESTART_BODY_FIRST,"In the fridge, a small jar with M.’s writing on the lid: “Spare. Just in case.”"
-RESTART_BODY_LATER,"A friend has a spoonful of starter to spare. It’s young, but it’s ready."
+RESTART_BODY_LATER,"A friend has starter to spare, freshly fed and at its peak. It’s young, but it’s ready for your first feed."
 RESTART_BTN_LATER,Not today
 RESTART_BTN_YES,Start again
 RESTART_TITLE,Start again?
