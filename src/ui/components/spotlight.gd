@@ -56,11 +56,11 @@ func _draw() -> void:
 	outer.draw_center = false
 	outer.set_corner_radius_all(RADIUS + 4)
 	outer.set_border_width_all(int(RING) + 1)
-	outer.border_color = Color(ink, alpha)
+	outer.border_color = UiPalette.faded(ink, alpha)
 	draw_style_box(outer, r.grow(1.0))
 	var inner := StyleBoxFlat.new()
 	inner.draw_center = false
 	inner.set_corner_radius_all(RADIUS)
 	inner.set_border_width_all(int(RING))
-	inner.border_color = Color(surface, alpha)
+	inner.border_color = UiPalette.faded(surface, alpha)
 	draw_style_box(inner, r)

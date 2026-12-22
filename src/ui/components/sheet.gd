@@ -485,7 +485,7 @@ func _refresh_fade() -> void:
 		return
 	var surface: Color = get_theme_color(&"surface", ThemeBuilder.PALETTE_TYPE)
 	var grad := Gradient.new()
-	grad.set_color(0, Color(surface, 0.0))
+	grad.set_color(0, UiPalette.faded(surface, 0.0))
 	grad.set_color(1, surface)
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
@@ -575,6 +575,6 @@ func _draw_grabber(grabber: Control) -> void:
 	var c: Color = get_theme_color(&"outline", ThemeBuilder.PALETTE_TYPE)
 	var r := Rect2(Vector2((grabber.size.x - GRABBER.x) * 0.5, 4.0), GRABBER)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(c, 0.6)
+	box.bg_color = UiPalette.faded(c, 0.6)
 	box.set_corner_radius_all(3)
 	grabber.draw_style_box(box, r)

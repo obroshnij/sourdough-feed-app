@@ -178,7 +178,7 @@ func _draw() -> void:
 	if _press <= 0.0:
 		return
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(get_theme_color(&"surface_alt", ThemeBuilder.PALETTE_TYPE), _press)
+	fill.bg_color = UiPalette.faded(get_theme_color(&"surface_alt", ThemeBuilder.PALETTE_TYPE), _press)
 	fill.set_corner_radius_all(RADIUS)
 	fill.corner_detail = 8
 	fill.anti_aliasing = true

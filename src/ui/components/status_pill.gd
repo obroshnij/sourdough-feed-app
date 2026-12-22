@@ -99,14 +99,14 @@ func _apply_style() -> void:
 	box.border_color = tone
 	match StatusStyle.kind(state_id):
 		StatusStyle.Kind.PEAK:
-			box.shadow_color = Color(tone, 0.35)
+			box.shadow_color = UiPalette.faded(tone, 0.35)
 			box.shadow_size = 8
 		StatusStyle.Kind.CARE:
 			box.bg_color = get_theme_color(&"care_fill", ThemeBuilder.PALETTE_TYPE)
 			box.set_border_width_all(3)
 		StatusStyle.Kind.STOP:
 			box.bg_color = tone
-			word = get_theme_color(&"on_accent", ThemeBuilder.PALETTE_TYPE)
+			word = get_theme_color(&"on_tone", ThemeBuilder.PALETTE_TYPE)
 			icon_color = word
 	down = box.duplicate() as StyleBoxFlat
 	down.bg_color = UiPalette.pressed(box.bg_color)
@@ -138,5 +138,5 @@ func _animate_change() -> void:
 
 func _draw() -> void:
 	if show_new_dot:
-		var c: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+		var c: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 		draw_circle(Vector2(size.x - DOT * 0.5, DOT * 0.5), DOT * 0.5, c)

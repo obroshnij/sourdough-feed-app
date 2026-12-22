@@ -7,6 +7,8 @@ extends RefCounted
 ## changes, so every Control keeps resolving to that one resource.
 ##
 ## Every Control type the UI uses is styled here, so no default Godot look ships (AC-12.5).
+## Every color comes from the palette's roles (UiPalette.role(), U0 in architecture §18.10), so a new palette or the
+## night blend reaches every box and label. UiPalette.CLEAR is the one non-role: no fill.
 
 const THEME_PATH: String = "res://src/ui/theme/sourdough_theme.tres"
 const PALETTE_TYPE: StringName = &"Palette"
@@ -57,33 +59,28 @@ static func build(palette: UiPalette, text_scale: float) -> Theme:
 
 ## The roles as theme colors, so components read colors from the Theme, never from constants.
 static func _palette_colors(t: Theme, p: UiPalette) -> void:
-	var roles: Dictionary[StringName, Color] = {
-		&"surface": p.surface(), &"surface_alt": UiPalette.SURFACE_ALT, &"plate": p.plate(),
-		&"ink": UiPalette.INK, &"ink_muted": UiPalette.INK_MUTED, &"accent": UiPalette.ACCENT,
-		&"on_accent": UiPalette.ON_ACCENT, &"outline": UiPalette.OUTLINE, &"disabled": UiPalette.DISABLED,
-		&"care_fill": UiPalette.CARE_FILL, &"scrim": p.scrim(), &"shadow": p.shadow(),
-	}
-	for tone_id: StringName in UiPalette.TONES:
-		roles[StringName("tone_%s" % tone_id)] = UiPalette.TONES[tone_id]
-	for role: StringName in roles:
-		t.set_color(role, PALETTE_TYPE, roles[role])
+	for role: StringName in UiPalette.ROLES:
+		t.set_color(role, PALETTE_TYPE, p.role(role))
 
 
 static func _labels(t: Theme, p: UiPalette, regular: Font, semibold: Font, display: Font, title: int,
 		button: int, body: int, popup: int) -> void:
 	var body_gap: int = _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT)
-	_label(t, &"Label", &"", regular, body, UiPalette.INK, body_gap)
-	_label(t, &"TitleLabel", &"Label", semibold, title, UiPalette.INK, _line_gap(semibold, title, TypeScale.TITLE_LINE_HEIGHT))
-	_label(t, &"NameLabel", &"Label", display, title, UiPalette.INK, _line_gap(display, title, TypeScale.TITLE_LINE_HEIGHT))
-	_label(t, &"HintLabel", &"Label", regular, body, UiPalette.INK_MUTED, body_gap)
-	_label(t, &"BodyLabel", &"Label", regular, body, UiPalette.INK, body_gap)
-	_label(t, &"SectionLabel", &"Label", semibold, body, UiPalette.INK, body_gap)
-	_label(t, &"ToastLabel", &"Label", regular, body, p.surface(), body_gap)
-	_label(t, &"ReasonLabel", &"Label", regular, body, UiPalette.INK_MUTED, body_gap)
-	_label(t, &"BarPopupLabel", &"Label", semibold, popup, p.surface(), 0)
-	_label(t, &"ValueLabel", &"Label", semibold, title, UiPalette.INK, 0)
+	var ink: Color = p.role(&"ink")
+	var muted: Color = p.role(&"ink_muted")
+	var surface: Color = p.role(&"surface")
+	_label(t, &"Label", &"", regular, body, ink, body_gap)
+	_label(t, &"TitleLabel", &"Label", semibold, title, ink, _line_gap(semibold, title, TypeScale.TITLE_LINE_HEIGHT))
+	_label(t, &"NameLabel", &"Label", display, title, ink, _line_gap(display, title, TypeScale.TITLE_LINE_HEIGHT))
+	_label(t, &"HintLabel", &"Label", regular, body, muted, body_gap)
+	_label(t, &"BodyLabel", &"Label", regular, body, ink, body_gap)
+	_label(t, &"SectionLabel", &"Label", semibold, body, ink, body_gap)
+	_label(t, &"ToastLabel", &"Label", regular, body, surface, body_gap)
+	_label(t, &"ReasonLabel", &"Label", regular, body, muted, body_gap)
+	_label(t, &"BarPopupLabel", &"Label", semibold, popup, surface, 0)
+	_label(t, &"ValueLabel", &"Label", semibold, title, ink, 0)
 	# LinkRow's title (ux §21.1): 17 / 21 / 26 semibold, ink.
-	_label(t, &"LinkTitleLabel", &"Label", semibold, button, UiPalette.INK, _line_gap(semibold, button, TypeScale.BODY_LINE_HEIGHT))
+	_label(t, &"LinkTitleLabel", &"Label", semibold, button, ink, _line_gap(semibold, button, TypeScale.BODY_LINE_HEIGHT))
 
 
 static func _label(t: Theme, type: StringName, base: StringName, font: Font, size: int, color: Color,
@@ -93,8 +90,8 @@ static func _label(t: Theme, type: StringName, base: StringName, font: Font, siz
 	t.set_font(&"font", type, font)
 	t.set_font_size(&"font_size", type, size)
 	t.set_color(&"font_color", type, color)
-	t.set_color(&"font_shadow_color", type, Color(0, 0, 0, 0))
-	t.set_color(&"font_outline_color", type, Color(0, 0, 0, 0))
+	t.set_color(&"font_shadow_color", type, UiPalette.CLEAR)
+	t.set_color(&"font_outline_color", type, UiPalette.CLEAR)
 	t.set_constant(&"line_spacing", type, line_gap)
 	t.set_constant(&"outline_size", type, 0)
 	t.set_constant(&"shadow_outline_size", type, 0)
@@ -102,82 +99,91 @@ static func _label(t: Theme, type: StringName, base: StringName, font: Font, siz
 
 static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, title: int, button: int, body: int,
 		bar: int) -> void:
-	var ink: Color = UiPalette.INK
-	var alt: Color = UiPalette.SURFACE_ALT
+	var ink: Color = p.role(&"ink")
+	var muted: Color = p.role(&"ink_muted")
+	var alt: Color = p.role(&"surface_alt")
+	var plate: Color = p.role(&"plate")
+	var outline: Color = p.role(&"outline")
+	var off: Color = p.role(&"disabled")
+	var accent: Color = p.role(&"accent")
+	var on_accent: Color = p.role(&"on_accent")
+	var select: Color = p.role(&"select")
+	var on_select: Color = p.role(&"on_select")
+	var clear: Color = UiPalette.CLEAR
 	# Base Button = SecondaryButton look, so even an unstyled Button never shows the default theme.
 	for type: StringName in [&"Button", &"SecondaryButton"]:
-		_button_box(t, type, _flat(Color(0, 0, 0, 0), PILL_RADIUS, 20, 10, UiPalette.OUTLINE),
-			_flat(alt, PILL_RADIUS, 20, 10, UiPalette.OUTLINE),
-			_flat(Color(0, 0, 0, 0), PILL_RADIUS, 20, 10, UiPalette.DISABLED), PILL_RADIUS)
-		_button_text(t, type, semibold, button, ink, ink, UiPalette.DISABLED)
+		_button_box(t, type, _flat(clear, PILL_RADIUS, 20, 10, outline),
+			_flat(alt, PILL_RADIUS, 20, 10, outline),
+			_flat(clear, PILL_RADIUS, 20, 10, off), PILL_RADIUS, ink)
+		_button_text(t, type, semibold, button, ink, ink, off)
 	t.set_type_variation(&"SecondaryButton", &"Button")
 
 	t.set_type_variation(&"PrimaryButton", &"Button")
-	_button_box(t, &"PrimaryButton", _flat(UiPalette.ACCENT, PILL_RADIUS, 24, 12),
-		_flat(UiPalette.pressed(UiPalette.ACCENT), PILL_RADIUS, 24, 12), _flat(alt, PILL_RADIUS, 24, 12), PILL_RADIUS)
-	_button_text(t, &"PrimaryButton", semibold, button, UiPalette.ON_ACCENT, UiPalette.ON_ACCENT, UiPalette.DISABLED)
+	_button_box(t, &"PrimaryButton", _flat(accent, PILL_RADIUS, 24, 12),
+		_flat(UiPalette.pressed(accent), PILL_RADIUS, 24, 12), _flat(alt, PILL_RADIUS, 24, 12), PILL_RADIUS, ink)
+	_button_text(t, &"PrimaryButton", semibold, button, on_accent, on_accent, off)
 
 	t.set_type_variation(&"TextButton", &"Button")
-	_button_box(t, &"TextButton", _empty(12, 8), _flat(alt, 12, 12, 8), _empty(12, 8), 12)
-	_button_text(t, &"TextButton", semibold, button, UiPalette.INK_MUTED, ink, UiPalette.DISABLED)
+	_button_box(t, &"TextButton", _empty(12, 8), _flat(alt, 12, 12, 8), _empty(12, 8), 12, ink)
+	_button_text(t, &"TextButton", semibold, button, muted, ink, off)
 	# Icons are imported at 4x (96 px); every button draws them at 24 pt.
 	for type: StringName in [&"Button", &"SecondaryButton", &"PrimaryButton", &"TextButton"]:
 		t.set_constant(&"icon_max_width", type, 24)
 
 	t.set_type_variation(&"IconButton", &"Button")
-	_button_box(t, &"IconButton", _flat(p.plate(), PILL_RADIUS, 12, 12), _flat(alt, PILL_RADIUS, 12, 12),
-		_flat(p.plate(), PILL_RADIUS, 12, 12), PILL_RADIUS)
-	_button_text(t, &"IconButton", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"IconButton", _flat(plate, PILL_RADIUS, 12, 12), _flat(alt, PILL_RADIUS, 12, 12),
+		_flat(plate, PILL_RADIUS, 12, 12), PILL_RADIUS, ink)
+	_button_text(t, &"IconButton", semibold, button, ink, ink, off)
 	t.set_constant(&"icon_max_width", &"IconButton", 24)
 	# 6B "Put lid on" (ux §23.6): the IconButton plate and label, 44 tall at 100% (a 22 pt line plus 11 + 11).
 	t.set_type_variation(&"LidPill", &"Button")
-	_button_box(t, &"LidPill", _flat(p.plate(), PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
-		_flat(p.plate(), PILL_RADIUS, 16, 11), PILL_RADIUS)
-	_button_text(t, &"LidPill", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"LidPill", _flat(plate, PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
+		_flat(plate, PILL_RADIUS, 16, 11), PILL_RADIUS, ink)
+	_button_text(t, &"LidPill", semibold, button, ink, ink, off)
 
 	t.set_type_variation(&"StepButton", &"Button")
-	_button_box(t, &"StepButton", _flat(Color(0, 0, 0, 0), PILL_RADIUS, 12, 12, UiPalette.OUTLINE),
-		_flat(alt, PILL_RADIUS, 12, 12, UiPalette.OUTLINE), _flat(Color(0, 0, 0, 0), PILL_RADIUS, 12, 12, UiPalette.DISABLED),
-		PILL_RADIUS)
-	_button_text(t, &"StepButton", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"StepButton", _flat(clear, PILL_RADIUS, 12, 12, outline),
+		_flat(alt, PILL_RADIUS, 12, 12, outline), _flat(clear, PILL_RADIUS, 12, 12, off),
+		PILL_RADIUS, ink)
+	_button_text(t, &"StepButton", semibold, button, ink, ink, off)
 
 	t.set_type_variation(&"ChipButton", &"Button")
-	var chip_rest: StyleBoxFlat = _flat(alt, PILL_RADIUS, 16, 10, UiPalette.OUTLINE)
-	var chip_on: StyleBoxFlat = _flat(UiPalette.ACCENT, PILL_RADIUS, 16, 10, UiPalette.ACCENT)
-	_button_box(t, &"ChipButton", chip_rest, _flat(UiPalette.pressed(alt), PILL_RADIUS, 16, 10, UiPalette.OUTLINE),
-		_flat(alt, PILL_RADIUS, 16, 10, UiPalette.DISABLED), PILL_RADIUS)
-	# A toggled chip uses the pressed slot: accent fill, on_accent label, check icon (component).
+	var chip_rest: StyleBoxFlat = _flat(alt, PILL_RADIUS, 16, 10, outline)
+	var chip_on: StyleBoxFlat = _flat(select, PILL_RADIUS, 16, 10, select)
+	_button_box(t, &"ChipButton", chip_rest, _flat(UiPalette.pressed(alt), PILL_RADIUS, 16, 10, outline),
+		_flat(alt, PILL_RADIUS, 16, 10, off), PILL_RADIUS, ink)
+	# A toggled chip uses the pressed slot: select fill, on_select label, check icon (component).
 	t.set_stylebox(&"pressed", &"ChipButton", chip_on)
 	t.set_stylebox(&"hover_pressed", &"ChipButton", chip_on)
-	_button_text(t, &"ChipButton", semibold, body, ink, UiPalette.ON_ACCENT, UiPalette.DISABLED)
+	_button_text(t, &"ChipButton", semibold, body, ink, on_select, off)
 	t.set_constant(&"icon_max_width", &"ChipButton", 20)
 
 	for type: StringName in [&"ActionBarButton", &"ActionBarButtonLocked"]:
 		t.set_type_variation(type, &"Button")
-		_button_box(t, type, _empty(2, 6), _flat(alt, 20, 2, 6), _empty(2, 6), 20)
+		_button_box(t, type, _empty(2, 6), _flat(alt, 20, 2, 6), _empty(2, 6), 20, ink)
 		t.set_constant(&"icon_max_width", type, 28)
 		t.set_constant(&"h_separation", type, 4)
-	_button_text(t, &"ActionBarButton", semibold, bar, ink, ink, UiPalette.DISABLED)
-	_button_text(t, &"ActionBarButtonLocked", semibold, bar, UiPalette.DISABLED, UiPalette.DISABLED, UiPalette.DISABLED)
+	_button_text(t, &"ActionBarButton", semibold, bar, ink, ink, off)
+	_button_text(t, &"ActionBarButtonLocked", semibold, bar, off, off, off)
 
 	t.set_type_variation(&"StatusPill", &"Button")
-	var pill: StyleBoxFlat = _flat(alt, PILL_RADIUS, 10, 6, UiPalette.OUTLINE)
-	_button_box(t, &"StatusPill", pill, _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 6, UiPalette.OUTLINE), pill, PILL_RADIUS)
+	var pill: StyleBoxFlat = _flat(alt, PILL_RADIUS, 10, 6, outline)
+	_button_box(t, &"StatusPill", pill, _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 6, outline), pill, PILL_RADIUS, ink)
 	_button_text(t, &"StatusPill", semibold, button, ink, ink, ink)
 	t.set_constant(&"icon_max_width", &"StatusPill", 24)
 	t.set_constant(&"h_separation", &"StatusPill", 8)
 
-	# OptionRow / OptionCard: surface_alt; selected adds a 3 pt accent border (the component adds the check).
+	# OptionRow / OptionCard: surface_alt; selected adds a 3 pt select border (the component adds the check).
 	t.set_type_variation(&"ChoiceButton", &"Button")
 	var choice_on: StyleBoxFlat = _flat(alt, 16, 0, 0)
-	choice_on.border_color = UiPalette.ACCENT
+	choice_on.border_color = select
 	choice_on.set_border_width_all(3)
-	_button_box(t, &"ChoiceButton", _flat(alt, 16, 0, 0), _flat(UiPalette.pressed(alt), 16, 0, 0), _flat(alt, 16, 0, 0), 16)
+	_button_box(t, &"ChoiceButton", _flat(alt, 16, 0, 0), _flat(UiPalette.pressed(alt), 16, 0, 0), _flat(alt, 16, 0, 0), 16, ink)
 	t.set_stylebox(&"pressed", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"hover_pressed", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"pressed_mirrored", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"hover_pressed_mirrored", &"ChoiceButton", choice_on)
-	_button_text(t, &"ChoiceButton", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_text(t, &"ChoiceButton", semibold, button, ink, ink, off)
 	t.set_font(&"title_font", &"ChoiceButton", semibold)
 	t.set_font_size(&"title_size", &"ChoiceButton", button)
 	t.set_font(&"sub_font", &"ChoiceButton", regular)
@@ -189,29 +195,29 @@ static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, titl
 	row.content_margin_right = 16 + 51 + 8
 	var row_down: StyleBoxFlat = _flat(alt, 12, 4, 10)
 	row_down.content_margin_right = row.content_margin_right
-	_button_box(t, &"ToggleRow", row, row_down, row, 12)
+	_button_box(t, &"ToggleRow", row, row_down, row, 12, ink)
 	t.set_stylebox(&"pressed", &"ToggleRow", row)
 	t.set_stylebox(&"hover_pressed", &"ToggleRow", row)
-	_button_text(t, &"ToggleRow", regular, body, ink, ink, UiPalette.DISABLED)
+	_button_text(t, &"ToggleRow", regular, body, ink, ink, off)
 	t.set_constant(&"line_spacing", &"ToggleRow", _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT))
 
 	# LinkRow (ux §21.1): no fill at rest. The component fades its own surface_alt press fill (80 / 120 ms) and
 	# lays out its title, sub line and chevron inside these margins.
 	t.set_type_variation(&"LinkRow", &"Button")
 	var link: StyleBox = _empty(4, 8)
-	_button_box(t, &"LinkRow", link, link, link, 12)
+	_button_box(t, &"LinkRow", link, link, link, 12, ink)
 	_button_text(t, &"LinkRow", semibold, button, ink, ink, ink)
 	var _unused: int = title
 
 
 static func _button_box(t: Theme, type: StringName, normal: StyleBox, down: StyleBox, disabled: StyleBox,
-		radius: int) -> void:
+		radius: int, ink: Color) -> void:
 	t.set_stylebox(&"normal", type, normal)
 	t.set_stylebox(&"hover", type, normal)
 	t.set_stylebox(&"pressed", type, down)
 	t.set_stylebox(&"hover_pressed", type, down)
 	t.set_stylebox(&"disabled", type, disabled)
-	t.set_stylebox(&"focus", type, _focus_ring(radius))
+	t.set_stylebox(&"focus", type, _focus_ring(ink, radius))
 	for suffix: String in ["_mirrored"]:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			t.set_stylebox(StringName(state + suffix), type, t.get_stylebox(StringName(state), type))
@@ -226,7 +232,7 @@ static func _button_text(t: Theme, type: StringName, font: Font, size: int, norm
 	for name: StringName in [&"font_pressed_color", &"font_hover_pressed_color"]:
 		t.set_color(name, type, down)
 	t.set_color(&"font_disabled_color", type, disabled)
-	t.set_color(&"font_outline_color", type, Color(0, 0, 0, 0))
+	t.set_color(&"font_outline_color", type, UiPalette.CLEAR)
 	for name: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color"]:
 		t.set_color(name, type, normal)
 	for name: StringName in [&"icon_pressed_color", &"icon_hover_pressed_color"]:
@@ -237,25 +243,26 @@ static func _button_text(t: Theme, type: StringName, font: Font, size: int, norm
 
 
 static func _panels(t: Theme, p: UiPalette) -> void:
-	var surface: Color = p.surface()
+	var surface: Color = p.role(&"surface")
+	var ink: Color = p.role(&"ink")
 	for type: StringName in [&"PanelContainer", &"Panel"]:
 		t.set_stylebox(&"panel", type, _flat(surface, 20, 0, 0))
-	var plate: StyleBoxFlat = _flat(p.plate(), 24, 16, 12)
+	var plate: StyleBoxFlat = _flat(p.role(&"plate"), 24, 16, 12)
 	_panel(t, &"HudPlate", plate)
 	# No vertical padding: the five buttons are the 72 pt slots themselves (ux-design §4).
-	_panel(t, &"BarPlate", _flat(p.plate(), 28, 4, 0))
+	_panel(t, &"BarPlate", _flat(p.role(&"plate"), 28, 4, 0))
 	var sheet: StyleBoxFlat = _flat(surface, 24, 20, 8)
 	sheet.corner_radius_bottom_left = 0
 	sheet.corner_radius_bottom_right = 0
 	sheet.content_margin_bottom = 0
 	_panel(t, &"SheetPanel", sheet)
 	var card: StyleBoxFlat = _flat(surface, 20, 20, 20)
-	card.shadow_color = p.shadow()
+	card.shadow_color = p.role(&"shadow")
 	card.shadow_size = 24
 	card.shadow_offset = Vector2(0, 8)
 	_panel(t, &"CardPanel", card)
-	_panel(t, &"ToastPanel", _flat(UiPalette.INK, 16, 16, 12))
-	_panel(t, &"PopupPlate", _flat(UiPalette.INK, 16, 16, 10))
+	_panel(t, &"ToastPanel", _flat(ink, 16, 16, 12))
+	_panel(t, &"PopupPlate", _flat(ink, 16, 16, 10))
 
 
 static func _panel(t: Theme, type: StringName, box: StyleBox) -> void:
@@ -264,35 +271,38 @@ static func _panel(t: Theme, type: StringName, box: StyleBox) -> void:
 
 
 static func _misc(t: Theme, p: UiPalette, regular: Font, button: int, body: int) -> void:
+	var ink: Color = p.role(&"ink")
+	var surface: Color = p.role(&"surface")
+	var outline: Color = p.role(&"outline")
 	# Scrolling: a thin outline grabber, no track.
 	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
 		var track := StyleBoxEmpty.new()
 		track.set_content_margin_all(3)
 		t.set_stylebox(&"scroll", type, track)
 		t.set_stylebox(&"scroll_focus", type, track)
-		var grab: StyleBoxFlat = _flat(Color(UiPalette.OUTLINE, 0.5), 3, 3, 3)
+		var grab: StyleBoxFlat = _flat(UiPalette.faded(outline, 0.5), 3, 3, 3)
 		for name: StringName in [&"grabber", &"grabber_highlight", &"grabber_pressed"]:
 			t.set_stylebox(name, type, grab)
 	t.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	t.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
 	# Text field (naming, Phase 3): outline 2, ink 17, focus ring.
-	var field: StyleBoxFlat = _flat(p.surface(), 14, 16, 12, UiPalette.OUTLINE)
+	var field: StyleBoxFlat = _flat(surface, 14, 16, 12, outline)
 	t.set_stylebox(&"normal", &"LineEdit", field)
 	t.set_stylebox(&"read_only", &"LineEdit", field)
-	t.set_stylebox(&"focus", &"LineEdit", _focus_ring(14))
+	t.set_stylebox(&"focus", &"LineEdit", _focus_ring(ink, 14))
 	t.set_font(&"font", &"LineEdit", regular)
 	t.set_font_size(&"font_size", &"LineEdit", button)
-	t.set_color(&"font_color", &"LineEdit", UiPalette.INK)
-	t.set_color(&"font_placeholder_color", &"LineEdit", UiPalette.INK_MUTED)
-	t.set_color(&"caret_color", &"LineEdit", UiPalette.INK)
-	t.set_color(&"selection_color", &"LineEdit", Color(UiPalette.ACCENT, 0.3))
-	t.set_color(&"font_selected_color", &"LineEdit", UiPalette.INK)
+	t.set_color(&"font_color", &"LineEdit", ink)
+	t.set_color(&"font_placeholder_color", &"LineEdit", p.role(&"ink_muted"))
+	t.set_color(&"caret_color", &"LineEdit", ink)
+	t.set_color(&"selection_color", &"LineEdit", UiPalette.faded(p.role(&"select"), 0.3))
+	t.set_color(&"font_selected_color", &"LineEdit", ink)
 	# Tooltips are not used, but never default.
-	t.set_stylebox(&"panel", &"TooltipPanel", _flat(UiPalette.INK, 12, 12, 8))
+	t.set_stylebox(&"panel", &"TooltipPanel", _flat(ink, 12, 12, 8))
 	t.set_font_size(&"font_size", &"TooltipLabel", body)
-	t.set_color(&"font_color", &"TooltipLabel", p.surface())
+	t.set_color(&"font_color", &"TooltipLabel", surface)
 	var line := StyleBoxLine.new()
-	line.color = UiPalette.SURFACE_ALT
+	line.color = p.role(&"surface_alt")
 	line.thickness = 1
 	t.set_stylebox(&"separator", &"HSeparator", line)
 	t.set_constant(&"separation", &"HSeparator", 1)
@@ -300,7 +310,7 @@ static func _misc(t: Theme, p: UiPalette, regular: Font, button: int, body: int)
 	t.set_constant(&"separation", &"HBoxContainer", 8)
 
 
-static func _flat(bg: Color, radius: int, pad_h: int, pad_v: int, border: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+static func _flat(bg: Color, radius: int, pad_h: int, pad_v: int, border: Color = UiPalette.CLEAR) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.set_corner_radius_all(radius)
@@ -326,10 +336,10 @@ static func _empty(pad_h: int, pad_v: int) -> StyleBoxEmpty:
 
 
 ## ux-design §17 focus: a 2 pt ink ring with a 2 pt gap, outside the control.
-static func _focus_ring(radius: int) -> StyleBoxFlat:
+static func _focus_ring(ink: Color, radius: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.draw_center = false
-	s.border_color = UiPalette.INK
+	s.border_color = ink
 	s.set_border_width_all(FOCUS_RING)
 	s.set_corner_radius_all(radius + FOCUS_RING + FOCUS_GAP)
 	s.set_expand_margin_all(FOCUS_RING + FOCUS_GAP)

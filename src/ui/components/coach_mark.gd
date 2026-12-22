@@ -63,7 +63,7 @@ func _recolor() -> void:
 			&"font_hover_pressed_color"]:
 		skip_button.add_theme_color_override(slot, surface)
 	var down := StyleBoxFlat.new()
-	down.bg_color = Color(surface, 0.15)
+	down.bg_color = UiPalette.faded(surface, 0.15)
 	down.set_corner_radius_all(12)
 	skip_button.add_theme_stylebox_override(&"pressed", down)
 	skip_button.add_theme_stylebox_override(&"hover_pressed", down)

@@ -6,7 +6,7 @@ extends Button
 ## - CARD (the place sheet): at least 112 tall, title and sub centered and wrapped at words (title up to 2
 ##   lines, 3 at the largest text; sub up to 2). It is as narrow as its longest word allows, so 3 fit across a
 ##   phone (QA AC-24.2: one-line cards made the SE's sheet 386 pt wide). Every card in a grid row shares the
-##   tallest height. Selected: 3 pt accent border plus a check badge.
+##   tallest height. Selected: 3 pt select border plus a check badge.
 ## Selection never relies on color alone: the check shape always marks it. Text comes from the owner, through
 ## tr() keys (the sub-line may carry digits on these dedicated screens, ux-design §4).
 
@@ -183,19 +183,19 @@ func _draw() -> void:
 	var ss: int = f[3]
 	var ink: Color = get_theme_color(&"ink", ThemeBuilder.PALETTE_TYPE)
 	var muted: Color = get_theme_color(&"ink_muted", ThemeBuilder.PALETTE_TYPE)
-	var accent: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+	var sel: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 	var outline: Color = get_theme_color(&"outline", ThemeBuilder.PALETTE_TYPE)
-	var on_accent: Color = get_theme_color(&"on_accent", ThemeBuilder.PALETTE_TYPE)
+	var on_sel: Color = get_theme_color(&"on_select", ThemeBuilder.PALETTE_TYPE)
 	var block_h: float = tf.get_height(ts) + LINE_GAP + sf.get_height(ss)
 	if detail_text != "" and style == Style.CARD:
 		block_h += LINE_GAP + sf.get_height(ss)
 	if style == Style.ROW:
 		var y0: float = (size.y - block_h) * 0.5
 		var c := Vector2(PAD + RING * 0.5, size.y * 0.5)
-		draw_arc(c, RING * 0.5 - 1.0, 0.0, TAU, 40, accent if button_pressed else outline, 2.0, true)
+		draw_arc(c, RING * 0.5 - 1.0, 0.0, TAU, 40, sel if button_pressed else outline, 2.0, true)
 		if button_pressed:
-			draw_circle(c, RING * 0.5 - 5.0, accent)
-			_draw_check(Vector2(size.x - PAD - BADGE, (size.y - BADGE) * 0.5), accent)
+			draw_circle(c, RING * 0.5 - 5.0, sel)
+			_draw_check(Vector2(size.x - PAD - BADGE, (size.y - BADGE) * 0.5), sel)
 		var x: float = _text_left()
 		draw_string(tf, Vector2(x, y0 + tf.get_ascent(ts)), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, ink)
 		draw_string(sf, Vector2(x, y0 + tf.get_height(ts) + LINE_GAP + sf.get_ascent(ss)), sub_text,
@@ -215,8 +215,8 @@ func _draw() -> void:
 			draw_string(sf, Vector2(PAD, y2), detail_text, HORIZONTAL_ALIGNMENT_CENTER, inner, ss, ink)
 		if button_pressed:
 			var badge := Vector2(size.x - BADGE - 8.0, 8.0)
-			draw_circle(badge + Vector2(BADGE, BADGE) * 0.5, BADGE * 0.5, accent)
-			_draw_check(badge, on_accent)
+			draw_circle(badge + Vector2(BADGE, BADGE) * 0.5, BADGE * 0.5, sel)
+			_draw_check(badge, on_sel)
 
 
 func _draw_check(at: Vector2, color: Color) -> void:

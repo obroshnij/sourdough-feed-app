@@ -4,7 +4,7 @@ extends Button
 ## The button lays out its own icon and label in the 72 pt slot: 10 top, icon 28, gap 4, one label line
 ## (at most 20 at the 16 pt cap), and at least 10 below. Godot's own icon-over-text layout made the slot
 ## 76 to 80 tall, which pushed the bar to 84 and took that height from the jar.
-## States: open (filled icon plus a 4 pt accent pill under the label), emphasized (halo ring plus a 10 pt dot
+## States: open (filled icon plus a 4 pt select pill under the label), emphasized (halo ring plus a 10 pt dot
 ## badge, a shape and not just color), locked (disabled look; a tap shows the reason instead of acting).
 ## Long-press (500 ms) shows the label at 200% for low vision and doesn't act.
 
@@ -207,13 +207,14 @@ func _draw() -> void:
 	draw_string(font, Vector2(lr.position.x, lr.position.y + font.get_ascent(fsize)), _label,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, ink)
 	var icon_center: Vector2 = ir.get_center()
-	var accent: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+	# The halo, its dot and the open bar are marks that must read as shapes (3:1), so they use select.
+	var mark: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 	if emphasized:
-		draw_arc(icon_center, ICON * 0.5 + 4.0, 0.0, TAU, 48, Color(accent, 0.45), 3.0, true)
-		draw_circle(icon_center + Vector2(ICON * 0.5 + 2.0, -ICON * 0.5 + 1.0), DOT * 0.5, accent)
+		draw_arc(icon_center, ICON * 0.5 + 4.0, 0.0, TAU, 48, UiPalette.faded(mark, 0.45), 3.0, true)
+		draw_circle(icon_center + Vector2(ICON * 0.5 + 2.0, -ICON * 0.5 + 1.0), DOT * 0.5, mark)
 	if is_open:
 		var r := Rect2(Vector2(size.x * 0.5 - OPEN_PILL.x * 0.5, size.y - OPEN_PILL.y - 1.0), OPEN_PILL)
-		draw_rect(r, accent)
+		draw_rect(r, mark)
 	if locked_reason_key != &"":
 		_draw_lock(icon_center + Vector2(ICON * 0.5, -ICON * 0.5 + 4.0))
 

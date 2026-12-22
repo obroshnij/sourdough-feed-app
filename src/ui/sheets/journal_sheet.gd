@@ -140,8 +140,8 @@ func _show_trait_entry() -> void:
 	if UiMotion.reduce:
 		return
 	var tw: Tween = create_tween()
-	target.modulate = Color(UiPalette.SURFACE_ALT, 1.0)
-	tw.tween_property(target, "modulate", Color.WHITE, FLASH_S * UiMotion.time_scale)
+	target.modulate = get_theme_color(&"surface_alt", ThemeBuilder.PALETTE_TYPE)
+	tw.tween_property(target, "modulate", UiPalette.NO_TINT, FLASH_S * UiMotion.time_scale)
 
 
 func _entry(e: JournalEntry) -> Control:
