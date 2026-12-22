@@ -15,6 +15,10 @@ extends RefCounted
 ## - event: EVENT_<ID>_JOURNAL_TITLE with body EVENT_<ID>_JOURNAL_BODY. A peaked_while_away entry uses its
 ##   EVENT_PEAKED_WHILE_AWAY_AWAY_<WORD> line instead, so peaks read the same everywhere (events-catalog §3.2).
 ## - milestone: the Day one page after the first feed (JOURNAL_DAY_ONE_TITLE, body in data.body_key).
+## - spill (Phase 8, mechanics §17.4): JOURNAL_LOG_SPILL ({grams}, rounded to 10 g) or JOURNAL_LOG_SPILL_LITTLE
+##   (5 g to under 10 g), body JOURNAL_LOG_SPILL_BODY, just before the next feed's, adjust's or discard's own entry
+##   (and before its hooch entry), when 5 g or more ran over since the last action. data.spilled_g is the exact
+##   total (Sim.overflow_g()).
 ## - memorial: MEMORIAL_TITLE with {name}. The page itself reads Session.get_memorials().
 ## - environment, smell, inspect, rename, state_change: one log line each.
 ##
@@ -27,7 +31,7 @@ const CAP: int = 400
 const BYTE_CAP: int = 100 * 1024
 const KINDS: Array[StringName] = [
 	&"feed", &"environment", &"smell", &"inspect", &"event", &"state_change", &"milestone", &"rename", &"memorial",
-	&"hooch", &"adjust",
+	&"hooch", &"adjust", &"spill",
 ]
 
 var uid: int = 0

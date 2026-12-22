@@ -280,7 +280,8 @@ func test_the_recipe_file_equals_builtin() -> void:
 func test_visual_params_carry_crumb_and_liquid_at_rest() -> void:
 	if not require(&"p6d_contracts"):
 		return
-	check(VisualParams.PENDING_FIELDS.is_empty(), "no field waits for a shader any more")
+	check_eq(VisualParams.PENDING_FIELDS, [&"surface_m", &"spill_g", &"hooch_m"] as Array[StringName],
+		"only the Phase 8 fields wait for a shader")
 	for f: StringName in [&"crumb", &"liquid"]:
 		check(VisualParams.UNIFORMS.has(f) and not VisualParams.PENDING_UNIFORMS.has(f),
 			"%s is a uniform since T2's shader declares it" % f)

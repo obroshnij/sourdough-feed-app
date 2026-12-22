@@ -25,13 +25,14 @@ const CATALOG: Dictionary = {
 	&"big_bubble": [&"info", 48 * 3600, false, true, false],
 	&"stage_mature": [&"info", 0, false, false, false],
 	&"stage_seasoned": [&"info", 0, false, false, false],
+	&"rose_over_top": [&"info", 0, false, true, true],
 }
 ## The tie order: D-048 for the slice rules, D-061 and rule_index.gd for where the Phase 4 rules go, D-073 for
 ## the stage toasts at the very end.
 const ORDER: Array[StringName] = [&"mold_found", &"warning_signs", &"waking_up", &"first_rise",
 	&"getting_stretchy", &"trait_revealed", &"first_acetone", &"peak_now", &"peaked_while_away",
 	&"hungry_again", &"hooch_forming", &"back_to_strength", &"warm_and_quick", &"off_to_nap",
-	&"fed_before_peak", &"big_bubble", &"stage_mature", &"stage_seasoned"]
+	&"fed_before_peak", &"big_bubble", &"stage_mature", &"stage_seasoned", &"rose_over_top"]
 
 ## The copy each event needs (events-catalog §1, §3 and §4, narrative §9 for the mold sheet). Events that
 ## only follow a player action (first_acetone, fed_before_peak, getting_stretchy, off_to_nap) or only fire

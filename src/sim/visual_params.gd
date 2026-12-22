@@ -17,9 +17,10 @@ const UNIFORMS: Array[StringName] = [
 ## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
-## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Empty again since
-## 6D's crumb and liquid (D-116, OD-21; spec v1.3 §22.9; art §24.7.2) moved into UNIFORMS with T2's shader.
-const PENDING_FIELDS: Array[StringName] = []
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. 6D's crumb and
+## liquid moved into UNIFORMS with T2's shader. Phase 8 (data-models §11.5, wave 0) adds surface_m, spill_g and
+## hooch_m.
+const PENDING_FIELDS: Array[StringName] = [&"surface_m", &"spill_g", &"hooch_m"]
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
 var level_m: float = 0.030
@@ -74,6 +75,17 @@ var feed_mix: float = 0.0
 var crumb: float = 0.0
 ## 6D. 0..1, the wet end: smoothstep(125, 250, h_eff). Exactly 1 when consistency reads `watery` (h_eff >= 250).
 var liquid: float = 0.0
+## Phase 8. 0..0.162 m above the inner floor: the risen surface without the dome, JarFill's height of
+## Sim.jar_g() * rise / PASTE_G_PER_ML. Exact in the shoulder; JarGeometry and the shader read it instead of
+## level_m * rise once T2 declares it. Equal to level_m * rise (within the table's step) below the 129 mm shoulder.
+var surface_m: float = 0.0
+## Phase 8. Grams that ran down the outside since the last action, Sim.overflow_g(). 0 hides the smear. It clears at
+## the next commit, because the action resets peak_rise.
+var spill_g: float = 0.0
+## Phase 8. 0..0.025 m: the hooch layer's thickness, measured down from the risen top through the fill table (hooch
+## grams at PASTE_G_PER_ML), with art §24's 0.8 mm floor once hooch_depth >= 0.1. 0 with no hooch. hooch_depth stays
+## for the look.
+var hooch_m: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 

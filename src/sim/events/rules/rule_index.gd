@@ -15,6 +15,8 @@ extends RefCounted
 ## - big_bubble: after the Phase 4 rules. It is ambient, the first thing dropped from a summary.
 ## - stage_mature, stage_seasoned (D-073, Phase 5): appended at the very end, so no earlier rule moves. Both
 ##   are feed-only info toasts, so their place only matters against the other toasts of the same feed.
+## - rose_over_top (D-128, Phase 8): appended after the stage toasts, so no earlier rule moves. It is "other info"
+##   in the return summary (ReturnSummary.EVENT_CLASS's default).
 ## Rules that fire only on an action (on_steps false) or only in the foreground (background false) are left
 ## out of catch-up's step loop by EventRules.step_registry() (D-061, PERF-03).
 
@@ -39,5 +41,6 @@ static func all() -> Array[EventRule]:
 		RuleBigBubble.new(),
 		RuleStageToast.new(&"mature"),
 		RuleStageToast.new(&"seasoned"),
+		RuleRoseOverTop.new(),
 	]
 	return rules
