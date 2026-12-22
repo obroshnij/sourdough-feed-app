@@ -920,7 +920,9 @@ Every feed uses one line format, so `FeedAmounts.matches_any()` and the `_GRAMS`
 | Stage | One word under the name: Young, Steady, Mature or Seasoned | `SimConstants.maturity_stage()` |
 | Status | The status pill's own icon and word, live | §1 |
 | Tile: Best rise | "2.4×", the highest rise this starter has reached, as on the memorial (`MEMORIAL_STAT_BEST`) | `PlayerHistory.best_rise`, per starter |
-| Tile: Last feed | The ratio and the flour: "1:2:2 · rye", or "· blend" when 2 or more flours went in | The last feed's journal facts |
+| Tile: Last feed | The ratio and the flour: "1:2:2 · rye", or "· blend" when 2 or more flours went in | This starter's last feed, from its own journal chapter. Never `PlayerHistory.last_feed`, which belongs to the player and carries over to a new starter. |
+| Missing data | A tile with nothing to show yet (no feed or no rise in this starter's life) is left out, and the others widen (ux-p7). No placeholder. | |
+| Round days | A small ribbon on Day 7, 30, 100 and 365 only, on that day (ux-p7). It counts days owned, not days played. Not on the honest card (warning signs), and never worded as "older is better" (sci-p8). Narrative writes it. | `born_unix` |
 | Tile: Lives in | The place word and its °C | The info line |
 
 **Longevity** means "Day N" with this starter in the player's care. A new starter starts again at Day 1, whether it follows a mold loss or a start over (§17.5), because `born_unix` resets at adoption. A player-level "Keeping starters since" line is GD-P8-6 (P2, not proposed now).
@@ -1058,7 +1060,7 @@ If art's budget is tight, the minimum is the column at the brim, the ooze and th
 | Hidden | During the tour, before naming, and on the empty jar, where "Start again" is already on the main screen. Unreachable during a feed. |
 | `moldy` | The row opens today's mold discard flow (cause `mold`) instead, so the safety copy and the mold memorial always run (rule 5). |
 | Confirm | One step, with "Keep {name}" as the primary button and a 500 ms guard on the other. The copy (narrative) says the starter will be poured away and a new one started, and that the journal, what you've learned and your settings stay. No guilt, and no "abandon". It may honestly say that hunger, hooch, a stay in the fridge and even `unhealthy` come back with feeding (spec V31). It never implies the old starter was unsafe: only fuzz, or pink, orange or red streaks, means discard, and that's the mold flow (sci-p8). |
-| What happens | The same discard as after mold:<br>1. The jar is emptied and washed, with today's animation.<br>2. A memorial page with `cause = retired` (new id, GD-P8-4) closes the chapter.<br>3. ux §14.5's restart path follows: the restart page, naming with "Pick for me", then the new starter.<br>The restart page needs a start-over body. `RESTART_BODY_FIRST` and `_LATER` talk about a loss. "Not today" leaves the empty jar, as after mold. |
+| What happens | The same discard as after mold:<br>1. The jar is emptied and washed, with today's animation.<br>2. A memorial page with `cause = retired` (new id, GD-P8-4) closes the chapter.<br>3. Naming, with "Pick for me", then the new starter. ux-p7 puts the new starter's story (a friend's spoonful) on the confirm page, `START_OVER_BODY`, so there's no restart page and no "Not today": the player has just chosen to start over, and "Keep {name}" was the way out.<br>If naming is interrupted (the app closes), the save holds the empty jar and the main screen offers "Start again", as after mold. No dead end. |
 | The new starter | Always a friend's spoonful at its peak (preset `restart`): `at_peak`, maturity 0.2, at the counter, Day 1.<br>`restart_preset()` counts only `mold` memorials, so M.'s spare stays the rescue after a first loss (§8.2).<br>Why not M.'s spare: that's a cold rescue framed as help after a loss, and a chosen fresh start should be ready to feed. |
 | The `retired` memorial | The same stats: days together, feeds, peaks, best rise and trait. There's no "unfed" line (`MEMORIAL_CAUSE_UNFED`) and no mourning. Narrative writes a farewell. `cause` is optional on load, and defaults to `mold`. |
 | Reset | Exactly what a mold restart resets:<br>- the starter: a new id and name, Day 1, maturity 0.2, stage lines and trait reveal;<br>- its history (`PlayerHistory.reset_for_new_starter()`): feeds, peaks, best rise, early feeds, and the routine and fridge marks;<br>- the place, back to the counter;<br>- the old starter's waiting events, and the pending notifications, which are planned again. |
@@ -1123,4 +1125,5 @@ For `qa-engineer` once accepted. The numbers are sci-p8's from `sim.py` (2026-12
 - The privacy line about sharing through the phone's share sheet.
 - The room-to-rise note and its tap line, and the result card's "may rise over the top" line.
 - `rose_over_top`, and the spill journal lines (rounded, and "a little") with the wipe-up tap line.
-- Start over: the Settings row, the confirm text and its two buttons, a start-over body for the restart page, and the `retired` memorial cause line and farewell.
+- Start over: the Settings row, the confirm text (`START_OVER_BODY`, with the new starter's story) and its two buttons, and the `retired` memorial cause line and farewell.
+- The share card's round-day ribbon (Day 7, 30, 100, 365).
