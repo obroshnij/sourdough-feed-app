@@ -21,7 +21,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
-**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 to 2 are done (D-130 to D-134): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 added start over, the spill and its forecast, pour streams, container labels, close-up bubbles, B's type, buttons and dock with a Share button, the share preview and card, the reminder settings and the system text size. Wave 3 is in progress: the status strip, Share wired with start over and the offer card, the perf and crumb checks, then QA's full pass and the docs pass. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
+**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 to 3 are done (D-130 to D-135): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 added start over, the spill and its forecast, pour streams, container labels, close-up bubbles, B's type, buttons and dock with a Share button, the share preview and card, the reminder settings and the system text size. Wave 3 added the status strip and info chips, Share wired with start over and the offer card, the reminder toggle that shows its true state, and the docs pass. The Mac exit pass is done (D-135); the Mac perf check gave no verdict on a busy machine, so the iPhone session with the user decides it, and that session is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -59,18 +59,19 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
 # 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
 # tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1326 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 255 s wall" (4dc4dd0, 2026-12-23)
+tests/run.sh --strict   # "RUN: PASS (godot 1362 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 271 s wall" (73cc85e, 2026-12-23)
 
 # Layout matrix (D-109, D-128: the SE 3 and the 17 Pro Max at 100%, the SE 3 at 150%; other sizes by --devices= and --texts=). Windowed.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate" (SE 3 and 17 Pro Max at 100%, SE 3 at 150%, D-128) and a TAPS line with 0 opened nothing
 
 # 6D feed checks on the Mac (windowed, never two Godot windows at once). Frame times here are estimates; the iPhone is the real gate (OD-65).
-tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)": hand p95 18.4 ms, cap 60 throughout (6D exit)
+tools/qa/perf_6d_mac.sh        # "PERF_6D_RESULT PASS all modes (Mac estimate)" at the 6D exit. Since D-135 it logs a PERF_6D_LOAD line per run;
+                               # a busy Mac gives NOISY (exit 3), never a PASS. At the Phase 8 exit all 14 runs were busy, so the iPhone decided
 tools/qa/crumb_look_check.sh   # "CRUMB_LOOK_RESULT PASS (Mac estimate)", about 40 s; PORT 0.00 V points against art's prototype (6D exit)
 
 # Copy checker (docs plus pending CSVs) and the catalog build
-python3 -I tools/i18n/check_copy.py .              # 881 strings since the Phase 8 copy (D-130), "OK: ... pending CSVs, OS strings", exit 0
-python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 881 strings", exit 0 (drop --check to rebuild en.csv)
+python3 -I tools/i18n/check_copy.py .              # 877 strings since the text-size keys retired (D-135), "OK: ... pending CSVs, OS strings", exit 0
+python3 -I tools/i18n/build_catalog.py . --check   # "OK, up to date. src/i18n/en.csv: 877 strings", exit 0 (drop --check to rebuild en.csv)
 
 # Run the game windowed (desktop, 390x844 pt; F3 toggles the dev overlay).
 # Import first after any pull or fresh clone: class_name types only resolve after an import,
@@ -84,7 +85,7 @@ tools/build/export_ios_sim.sh --run          # boot check only; crashes in the G
 
 # iPhone build, install and launch (D-058; signing from the keychain or tools/build/local.env, never committed).
 # Phone unlocked and connected. "renderer: Metal 4.0 - Forward Mobile ... Apple A15 GPU", 0 script errors (2026-12-05).
-# The default preset bakes shaders (D-084): a windowed export of 15 to 25 s and a 9,889 KiB PCK. The 3 "en.csv" ERROR
+# The default preset bakes shaders (D-084): a windowed export of 15 to 25 s and a 16,312 KiB PCK (73cc85e). The 3 "en.csv" ERROR
 # lines in that export are harmless. PRESET="iOS (no shader baker)" is the headless fallback. With 2 iPhones paired,
 # set IOS_DEVICE or the script exits 2. Build logs in build/logs/ are not masked: never commit or share them.
 tools/build/export_ios_device.sh --run

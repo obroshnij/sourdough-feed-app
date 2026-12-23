@@ -28,11 +28,15 @@ The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card a
 | Wave 2: the card rig (slab, lights, numbers), the cap pass at the brim, the mold framing with T2, the places in B | `art-p8w2` | done, merged at f649be1 (120e36d), gate 1253 passed (D-133) |
 | Wave 2: LINT-MASS, the release flag check with `--share-nudge-in`, SAVE-22, the test plan for T1's wave 2 and the mold close-up | `qa-p8w2` | done, merged at 3374ed8 (97b5a1b) |
 | Wave 3 started early: U4, the HUD with the Share button and B's dock | `t3a-p8w2` | done, merged at 02203f0 (a349dc0), gate 1265 passed |
-| Wave 3: U5, the status strip above the dock and the info chips in the top tag (ux §26.3) | `t3a-p8w2` | in progress on `t3a-p8-w3b` |
-| Wave 3: Share wired, the offer card, the start-over flow, the share nudge tap, the permission ask, the card text clear of the jar | `t3b-p8` | in progress on `t3b-p8-w3` |
-| Wave 3: the last 4 fields into `UNIFORMS`, the F3 overlay line | `t1-p8` | in progress on `t1-p8-w3` |
-| Wave 3: the perf FAIL, an interleaved A/B against 49dfc73 and the first-pour material check | `t2-p8` | in progress |
-| Wave 3: the crumb PORT side rows rebaselined, the label word size, art docs | `art-p8w3` | in progress on `art-p8-w3` |
+| Wave 3: U5, the status strip above the dock and the info chips in the top tag (ux §26.3) | `t3a-p8w2` | done, merged at ef14a5b (1828e23) with QA's tests at 6ec4461, gate 1350 passed |
+| Wave 3: Share wired, the offer card, the start-over flow, the share nudge tap, the permission ask, the card text clear of the jar | `t3b-p8` | done, merged at d5aa947, the pill at 1dd7ecb and the true-state toggle at 4d8aee5, gate 1360 passed |
+| Wave 3: the last 4 fields into `UNIFORMS`, the F3 overlay line | `t1-p8` | done, merged with T2's at f05dfdf |
+| Wave 3: the perf FAIL, an interleaved A/B against 49dfc73 and the first-pour material check | `t2-p8` | done: no regression (base fails as often), no first-use compile on Metal; spill timing merged at f05dfdf, gate 1354 passed (D-135) |
+| Wave 3: the crumb PORT side rows rebaselined, the label word size, art docs | `art-p8w3` | done, merged at d5a6ff4, crumb check PASS |
+| Wave 3: the docs pass (gd, sci, ux, arch, narrative; four text-size keys retired, 877 strings) | docs owners | done, merged by 30d2f5c, gate 1360 passed |
+| Wave 3: QA's exit pass, the busy-Mac perf rule, the iPhone session list | `qa-p8w3` | done, merged at 73cc85e, gate 1362 passed; Mac perf NOISY, so the iPhone decides (D-135) |
+| Before the iPhone session: QA-P8-13 (capture line label, T2) and QA-P8-14 (bag tag under the pour tag, T3b) | `t2-p8fix`, `t3b-p8fix` | in progress |
+| Exit: the iPhone session with the user (test plan §6 MAN-P8, in QA's order) | the user, director | next |
 | Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
 | Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
 | Exit: full gate, vectors and traces, layout at 100% and the SE 3 at 150%, Mac perf, one iPhone session | director, QA, the user | after wave 3 |
