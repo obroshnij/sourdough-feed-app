@@ -1,6 +1,6 @@
 # Game design
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11. **6D pass (2026-12-18, D-115):** free feeding replaces the amount tiles and the guided hand feed: §1, §2, §3 (B7), §4, §7, §8, §10 (OD-14 to OD-21) and §11. Numbers checked against spec v1.3. **D-116 pass (2026-12-18):** OD-14 to OD-21 resolved (§10). All four flours from the first feed, so the flour unlocks become lessons: §3 (skip path), §4 and §7. **Phase 8 (2026-12-22, accepted in D-128):** sharing with a daily nudge, pouring to the brim, start over and turning freely: §12, with the user's answers in §12.5. **Wave 1 docs pass (2026-12-22):** the director's rulings since the design round (§12.1, §12.3 to §12.5).
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. **Phase 6 pass (2026-12-06):** feeding is always now, with amounts in grams (D-087, D-090), the info line (D-086), and hands-on care (D-088, D-089): §1, §2, §3 (B7), §4, §6, §7, §10 and the new §11. **6D pass (2026-12-18, D-115):** free feeding replaces the amount tiles and the guided hand feed: §1, §2, §3 (B7), §4, §7, §8, §10 (OD-14 to OD-21) and §11. Numbers checked against spec v1.3. **D-116 pass (2026-12-18):** OD-14 to OD-21 resolved (§10). All four flours from the first feed, so the flour unlocks become lessons: §3 (skip path), §4 and §7. **Phase 8 (2026-12-22, accepted in D-128):** sharing with a daily nudge, pouring to the brim, start over and turning freely: §12, with the user's answers in §12.5. **Wave 1 docs pass (2026-12-22):** the director's rulings since the design round (§12.1, §12.3 to §12.5). **Phase 8 docs pass (2026-12-23):** later restarts bring a friend's starter, freshly fed (§5), and the share nudge waits for the player's answer (§12.1).
 
 Companion docs:
 - [`game-mechanics.md`](game-mechanics.md): every rule and number.
@@ -111,7 +111,7 @@ Mold is the only loss (D-002).
    - The memorial is a journal page (narrative writes it).
    - The game says plainly to discard it, and never "scrape it off".
    - The jar is shown being emptied and washed.
-   - Then "Start again with a fresh spoonful." The first loss frames it as M.'s spare, later ones as a spoonful from a friend (narrative). Either way it's the same young but established starter, with no new mechanic.
+   - Then the empty jar offers "Start again". The first loss frames it as M.'s spare. Later ones bring a friend's starter, freshly fed and at its peak (`RESTART_BODY_LATER`, game-copy §3.10): the `restart` preset, 150 g, maturity 0.2, at the counter, Day 1 (mechanics §8.2). Either way it's a young but established starter, with no new mechanic.
 5. **What carries over:**
    - These are kept: unlocks, the journal (the old starter's chapter is closed), achievements, and the training-wheel fades. **The player's skill isn't lost.**
    - These reset: maturity, the trait and milestones that belong to that starter.
@@ -252,7 +252,7 @@ The rules are in mechanics §17 and progression §9. They were agreed with ux-p7
 | Piece | The player decision it adds | What keeps it honest and gentle |
 |---|---|---|
 | Share card (mechanics §17.2) | None. It's a keepsake: the jar as it is, its name and its Day. | The game's own render of the live state on art's card rig (rule 2). It's never offered while moldy, and an unhealthy starter is shown as it is. The card stops at "Mature", so age never reads as "better". No counts and no rewards. |
-| Daily share nudge (§17.3) | When to show it off. The user's words: "just a nudge". | One a day at most, and only after the player has seen it offered or set it in Settings. It skips a day after a share, any day the card would be honest (warning signs, the watch stage included), in the fridge, or when the warning alert is due. It backs off after 3 with no share. A player who's away gets one. |
+| Daily share nudge (§17.3) | When to show it off. The user's words: "just a nudge". | One a day at most, and only after the player has said yes on the offer card or in Settings, with iOS permission. It skips a day after a share, any day the card would be honest (warning signs, the watch stage included), in the fridge, or when the warning alert is due. It backs off after 3 with no share. A player who's away gets one. |
 | Fill to the brim (§17.4) | How much to keep, now with a real jar's consequence. | The pour stops only at the edge, as asked. A spill costs starter but never health. A note above a third of the jar explains why before it happens. |
 | Start over (§17.5) | Ending a starter by choice | It keeps the journal, the learning and the settings. A new starter is ready to feed at once. |
 | Turning freely (§17.6) | Where to look | No readings, nothing saved, and the mold close-up always finds the mold. |
