@@ -710,7 +710,9 @@ func _on_share_offer_yes(yes: SdButton, no: SdButton) -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_NONE
 	SessionSeam.listen(session, &"notification_permission_changed", _on_share_offer_answer)
-	if SessionSeam.permission(session) != SessionSeam.NOT_ASKED or not SettingsSheet.ask_share_permission(session):
+	if SessionSeam.permission(session) == SessionSeam.NOT_ASKED:
+		SettingsSheet.ask_share_permission(session)
+	else:
 		session.set_share_reminder(true)
 	var now: StringName = SessionSeam.permission(session)
 	if now != SessionSeam.ASKING:

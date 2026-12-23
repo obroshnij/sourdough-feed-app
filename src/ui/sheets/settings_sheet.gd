@@ -383,13 +383,14 @@ func sync_share() -> void:
 ## §18.3). Turning it on asks iOS in context when iOS hasn't been asked yet (coordinator's ruling 1, ux §26.5), through
 ## Session.request_share_permission(), which turns the reminder on and never touches the warning alert's setting.
 ## iOS's answer comes back on notification_permission_changed. Once iOS has said no the toggle is disabled, so it
-## never asks again. Until T1's call is merged, only the intent is saved.
+## never asks again.
 func _on_share_toggled(on: bool) -> void:
 	if _syncing:
 		return
 	if session != null:
-		var ask: bool = on and SessionSeam.permission(session) == SessionSeam.NOT_ASKED
-		if not (ask and ask_share_permission(session)):
+		if on and SessionSeam.permission(session) == SessionSeam.NOT_ASKED:
+			ask_share_permission(session)
+		else:
 			session.set_share_reminder(on)
 	elif store != null:
 		store.share_reminder = on
@@ -397,15 +398,17 @@ func _on_share_toggled(on: bool) -> void:
 	sync_share()
 
 
-## Asks iOS for the share reminder through T1's Session.request_share_permission() (it turns the reminder on, marks the
-## offer seen and never touches the warning alert's setting), or the seam's stand-in in tests. False when there's no
-## such call yet (T1's 3880d20 not merged), so the caller saves the intent only.
-static func ask_share_permission(s: Object) -> bool:
-	var t: Object = SessionSeam.override if SessionSeam.override != null else s
-	if t == null or not t.has_method(&"request_share_permission"):
-		return false
-	t.call(&"request_share_permission")
-	return true
+## Asks iOS for the share reminder through Session.request_share_permission() (T1, 3880d20: it turns the reminder on,
+## marks the offer seen and never touches the warning alert's setting), or through the seam's stand-in in tests, like
+## every other permission call (SessionSeam.override; a stand-in without the call only saves the intent).
+static func ask_share_permission(s: GameSession) -> void:
+	var fake: Object = SessionSeam.override
+	if fake == null:
+		s.request_share_permission()
+	elif fake.has_method(&"request_share_permission"):
+		fake.call(&"request_share_permission")
+	else:
+		s.set_share_reminder(true)
 
 
 ## The time picker's columns at the current text step.
