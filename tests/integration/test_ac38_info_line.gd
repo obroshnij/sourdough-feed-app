@@ -9,6 +9,8 @@ const DEVICE: String = "iphone_17e_390x844"
 const MAX_FRAMES: int = 20000
 ## 6D (D-115): Feed opens the counter. AC-38.4 feeds there once T3's counter has replaced this sheet.
 const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
+## ux §22.1 (OD-59): rung 4 keeps the trend icon and drops the word.
+const ICON_ONLY_RUNG: int = 4
 
 
 func before_each() -> void:
@@ -224,8 +226,10 @@ func test_ac38_12_one_color_in_every_state_and_place() -> void:
 
 ## AC-38.13: through the real viewport. A tap (press and lift within 10 pt) on the name block opens the
 ## readings card. A drag that starts on the name block never reaches the camera; one that starts on the
-## plate's IGNORE area (the hint row) does.
-func test_ac38_13_the_name_block_is_stop_and_the_hint_row_orbits() -> void:
+## tag's IGNORE area does. U5 (ux §26.3, 6c29f8d): the hint row is gone. The hint is a line inside B's status
+## strip, which is one button (the status explainer, as the pill was): a tap on the hint opens the explainer, and
+## a drag that starts on it never reaches the camera. The tag's IGNORE area is now its padding under the readings.
+func test_ac38_13_the_name_block_and_the_strip_stop_and_the_tag_padding_orbits() -> void:
 	if not _ready_6a():
 		return
 	await boot("at_peak", DEVICE)
@@ -268,16 +272,57 @@ func test_ac38_13_the_name_block_is_stop_and_the_hint_row_orbits() -> void:
 	_touch(2, jar, true)
 	check(rig.gestures.is_claimed(2), "control: a finger on the jar region is the camera's; under it: %s" % _catchers(jar))
 	_touch(2, jar, false)
-	var hint: Control = ui.hud.hint_slot
-	if check(hint != null and hint.is_visible_in_tree(), "the hint row shows at the peak"):
-		var p: Vector2 = hint.get_global_rect().get_center()
-		_touch(1, p, true)
-		check(rig.gestures.is_claimed(1), "a finger that starts on the hint row is the camera's; under it: %s" % _catchers(p))
+	# U5: the hint lives in the strip (StatusPill), ignores touches itself, and shows at 100% at the peak.
+	var strip: StatusPill = ui.hud.status_pill
+	var hint: Label = ui.hud.hint_label
+	check(ui.hud.hint_slot == null, "U5: no hint row on the tag (Hud.hint_slot is null)")
+	check(strip.strip and ui.hud.status_strip.is_visible_in_tree(), "390 x 844 at 100%: B's status strip shows")
+	if check(hint.get_parent() == strip and hint.is_visible_in_tree() and hint.text != "",
+			"the hint shows inside the strip at the peak: '%s'" % hint.text):
+		check_eq(hint.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the hint ignores touches, so they are the strip's")
+		check(strip.get_global_rect().grow(0.5).encloses(hint.get_global_rect()), "the hint sits inside the strip's plate")
+		var h: Vector2 = hint.get_global_rect().get_center()
+		check_eq(_catchers(h), str(strip.get_path()) + "(STOP)", "the strip is the only control that takes a touch on the hint")
+		var explained: Array[int] = [0]
+		ui.hud.status_pressed.connect(func() -> void: explained[0] += 1)
+		# A finger's tap (screen touch, as on the phone). Headless, a pushed mouse click never presses a Button: Godot's
+		# BaseButton wants the mouse hovering first, and a headless window gets no hover.
+		_touch(4, h, true)
+		_touch(4, h, false)
+		await H.settle(tree)
+		check_eq(explained[0], 1, "a tap on the hint is the strip's: status_pressed once")
+		await wait(0.4)
+		check(ui.card.is_shown() and ui.card.kind == &"explainer", "the status explainer opens (as the pill's tap did)")
+		ui.card.dismiss(true)
+		await wait(0.5)
+		_touch(1, h, true)
+		check(not rig.gestures.is_claimed(1), "a finger that starts on the hint (the strip) is never the camera's; "
+			+ "under it: %s" % _catchers(h))
 		for i: int in 12:
-			_drag(1, p + Vector2(10.0 * (i + 1), 0.0))
-		_touch(1, p + Vector2(120.0, 0.0), false)
-		check(rig.yaw != yaw0 or turned_pt[0] > 1.0, "a drag from the hint row turns the jar or orbits (yaw %.2f to %.2f, "
-			% [yaw0, rig.yaw] + "turn %.1f pt)" % turned_pt[0])
+			_drag(1, h + Vector2(10.0 * (i + 1), 0.0))
+		_touch(1, h + Vector2(120.0, 0.0), false)
+		check_eq(rig.yaw, yaw0, "a drag from the strip doesn't orbit")
+		check_eq(turned_pt[0], 0.0, "or turn the jar")
+		await wait(0.4)
+		if ui.card.is_shown():
+			ui.card.dismiss(true)
+			await wait(0.5)
+	# The tag's IGNORE area: its padding under the readings (the plate ignores touches; only the name block, Share
+	# and the gear stop them). A drag from there reaches the camera, as the hint row's did before U5.
+	var plate: Rect2 = ui.hud.top_plate.get_global_rect()
+	var block_r: Rect2 = ui.hud.name_block.get_global_rect()
+	var pad: float = plate.end.y - block_r.end.y
+	if check(pad >= 4.0, "the tag has padding under the readings (%.1f pt)" % pad):
+		var p := Vector2(block_r.get_center().x, block_r.end.y + pad * 0.5)
+		check_eq(_catchers(p), "none", "nothing under the tag's padding stops or passes a touch")
+		_touch(3, p, true)
+		check(rig.gestures.is_claimed(3), "a finger that starts on the tag's padding is the camera's; under it: %s"
+			% _catchers(p))
+		for i: int in 12:
+			_drag(3, p + Vector2(10.0 * (i + 1), 0.0))
+		_touch(3, p + Vector2(120.0, 0.0), false)
+		check(rig.yaw != yaw0 or turned_pt[0] > 1.0, "a drag from the tag's padding turns the jar or orbits (yaw %.2f "
+			% yaw0 + "to %.2f, turn %.1f pt)" % [rig.yaw, turned_pt[0]])
 	rig.free()
 
 
@@ -308,6 +353,127 @@ func test_ec43_a_five_digit_day_while_trending_fits_on_the_se() -> void:
 			ui.hud.info_rung(), ui.hud.info_ladder().size() - 1, w, room, ui.hud.info_text()])
 		check(w <= room + 0.5, "%s: the shown rung fits (%.0f of %.0f pt)" % [trend, w, room])
 		check(ui.hud.info_text().contains("27000"), "%s: the day never drops" % trend)
+
+
+## AC-50.6 (U5, ux §26.3; the coordinator's ruling A, 2026-12-23), measured from the nodes on screen, on all 6
+## profiles at 100%, 125% and 150%:
+## 1. B's chips show all three readings or none (where three don't fit, the readings are 6A's line).
+## 2. At 100% with a steady reading, the temperature, the day and the weight all show, whole and unclipped, for
+##    ux's example and the longest everyday steady reading ("Proofing box 30 °C · Day 365 · 776 g": the longest
+##    place name, a year old, at the brim).
+## 3. Elsewhere AC-38.15's ladder holds: the weight drops only when rung 0 doesn't fit, and the temperature, the
+##    day and the trend never drop.
+## 6A's 4- and 5-digit days (OD-59) are AC-38.15's and EC-43's.
+func test_ac50_6_the_chips_show_three_or_none_and_100_percent_steady_shows_every_reading() -> void:
+	if not _ready_6a():
+		return
+	UiMotion.time_scale = 0.05
+	var cases: Array[Array] = [
+		# [place, °C, day, grams, trend]
+		[&"counter", 22.0, 12, 148.0, &"steady"], [&"proofing_box", 30.0, 365, 776.0, &"steady"],
+		[&"counter", 22.0, 12, 148.0, &"warming"], [&"proofing_box", 30.0, 365, 776.0, &"warming"],
+		[&"proofing_box", 24.0, 365, 776.0, &"cooling"],
+	]
+	var looked: int = 0
+	for device: String in H.DEVICES:
+		for sc: float in TypeScale.SCALES:
+			ui = H.mount(tree.root, device, sc)
+			await H.settle(tree, 3)
+			var rungs: PackedStringArray = PackedStringArray()
+			for c: Array in cases:
+				var s: StarterSnapshot = H.snapshot(&"active")
+				s.location = c[0]
+				s.temperature_c = c[1]
+				s.day_number = c[2]
+				s.mass_g = c[3]
+				s.temperature_trend = c[4]
+				ui.apply_snapshot(s)
+				await wait(0.05)
+				await H.settle(tree, 2)
+				var steady: bool = c[4] == &"steady"
+				var tag: String = "%s @%d%% %s %d °C %s, Day %d, %d g" % [device, roundi(sc * 100.0), c[0], roundi(c[1]),
+					c[4], c[2], roundi(c[3])]
+				var seen: Dictionary = _readings_on_screen()
+				var text: String = seen["text"]
+				var chips: int = seen["chips"]
+				var cut: PackedStringArray = seen["cut"]
+				var rung: int = ui.hud.info_rung()
+				rungs.append("%d%s" % [rung, "c" if chips > 0 else "l"])
+				check(chips == 0 or chips == 3, "%s: the chips show all three or none, never %d" % [tag, chips])
+				check(cut.is_empty(), "%s: every reading on screen is whole: %s" % [tag, " ; ".join(cut)])
+				check(ui.hud.info_row.modulate.a > 0.99, "%s: the readings have finished fading in" % tag)
+				check(text.contains(Keys.format(&"PLACE_TEMP_C", {"temp": roundi(c[1])})),
+					"%s: the temperature shows: %s" % [tag, text])
+				check(text.contains(Keys.format(&"INFO_AGE", {"day": c[2]})), "%s: the day shows: %s" % [tag, text])
+				var weight: bool = text.contains(Keys.format(&"INFO_WEIGHT", {"grams": roundi(c[3])}))
+				if steady and is_equal_approx(sc, 1.0):
+					check(weight, "%s: at 100%% while steady the weight shows too (ruling A): %s" % [tag, text])
+				check_eq(weight, rung == 0, "%s: the weight shows exactly on rung 0 (rung %d): %s" % [tag, rung, text])
+				var widths: PackedFloat32Array = ui.hud.info_widths()
+				var block: float = ui.hud.name_block.size.x
+				for j: int in rung:
+					check(widths[j] > block, "%s: rung %d fits (%.1f of %.1f pt), so rung %d is a needless drop"
+						% [tag, j, widths[j], block, rung])
+				var shown_w: float = _shown_width(ui.hud.info_row)
+				check(shown_w <= block + 0.5, "%s: the readings take %.1f of %.1f pt (from the nodes)" % [tag, shown_w, block])
+				check(absf(widths[rung] - shown_w) <= 1.0, "%s: info_widths()[%d] %.1f agrees with the nodes %.1f" % [tag,
+					rung, widths[rung], shown_w])
+				if not steady:
+					var short_word: String = tr(StringName("INFO_TREND_%s_SHORT" % String(c[4]).to_upper()))
+					var icon: bool = ui.hud.info_icon.is_visible_in_tree() or (chips > 0
+						and (ui.hud.info_chips.get_child(0) as InfoChip).icon_id != Hud.THERMO_ICON)
+					check(text.contains(short_word) or (rung == ICON_ONLY_RUNG and icon),
+						"%s: the trend shows, as its word or on rung %d its icon: %s" % [tag, ICON_ONLY_RUNG, text])
+				looked += 1
+			print("[readings] %s @%d%%: rungs %s (c chips, l line), block %.0f pt" % [device, roundi(sc * 100.0),
+				",".join(rungs), ui.hud.name_block.size.x])
+			ui.get_parent().free()
+			ui = null
+			await tree.process_frame
+	check_eq(looked, H.DEVICES.size() * TypeScale.SCALES.size() * cases.size(), "every profile, text size and case")
+
+
+## What the readings show now, from the nodes: the text of every visible Label under InfoLine (the chips', or
+## InfoText and InfoTail), how many chips show, and each label whose text isn't all shown or that a clipping
+## ancestor cuts (InfoLine clips).
+func _readings_on_screen() -> Dictionary:
+	var texts: PackedStringArray = PackedStringArray()
+	var cut: PackedStringArray = PackedStringArray()
+	for c: Control in H.visible_controls(ui.hud.info_row):
+		var l: Label = c as Label
+		if l == null or l.text.is_empty():
+			continue
+		texts.append(l.text)
+		var why: String = _label_cut(l)
+		if why != "":
+			cut.append("%s '%s' %s" % [l.name, l.text, why])
+	var chips: int = 0
+	for chip: Node in ui.hud.info_chips.get_children():
+		if (chip as Control).is_visible_in_tree():
+			chips += 1
+	return {"text": " | ".join(texts), "chips": chips, "cut": cut}
+
+
+## Why a label's text isn't all on screen, or "" when it is: trimming allowed, a one-line text wider than the
+## label, wrapped lines not all shown, or a clipping ancestor (up to the HUD) that doesn't hold the label.
+func _label_cut(l: Label) -> String:
+	if l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+		return "may trim (overrun %d)" % l.text_overrun_behavior
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		var tw: float = l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+			l.get_theme_font_size(&"font_size")).x
+		if tw > l.size.x + 0.5:
+			return "needs %.1f pt, has %.1f" % [tw, l.size.x]
+	elif l.get_line_count() > l.get_visible_line_count():
+		return "shows %d of %d lines" % [l.get_visible_line_count(), l.get_line_count()]
+	var r: Rect2 = l.get_global_rect()
+	var p: Node = l.get_parent()
+	while p != null and p != ui.hud:
+		var pc: Control = p as Control
+		if pc != null and pc.clip_contents and not pc.get_global_rect().grow(0.5).encloses(r):
+			return "is clipped by %s %s" % [pc.name, str(pc.get_global_rect())]
+		p = p.get_parent()
+	return ""
 
 
 ## The line's width on screen: each visible Label's text in its font, each other visible child's width (the

@@ -16,7 +16,8 @@ extends Node
 ##                        old held tap (see _tap), with that event between the press and the release
 ##     --focus-cycle-before=<view>   QA-P6-29's repro: the app loses and regains focus before that view opens,
 ##                        as the Mac does when another window takes focus. Session resumes, and UiRoot applies
-##                        the stored settings again, so the driver keeps the text size in the store
+##                        the stored settings again. The text size follows the system's (D-128), so it isn't
+##                        stored; the driver stores reduce motion, which a resume applies again
 ##
 ## For each text size and view it prints one LAYOUT line, a CHECK line per failed rule, saves a PNG, and
 ## ends with "LAYOUT_RESULT device=... views=N failed=K". Exit 0 when K is 0, 1 otherwise, 2 on bad args or a
@@ -38,15 +39,19 @@ extends Node
 ##              exposes the ladder (info_ladder(), info_rung()), the shown rung is the first that fits. Over a
 ##              sheet it never covers the sheet's panel. Read through get() and call(), so the driver still
 ##              parses on a tree without the line, and a missing line fails the matrix, not the gate.
-##   hints (D-092, AC-38.16): every STATUS_*_HINT and FORECAST_HINT with every WINDOW_* fits one line in
-##              the live hint label's width, at every size and text size.
+##              U5 (ux §26.3, ruling A of 2026-12-23, AC-50.6): B's chips show all three readings or none, each
+##              chip whole inside the row and the plate; at 100% with a steady reading the weight shows.
+##   hints (D-092, AC-38.16, U5): at 100% the hint is a line inside B's status strip, and every STATUS_*_HINT
+##              and FORECAST_HINT with every WINDOW_* fits it on one line. At 125% and 150% the strip shows
+##              the word only (ux §26.3), so the hint must be hidden.
 ##   held (Phase 6B, ux §23.4, architecture §15.5, test-plan AC-41.9): opened by Bus.jar_hold_requested(true)
 ##              and measured once the view says `held`. The hold bar replaces the action bar on its plate (bar
 ##              bottom, 72 pt, gutters 16), the top plate is tucked, the hold region runs from safe top + 8 to
 ##              the hold bar's top, the held jar is inside it, and the 5 buttons pass the button and label rules.
 ##   lid_off (Phase 6B, ux §23.6, AC-41.9): opened by Bus.lid_requested(true), measured once the view says
 ##              `off`. The "Put lid on" pill is 44 pt tall and at least 44 wide, right of center, 12 pt above
-##              the action bar (1 pt slack), inside the gutter, and clear of the resting lid's hit rect.
+##              B's status strip (U5: the strip's top is Hud.bar_top()) or, with no strip, above the action bar
+##              (1 pt slack), inside the gutter, and clear of the resting lid's hit rect.
 ##   Both read the 6B names through get() and call(), so the driver parses before t2-view's and t3-ui's code;
 ##   a missing name fails the view, not the gate. A control faded to alpha 0 counts as not shown.
 
@@ -197,8 +202,8 @@ func _ready() -> void:
 	var world: WorldView = main.get_node(^"World") as WorldView
 	_world = world
 	ui.set_insets_override(SafeInsets.make(safe.x, safe.y))
-	# Into the store first, as the settings sheet does (UiRoot._on_text_scale_chosen): a resume (the Mac
-	# window losing and regaining focus) applies the stored settings again (QA-P6-29).
+	# Reduce motion goes into the store first, as the settings sheet does: a resume (the Mac window losing and
+	# regaining focus) applies the stored settings again (QA-P6-29). The text size isn't stored (D-128).
 	ui.settings.reduce_motion = _arg("reduce-motion", "1") == "1"
 	ui.set_reduce_motion(ui.settings.reduce_motion)
 	# T3's launch cover (2490310) lifts at session_ready plus a 0.5 s reveal, or at its 3 s cap. Wait past
@@ -744,8 +749,47 @@ func _check_info_line(tag: String, ui: UiRoot, screen: Rect2, safe: Vector2) -> 
 	var icon_only: bool = ui.hud.has_method(INFO_RUNG_METHOD) and int(ui.hud.call(INFO_RUNG_METHOD)) >= ICON_ONLY_RUNG
 	var weight_shown: bool = _check_info_numbers(tag, text, icon_only)
 	var rung: String = _check_info_rung(tag, ui, line, text, weight_shown)
-	return "info=[%.1f..%.1f] %.1fx%.1fpt rung=%s \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y, rung,
-		text.replace("\n", " / ")]
+	var chips: String = _check_info_chips(tag, ui, line)
+	# Ruling A (2026-12-23, D-086's "always know"): at 100% with a steady reading the weight always shows.
+	var steady: bool = str(session.get_snapshot().get(&"temperature_trend")) == "steady"
+	if absf(ui.text_scale - 1.0) < 0.001 and steady and not weight_shown:
+		_fail(tag, "at 100%% with a steady reading the weight must show (ruling A, AC-50.6): '%s'" % _short(text))
+	return "info=[%.1f..%.1f] %.1fx%.1fpt rung=%s chips=%s \"%s\"" % [r.position.y, r.end.y, r.size.x, r.size.y,
+		rung, chips, text.replace("\n", " / ")]
+
+
+## U5 (ux §26.3, AC-50.6): B's chips (Hud.info_chips) show all three readings or none. Each shown chip's labels
+## never wrap or trim, their text fits, and the chip sits whole inside the row (which clips) and the top plate.
+## Returns the count shown, or "n/a" on a tree without the chips.
+func _check_info_chips(tag: String, ui: UiRoot, line: Control) -> String:
+	var row: Control = ui.hud.get(&"info_chips") as Control
+	if row == null:
+		return "n/a"
+	var shown: Array[Control] = []
+	for c: Node in row.get_children():
+		var chip: Control = c as Control
+		if chip != null and chip.is_visible_in_tree() and chip.modulate.a > 0.0:
+			shown.append(chip)
+	if not row.is_visible_in_tree():
+		shown.clear()
+	if shown.size() != 0 and shown.size() != 3:
+		_fail(tag, "%d chips show: B's chips are all three readings or none (ruling A, AC-50.6)" % shown.size())
+	var line_r: Rect2 = line.get_global_rect().grow(EPS)
+	var plate_r: Rect2 = ui.hud.top_plate.get_global_rect().grow(EPS)
+	for chip: Control in shown:
+		var cr: Rect2 = chip.get_global_rect()
+		if not line_r.encloses(cr):
+			_fail(tag, "chip %s %s is cut by the readings row %s" % [_name(chip), _rect(cr), _rect(line.get_global_rect())])
+		if not plate_r.encloses(cr):
+			_fail(tag, "chip %s %s spills out of the top plate" % [_name(chip), _rect(cr)])
+		for c: Control in _visible_controls(chip):
+			var l: Label = c as Label
+			if l == null or l.text.is_empty():
+				continue
+			if l.autowrap_mode != TextServer.AUTOWRAP_OFF or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING:
+				_fail(tag, "chip label %s '%s' may wrap or trim (autowrap %d, overrun %d)" % [_name(l), l.text,
+					l.autowrap_mode, l.text_overrun_behavior])
+	return str(shown.size())
 
 
 ## The line's numbers are exactly the snapshot's rounded place temperature and day_number (D-090), plus
@@ -848,14 +892,31 @@ func _check_info_rung(tag: String, ui: UiRoot, line: Control, text: String, weig
 
 
 ## D-092: every hint the plate can show fits one line in the live hint label, so the plate never grows a
-## row and the jar region keeps its 55% floor. Returns the LAYOUT line's fragment.
+## row and the jar region keeps its 55% floor. U5 (ux §26.3): the hint is a line in B's status strip at 100%,
+## laid out to the strip's text column, and at 125% and 150% the strip shows the word only, so the hint must be
+## hidden there and the fit check is skipped. Returns the LAYOUT line's fragment.
 func _check_hints(tag: String, ui: UiRoot) -> String:
 	var hint: Label = ui.hud.hint_label
 	if hint == null:
 		return "hints=n/a"
+	var strip: Control = ui.hud.get(&"status_pill") as Control
+	var in_strip: bool = strip != null and strip.get(&"strip") == true and strip.is_ancestor_of(hint)
+	var seen: bool = hint.is_visible_in_tree() and hint.modulate.a > 0.0 and hint.text != ""
+	if in_strip and ui.text_scale > 1.0 + 0.001:
+		if seen:
+			_fail(tag, "the hint '%s' shows at %d%% text: the strip shows the word only there (ux §26.3)" % [
+				_short(hint.text), roundi(ui.text_scale * 100.0)])
+		return "hints=hidden(word only)"
+	if in_strip:
+		if not seen:
+			_fail(tag, "the strip shows no hint at 100%% text (ux §26.3; text '%s')" % _short(hint.text))
+		elif not strip.get_global_rect().grow(EPS).encloses(hint.get_global_rect()):
+			_fail(tag, "the hint %s spills out of the strip %s" % [_rect(hint.get_global_rect()),
+				_rect(strip.get_global_rect())])
 	var font: Font = hint.get_theme_font(&"font")
 	var fsize: int = hint.get_theme_font_size(&"font_size")
-	var room: float = _room(hint)
+	# In the strip the hint is placed by hand in the text column, so its own width is the room.
+	var room: float = hint.size.x if in_strip else _room(hint)
 	var texts: Dictionary[String, String] = {}
 	for k: String in _catalog_keys():
 		if k.begins_with("STATUS_") and k.ends_with("_HINT"):
@@ -869,9 +930,9 @@ func _check_hints(tag: String, ui: UiRoot) -> String:
 		widest = maxf(widest, w)
 		if w > room + EPS:
 			over += 1
-			_fail(tag, "hint %s '%s' needs %.1f pt, the hint row has %.1f: it would wrap (D-092)" % [id,
+			_fail(tag, "hint %s '%s' needs %.1f pt, the hint has %.1f: it would wrap or be cut (D-092)" % [id,
 				_short(texts[id]), w, room])
-	return "hints=%d widest=%.1f/%.1fpt over=%d" % [texts.size(), widest, room, over]
+	return "hints=%d%s widest=%.1f/%.1fpt over=%d" % [texts.size(), "(strip)" if in_strip else "", widest, room, over]
 
 
 ## The width a one-line label can use: its own when it fills its row, else its parent's (a label sized to
@@ -1179,8 +1240,22 @@ func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2
 		_fail(tag, "the pill is %.1f pt tall at %d%% text, under 44" % [r.size.y, roundi(text * 100.0)])
 	if r.size.x < MIN_TARGET - EPS:
 		_fail(tag, "the pill is %.1f pt wide, under 44" % r.size.x)
-	if absf(bar.position.y - r.end.y - PILL_GAP) > 1.0 + EPS:
-		_fail(tag, "the pill ends %.1f pt above the bar, expected %.0f" % [bar.position.y - r.end.y, PILL_GAP])
+	# U5: with B's status strip on screen the pill sits 12 pt above the strip, whose top is Hud.bar_top().
+	var base: float = bar.position.y
+	var under: String = "bar"
+	var strip: Control = ui.hud.get(&"status_pill") as Control
+	var strip_box: Control = ui.hud.get(&"status_strip") as Control
+	if strip != null and strip_box != null and strip.get(&"strip") == true and _seen(strip_box) and _seen(strip):
+		base = strip.get_global_rect().position.y
+		under = "strip"
+		if ui.hud.has_method(&"bar_top"):
+			var top: float = float(ui.hud.call(&"bar_top"))
+			if absf(top - base) > 1.0 + EPS:
+				_fail(tag, "Hud.bar_top() is %.1f, but the strip's top is %.1f" % [top, base])
+		else:
+			_fail(tag, "Hud.bar_top() is missing")
+	if absf(base - r.end.y - PILL_GAP) > 1.0 + EPS:
+		_fail(tag, "the pill ends %.1f pt above the %s, expected %.0f" % [base - r.end.y, under, PILL_GAP])
 	_expect(tag, "pill gutter right", screen.x - r.end.x, 16.0)
 	if r.position.x < 16.0 - EPS:
 		_fail(tag, "the pill %s reaches into the left gutter" % _rect(r))
@@ -1191,7 +1266,7 @@ func _measure_lid_off(tag: String, ui: UiRoot, world: WorldView, screen: Vector2
 			_fail(tag, "the pill %s covers the resting lid's hit rect %s" % [_rect(r), _rect(rest)])
 	else:
 		_fail(tag, "WorldView.lid_rest_hit_rect() is missing")
-	return "pill=%s above_bar=%.1f lid_rest=%s" % [_rect(r), bar.position.y - r.end.y, _rect(rest)]
+	return "pill=%s above_%s=%.1f lid_rest=%s" % [_rect(r), under, base - r.end.y, _rect(rest)]
 
 
 ## ux §23.7: the first lift shows HOLD_COACH_HELD above the hold bar, pointing at Put back, with its text. It sits
