@@ -336,7 +336,8 @@ func _build() -> void:
 	_header.add_child(row)
 	title_label = Label.new()
 	title_label.name = "Title"
-	title_label.theme_type_variation = &"TitleLabel"
+	# B (ux §26.3, b.css .sh-title): sheet titles are Fraunces Black, as the name.
+	title_label.theme_type_variation = &"SheetTitleLabel"
 	title_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
