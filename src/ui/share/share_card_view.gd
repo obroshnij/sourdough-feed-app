@@ -4,8 +4,10 @@ extends SubViewport
 ## out in points on a 360 x 450 pt canvas (size_2d_override, stretched 3 times, so text oversamples and stays crisp).
 ## It draws one frame (UPDATE_ONCE) and is read back as the image that goes to iOS. Every slot comes from one
 ## ShareCardData, so the picture and the words come from one state (rule 2):
-## - the jar picture (T2's ShareCapture, its own card rig and backdrop) fills the card
-## - top left: the name (Fraunces, fit to 85% before it ellipsizes) and "{stage} · since {date}"
+## - the jar picture (T2's ShareCapture, its own card rig and backdrop), scaled so the jar fits between the title block
+##   and the status pill: no text ever sits on the jar (coordinator, wave 3). The card around the picture takes the
+##   picture's own corner color, so the edge never shows
+## - top left: the name (Fraunces, fit to 85%, then 2 lines at 85%, then an ellipsis) and "{stage} · since {date}"
 ## - top right: the Day sticker, "DAY" (the label's uppercase flag; the catalog says "Day") over the numeral, and the
 ##   round-day ribbon under it on day 7, 30, 100 and 365
 ## - the status pill (the HUD's StatusPill: icon and word, never color alone, rule 7)
@@ -32,6 +34,22 @@ const PANEL_RADIUS: int = 20
 const PANEL_EDGE: int = 2
 const PANEL_DROP: float = 4.0
 const PILL_GAP: float = 12.0
+## The jar's bounds in T2's 1080 x 1350 picture: the glass, band and cover projected through the card camera, the
+## union over every cover (the loose lid is the tallest, the cloth the widest), so the jar's size on the card never
+## changes with the cover. test_phase8_share_card_layout checks it against the rig. Everything is round about the
+## jar's axis, so the turn doesn't move it (T2).
+const JAR_PX := Rect2(320.0, 213.0, 448.0, 819.0)
+## The jar's axis in the picture: the card centers it.
+const JAR_AXIS_PX: float = 540.0
+## Space between the title block and the jar's top, and between the jar's bottom and the pill row.
+const JAR_GAP_TOP: float = 8.0
+const JAR_GAP_BOTTOM: float = 6.0
+## The jar never grows past the rig's own framing.
+const JAR_MAX_SCALE: float = 1.0
+## A long name wraps to this many lines at 85% before it ellipsizes.
+const NAME_LINES: int = 2
+## Picture pixels averaged at each corner for the card's backdrop color.
+const EDGE_SAMPLE: int = 4
 ## The tile dividers: short and quiet (b_share_card_1080), the outline role at half strength.
 const DIVIDER_H: float = 40.0
 const DIVIDER_ALPHA: float = 0.5
@@ -55,8 +73,12 @@ static var _theme: Theme = null
 
 var data: ShareCardData = null
 var root: Control = null
+var backdrop: ColorRect = null
 var picture: TextureRect = null
-var name_label: FitLabel = null
+## The jar's rect on the card, in points, and the picture's scale, after the last layout.
+var jar_rect: Rect2 = Rect2()
+var jar_scale: float = 1.0
+var name_label: Label = null
 var line_label: Label = null
 var sticker: Control = null
 var day_label: Label = null
@@ -88,16 +110,18 @@ func _ready() -> void:
 	root.position = Vector2.ZERO
 	root.size = Vector2(PT)
 	add_child(root)
-	var backdrop := ColorRect.new()
+	backdrop = ColorRect.new()
 	backdrop.name = "Backdrop"
 	backdrop.color = ShareCapture.CARD_COLOR
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(backdrop)
+	# Placed by _place_jar(): the whole picture, scaled so the jar fills its slot.
 	picture = TextureRect.new()
 	picture.name = "Picture"
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.position = Vector2.ZERO
+	picture.size = Vector2(PT)
 	root.add_child(picture)
 	_build_top()
 	_build_bottom()
@@ -149,12 +173,12 @@ func _color(role: StringName) -> Color:
 
 
 func _build_top() -> void:
-	name_label = FitLabel.new()
-	name_label.name = "Name"
-	name_label.theme_type_variation = &"CardNameLabel"
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_label = _label(&"CardNameLabel", "Name")
 	name_label.position = Vector2(MARGIN, MARGIN - 4.0)
 	name_label.size = Vector2(PT.x - MARGIN * 2.0 - STICKER - 8.0, 48.0)
+	name_label.clip_text = true
+	name_label.max_lines_visible = NAME_LINES
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	root.add_child(name_label)
 	line_label = _label(&"CardLineLabel", "Line")
 	line_label.position = Vector2(MARGIN, MARGIN + 44.0)
@@ -261,8 +285,10 @@ func _draw_sticker() -> void:
 ## Fills every slot from `card` over the jar picture `jar` (null: the backdrop only).
 func show_card(card: ShareCardData, jar: Image) -> void:
 	data = card
-	picture.texture = ImageTexture.create_from_image(jar) if jar != null and not jar.is_empty() else null
-	name_label.set_fit_text(card.name)
+	var has_jar: bool = jar != null and not jar.is_empty()
+	picture.texture = ImageTexture.create_from_image(jar) if has_jar else null
+	backdrop.color = edge_color(jar) if has_jar else ShareCapture.CARD_COLOR
+	_fit_name(card.name)
 	var since: String = Keys.format(&"CARD_SINCE", {"start_unix": card.born_unix}, _utc_offset())
 	var lead: String = ""
 	if card.honest:
@@ -283,7 +309,11 @@ func show_card(card: ShareCardData, jar: Image) -> void:
 	status_pill.set_status(card.state_id, card.dormant_cause)
 	_build_tiles(card)
 	wordmark.text = tr(&"CARD_WORDMARK")
+	_place_title()
+	# Ruling 4: B's white pill with a filled icon (T3a's StatusPill.on_card; care and stop keep the HUD's look).
+	status_pill.set(&"on_card", true)
 	_place_pill()
+	_place_jar()
 
 
 ## The ribbon key for a round day, or &"" (never on the honest card).
@@ -317,6 +347,77 @@ func _place_pill() -> void:
 	status_pill.custom_minimum_size = Vector2(0.0, PILL_H)
 	status_pill.size = status_pill.get_combined_minimum_size()
 	status_pill.position = Vector2(MARGIN, panel.position.y - PILL_GAP - status_pill.size.y)
+
+
+## The name at 36 pt; if it doesn't fit on one line it shrinks, down to 85%; if it still doesn't fit, it wraps to 2
+## lines at 85%, and only then ellipsizes. The label is exactly as tall as its lines, so the title block's bottom is
+## where the jar may start.
+func _fit_name(value: String) -> void:
+	name_label.text = value
+	name_label.remove_theme_font_size_override(&"font_size")
+	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var font: Font = name_label.get_theme_font(&"font")
+	var avail: float = name_label.size.x
+	var width: float = font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_PT).x
+	if width > avail:
+		var smallest: int = ceili(NAME_PT * FitLabel.MIN_FIT)
+		var target: int = clampi(floori(NAME_PT * avail / width), smallest, NAME_PT)
+		name_label.add_theme_font_size_override(&"font_size", target)
+		if font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, target).x > avail:
+			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lines: int = clampi(name_label.get_line_count(), 1, NAME_LINES)
+	name_label.size.y = lines * name_label.get_line_height() + (lines - 1) * name_label.get_theme_constant(&"line_spacing")
+
+
+## The line right under the name, as tall as its one line.
+func _place_title() -> void:
+	line_label.position.y = name_label.position.y + name_label.size.y
+	line_label.size.y = line_label.get_line_height()
+
+
+## The bottom of the words at the top (the name and its line): the jar starts below it.
+func title_bottom() -> float:
+	return line_label.position.y + line_label.size.y
+
+
+## The jar's slot runs from under the title block to above the pill row. The picture is scaled so the jar fills the
+## slot's height with its axis on the card's center line (never larger than the rig's framing).
+func _place_jar() -> void:
+	var px_per_pt: float = float(PX.x) / float(PT.x)
+	var bounds := Rect2(JAR_PX.position / px_per_pt, JAR_PX.size / px_per_pt)
+	var top: float = title_bottom() + JAR_GAP_TOP
+	var bottom: float = status_pill.position.y - JAR_GAP_BOTTOM
+	jar_scale = minf((bottom - top) / bounds.size.y, JAR_MAX_SCALE)
+	picture.size = Vector2(PT) * jar_scale
+	picture.position = Vector2(PT.x * 0.5 - JAR_AXIS_PX / px_per_pt * jar_scale, top - bounds.position.y * jar_scale)
+	jar_rect = Rect2(picture.position + bounds.position * jar_scale, bounds.size * jar_scale)
+
+
+## Every rect with words or numbers on the card, by node name (the sticker and ribbon only when shown). None may meet
+## jar_rect.
+func text_rects() -> Dictionary[String, Rect2]:
+	var out: Dictionary[String, Rect2] = {}
+	for n: Control in [name_label, line_label, sticker, ribbon, status_pill, panel, wordmark] as Array[Control]:
+		if n.visible:
+			out[String(n.name)] = Rect2(n.position, n.size)
+	return out
+
+
+## The picture's own backdrop color: the mean of its four corners, so the card around a scaled picture matches it.
+static func edge_color(img: Image) -> Color:
+	var sum := Color(0.0, 0.0, 0.0, 0.0)
+	var n: int = 0
+	var w: int = img.get_width()
+	var h: int = img.get_height()
+	for corner: Vector2i in [Vector2i(0, 0), Vector2i(w - EDGE_SAMPLE, 0), Vector2i(0, h - EDGE_SAMPLE),
+			Vector2i(w - EDGE_SAMPLE, h - EDGE_SAMPLE)]:
+		for y: int in EDGE_SAMPLE:
+			for x: int in EDGE_SAMPLE:
+				sum += img.get_pixel(corner.x + x, corner.y + y)
+				n += 1
+	var c: Color = sum / float(n)
+	c.a = 1.0
+	return c
 
 
 ## The tiles with data, in order: Tallest rise, Last feed, the place (ux §26.4.1). The honest card has no Tallest rise.
