@@ -1,6 +1,6 @@
 # Narrative
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 8 additions, 2026-12-22 (D-128): tone rows (§4.2, §4.3), the `retired` memorial (§9.3, §9.5) and open decisions (§10).
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 8 additions, 2026-12-22 (D-128): tone rows (§4.2, §4.3), the `retired` memorial (§9.3, §9.5) and open decisions (§10). Phase 8 docs pass, 2026-12-23: §9.5 matched to the build at `032c2fc`.
 
 Companion docs: [`events-catalog.md`](events-catalog.md) (events), [`game-copy.md`](game-copy.md) (all other strings). Canonical ids come from [`vision.md`](vision.md).
 
@@ -463,13 +463,13 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 
 | Rule | How it reads |
 |---|---|
-| The page | The same memorial page as after mold, with the cause `retired`: title, dates, epitaph, the cause line, the stats (days together, feeds, peaks, tallest rise) and the character. |
+| The page | The same journal memorial page as after mold, with the cause `retired`: title, dates, epitaph, the cause line, and the Character stat when a trait was revealed (`JournalSheet._memorial()`). A start over shows no memorial page in its own flow: the mold discard's page (Days together, Feeds, Peaks and the tip) comes only after mold, and the confirm page goes straight to naming. So the farewell is read in the journal. |
 | Cause line | `MEMORIAL_CAUSE_RETIRED`, with no args. It's the farewell: a fact, a small shrug, no mourning. It never says the starter was unsafe, failed or was given up on. |
 | No unfed line | `MEMORIAL_CAUSE_UNFED` is the mold cause and never shows on a retired page. |
 | No tip | `MEMORIAL_TIP` (the fridge tip) is about avoiding mold, so a retired page leaves it out. |
 | Epitaph | The usual pick (§9.3): the trait's epitaph if one was revealed, else `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`. All seven read true for a starter that retired. No `MEMORIAL_EPITAPH_RETIRED` (agreed with T1, 2026-12-22). |
-| No restart page | The confirm page's body (`START_OVER_BODY`) already told the new starter's story: a friend's starter, freshly fed, at its peak. Naming opens next, in its restart version. |
-| Safety | While `moldy`, the Settings row opens the mold flow instead, so the mold sheet, its "discard" lines and the mold memorial always run (rule 5). |
+| No restart page | The confirm page's body (`START_OVER_BODY`) already told the new starter's story: a friend's starter, freshly fed, at its peak. Naming opens next, in its restart version, and ends on the usual `NAME_DONE_TOAST` ("{name} it is."), the same confirmation every naming gets. No sympathy and no joke (game-copy §3.10). |
+| Safety | While `moldy`, the Settings row opens the mold flow instead (ux §26.7 as built): Settings closes, then the `mold_found` sheet if it's still waiting, else the mold discard's confirm page. So a moldy starter always leaves through the mold flow, its "discard" lines and the mold memorial, never as a retirement (rule 5). |
 
 "Bakers do that now and then" keeps the page warm without sympathy. Starting fresh is ordinary kitchen practice: throw it all out, wash the jar, begin again (mechanics §17.5, sci-p8). The memorial lint (`MEMORIAL_`, game-copy §16) and the start-over lint both cover the line.
 

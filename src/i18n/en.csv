@@ -677,11 +677,7 @@ SETTINGS_REDUCE_MOTION,Reduce motion
 SETTINGS_SHARE_REMINDER,Daily share reminder
 SETTINGS_SHARE_TIME,Reminder time
 SETTINGS_START_OVER,Start a new starter
-SETTINGS_TEXT_LARGE,Large
-SETTINGS_TEXT_LARGEST,Largest
-SETTINGS_TEXT_SIZE,Text size
 SETTINGS_TEXT_SIZE_NOTE,Text size follows your iPhone’s Text Size setting.
-SETTINGS_TEXT_STANDARD,Standard
 SETTINGS_TIME_LAPSE,Time-lapse on return
 SETTINGS_TITLE,Settings
 SETTINGS_WARNING_ALERT,Warning alert
