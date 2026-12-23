@@ -145,6 +145,11 @@ const LABEL_PIXEL_M: float = LABEL_EM_M / 48.0
 const LABEL_MAX_W_M: float = 0.040
 const LABEL_COLOR: Color = Color("F1E7D6")
 const FIGTREE_PATH: String = "res://assets/fonts/figtree/Figtree-Variable.ttf"
+## Art §25.8.3: the container labels, `Label_*` meshes (paper, ink rule and icon) hidden in the GLB, one under each
+## bag and the jug, so a carried prop takes its label along. Each gets a Label3D word, tr(text_key), placed and sized
+## from its extras. If the feed's draw calls get tight, the words go first (the screen tags carry the names).
+const CONTAINER_LABEL_PREFIX: String = "Label_"
+const CONTAINER_LABEL_COUNT: int = 5
 
 const FILL_BASE: Color = Color(0.93, 0.88, 0.78)
 const HOOCH_COLOR: Color = Color(0.62, 0.52, 0.36)
@@ -167,6 +172,9 @@ enum Spoon { REST, IN, STIR, OUT, HOVER }
 
 var props: Node3D
 var label: Label3D
+## The container labels (art §25.8.3) and their words, built with the props.
+var container_labels: Array[MeshInstance3D] = []
+var label_words: Array[Label3D] = []
 ## The pour streams (art §25.1): water, flour, the starter and its hooch.
 var streams: PourStreams
 ## Reduce motion: the streams drop their splash and their dust puff. World sets it.
@@ -365,6 +373,7 @@ func build() -> void:
 		_carries[b] = _make_carry(b)
 	_carries[HandFeedProps.JUG] = _make_carry(HandFeedProps.JUG)
 	_make_label()
+	_make_container_labels()
 	_make_stream()
 	_pose_props()
 
@@ -425,6 +434,68 @@ func _make_label() -> void:
 		label.font = f
 	label.visible = false
 	props.add_child(label)
+
+
+## Art §25.8.3's T2 switch: each label mesh takes the props' material with no shadow, and shows with the props (they
+## all hide with this node). One Label3D word each, as its extras say.
+func _make_container_labels() -> void:
+	container_labels.clear()
+	label_words.clear()
+	for n: Node in props.find_children(CONTAINER_LABEL_PREFIX + "*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.material_override = material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = true
+		container_labels.append(mi)
+		var e: Dictionary = HandFeedProps.extras(mi)
+		if e.has("text_key") and e.has("word_bottom_m"):
+			var w: Label3D = make_label_word(e)
+			mi.add_child(w)
+			label_words.append(w)
+
+
+## One container label's word from its extras (art §25.8.3): tr(text_key) in Figtree at the extras' weight, size and
+## ink, turned to the panel, sized by pixel_size_rule and set on its baseline.
+static func make_label_word(e: Dictionary) -> Label3D:
+	var w := Label3D.new()
+	w.name = "Word"
+	var key: String = String(e.get("text_key", ""))
+	w.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	w.text = TranslationServer.translate(key)
+	var size: int = int(e.get("font_size", 64.0))
+	w.font_size = size
+	w.outline_size = 0
+	w.modulate = Color(String(e.get("modulate", "#2B3A52")))
+	w.shaded = true
+	w.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	w.double_sided = false
+	w.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	w.no_depth_test = false
+	w.fixed_size = false
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var font: Font = ThemeDB.fallback_font
+	var base: FontFile = load(String(e.get("font", FIGTREE_PATH))) as FontFile
+	if base != null:
+		var f := FontVariation.new()
+		f.base_font = base
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): int(e.get("font_weight", 500.0))}
+		w.font = f
+		font = f
+	w.pixel_size = label_word_pixel_size(e, font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	w.rotation_degrees = Vector3(0.0, float(e.get("label3d_yaw_deg", 0.0)), 0.0)
+	var cap: float = w.pixel_size * float(e.get("cap_em", 0.7)) * float(size)
+	var lift: float = (font.get_ascent(size) - font.get_descent(size)) * 0.5 * w.pixel_size
+	w.position = HandFeedProps.v3(e["word_bottom_m"]) + Vector3(0.0, float(e.get("baseline_cap_k", 0.31)) * cap + lift, 0.0)
+	return w
+
+
+## Art's pixel_size_rule: min(cap_max_m / (cap_em x font_size), inner_width_m / the word's width in px).
+static func label_word_pixel_size(e: Dictionary, text_w_px: float) -> float:
+	var size: float = float(e.get("font_size", 64.0))
+	var by_cap: float = float(e.get("cap_max_m", 0.011)) / (float(e.get("cap_em", 0.7)) * size)
+	if text_w_px <= 0.0:
+		return by_cap
+	return minf(by_cap, float(e.get("inner_width_m", 0.04)) / text_w_px)
 
 
 ## The pour streams, built once with the props (art §25.8.2: no mesh rebuilt per frame).
