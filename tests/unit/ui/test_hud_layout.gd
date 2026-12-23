@@ -3,6 +3,8 @@ extends TestCase
 ## every device profile x every text size x every status, with the longest copy the pill and hint show.
 ## U4 (ux §26.3): the jar region ends at Hud.bar_top(), the raised Feed's disc top where Feed rises (rule 3: never
 ## on short screens at larger text), and the disc stays on screen, clear of every other target.
+## U5 (ux §26.3): B's status strip sits 8 pt above the dock (or the raised disc) on screens 660 pt and taller, and
+## the jar region ends at its top. Shorter screens (360 x 640) keep the pill in the tag. D-043's floors hold.
 
 const H := preload("res://tests/unit/ui/ui_harness.gd")
 const MIN_TARGET: float = 44.0
@@ -50,13 +52,25 @@ func test_insets_gutters_and_jar_region() -> void:
 			check_close(bar.size.y, 72.0, 0.0, EPS, tag + " the bar plate is 72 pt")
 			var region: Rect2 = _ui.jar_region()
 			check_close(region.position.y, plate.end.y, 0.0, EPS, tag + " jar region starts under the plate")
-			var raised: bool = size.y >= Hud.FEED_RISE_MIN_H or (size.y >= Hud.FEED_RISE_MIN_H_STANDARD
-				and is_equal_approx(scale, 1.0))
+			var raised: bool = size.y >= Hud.FEED_RISE_MIN_H
 			check_eq(_ui.hud.is_feed_raised(), raised, tag + " Feed rises above the dock only where ux §26.3 rule 3 allows")
 			var rise: float = ActionBarButton.RISE if raised else 0.0
-			check_close(_ui.hud.bar_top(), bar.position.y - rise, 0.0, EPS, tag + " bar_top() is the disc's top")
-			check_close(region.end.y, bar.position.y - rise, 0.0, EPS, tag + " jar region ends at the bar (the disc's top)")
-			print("    jar region %s: %.0f pt (%.0f%%)" % [tag, region.size.y, 100.0 * region.size.y / size.y])
+			var strip_on: bool = size.y >= Hud.STRIP_MIN_SCREEN_H
+			check_eq(_ui.hud.status_strip.visible, strip_on, tag + " the status strip shows on screens 660 pt and taller")
+			check_eq(_ui.hud.status_pill.strip, strip_on, tag + " the pill takes the strip look only in the strip")
+			var under: float = bar.position.y - rise
+			if strip_on:
+				var strip: Rect2 = _ui.hud.status_pill.get_global_rect()
+				check_close(strip.end.y, bar.position.y - rise - Hud.STRIP_GAP, 0.0, EPS, tag + " the strip sits 8 pt above the dock")
+				check(strip.position.x >= 16.0 - EPS and size.x - strip.end.x >= 16.0 - EPS, tag + " strip gutters >= 16")
+				check(strip.size.y >= StatusPill.STRIP_MIN_H - EPS, tag + " the strip is at least 56 tall")
+				under = strip.position.y
+			else:
+				check(_ui.hud.status_row.is_visible_in_tree() and _ui.hud.status_row.is_ancestor_of(_ui.hud.status_pill),
+					tag + " a short screen keeps the pill in the tag")
+			check_close(_ui.hud.bar_top(), under, 0.0, EPS, tag + " bar_top() is the strip's top (or the disc's)")
+			check_close(region.end.y, under, 0.0, EPS, tag + " jar region ends at the strip (or the disc)")
+			print("    jar region %s: %.0f pt (%.1f%%)" % [tag, region.size.y, 100.0 * region.size.y / size.y])
 			# D-043 floors: 55% at normal text on every phone and at every size on iPhones; 360 x 640 may
 			# drop to 51% at normal text and 45% at the largest.
 			var floor_share: float = 0.0
@@ -93,8 +107,14 @@ func test_routing_filters_on_the_top_plate() -> void:
 		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
 			stops.append(String(c.name))
 	stops.sort()
-	check_eq(stops, ["NameBlock", "Settings", "Share", "Status"],
-		"only the name block (the readings card, ux 6A), the pill, Share and settings stop touches on the top plate")
+	check_eq(stops, ["NameBlock", "Settings", "Share"],
+		"only the name block (the readings card, ux 6A), Share and settings stop touches on the top plate")
+	var strip_stops: Array[String] = []
+	for c: Control in H.visible_controls(_ui.hud.status_strip):
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			strip_stops.append(String(c.name))
+	check_eq(strip_stops, ["Status"], "the strip is one button, the status explainer (U5)")
+	check_eq(_ui.hud.status_strip.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the strip's holder ignores touches")
 	check_eq(_ui.hud.mouse_filter, Control.MOUSE_FILTER_IGNORE, "HUD layer ignores touches")
 	check_eq(_ui.mouse_filter, Control.MOUSE_FILTER_IGNORE, "UI root ignores touches")
 	check_eq(_ui.hud.action_bar.mouse_filter, Control.MOUSE_FILTER_STOP, "the whole bar plate stops touches")

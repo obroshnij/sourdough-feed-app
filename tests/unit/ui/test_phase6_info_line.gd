@@ -4,6 +4,8 @@ extends SliceUiCase
 ## weight, all from the snapshot (rule 2). One line at every size, picked by the fit ladder. The name block is
 ## one button for the readings card. While a feed plays the line keeps its last reading until the settle
 ## beat. Owner: T3.
+## U5 (ux §26.3): at 100% the readings show as B's three chips (the same rungs: the weight chip drops first); at
+## 125% and 150% they show as this line. ⚙ (and Share) sit at the end of the name row.
 
 const DEVICE: String = "iphone_17e_390x844"
 const TREND_WORDS: Dictionary[StringName, StringName] = {
@@ -65,14 +67,26 @@ func test_the_line_reads_the_snapshot_in_whole_numbers() -> void:
 	ui.apply_snapshot(_snap(&"counter", 21.6, 3, 148.4))
 	await H.settle(tree)
 	var line: Label = ui.hud.info_line
-	check(line.is_visible_in_tree(), "the info line is on the main screen")
+	check(ui.hud.info_chips.is_visible_in_tree(), "100%: the readings are B's chips on the main screen")
+	check(not line.is_visible_in_tree(), "and the line's text is hidden")
 	check_eq(ui.hud.info_row.name, &"InfoLine", "QA's hook name, on the row")
-	check(ui.hud.info_row.get_parent() == ui.hud.name_block
-		and ui.hud.info_row.get_index() == ui.hud.name_label.get_index() + 1,
-		"a subtitle right under the name, inside the name block (ux §22.1)")
+	check(ui.hud.info_row.is_ancestor_of(ui.hud.info_chips), "the chips sit in that row (QA's InfoLine exemptions)")
+	check(ui.hud.name_block.is_ancestor_of(ui.hud.info_row)
+		and ui.hud.info_row.get_global_rect().position.y >= ui.hud.name_label.get_global_rect().end.y,
+		"right under the name, inside the name block (ux §22.1, §26.3)")
+	check_close(ui.hud.info_chips.size.x, ui.hud.info_widths()[ui.hud.info_rung()], 0.0, 1.0,
+		"the chips on screen measure what info_widths() says")
 	check_eq(ui.hud.info_rung(), 0, "100% on the 17e: everything fits")
 	check_eq(ui.hud.info_text(), _expected(0, &"counter", 22, 3, 148), "whole °C, Day N, whole grams")
-	check_eq(line.text, ui.hud.info_text(), "shown at once on the first layout")
+	check_eq(line.text, ui.hud.info_text(), "the hidden line keeps the whole text (QA's AC-38.3)")
+	var args: Dictionary = ui.hud.reading_args()
+	var want: Array[Array] = [[&"info_thermo", Keys.format(&"INFO_PLACE", args)],
+		[&"info_calendar", Keys.format(&"INFO_AGE", args)], [&"info_weight", Keys.format(&"INFO_WEIGHT", args)]]
+	for i: int in 3:
+		var chip: InfoChip = ui.hud.info_chips.get_child(i) as InfoChip
+		check(chip.is_visible_in_tree(), "chip %d shows" % (i + 1))
+		check_eq([chip.icon_id, chip.label.text], want[i], "chip %d: art's icon and the reading" % (i + 1))
+		check_close(chip.size.y, InfoChip.HEIGHT, 0.0, 0.5, "chip %d is 30 tall" % (i + 1))
 	check_eq(ui.hud.name_block.accessibility_name, Keys.format(&"INFO_LINE_A11Y", {
 		"place": String(Keys.location(&"counter")), "temp_text": Keys.format(&"PLACE_TEMP_C", {"temp": 22}),
 		"day": 3, "grams": 148}), "the block's accessible text is the long form")
@@ -103,6 +117,13 @@ func test_the_trend_icon_sits_before_the_word_in_a_box_of_the_text_size_plus_4()
 		ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"cooling"))
 		await H.settle(tree, 4)
 		var tag: String = "@%d%%" % roundi(sc * 100.0)
+		if is_equal_approx(sc, 1.0):
+			# U5: the chips carry the trend on the first chip's icon, the word in its text (rule 7).
+			var chip: InfoChip = ui.hud.info_chips.get_child(0) as InfoChip
+			check_eq(chip.icon_id, &"info_cooling", tag + ": the first chip takes art's cooling icon")
+			check(chip.label.text.contains(tr(&"INFO_TREND_COOLING")), tag + ": and the word: " + chip.label.text)
+			await _unmount()
+			continue
 		var icon: Control = ui.hud.info_icon
 		var size_pt: int = ui.hud.info_line.get_theme_font_size(&"font_size")
 		check(icon.visible and icon.get(&"_texture") != null, tag + ": art's cooling icon shows (ux §22.1)")
@@ -153,7 +174,11 @@ func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
 					"%s %s: the day never drops" % [tag, c[0]])
 				rungs.append(ui.hud.info_rung() + 1)
 			if is_equal_approx(sc, 1.0):
-				check_eq(rungs[0], 1, "%s: the example line is whole at 100%% (ux §22.1)" % tag)
+				# U5: B's chips are wider than the line. The SE's 311 pt tag fits the place, temperature and day
+				# chips (324 pt with the weight's), so the weight is one tap away there (an open decision for ux).
+				var whole: bool = not device.begins_with("iphone_se") and device != "android_360x640"
+				check_eq(rungs[0], 1 if whole else 2, "%s: the example is %s at 100%% (ux §22.1, §26.3)" % [tag,
+					"whole" if whole else "without the weight"])
 			var plate: Rect2 = ui.hud.top_plate.get_global_rect()
 			print("    6A %s: rungs %s, block %.0f pt, plate %.0f pt, jar region %.0f pt (%.1f%%)" % [tag, rungs,
 				ui.hud.name_block.size.x, plate.size.y, ui.jar_region().size.y,
@@ -196,8 +221,10 @@ func test_rung_5_keeps_the_icon_and_drops_the_word_for_a_five_digit_day_while_tr
 
 func test_a_resize_or_text_size_runs_the_ladder_again_without_a_fade() -> void:
 	UiMotion.reduce = false
-	await _mount(DEVICE, 1.0)
-	ui.apply_snapshot(_snap(&"proofing_box", 30.0, 9999, 999.0))
+	# U5: B's chips are wider than the line. The Pro Max fits the proofing box's three chips with a 3-digit day
+	# at 100% (about 369 of 376 pt), and the line drops a rung at 150%.
+	await _mount("iphone_17_pro_max_440x956", 1.0)
+	ui.apply_snapshot(_snap(&"proofing_box", 30.0, 120, 999.0))
 	await wait(0.4)
 	check_eq(ui.hud.info_rung(), 0, "everything at 100%")
 	ui.set_text_scale(1.5)
@@ -205,6 +232,7 @@ func test_a_resize_or_text_size_runs_the_ladder_again_without_a_fade() -> void:
 	check(ui.hud.info_rung() > 0, "a step down the ladder at 150%")
 	check(not ui.hud.is_animating(), "no crossfade for a text size change")
 	check_eq(ui.hud.info_line.text, ui.hud.info_text(), "shown at once")
+	check(ui.hud.info_line.is_visible_in_tree() and not ui.hud.info_chips.visible, "as the line at 150% (U5)")
 
 
 func test_a_new_reading_crossfades_in_250_ms() -> void:
@@ -257,14 +285,14 @@ func test_variants_place_the_gear_and_the_line() -> void:
 	await _mount()
 	ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"steady", &"moldy"))
 	await wait(0.4)
-	check(ui.hud.settings_button.get_parent() == ui.hud.status_row, "normal: the gear ends the pill row")
+	check(ui.hud.settings_button.get_parent() == ui.hud.name_slot.row(), "normal: the gear ends the name row (U5)")
 	check(ui.hud.info_text() != "", "moldy shows the line like normal")
 	var unnamed: StarterSnapshot = _snap(&"counter", 22.0, 1, 150.0)
 	unnamed.name = ""
 	ui.apply_snapshot(unnamed)
 	await wait(0.4)
 	check_eq(ui.hud.variant, &"unnamed", "the unnamed plate")
-	check(ui.hud.settings_button.get_parent() == ui.hud.status_row, "unnamed: the gear stays in the pill row")
+	check(ui.hud.settings_button.get_parent() == ui.hud.name_slot.row(), "unnamed: the gear stays in the name row")
 	check_eq(ui.hud.info_text(), "", "no line before the name")
 	var empty := StarterSnapshot.new()
 	empty.empty_jar = true
@@ -274,7 +302,8 @@ func test_variants_place_the_gear_and_the_line() -> void:
 	empty.temperature_trend = &"cooling"
 	ui.apply_snapshot(empty)
 	await wait(0.4)
-	check(ui.hud.settings_button.get_parent() == ui.hud.name_block.get_parent(), "empty: the gear in the name row")
+	check(ui.hud.settings_button.get_parent() == ui.hud.name_slot.row(), "empty: the gear in the name row")
+	check(not ui.hud.info_chips.visible and ui.hud.info_line.is_visible_in_tree(), "the empty jar: the line, no chips")
 	check_eq(ui.hud.info_text(), Keys.format(&"INFO_PLACE", {"place": String(Keys.location(&"window_sill")),
 		"temp_text": Keys.format(&"PLACE_TEMP_C", {"temp": 18})}),
 		"the empty jar: the place and its temperature, no trend, day or weight (ux §22.1)")

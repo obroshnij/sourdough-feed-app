@@ -13,6 +13,8 @@ const FIGTREE_PATH: String = "res://assets/fonts/figtree/Figtree-Variable.ttf"
 const FRAUNCES_PATH: String = "res://assets/fonts/fraunces/Fraunces-Variable.ttf"
 
 const WEIGHT_REGULAR: int = 400
+## B's info chips (ux §26.3, b_home: 500 16).
+const WEIGHT_MEDIUM: int = 500
 const WEIGHT_SEMIBOLD: int = 600
 const WEIGHT_BOLD: int = 700
 const WEIGHT_EXTRABOLD: int = 800

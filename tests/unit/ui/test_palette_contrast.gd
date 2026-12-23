@@ -122,41 +122,52 @@ func test_the_accent_fill_always_has_an_ink_edge() -> void:
 
 ## Rule 7 on the real pill, by day and at night: 11 icon shapes for 11 states, a translated word on each, the word
 ## in ink (or on_tone on the moldy fill, never the tone itself), and the word and icon hold their contrast on the
-## pill's own fill.
+## pill's own fill. U5: B's strip too (17e): the word in ink on the plate, the white icon on the tone's disc.
 func test_status_is_never_color_alone() -> void:
-	_ui = H.mount(_tree.root, "iphone_17e_390x844")
-	await H.settle(_tree)
-	var pill: StatusPill = _ui.hud.status_pill
-	for night: float in [0.0, 1.0]:
-		_ui.set_night_blend(night)
-		var p := UiPalette.new(night)
-		var shapes: Dictionary[String, StringName] = {}
-		for snap: StarterSnapshot in H.all_snapshots():
-			_ui.apply_snapshot(snap)
-			await _tree.process_frame
-			var tag: String = "night %.0f: %s/%s" % [night, snap.state, snap.dormant_cause]
-			var tone: Color = UiPalette.tone(StatusStyle.tone(snap.state))
-			check(pill.icon != null, tag + " has an icon")
-			check(pill.text != "" and pill.text != String(Keys.status_word(snap.state, snap.dormant_cause)),
-				tag + " has a translated word")
-			if pill.icon != null:
-				shapes[pill.icon.resource_path] = snap.state
-			var word: Color = pill.get_theme_color(&"font_color")
-			var icon_c: Color = pill.get_theme_color(&"icon_normal_color")
-			var fill: Color = (pill.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color
-			# The pill sits on the HUD plate: what shows through is the fill over the plate.
-			var plate: Color = p.role(&"plate")
-			var under: Color = Color.BLACK.lerp(UiPalette.faded(plate, 1.0), plate.a)
-			var shown: Color = under.lerp(UiPalette.faded(fill, 1.0), fill.a)
-			if StatusStyle.kind(snap.state) == StatusStyle.Kind.STOP:
-				check_eq(word, p.role(&"on_tone"), tag + " word is on_tone on the stop fill")
-			else:
-				check_eq(word, p.role(&"ink"), tag + " word is ink, not the tone")
-				check_eq(icon_c, tone, tag + " icon is the tone")
-			check(word != tone, tag + " word color never is the tone")
-			_text(word, shown, tag + " word on the pill")
-			_graphic(icon_c, shown, tag + " icon on the pill")
-		check_eq(shapes.size(), StatusStyle.STATES.size(), "night %.0f: each of the 11 states has its own icon shape" % night)
+	for device: String in ["iphone_17e_390x844", "android_360x640"]:
+		_ui = H.mount(_tree.root, device)
+		await H.settle(_tree)
+		var pill: StatusPill = _ui.hud.status_pill
+		for night: float in [0.0, 1.0]:
+			_ui.set_night_blend(night)
+			var p := UiPalette.new(night)
+			var shapes: Dictionary[String, StringName] = {}
+			for snap: StarterSnapshot in H.all_snapshots():
+				_ui.apply_snapshot(snap)
+				await _tree.process_frame
+				var tag: String = "%s night %.0f: %s/%s" % [device, night, snap.state, snap.dormant_cause]
+				var tone: Color = UiPalette.tone(StatusStyle.tone(snap.state))
+				var shape: Texture2D = pill.disc_icon() if pill.strip else pill.icon
+				check(shape != null, tag + " has an icon")
+				check(pill.text != "" and pill.text != String(Keys.status_word(snap.state, snap.dormant_cause)),
+					tag + " has a translated word")
+				if shape != null:
+					shapes[shape.resource_path] = snap.state
+				var word: Color = pill.get_theme_color(&"font_color")
+				var fill: Color = (pill.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color
+				# The pill sits on the HUD plate (the strip is its own plate, over the scene): what shows through is
+				# the fill over the plate.
+				var plate: Color = p.role(&"plate")
+				var under: Color = Color.BLACK.lerp(UiPalette.faded(plate, 1.0), plate.a)
+				var shown: Color = under.lerp(UiPalette.faded(fill, 1.0), fill.a)
+				check(word != tone, tag + " word color never is the tone")
+				_text(word, shown, tag + " word on the pill")
+				if pill.strip:
+					check_eq(word, p.role(&"ink"), tag + " the strip's word is ink")
+					check_eq(pill.disc_color(), tone, tag + " the disc is the tone")
+					_graphic(pill.disc_icon_color(), tone, tag + " the white icon on the disc")
+					_graphic(tone, shown, tag + " the disc on the plate")
+					continue
+				var icon_c: Color = pill.get_theme_color(&"icon_normal_color")
+				if StatusStyle.kind(snap.state) == StatusStyle.Kind.STOP:
+					check_eq(word, p.role(&"on_tone"), tag + " word is on_tone on the stop fill")
+				else:
+					check_eq(word, p.role(&"ink"), tag + " word is ink, not the tone")
+					check_eq(icon_c, tone, tag + " icon is the tone")
+				_graphic(icon_c, shown, tag + " icon on the pill")
+			check_eq(shapes.size(), StatusStyle.STATES.size(),
+				"%s night %.0f: each of the 11 states has its own icon shape" % [device, night])
+		await after_each()
 
 
 ## Every class keeps working at night: the live Theme's Palette roles follow set_night_blend() at every blend,
@@ -175,8 +186,11 @@ func test_night_reaches_every_role() -> void:
 				"night %.1f: live role %s" % [night, role])
 		var plate: StyleBoxFlat = t.get_stylebox(&"panel", &"HudPlate") as StyleBoxFlat
 		check(plate.bg_color.is_equal_approx(p.role(&"plate")), "night %.1f: the HUD plate" % night)
+		# U5: on the 17e the status is B's strip: the plate's fill with the care tone's 3 pt border.
 		var box: StyleBoxFlat = _ui.hud.status_pill.get_theme_stylebox(&"normal") as StyleBoxFlat
-		check(box.bg_color.is_equal_approx(p.role(&"care_fill")), "night %.1f: the care pill's fill" % night)
+		check(box.bg_color.is_equal_approx(p.role(&"plate")), "night %.1f: the care strip's plate" % night)
+		check(box.border_color.is_equal_approx(p.role(&"tone_care")) and box.border_width_left == 3,
+			"night %.1f: the care strip's tone border" % night)
 		check(_ui.hud.status_pill.get_theme_color(&"font_color").is_equal_approx(p.role(&"ink")),
 			"night %.1f: the pill's word" % night)
 

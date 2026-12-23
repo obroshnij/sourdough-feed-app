@@ -26,6 +26,12 @@ const PALETTE_TYPE: StringName = &"Palette"
 
 ## Fully rounded: StyleBoxFlat scales radii down to fit the box.
 const PILL_RADIUS: int = 100
+## B's status strip (ux §26.3): radius 20.
+const STRIP_RADIUS: int = 20
+## B's info chip (ux §26.3, b_home: height 30, radius 15, padding 0 10 0 8).
+const CHIP_RADIUS: int = 15
+const CHIP_PAD_LEFT: int = 8
+const CHIP_PAD_RIGHT: int = 10
 const FOCUS_RING: int = 2
 const FOCUS_GAP: int = 2
 ## ux-design §17 asks for 1.5 pt outlines. StyleBoxFlat borders are whole units, so they use 2.
@@ -61,16 +67,16 @@ const SHEET_SHADOW_SIZE: int = 30
 ## Theme type variations, by component.
 const LABEL_TYPES: Array[StringName] = [
 	&"TitleLabel", &"NameLabel", &"SheetTitleLabel", &"HintLabel", &"BodyLabel", &"SectionLabel", &"ToastLabel",
-	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel", &"LinkTitleLabel",
+	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel", &"LinkTitleLabel", &"InfoChipLabel",
 ]
 const BUTTON_TYPES: Array[StringName] = [
 	&"PrimaryButton", &"SecondaryButton", &"PrimaryButtonStill", &"SecondaryButtonStill", &"TextButton",
 	&"IconButton", &"IconButtonLocked", &"ChipButton", &"ActionBarButton", &"ActionBarButtonLocked",
 	&"ActionBarRaised", &"ActionBarRaisedLocked", &"StatusPill", &"ToggleRow",
-	&"StepButton", &"LinkRow", &"LidPill",
+	&"StepButton", &"LinkRow", &"LidPill", &"StatusStrip",
 ]
 const PANEL_TYPES: Array[StringName] = [
-	&"HudPlate", &"HudTopPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
+	&"HudPlate", &"HudTopPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate", &"InfoChip",
 ]
 
 
@@ -78,6 +84,7 @@ static func build(palette: UiPalette, text_scale: float) -> Theme:
 	var t := Theme.new()
 	var f := Faces.new()
 	f.regular = UiFonts.figtree(UiFonts.WEIGHT_REGULAR)
+	f.medium = UiFonts.figtree(UiFonts.WEIGHT_MEDIUM)
 	f.semibold = UiFonts.figtree(UiFonts.WEIGHT_SEMIBOLD)
 	f.bold = UiFonts.figtree(UiFonts.WEIGHT_BOLD)
 	f.extrabold = UiFonts.figtree(UiFonts.WEIGHT_EXTRABOLD)
@@ -108,6 +115,8 @@ static func build(palette: UiPalette, text_scale: float) -> Theme:
 class Faces:
 	extends RefCounted
 	var regular: FontVariation = null
+	## B's info chips (500).
+	var medium: FontVariation = null
 	var semibold: FontVariation = null
 	var bold: FontVariation = null
 	var extrabold: FontVariation = null
@@ -154,6 +163,8 @@ static func _labels(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
 	_label(t, &"ValueLabel", &"Label", f.semibold, z.title, ink, 0)
 	# LinkRow's title (ux §21.1): 17 / 21 / 26, ink, bold as B's rows (b.css .row).
 	_label(t, &"LinkTitleLabel", &"Label", f.bold, z.button, ink, _line_gap(f.bold, z.button, TypeScale.BODY_LINE_HEIGHT))
+	# B's info chips (ux §26.3, b_home): Figtree Medium 16, ink, on surface_alt.
+	_label(t, &"InfoChipLabel", &"Label", f.medium, z.body, ink, 0)
 
 
 static func _label(t: Theme, type: StringName, base: StringName, font: Font, size: int, color: Color,
@@ -263,6 +274,15 @@ static func _buttons(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
 	_button_text(t, &"StatusPill", f.extrabold, z.button, ink, ink, ink)
 	t.set_constant(&"icon_max_width", &"StatusPill", 24)
 	t.set_constant(&"h_separation", &"StatusPill", 8)
+	# B's status strip under the jar (ux §26.3, U5): the plate (white 0.95, radius 20) with B's soft shadow. The word
+	# is the pill's, Extra Bold in ink. StatusPill draws the tone disc and the chevron, sets the margins around them
+	# and adds the 3 pt tone border for `unhealthy` and `moldy`.
+	t.set_type_variation(&"StatusStrip", &"Button")
+	var strip: StyleBoxFlat = _shadowed(_flat(plate, STRIP_RADIUS, 0, 0), p.role(&"shadow"), SHADOW_OFFSET, SHADOW_SIZE)
+	var strip_down: StyleBoxFlat = strip.duplicate() as StyleBoxFlat
+	strip_down.bg_color = UiPalette.pressed(plate)
+	_button_box(t, &"StatusStrip", strip, strip_down, strip, STRIP_RADIUS, ink)
+	_button_text(t, &"StatusStrip", f.extrabold, z.button, ink, ink, ink)
 
 	# OptionRow / OptionCard: surface_alt; selected adds a 3 pt select border (the component adds the check).
 	t.set_type_variation(&"ChoiceButton", &"Button")
@@ -390,6 +410,11 @@ static func _panels(t: Theme, p: UiPalette) -> void:
 	_panel(t, &"CardPanel", _shadowed(_flat(surface, CARD_RADIUS, 20, 20), shadow, SHADOW_OFFSET, SHADOW_SIZE))
 	_panel(t, &"ToastPanel", _flat(ink, 16, 16, 12))
 	_panel(t, &"PopupPlate", _flat(ink, 16, 16, 10))
+	# B's info chip (ux §26.3, b_home): surface_alt, a full pill on its 30 pt, 8 pt before the icon, 10 after the text.
+	var chip := _flat(p.role(&"surface_alt"), CHIP_RADIUS, 0, 0)
+	chip.content_margin_left = CHIP_PAD_LEFT
+	chip.content_margin_right = CHIP_PAD_RIGHT
+	_panel(t, &"InfoChip", chip)
 
 
 static func _shadowed(box: StyleBoxFlat, color: Color, offset: Vector2, reach: int) -> StyleBoxFlat:

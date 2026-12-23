@@ -1,14 +1,17 @@
 extends TestCase
 ## Phase 8 U4 (ux §26.3, §26.4, D-128, T3a): B's dock and the top plate's Share button.
 ## The dock reads Smell, Inspect, Feed, Place, Journal on screen while Hud.ACTIONS keeps the canonical order; Feed
-## rises above the dock as B's sticker disc except on short screens at larger text (rule 3); the disc takes taps.
+## rises above the dock as B's sticker disc on screens 700 pt and taller (rule 3; U5 keeps it in the dock on the SE
+## too, under the status strip); the disc takes taps.
 ## Share sits left of the gear: hidden on the empty jar, before the name and in the tour, locked while moldy (a tap
 ## gives SHARE_REASON_MOLD), inert while the card can't be made. A typed name longer than the suggestions fits or
-## shrinks in the top plate at every text size, and never pushes the plate wider or taller.
+## shrinks in the top plate at every text size, and never pushes the plate wider or taller. U5: the name shares its
+## row with Share and ⚙ (ux §26.3), so at 125% and 150% it may shrink to 85% of the 100% size.
 
 const H := preload("res://tests/unit/ui/ui_harness.gd")
 const EPS: float = 0.51
 const SE: String = "iphone_se_375x667"
+const E17: String = "iphone_17e_390x844"
 const MAX: String = "iphone_17_pro_max_440x956"
 ## Typed names up to NAME_MAX_CHARS (16), wider than every suggestion: a plain one, a wide one and the widest
 ## letters there are.
@@ -59,11 +62,11 @@ func test_dock_reads_b_order_and_keeps_canonical_ids() -> void:
 
 
 func test_raised_feed_is_the_regions_floor_and_takes_taps() -> void:
-	await _mount(SE, 1.0)
+	await _mount(E17, 1.0)
 	_ui.apply_snapshot(H.snapshot(&"at_peak"))
 	await H.settle(_tree)
 	var feed: ActionBarButton = _ui.hud.bar_button(&"feed")
-	check(feed.raised, "the SE at 100%: Feed rises above the dock")
+	check(feed.raised, "the 17e at 100%: Feed rises above the dock")
 	check_eq(feed.theme_type_variation, &"ActionBarRaised", "the raised type: no pressed plate, an Extra Bold label")
 	var bar: Rect2 = _ui.hud.action_bar.get_global_rect()
 	var disc: Rect2 = feed.disc_rect()
@@ -71,8 +74,11 @@ func test_raised_feed_is_the_regions_floor_and_takes_taps() -> void:
 	check_close(disc.position.y, bar.position.y - ActionBarButton.RISE, 0.0, EPS, "the disc's top is 26 pt above the dock")
 	check_close(disc.size.x, ActionBarButton.DISC, 0.0, EPS, "the disc is 68 round")
 	check_close(disc.get_center().x, bar.get_center().x, 0.0, 1.0, "the disc is centered on the dock")
-	check_close(_ui.jar_region().end.y, disc.position.y, 0.0, EPS, "the jar region ends at the disc's top")
-	check_close(_ui.hud.bar_top(), disc.position.y, 0.0, EPS, "bar_top() is the disc's top")
+	# U5: the status strip sits 8 pt above the disc, and the jar region ends at the strip's top.
+	var strip: Rect2 = _ui.hud.status_pill.get_global_rect()
+	check_close(strip.end.y, disc.position.y - Hud.STRIP_GAP, 0.0, EPS, "the strip sits 8 pt above the disc")
+	check_close(_ui.jar_region().end.y, strip.position.y, 0.0, EPS, "the jar region ends at the strip's top")
+	check_close(_ui.hud.bar_top(), strip.position.y, 0.0, EPS, "bar_top() is the strip's top")
 	# b_home's Feed slot is bottom-aligned: its label sits at most 2 pt lower than the others, 10 pt above the slot's
 	# bottom. The drop edge ends inside the label's line box but above its letters (checked on the captures).
 	var line: float = _ui.hud.bar_button(&"smell").label_rect().position.y
@@ -96,7 +102,7 @@ func test_raised_feed_is_the_regions_floor_and_takes_taps() -> void:
 
 
 func test_locked_raised_feed_explains_itself_and_presses() -> void:
-	await _mount(SE, 1.0)
+	await _mount(E17, 1.0)
 	_ui.apply_snapshot(H.snapshot(&"moldy"))
 	await H.settle(_tree)
 	var feed: ActionBarButton = _ui.hud.bar_button(&"feed")
@@ -124,32 +130,41 @@ func test_locked_raised_feed_explains_itself_and_presses() -> void:
 	check(_ui.toast.is_shown(), "in a toast")
 
 
-func test_feed_sits_in_the_dock_on_short_screens_at_larger_text() -> void:
+func test_feed_sits_in_the_dock_on_short_screens() -> void:
 	for device: String in [SE, "android_360x640"]:
 		for scale: float in TypeScale.SCALES:
 			await _mount(device, scale)
 			_ui.apply_snapshot(H.snapshot(&"hungry"))
 			await H.settle(_tree)
-			var want: bool = device == SE and is_equal_approx(scale, 1.0)
 			var tag: String = "%s @%d%%" % [device, roundi(scale * 100.0)]
-			check_eq(_ui.hud.is_feed_raised(), want, tag + ": raised only on the SE at 100% (ux §26.3 rule 3)")
+			check(not _ui.hud.is_feed_raised(), tag + ": in the dock on screens under 700 pt (ux §26.3 rule 3, U5)")
 			var bar: Rect2 = _ui.hud.action_bar.get_global_rect()
-			check_close(_ui.jar_region().end.y, bar.position.y - (ActionBarButton.RISE if want else 0.0), 0.0, EPS,
-				tag + ": the region ends at the disc or the dock")
+			var under: float = bar.position.y
+			if _ui.hud.status_strip.visible:
+				var strip: Rect2 = _ui.hud.status_pill.get_global_rect()
+				check_close(strip.end.y, bar.position.y - Hud.STRIP_GAP, 0.0, EPS, tag + ": the strip sits 8 pt above the dock")
+				under = strip.position.y
+			check_close(_ui.jar_region().end.y, under, 0.0, EPS, tag + ": the region ends at the strip or the dock")
 			await after_each()
-	# The text size changing at run time moves Feed and the region with it.
-	await _mount(SE, 1.0)
+	# The text size changing at run time: Feed stays raised on a tall screen, the strip drops its hint (ux §26.3
+	# rule 2), and the region follows the strip's top.
+	await _mount(E17, 1.0)
 	_ui.apply_snapshot(H.snapshot(&"hungry"))
 	await H.settle(_tree)
 	var bottom: float = _ui.jar_region().end.y
+	var tall: float = _ui.hud.status_pill.size.y
+	check(_ui.hud.hint_label.is_visible_in_tree(), "100%: the strip shows the hint")
 	_ui.set_text_scale(1.25)
 	await H.settle(_tree)
-	check(not _ui.hud.is_feed_raised(), "125%: Feed drops into the dock")
-	check_close(_ui.jar_region().end.y, bottom + ActionBarButton.RISE, 0.0, EPS, "and the region reaches the dock")
+	check(_ui.hud.is_feed_raised(), "125%: Feed stays raised on a tall screen")
+	check(not _ui.hud.hint_label.is_visible_in_tree(), "125%: the strip drops the hint")
+	var short: float = _ui.hud.status_pill.size.y
+	check(short < tall, "and gets shorter (%.1f < %.1f)" % [short, tall])
+	check_close(_ui.jar_region().end.y, bottom + tall - short, 0.0, EPS, "the region follows the strip's top")
 	_ui.set_text_scale(1.0)
 	await H.settle(_tree)
-	check(_ui.hud.is_feed_raised(), "back at 100%: it rises again")
-	check_close(_ui.jar_region().end.y, bottom, 0.0, EPS, "and the region ends at the disc again")
+	check(_ui.hud.hint_label.is_visible_in_tree(), "back at 100%: the hint is back")
+	check_close(_ui.jar_region().end.y, bottom, 0.0, EPS, "and the region ends where it did")
 
 
 # ------------------------------------------------------------------ Share
@@ -269,8 +284,11 @@ func test_long_typed_name_fits_or_shrinks_in_the_top_plate() -> void:
 				print("    name " + line)
 				check(plate.encloses(r.grow(-EPS)), line + ", inside the plate")
 				check(r.size.x <= plate.size.x - 32.0 + EPS, line + ", inside the plate's padding")
-				check(fitted >= ceili(base * FitLabel.MIN_FIT), line + ", never below 85%")
-				check(fits or fitted == ceili(base * FitLabel.MIN_FIT), line + ", shrinks before it trims")
+				# U5: beside Share and ⚙, the floor is 85% of the 100% size at every text size (FitLabel.floor_pt).
+				var floor_pt: int = ceili(TypeScale.size(TypeScale.Role.NAME, 1.0) * FitLabel.MIN_FIT)
+				check_eq(label.min_fit_size(), mini(ceili(base * FitLabel.MIN_FIT), floor_pt), line + ", the floor")
+				check(fitted >= label.min_fit_size(), line + ", never below the floor")
+				check(fits or fitted == label.min_fit_size(), line + ", shrinks before it trims")
 				check(fits or (label.clip_text and label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS),
 					line + ", trims with an ellipsis, never spills")
 				check_close(plate.size.x, plate0.size.x, 0.0, EPS, line + ", the plate keeps its width")

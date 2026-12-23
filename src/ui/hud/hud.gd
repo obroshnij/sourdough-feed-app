@@ -13,6 +13,12 @@ extends Control
 ## Feed, Place, Journal on screen, with Feed raised in the center. ACTIONS keeps the canonical order (vision.md);
 ## only the screen order changes. The raised Feed's disc counts as the bar's top (bar_top()), so the jar region,
 ## the card slot and the coach marks all stay above it.
+## U5, B's home (ux §26.3): the top plate is B's tag, the name with Share and ⚙, then the readings as 3 info chips
+## at 100% text, or as the 6A info line at 125% and 150% (and on the empty jar). The status leaves the tag for B's
+## status strip above the dock (StatusPill in its strip look, with the hint at 100%), and bar_top() is the strip's
+## top, so the camera frames the jar between the tag and the strip. Screens under STRIP_MIN_SCREEN_H keep the pill
+## in the tag instead (360 x 640: the strip would take the jar region under D-043's 51%). Feed rises only on screens
+## at least FEED_RISE_MIN_H tall, so the SE keeps a real margin over its 55% floor with the strip.
 
 signal action_requested(action_id: StringName)
 signal locked_pressed(action_id: StringName, reason_key: StringName)
@@ -31,11 +37,22 @@ signal grow_finished()
 const ACTIONS: Array[StringName] = [&"feed", &"smell", &"inspect", &"environment", &"journal"]
 ## B's dock, left to right (ux §26.3, D-128). The canonical ids and their order (ACTIONS) don't change.
 const SCREEN_ORDER: Array[StringName] = [&"smell", &"inspect", &"feed", &"environment", &"journal"]
-## ux §26.3 rule 3: Feed rises above the dock on screens this tall at any text size...
+## ux §26.3 rule 3: Feed rises above the dock on screens at least this tall, at every text size. U5: with the
+## strip, the SE (667 pt) keeps Feed in the dock at 100% too: raised, its jar region would be 369 pt, 2 pt over
+## D-043's 55%; in the dock it's 395 pt (59%).
 const FEED_RISE_MIN_H: float = 700.0
-## ...and on screens this tall at 100% text only. So the SE (667 pt) keeps it in the dock at 125% and 150%, and
-## the 360 x 640 profile (Android, later) at every size, which keeps its jar region over D-043's 51% with room.
-const FEED_RISE_MIN_H_STANDARD: float = 660.0
+## U5 (ux §26.3): the strip sits 8 pt above the dock, or above the raised Feed's disc.
+const STRIP_GAP: float = 8.0
+## Screens shorter than this keep the status pill in the tag (word only), with no strip: on 360 x 640 the strip
+## would leave a 316 pt jar region (49%), under D-043's 51%. The coordinator's rule for U5.
+const STRIP_MIN_SCREEN_H: float = 660.0
+## B's chips (ux §26.3): art's icons for the place and its temperature, the day and the weight. While the starter
+## catches up with its place, the first chip takes the trend icon instead (TREND_ICONS).
+const THERMO_ICON: StringName = &"info_thermo"
+const AGE_ICON: StringName = &"info_calendar"
+const WEIGHT_ICON: StringName = &"info_weight"
+const AGE_KEY: StringName = &"INFO_AGE"
+const WEIGHT_KEY: StringName = &"INFO_WEIGHT"
 ## ux §26.4: Share's id in locked_pressed, and its reason while moldy.
 const SHARE_ID: StringName = &"share"
 const SHARE_MOLD_REASON: StringName = &"SHARE_REASON_MOLD"
@@ -111,7 +128,7 @@ const LID_PILL_GAP: float = 12.0
 @onready var top_plate: PanelContainer = $TopPlate
 @onready var name_label: FitLabel = $TopPlate/Rows/NameRow/Name
 @onready var settings_button: IconButton = $TopPlate/Rows/NameRow/Settings
-## ux §26.4: built here, left of ⚙ in the pill row. Shown only on the normal plate, outside the tour.
+## ux §26.4: built here, left of ⚙ in the name row. Shown only on the normal plate, outside the tour.
 var share_button: IconButton = null
 ## False while the share card can't be made yet (a catch-up job, ux §26.4): Share dims and does nothing.
 var share_ready: bool = true
@@ -124,23 +141,35 @@ var snapshot: StarterSnapshot = null
 var variant: StringName = &"normal"
 ## The tour's allowed bar actions; empty means every button works (ux §14.4).
 var tour_allowed: Array[StringName] = []
+## The pill's row in the tag, on screens under STRIP_MIN_SCREEN_H only (U5).
 var status_row: HBoxContainer = null
+## U5: B's status strip above the dock. It holds status_pill (in its strip look) on taller screens.
+var status_strip: MarginContainer = null
 var _hint_override: String = ""
 var _insets: SafeInsets = SafeInsets.new()
 var _tuck: float = 0.0
 var _tuck_tween: Tween = null
 var _name_row: HBoxContainer = null
 var _variant_tween: Tween = null
-## ux §21.6: each row sits in a clipping slot whose height eases.
+## ux §21.6: each row sits in a clipping slot whose height eases. U5: the name row (the name, Share and ⚙), the
+## info (chips or line) and, on short screens only, the pill row.
 var name_slot: ClipSlot = null
+var info_slot: ClipSlot = null
 var status_slot: ClipSlot = null
+## U5: the hint moved into the strip, so it has no slot of its own. Always null.
 var hint_slot: ClipSlot = null
-## ux 6A: row 1, the name over the info line. One button: a tap opens the readings card.
+## ux 6A: the name row over the readings, across the tag. One button: a tap opens the readings card. Share and ⚙
+## sit inside it and take their own taps.
 var name_block: VBoxContainer = null
-## D-086: one quiet line of real readings, one line at every text size (the fit ladder picks the form). The
-## row "InfoLine" holds InfoText (`info_line`, the whole line, or the part before the trend icon), the
-## TrendIcon and InfoTail (the rest after the icon).
+## D-086: the readings, one row at every text size (the fit ladder picks the form). The row "InfoLine" holds B's
+## chips (InfoChips, U5) at 100% text on the normal plate, else the 6A line: InfoText (`info_line`, the whole line,
+## or the part before the trend icon), the TrendIcon and InfoTail (the rest after the icon). While the chips show,
+## the line's parts are hidden and InfoText keeps the whole line's text (QA's hooks read it).
 var info_row: HBoxContainer = null
+## The info slot's row, holding `info_row`: the slot fades this one, the crossfade fades `info_row`.
+var info_area: VBoxContainer = null
+## U5: B's three chips. Hidden at 125% and 150% and on the empty jar.
+var info_chips: InfoChipRow = null
 var info_line: Label = null
 var info_icon: TrendIcon = null
 var info_tail: Label = null
@@ -151,6 +180,8 @@ var _info_size: int = 0
 var _info_rung: int = 0
 ## The line's text once its crossfade ends.
 var _info_target: String = ""
+## The chips are on show (true) or the line (false).
+var _info_chips: bool = false
 var _info_tween: Tween = null
 ## The readings the line shows, as Keys.format() args (the readings card shows the same).
 var _info_args: Dictionary = {}
@@ -180,16 +211,14 @@ func _ready() -> void:
 		b.locked_pressed.connect(func(id: StringName, key: StringName) -> void: locked_pressed.emit(id, key))
 	# B's top plate (U4): its own type, 10 pt above and below, so B's bigger name costs the jar less.
 	top_plate.theme_type_variation = &"HudTopPlate"
-	# B's plate buttons are 44 (b.css .ib), so the pill row is 44 tall too.
+	# B's plate buttons are 44 (b.css .ib), so the name row is 44 tall too.
 	settings_button.side = IconButton.PLATE_SIZE
-	_build_status_row()
-	_build_name_block()
-	_build_slots()
+	_build_tag()
+	_build_strip()
 	_build_hold_bar()
 	_build_lid_pill()
 	_build_dock()
-	# The plate starts as the normal variant: Share, then the gear, at the end of the pill row (ux 6A, §26.4).
-	settings_button.reparent(status_row, false)
+	# Share, then the gear, at the end of the name row (ux §26.3, §26.4).
 	_build_share()
 	top_plate.resized.connect(func() -> void: layout_changed.emit())
 	action_bar.resized.connect(func() -> void: layout_changed.emit())
@@ -203,6 +232,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_RESIZED:
 		if is_node_ready():
 			_apply_feed_rise()
+			_apply_strip()
 
 
 func bar_buttons() -> Array[ActionBarButton]:
@@ -238,6 +268,7 @@ func apply_insets(insets: SafeInsets) -> void:
 	action_bar.offset_bottom = -insets.bar_gap()
 	action_bar.offset_top = -insets.bar_gap() - BAR_HEIGHT
 	_apply_feed_rise(false)
+	_apply_strip(false)
 	_place_lid_pill()
 	layout_changed.emit()
 
@@ -280,17 +311,40 @@ func is_growing() -> bool:
 
 func slots() -> Array[ClipSlot]:
 	var out: Array[ClipSlot] = []
-	for s: ClipSlot in [name_slot, status_slot, hint_slot]:
+	for s: ClipSlot in [name_slot, info_slot, status_slot]:
 		if s != null:
 			out.append(s)
 	return out
 
 
-## The top of the bar's tallest part: the raised Feed's disc while it shows (ux §26.3), else the bar's plate.
-## The jar region, the card slot and the coach marks end here. While the jar is held the hold bar has no disc,
-## so the hold region ends at the plate (ux §23.2).
+## The top of what sits under the jar: B's status strip (U5, ux §26.3) on the main screen, else the bar's tallest
+## part, the raised Feed's disc while it shows, else the bar's plate. The jar region, the card slot and the coach
+## marks end here. While the jar is held there's no strip and the hold bar has no disc, so the hold region ends at
+## the plate (ux §23.2). On the empty jar there's no strip, so the empty-jar card sits above the dock.
 func bar_top() -> float:
-	return action_bar.position.y - feed_rise()
+	return action_bar.position.y - feed_rise() - strip_space()
+
+
+## The room the strip takes above the dock now: its height and its gap, or 0 with no strip (a short screen, the
+## empty jar, the jar held). Its resting height, so the region frames the end state at once.
+func strip_space() -> float:
+	if not _strip_on():
+		return 0.0
+	return status_pill.get_combined_minimum_size().y + STRIP_GAP
+
+
+## The strip belongs on screen: a tall enough screen, a starter in the jar (named or not) and the jar on the counter.
+func _strip_on() -> bool:
+	return status_strip != null and not _is_compact() and shown_variant != &"empty" and not _holding
+
+
+## True on screens too short for the strip: the pill stays in the tag (STRIP_MIN_SCREEN_H).
+func _is_compact() -> bool:
+	return _screen_h() < STRIP_MIN_SCREEN_H
+
+
+func _screen_h() -> float:
+	return size.y if size.y > 0.0 else get_viewport_rect().size.y
 
 
 ## How far the raised Feed's disc rises above the bar's plate now: 0 when Feed sits in the dock or the jar is held.
@@ -303,12 +357,9 @@ func is_feed_raised() -> bool:
 	return bar_button(&"feed").raised
 
 
-## The rule, for this screen height and text size.
+## The rule, for this screen height (every text size).
 func _wants_feed_raised() -> bool:
-	var h: float = size.y if size.y > 0.0 else get_viewport_rect().size.y
-	if h >= FEED_RISE_MIN_H:
-		return true
-	return h >= FEED_RISE_MIN_H_STANDARD and not _larger_text()
+	return _screen_h() >= FEED_RISE_MIN_H
 
 
 ## The text size is above 100% (the Theme's body size is bigger than TypeScale's standard).
@@ -322,6 +373,7 @@ func _apply_feed_rise(notify: bool = true) -> void:
 	if feed.raised == want:
 		return
 	feed.raised = want
+	_place_strip()
 	_place_lid_pill()
 	if notify:
 		layout_changed.emit()
@@ -358,9 +410,9 @@ func set_snapshot(snap: StarterSnapshot) -> void:
 		set_deferred(&"_laid_out", true)
 
 
-## ux §4: normal, unnamed (no name row; the gear sits at the end of the pill row; the pill is inert) or
-## empty (EMPTY_JAR_TITLE in the name row, no pill, no hint). ux §21.6: the plate's height eases to the new
-## variant (280 ms) when it's on screen. While it's tucked behind a sheet, a shrinking change applies at once;
+## ux §4 and §26.3: normal; unnamed (no name and no readings, only ⚙ in the name row; the strip is inert); or
+## empty (EMPTY_JAR_TITLE with ⚙, the place line, no Share, no strip). ux §21.6: the plate's height eases to the
+## new variant (280 ms) when it's on screen. While it's tucked behind a sheet, a shrinking change applies at once;
 ## a growing one (a name, a new starter: the good-news beats) waits until the plate is back, then grows.
 func set_variant(v: StringName) -> void:
 	if not VARIANTS.has(v):
@@ -389,35 +441,31 @@ func _show_variant(v: StringName) -> void:
 	var animated: bool = name_slot.animate
 	# One jar_region_changed for the whole change, sent once every slot has its new target.
 	_batching = true
-	name_slot.present = v != &"unnamed"
-	status_slot.present = v != &"empty"
-	hint_slot.present = v != &"empty"
-	# ux §22.1: the info line shows in the normal variant (moldy included), and on the empty jar as the place
-	# and its temperature under EMPTY_JAR_TITLE (that row keeps the gear). Not before the name.
-	info_row.visible = v != &"unnamed"
-	# The first row carries no gap above it.
-	status_slot.gap = 0.0 if v == &"unnamed" else ROW_GAP
+	# ux §22.1: the readings show in the normal variant (moldy included), and on the empty jar as the place and its
+	# temperature under EMPTY_JAR_TITLE. Not before the name.
+	info_slot.present = v != &"unnamed"
+	status_slot.present = _is_compact() and v != &"empty"
+	_apply_info(false)
+	_apply_strip(false)
+	# The readings' row changed height this frame (chips to the empty jar's line): its slot eases now, in the batch.
+	for s: ClipSlot in slots():
+		s.refresh()
 	_batching = false
-	if is_resizing():
-		layout_changed.emit()
-	# ux 6A: the gear sits at the end of the pill row, so it never changes rows at B4. The empty jar has no
-	# pill row: there it stays in the name row.
-	var gear_parent: Node = _name_row if v == &"empty" else status_row
-	if settings_button.get_parent() != gear_parent:
-		settings_button.reparent(gear_parent, false)
+	layout_changed.emit()
 	name_block.mouse_filter = Control.MOUSE_FILTER_STOP if v == &"normal" else Control.MOUSE_FILTER_IGNORE
 	_apply_share()
 	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE if v == &"unnamed" else Control.MOUSE_FILTER_STOP
 	if v == &"unnamed":
 		status_pill.show_new_dot = false
 	if animated and was != v:
-		# ux §21.6: the gear isn't tappable while it changes rows; the pill isn't while its own row moves.
-		if (was == &"empty") != (v == &"empty"):
-			settings_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if (was == &"empty") != (v == &"empty"):
+		# ux §21.6: the pill isn't tappable while its own row moves (short screens, to or from the empty jar).
+		if (was == &"empty") != (v == &"empty") and _is_compact():
 			status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if _grows(was, v):
+		# A grow with no height change (125% and 150% from the empty jar: the line stays) has nothing to wait for.
+		if _grows(was, v) and is_resizing():
 			_grow_running = true
+		if was == &"unnamed":
+			_fade_in(name_label)
 	elif was != v and is_node_ready() and _laid_out and UiMotion.reduce and is_visible_in_tree() and not is_tucked():
 		# Reduce motion: the height jumps; the content swaps with a 120 ms crossfade (a fade, not motion).
 		var rows: Control = top_plate.get_node(^"Rows") as Control
@@ -426,6 +474,15 @@ func _show_variant(v: StringName) -> void:
 			_variant_tween.kill()
 		_variant_tween = create_tween()
 		_variant_tween.tween_property(rows, "modulate:a", 1.0, REDUCED_SWAP_S * UiMotion.time_scale)
+
+
+## B4: the name enters with the readings row's own fade (ClipSlot: clear until 120 ms, in by 280 ms).
+func _fade_in(c: Control) -> void:
+	c.modulate.a = 0.0
+	var tw: Tween = create_tween()
+	tw.tween_interval(ClipSlot.ENTER_FADE_FROM_S * UiMotion.time_scale)
+	tw.tween_property(c, "modulate:a", 1.0, (ClipSlot.TWEEN_S - ClipSlot.ENTER_FADE_FROM_S) * UiMotion.time_scale) \
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 ## ux §3: tucks the top plate away while a sheet is open (fade + 12 pt rise), and brings it back.
@@ -486,6 +543,10 @@ func _set_tuck(v: float) -> void:
 	top_plate.offset_top = _insets.hud_top() - rise
 	top_plate.offset_bottom = _insets.hud_top() - rise
 	top_plate.visible = v < 0.999
+	# U5: the strip fades with the tag (a sheet, the held jar, the counter).
+	if status_strip != null:
+		status_strip.modulate.a = 1.0 - v
+		_show_strip()
 
 
 ## ux §14.4: only `allowed` bar buttons work during a tour beat; the rest are dimmed to 40%. Empty: all.
@@ -497,13 +558,14 @@ func set_tour_allowed(allowed: Array[StringName]) -> void:
 
 
 # ------------------------------------------------------------------ U4: Share (ux §26.4)
-## Share sits left of ⚙ in the pill row: B's 44 pt disc with art's ui_share icon.
+## Share sits left of ⚙ in the name row: B's 44 pt disc with art's ui_share icon.
 func _build_share() -> void:
 	share_button = IconButton.new(&"ui_share", &"SHARE_A11Y")
 	share_button.name = "Share"
 	share_button.side = IconButton.PLATE_SIZE
-	status_row.add_child(share_button)
-	status_row.move_child(share_button, settings_button.get_index())
+	var row: Node = settings_button.get_parent()
+	row.add_child(share_button)
+	row.move_child(share_button, settings_button.get_index())
 	share_button.pressed.connect(_on_share_pressed)
 	_apply_share()
 
@@ -551,30 +613,53 @@ func is_tour_allowed(action_id: StringName) -> bool:
 	return tour_allowed.is_empty() or tour_allowed.has(action_id)
 
 
-## ux 6A (D-092): row 1 becomes the name block, the name (title style) over the info line, 2 pt apart, across
-## the plate's full inner width. The whole block is one button (STOP, at least 44 tall) for the readings card.
-## The info line: body role, ink_muted, one line, left-aligned. It never wraps and never ellipsizes: the fit
-## ladder picks a form that fits. It clips, so a long line can never widen the plate.
-## The line is a row: InfoText holds the whole line, or while trending the part before the trend icon;
-## TrendIcon is art's icon in a box of the text size plus a 4 pt gap (ux §22.1); InfoTail holds the rest.
-func _build_name_block() -> void:
+## ux §26.3 (U5): B's tag. The name block spans the tag: the name row (the name, then Share and ⚙) over the readings,
+## each row in its own ClipSlot (ux §21.6). The block is one button (STOP) for the readings card (ux 6A, D-092);
+## Share and ⚙ stop their own touches inside it. On short screens the pill's row follows the block.
+## The readings: B's chips at 100% (InfoChips), or the 6A line (InfoLine): body role, ink_muted, one line,
+## left-aligned, never wrapped or ellipsized (the fit ladder picks a form that fits). Both clip, so a long reading
+## can never widen the plate. The line's row holds InfoText (the whole line, or while trending the part before the
+## trend icon), the TrendIcon (art's icon in a box of the text size plus a 4 pt gap, ux §22.1) and InfoTail.
+func _build_tag() -> void:
+	var rows: VBoxContainer = top_plate.get_node(^"Rows") as VBoxContainer
+	rows.add_theme_constant_override(&"separation", 0)
+	_name_row = settings_button.get_parent() as HBoxContainer
 	name_block = VBoxContainer.new()
 	name_block.name = "NameBlock"
-	name_block.add_theme_constant_override(&"separation", INFO_GAP)
-	name_block.alignment = BoxContainer.ALIGNMENT_CENTER
+	name_block.add_theme_constant_override(&"separation", 0)
 	name_block.custom_minimum_size = Vector2(0.0, NAME_BLOCK_MIN_H)
 	name_block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_block.mouse_filter = Control.MOUSE_FILTER_STOP
-	_name_row.add_child(name_block)
-	_name_row.move_child(name_block, name_label.get_index())
-	name_label.reparent(name_block, false)
+	rows.add_child(name_block)
+	rows.move_child(name_block, _name_row.get_index())
+	rows.remove_child(_name_row)
+	name_slot = ClipSlot.new(_name_row, 0.0)
+	name_slot.name = "NameRowSlot"
+	name_block.add_child(name_slot)
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Beside Share and ⚙, a 16-character name fits whole at every text size (the coordinator's wave 2 ruling 2): at
+	# 125% and 150% it may shrink to 85% of the 100% size.
+	name_label.floor_pt = ceili(TypeScale.size(TypeScale.Role.NAME, TypeScale.SCALES[0]) * FitLabel.MIN_FIT)
+	info_area = VBoxContainer.new()
+	info_area.name = "InfoArea"
+	info_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_slot = ClipSlot.new(info_area, ROW_GAP)
+	info_slot.name = "InfoSlot"
+	name_block.add_child(info_slot)
 	info_row = HBoxContainer.new()
 	info_row.name = "InfoLine"
 	info_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_row.clip_contents = true
 	info_row.add_theme_constant_override(&"separation", 0)
-	name_block.add_child(info_row)
+	info_area.add_child(info_row)
+	info_chips = InfoChipRow.new()
+	info_chips.name = "InfoChips"
+	info_chips.visible = false
+	for i: int in 3:
+		var chip := InfoChip.new()
+		chip.name = "Chip%d" % (i + 1)
+		info_chips.add_child(chip)
+	info_row.add_child(info_chips)
 	info_line = _info_label("InfoText")
 	info_row.add_child(info_line)
 	info_icon = TrendIcon.new()
@@ -589,6 +674,112 @@ func _build_name_block() -> void:
 	# The ladder runs again on a resize and a text size change (ux 6A), with no crossfade.
 	name_block.resized.connect(func() -> void: _apply_info(false))
 	info_line.theme_changed.connect(func() -> void: _apply_info(false))
+	# Short screens only: the pill's own row, the gear's height, under the readings (U5).
+	status_row = HBoxContainer.new()
+	status_row.name = "StatusRow"
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_row.custom_minimum_size = Vector2(0.0, settings_button.get_combined_minimum_size().y)
+	var spacer := Control.new()
+	spacer.name = "Spacer"
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(spacer)
+	status_slot = ClipSlot.new(status_row, ROW_GAP)
+	status_slot.name = "StatusRowSlot"
+	status_slot.present = false
+	rows.add_child(status_slot)
+	for s: ClipSlot in slots():
+		s.retargeted.connect(_on_slot_retargeted)
+		# Deferred: the slot's tween still counts as running inside its own last callback.
+		s.settled.connect(_on_slot_settled, CONNECT_DEFERRED)
+
+
+## U5 (ux §26.3): B's status strip, full width between the gutters, 8 pt above the dock or the raised Feed's disc.
+## It holds the status pill in its strip look, with the hint inside it. It ignores touches itself; the pill stops
+## them. It fades with the tag's tuck (a sheet, the held jar, the counter).
+func _build_strip() -> void:
+	status_strip = MarginContainer.new()
+	status_strip.name = "StatusStrip"
+	status_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(status_strip)
+	move_child(status_strip, action_bar.get_index())
+	(top_plate.get_node(^"Rows") as Node).remove_child(status_pill)
+	status_strip.add_child(status_pill)
+	status_pill.attach_hint(hint_label)
+	status_pill.resized.connect(_on_strip_resized)
+	_apply_strip(false)
+
+
+## Where the pill lives and how it looks: the strip on tall screens (the hint at 100% only, ux §26.3 rule 2), the
+## tag's pill row on short ones (word only). Then the strip's place and visibility. `notify` sends layout_changed.
+func _apply_strip(notify: bool = true) -> void:
+	if status_strip == null:
+		return
+	var compact: bool = _is_compact()
+	var home: Control = status_row if compact else status_strip
+	if status_pill.get_parent() != home:
+		status_pill.get_parent().remove_child(status_pill)
+		home.add_child(status_pill)
+		if compact:
+			status_row.move_child(status_pill, 0)
+	status_pill.strip = not compact
+	status_pill.hint_shown = not compact and not _larger_text()
+	if status_slot != null:
+		status_slot.present = compact and shown_variant != &"empty"
+	_place_plate_buttons()
+	_place_strip()
+	_show_strip()
+	_place_lid_pill()
+	if notify:
+		layout_changed.emit()
+
+
+## Where Share and ⚙ sit: the end of the name row (ux §26.3), or on short screens the end of the pill row, U4's
+## shape, so the name keeps the whole row on the narrowest phone. The empty jar has no pill row: ⚙ joins the title.
+func _place_plate_buttons() -> void:
+	var home: HBoxContainer = status_row if _is_compact() and shown_variant != &"empty" else _name_row
+	for b: Control in [share_button, settings_button]:
+		if b != null and b.get_parent() != home:
+			b.reparent(home, false)
+
+
+## The strip's rect: the gutters, its bottom STRIP_GAP above the dock, or above the raised Feed's disc. It grows up
+## to its own height.
+func _place_strip() -> void:
+	if status_strip == null:
+		return
+	status_strip.anchor_left = 0.0
+	status_strip.anchor_right = 1.0
+	status_strip.anchor_top = 1.0
+	status_strip.anchor_bottom = 1.0
+	status_strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	status_strip.offset_left = _insets.gutter_left()
+	status_strip.offset_right = -_insets.gutter_right()
+	var bottom: float = -_insets.bar_gap() - BAR_HEIGHT - _disc_rise() - STRIP_GAP
+	status_strip.offset_bottom = bottom
+	status_strip.offset_top = bottom
+
+
+## Shown while it belongs on screen and the tag isn't tucked. While the jar is held it fades out with the tuck,
+## and it's gone once the tuck ends (or at once, if nothing tucks).
+func _show_strip() -> void:
+	if status_strip == null:
+		return
+	var held_gone: bool = _holding and _tuck <= 0.001
+	status_strip.visible = not _is_compact() and shown_variant != &"empty" and _tuck < 0.999 and not held_gone
+
+
+## How far the raised Feed's disc rises above the dock, held or not (the strip's place doesn't move while held).
+func _disc_rise() -> float:
+	return ActionBarButton.RISE if is_feed_raised() else 0.0
+
+
+## The hint showing or hiding, or the text size, changed the strip's height: the jar region and the lid pill follow.
+func _on_strip_resized() -> void:
+	if not status_pill.strip:
+		return
+	_place_lid_pill()
+	layout_changed.emit()
 
 
 func _info_label(label_name: String) -> Label:
@@ -618,10 +809,11 @@ func _on_name_block_input(event: InputEvent) -> void:
 		readings_pressed.emit()
 
 
-## The info line's text (QA's hook), or "" when it isn't on the plate. During a crossfade, the text it is
-## fading to. The trend icon is not in the text: the word after it is.
+## The readings' text (QA's hook), or "" when they aren't on the plate. During a crossfade, the text it is
+## fading to. The trend icon is not in the text: the word after it is. The chips show the same readings as the
+## line's rung of the same index (ux §22.1), so this is always the line's text, chips or not.
 func info_text() -> String:
-	if info_row == null or not info_row.visible or shown_variant == &"unnamed":
+	if info_row == null or not info_slot.present or shown_variant == &"unnamed":
 		return ""
 	return _info_target.replace(ICON_MARK, "")
 
@@ -643,12 +835,59 @@ func info_ladder() -> PackedStringArray:
 	return out
 
 
-## QA's hook: the width each rung of info_ladder() takes on screen in pt, the trend icon's box included. A
-## rung is shown when it's the first whose width is within name_block's width.
+## QA's hook: the width each rung of info_ladder() takes on screen in pt, as the chips (their pills and gaps) or
+## as the line (the trend icon's box included), whichever shows. A rung is shown when it's the first whose width is
+## within name_block's width.
 func info_widths() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	for raw: String in _ladder_raw():
-		out.append(_line_width(raw))
+	var ladder: PackedStringArray = _ladder_raw()
+	for i: int in ladder.size():
+		out.append(_rung_width(i, ladder[i], _info_chips))
+	return out
+
+
+## B's chips at 100% text on the normal plate (ux §26.3 rule 1). The line otherwise, the empty jar's included.
+func _use_chips() -> bool:
+	return shown_variant == &"normal" and not _larger_text()
+
+
+## A rung's width on screen, as chips or as the line.
+func _rung_width(rung: int, raw: String, chips: bool) -> float:
+	if not chips:
+		return _line_width(raw)
+	var w: float = 0.0
+	var readings: Array[Array] = _chip_set(rung)
+	var probe: InfoChip = info_chips.get_child(0) as InfoChip
+	for chip: Array in readings:
+		w += probe.width_for(chip[1])
+	return w + float(maxi(readings.size() - 1, 0) * info_chips.get_theme_constant(&"separation"))
+
+
+## The chips of a rung, each [art's icon, its text]. The same readings as the line's rung (ux §22.1): everything,
+## then without the weight, then the temperature (with its trend) and the day, then the short trend word, then the
+## trend icon alone. The first chip's icon is the trend's while the starter catches up with its place, so the
+## icon still carries the trend on the last rung. INFO_PLACE, INFO_AGE and INFO_WEIGHT are the readings card's
+## own keys.
+func _chip_set(rung: int) -> Array[Array]:
+	var out: Array[Array] = []
+	if _info_args.is_empty():
+		return out
+	var temp_icon: StringName = _info_args["trend_icon"]
+	if temp_icon == &"":
+		temp_icon = THERMO_ICON
+	var temp_text: String = _info_args["temp_text"]
+	match rung:
+		2:
+			out.append([temp_icon, temp_text])
+		3:
+			out.append([temp_icon, String(_info_args["temp_text_short"])])
+		4:
+			out.append([temp_icon, String(_info_args["temp_text_steady"])])
+		_:
+			out.append([temp_icon, Keys.format(EMPTY_KEY, _info_args)])
+	out.append([AGE_ICON, Keys.format(AGE_KEY, _info_args)])
+	if rung == 0:
+		out.append([WEIGHT_ICON, Keys.format(WEIGHT_KEY, _info_args)])
 	return out
 
 
@@ -696,11 +935,12 @@ func _line_width(raw: String) -> float:
 ## D-086, D-091: the place and its set temperature (whole °C) with the trend icon and word while the starter
 ## catches up, the calendar day in the player's care and the weight in whole grams, all from the snapshot
 ## (rule 2). Raw numbers: units and separators live in the copy. `fade`: a value change crossfades (ux 6A); a
-## resize or a text size change doesn't. The room is the name block's width.
+## resize, a text size change or a switch between chips and line doesn't. The room is the name block's width.
 func _apply_info(fade: bool) -> void:
 	if snapshot == null or info_line == null or name_block == null:
 		return
 	_info_args = _reading_args(snapshot)
+	var chips: bool = _use_chips()
 	var width: float = name_block.size.x
 	var ladder: PackedStringArray = _ladder_raw()
 	var raw: String = ""
@@ -708,34 +948,53 @@ func _apply_info(fade: bool) -> void:
 		_info_rung = i
 		raw = ladder[i]
 		# Before the first layout (width 0) the full form stands; the resize runs the ladder again.
-		if width <= 0.0 or _line_width(raw) <= width:
+		if width <= 0.0 or _rung_width(i, raw, chips) <= width:
 			break
 	name_block.accessibility_name = raw if snapshot.empty_jar else Keys.format(INFO_A11Y_KEY, _info_args)
 	var font_size: int = info_line.get_theme_font_size(&"font_size")
-	if raw == _info_target and font_size == _info_size:
+	var rung: int = _info_rung
+	if raw == _info_target and font_size == _info_size and chips == _info_chips:
 		return
+	var switched: bool = chips != _info_chips
 	_info_target = raw
 	if _info_tween != null and _info_tween.is_valid():
 		_info_tween.kill()
-	if not fade or not _can_fade_info():
-		_show_info(raw)
+	if not fade or switched or not _can_fade_info():
+		_show_info(raw, rung, chips)
 		info_row.modulate.a = 1.0
 		return
 	var half: float = (INFO_FADE_REDUCED_S if UiMotion.reduce else INFO_FADE_S) * 0.5 * UiMotion.time_scale
 	_info_tween = create_tween()
 	_info_tween.tween_property(info_row, "modulate:a", 0.0, half)
-	_info_tween.tween_callback(func() -> void: _show_info(raw))
+	_info_tween.tween_callback(func() -> void: _show_info(raw, rung, chips))
 	_info_tween.tween_property(info_row, "modulate:a", 1.0, half)
 
 
-## Lays a line out in the row: all of it in InfoText, or, with a trend icon, the part before it (its
-## trailing space becomes the icon box's lead), the icon, and the rest in InfoTail.
-func _show_info(raw: String) -> void:
+## Shows a rung: as B's chips, or as the line. The chips: one per reading of the rung. The line: all of it in
+## InfoText, or, with a trend icon, the part before it (its trailing space becomes the icon box's lead), the icon,
+## and the rest in InfoTail. While the chips show, the hidden line keeps the whole text in InfoText.
+func _show_info(raw: String, rung: int, chips: bool) -> void:
 	var parts: PackedStringArray = raw.split(ICON_MARK, true, 1)
 	var font: Font = info_line.get_theme_font(&"font")
 	var font_size: int = info_line.get_theme_font_size(&"font_size")
-	var iconed: bool = parts.size() > 1
+	var iconed: bool = parts.size() > 1 and not chips
 	_info_size = font_size
+	_info_chips = chips
+	info_chips.visible = chips
+	if chips:
+		var readings: Array[Array] = _chip_set(rung)
+		for i: int in info_chips.get_child_count():
+			var chip: InfoChip = info_chips.get_child(i) as InfoChip
+			chip.visible = i < readings.size()
+			if chip.visible:
+				chip.set_reading(readings[i][0], readings[i][1])
+		info_line.visible = false
+		info_line.clip_text = true
+		info_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_line.text = raw.replace(ICON_MARK, "")
+		info_icon.visible = false
+		info_tail.visible = false
+		return
 	info_icon.visible = iconed
 	info_tail.visible = iconed
 	if not iconed:
@@ -811,51 +1070,6 @@ class TrendIcon:
 			return
 		var s: float = float(font_size)
 		draw_texture_rect(_texture, Rect2(Vector2(_lead, (size.y - s) * 0.5), Vector2(s, s)), false, _color)
-
-
-## The pill sits in its own row so the gear can join it in the unnamed variant (ux §4).
-func _build_status_row() -> void:
-	_name_row = settings_button.get_parent() as HBoxContainer
-	var rows: Node = status_pill.get_parent()
-	status_row = HBoxContainer.new()
-	status_row.name = "StatusRow"
-	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# ux §22.1: the pill row is the gear's height, with or without the gear, so the gear leaving it for the
-	# empty jar's name row never changes the plate's height a second time.
-	status_row.custom_minimum_size = Vector2(0.0, settings_button.get_combined_minimum_size().y)
-	rows.add_child(status_row)
-	rows.move_child(status_row, status_pill.get_index())
-	status_pill.reparent(status_row, false)
-	var spacer := Control.new()
-	spacer.name = "Spacer"
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_row.add_child(spacer)
-
-
-## ux §21.6: the name row, the pill row and the hint each sit in a ClipSlot. The gaps between rows live
-## inside the slots (the row box has none), so a closing row takes its gap with it and the plate's end height
-## is the sum of the slots' end heights.
-func _build_slots() -> void:
-	var rows: VBoxContainer = top_plate.get_node(^"Rows") as VBoxContainer
-	rows.add_theme_constant_override(&"separation", 0)
-	name_slot = _wrap(rows, _name_row, 0.0)
-	status_slot = _wrap(rows, status_row, ROW_GAP)
-	hint_slot = _wrap(rows, hint_label, ROW_GAP)
-	for s: ClipSlot in slots():
-		s.retargeted.connect(_on_slot_retargeted)
-		# Deferred: the slot's tween still counts as running inside its own last callback.
-		s.settled.connect(_on_slot_settled, CONNECT_DEFERRED)
-
-
-func _wrap(rows: VBoxContainer, row: Control, gap: float) -> ClipSlot:
-	var at: int = row.get_index()
-	rows.remove_child(row)
-	var slot := ClipSlot.new(row, gap)
-	slot.name = "%sSlot" % row.name
-	rows.add_child(slot)
-	rows.move_child(slot, at)
-	return slot
 
 
 ## Row tweens run only on a plate that's on screen, laid out, not tucked, and with motion on (ux §21.6).
@@ -939,12 +1153,15 @@ func _build_lid_pill() -> void:
 
 ## Bottom right of the jar region: its right edge on the bar's right edge, its bottom 12 pt above the bar. If a
 ## wide label (large text on a narrow phone) would reach the raised Feed's disc, it sits 12 pt above the disc.
+## U5: with B's status strip on screen, it sits 12 pt above the strip instead (the jar region's bottom right).
 func _place_lid_pill() -> void:
 	if lid_pill == null:
 		return
 	var lift: float = 0.0
 	var feed: ActionBarButton = bar_button(&"feed")
-	if feed.raised:
+	if _strip_on():
+		lift = _disc_rise() + strip_space()
+	elif feed.raised:
 		var w: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
 		var pill_left: float = w - _insets.gutter_right() - lid_pill.get_combined_minimum_size().x
 		var disc_right: float = w * 0.5 + ActionBarButton.DISC * 0.5
@@ -973,7 +1190,10 @@ func set_holding(on: bool) -> void:
 	if on == _holding:
 		return
 	_holding = on
-	if not on and is_feed_raised():
+	# U5: the strip leaves with the tuck while held and comes back after, and bar_top() drops it at once.
+	_show_strip()
+	_place_lid_pill()
+	if not on and (is_feed_raised() or _strip_on()):
 		# bar_top() leaves out the disc while held, so the hold region ends at the hold bar's plate (ux §23.2). A
 		# layout change while held (a hint row growing) measured the main region without the disc, so it's measured
 		# again once the five actions are back. Deferred: UiRoot sends the main region right after this call, and
