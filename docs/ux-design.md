@@ -823,7 +823,7 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | Action bar | Feed, Smell, Inspect and Place are locked: dimmed with the 12 pt lock badge, as for `moldy`. A tap shows the toast `REASON_EMPTY_JAR` (**new**). Journal works: the closed chapter and its memorial page |
 | Events | None. There's no starter |
 | Start again | Opens naming in its restart version: `NAME_BTN_PICK` ("Pick for me") picks the current suggestion and confirms in 1 tap (D-047). The restart story page is not shown again: the player already read it before choosing "Not today" |
-| New starter | The jar fills: a 600 ms crossfade from empty to the new starter with `starter_new` (0.9 s, played by T2 from the fill animation), then the band snaps on with `band_snap` and a firm haptic. Reduce motion: a 300 ms crossfade. First restart: M.'s spare, cold `dormant`; later ones: a friend's spoonful at its peak (mechanics §8.2). The HUD returns to normal |
+| New starter | The jar fills: a 600 ms crossfade from empty to the new starter with `starter_new` (0.9 s, played by T2 from the fill animation), then the band snaps on with `band_snap` and a firm haptic. Reduce motion: a 300 ms crossfade. First restart: M.'s spare, cold `dormant`; later ones: a friend's starter, freshly fed, at its peak (the `restart` preset, 150 g; mechanics §8.2, game-copy §3.10). The HUD returns to normal |
 | Taps | "Start again" → "Pick for me" = 2 |
 
 ---
@@ -837,7 +837,7 @@ The empty jar is a real state (D-059): the discard is committed at "Discard", an
 | Scrim | with the sheet, ink at 0% → 30% | linear | same |
 | Card in / out | 280 / 200 ms, 24 pt slide + fade | `CUBIC` out / in | fade only |
 | Toast in / out | 220 / 180 ms, 12 pt slide + fade | `CUBIC` out / in | fade only |
-| Button press | scale 0.96: 80 ms in, 120 ms out | `QUAD`, `EASE_OUT` | color change only |
+| Button press | scale 0.96: 80 ms in, 120 ms out. B's sticker buttons (Primary, Secondary, the raised Feed) instead move 3 pt down onto a 1 pt drop edge, instantly (§26.2.1, D-133) | `QUAD`, `EASE_OUT` | color change only (the sticker buttons' still twins: the fill 8% darker) |
 | Chip select | 120 ms | `QUAD`, `EASE_OUT` | instant |
 | Status change | 250 ms crossfade + one 1.06× pulse | `BACK`, `EASE_OUT` | crossfade only |
 | Camera: double-tap reset | 350 ms | `CUBIC`, `EASE_OUT` | 150 ms crossfade cut |
@@ -2207,7 +2207,7 @@ One framing for the whole feed: the **counter view**. The camera only leaves it 
    │  ╰────╯       │148 g│     [white]   │  the scale's display: the jar's total
    │ (lid)         ╰─────╯               │
 507│             ⟋spoon═══               │  spoon in front, handle to the front right
-519│ [  Do it for me  ] [    Lid on    ] │  pill row 56 (§25.6). Lid off and changed: Lid on is primary
+519│ [  Do it for me  ] [    Lid on    ] │  pill row 56 (§25.6). The lid button is always primary (D-133)
 587│ ╭─────────────────────────────────╮ │  counter bar 72, in the action bar's place
    │ │ Pour out  Flour   Water   Stir  │ │  4 hold buttons, about 84 pt each
 659│ ╰─────────────────────────────────╯ │  bottom = safe bottom + 8
@@ -2351,12 +2351,11 @@ A player who never touches the jar can feed fully with buttons. Each button runs
 
 | State | Left | Right |
 |---|---|---|
-| Lid on (the opening state) | "Do it for me", primary | "Lid off", secondary |
-| Lid off, nothing changed | "Do it for me", primary | "Lid on", secondary |
-| Lid off, something changed | "Do it for me", secondary | "Lid on", primary |
-| "Do it for me" running | "Skip", secondary, from the second feed ever | "Lid on", disabled |
+| Lid on (the opening state) | "Do it for me", secondary | "Lid off", primary |
+| Lid off | "Do it for me", secondary | "Lid on", primary |
+| "Do it for me" running | "Skip", secondary, from the second feed ever (hidden on the first) | "Lid on", secondary and disabled |
 
-The emphasis swap is fill against outline plus the label, never color alone. "Lid on" is the 0.8 s assist. When anything is loose, it stirs first (1.0 s, 2 circles; sourdough-scientist), then commits (§25.9).
+**Phase 8 (D-133, as built in `counter_controls.gd`): no emphasis swap.** The lid button is always the PrimaryButton (butter, ink edge) and "Do it for me" always the SecondaryButton (white, ink edge). The lid is the step the player takes with their own hands, and D-115 made hands-on the main path, so it carries the emphasis. "Do it for me" is the assist, one tap away but never the loudest thing. This replaces 6D's swap, where "Do it for me" was primary until something changed. While a lid move runs, the lid button is disabled; "Do it for me" is disabled until the counter can take it (150 ms after the Feed tap). Primary against Secondary is a fill, a label and a position, never color alone. "Lid on" is the 0.8 s assist. When anything is loose, it stirs first (1.0 s, 2 circles; sourdough-scientist), then commits (§25.9).
 
 **"Do it for me"** (game-designer, mechanics §16):
 - The targets are last time's feed (keep, each flour's grams, water, hooch choice), fixed when the counter opens. The first feed ever is 50 g kept, 50 g `white_bread` and 50 g water.
@@ -2630,7 +2629,7 @@ Narrative's lines are in the catalog (92ce600, then 95c8e9c to e86fc4a). At 100%
 | LivePlate | Plate + IconButton ✕ | Width − 32, 72 to 168 tall (§25.7) | shown |
 | CounterBar | The action bar's plate, 4 HoldBarButtons | 72 | shown, hidden |
 | HoldBarButton | ActionBarButton with 6C's hold fill | About 84 × 72 | normal, pressed, holding (the fill tracks the pour), disabled |
-| Pill row | PrimaryButton and SecondaryButton, half width each | 56 | as §17. The emphasis swaps by state (§25.6) |
+| Pill row | PrimaryButton and SecondaryButton, half width each | 56 | as §17. The lid button is always Primary, "Do it for me" always Secondary (§25.6, D-133) |
 | FlourTray | Card with hold chips in 2 columns | Chips about 159 × 56 | Tray: open, closed. Chip: rest, pressed, holding, current (✓ and accent fill) |
 | Handle | SkipPill style, chevron icon 16 | 36 drawn, 44 hit, 64 to 160 wide | shown, pulsing (first time) |
 | PropTag (tooltip, pour tag) | Toast style, smaller | Body 16, padding 10 × 6, radius 12, at most 280 wide | entering, shown, exiting |
@@ -2763,9 +2762,28 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 - **`select` cobalt #2B4FA0 for marks: confirmed.** The toggle that's on, a chosen chip or option, the open action's pill, the new dot and the Feed emphasis halo and dot must read as shapes at 3:1. Butter can't (1.63:1 on white), and cobalt is 7.70 on white, 6.79 on surface_alt, 7.12 on the day plate over the wall and 5.97 on the night plate. Butter stays the primary action's fill. Two conditions:
   - A `select` mark always sits on a plate, a sheet or a button, never straight on the scene: cobalt on B's cobalt wall is 1.10:1. The Feed emphasis dot sits inside the raised Feed button's circle or on the dock. Where the halo ring crosses the scene it's decoration only, because the dot and the hint carry the meaning (§4).
   - `select` and the `rest` tone (#2D5C9E) are nearly the same blue (1.15:1 apart). That's fine, because status never relies on hue (rule 7): the rest tone only colors the status disc and icon, always with the word, and no `select` mark sits in the status strip or the pill.
-- **PrimaryButton's 2 pt ink edge (U1): as §26.3.** The 4 pt drop edge and the pressed move come in U3.
-- **SecondaryButton needs a fill in U3.** In U1 it's an outline on a clear fill, so on the counter (§25.6's pill row) its label sits straight on the 3D scene. T3a's Mac capture shows a disabled "Lid off" in `disabled` gray over the counter. That breaks this section's plate rule. B's SecondaryButton is white (#FFFFFF) with the 2 pt ink edge and the 4 pt drop edge (`b.css`), in every state, disabled included (a disabled one keeps the white fill, with an outline-color edge, no drop edge and a `disabled` label).
-- **Shadow alpha:** 0.18 until U3 (the round's value). The mockups use navy at 0.26 (y 10, blur 26). ux settles B's value on U3's captures in wave 2, once art's B kitchen is in, because the shadow reads against the scene.
+- **PrimaryButton's 2 pt ink edge (U1): as §26.3.** U3 added the 4 pt drop edge and the press (below).
+- **SecondaryButton is white in every state (U3, as built).** In U1 it was an outline on a clear fill, so on the counter its label sat straight on the 3D scene. U3 gives it B's white (`surface`, #FFFFFF) fill, the 2 pt ink edge and the 4 pt drop edge in every state. A disabled one keeps the white fill, with an outline-color edge, no drop edge and a `disabled` label, so it still sits on its own plate over the scene.
+- **Shadow alpha 0.18: settled (ux, 2026-12-23).** The mockups use navy at 0.26 (y 10, blur 26). T3a's 0.26 captures (`build/qa/layout/20261223-002305*`) weren't on disk, so I judged from the main checkout's layout matrix run of 03:15 (Mac estimate, "RESULT: PASS (27 views, 0 failed, 0 crashed)"): the SE 3 at 100% and 150% and the 17 Pro Max at 100%, main, counter and Settings. At 0.18 the shadow reads under the strip and the dock on the cream counter, and lightly under the tag over the cobalt wall. The plates already separate by their white fill and edges, so the shadow is depth, not contrast. 0.26 would darken the counter under the dock and muddy it, for no gain. 0.18 stays (D-133 accepted T3a's call; this closes §26.14's open row).
+
+**B as built (T3a, U3 to U5; code is the truth: `type_scale.gd`, `ui_fonts.gd`, `theme_builder.gd`):**
+
+| Type role | 100% / 125% / 150% | Face | Used by |
+|---|---|---|---|
+| `NAME` | 27 / 30 / 33 | Fraunces Black (900, SOFT 100, opsz 72) | The name in the tag (`NameLabel`). Beside Share and ⚙, a 16-character name fits whole at every size: at 125% and 150% it may shrink to 23 pt (85% of the 100% size), never below |
+| `SHEET_TITLE` | 24 / 28 / 32 | Fraunces Black | Sheet titles (`SheetTitleLabel`) |
+| `TITLE` | 20 / 25 / 30 | Figtree SemiBold | `TitleLabel`, `ValueLabel` |
+| `BUTTON` | 17 / 21 / 26 | Figtree Bold; ExtraBold for the status word | Buttons, `LinkRow`, `ToggleRow`, the strip's and the pill's word |
+| `BODY` | 16 / 20 / 24 | Figtree Regular; SemiBold for `SectionLabel`, Medium for `InfoChipLabel`, Bold for `ChipButton` | Body, hints, toasts, reasons, the info chips and line |
+| `BAR_LABEL` | 14 / 16 / 16 | Figtree Bold; ExtraBold under the raised Feed | The dock's labels |
+| `BAR_POPUP` | 28 at every size | Figtree Bold | The dock's popup label |
+
+- **Fraunces only for the name and sheet titles,** Figtree for everything else. Line heights: body 1.35, title 1.2. Fraunces' line box is trimmed 2 pt at the top and the bottom (`DISPLAY_LINE_TRIM`), so the name row is no taller than its letters need. That trim is part of why U4 keeps D-043's floor with a real margin.
+- **No letter spacing anywhere in the UI.** The mockups' tracking isn't applied (D-133). The only tracking in the build is the share card's "DAY" sticker (`DAY_TRACK` 2, §26.4.1), which isn't UI.
+- **Sticker buttons** (PrimaryButton, SecondaryButton, the raised Feed): a 2 pt ink edge (`OUTLINE_W`) and a 4 pt ink drop edge (`STICKER_DROP`). **Pressed: an instant 3 pt move down onto a 1 pt drop edge** (`STICKER_PRESS_MOVE`, `STICKER_PRESS_DROP`), with no tween (D-133: "an instant press move"). They don't take UiMotion's 0.96 scale. **Reduce motion:** the Theme's still twins (`PrimaryButtonStill`, `SecondaryButtonStill`): no move, the fill 8% darker. The twin is picked again on every press, because the setting can change while a button shows. A button whose owner sets another type (the HUD's "Put lid on" pill, `LidPill`) keeps its type and the scale press.
+- **Radii:** plates 22 (`PLATE_RADIUS`), the dock 36 (`BAR_RADIUS`), cards 22 (`CARD_RADIUS`), sheets 24 (`SHEET_RADIUS`). Sticker buttons, icon buttons, chips, the status pill and the lid pill are fully round (`PILL_RADIUS`); the strip is 20 and the info chips 15.
+- **Shadow:** ink at 0.18 (`UiPalette.SHADOW_ALPHA`), offset y 10, size 26 under plates; sheets cast theirs upward (y −10, size 30).
+- **Icon buttons:** the HUD tag's Share and ⚙ are 44 pt surface_alt discs with a 44 pt hit (`IconButton.PLATE_SIZE`). Sheet and counter close buttons stay 48 pt (`IconButton.SIZE`, D-134).
 
 **Checks that matter:**
 - Over the scene, every plate holds: B's ink on a 0.95 white plate over the cobalt wall is 14.87, ink_muted 6.82. A's ink_muted on its 0.93 plate over sage is 7.56. C's ink on its 0.9 plate over the brightest wood is 12.93.
@@ -2797,8 +2815,8 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 ┌──────────────────────────────────────┐
 │ 9:41          ▬▬▬▬▬           ▮▮ ◔ ▭ │  safe top 47
 │ ┌──────────────────────────────────┐ │  55  top tag, white 0.95, radius 22
-│ │ Bramble                  (⇪) (⚙) │ │      name Fraunces 900 27, buttons 40 drawn / 44 hit
-│ │ [Counter 22 °C] [Day 42] [148 g] │ │      3 info chips with icons, 30 tall, ink 16 on surface_alt
+│ │ Bramble                  (⇪) (⚙) │ │      name Fraunces Black 27, Share and ⚙ 44 pt discs
+│ │ [Counter 22 °C] [Day 42] [148 g] │ │      3 info chips, 30 tall, all three or none (U5)
 │ └──────────────────────────────────┘ │  153
 │                                      │
 │               ( jar )                │  jar region 153 to 638 (485 pt, 57%)
@@ -2806,8 +2824,8 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 │              counter                 │
 │                                      │
 │ ┌──────────────────────────────────┐ │  638 status strip, white 0.95, radius 20
-│ │ (✦) At its peak                › │ │      tone disc 38 + white icon, word 17 ink,
-│ │     Tall, domed, at its best     │ │      hint 16 ink_muted. Tap: status explainer
+│ │ (✦) At its peak              • › │ │      tone disc 38 + white icon, word 17 ink,
+│ │     Tall, domed, at its best     │ │      hint 16 ink_muted, new dot, chevron. Tap: explainer
 │ └──────────────────────────────────┘ │  696
 │                 ╭────╮               │  704 Feed button, 68 round, butter, ink edge
 │ ┌──────────────│ ** │──────────────┐ │  730 dock, white 0.95, radius 36
@@ -2823,37 +2841,84 @@ Text needs 4.5:1 and non-text 3:1. "On surface" means on the plate color. Tones 
 - Feed moves to the center of the dock and rises above it. It's in E for a right or left thumb on every phone. Today it sits far left, in S on the Pro Max (§5).
 - The dock reads Smell, Inspect, **Feed**, Place, Journal on screen. vision.md records it (D-128). The canonical action ids and their order don't change, and the screen order has no gameplay meaning.
 
-**Measured positions, 100% text** (top: safe area + 8; bottom: §2's gaps of 8 on the SE, 42 elsewhere):
+**Positions, 100% text.** The 390 × 844 column is the design estimate (top: safe area + 8; bottom: §2's gaps of 8 on the SE, 42 elsewhere). The SE 3 and 17 Pro Max columns are as built, measured by the layout matrix (main checkout, 2026-12-23 03:15, Mac estimate, "RESULT: PASS (27 views, 0 failed, 0 crashed)"; QA's AC-50.7 run on ade3984 matched):
 
-| Part | iPhone SE 375 × 667 | 390 × 844 | 17 Pro Max 440 × 956 |
+| Part | iPhone SE 375 × 667 (built) | 390 × 844 (estimate) | 17 Pro Max 440 × 956 (built) |
 |---|---|---|---|
-| Top tag | 28 to 126 | 55 to 153 | 70 to 168 |
-| Jar region | 126 to 495: 369 pt (55%) | 153 to 638: 485 pt (57%) | 168 to 750: 582 pt (61%) |
-| Status strip | 495 to 553 | 638 to 696 | 750 to 808 |
-| Feed button | 561 to 629 | 704 to 772 | 816 to 884 |
+| Top tag | 28 to 116 (the info line, no chips) | 55 to 153 | 70 to 168 (3 chips) |
+| Jar region | 116 to 521: **405 pt (60.7%)** | 153 to 638: 485 pt (57%) | 168 to 750: **582 pt (60.9%)** |
+| Status strip | 521 to 579 (with the hint) | 638 to 696 | 750 to 808 |
+| Feed button | in the dock (rule 3) | 704 to 772 | 816 to 884 (the dock's top less the 26 pt rise) |
 | Dock | 587 to 659 | 730 to 802 | 842 to 914 |
 | Today's jar region, for comparison | 415 (62%) | 531 on the 17e (63%) | 628 (66%) |
 
+At 150% on the SE 3 (built): tag 28 to 125, jar region 125 to 523, **398 pt (59.7%)**, the line on §22.1's rung 2, `INFO_LINE_NO_WEIGHT` ("Counter 22 °C · Day 48"; the matrix logs rungs from 0, so it prints rung=1), the strip word only. Every view keeps D-043's floor (55%; 51% on 360 × 640 at 100%, 45% at 150%), which `test_hud_layout.gd` checks on every profile.
+
 The camera frames the jar to the region between the tag and the strip, as §2 does today. art-director's B home render frames the jar inside that band (206 to 604 pt), clear of the strip.
 
-**Larger text** (§26.6 maps the iPhone's Text Size to 100%, 125% or 150%). Three compact rules keep the jar region at D-043's floor or above:
-1. At 125% and 150%, the three chips become one info line (as A), up to 2 lines.
+**U5 as built (T3a, 1828e23; QA's AC-50.6 and AC-50.7):**
+- **The info chips: all three readings or none** (the coordinator's ruling A, after QA-P8-11). Three chips, 30 pt tall, radius 15, Figtree Medium 16 ink on surface_alt, each with an ink_muted 16 pt icon (`info_thermo`, `info_calendar`, `info_weight`; while trending, `info_warming` or `info_cooling` takes the thermometer's place), 6 pt apart. Chip 1 is `INFO_PLACE` ("Counter, 22 °C"), then `INFO_AGE` and `INFO_WEIGHT`. They show only at 100% text, and only when all three fit the tag in one row (rung 0's width). Otherwise the tag shows 6A's info line, one line, with §22.1's fit ladder unchanged: its rung 2 drops the weight. At 100% the line shows on the SE 3 and 360 × 640 for everyday readings ("Counter, 22 °C", "Day 12", "148 g" need 322 pt of chips; the SE's tag has 311 pt), and on every phone while the temperature is trending (the trend words make chip 1 too wide, proposal (a) in §26.3.1). With the line, 100% steady always shows the weight (AC-50.6).
+- **The status strip** sits 8 pt above the dock, or above the raised Feed's disc, on screens 660 pt tall and up (`STRIP_MIN_SCREEN_H`). One button, at least 56 tall (58 with the hint), 12 pt padding: a 38 pt tone disc with a white 22 pt icon, the word (Figtree ExtraBold, `BUTTON` size, ink), the hint under it at 100% text only (one line, clipped if long; the widest of the 25 hints is 204 pt in the SE's 235), a 22 pt chevron, and the new dot inside the plate's top right. `unhealthy` and `moldy` get a 3 pt tone border and the filled icon, as the pill does (§4). A tap opens the status explainer. It hides while the jar is held and on the empty jar. The HUD's "Put lid on" pill sits 12 pt above it (AC-50.7).
+- **360 × 640** keeps the status pill in the tag (word only), with no strip: a strip would leave the jar 316 pt (49%), under D-043's 51%.
+- **Feed rises above the dock only on screens 700 pt and up** (`FEED_RISE_MIN_H`), at every text size. The SE (667 pt) keeps Feed in the dock at 100% too: raised, its region would be 369 pt, only 2 pt over the 55% floor with the strip, so the build keeps a real margin instead. In the dock, Feed is a slot like the others, with no butter disc (see §26.14's open decision).
+- **On short screens,** Share and ⚙ move to the pill's row under the readings (360 × 640).
+- **The name** fits one line beside Share and ⚙: at 125% and 150% it may shrink to 23 pt, never below (§26.2.1).
+
+**Larger text** (§26.6 maps the iPhone's Text Size to 100%, 125% or 150%). Three compact rules keep the jar region at D-043's floor or above. As built:
+1. At 125% and 150%, the tag shows 6A's info line, never the chips, with §22.1's ladder (one line; its rung 2 drops the weight).
 2. At 125% and 150%, the strip drops its hint and shows the word only. The hint is one tap away in the status explainer, behind the strip's chevron.
-3. On the SE at 125% and 150%, the Feed button sits inside the dock instead of rising above it.
+3. Feed rises only on screens 700 pt tall and up, at every size (above). The design said "the SE at 125% and 150%"; the build keeps the SE's Feed in the dock at 100% too.
 
 | Text | iPhone SE | 390 × 844 | 17 Pro Max |
 |---|---|---|---|
 | 125% | tag 28 to 152, strip 523 to 579, jar 371 pt (56%) | tag 55 to 179, strip 640 to 696, jar 461 pt (55%) | tag 70 to 194, strip 752 to 808, jar 558 pt (58%) |
-| 150% | tag 28 to 166, strip 523 to 579, jar 357 pt (54%) | tag 55 to 193, strip 640 to 696, jar 447 pt (53%) | tag 70 to 208, strip 752 to 808, jar 544 pt (57%) |
+| 150% | **built: tag 28 to 125, strip 523 to 579, jar 398 pt (59.7%)** | tag 55 to 193, strip 640 to 696, jar 447 pt (53%) | tag 70 to 208, strip 752 to 808, jar 544 pt (57%) |
 
-These are estimates from the type scale (name line 34/42/46, body line 20/26/31, word line 22/26/32). T3's layout matrix measures them. D-043 accepts 51% on the smallest phone, so all of them pass.
+The other cells are estimates from the type scale (name line 34/42/46, body line 20/26/31, word line 22/26/32), made before the line replaced the chips above 100%, so the real tags are shorter and the regions larger. D-043 accepts 51% on the smallest phone, so all of them pass. D-109's matrix runs the SE at 150%; 125% and the middle phones run with `--texts=` and `--devices=` when needed.
 
 **Other B rules:**
-- The sticker edge: PrimaryButton, SecondaryButton and the Feed button have a 2 pt ink border and a 4 pt ink drop edge. Pressed: the button moves down 3 pt and the drop edge shrinks to 1 pt (80 ms in, 120 ms out, `QUAD` `EASE_OUT`). Reduce motion: no move, the fill darkens 8% instead.
+- The sticker edge: PrimaryButton, SecondaryButton and the raised Feed button have a 2 pt ink border and a 4 pt ink drop edge. Pressed: the button moves down 3 pt onto a 1 pt drop edge, instantly, with no tween (as built, D-133; the design's 80 ms in, 120 ms out was dropped). Reduce motion: no move, the fill darkens 8% instead (the still twins, §26.2.1).
 - Locked actions (`moldy`, the empty jar): the dock slot dims and shows the 12 pt lock badge, as today. The Feed button turns surface_alt with an ink_muted icon and keeps its edge, so it still reads as a button that explains itself on tap.
 - `unhealthy` and `moldy` give the strip a 3 pt tone border and a filled icon, as the pill does today (§4).
-- The empty jar: the tag shows `EMPTY_JAR_TITLE` with ⚙ only (no chips, no share), no strip, and the empty-jar card sits above the dock.
+- The empty jar: the tag shows `EMPTY_JAR_TITLE` with ⚙ (no Share) and keeps 6A's place line, `INFO_PLACE` ("Counter, 22 °C", never a trend; §22.1, AC-38.9, D-095), so the temperature is always on screen. No chips, no strip, and the empty-jar card sits above the dock.
 - Night: the cobalt wall darkens with the scene's tint (art). As today (§16.1's night surface), plates and sheets switch to a softer surface at night. B's is #E6EBF3: ink 13.43, ink_muted 6.16, outline 3.03.
+
+#### 26.3.1 Two proposals for the readings (not built in Phase 8; for the user's review after the iPhone session)
+
+Both are ux's proposals, not decisions. Neither changes the sim, the readings card or `INFO_LINE_A11Y`, which keep every word. Widths below are my measurements (Godot 4.7.2 headless, Figtree's own advances at wght 400 for the line and 500 for the chips, a Mac measure, not the HUD's live nodes). A chip is its text plus 39 pt (8 + 10 padding, the 16 pt icon, a 5 pt gap), with 6 pt between chips. The tag's readings block is 311 pt on the SE 3 (296 on 360 × 640), 326 on 390-wide phones, 338 on the 17 Pro and 376 on the 17 Pro Max.
+
+**(a) Chips while the temperature is trending.** Today chip 1 is `INFO_PLACE` with the trend in `{temp_text}`: "Counter, 22 °C cooling down" is a 246 pt chip, and with "Day 12" (87) and "148 g" (78) the row needs 423 pt. That fits no supported phone, so for the hour or so after every place change (up to about 3.3 h, D-091) the tag switches from chips to the line and back. The row also changes height (the built tag is 98 pt with chips on the Pro Max and 88 pt with the line on the SE), so the jar region grows and shrinks by about 10 pt twice per move.
+
+| Option | Chip 1 while trending | Row width, Counter, Day 12, 148 g | Where the chips stay |
+|---|---|---|---|
+| Today | "Counter, 22 °C cooling down" | 423 pt | Nowhere |
+| (a1) the short trend word | "Counter, 22 °C cooling" | 379 pt | Almost nowhere: Counter misses the Pro Max's 376 by 3 pt, Window sill and Proofing box by more. Only "Fridge, 4 °C cooling" (357 pt) fits, on the Pro Max |
+| (a1') the short word, no place | "22 °C cooling" | 312 pt | The 390-wide phones and up for most readings; not the SE (311). "30 °C warming" at Day 365 needs 333, so 390-wide phones lose it there |
+| **(a2) the trend icon only** | "Counter, 22 °C" with `info_cooling` or `info_warming` in place of the thermometer (the build already swaps the icon) | 322 pt, the same as steady | **Wherever the steady chips show.** Nothing moves on a place change |
+
+**Recommendation: (a2).** The tag keeps one shape through a move, and the trend is still on screen as a shape: art's thermometer with an up or down arrow (rule 7: shape, not color). The words stay one tap away in the readings card (with `READINGS_TREND_NOTE`) and in the tag's accessible text. The cost: in chip form the word "cooling down" isn't on screen for that hour, and older players must read the arrow. That extends D-095's rule ("the trend word shortens but never drops") with a second exception, for chips only; the line keeps the word. So it needs the user's yes. **Check it in the iPhone session:** after a move to the fridge, ask the user what the first chip says. If the arrow doesn't read at 16 pt, the fallback is (a1') on the phones it fits. **Needs:** no new copy and no new icon (`info_warming`, `info_cooling` exist). Art checks the arrow reads at the chip's 16 pt in ink_muted (its stroke is 1.3 pt there); only if it doesn't would art draw a chip-size pair with a bolder arrow. T3a: chip 1 takes `INFO_PLACE` with the steady `{temp_text}` and the trend icon, and the chip fit measures that. QA: AC-50.6 adds "while trending, chips show where steady chips show".
+
+**(b) Option B for the fit ladder: the place drops before the weight.** Today §22.1's rung 2 drops the weight and keeps the place. But the user's 6A ask (D-086) was temperature, age and weight always in view; the place wasn't in it, and the place is the scene itself (the places set, D-059), one tap away in the readings card and the Place sheet. Option B adds rungs that drop the place, and shorten the trend word, before the weight:
+
+| Rung | Renders | Key |
+|---|---|---|
+| 1 | Place temperature (trend) · age · weight | `INFO_LINE` (as today) |
+| 2 (new) | Temperature (trend) · age · weight: "22 °C · Day 48 · 150 g", "22 °C ↓ cooling down · Day 12 · 148 g" | **new** `INFO_LINE_NO_PLACE` "{temp_text} · Day {day} · {grams} g" |
+| 3 (new) | As 2, with the short trend word: "22 °C ↓ cooling · Day 12 · 148 g". Only while trending | `INFO_LINE_NO_PLACE` with `INFO_TREND_*_SHORT` |
+| 4 to 6 | Today's rungs 3 to 5 (`INFO_LINE_SHORT`: the full word, the short word, the icon only) | as today |
+
+`INFO_LINE_NO_WEIGHT` (the place without the weight) leaves the ladder, because the place now always drops first.
+
+| Case (measured as above) | Today | Option B |
+|---|---|---|
+| SE at 150%, steady, Counter | "Counter 22 °C · Day 48" (the full line is 325 pt, over 311) | "22 °C · Day 48 · 150 g" (231 pt): **the weight stays** |
+| SE at 125%, steady, Proofing box, Day 365 | "Proofing box 30 °C · Day 365" (the full line is 323 pt) | "30 °C · Day 365 · 776 g" (204 pt) |
+| SE at 100%, trending | "Counter 22 °C ↓ cooling down · Day 12" (the full line is 333 pt with the icon) | "22 °C ↓ cooling down · Day 12 · 148 g" (270 pt) |
+| SE at 125%, trending | no weight (rung 3 or 4) | "22 °C ↓ cooling · Day 12 · 148 g" (282 pt) |
+| SE at 150%, trending | `INFO_LINE_SHORT`, no weight | the same line: rung 3 needs 337 pt, so it falls through to today's rungs |
+| Pro Max at 100%, steady or trending | the full line | the full line (unchanged) |
+
+**Recommendation: adopt Option B.** It keeps all three of the user's readings on screen in most of the cases where today's ladder loses the weight, and it only gives up the one part that the scene already shows. The steady SE at 150% case is the one that matters most: it's what players with large system text see every day. **Needs:** narrative writes `INFO_LINE_NO_PLACE` (proposed wording "{temp_text} · Day {day} · {grams} g", limit 60 like `INFO_LINE`) and retires `INFO_LINE_NO_WEIGHT` in the same merge as the code (D-095's rule), then `check_copy.py` and `build_catalog.py`. T3a changes `INFO_LADDER`. QA updates AC-38.15 and AC-50.6 (rung 2 keeps the weight and drops the place). D-092 and D-095 get a line each.
 
 ### 26.4 Sharing
 
@@ -2901,12 +2966,12 @@ These are estimates from the type scale (name line 34/42/46, body line 20/26/31,
 
 | Slot | Content | Source and rule |
 |---|---|---|
-| Jar | The live jar in art's fixed card rig (art §25.4): its own `World3D`, a plain backdrop, the card's own lights and camera, at the player's current turn. Never the place's light (settled, P8-OD-8) | **The live state only**, a copy of `VisualMapper.from_state()` for the state the words come from (rule 2, architecture §18.2). Never a staged look: the mockups' `at_peak` jar was a sample, not a rule |
-| Name | {name}, Fraunces, auto-fit to 85% before it ellipsizes | as the HUD |
+| Jar | The live jar in art's fixed card rig (art §25.4): its own `World3D`, a plain backdrop, the card's own lights and camera, at the player's current turn. Never the place's light (settled, P8-OD-8). **As built (T3b, 8b9ce6d):** the picture is scaled so the jar (`JAR_PX`, its bounds over every cover, so the size never changes with the cover) fits between the title block (8 pt below it) and the status pill (6 pt above it), centered on the card's axis and never larger than the rig's framing: about 0.75 (0.747) with a 1-line name, about 0.63 with 2. The card around the picture takes the picture's own corner color, so the edge never shows. **No text ever sits on the jar** (D-134): `test_phase8_share_card_layout.gd` checks the name, its line, the sticker, the ribbon, the pill, the stats panel and the wordmark against the jar's rect, with air, for a short name, two long names on 2 lines, the honest card and every status word | **The live state only**, a copy of `VisualMapper.from_state()` for the state the words come from (rule 2, architecture §18.2). Never a staged look: the mockups' `at_peak` jar was a sample, not a rule |
+| Name | {name}, Fraunces Black, 36 pt on the card's 360 pt canvas. Too long for one line: it shrinks, down to 85%. Still too long: **it wraps to 2 lines at 85%** instead of an ellipsis, and the jar moves down to make room. Only a name past 2 lines would ellipsize (as built, T3b 8b9ce6d) | as the HUD |
 | Line under the name | The stage word · `CARD_SINCE`, like "Steady · since Nov 11, 2026" | game-copy §3.9.2's mapping table: `young`, `steady` and `mature` show `CARD_STAGE_YOUNG`, `_STEADY` and `_MATURE`, and `seasoned` also shows "Mature". The card never says "Seasoned", and code maps the id through the table, never by building the key |
-| Day | The sticker: `CARD_DAY_BADGE` over the numeral. Up to 4 digits | The info line's Day count (D-090), days owned. The catalog says "Day", because the voice rule allows no all caps. **The sticker's label renders it in capitals** with its Label's `uppercase` flag, as the mockup's "DAY", tracked about 12% (1.6 px at 13 px). Only the sticker: every other "Day" reads in sentence case |
+| Day | The sticker: `CARD_DAY_BADGE` over the numeral. Up to 4 digits | The info line's Day count (D-090), days owned. The catalog says "Day", because the voice rule allows no all caps. **The sticker's label renders it in capitals** with its Label's `uppercase` flag, as the mockup's "DAY", tracked 2 pt at 13 pt (`DAY_TRACK`, about 15%), the build's only letter spacing. Only the sticker: every other "Day" reads in sentence case |
 | Ribbon | `CARD_RIBBON_7`, `_30`, `_100`, `_365` ("First week", "First month", "100 days", "First year"), joined to the sticker | On those days only. Never on the honest card. Marks time together, never quality (game-copy §3.9.2) |
-| Status | The live icon plus word, in its tone, as a pill | The same winner as the HUD (§4) |
+| Status | The live icon plus word, as a pill **below the jar, on the slab** (left, 34 pt tall, 12 pt above the stats panel). As built (D-134, T3b with T3a's `StatusPill.on_card`): the normal and peak states take B's white pill with the filled icon; the care and stop states keep the HUD's own look (tone, border), so the card never softens them | The same winner as the HUD (§4) |
 | Stats, 3 tiles | Tallest rise "2.4×" (`PlayerHistory.best_rise`, label `MEMORIAL_STAT_BEST`), Last feed "1:2:2 · rye" (`CARD_STAT_LAST_FEED`, the flour as `FLOUR_SHORT_*`, or `FLOUR_SHORT_BLEND` for 2 or more flours), the place word `LOC_*` with `PLACE_TEMP_C` | gd §17.2. Last feed reads **this starter's own journal**, never `PlayerHistory.last_feed`, which carries over to a new starter (gd). A tile with no data yet (Day 1, no peak or no feed) is left out, with no placeholder, and the others widen |
 | Wordmark | `CARD_WORDMARK`, "Sourdough", its own key through `tr()` (rule 3) | "Sourdough" until a store name is set (D-128) |
 
@@ -2933,10 +2998,10 @@ The rules are game-designer's (mechanics §17.3) on architecture §18.3's plan. 
 
 | Part | Spec |
 |---|---|
-| Settings | Two rows at the top of Settings (§26.6): `SETTINGS_SHARE_REMINDER` (toggle) and `SETTINGS_SHARE_TIME` (LinkRow with the time as its value, "6:00 PM"). The time row hides while the toggle is off. The toggle mirrors the warning alert's states when iOS says no (§21.5): off, with the `NOTIF_PERM_DENIED_NOTE` sub line and "Open iOS Settings". **Changing the toggle here also sets `share_offer_seen`** (architecture §18.3), so the offer card never shows after it, and turning it on asks iOS in context, as the warning alert row does |
+| Settings | Two rows at the top of Settings (§26.6): `SETTINGS_SHARE_REMINDER` (toggle) and `SETTINGS_SHARE_TIME` (LinkRow with the time as its value, "6:00 PM"). **The toggle shows on only when nudges are actually planned:** the stored intent is on, the offer is answered (`share_offer_seen`) and iOS has allowed (coordinator's final ruling, 2026-12-23; T3b is building it, so the branch at f05dfdf still shows the stored intent before the offer is answered):<br>- **Before the offer is answered: off.** Turning it on here counts as answering the offer: it sets `share_offer_seen`, so the offer card never shows after it, and asks iOS in context if iOS hasn't been asked, through `Session.request_share_permission()` (which turns the intent on and never touches the warning alert's setting). iOS's answer sets the toggle. If iOS already allowed (from the warning alert), it slides on at once.<br>- **After "Not now" on the offer: off.** A tap turns it on (asking iOS first if it hasn't been asked).<br>- **Denied: off and disabled,** with the `NOTIF_PERM_DENIED_NOTE` sub line, as §21.5's row. It never asks again. "Open iOS Settings" stays on the warning alert row just below, because one iOS permission covers both.<br>Turning it off sets the intent off and `share_offer_seen`. The time row shows only while the toggle is on |
 | Time picker | A sub-page (replaces the Settings content, §21.1), header `SETTINGS_SHARE_TIME`, with 28 time chips, 8:00 AM to 9:30 PM in 30 min steps (`share_time_min` 08:00 to 21:30). One tap picks and goes back. Default 6:00 PM. Details below |
-| Default | The intent is on, but nothing is scheduled until `share_offer_seen` is true: the player answered the offer card (either button) or changed the toggle in Settings (gd §17.3, architecture §18.3) |
-| The offer card (`b_reminder_offer.png`) | A §21.10-style card above the dock, once per player. It rises at the next idle main screen after the first completed share closes the preview, or on Day 3 if they never shared. Never in the same session as the warning-alert offer (the warning wins), never in the tour, never while `moldy` or empty. Title `SHARE_OFFER_TITLE`, body `SHARE_OFFER_BODY` (with `{time}`), a text button `SHARE_OFFER_NO` and a PrimaryButton `SHARE_OFFER_YES`. "Turn on reminder" asks iOS for permission in context, then the body crossfades to `SHARE_OFFER_ON` or `_OFF` and the card leaves as §21.10's does. "Not now" turns the reminder off |
+| Default | The stored intent is on, so the offer card's yes only has to ask iOS. Nothing is scheduled until `share_offer_seen` is true (the player answered the offer card with either button, or changed the toggle in Settings, gd §17.3, architecture §18.3) and iOS has allowed. Until then the Settings toggle shows off (above) |
+| The offer card (`b_reminder_offer.png`) | A §21.10-style card above the dock, once per player. It rises at the next idle main screen after the first completed share closes the preview, or on Day 3 if they never shared. Title `SHARE_OFFER_TITLE`, body `SHARE_OFFER_BODY` (with `{time}`), a text button `SHARE_OFFER_NO` above a PrimaryButton `SHARE_OFFER_YES`. As built (T3b, 5334ee3 and 754e51d):<br>- **It needs an answer.** No swipe, no tap outside and no timer dismiss it, as §21.10's offer.<br>- **"Turn on reminder"** asks iOS in context when iOS hasn't been asked (else it just turns the reminder on). Both buttons go inert, then the body crossfades to `SHARE_OFFER_ON` or `_OFF` (250 ms), the buttons collapse (180 ms) and the card leaves on the toast timing. If iOS gives no answer in 10 s (T1's clock), the reminder stays on and the card leaves quietly.<br>- **"Not now"** turns the reminder off and the card leaves.<br>- **Skipped when iOS can't say yes:** only when iOS hasn't been asked or has said yes. After a no, or in a build with no notification plugin, a reminder could never fire, so the card never rises.<br>- **"Same session" means one run of the app,** from launch until it's closed: if the warning alert's offer rose in this run, the share offer waits for a later run. The warning alert's offer always wins.<br>- Never in the tour, before naming, or while `moldy` or empty (`share_state()` isn't `enabled` then) |
 | The notification | Title `NOTIF_SHARE_TITLE`, "{name}, Day {day}". **The body has three lines,** picked when the nudge is planned, from the forward run at fire time: a round day (Day 7, 30, 100 or 365) gets its own line, `NOTIF_SHARE_BODY_ROUND_DAY`; then `_AT_PEAK` when the run says `near_peak` or `at_peak`; else `_PLAIN` (game-copy §15.1). The plan's variant ids gain `round_day` (T1, data-models §11.3); until they do, round days use `_PLAIN` and nothing breaks. Never hunger, guilt, "don't forget" or streak words |
 | A tap on it | Opens the game straight to the share preview (the plugin's `notification_opened`, then `Bus.notification_opened`). Cold start: the launch cover, then the preview once the main screen is idle. If an attention event, the return flow, the tour or naming comes first, they run first, and the preview is dropped, not queued |
 | How often | At most one pending nudge, and at most one notification a day: the warning alert wins that day. Skipped when the jar is in the fridge or empty, in the first run, before naming, when the player shared in the last 20 h, or when the forward run at fire time says `moldy` **or that the card would be honest** (`unhealthy`, or `mold_risk` 0.3 or more: the same test as `ShareCardData.honest`). So a nudge never invites a picture of a starter with warning signs. The player can still share an honest card from the button. After 3 nudges with no share, it pauses 7 days. Any share resets that (gd §17.3) |
@@ -2976,6 +3041,8 @@ The text size chips go. The game reads the iPhone's Text Size (Settings, Display
 | 5 | Start a new starter › (§26.7), Erase all data › (§21.2) |
 | Pinned | Done |
 
+**As built (T3b, f05dfdf; the 03:15 matrix captures, Mac estimate):** the order above, but the groups are split by thin dividers on the sheet, not inset cards. The warning alert's row and its divider hide in a build with no notification plugin (desktop and the matrix), and the "Aa" icon shows once art's file is in; until then the note is text only. Inset groups stay the design (§26.2.2); whether they come in a later phase is an open decision (§26.14).
+
 The sheet scrolls on every phone once group 5 is added, so the overflow fade and scroll bar from §21.1 show. The share rows go first because they're the newest and the user asked for them by name. The warning alert still shows without a scroll on the SE at 100%: its row ends about 260 pt below the sheet top. At 100% the sheet scrolls about 220 pt on the SE, about 170 pt on 390 × 844 and about 20 pt on the 17 Pro Max (estimates).
 
 **At the largest sizes** (150%, estimates): every row title fits on 2 lines at most, toggles stay right-aligned and vertically centered, and the warning alert's note wraps to 3 lines. The sheet is a full sheet, so it scrolls about 600 pt on the SE and about 350 pt on the 17 Pro Max. Done stays pinned in zone E. The time picker sub-page goes 2 across with 14 rows (about 900 pt) and scrolls on every phone, opening on the chosen time (§26.5). T3b's layout matrix measures all of this.
@@ -2988,7 +3055,7 @@ The rules are game-designer's (mechanics §17.5). The UX:
 |---|---|
 | Where | Settings, group 5, above "Erase all data" |
 | Hidden | On the empty jar (it has "Start again" already, §14.5), in the tour, before naming. Settings can't open mid-feed, so it's unreachable there |
-| While `moldy` | The row opens today's mold discard flow instead (§14.5). The mold must be dealt with the usual way |
+| While `moldy` | The row opens today's mold discard flow instead (§14.5). The mold must be dealt with the usual way. As built (T3b, 5334ee3): Settings closes first. If the `mold_found` sheet is still waiting, the row does nothing more and the presenter shows that sheet in its turn (§19), so the player never sees the mold twice. Otherwise, 220 ms later, the confirm page of the discard flow opens, as the discard card's "Discard it" does |
 | The confirm page (`b_start_over.png`) | Replaces the Settings content, as §21.2. Header ‹ + `START_OVER_TITLE`. A short body, a "What you keep" list, a "What starts fresh" list and a pointer to Erase all data. Buttons: `START_OVER_YES` (SecondaryButton, above) and `START_OVER_NO` "Keep {name}" (PrimaryButton, at the bottom, zone E) |
 | Only one step | Unlike erase, nothing is lost for good: the journal keeps the old chapter and a memorial page. So one confirm is enough. The 500 ms double-tap guard from §21.2 applies to "Start a new starter" |
 | Leaving | ‹, a swipe down on the header or "Keep {name}" return to the Settings root, with nothing changed |
@@ -3000,7 +3067,8 @@ The rules are game-designer's (mechanics §17.5). The UX:
 | 0 | A full-screen `STOP` layer takes touches. The sheet closes (220 ms) |
 | 220 ms | The old chapter closes with the cause `retired` (D-128, P8-OD-1). The jar crossfades to the clean empty jar over 300 ms. The turn and place reset to the counter, as §26.8 and gd §17.5 say |
 | 600 ms | Naming opens in its restart version (§14.5): "Pick for me" confirms in 1 tap. There's no restart page and no "Not today": "Keep {name}" was the way out. If the app closes during naming, the save holds the empty jar, and "Start again" shows, as after mold (§14.5) |
-| After naming | The jar fills as §14.5: a friend's starter at its peak (the `restart` preset: 150 g, maturity 0.2, at the counter, Day 1), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
+| After naming | The jar fills as §14.5: a friend's starter, freshly fed, at its peak (the `restart` preset: 150 g, `at_peak`, maturity 0.2, at the counter, Day 1; the words match `START_OVER_BODY`, game-copy §3.10), `starter_new`, the band snaps on with a firm haptic. Reduce motion: 300 ms crossfades |
+| The end | The `NAME_DONE_TOAST` toast, "{name} it is.", with the new name, as after the first naming (§21.6). A start over ends on the new name, not on the mold flow's `MOLD_DONE_TOAST` (T3b, 5334ee3) |
 
 The start-over story is the confirm page's body (`START_OVER_BODY`, game-copy §3.10), not a restart page. That saves a tap and a page (agreed with game-designer, d951d1a).
 
@@ -3179,15 +3247,18 @@ The sections below aren't rewritten. This section wins where they differ, and ea
 
 | Section | Change |
 |---|---|
-| §2, §4 | B's tag, strip and dock replace the HUD plate and the action bar. Jar regions as §26.3 (U4, wave 3) |
+| §2, §4 | B's tag, strip and dock replace the HUD plate and the action bar. Jar regions as §26.3 (U4 and U5, built) |
 | §3 Screen map | New: the share preview (fit sheet), the reminder time sub-page, the start-over confirm page |
 | §5 | Feed moves to the dock's center (zone E for both hands) |
 | §6 | The orbit yaw row becomes the jar turn (§26.8) |
 | §12 | The `rose_over_top` toast has no › chevron, and a tap only dismisses it. It shows while a card is up, and drops if an action commits first (§26.9) |
+| §14.5 | Later restarts and start over both give a friend's starter, freshly fed, at its peak (the `restart` preset, 150 g), never "a spoonful" (game-copy §3.10). A start over ends on the new name's toast (§26.7) |
 | §14.3, §18, §21.1 | The text size row and its three keys retire. Sizes come from the iPhone (§26.6) |
 | §16, §16.1, §17 | B's palette, type and components (§26.2, §26.2.1) replace today's, in U0 to U3 |
 | §21.1 | The new Settings order (§26.6) and the time picker sub-page (§26.5) |
+| §22.1 | At 100% on phones where they fit, B's three chips replace the line, all three or none (§26.3). The ladder itself is unchanged; §26.3.1 (b) proposes Option B |
 | §25.3 | "No words on any bag" is reversed: name tags (§26.10) |
+| §25.6, §25.14 | No emphasis swap: the lid button is always Primary, "Do it for me" always Secondary (D-133, done in place) |
 | §25.8 | The 200 g limit becomes the brim, and the ramp gains 60 g/s (§26.9) |
 | §25.9, §18 | The result card's extra lines: the spill forecast first, then the timing comparison drops first (§26.9) |
 | vision.md (the director's) | Done: it records the dock's screen order, Smell, Inspect, Feed, Place, Journal (D-128) |
@@ -3222,12 +3293,22 @@ Every row from the design round is settled. The calls ux settled in the wave 1 d
 | The Day badge | The catalog says "Day". The sticker renders it in capitals with its Label's `uppercase` flag | ux, §26.4.1 |
 | The time picker's grid | 3 across at 100% and 125%, 2 across at 150%. The ✓ is a corner badge | ux, §26.5 |
 | B's `disabled` (#7E8AA0) and `select` (cobalt) roles | Confirmed, with conditions | ux, §26.2.1 |
+| B's shadow alpha | 0.18, judged on the 03:15 matrix captures (T3a's 0.26 captures weren't on disk) | ux, §26.2.1 (docs pass) |
+| B's type sizes, faces, sticker press and radii as built | Recorded: `NAME` 27/30/33, `SHEET_TITLE` 24/28/32, Fraunces Black for the name and titles, an instant 3 pt press, still twins under reduce motion, radii 22/36/22/24, no letter spacing | D-133, §26.2.1 |
+| The counter's emphasis | The lid button Primary, "Do it for me" Secondary, no swap | D-133, §25.6 |
+| U5's chips | All three or none, at 100% only; else 6A's line with §22.1's ladder | ruling A (QA-P8-11), §26.3 |
+| The share reminder toggle | On only when nudges are planned: intent on, the offer answered, iOS allowed | the coordinator's final ruling, §26.5 |
+| The offer card | Needs an answer; skipped when iOS can't say yes; never in the run that showed the warning alert's offer | T3b, §26.5 |
 
 **Still open:**
 
 | Item | Owner | When |
 |---|---|---|
-| B's shadow alpha (0.18 now, the mockups' 0.26) | ux, on U3's captures with art's B kitchen | wave 2 |
+| (a) Chips while trending: the trend icon only, so the chips stay through a place change (§26.3.1) | ux proposes; the user decides; T3a, QA | For the user's review after the iPhone session |
+| (b) Option B: the place drops before the weight (§26.3.1). Needs narrative's `INFO_LINE_NO_PLACE` | ux proposes; the user decides; narrative, T3a, QA | For the user's review after the iPhone session |
+| Feed on the SE: in the dock it's a plain slot, so B's butter emphasis is gone on the smallest phone. ux proposes a butter disc with the ink edge behind Feed's icon, inside its slot, with no rise (no change to the region; art and T3a size it to the 72 pt dock and its label) | ux proposes; art and T3a | After the iPhone session |
+| Settings' inset groups (§26.2.2): built as dividers | ux, T3b | A later phase, if the user wants them |
+| The share toggle's final rule (§26.5) | T3b is building it | Wave 3 |
 
 ## Sources
 
