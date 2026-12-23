@@ -23,17 +23,6 @@ class ShareOkBridge:
 var _cache_dir: String = ""
 
 
-## The base's Bus recorder handles signals of up to 2 arguments; jar_picture_requested has 3. This file emits it,
-## so its recorder link is dropped here (slice_ui_case.gd is shared by T3a and T3b).
-func before_each() -> void:
-	await super()
-	var bus: Node = tree.root.get_node_or_null(^"Bus")
-	for link: Array in _links.duplicate():
-		if link[1] == &"jar_picture_requested" and bus != null and bus.is_connected(link[1], link[2]):
-			bus.disconnect(link[1], link[2])
-			_links.erase(link)
-
-
 func _bus() -> Node:
 	return tree.root.get_node(^"Bus")
 
@@ -81,6 +70,12 @@ func test_preview_opens_on_the_live_card_and_waits_for_the_picture() -> void:
 	check_eq(sheet.phase, ShareSheet.Phase.WAITING, "waiting for the jar picture")
 	check(sheet.done_button.disabled, "Share is disabled until the card is ready")
 	check(sheet.request_id > 0, "a picture was requested")
+	var asked: Array = heard(&"jar_picture_requested")
+	check_eq(asked.size(), 1, "one request on the Bus")
+	if asked.size() == 1:
+		check_eq(asked[0][0], sheet.request_id, "with the sheet's id")
+		check_eq(asked[0][1], ShareCardView.PX, "at the card's 1080 x 1350")
+		check(asked[0][2] is VisualParams and asked[0][2] == sheet.card.visuals, "with the card's visuals")
 	check(not sheet.failed_label.is_visible_in_tree(), "no failure line yet")
 	var r: Rect2 = sheet.frame.get_global_rect()
 	check(absf(r.size.y / r.size.x - 1.25) < 0.01, "the card frame is 4:5 (%s)" % r.size)
