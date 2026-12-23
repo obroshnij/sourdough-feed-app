@@ -5,7 +5,8 @@ extends Control
 ## the body size (16 at 100%, following the text size), on a plate 30 tall with a 1.5 pt outline.
 ## - Placed from WorldView.prop_rect(id) every frame the controls show, the seam the pour tag already uses.
 ## - Above the prop, or below it when above covers more of another prop (bread flour sits in front of the jug).
-## - Never over each other or the live plate, and always inside the counter's free region.
+## - Never over each other, the live plate, or the counter's pour tag and tooltip (QA-P8-14), and always inside the
+##   counter's free region. The prop a pour tag or tooltip names hides its own tag meanwhile.
 ## - Not buttons: IGNORE, so a touch on a tag reaches its prop in 3D.
 ## - CounterControls keeps this inside its controls box, so the tags show and hide with the controls (§25.5).
 
@@ -127,9 +128,11 @@ func _notification(what: int) -> void:
 
 
 ## Places every tag over its prop (ux §26.10), in the counter layer's coordinates: inside `bounds` (the free region),
-## clear of `keep_out` (the live plate) and of each other. `offset` is this node's position in that layer (the
-## controls box slides while it hides). A prop that is hidden, or a tag with no room, hides its tag.
-func place(bounds: Rect2, keep_out: Array[Rect2], offset: Vector2 = Vector2.ZERO) -> void:
+## clear of `keep_out` (the live plate, and the pour tag and tooltip while they show) and of each other. `offset` is
+## this node's position in that layer (the controls box slides while it hides). A prop that is hidden, a prop in
+## `named` (another tag on screen already names it, QA-P8-14), or a tag with no room hides its tag.
+func place(bounds: Rect2, keep_out: Array[Rect2], offset: Vector2 = Vector2.ZERO,
+		named: Array[StringName] = []) -> void:
 	var rects: Dictionary[StringName, Rect2] = {}
 	for id: StringName in PROPS:
 		rects[id] = _prop(id)
@@ -145,7 +148,7 @@ func place(bounds: Rect2, keep_out: Array[Rect2], offset: Vector2 = Vector2.ZERO
 	for id: StringName in order:
 		var tag: PanelContainer = tags[id]
 		var r: Rect2 = rects[id]
-		if not r.has_area():
+		if not r.has_area() or named.has(id):
 			tag.visible = false
 			continue
 		var others: Array[Rect2] = []
