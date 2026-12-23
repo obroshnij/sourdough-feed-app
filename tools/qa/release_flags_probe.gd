@@ -54,10 +54,12 @@ func _line() -> String:
 		return "RELEASE_PROBE " + " ".join(parts)
 	var flags: Object = session.get("_flags") as Object
 	for key: String in ["fixture", "time_scale", "perf_log", "capture", "qa_save_loop", "qa_hand_feed", "max_fps",
-			"ignore_focus_loss"]:
+			"ignore_focus_loss", "share_nudge_in_s"]:
 		var v: Variant = flags.get(key) if flags != null else null
 		parts.append("flag_%s=%s" % [key, str(v).uri_encode()])
 	parts.append("active_fps=%d" % int(session.call("active_fps")))
+	# Phase 8 (P8-Q1): the share nudge's debug fire time as Session answers it, 0 in a release build.
+	parts.append("share_nudge_in=%d" % int(session.call("share_nudge_debug_in_s")))
 	parts.append("feed_fps=%d" % int(session.call("feed_fps")))
 	parts.append("qa_step=%s" % str(session.call("qa_hand_feed_step")))
 	parts.append("ignores_focus=%s" % bool(session.call("ignores_focus_loss")))

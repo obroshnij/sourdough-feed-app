@@ -22,7 +22,8 @@ arrow's direction carries the meaning, never the color. And six hold-bar icons
 hold_turn_right, hold_closer, hold_farther, hold_put_back, hold_pick_up. And eight
 6D icons (ux-design §25.6 and §25.14), one variant each: counter_pour_out,
 counter_water, counter_stir, a bag per flour (bag_white_bread, bag_whole_wheat,
-bag_rye, bag_spelt) and ui_chevron_up.
+bag_rye, bag_spelt) and ui_chevron_up. And five Phase 8 icons (ux-design §26, art-direction §25.8.5), one
+variant each: ui_share, info_thermo, info_calendar, info_weight and ui_bell.
 
 Every SVG imports in Godot at svg/scale 4 with mipmaps (96 px for a 24 pt icon).
 New files get that .import written here, so Godot never picks its 1x default.
@@ -112,6 +113,7 @@ SMALL_JAR = rrect(9.5, 9, 14.5, 16, 1.5)
 # Thermometer: a 4 px tube on a 3.6 px bulb, joined where the tube meets the bulb's circle.
 # The bulb is solid and the column runs up the tube. 1.4 px clear to the arrow at the bulb.
 THERMO = "M6 14.31V5.5A2 2 0 0 1 10 5.5V14.31A3.6 3.6 0 1 1 6 14.31Z"
+THERMO_CENTERED = "M10 14.31V5.5A2 2 0 0 1 14 5.5V14.31A3.6 3.6 0 1 1 10 14.31Z"   # info_thermo (Phase 8)
 
 ICONS = {
     # --- Status (ux-design §11 brief). Distinct silhouettes, readable in grayscale.
@@ -357,6 +359,22 @@ UI = {
     "bag_spelt": BAG_SPELT,
     # The counter's handle (ux-design §25.14), 16 pt: ui_chevron_right turned a quarter turn up.
     "ui_chevron_up": p("M5 15L12 8L19 15"),
+    # Phase 8 (ux-design §26, art-direction §25.8.5). The share button in the top plate: a tray open at
+    # the top with an arrow up out of it.
+    "ui_share": p("M8.5 9.5H7A2 2 0 0 0 5 11.5V19A2 2 0 0 0 7 21H17A2 2 0 0 0 19 19V11.5A2 2 0 0 0 17 9.5H15.5")
+                + p("M12 3V14.5") + p("M8.5 6.5L12 3L15.5 6.5"),
+    # The three info chips: info_warming's thermometer alone and centered (THERMO moved 4 px right),
+    # a calendar page with two rings and one day marked (a single dot, so it can't form a face),
+    # and a kitchen weight with a ring handle.
+    "info_thermo": p(THERMO_CENTERED) + p("M12 15V10") + circle(12, 17.3, 1.8, True),
+    "info_calendar": p("M6.5 5.5H17.5A2 2 0 0 1 19.5 7.5V18.5A2 2 0 0 1 17.5 20.5H6.5A2 2 0 0 1 4.5 18.5V7.5"
+                       "A2 2 0 0 1 6.5 5.5Z")
+                     + p("M4.5 10H19.5") + p("M8.5 3.5V7") + p("M15.5 3.5V7") + circle(15.5, 15.5, 0.8, True),
+    "info_weight": p("M8.6 9H15.4Q16.6 9 16.9 10.2L19.1 18.6Q19.6 20.5 17.6 20.5H6.4Q4.4 20.5 4.9 18.6L7.1 10.2"
+                     "Q7.4 9 8.6 9Z")
+                   + circle(12, 6, 2.5),
+    # The daily share reminder's setting: a bell with a top knob and a round clapper.
+    "ui_bell": p("M12 3.5V5") + p("M6 16.5V11A6 6 0 0 1 18 11V16.5L19.5 18.5H4.5Z") + p("M10 21A2 2 0 0 0 14 21"),
 }
 
 STATUS_TONES = {   # ux-design §11 / §16.1: tone, pill fill

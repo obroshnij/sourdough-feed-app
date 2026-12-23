@@ -457,6 +457,8 @@ The top view is pitched 76 degrees, not 60: see the open item in §15.
 
 A moldy starter never gets near the drop. Mold risk only builds after 24 weighted starved hours (spec §10, `MOLD_ONSET_H`), and by the time it latches the rise has leaked back to 1.0. The reference sim (`tools/sim-reference/sim.py`) confirms it: in 48 worst-case runs (18 to 40 °C, 20% and 80% humidity, big feeds, mold risk carried in at 0 and 0.99), every one latched at rise 1.00, and the highest paste top was 0.050 m (0.053 m with lumps and breathing). So players always see 38 degrees, and the drop is a safety net.
 
+**Phase 8: a moldy jar can stand near the brim (D-133, ruling B).** With pouring to the brim (162 mm), the level alone can put a moldy top under the lid. When the 10 degree search still hits the lid (from about a 142 mm surface), the close-up lifts the lid for the view only, as D-079's lift: no twist animation, no open or close sound, the lid comes back as the camera releases, and a cancel puts it straight back. The camera then keeps 38 degrees on the real top. The player gets no spoon, smell or lid gestures, feeding stays blocked, and the discard flow is unchanged. It shows only the sim's mold on the real top: no extra colonies, none on the side. Colonies under the surface (option A) stay rejected: nothing in the science shows visible mold under the surface. Review of T2's captures in §25.9.5.
+
 ### 16.3 Runtime masks and UV mapping
 
 Generator: `python3 -I art/textures/make_starter_masks.py` (numpy only, about 1.5 s, seeded; reruns are byte-identical, checked with md5).
@@ -997,11 +999,11 @@ Agreed with tech-architect, 2026-11-27.
 |---|---|
 | Posts (painted `#ECE7DD`) | Every 0.42 m: s = ±0.21, ±0.63, ±1.05, 52 mm wide. A pane sits right behind the jar |
 | Bottom rail | y up to 0.045 |
-| Cafe curtain | y 0.052 (hem) to the rod at 0.168 to 0.176 (sage `#8E9F86`). Stripes at y 0.066 to 0.075 and 0.080 to 0.084 |
+| Cafe curtain | y 0.052 (hem) to the rod at 0.168 to 0.176. Stripes at y 0.066 to 0.075 and 0.080 to 0.084. In B (§25.9.4) the stripes are muted cobalt `#4A6894` and the rod brass `#B89A52`. Phases 4 to 7 had both in sage `#8E9F86` |
 | Garden and sky | Above the rod: soft foliage `#9AA887` to about y 0.40, pale sky `#DCE5EB` above |
 | Transom | y 0.420 to 0.448 |
 | Bay ends | Painted plaster `#E4DED2` past s = ±1.075 (seen only near yaw ±70), and on the side returns' upper part to s = ±1.574 |
-| Under the counter edge | Painted boards `#E3DDD1`, 90 mm wide, in the counter's shade, also on the side returns' low part. Under y -0.80 the kitchen's toe kick band and floor tone (§18.1), here reading as a baseboard |
+| Under the counter edge | Painted boards, 90 mm wide, in B's cabinet paint `#ECE8E0` (`#E3DDD1` in Phases 4 to 7), in the counter's shade, also on the side returns' low part. Under y -0.80 the kitchen's toe kick band and floor tone (§18.1), here reading as a baseboard |
 
 The day atlas is radiance, as `kitchen_wall.png`: the curtain and sky are light sources, the frames are lit paint. 1.1% of its texels are at 1.0 (the brightest curtain folds; 1.3% of the Phase 3 atlas, which had no side returns). On screen that stays under the clip line (row WS6).
 
@@ -1023,7 +1025,7 @@ uniform float place_mix = 0.0;    // 0 shows set a, 1 set b; tween it, then swap
 
 ### 19.3 `proofing_box`: the open warm box
 
-**What reads.** An insulated box, muted sage outside (`#A6B59E`) and warm tan inside (`#CDBEA4`), stands on the counter around the jar. Its front door lies folded flat on the counter and its lid is propped open behind it, so every camera sees in. The jar stands on a warm-gray heat pad. The light is warm and enclosed, the rim is weak, and no window stripe shows in the glass.
+**What reads.** An insulated box, pale powder blue outside (`#9FB0C6`, direction B, §25.9.4; muted sage `#A6B59E` in Phases 4 to 7) and warm tan inside (`#CDBEA4`), stands on the counter around the jar. Its front door lies folded flat on the counter and its lid is propped open behind it, so every camera sees in. The jar stands on a warm-gray heat pad. The light is warm and enclosed, the rim is weak, and no window stripe shows in the glass.
 
 **Size (Godot meters).** 600 x 222 x 210 mm outside (width, depth, height), walls 18 mm.
 - Inner back face 140 mm behind the jar axis (98 mm behind the glass).
@@ -2371,10 +2373,10 @@ Every wood stays in the 30 to 45 degree range. The first honey and walnut picks 
 |---|---|
 | Viewport | SubViewport 1080 x 1350, rendered once on demand, own World3D. Always this fixed rig on the plain backdrop below, never the place's light or time of day (D-128, arch §18.2) |
 | Camera | yaw -18, pitch 7, distance 0.569 m, target (0, 0.0958, 0), FOV 33.4 vertical (keep height), lens shift -0.040 of the height (jar center 46% from the top) |
-| Jar | the live state only (D-128), lid on, base at the origin. Spans 203 to 1039 px (62% of the height): about 200 px free above for the title and 150 px below the slab for the stats |
-| Slab | 0.20 x 0.14 x 0.028 m, top at the jar's base, top edges rounded 5 mm, turned -18 degrees so its front faces the camera, in the direction's counter material |
+| Jar | the live state only (D-128), lid on, base at the origin. Spans 212 to 1039 px in Blender (61% of the height) and from row 213 in Godot (T2's share_check, both tiers, Mac estimate). The 203 first given here was the lid's bounding ring at full radius, not its visible top. About 200 px stay free above for the title and 150 px below the slab for the stats |
+| Slab | 0.20 x 0.14 x 0.028 m, top at the jar's base, top edges rounded 5 mm, turned -18 degrees so its front faces the camera, in the direction's counter material. Built as `Card_Slab` in `assets/3d/share_card.glb` (§25.9.1) |
 | Backdrop | an unshaded quad in the card color, 0.60 m behind the target on the view axis, facing the camera, lighting nothing. Its color is set so the output matches the card hex after tonemapping (the script finds it in 3 to 5 tiny renders; Blender output within 1.2 of 255). The glass refracts it, so a transparent background does not work for Tier A glass |
-| Lights | the direction's rig above, rim x1.5, plus a second rim strip 0.10 x 0.55 m at Godot (-0.32, 0.30, -0.36) aimed at (0, 0.08, 0), the rim's color, 0.6 of the rim's base energy. Both glass edges get a clear line |
+| Lights | in Godot only the key, the rim and the rim strip: no fill or top sun, the sky does their job (§25.9.1). In Blender: the direction's rig above, rim x1.5, plus a second rim strip 0.10 x 0.55 m at Godot (-0.32, 0.30, -0.36) aimed at (0, 0.08, 0), the rim's color, 0.6 of the rim's base energy. Both glass edges get a clear line |
 | Text | not part of the 3D render. ux lays the stats and the starter's age over the top and bottom bands |
 | Other states | the live state drives the starter, the same camera and lights. `dir_b_share_unhealthy.jpg` shows `unhealthy` (STATES["unhealthy"], §6): flat below the band, gray dull hooch with the crackle under it, pale residue streaks on the glass above, almost no bubbles, no fuzz. Reserved hues 0.000%. At pitch 7 the hooch reads mid gray rather than the darker gray of the §7 pose, because the top is seen nearly edge-on |
 
@@ -2391,7 +2393,7 @@ Every wood stays in the 30 to 45 degree range. The first honey and walnut picks 
 #### Open items
 
 - The kraft flour bags (`LOOKS["kraft"]` #C4A47C and `["kraft_dark"]` #9A7D5E in build_props.py) read peach under AgX in all three counter plates. They stay under the reserved threshold (saturation below 50%), but they lean pink. Move them toward 40 degrees whichever direction wins. The measured proposal is in §25.3: #BDAA7A and #93835F.
-- Godot rebuilds these as shader colors and light values: the tile wall is a baked atlas, so the winning direction needs a re-bake of `kitchen_wall.png` (and its night twin) with the new tile, grout and cabinet colors.
+- Godot rebuilds these as shader colors and light values: the tile wall is a baked atlas, so the winning direction needs a re-bake of `kitchen_wall.png` (and its night twin) with the new tile, grout and cabinet colors. Done for B in wave 1 (§25.8.4), and the two places in wave 2 (§25.9.4).
 
 ### 25.5 The jar to the brim: volume, fill table, band and overflow
 
@@ -2632,7 +2634,7 @@ The labels are not in any budget yet. `verify_glb.py` reports them apart: `label
 | Godot home night, darkest wall away from the jar | #201C1A (V 12%) |
 | Atlas cabinet mean | #504F4D (H 42, S 3%) |
 
-At night the wall reads warm dark brown with a faint tile grid. N3's value and saturation pass, and so does N4. N3's hue lands at 25, just under the sage-era range of 30 to 60. The suggested B-era targets are a tile row of hue 205 to 220 and N3 hue 20 to 40. Captures: `art/previews/p8/kitchen_b_home_{day,night}.jpg`, from `art/godot/kitchen_b_capture.gd` (iPhone 13 Pro frame, B's band 161 to 630 pt, today's lights). Godot needs B's light and world values from §25.4 so the jar matches the baked wall. The window sill and proofing box textures carry sage tiles until `build_places.py` is re-run.
+At night the wall reads warm dark brown with a faint tile grid. N3's value and saturation pass, and so does N4. N3's hue lands at 25, just under the sage-era range of 30 to 60. The suggested B-era targets are a tile row of hue 205 to 220 and N3 hue 20 to 40. Captures: `art/previews/p8/kitchen_b_home_{day,night}.jpg`, from `art/godot/kitchen_b_capture.gd` (iPhone 13 Pro frame, B's band 161 to 630 pt, today's lights). Godot needs B's light and world values from §25.4 so the jar matches the baked wall. The window sill and proofing box textures were re-baked in B in wave 2 (§25.9.4).
 
 #### 25.8.5 New UI icons (built, wave 1)
 
@@ -2750,3 +2752,154 @@ Built: `LAUNCH_BG` in `render_app_icon.py`, `assets/icons/app/launch_fill.png` (
 4. If the feed's draw calls get tight, the 5 `Label3D` words go first (§25.8.3).
 5. The feed set's triangle budget is 19k, amending D-031's 16k for the feed (director, D-131). Frame time on the iPhone stays the real gate. `verify_glb.py` enforces it (§25.8.2).
 6. The smear dries over 7 to 12 h after the feed, and takes only the flour paste's own tint (scientist's review, §25.8.1).
+
+### 25.9 Phase 8 wave 2: what was built (art-p8-w2, 2026-12-23)
+
+Every number here is a Mac estimate (Forward Mobile on the Mac, Blender Cycles), not the iPhone.
+
+#### 25.9.1 The share card: the slab GLB and the rig numbers
+
+**The slab.** `art/blender/scripts/build_share_card.py` (about 1 s) writes `assets/3d/share_card.glb` and `art/blender/share_card.blend`. Two runs give byte-identical GLBs.
+
+| Item | Value |
+|---|---|
+| Node | `Card_Slab`, the only node. Identity transform, origin at the center of its top face |
+| Size | 0.20 x 0.028 x 0.14 m (x, y, z), top at y 0 |
+| Edges | top edges rounded 5 mm in 4 segments, square vertical corners. Face-weighted normals keep the top flat: every top vertex faces straight up, so the key's highlight on the slab stays even |
+| UVs | planar per face, in meters, as the counter |
+| Surface | one, `M_Counter_Wood` (a placeholder: Godot keeps `counter_mat` with pale ash `#D9C8A8`, `#C4AF8C`) |
+| Triangles | 44 (52 vertices after the export's splits) |
+| Extras | `size_m`, `top_y_m` 0, `bevel_m` 0.005, `card_yaw_deg` -18, `wood_light_dark` |
+| In Godot | load the node in place of the BoxMesh, under the jar root at (0, 0, 0) with `Basis(Vector3.UP, deg_to_rad(-18))`, `material_override = jar.counter_mat`. Its top is the jar's base, so the -0.014 offset goes |
+
+`verify_glb.py assets/3d/share_card.glb`: "Card_Slab: 52 verts, 44 tris, material M_Counter_Wood, bounds x -0.1000..0.1000, y -0.0280..0.0000, z -0.0700..0.0700, flat top half 0.0950 x 0.0650 m", "card scene (jar without its counter, heaviest cover, slab): 13484 tris (budget 16000)" and "PASS: share card slab node, identity transform, one surface, size, flat top inside a 5 mm rounded edge, square corners, unit normals, extras, budgets". The first build failed the check ("4 top vertices are not facing straight up") with plain smooth shading. Face-weighted normals fixed it.
+
+**The rig.** T2's `ShareCapture` matches §25.4, and it stays as built. Confirmed values:
+
+| Part | Value |
+|---|---|
+| Viewport | 1080 x 1350, its own World3D |
+| Camera | yaw -18, pitch 7, distance 0.569 m, target (0, 0.0958, 0), FOV 33.4 vertical, shift -0.040 |
+| Jar top | row 213 of 1350 in Godot (both tiers), 212 in the Blender plate. Not 203 (§25.4 corrected) |
+| Key | the live key's direction, `#FAF3E8`, the live key energy x1.30 |
+| Rim | `#F2F6FC`, the live rim energy x1.25 x1.5 |
+| Rim strip | from (-0.32, 0.30, -0.36) toward (0, 0.08, 0), the rim's color, 0.6 of the rim's base energy |
+| Fill and top | **none**. The sky does their job (below) |
+| Sky | top `#EEF0F2`, bottom `#4E545C`, x1.10, window energy 0.6 |
+| Backdrop | matched after tonemapping: `#2E4E7A` against the card's `#2F4E7A` |
+| Slab | `Card_Slab` as above |
+
+**Why no fill or top sun.** I added each as a Godot sun in T2's own card scene (`art/godot/share_rig_check.gd --fill --top`) and measured patches at 1080 x 1350 against `dir_b_share.jpg` (value, 0 to 100):
+
+| Patch | Blender plate | Godot as built | + top 0.25 of the key | + fill 0.12 and top 0.25 | + top 0.45 |
+|---|---|---|---|---|---|
+| Starter, lit side | 88 | 89 | | | |
+| Starter, shadow side | 60 | 71 | 75 | 78 | |
+| Slab top, left | 96 | 91 | | | |
+| Lid top | 82 | 64 | 66 | 67 | 67 |
+| Lid side | 77 | 48 | | 50 | |
+
+The starter's shadow side is already brighter than the plate, and a fill pushes it further off. A top sun barely moves the lid, because the gap is the lid's material, not the light. The card shows the game's jar (the user's pick), so the lid stays as the game draws it.
+
+**Known differences from the plate (not changed).** The lid reads darker than in Cycles (above). Godot's creams read a little warmer and more saturated than the plate (hue 35, saturation 13 to 16% against hue 42, 7 to 9%). The band draws the game's sage where the plate has B's butter (open decision below).
+
+Preview: `art/previews/p8/share_card_rig.jpg`, the Blender plate beside the Godot card with `Card_Slab` (Tier A, at_peak).
+
+**Open decision: the band in B.** The live jar and the card draw the sage band (`#5F7458`, it reads `#738064` lit). B's palette has a butter band, `#D8B85A`, which reads `#DBC79E` in the plate. Art recommends butter for the game and the card, lifted as the sage was until the lit side reads about `#DBC79E`. It changes the live jar, so it needs the director's call. The Blender previews still use sage too (`bj.C["band"]`).
+
+#### 25.9.2 The big bubble's spot
+
+At near_peak and at_peak after a big feed, `big_bubble` grows the side mask's top-rank voids (rank P under 0.10). The bubbles close-up looks from yaw -28, so to show them the jar turns to put the mask's strongest column of top-rank voids in front.
+
+- In the mask, a side texel's model angle is ψ = 180 + 360 u degrees (u = UV.x, ψ measured from +Z toward +X; read from the GLB). The jar's turn adds to ψ, so the turn that faces a feature is -28 - ψ.
+- Side mask v2 has a column of big top-rank voids at ψ +145 to +178 (96 to 185 mm², 3 to 50 mm up the tile), so about 165 to 175.
+- Checked in Godot with `art/godot/big_bubble_check.gd` (the game's bubbles focus, iPhone SE band, at_peak, big_bubble 0 and 1). Pixels that change with big_bubble, all and in the center third:
+
+| Mask, turn | All | Center third |
+|---|---|---|
+| v2, 0 | 995 | 449 |
+| v2, 150 | 4064 | 3023 |
+| v2, 165 | 4596 | 3482 |
+| v2, 175 | 4560 | 3411 |
+| v2, 180 | 4738 | 3594 |
+| v2, 195 | 4553 | 2913 |
+| wrap, 0 / 30 / -90 / -120 / 150 | 3035 / 2891 / 1061 / 1813 / 3272 | 2124 / 2233 / 666 / 646 / 1773 |
+
+**For T2:** with v2 bound, turn the jar to **175** for the bubbles close-up when `big_bubble` is on (160 to 190 all work; 175 keeps `turn_to`'s direction fixed). It is nearly a half turn, so ease it over about 0.9 s, not 0.5, and cut under reduce motion. With today's wrap mask no turn beats 0, so skip the turn until v2 is bound. My first reading of the wrap mask (-105) was wrong: in Godot that region is the worst. The change stays subtle at at_peak, where `bubble_size` 0.8 already makes most voids large. Preview: `art/previews/p8/big_bubble_turn_v2.jpg` (175 with big_bubble 0, 175 with 1, 0 with 1).
+
+#### 25.9.3 The cap's normal at the brim
+
+At the brim the vertex shader flattens the cap and points its normal up, but the fragment still takes its cap normal from the unclamped dome. So a flat, brim-full top shows a dome's highlight. In the neck the fragment also reads the height at the squeezed position without the squeeze's slope. The fix, in the fragment (and the same in the vertex, with e 0.002):
+
+```glsl
+float s = neck_scale(v_pos.y);              // 1 below the shoulder, 0.882 in the neck
+vec2 q = p.xz / s;                           // where the cap was before the squeeze
+// h(x) = min(cap_height(x, t), BRIM_H_M), e = 0.0006
+float hx = h(q + vec2(e, 0.0)) - h(q - vec2(e, 0.0));
+float hz = h(q + vec2(0.0, e)) - h(q - vec2(0.0, e));
+vec3 n_cap = normalize(vec3(-hx / s, 2.0 * e, -hz / s));
+```
+
+`uv_top` stays on `p.xz`, so the pits keep their real size in the neck. The pit pass values in §25.8.6's table don't change: the pass takes its frame from this normal, so at the brim it works on a flat, level top.
+
+Checked with a patched copy of the game's shader (`art/godot/brim_cap_check.gd`, the surface close-up with the lid lifted, at_peak, Tier A):
+
+| Surface | Pixels that change | Mean, max change (0 to 255) | What changes |
+|---|---|---|---|
+| 120 mm | none from the normal (s is 1, nothing clamped) | | |
+| 150 mm | 2,655 | 0.27, 37 | the neck's slope, barely visible |
+| 162 mm (brim) | 7,640 | 0.52, 46 | the false dome highlight at the lower left goes |
+
+Preview: `art/previews/p8/brim_cap_normal.jpg` (the game's shader, the patched copy, their difference, 162 mm).
+
+#### 25.9.4 The places in B
+
+`build_places.py` now bakes both places in direction B. The meshes didn't change: `places.glb` came out byte-identical, so the D-059 contract holds.
+
+| Part | Phases 4 to 7 | B |
+|---|---|---|
+| Curtain stripes (window) | sage `#8E9F86` | muted cobalt `#4A6894`, between the two tile tones |
+| Curtain rod (window) | sage `#8E9F86` | brass `#B89A52`, a darker cousin of the butter band (hue 42) |
+| Boards under the sill | `#E3DDD1` | B's cabinet paint `#ECE8E0` |
+| Box outside | sage `#A6B59E` | pale powder blue `#9FB0C6`, lighter than the wall so the box never melts into it, cooler than the tan inside so the inside still glows |
+| Unchanged | frames `#ECE7DD`, jambs `#E4DED2`, daylight, sky, garden `#9AA887`, box inside `#CDBEA4`, plate, heat pad, the painted sill | |
+
+**Light.** By day both places are baked under B's base rig (§25.4: key x1.30, fill `#E4EBF5` x1.15, rim x1.25, top `#F7F8FA` x1.10, world x1.10 with bottom `#4E545C`) times each place's own multipliers, as Godot will light them. At night every place keeps the signed-off night look (§18.6): the pre-B counter row and the setup's fill and top colors. `PRESETS["counter"]` is now B's row. `build_props.py` previews use it, and `render_p8_directions.py` sets its lights absolutely, so its plates don't change.
+
+**Checks** (`build_places.py`, 91 s):
+- "OCCLUSION starter and glass ... blocked by the box within the limits ...: 0", "OCCLUSION lid and upper glass ... blocked within the limits: 0", "OCCLUSION camera inside a box part: 0" and "COVERAGE general sweep misses within the limits: 0".
+- "WROTE assets/textures/place_window_sill.png 1024x640 RGB ... clipped 2.0457%" (the brightest curtain folds), "WROTE assets/textures/place_window_sill_night.png 512x320 gray", "BAKED assets/textures/place_proofing_box.png 512x512, 256 samples" and "EXPORTED assets/3d/places.glb 19484 bytes, Place_Proofing_Box 282 verts, 444 tris".
+- Window by day at the home pose: 0.035% clipped. Reserved hues (§2.3): 0.000% on every pose of the check sheet.
+- Patches at the home pose: window by day, lit paste `#E0DBD1`, backdrop behind the jar `#B7BCB6`; proofing box by day, lit paste `#D9CDBB`, backdrop `#D0C7B3`.
+- `verify_glb.py assets/3d/places.glb`: "visible scene in the proofing box (jar, heaviest cover, wall, box): 14188 tris (budget 16000)" and "PASS: places node, identity transform, one surface, UVs, extras, clear of the jar, budgets".
+
+Check sheet: `art/previews/places_check.png`. The stripe and rod changes are small in the blurred wall, by design.
+
+**What Godot needs (§19.5 in B, `place_presets.gd`, T2).** The baked places assume B's light. The counter row in B is key `#FAF3E8` x1.30, rim `#F2F6FC` x1.25, sky x1.10 with top `#EEF0F2` and bottom `#4E545C`. Each place's §19.5 multipliers ride on it by day: the window sill's key becomes x1.30, its rim x2.0 and its sky x1.21; the proofing box's key x1.17, rim x0.50 and sky x0.88. Their own key, rim and top colors stay, and the night is unchanged. Godot has no fill or top light: its sky does that job, as on the card.
+
+#### 25.9.5 The mold close-up on a near-full jar (ruling B, reviewed)
+
+T2 built ruling B (§16.2, D-133) at 3b539eb on `t2-p8-w2` and captured the mold close-up in both tiers. Art's review:
+
+| Surface | What the camera does | How it reads |
+|---|---|---|
+| 135 mm | no lift: pitch 15, through the glass | the lid's underside covers about the top quarter of the band, 3 or more whole colonies show: white halos, blue-green cores |
+| 142 mm | the 10 degree search hits the lid, so the lift runs: pitch 38 on the real top | many whole colonies |
+| 150 mm | lift, pitch 38 | the same. The liner's colonies show on the glass above the surface, the signed-off look |
+| 162 mm (brim) | lift, pitch 38 | the same, and none past the brim |
+
+All four pass the §7 bar in both tiers, and the two tiers read alike. The switch lands at 142 mm, as the ruling expects. Tests pin 135 mm (no lift), and 150 and 162 mm (lift, the top in frame, the lid back after release).
+
+#### 25.9.6 The icons from a script
+
+`art/icons/make_icons.py` now writes the five Phase 8 icons too (§25.8.5: `ui_share`, `info_thermo`, `info_calendar`, `info_weight`, `ui_bell`), so all 68 SVGs come from one script. A run wrote 68 files, all byte-identical to the committed SVGs, and `--check` re-rendered `art/previews/icons_check_24px.png` with the five at the end of the UI row.
+
+#### 25.9.7 The overflow smear: review of T2's first capture
+
+T2's capture at 8fc3aa1 (Tier A, collapsing look, 40 g and 200 g wet, 200 g dry, front, -40, 160) passes §25.8.1:
+
+- The reveal matches the table: front left, front right and back reach 0.90, 0.2875 and 0.0375 at 40 g, and 0.933, 0.575 and 0.30 at 200 g.
+- The round end, the bulb near it, the squeeze under the lid's skirt and the ragged edges read as risen paste run down the glass.
+- Color, measured: front left `#DBD1C2` wet, `#D3C9BC` dry. In shade `#A29784` wet, `#958B7A` dry. Warm, never gray sludge, and drying moves it only a little.
+
+**One change asked of T2: the pinholes are too dark.** Their cores reach 0.53 to 0.64 of the paste's luma when wet, where the table meant about 0.85. At 1x they read as dark specks, and dark specks on starter look like the mold's spores. Hold a hole's core to at least 0.80 of the paste wet and 0.90 dry, halve the dent in the normal, and keep the bright lip. Still to see: one view straight at the back run (yaw -120) at 40 g and 200 g, where it should be about 6 mm and 50 mm long.

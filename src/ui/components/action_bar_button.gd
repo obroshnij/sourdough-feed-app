@@ -7,6 +7,11 @@ extends Button
 ## States: open (filled icon plus a 4 pt select pill under the label), emphasized (halo ring plus a 10 pt dot
 ## badge, a shape and not just color), locked (disabled look; a tap shows the reason instead of acting).
 ## Long-press (500 ms) shows the label at 200% for low vision and doesn't act.
+## U4, direction B (ux §26.3): Feed can be `raised`, a 68 pt butter disc with B's sticker edge (2 pt ink border,
+## 4 pt ink drop edge) that rises 26 pt above the dock, its label in the dock under it. The disc takes taps
+## (_has_point). Pressed, it moves 3 pt down onto a 1 pt drop edge; with reduce motion it stays put and darkens
+## 8%. Locked, it turns surface_alt with an ink_muted icon, keeps its edge and shows the lock badge. Emphasis rings
+## the disc. The Hud decides when it rises (ux §26.3 rule 3: never on short screens at larger text).
 
 signal activated(action_id: StringName)
 signal locked_pressed(action_id: StringName, reason_key: StringName)
@@ -20,6 +25,15 @@ const DOT: float = 10.0
 ## The lock badge on a locked button (D-043), a shape so the lock never relies on the gray alone.
 const LOCK: float = 12.0
 const OPEN_PILL := Vector2(16, 4)
+## The raised disc (ux §26.3, b.css .fab): 68 round, its top 26 pt above the slot's, its icon 32.
+const DISC: float = 68.0
+const RISE: float = 26.0
+const DISC_ICON: float = 32.0
+## The raised Feed's label sits up to this much lower than the others, keeping 10 pt below it (b_home's Feed slot is
+## bottom-aligned), so the disc's drop edge clears the word.
+const RAISED_LABEL_DROP: float = 2.0
+## The room a label keeps below it in the 72 pt slot (ux-design §4).
+const PAD_BOTTOM: float = 10.0
 ## Tap slop (ux-design §6): a finger that moves more than this before release cancels the long-press.
 const SLOP: float = 10.0
 
@@ -34,11 +48,18 @@ var emphasized: bool = false:
 	set(v):
 		emphasized = v
 		queue_redraw()
+## B's raised Feed (ux §26.3). Off: a slot like the others.
+var raised: bool = false:
+	set(v):
+		raised = v
+		theme_type_variation = _wanted_type()
+		_refresh_icon()
+		queue_redraw()
 ## Non-empty while locked: the tr() key of the reason shown on tap.
 var locked_reason_key: StringName = &"":
 	set(v):
 		locked_reason_key = v
-		theme_type_variation = &"ActionBarButtonLocked" if v != &"" else &"ActionBarButton"
+		theme_type_variation = _wanted_type()
 		_refresh_text()
 
 var _label: String = ""
@@ -52,7 +73,7 @@ var _press_pos: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	theme_type_variation = &"ActionBarButton" if locked_reason_key == &"" else &"ActionBarButtonLocked"
+	theme_type_variation = _wanted_type()
 	custom_minimum_size = MIN_SIZE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -76,6 +97,13 @@ func _notification(what: int) -> void:
 		_refresh_text()
 
 
+## The theme type for the state: a slot or B's raised disc (no pressed plate, an Extra Bold label), locked or not.
+func _wanted_type() -> StringName:
+	if raised:
+		return &"ActionBarRaisedLocked" if locked_reason_key != &"" else &"ActionBarRaised"
+	return &"ActionBarButtonLocked" if locked_reason_key != &"" else &"ActionBarButton"
+
+
 func label_key() -> StringName:
 	return StringName("ACTION_%s" % Keys.up(action_id))
 
@@ -95,19 +123,58 @@ func label_text() -> String:
 
 ## Where the icon and the label's line box are drawn, in local coordinates.
 func icon_rect() -> Rect2:
+	if raised:
+		var c: Vector2 = disc_center()
+		return Rect2(c - Vector2(DISC_ICON, DISC_ICON) * 0.5, Vector2(DISC_ICON, DISC_ICON))
 	return Rect2(Vector2((size.x - ICON) * 0.5, PAD_TOP), Vector2(ICON, ICON))
+
+
+## The raised disc's center at rest, in local coordinates (above the slot's top while raised).
+func disc_rest_center() -> Vector2:
+	return Vector2(size.x * 0.5, -RISE + DISC * 0.5)
+
+
+## The raised disc's center as drawn now.
+func disc_center() -> Vector2:
+	return disc_center_when(_is_down())
+
+
+## The raised disc's center up or pressed: 3 pt lower while pressed, unless reduce motion is on.
+func disc_center_when(down: bool) -> Vector2:
+	var c: Vector2 = disc_rest_center()
+	if down and not UiMotion.reduce:
+		c.y += ThemeBuilder.STICKER_PRESS_MOVE
+	return c
+
+
+## The raised disc's bounds, drop edge included, in local coordinates.
+func disc_rect() -> Rect2:
+	var c: Vector2 = disc_rest_center()
+	return Rect2(c - Vector2(DISC, DISC) * 0.5, Vector2(DISC, DISC + ThemeBuilder.STICKER_DROP))
+
+
+## The raised disc takes taps too, above the dock.
+func _has_point(point: Vector2) -> bool:
+	if Rect2(Vector2.ZERO, size).has_point(point):
+		return true
+	return raised and point.distance_to(disc_rest_center()) <= DISC * 0.5 + 2.0
 
 
 func label_rect() -> Rect2:
 	var font: Font = get_theme_font(&"font")
 	var fsize: int = get_theme_font_size(&"font_size")
 	var w: float = font.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
-	return Rect2(Vector2((size.x - w) * 0.5, PAD_TOP + ICON + GAP), Vector2(w, font.get_height(fsize)))
+	var h: float = font.get_height(fsize)
+	var y: float = PAD_TOP + ICON + GAP
+	if raised:
+		y += clampf(size.y - PAD_BOTTOM - (y + h), 0.0, RAISED_LABEL_DROP)
+	return Rect2(Vector2((size.x - w) * 0.5, y), Vector2(w, h))
 
 
 func _refresh_icon() -> void:
 	if is_node_ready():
-		_icon = UiIcon.action(action_id, is_open)
+		# B's raised disc carries the filled icon (b_home's action_feed_filled).
+		_icon = UiIcon.action(action_id, is_open or raised)
 		queue_redraw()
 
 
@@ -146,13 +213,21 @@ func _gui_input(event: InputEvent) -> void:
 func _on_down() -> void:
 	_long_pressed = false
 	_hold_timer.start()
-	UiMotion.press(self, true)
+	# The raised disc presses like B's sticker buttons (the move is in _draw), so it never scales.
+	if raised:
+		queue_redraw()
+	else:
+		UiMotion.press(self, true)
 
 
 func _on_up() -> void:
 	_hold_timer.stop()
 	_popup.hide()
-	UiMotion.press(self, false)
+	if raised:
+		scale = Vector2.ONE
+		queue_redraw()
+	else:
+		UiMotion.press(self, false)
 
 
 func _on_hold() -> void:
@@ -165,7 +240,8 @@ func _on_hold() -> void:
 	var rect: Rect2 = get_global_rect()
 	var view: Rect2 = get_viewport_rect()
 	var x: float = clampf(rect.get_center().x - popup_size.x * 0.5, 16.0, view.size.x - 16.0 - popup_size.x)
-	_popup.global_position = Vector2(x, rect.position.y - popup_size.y - 12.0)
+	var top: float = rect.position.y - (RISE if raised else 0.0)
+	_popup.global_position = Vector2(x, top - popup_size.y - 12.0)
 
 
 func _on_pressed() -> void:
@@ -194,9 +270,16 @@ func _build_popup() -> void:
 	add_child(_popup)
 
 
+func _is_down() -> bool:
+	return is_pressed() and get_draw_mode() in [DRAW_PRESSED, DRAW_HOVER_PRESSED]
+
+
 func _draw() -> void:
-	var down: bool = is_pressed() and get_draw_mode() in [DRAW_PRESSED, DRAW_HOVER_PRESSED]
+	var down: bool = _is_down()
 	var ink: Color = get_theme_color(&"font_disabled_color" if disabled else (&"font_pressed_color" if down else &"font_color"))
+	if raised:
+		_draw_raised(down, ink)
+		return
 	var ir: Rect2 = icon_rect()
 	if _icon != null:
 		var tint: StringName = &"icon_disabled_color" if disabled else (&"icon_pressed_color" if down else &"icon_normal_color")
@@ -219,11 +302,50 @@ func _draw() -> void:
 		_draw_lock(icon_center + Vector2(ICON * 0.5, -ICON * 0.5 + 4.0))
 
 
+## B's raised Feed: the drop edge, the disc with its 2 pt ink border, the filled icon, the label in the dock, then
+## the marks (emphasis ring and dot, the open pill, the lock badge), all as shapes.
+func _draw_raised(down: bool, ink: Color) -> void:
+	var edge: Color = get_theme_color(&"ink", ThemeBuilder.PALETTE_TYPE)
+	var locked: bool = locked_reason_key != &""
+	var fill: Color = get_theme_color(&"surface_alt" if locked else &"accent", ThemeBuilder.PALETTE_TYPE)
+	if down and UiMotion.reduce:
+		fill = UiPalette.pressed(fill)
+	var c: Vector2 = disc_center()
+	var r: float = DISC * 0.5
+	var drop: float = float(ThemeBuilder.STICKER_PRESS_DROP if down and not UiMotion.reduce else ThemeBuilder.STICKER_DROP)
+	# The ink drop, the ink disc, then the fill inside the 2 pt edge: the disc's soft outer pixels are ink, never a
+	# pale seam of fill over the drop.
+	draw_circle(c + Vector2(0.0, drop), r, edge, true, -1.0, true)
+	draw_circle(c, r, edge, true, -1.0, true)
+	draw_circle(c, r - float(ThemeBuilder.OUTLINE_W), fill, true, -1.0, true)
+	if _icon != null:
+		var tint: Color = get_theme_color(&"ink_muted" if locked else &"on_accent", ThemeBuilder.PALETTE_TYPE)
+		draw_texture_rect(_icon, icon_rect(), false, tint)
+	var font: Font = get_theme_font(&"font")
+	var fsize: int = get_theme_font_size(&"font_size")
+	var lr: Rect2 = label_rect()
+	draw_string(font, Vector2(lr.position.x, lr.position.y + font.get_ascent(fsize)), _label,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, ink)
+	var mark: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
+	if emphasized:
+		draw_arc(c, r + 4.0, 0.0, TAU, 64, UiPalette.faded(mark, 0.45), 3.0, true)
+		draw_circle(c + Vector2(r * 0.72, -r * 0.72), DOT * 0.5, mark)
+	if is_open:
+		draw_rect(Rect2(Vector2(size.x * 0.5 - OPEN_PILL.x * 0.5, size.y - OPEN_PILL.y - 1.0), OPEN_PILL), mark)
+	if locked:
+		_draw_lock(c + Vector2(r * 0.72, -r * 0.72))
+
+
 ## A 12 pt padlock badge: a filled disc with a shackle and a body cut in the surface color.
 func _draw_lock(center: Vector2) -> void:
-	var disc: Color = get_theme_color(&"ink_muted", ThemeBuilder.PALETTE_TYPE)
-	var cut: Color = get_theme_color(&"surface", ThemeBuilder.PALETTE_TYPE)
-	draw_circle(center, LOCK * 0.5 + 1.0, cut)
-	draw_circle(center, LOCK * 0.5, disc)
-	draw_arc(center + Vector2(0, -0.5), 2.2, PI, TAU, 12, cut, 1.2, true)
-	draw_rect(Rect2(center + Vector2(-3.0, -0.5), Vector2(6.0, 4.0)), cut)
+	draw_lock_badge(self, center)
+
+
+## D-043's lock badge, shared with IconButton (Share while moldy, ux §26.4).
+static func draw_lock_badge(ci: Control, center: Vector2) -> void:
+	var disc: Color = ci.get_theme_color(&"ink_muted", ThemeBuilder.PALETTE_TYPE)
+	var cut: Color = ci.get_theme_color(&"surface", ThemeBuilder.PALETTE_TYPE)
+	ci.draw_circle(center, LOCK * 0.5 + 1.0, cut)
+	ci.draw_circle(center, LOCK * 0.5, disc)
+	ci.draw_arc(center + Vector2(0, -0.5), 2.2, PI, TAU, 12, cut, 1.2, true)
+	ci.draw_rect(Rect2(center + Vector2(-3.0, -0.5), Vector2(6.0, 4.0)), cut)

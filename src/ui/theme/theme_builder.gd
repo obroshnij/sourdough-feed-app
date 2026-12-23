@@ -37,6 +37,8 @@ const DISPLAY_LINE_TRIM: int = 2
 ## B's sticker edge (ux §26.3): the 2 pt ink border is OUTLINE_W. The drop edge is a hard ink copy of the button
 ## 4 pt lower; pressed, the button moves 3 pt down and the drop edge is 1 pt, so its bottom stays put.
 const STICKER_DROP: int = 4
+## The main screen's top plate's padding above and below (U4, HudTopPlate).
+const TOP_PLATE_PAD_V: int = 10
 const STICKER_PRESS_MOVE: int = 3
 const STICKER_PRESS_DROP: int = 1
 ## The sticker types and their reduce-motion twins (SdButton picks the twin while UiMotion.reduce is on).
@@ -63,11 +65,12 @@ const LABEL_TYPES: Array[StringName] = [
 ]
 const BUTTON_TYPES: Array[StringName] = [
 	&"PrimaryButton", &"SecondaryButton", &"PrimaryButtonStill", &"SecondaryButtonStill", &"TextButton",
-	&"IconButton", &"ChipButton", &"ActionBarButton", &"ActionBarButtonLocked", &"StatusPill", &"ToggleRow",
+	&"IconButton", &"IconButtonLocked", &"ChipButton", &"ActionBarButton", &"ActionBarButtonLocked",
+	&"ActionBarRaised", &"ActionBarRaisedLocked", &"StatusPill", &"ToggleRow",
 	&"StepButton", &"LinkRow", &"LidPill",
 ]
 const PANEL_TYPES: Array[StringName] = [
-	&"HudPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
+	&"HudPlate", &"HudTopPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
 ]
 
 
@@ -203,12 +206,16 @@ static func _buttons(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
 	for type: StringName in [&"Button", &"SecondaryButton", &"PrimaryButton", &"TextButton"]:
 		t.set_constant(&"icon_max_width", type, 24)
 
-	# B's round icon buttons (b.css .ib): a surface_alt disc, so the icon reads as a button on a plate or a sheet.
+	# B's round icon buttons (b.css .ib): a 44 pt surface_alt disc (a 24 pt icon plus 10 around), so the icon
+	# reads as a button on a plate or a sheet. Locked (Share while moldy): the icon in the disabled color, plus the
+	# component's lock badge, and it still takes taps.
 	t.set_type_variation(&"IconButton", &"Button")
-	_button_box(t, &"IconButton", _flat(alt, PILL_RADIUS, 12, 12), _flat(UiPalette.pressed(alt), PILL_RADIUS, 12, 12),
-		_flat(alt, PILL_RADIUS, 12, 12), PILL_RADIUS, ink)
+	_button_box(t, &"IconButton", _flat(alt, PILL_RADIUS, 10, 10), _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 10),
+		_flat(alt, PILL_RADIUS, 10, 10), PILL_RADIUS, ink)
 	_button_text(t, &"IconButton", f.bold, z.button, ink, ink, off)
 	t.set_constant(&"icon_max_width", &"IconButton", 24)
+	t.set_type_variation(&"IconButtonLocked", &"IconButton")
+	_button_text(t, &"IconButtonLocked", f.bold, z.button, off, off, off)
 	# 6B "Put lid on" (ux §23.6): a plate pill over the jar, 44 tall at 100% (a 22 pt line plus 11 + 11).
 	t.set_type_variation(&"LidPill", &"Button")
 	_button_box(t, &"LidPill", _flat(plate, PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
@@ -240,6 +247,14 @@ static func _buttons(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
 		t.set_constant(&"h_separation", type, 4)
 	_button_text(t, &"ActionBarButton", f.bold, z.bar, ink, ink, off)
 	_button_text(t, &"ActionBarButtonLocked", f.bold, z.bar, off, off, off)
+	# B's raised Feed (ux §26.3, U4): the component draws its disc, so the slot has no pressed plate; the label is
+	# Extra Bold (b_home's Feed slot, 800).
+	t.set_type_variation(&"ActionBarRaised", &"ActionBarButton")
+	t.set_type_variation(&"ActionBarRaisedLocked", &"ActionBarButtonLocked")
+	for type: StringName in [&"ActionBarRaised", &"ActionBarRaisedLocked"]:
+		_button_box(t, type, _empty(2, 6), _empty(2, 6), _empty(2, 6), 20, ink)
+	_button_text(t, &"ActionBarRaised", f.extrabold, z.bar, ink, ink, off)
+	_button_text(t, &"ActionBarRaisedLocked", f.extrabold, z.bar, off, off, off)
 
 	# The status word is B's strongest line after the name: Extra Bold (b_home's strip, 800).
 	t.set_type_variation(&"StatusPill", &"Button")
@@ -361,6 +376,10 @@ static func _panels(t: Theme, p: UiPalette) -> void:
 		t.set_stylebox(&"panel", type, _flat(surface, 20, 0, 0))
 	# B's plates over the scene (ux §26.3): white 0.95, radius 22, the soft shadow.
 	_panel(t, &"HudPlate", _shadowed(_flat(p.role(&"plate"), PLATE_RADIUS, 16, 12), shadow, SHADOW_OFFSET, SHADOW_SIZE))
+	# The main screen's top plate (U4): the same plate, 10 pt above and below, so B's bigger name and Share cost the
+	# jar region less (D-043's 51% on 360 x 640 keeps 8 pt more room).
+	_panel(t, &"HudTopPlate", _shadowed(_flat(p.role(&"plate"), PLATE_RADIUS, 16, TOP_PLATE_PAD_V), shadow, SHADOW_OFFSET,
+		SHADOW_SIZE))
 	# No vertical padding: the five buttons are the 72 pt slots themselves (ux-design §4). B's dock is a full pill.
 	_panel(t, &"BarPlate", _shadowed(_flat(p.role(&"plate"), BAR_RADIUS, 4, 0), shadow, SHADOW_OFFSET, SHADOW_SIZE))
 	var sheet: StyleBoxFlat = _flat(surface, SHEET_RADIUS, 20, 8)
