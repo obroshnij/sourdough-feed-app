@@ -1,8 +1,8 @@
 extends TestCase
 ## Phase 8 overflow smear (art-direction §25.8.1, D-131): Overflow_Smear bound hidden, one draw call, shown while
 ## the sim has spilled grams, except during a feed and in the empty jar; the reveal table mirrored in the shader;
-## only the paste's own tint and dryness reach it (hard rules 2 and 5); a spill shows at once even when nothing else
-## eases, and the feed wipes it.
+## only the paste's own tint and dryness reach it (hard rules 2 and 5); a spill now eases in, an old one snaps (the
+## ruling of 2026-12-23), and the feed wipes it (test_hand_feed_world).
 
 const U := preload("res://tests/unit/view/view_test_util.gd")
 const SHADER: String = "res://src/view/shaders/smear.gdshader"
@@ -113,7 +113,7 @@ func test_the_reveal_follows_art_table_and_the_shader_mirrors_it() -> void:
 ## or fuzz path. StarterUniforms.apply_smear() is its only writer.
 func test_only_the_paste_tint_spill_and_dryness_reach_it() -> void:
 	var declared: Dictionary[String, String] = U.uniforms(SHADER)
-	var fields: Array[StringName] = VisualParams.UNIFORMS + VisualParams.PENDING_FIELDS
+	var fields: Array[StringName] = VisualParams.UNIFORMS
 	var state: PackedStringArray = []
 	for u: String in declared:
 		if StringName(u) in fields:
@@ -137,27 +137,99 @@ func test_only_the_paste_tint_spill_and_dryness_reach_it() -> void:
 	check_eq(jar.smear_mat.get_shader_parameter(&"tint"), Color(0.85, 0.74, 0.6), "tint")
 
 
-## A spill that comes with nothing else changing still shows at once (spill_g isn't eased yet, so _process would
-## skip it), and the feed snap wipes it.
-func test_a_spill_shows_at_once_and_the_feed_wipes_it() -> void:
+func _settled_world(g: float) -> void:
 	world = (load("res://src/view/world.tscn") as PackedScene).instantiate() as WorldView
 	world.follow_session = false
 	(Engine.get_main_loop() as SceneTree).root.add_child(world)
 	for n: Node in [world, world.rig, world.audio, world.jar.pops, world.wisps]:
 		n.set_process(false)
-	world.set_visuals(_spilled(0.0))
+	world.set_visuals(_spilled(g))
 	for i: int in 120:
 		world._process(DT)
+
+
+func _smear_g() -> float:
+	return float(world.jar.smear_mat.get_shader_parameter(&"spill_g"))
+
+
+func _smear_dry() -> float:
+	return float(world.jar.smear_mat.get_shader_parameter(&"spill_dry"))
+
+
+## The ruling of 2026-12-23, live: a spill that happens while you watch (the rise pushes it over the top) eases in
+## and flows down over VisualEaser.SETTLE_S, never in one frame, and its dryness moves with it.
+func test_a_spill_now_eases_in_and_flows_down() -> void:
+	_settled_world(0.0)
 	check(world.easer.is_settled(), "settled")
 	check(not world.jar.smear.visible, "nothing spilled")
-	world.follow_visuals(_spilled(35.0))
-	check(world.jar.smear.visible, "35 g spilled: shown in the same frame")
-	check_eq(world.jar.smear_mat.get_shader_parameter(&"spill_g"), 35.0, "with the sim's grams")
-	world.follow_visuals(_spilled(35.0, 0.5))
-	check_eq(world.jar.smear_mat.get_shader_parameter(&"spill_dry"), 0.5, "drying shows at once too")
-	world.easer.snap_fields([&"spill_g", &"spill_dry"])
-	world.follow_visuals(_spilled(0.0))
-	check(not world.jar.smear.visible, "the feed's 0 g wipes it")
+	world.follow_visuals(_spilled(35.0, 0.4))
+	check(not world.jar.smear.visible, "not in the same frame: it flows in")
+	world._process(DT)
+	check(world.jar.smear.visible, "showing from the next frame")
+	check(_smear_g() > 0.0 and _smear_g() < 5.0, "a little at first (%.2f g)" % _smear_g())
+	check(_smear_dry() > 0.0 and _smear_dry() < 0.4, "its dryness moves with it (%.3f)" % _smear_dry())
+	var prev: float = _smear_g()
+	var grows: bool = true
+	for i: int in int(round(VisualEaser.SETTLE_S / DT)):
+		world._process(DT)
+		grows = grows and _smear_g() >= prev - 1e-6
+		prev = _smear_g()
+	check(grows, "it only grows on the way")
+	check_close(_smear_g(), 35.0, 0.0, 35.0 * 0.06, "about there after SETTLE_S")
+	check_close(_smear_dry(), 0.4, 0.0, 0.4 * 0.06, "and its dryness")
+
+
+## The ruling of 2026-12-23: on boot, resume, a place change and the end of a time-lapse the smear snaps to the
+## sim's state, its dryness with it, so an old spill never plays as new.
+func test_an_old_spill_snaps_on_boot_resume_a_place_change_and_a_time_lapse_end() -> void:
+	# Boot (Session's first state, set_visuals): at once.
+	_settled_world(0.0)
+	world.set_visuals(_spilled(35.0, 0.3))
+	check(world.jar.smear.visible and _smear_g() == 35.0 and _smear_dry() == 0.3, "boot: at once")
+	world.free()
+	# Resume: Session sends the caught-up state, then resumed().
+	_settled_world(0.0)
+	world.follow_visuals(_spilled(35.0, 0.3))
+	world._on_resumed(CatchUpResult.empty(0))
+	check(world.jar.smear.visible and _smear_g() == 35.0 and _smear_dry() == 0.3, "resume: at once")
+	world._process(DT)
+	check_eq(_smear_g(), 35.0, "and it stays there")
+	world.free()
+	# A place change from the sim: the state with the new place.
+	_settled_world(0.0)
+	var snap := StarterSnapshot.new()
+	snap.location = &"window_sill"
+	world._on_state_changed(snap, _spilled(35.0, 0.3))
+	check(world.jar.smear.visible and _smear_g() == 35.0 and _smear_dry() == 0.3, "a place change: at once")
+	world.free()
+	# A place change on its own, mid-ease.
+	_settled_world(0.0)
+	world.follow_visuals(_spilled(35.0, 0.3))
+	world._process(DT)
+	world.set_place(&"fridge", true)
+	check_eq(_smear_g(), 35.0, "a move mid-ease: at once")
+	world.free()
+	world = null
+	# The time-lapse's end shows Session's state with set_visuals, as boot does.
+	var src: String = U.source("res://src/view/world.gd")
+	check(src.contains("\t\tif session != null and session.get_visuals() != null:\n\t\t\tset_visuals(session.get_visuals())"),
+			"the time-lapse's end snaps with set_visuals")
+
+
+## Either spill field snapped brings the other: spill_dry never snaps or eases on its own.
+func test_the_two_spill_fields_snap_together() -> void:
+	var e := VisualEaser.new()
+	e.set_goal(_spilled(0.0))
+	e.snap()
+	e.set_goal(_spilled(35.0, 0.5))
+	e.snap_fields([&"spill_g"])
+	check(e.shown.spill_g == 35.0 and e.shown.spill_dry == 0.5, "spill_g brings spill_dry")
+	e.set_goal(_spilled(0.0))
+	e.snap_fields([&"spill_dry"])
+	check(e.shown.spill_g == 0.0 and e.shown.spill_dry == 0.0, "spill_dry brings spill_g")
+	check_eq(VisualEaser.SPILL_FIELDS, [&"spill_g", &"spill_dry"] as Array[StringName], "the pair")
+	check(VisualEaser.eased_fields().has(&"spill_g") and VisualEaser.eased_fields().has(&"spill_dry"),
+			"both ease with the same spring when they don't snap")
 
 
 ## Art §25.9.7: a pinhole reads at or above the paste around it, never as a dark speck (dark specks on starter look

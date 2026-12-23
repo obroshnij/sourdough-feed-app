@@ -75,6 +75,8 @@ var reduce_motion: bool = false
 ## Live easing toward Session's VisualParams, and the feed sequence on top of it.
 var easer := VisualEaser.new()
 var feed := FeedMoment.new()
+## A feed that spilled and whose fresh run hasn't started to flow yet (_hold_fresh_spill).
+var _spill_fresh: bool = false
 var wisps: SmellWisps
 var dust: CPUParticles3D
 var _band_from: float = -1.0
@@ -400,6 +402,7 @@ func set_reduce_motion(on: bool) -> void:
 
 ## Shows a VisualParams at once (first show, scrubber, captures), with no easing.
 func set_visuals(p: VisualParams) -> void:
+	_spill_fresh = false
 	easer.set_goal(p)
 	easer.snap()
 	_show(easer.shown)
@@ -417,9 +420,28 @@ func follow_visuals(p: VisualParams) -> void:
 		# bubbles start over with the fresh paste.
 		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth",
 				&"surface_m", &"hooch_m", &"spill_g", &"spill_dry", &"side_density", &"side_size"])
-	elif easer.pending_changed and easer.is_settled():
-		# A copied-through field (the smear's spill_g, say) changed with nothing easing: _process won't show it.
+
+
+## The smear's timing (art §25.8.1, the coordinator's ruling of 2026-12-23). A spill that happens now, while you
+## watch or from the feed that spilled, eases in and flows down. On boot, resume, a place change and the end of a
+## time-lapse the smear jumps to the sim's state, so an old spill never plays as new. spill_dry moves with
+## spill_g (VisualEaser.SPILL_FIELDS). Boot and the time-lapse's end snap everything (set_visuals).
+func _snap_spill() -> void:
+	_spill_fresh = false
+	easer.snap_fields(VisualEaser.SPILL_FIELDS)
+	if time_lapse == null:
 		_show(easer.shown)
+
+
+## A feed that spilled: its fresh run waits at 0 g while the smear hides (the props, the settle beat), then eases
+## in from nothing once it shows again.
+func _hold_fresh_spill() -> void:
+	if not _spill_fresh:
+		return
+	if (hand_feed != null and hand_feed.active) or feed.active():
+		easer.restart_fields({&"spill_g": 0.0, &"spill_dry": float(easer.goal.spill_dry)})
+	else:
+		_spill_fresh = false
 
 
 ## Moves the jar to a place (art-direction.md §19.4): the set and lights cross-fade while the jar
@@ -428,6 +450,7 @@ func set_place(id: StringName, animated: bool) -> void:
 	id = PlacePresets.resolve(id)
 	if id == place and _move_t < 0.0:
 		return
+	_snap_spill()
 	_place_from = _place_now.duplicate()
 	_place_to = PlacePresets.preset(id)
 	place = id
@@ -1532,6 +1555,7 @@ func _process(delta: float) -> void:
 	_poll_night(delta)
 	var was_active: bool = feed.active()
 	feed.step(delta)
+	_hold_fresh_spill()
 	if easer.is_settled() and not feed.active() and not was_active and not hand_feed.visuals_moving():
 		return
 	_show(easer.step(delta))
@@ -1615,6 +1639,8 @@ func _on_resumed(summary: CatchUpResult) -> void:
 	# whichever comes first ends it, the other finds it ended.
 	if hand_feed.active and not JarDraft.survives_resume(summary):
 		_on_hand_feed_ended(JarDraft.ENDING_EXPIRED)
+	# Session sent the caught-up state just before this: whatever spilled while away is already there.
+	_snap_spill()
 	start_time_lapse(summary)
 
 
@@ -1749,9 +1775,12 @@ func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void
 	if snapshot != null:
 		set_empty(snapshot.empty_jar)
 		_moldy = snapshot.state == &"moldy"
-	if snapshot != null and PlacePresets.resolve(snapshot.location) != place:
+	var moved: bool = snapshot != null and PlacePresets.resolve(snapshot.location) != place
+	if moved:
 		_request_place(snapshot.location)
 	follow_visuals(visuals)
+	if moved:
+		_snap_spill()
 	if visuals != null and visuals.mold > 0.0:
 		_moldy = true
 	_refresh_lock()
@@ -2152,8 +2181,13 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		rig.feed_frame(rig.home_pose(), HandFeedView.EXIT_S)
 		if shown != null:
 			follow_visuals(shown)
-			# The feed wiped the smear (art §25.8.1): it never eases away under the props going out.
-			easer.snap_fields([&"spill_g", &"spill_dry"])
+			if shown.spill_g > 0.0:
+				# This feed spilled: the fresh run flows down from 0 g once the smear shows (_hold_fresh_spill).
+				easer.restart_fields({&"spill_g": 0.0, &"spill_dry": shown.spill_dry})
+				_spill_fresh = true
+			else:
+				# The feed wiped the smear (art §25.8.1): it never eases away under the props going out.
+				_snap_spill()
 	else:
 		_cut_cost = feed_cut_end
 		_on_cut(ENDING_FADE_S if ending != JarDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)

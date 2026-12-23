@@ -191,7 +191,7 @@ static func from_derived(s: StarterState, env: EnvironmentState, d: DerivedState
 	v.streak_amount = streak * clampf((s.peak_rise - s.rise) / 0.3, 0.0, 1.0)
 	v.lumps = clampf((0.15 + 0.7 * fresh + 0.25 * stiff) * (1.0 - 0.5 * loose) * (1.0 - liquid), 0.0, 1.0)
 	v.hooch_depth = clampf(s.hooch, 0.0, 1.0)
-	# Phase 8 contract fields: surface_m and hooch_m are uniforms since wave 2; spill_g waits in PENDING_FIELDS.
+	# Phase 8 contract fields, all uniforms since wave 3.
 	v.surface_m = surface_m_of(s)
 	v.spill_g = Sim.overflow_g(s)
 	v.spill_dry = spill_dry_of(s)

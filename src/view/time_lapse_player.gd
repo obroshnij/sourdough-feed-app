@@ -60,11 +60,6 @@ static func lerp_params(a: VisualParams, b: VisualParams, k: float) -> VisualPar
 	var out := VisualParams.new()
 	for f: StringName in VisualEaser.eased_fields():
 		out.set(f, lerpf(float(a.get(f)), float(b.get(f)), k))
-	# Fields T1 hasn't moved into UNIFORMS yet (the side layer's amounts and the spill, Phase 8) blend too, or the
-	# time-lapse would draw them at 0: a side with no bubbles.
-	for f: StringName in VisualParams.PENDING_FIELDS:
-		if typeof(a.get(f)) == TYPE_FLOAT:
-			out.set(f, lerpf(float(a.get(f)), float(b.get(f)), k))
 	out.tint = a.tint.lerp(b.tint, k)
 	out.cover = a.cover if k < 0.5 else b.cover
 	out.time_override = b.time_override

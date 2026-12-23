@@ -108,9 +108,8 @@ func test_from_state_sets_the_side_layer() -> void:
 	check_eq(VisualMapper.from_state(moldy, env).side_density, 0.0, "no pockets drawn while moldy, as bubble_density")
 	var empty: VisualParams = VisualMapper.empty_jar(env)
 	check_eq([empty.side_density, empty.side_size], [0.0, 0.0], "the empty jar shows none")
-	check(VisualParams.PENDING_FIELDS.has(&"side_density") and VisualParams.PENDING_FIELDS.has(&"side_size"),
-		"both wait in PENDING_FIELDS for T2's side layer")
-	check(not VisualParams.UNIFORMS.has(&"side_density"), "not a uniform yet")
+	check(VisualParams.UNIFORMS.has(&"side_density") and VisualParams.UNIFORMS.has(&"side_size")
+		and not VisualParams.PENDING_FIELDS.has(&"side_density"), "both are uniforms since T2's side layer (wave 3)")
 	var c: VisualParams = v.copy()
 	check_eq([c.side_density, c.side_size], [v.side_density, v.side_size], "copy() carries them")
 	var d: Dictionary = v.to_dict()
@@ -207,8 +206,8 @@ func test_the_smear_dries_from_7_to_12_hours_after_the_feed() -> void:
 	var v: VisualParams = VisualMapper.from_state(later, env)
 	check_close(v.spill_dry, VisualMapper.spill_dry_of(later), 0.0, 1e-12, "from_state sets it from since_feed_s")
 	check(v.spill_dry > 0.5 and v.spill_dry < 1.0, "10 h after a feed: mostly dry")
-	check(VisualParams.PENDING_FIELDS.has(&"spill_dry") and not VisualParams.UNIFORMS.has(&"spill_dry"),
-		"waits in PENDING_FIELDS like spill_g")
+	check(VisualParams.UNIFORMS.has(&"spill_dry") and VisualParams.UNIFORMS.has(&"spill_g")
+		and not VisualParams.PENDING_FIELDS.has(&"spill_dry"), "a uniform with spill_g since T2's smear (wave 3)")
 	check_eq(v.copy().spill_dry, v.spill_dry, "copy() carries it")
 	check_eq(v.to_dict().get("spill_dry"), v.spill_dry, "to_dict() carries it")
 	check_eq(VisualMapper.empty_jar(env).spill_dry, 0.0, "the empty jar: 0")

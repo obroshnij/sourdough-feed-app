@@ -16,9 +16,9 @@ static func values(p: VisualParams) -> Dictionary[StringName, Variant]:
 
 static func apply(p: VisualParams, materials: Array[ShaderMaterial]) -> void:
 	var vals: Dictionary[StringName, Variant] = values(p)
-	# Fields T1 still lists as pending are declared in starter_common.gdshaderinc already (the contract's order:
+	# Uniforms T1 still lists as pending are declared in starter_common.gdshaderinc already (the contract's order:
 	# T2 declares, then T1 moves the field into UNIFORMS): set them too.
-	for u: StringName in VisualParams.PENDING_UNIFORMS + VisualParams.PENDING_FIELDS:
+	for u: StringName in VisualParams.PENDING_UNIFORMS:
 		vals[u] = p.get(u)
 	for m: ShaderMaterial in materials:
 		for u: StringName in vals:
