@@ -109,7 +109,8 @@ func test_settings_root_order_and_header() -> void:
 	# Phase 8 (ux §26.6): the share reminder rows lead, the text size row is gone (its note follows group 3).
 	check_eq(_names(sheet.root_page), ["ShareReminder", "ShareTime", "Divider1", "WarningAlert", "AlertDivider",
 		"Haptics", "ReduceMotion", "KeepMessages", "ShowTimeLapse", "TextSizeNote", "Divider4", "Privacy", "Credits",
-		"EraseDivider", "Erase"], "§26.6: 5 groups, the share reminder first, the warning alert at row 2, erase last")
+		"EraseDivider", "StartOver", "Erase"],
+		"§26.6: 5 groups, the share reminder first, the warning alert at row 2, start over then erase last (§26.7)")
 	# D-081: no Sound or Volume row. The phone's volume buttons and silent switch control the sound.
 	for gone: String in ["Sound", "VolumeLabel", "Volume"]:
 		check(sheet.find_child(gone, true, false) == null, "no %s node in the sheet (D-081)" % gone)

@@ -5,14 +5,15 @@ extends Sheet
 ## 1 Daily share reminder (toggle) and Reminder time (a value row, hidden while the reminder is off) | 2 Warning alert
 ## (§21.5; hidden with its divider when there's no plugin) | 3 Vibration, Reduce motion, Keep messages on screen,
 ## Time-lapse on return, then the text size note ("Text size follows your iPhone's Text Size setting.") | 4 Privacy,
-## Credits and licenses (LinkRows) | 5 Erase all data (LinkRow, last, hidden while is_first_run()).
+## Credits and licenses (LinkRows) | 5 Start a new starter (§26.7, as Session.start_over_row() says: hidden, the
+## confirm page, or the mold discard flow while moldy), then Erase all data (LinkRow, last, hidden while is_first_run()).
 ## There is no Sound or Volume row (D-081): the phone's volume buttons and silent switch control the sound. There is
 ## no text size row either (D-128): the step comes from the iPhone's Text Size (Session.text_size_step()).
 ## Sub-pages replace the content, never a sheet over a sheet: the reminder time picker (§26.5), Privacy (§21.3),
-## Credits, a license page, Godot's parts and one part (§21.4), and the two erase steps (§21.2). A sub-page's header
-## is ‹ plus its title; a swipe down on the header goes back one level. Read-only pages pin Back; the erase pages pin
-## their two buttons; the time picker pins nothing, as any chip tap goes back. Back restores the page's scroll. Done
-## exists only on the root.
+## Credits, a license page, Godot's parts and one part (§21.4), the start-over confirm (§26.7) and the two erase
+## steps (§21.2). A sub-page's header is ‹ plus its title; a swipe down on the header goes back one level. Read-only
+## pages pin Back; the start-over and erase pages pin their two buttons; the time picker pins nothing, as any chip tap
+## goes back. Back restores the page's scroll. Done exists only on the root.
 ## Reduce motion stays an in-app setting because Godot 4.7.2 can't read the phone's value.
 
 signal reduce_motion_toggled(on: bool)
@@ -20,6 +21,11 @@ signal reduce_motion_toggled(on: bool)
 signal toggle_changed(setting: StringName, on: bool)
 ## Step 2's "Erase everything" (§21.2). UiRoot covers the screen, then calls Session.erase_all_data().
 signal erase_confirmed()
+## "Start a new starter" on its confirm page (§26.7). UiRoot puts up the STOP layer, closes Settings, applies
+## DiscardStarterAction.to_empty_jar(&"retired") and opens restart naming.
+signal start_over_confirmed()
+## The start-over row while moldy (§26.7): UiRoot closes Settings and opens today's mold discard flow.
+signal start_over_mold()
 
 const PAGE_ROOT: StringName = &"root"
 const PAGE_SHARE_TIME: StringName = &"share_time"
@@ -30,6 +36,7 @@ const PAGE_PARTS: StringName = &"parts"
 const PAGE_PART: StringName = &"part"
 const PAGE_ERASE_1: StringName = &"erase_1"
 const PAGE_ERASE_2: StringName = &"erase_2"
+const PAGE_START_OVER: StringName = &"start_over"
 
 ## ux §21.2: a destructive button ignores taps until this long after its page's transition ends.
 const ERASE_GUARD_S: float = 0.5
@@ -57,6 +64,9 @@ const CREDIT_ROWS: Array[Array] = [
 	[&"CREDITS_SOUNDS_NAME", &"CREDITS_SOUNDS_LINE", ""],
 ]
 const ERASE_ITEMS: Array[StringName] = [&"ERASE_ITEM_STARTER", &"ERASE_ITEM_JOURNAL", &"ERASE_ITEM_SETTINGS"]
+## The start-over page's two lists (game-copy §3.10): what you keep ({name} in the first), and what starts fresh.
+const START_OVER_KEEP: Array[StringName] = [&"START_OVER_KEEP_1", &"START_OVER_KEEP_2", &"START_OVER_KEEP_3"]
+const START_OVER_FRESH: Array[StringName] = [&"START_OVER_FRESH_1", &"START_OVER_FRESH_2"]
 
 var share_box: VBoxContainer = null
 var share_row: ToggleRow = null
@@ -79,6 +89,14 @@ var privacy_row: LinkRow = null
 var credits_row: LinkRow = null
 var erase_row: LinkRow = null
 var erase_divider: HSeparator = null
+## Group 5's first row (§26.7), above Erase.
+var start_over_row: LinkRow = null
+## What the row does now: Session.start_over_row() at the last open.
+var start_over_mode: StringName = &"hidden"
+## The start-over page's pinned footer: "Start a new starter" (Secondary) above "Keep {name}" (Primary).
+var start_over_box: VBoxContainer = null
+var start_over_yes: SdButton = null
+var start_over_no: NamedButton = null
 var root_page: VBoxContainer = null
 var pages: PageHost = null
 var back_button: IconButton = null
@@ -97,6 +115,7 @@ var _syncing: bool = false
 var _stack: Array[Dictionary] = []
 var _erase_armed: bool = false
 var _erase_busy: bool = false
+var _start_over_busy: bool = false
 var _arm_token: int = 0
 ## Pages still being laid out over frames: {"box", "items", "i", "kind"}.
 var _fills: Array[Dictionary] = []
@@ -173,9 +192,14 @@ func _build_root(box: VBoxContainer) -> void:
 	credits_row.name = "Credits"
 	credits_row.pressed.connect(open_credits)
 	box.add_child(credits_row)
-	# 5. Erase all data, last, under its own divider. Start a new starter joins it in wave 3 (ux §26.7).
+	# 5. Start a new starter (§26.7), then Erase all data, last, under their own divider.
 	erase_divider = _divider("EraseDivider")
 	box.add_child(erase_divider)
+	start_over_row = LinkRow.new(&"SETTINGS_START_OVER")
+	start_over_row.name = "StartOver"
+	start_over_row.pressed.connect(_on_start_over_row)
+	start_over_row.visible = false
+	box.add_child(start_over_row)
 	erase_row = LinkRow.new(&"SETTINGS_ERASE")
 	erase_row.name = "Erase"
 	erase_row.pressed.connect(open_erase)
@@ -243,6 +267,19 @@ func _build_erase_footer() -> void:
 	erase_no.name = "EraseNo"
 	erase_no.pressed.connect(go_root)
 	erase_box.add_child(erase_no)
+	start_over_box = VBoxContainer.new()
+	start_over_box.name = "StartOverButtons"
+	start_over_box.add_theme_constant_override(&"separation", 8)
+	start_over_box.visible = false
+	footer_box.add_child(start_over_box)
+	start_over_yes = SdButton.new(&"START_OVER_YES", SdButton.Variant.SECONDARY)
+	start_over_yes.name = "StartOverYes"
+	start_over_yes.pressed.connect(_on_start_over_yes)
+	start_over_box.add_child(start_over_yes)
+	start_over_no = NamedButton.new(&"START_OVER_NO", SdButton.Variant.PRIMARY)
+	start_over_no.name = "StartOverNo"
+	start_over_no.pressed.connect(go_root)
+	start_over_box.add_child(start_over_no)
 
 
 func _toggle(box: VBoxContainer, key: StringName, setting: StringName) -> ToggleRow:
@@ -302,8 +339,10 @@ func _on_open() -> void:
 	sync_alert(false)
 	sync_share()
 	var erasable: bool = session != null and not session.is_first_run()
+	start_over_mode = session.start_over_row() if session != null else GameSession.START_OVER_HIDDEN
+	start_over_row.visible = start_over_mode != GameSession.START_OVER_HIDDEN
 	erase_row.visible = erasable
-	erase_divider.visible = erasable
+	erase_divider.visible = erasable or start_over_row.visible
 
 
 func _on_permission_changed(_state: StringName) -> void:
@@ -340,18 +379,36 @@ func sync_share() -> void:
 	share_time_row.set_value(Keys.format_time(minutes * 60, 0))
 
 
-## The player's tap on the reminder toggle: Session.set_share_reminder() saves the intent and marks the offer
-## card as seen (architecture §18.3). It never asks iOS here: the ask comes only from the offer card's yes or the
-## warning alert's own opt-in (architecture §18.3, "Permission").
+## The player's tap on the reminder toggle: the intent is saved and the offer card marked as seen (architecture
+## §18.3). Turning it on asks iOS in context when iOS hasn't been asked yet (coordinator's ruling 1, ux §26.5), through
+## Session.request_share_permission(), which turns the reminder on and never touches the warning alert's setting.
+## iOS's answer comes back on notification_permission_changed. Once iOS has said no the toggle is disabled, so it
+## never asks again.
 func _on_share_toggled(on: bool) -> void:
 	if _syncing:
 		return
 	if session != null:
-		session.set_share_reminder(on)
+		if on and SessionSeam.permission(session) == SessionSeam.NOT_ASKED:
+			ask_share_permission(session)
+		else:
+			session.set_share_reminder(on)
 	elif store != null:
 		store.share_reminder = on
 		store.share_offer_seen = true
 	sync_share()
+
+
+## Asks iOS for the share reminder through Session.request_share_permission() (T1, 3880d20: it turns the reminder on,
+## marks the offer seen and never touches the warning alert's setting), or through the seam's stand-in in tests, like
+## every other permission call (SessionSeam.override; a stand-in without the call only saves the intent).
+static func ask_share_permission(s: GameSession) -> void:
+	var fake: Object = SessionSeam.override
+	if fake == null:
+		s.request_share_permission()
+	elif fake.has_method(&"request_share_permission"):
+		fake.call(&"request_share_permission")
+	else:
+		s.set_share_reminder(true)
 
 
 ## The time picker's columns at the current text step.
@@ -587,7 +644,7 @@ func _push(id: StringName, box: VBoxContainer, page_title_key: StringName, plain
 	cur["scroll"] = scroll.scroll_vertical
 	_stack.append({"id": id, "node": box, "title_key": page_title_key, "title": plain_title, "scroll": 0})
 	page = id
-	if id == PAGE_ERASE_1 or id == PAGE_ERASE_2:
+	if _guarded(id):
 		_disarm_erase()
 	pages.show_page(box, true)
 	scroll.scroll_vertical = 0
@@ -605,6 +662,7 @@ func _reset_to_root() -> void:
 	_stack[0]["scroll"] = 0
 	scroll.scroll_vertical = 0
 	_erase_busy = false
+	_start_over_busy = false
 	_apply_chrome()
 
 
@@ -618,12 +676,14 @@ func _title_of(entry: Dictionary) -> String:
 func _apply_chrome() -> void:
 	var on_root: bool = page == PAGE_ROOT
 	var erase: bool = page == PAGE_ERASE_1 or page == PAGE_ERASE_2
+	var starting_over: bool = page == PAGE_START_OVER
 	back_button.visible = not on_root
 	close_button.visible = on_root and dismissable
 	title_label.text = tr(title_key) if on_root else _title_of(_stack.back())
-	footer_box.visible = erase
+	footer_box.visible = erase or starting_over
 	erase_box.visible = erase
-	done_button.visible = not erase and page != PAGE_SHARE_TIME
+	start_over_box.visible = starting_over
+	done_button.visible = not erase and not starting_over and page != PAGE_SHARE_TIME
 	done_button.text_key = &"UI_DONE_BTN" if on_root else &"UI_BACK_BTN"
 	if erase:
 		var final: bool = page == PAGE_ERASE_2
@@ -642,8 +702,13 @@ func _apply_scroll(value: int) -> void:
 
 
 func _on_page_settled() -> void:
-	if page == PAGE_ERASE_1 or page == PAGE_ERASE_2:
+	if _guarded(page):
 		_arm_erase_later()
+
+
+## The pages whose destructive button waits ERASE_GUARD_S after the page settles (§21.2, §26.7).
+static func _guarded(id: StringName) -> bool:
+	return id == PAGE_ERASE_1 or id == PAGE_ERASE_2 or id == PAGE_START_OVER
 
 
 func _page_box(box_name: String, gap: int) -> VBoxContainer:
@@ -747,6 +812,7 @@ func _disarm_erase() -> void:
 	_erase_armed = false
 	_arm_token += 1
 	erase_yes.feedback_moment = &""
+	start_over_yes.feedback_moment = &""
 
 
 func _arm_erase_later() -> void:
@@ -755,10 +821,11 @@ func _arm_erase_later() -> void:
 	get_tree().create_timer(ERASE_GUARD_S * UiMotion.time_scale).timeout.connect(func() -> void:
 		if token == _arm_token:
 			_erase_armed = true
-			erase_yes.feedback_moment = &"tap" if page == PAGE_ERASE_1 else &"")
+			erase_yes.feedback_moment = &"tap" if page == PAGE_ERASE_1 else &""
+			start_over_yes.feedback_moment = &"tap")
 
 
-## True once the destructive button takes taps (500 ms after its page settled).
+## True once the destructive button (Erase's or Start a new starter's) takes taps (500 ms after its page settled).
 func is_erase_armed() -> bool:
 	return _erase_armed
 
@@ -781,3 +848,68 @@ func show_erase_failed() -> void:
 	erase_failed.visible = true
 	_disarm_erase()
 	_arm_erase_later()
+
+
+# ------------------------------------------------------------------ start a new starter (§26.7)
+## The row: the confirm page, or while moldy today's mold discard flow (UiRoot's), as Session.start_over_row() says.
+func _on_start_over_row() -> void:
+	if session != null:
+		start_over_mode = session.start_over_row()
+	match start_over_mode:
+		GameSession.START_OVER_MOLD_FLOW:
+			start_over_mold.emit()
+		GameSession.START_OVER_ROW:
+			open_start_over()
+
+
+## The confirm page (b_start_over): the story, what you keep, what starts fresh and a pointer to Erase all data. One
+## step only: nothing is lost for good (the journal keeps the old chapter and its memorial page).
+func open_start_over() -> void:
+	var starter_name: String = session.get_starter().name if session != null else ""
+	var args: Dictionary = {"name": starter_name}
+	var box: VBoxContainer = _page_box("StartOver", 12)
+	box.add_child(_text_label(&"BodyLabel", _named(&"START_OVER_BODY", args)))
+	for part: Array in [["Keep", &"START_OVER_KEEP_HEAD", START_OVER_KEEP], ["Fresh", &"START_OVER_FRESH_HEAD", START_OVER_FRESH]]:
+		var head: Label = _text_label(&"SectionLabel", tr(part[1] as StringName))
+		head.name = "%sHead" % part[0]
+		box.add_child(head)
+		var list := VBoxContainer.new()
+		list.name = part[0] as String
+		list.add_theme_constant_override(&"separation", 8)
+		box.add_child(list)
+		for key: StringName in part[2] as Array[StringName]:
+			list.add_child(_bullet(_named(key, args)))
+	var hint: Label = _text_label(&"HintLabel", tr(&"START_OVER_ERASE_HINT"))
+	hint.name = "EraseHint"
+	box.add_child(hint)
+	start_over_no.args = args
+	_start_over_busy = false
+	_push(PAGE_START_OVER, box, &"START_OVER_TITLE", "")
+
+
+func _on_start_over_yes() -> void:
+	if not _erase_armed or _start_over_busy or page != PAGE_START_OVER:
+		return
+	_start_over_busy = true
+	start_over_confirmed.emit()
+
+
+## A catalog line with {name} filled in.
+func _named(key: StringName, args: Dictionary) -> String:
+	return session.format_text(key, args) if session != null else tr(key).format(args)
+
+
+## An SdButton whose catalog text carries arguments ("Keep {name}"). The text still comes only from its key.
+class NamedButton:
+	extends SdButton
+
+	var args: Dictionary = {}:
+		set(v):
+			args = v
+			_refresh_text()
+
+	func _refresh_text() -> void:
+		super._refresh_text()
+		if is_node_ready() and text_key != &"" and not args.is_empty():
+			text = tr(text_key).format(args)
+			accessibility_name = text
