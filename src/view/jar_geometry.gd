@@ -15,6 +15,9 @@ const NODE_BAND: StringName = &"Rubber_Band"
 const NODE_COUNTER: StringName = &"Counter"
 const NODE_FLOOR: StringName = &"StarterFloor"
 const NODE_RIM: StringName = &"StarterRim"
+## Phase 8 (art §25.8.1): starter that rose over the brim and ran down the outside. Exported hidden; JarView shows it
+## while VisualParams.spill_g > 0, except during a feed.
+const NODE_SMEAR: StringName = &"Overflow_Smear"
 ## VisualParams.cover to the lid node that shows it.
 const COVER_NODES: Dictionary[StringName, StringName] = {
 	&"loose_lid": &"Jar_Lid_Loose",
@@ -23,7 +26,7 @@ const COVER_NODES: Dictionary[StringName, StringName] = {
 }
 const REQUIRED_NODES: Array[StringName] = [
 	&"Jar_Glass", &"Starter_Body_Brim", &"Starter_Liner_Brim", &"Jar_Lid_Loose", &"Jar_Lid_Tight",
-	&"Cloth_Cover", &"Rubber_Band", &"Counter", &"StarterFloor", &"StarterRim",
+	&"Cloth_Cover", &"Rubber_Band", &"Counter", &"StarterFloor", &"StarterRim", &"Overflow_Smear",
 ]
 
 const INNER_RADIUS_M: float = 0.0385
@@ -78,7 +81,32 @@ const EXTRAS: Dictionary[StringName, Dictionary] = {
 	},
 	&"Starter_Liner_Brim": {"liner_height_m": LINER_HEIGHT_M, "floor_y_m": FLOOR_Y_M},
 	&"Rubber_Band": {"park_y_m": BAND_PARK_Y_M},
+	&"Overflow_Smear": {"runs": float(SMEAR_RUNS), "length_m": SMEAR_LENGTH_M, "run_width_deg": SMEAR_RUN_WIDTH_DEG},
 }
+
+## The smear (art §25.8.1, D-131). Its mesh: SMEAR_RUNS runs SMEAR_RUN_WIDTH_DEG wide, UV u = (run + 0.02 + 0.96 x
+## across) / runs, v = 0 under the lid skirt to 1 on the counter, SMEAR_LENGTH_M of arc. The order is front left,
+## front right, back. smear.gdshader mirrors the reveal constants below (tests/unit/view/test_smear.gd).
+const SMEAR_RUNS: int = 3
+const SMEAR_LENGTH_M: float = 0.16576
+const SMEAR_RUN_WIDTH_DEG: float = 30.0
+## Run k reaches v = SMEAR_L[k] x clamp((spill_g - SMEAR_START_G[k]) / SMEAR_SPAN_G[k], 0, 1). Accepted by the
+## scientist (D-131).
+const SMEAR_L: Array[float] = [0.90, 0.575, 0.30]
+const SMEAR_START_G: Array[float] = [0.0, 10.0, 30.0]
+const SMEAR_SPAN_G: Array[float] = [40.0, 60.0, 80.0]
+## Big spills: run 1 (front left) reaches the counter, 0.90 + 0.10 x clamp((spill_g - 150) / 150, 0, 1).
+const SMEAR_BIG_FROM_G: float = 150.0
+const SMEAR_BIG_SPAN_G: float = 150.0
+
+
+## How far run k (0 front left, 1 front right, 2 back) reaches down the jar for `spill_g` grams, in v (0 under the
+## skirt, 1 on the counter). The shader's reach().
+static func smear_reach(spill_g: float, k: int) -> float:
+	var l: float = SMEAR_L[k]
+	if k == 0:
+		l += 0.10 * clampf((spill_g - SMEAR_BIG_FROM_G) / SMEAR_BIG_SPAN_G, 0.0, 1.0)
+	return l * clampf((spill_g - SMEAR_START_G[k]) / SMEAR_SPAN_G[k], 0.0, 1.0)
 const TOLERANCE_M: float = 0.0001
 
 

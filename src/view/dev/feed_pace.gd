@@ -15,6 +15,8 @@ extends Node
 ##            back (the close stir runs if anything is loose). The lid's twist off uses its button (lid_requested).
 ##            assist: T3's "Do it for me" (HandFeedFlow.do_it()), from the point where the driver stopped.
 ## --csv      every frame (FeedFrameTrace.CSV_HEADER), default feed_pace_<mode>_<pace>.csv
+## --shots=<dir>  Phase 8 look checks, not for timing: a PNG of each pour SHOT_AFTER_S after it starts
+##            (<dir>/<n>_<stream>.png, art §25.1), and of its tail just after the release (<n>_<stream>_tail.png).
 ## --cut=readback  QA-P6-57: the cuts take their frame by a readback, as before Phase 7, to time it against the GPU
 ##            copy (WorldView.cut_by_readback). A feed away from the counter (a fixture whose location isn't the
 ##            counter) cuts at the tap and at the end; at the counter only an ending other than applied cuts.
@@ -35,11 +37,20 @@ const FLOUR_G: float = 50.0
 const WATER_G: float = 50.0
 ## After the feed ends: wait for the exit, then this much more.
 const TAIL_S: float = 1.0
+## --shots: a pour's picture this long after it starts (it has landed), its tail this long after it stops.
+const SHOT_AFTER_S: float = 0.6
+const SHOT_TAIL_S: float = 0.08
 
 var pace_s: float = 4.0
 var mode: String = "hand"
 var csv_name: String = ""
 var keep_open: bool = false
+var shots_dir: String = ""
+var _shot_stream: String = ""
+var _shot_t: float = 0.0
+var _shot_n: int = 0
+var _shot_done: bool = false
+var _tail_t: float = -1.0
 
 var world: WorldView
 var ui: UiRoot
@@ -64,6 +75,9 @@ func _ready() -> void:
 			mode = arg.trim_prefix("--mode=")
 		elif arg.begins_with("--csv="):
 			csv_name = arg.trim_prefix("--csv=")
+		elif arg.begins_with("--shots="):
+			shots_dir = arg.trim_prefix("--shots=")
+			DirAccess.make_dir_recursive_absolute(shots_dir)
 		elif arg == "--keep-open":
 			keep_open = true
 		elif arg == "--cut=readback":
@@ -94,6 +108,35 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_delta_s = delta
+	if shots_dir != "" and world != null and world.hand_feed != null:
+		_step_shots(delta)
+
+
+## --shots: one picture per pour once it has landed, one of its tail.
+func _step_shots(delta: float) -> void:
+	var now: String = world.hand_feed.stream_name()
+	if now != "" and now != _shot_stream:
+		_shot_stream = now
+		_shot_t = 0.0
+		_shot_done = false
+		_tail_t = -1.0
+		_shot_n += 1
+	elif now != "":
+		_shot_t += delta
+		if not _shot_done and _shot_t >= SHOT_AFTER_S:
+			_shot_done = true
+			_shoot("%02d_%s" % [_shot_n, _shot_stream])
+	elif _shot_stream != "":
+		_tail_t = 0.0 if _tail_t < 0.0 else _tail_t + delta
+		if _tail_t >= SHOT_TAIL_S:
+			_shoot("%02d_%s_tail" % [_shot_n, _shot_stream])
+			_shot_stream = ""
+
+
+func _shoot(file: String) -> void:
+	var path: String = shots_dir.path_join(file + ".png")
+	get_viewport().get_texture().get_image().save_png(path)
+	print("FEED_PACE shot %s" % path)
 
 
 func _notification(what: int) -> void:
@@ -149,7 +192,7 @@ func _on_post_draw() -> void:
 	var flags: Dictionary = {
 		"props_in": hf.lift_m() / HandFeedView.SCALE_H_M, "cam_move": world.rig.is_animating(),
 		"reframe": world.rig.is_reframing(), "hf_anim": hf.is_animating(), "busy": world.is_busy(),
-		"jar_y_mm": world.jar.position.y * 1000.0,
+		"jar_y_mm": world.jar.position.y * 1000.0, "stream": hf.stream_name(),
 	}
 	trace.record(now, _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags, r.x, r.y)
 

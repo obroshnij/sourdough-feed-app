@@ -22,10 +22,27 @@ static func resolve(id: StringName) -> StringName:
 	return id if id in IDS else &"counter"
 
 
-## Day values (§19.5), as multipliers on the signed-off ViewLook plus colors and set switches.
+## Direction B's base rig by day (art-direction §25.4 and §25.9.4, D-128): the counter row. Each place's own
+## §19.5 multipliers ride on these, and the baked place textures assume them. Godot has no fill or top light: the
+## sky does that job. At night every place keeps the signed-off pre-B night look (§18.6): World lerps the
+## multipliers to 1 and the colors to the night's.
+const B_KEY: float = 1.30
+const B_RIM: float = 1.25
+const B_SKY: float = 1.10
+const B_KEY_COLOR: Color = Color("#FAF3E8")
+const B_RIM_COLOR: Color = Color("#F2F6FC")
+const B_SKY_TOP: Color = Color("#EEF0F2")
+const B_SKY_BOTTOM: Color = Color("#4E545C")
+## The kitchen sky's own colors (kitchen_sky.gdshader's defaults), the night's.
+const NIGHT_SKY_TOP: Color = Color("#F3E8D8")
+const NIGHT_SKY_BOTTOM: Color = Color("#5A554E")
+
+
+## Day values (§19.5 on B's base rig), as multipliers on the signed-off ViewLook plus colors and set switches.
 static func preset(id: StringName) -> Dictionary:
 	var p: Dictionary = {
-		"key_color": Color("#FFF6EE"), "key": 1.0, "rim": 1.0, "rim_color": Color("#FFEEDD"), "sky": 1.0,
+		"key_color": B_KEY_COLOR, "key": 1.0, "rim": 1.0, "rim_color": B_RIM_COLOR, "sky": 1.0,
+		"sky_top": B_SKY_TOP, "sky_bottom": B_SKY_BOTTOM,
 		"window": 1.0, "glass": 1.0, "fog": 0.0, "sat": 1.0, "window_set": 0.0, "sill": 0.0, "box": 0.0,
 		"night_floor": Color("#1A1310"),
 	}
@@ -57,6 +74,9 @@ static func preset(id: StringName) -> Dictionary:
 			p["window"] = 0.3
 			p["glass"] = 0.7
 			p["box"] = 1.0
+	p["key"] = float(p["key"]) * B_KEY
+	p["rim"] = float(p["rim"]) * B_RIM
+	p["sky"] = float(p["sky"]) * B_SKY
 	return p
 
 

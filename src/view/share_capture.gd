@@ -6,14 +6,17 @@ extends Node
 ## quad, the card's lights and camera. The jar shows the player's current turn. One frame is drawn, read back and
 ## sent as Bus.jar_picture_ready(request_id, image), then the viewport is freed. The live jar is never touched.
 ##
-## The rig is built from art §25.4's numbers: assets/ has no card rig, so the slab is a plain box (no 5 mm rounded
-## top edges) in the counter shader with direction B's pale ash, and the backdrop is an unshaded quad.
+## The rig is built from art §25.4's numbers, confirmed in §25.9.1. The slab is art's `Card_Slab` from
+## assets/3d/share_card.glb (5 mm rounded top edges, its top at y 0) in the counter shader with direction B's pale
+## ash; a plain box stands in if the GLB is missing. The backdrop is an unshaded quad.
 ## Godot's rig has no fill or top light (the sky stands in for them, as in the live kitchen).
 ##
 ## With no renderer (the headless test runner) nothing can be drawn: the answer is a flat image in the card color
 ## at the requested size, so the plumbing can still be tested. The probe line says which one it was.
 
 const JAR_GLB: String = "res://assets/3d/jar_v0.glb"
+const SLAB_GLB: String = "res://assets/3d/share_card.glb"
+const SLAB_NODE: StringName = &"Card_Slab"
 const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 
 ## Camera (art §25.4): yaw, pitch, distance, target, vertical FOV (keep height) and lens shift of the height.
@@ -221,10 +224,11 @@ func _add_jar(vp: SubViewport, visuals: VisualParams, look: ViewLook) -> JarView
 func _add_slab(vp: SubViewport, jar: JarView) -> void:
 	var slab := MeshInstance3D.new()
 	slab.name = "Slab"
-	var box := BoxMesh.new()
-	box.size = SLAB_SIZE
-	slab.mesh = box
-	slab.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SLAB_YAW_DEG)), Vector3(0.0, -SLAB_SIZE.y * 0.5, 0.0))
+	var mesh: Mesh = slab_mesh()
+	slab.mesh = mesh
+	# Art's slab has its top at y 0 (art §25.9.1); the stand-in box is centered, so it sits half its height lower.
+	var y: float = 0.0 if not (mesh is BoxMesh) else -SLAB_SIZE.y * 0.5
+	slab.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SLAB_YAW_DEG)), Vector3(0.0, y, 0.0))
 	if jar.counter_mat != null:
 		jar.counter_mat.set_shader_parameter(&"oak_light", SLAB_LIGHT)
 		jar.counter_mat.set_shader_parameter(&"oak_dark", SLAB_DARK)
@@ -232,6 +236,22 @@ func _add_slab(vp: SubViewport, jar: JarView) -> void:
 	if jar.counter != null:
 		jar.counter.visible = false
 	vp.add_child(slab)
+
+
+## Art's Card_Slab mesh, or a plain box of the same size when the GLB isn't in the build.
+static func slab_mesh() -> Mesh:
+	if ResourceLoader.exists(SLAB_GLB):
+		var scene: PackedScene = load(SLAB_GLB) as PackedScene
+		if scene != null:
+			var root: Node = scene.instantiate()
+			var node: MeshInstance3D = root.find_child(String(SLAB_NODE), true, false) as MeshInstance3D
+			var mesh: Mesh = node.mesh if node != null else null
+			root.free()
+			if mesh != null:
+				return mesh
+	var box := BoxMesh.new()
+	box.size = SLAB_SIZE
+	return box
 
 
 func _add_backdrop(vp: SubViewport) -> void:
