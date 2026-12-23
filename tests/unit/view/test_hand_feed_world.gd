@@ -463,6 +463,60 @@ func test_the_draft_shows_and_the_sims_state_waits_for_the_end() -> void:
 	check(not world.pops_should_mute(), "pops come back")
 
 
+## The ruling of 2026-12-23: the feed that spilled ends with a fresh run that waits at 0 g while the smear hides,
+## then flows down to the sim's grams over about VisualEaser.SETTLE_S. The feed wiped the old smear.
+func test_a_feed_that_spilled_ends_with_a_fresh_run_flowing_in() -> void:
+	_new_world()
+	var before: VisualParams = StateLooks.look_for(&"at_peak")
+	before.spill_g = 20.0
+	before.spill_dry = 0.8
+	world.set_visuals(before)
+	check(world.jar.smear.visible, "an old spill on the glass")
+	_begin()
+	check(not world.jar.smear.visible, "hidden during the feed")
+	var sim: VisualParams = StateLooks.look_for(&"freshly_fed")
+	sim.spill_g = 35.0
+	sim.spill_dry = 0.0
+	world._on_state_changed(null, sim)
+	_bus().emit_signal(&"hand_feed_ended", JarDraft.ENDING_APPLIED)
+	check_eq(world.easer.shown.spill_g, 0.0, "the fresh run starts from nothing")
+	check_eq(world.easer.shown.spill_dry, 0.0, "wet")
+	_frame()
+	var first: float = float(world.jar.smear_mat.get_shader_parameter(&"spill_g"))
+	check(first < 5.0, "a little after one frame (%.2f g), not the old 20 g" % first)
+	_frames(VisualEaser.SETTLE_S + 0.2)
+	check_close(float(world.jar.smear_mat.get_shader_parameter(&"spill_g")), 35.0, 0.0, 2.0,
+			"then it flows down to the sim's grams")
+	check(world.jar.smear.visible, "and shows")
+	world.feed.begin(FeedMoment.SETTLE)
+	world._spill_fresh = true
+	world._process(DT)
+	check(world.easer.shown.spill_g < 1.0, "while the settle beat hides the smear, a fresh run waits at 0 g (%.2f)"
+			% world.easer.shown.spill_g)
+	check(world.jar.smear_blocked, "hidden then")
+	world.feed = FeedMoment.new()
+	world._process(DT)
+	check(not world._spill_fresh, "and flows once the smear shows")
+
+
+## A feed that didn't spill leaves the glass clean at once: the old smear never eases away under the props.
+func test_a_feed_that_did_not_spill_wipes_the_smear_at_once() -> void:
+	_new_world()
+	var before: VisualParams = StateLooks.look_for(&"at_peak")
+	before.spill_g = 20.0
+	before.spill_dry = 0.8
+	world.set_visuals(before)
+	_begin()
+	var sim: VisualParams = StateLooks.look_for(&"freshly_fed")
+	sim.spill_g = 0.0
+	sim.spill_dry = 0.0
+	world._on_state_changed(null, sim)
+	_bus().emit_signal(&"hand_feed_ended", JarDraft.ENDING_APPLIED)
+	check(world.easer.shown.spill_g == 0.0 and world.easer.shown.spill_dry == 0.0, "wiped at once")
+	_frame()
+	check(not world.jar.smear.visible, "gone")
+
+
 # ------------------------------------------------------------------ bags and the jug
 
 func test_a_bag_held_with_the_lid_on_hovers_and_bumps_the_lid_and_pours_nothing() -> void:

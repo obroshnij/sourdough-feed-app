@@ -9,14 +9,14 @@ const SETTLE_S: float = 1.5
 ## Critically damped: x(t) = (x0 + (v0 + w x0) t) e^(-w t). w t = 4.74 leaves 5% of a step.
 const OMEGA: float = 4.74 / SETTLE_S
 const EPS: float = 1e-5
+## The smear's two fields (art §25.8.1). They snap or ease together: spill_dry follows spill_g, never on its own
+## (the coordinator's ruling of 2026-12-23). snap_fields() snaps both when it is given either.
+const SPILL_FIELDS: Array[StringName] = [&"spill_g", &"spill_dry"]
 
 var goal: VisualParams = VisualParams.new()
 var shown: VisualParams = VisualParams.new()
 var _vel: Dictionary[StringName, float] = {}
 var _tint_vel: Vector3 = Vector3.ZERO
-## True when the last set_goal() changed a field it copies straight through (PENDING_FIELDS). The spring never
-## sees those, so the caller shows the change itself.
-var pending_changed: bool = false
 
 
 ## Fields the spring moves (every float uniform; tint is handled per channel). A bool (6C's feed_active)
@@ -35,12 +35,6 @@ func set_goal(p: VisualParams) -> void:
 	shown.cover = goal.cover
 	shown.time_override = goal.time_override
 	shown.feed_active = goal.feed_active
-	# Fields T1 hasn't moved into UNIFORMS yet aren't eased: they follow the goal at once, so they never go stale.
-	pending_changed = false
-	for u: StringName in VisualParams.PENDING_FIELDS:
-		if shown.get(u) != goal.get(u):
-			pending_changed = true
-			shown.set(u, goal.get(u))
 
 
 ## Jump straight to the goal (first show, scrubber, end of a time-lapse).
@@ -50,10 +44,24 @@ func snap() -> void:
 	_tint_vel = Vector3.ZERO
 
 
-## Jump only some fields (a feed changes level, rise and lumps at once, §8).
+## Jump only some fields (a feed changes level, rise and lumps at once, §8). Either spill field brings the other.
 func snap_fields(fields: Array[StringName]) -> void:
+	var all: Array[StringName] = fields.duplicate()
 	for f: StringName in fields:
+		if SPILL_FIELDS.has(f):
+			for g: StringName in SPILL_FIELDS:
+				if not all.has(g):
+					all.append(g)
+	for f: StringName in all:
 		shown.set(f, goal.get(f))
+		_vel[f] = 0.0
+
+
+## Start some fields over from the given values, at rest, and let the spring take them to the goal (a feed that
+## spilled: the fresh run flows down from 0 g, art §25.8.1).
+func restart_fields(from: Dictionary[StringName, float]) -> void:
+	for f: StringName in from:
+		shown.set(f, from[f])
 		_vel[f] = 0.0
 
 
