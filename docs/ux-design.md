@@ -3041,7 +3041,7 @@ The text size chips go. The game reads the iPhone's Text Size (Settings, Display
 | 5 | Start a new starter › (§26.7), Erase all data › (§21.2) |
 | Pinned | Done |
 
-**As built (T3b, f05dfdf; the 03:15 matrix captures, Mac estimate):** the order above, but the groups are split by thin dividers on the sheet, not inset cards. The warning alert's row and its divider hide in a build with no notification plugin (desktop and the matrix), and the "Aa" icon shows once art's file is in; until then the note is text only. Inset groups stay the design (§26.2.2); whether they come in a later phase is an open decision (§26.14).
+**As built (T3b, 4d8aee5; the 03:15 matrix captures, Mac estimate):** the order above, but the groups are split by thin dividers on the sheet, not inset cards. The warning alert's row and its divider hide in a build with no notification plugin (desktop and the matrix), and the "Aa" icon shows once art's file is in; until then the note is text only. Inset groups stay the design (§26.2.2); whether they come in a later phase is an open decision (§26.14).
 
 The sheet scrolls on every phone once group 5 is added, so the overflow fade and scroll bar from §21.1 show. The share rows go first because they're the newest and the user asked for them by name. The warning alert still shows without a scroll on the SE at 100%: its row ends about 260 pt below the sheet top. At 100% the sheet scrolls about 220 pt on the SE, about 170 pt on 390 × 844 and about 20 pt on the 17 Pro Max (estimates).
 
@@ -3308,7 +3308,7 @@ Every row from the design round is settled. The calls ux settled in the wave 1 d
 | (b) Option B: the place drops before the weight (§26.3.1). Needs narrative's `INFO_LINE_NO_PLACE` | ux proposes; the user decides; narrative, T3a, QA | For the user's review after the iPhone session |
 | Feed on the SE: in the dock it's a plain slot, so B's butter emphasis is gone on the smallest phone. ux proposes a butter disc with the ink edge behind Feed's icon, inside its slot, with no rise (no change to the region; art and T3a size it to the 72 pt dock and its label) | ux proposes; art and T3a | After the iPhone session |
 | Settings' inset groups (§26.2.2): built as dividers | ux, T3b | A later phase, if the user wants them |
-| The share toggle's final rule (§26.5) | T3b is building it | Wave 3 |
+| The share toggle's final rule (§26.5) | Closed, built as written (T3b, 1a8cd4c) | Done |
 
 ## Sources
 
