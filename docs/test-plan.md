@@ -2966,7 +2966,7 @@ QA labels every observation "iPhone 13 Pro (device)" with the commit, and turns 
 
 ---
 
-### iPhone checklist (Phase 8): MAN-P8.0 to MAN-P8.13
+### iPhone checklist (Phase 8): MAN-P8.0 to MAN-P8.15
 
 From architecture §18.11's 9 items and roadmap Phase 8's "Done when". One session with the user on the iPhone 13 Pro, on the wave 3 merge, built with `tools/build/export_ios_device.sh --run`. Every number is "iPhone 13 Pro (device)". The probe lines come from the device log (`--launch-only` reads them). **Order:** MAN-P8.0, P8.1, then P8.5 before any share completes (QA-P8-8), then the rest in order.
 
@@ -2986,6 +2986,27 @@ From architecture §18.11's 9 items and roadmap Phase 8's "Done when". One sessi
 | MAN-P8.11 | Feed to the brim (pour until the pours stop), close the lid, read the result card. Then a usual 1:1:1 feed | The brim-full feed's card shows "It may rise over the top." under its rise-window line. The 1:1:1 feed's card doesn't (AC-46.11) |
 | MAN-P8.12 | Only if T2's smear ships (P1). After MAN-P8.11's brim-full feed, look at the jar's outside at about 1 h, then again 12 h or more after the feed (the next morning) | Wet and glossy at 1 h; dry and matte by 12 h. The same paste color throughout: never pink, orange, red, fuzzy or mold-like (AC-46.12, rule 5) |
 | MAN-P8.13 | Only if the director gives a moldy fixture build filled above 142 mm. Let the mold close-up run (or tap "Show me"). Try to tap and twist the lid while it is up. Try Feed | The lid lifts straight up with no twist and no sound, the starter's top with its mold shows, and the lid goes back on as the camera returns. Taps and twists on the lid do nothing; Feed stays locked with the mold message. Below 142 mm the close-up looks through the glass with the lid on (AC-48.11) |
+| MAN-P8.14 | **A notification that arrives while the game is open** (D-131: the iPhone session adds it). With the game in front, hold three fingers for 1 s to open the dev panel, tap "Send test notification", close the panel, and keep the game in front for about 15 s | The banner shows over the game with its sound about 10 s later (the plugin presents banner and sound in the foreground). The game keeps running: no sheet, card or preview opens, since only the share reminder's kind opens anything. No crash and 0 script errors. The share reminder itself can't arrive in the foreground on purpose, because Session cancels it at every resume (AC-20.4) |
+| MAN-P8.15 | **The spill as it happens** (BT-34, T2's spill timing merged at f05dfdf). Feed 1:1:1 to the brim (pour until the pours stop) on the counter, close the lid, and stay on the main screen. Open the dev panel (three fingers for 1 s) and tap "60x", so the rise reaches the top within about a minute (at 22 °C a brim-full 1:1:1 starts spilling within 60 min, AC-46.2). Tap "1x" once it runs over. Watch until it runs over. Then go Home and come back, and change the place and back | The run grows down the outside of the jar as it happens, easing in, never there all at once. After the return and each place change it is simply there (it snaps), with no replay of the flow. Never pink, orange, red or fuzzy (rule 5). The journal has one spill line after the next feed (AC-46.4) |
+
+### The iPhone session, in order (for the user)
+
+One sitting, about 45 minutes, on the build of the final wave 3 merge. Every number is "iPhone 13 Pro (device)". The Mac reads the log lines.
+
+| # | Row | You do | We look for |
+|---|---|---|---|
+| 1 | MAN-P8.5 | Before any share: turn the reminder row off and on, allow notifications, then on the Mac `LAUNCH_ARGS="--verbose -- --share-nudge-in=120" tools/build/export_ios_device.sh --launch-only`. Go Home, force-quit, wait 2 min, tap the notification | The game cold-starts and the share preview opens once the main screen is calm |
+| 2 | MAN-P8.3, P8.4 | Share, then Save Image (the first time on this install), then Copy, then Cancel | iOS asks with our photo line, the picture is in Photos, "Done." after Save Image and Copy |
+| 3 | MAN-P8.14 | With the game open, the dev panel's "Send test notification" | The banner and sound arrive over the game, and nothing else happens |
+| 4 | MAN-P8.8 | Share twice more | Two `[share] capture_ms` lines, each under 5,000 ms, so "couldn't make the picture" never shows; over 600 ms the ring showed. The line ends "(Mac estimate)" even on the phone (QA-P8-13): read it as a device number |
+| 5 | MAN-P8.5 | Go Home once more, with no debug flag (a plain `--launch-only`) | The `[timing] share nudge plan (background, fires at <time>, <variant>)` line, or "not run" or "none" with a reason from MAN-P8.5's list |
+| 6 | MAN-P8.7 | A free feed with water and flour pours | The pours stream, and the `[feed]` line: 99% or more of frames in one refresh at 120, no frame over 25 ms besides the commit frame |
+| 7 | MAN-P8.11, P8.15 | Feed 1:1:1 to the brim (pour until the pours stop), lid on. Then the dev panel's "60x", and watch the jar until it runs over (about a minute), then "1x". Then Home and back | The result card says "It may rise over the top." The run flows in as it happens, and after Home and back it is just there |
+| 8 | MAN-P8.7 | Double tap to hold the jar, pinch to 3× | Bubbles at the glass up close, and the same 120 fps bars |
+| 9 | MAN-P8.7 | While holding, drag all the way around, twice | The jar turns a full 360° with no stop, and a double tap puts it back facing front |
+| 10 | MAN-P8.6, EC-88 | iOS Settings, Display, Text Size: the largest accessibility size, then back to the game | The game shows 150% (the cap) with nothing clipped, and the long-press popup is at 200% |
+
+After the session, steps 1 to 10 go in each row's result with the build's commit. The rest of MAN-P8 (P8.0, P8.1, P8.2, P8.9, P8.10, P8.12, P8.13) runs in the same build when there is time, and nothing in the list above waits on them.
 
 ## 7. Performance
 
@@ -3261,7 +3282,7 @@ On the Mac, on a fresh clone of the wave 3 merge:
 - `python3 -I tools/qa/release_flags_check.py` ends "RELEASE_FLAGS_RESULT: PASS" with every dev flag, `--share-nudge-in` included (9 on f4be8c7).
 - LINT-MASS (in the gate) finds no `JAR_CAPACITY_G` or raw `mass_g` reader, SAVE-22 passes, and `grep` finds no `text_scale` row or `CARD_STAGE_SEASONED` key.
 
-On the iPhone 13 Pro, with the user: MAN-P8.0 to MAN-P8.13 (§6), with the user's OK.
+On the iPhone 13 Pro, with the user: MAN-P8.0 to MAN-P8.15 (§6), in the order of §6's "The iPhone session, in order", with the user's OK.
 
 ---
 
