@@ -1552,7 +1552,9 @@ func share_card() -> ShareCardData:
 	card.honest = RuleFacts.shows_danger(_derived) or _starter.mold_risk >= SimConstants.MOLD_WATCH
 	# The honest card shows the warning word and icon, never a proud stat (rule 5): no stage, no Best rise.
 	card.maturity_stage = &"" if card.honest else SimConstants.maturity_stage(_starter.maturity)
-	card.best_rise = 0.0 if card.honest else _history.best_rise
+	# Never below the rise the picture shows: PlayerHistory records a step's rise only when the step runs, so right
+	# after a load or a new starter (before the first tick) its best_rise can trail the jar (the coordinator's check).
+	card.best_rise = 0.0 if card.honest else maxf(_history.best_rise, _starter.rise)
 	var last: FeedAction = _last_feed_of(_starter.id)
 	if last != null:
 		card.last_ratio_text = last.ratio_text_free()

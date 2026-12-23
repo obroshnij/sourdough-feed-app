@@ -234,3 +234,33 @@ func test_share_nudge_in_fires_seconds_after_the_background_in_a_debug_build() -
 	s.on_resume()
 	check(not b.pending.has(Notifier.SHARE_ID), "canceled on resume as usual")
 	_close(s)
+
+
+# ------------------------------------------------------------------ the card's Best rise (the coordinator's check)
+## The at_peak fixture is a bare payload (starter and environment only, no history and no journal), and boot_from_fixture
+## replays nothing, so PlayerHistory.best_rise read 0.0 and the card had no Best rise until the next tick recorded the
+## rise (0.0 to 2.2 with the preview open). The card now never shows less than the rise in its own picture.
+func test_the_cards_best_rise_is_never_below_the_rise_it_shows() -> void:
+	var dir: String = fresh_dir("best_rise_fixture")
+	var clock := FakeClock.new(NOW)
+	var s := GameSession.new()
+	s.async_catch_up = false
+	s.setup(clock, SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"))
+	s.boot_from_fixture("res://tests/unit/ui/fixtures/at_peak.json")
+	check_eq(s.get_snapshot().rise_phase, &"at_peak", "the fixture is at its peak")
+	var card: ShareCardData = s.share_card()
+	check(card != null and not card.honest, "a proud card")
+	check_close(card.best_rise, s.get_starter().rise, 0.0, 1e-12, "Best rise is at least the rise shown")
+	check(card.best_rise > 2.0, "about 2.2, not 0.0")
+	check_eq(card.last_ratio_text, "", "no journal in the fixture, so no last feed tile: that part is the fixture")
+	clock.advance(60)
+	s.tick()
+	var after: ShareCardData = s.share_card()
+	check(after.best_rise >= s.get_starter().rise, "still never below the jar after a tick")
+	check_close(after.best_rise, card.best_rise, 0.0, 0.05, "and it doesn't jump while the preview is open")
+	_close(s)
+	# A new starter: adoption resets the history to 0, and the gifted starter's rise counts before the first tick.
+	var fresh: GameSession = _session("best_rise_adopt")
+	var c: ShareCardData = fresh.share_card()
+	check(c != null and c.best_rise >= fresh.get_starter().rise and c.best_rise >= 1.0, "a new starter's card too")
+	_close(fresh)
