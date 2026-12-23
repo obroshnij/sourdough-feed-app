@@ -17,8 +17,8 @@ const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
 const BACKDROP_SHADER: String = "res://src/view/shaders/backdrop.gdshader"
 ## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1). Phase 8
-## wave 2 binds side mask v2 (art §25.8.6: same size, scale, channels and wrap, 62% coverage at full density and
-## size); the Phase 7 wrap mask stays the fallback if v2 isn't in the build.
+## wave 2 binds side mask v2 (art §25.8.6: same size, scale, channels and wrap, about 60% coverage at rise 3.0 with
+## VisualMapper's side amounts); the Phase 7 wrap mask stays the fallback if v2 isn't in the build.
 const SIDE_MASK_V2: String = "res://assets/textures/starter_side_mask_v2.png"
 const SIDE_MASK: String = "res://assets/textures/starter_side_bubbles_wrap.png"
 ## Close-up bubbles (art §25.2, D-128): p8_depth follows the camera's zoom, 0 up to CLOSE_FROM_ZOOM (the 1x home
