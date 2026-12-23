@@ -56,6 +56,8 @@ func test_type_scale_matches_ux_17() -> void:
 		check_eq(t.get_font_size(&"font_size", &"NameLabel"), row[4], tag + " name")
 		check_eq(t.get_font_size(&"font_size", &"SheetTitleLabel"), row[5], tag + " sheet title")
 		check_eq(t.get_font_size(&"font_size", &"StatusPill"), row[1], tag + " status word")
+		check_eq(t.get_font_size(&"font_size", &"StatusStrip"), row[1], tag + " the strip's status word (U5)")
+		check_eq(t.get_font_size(&"font_size", &"InfoChipLabel"), row[2], tag + " an info chip's reading (U5)")
 		check_eq(t.get_font_size(&"font_size", &"PrimaryButton"), row[1], tag + " button")
 		check_eq(t.get_font_size(&"font_size", &"Label"), row[2], tag + " body")
 		check_eq(t.get_font_size(&"font_size", &"HintLabel"), row[2], tag + " hint")
@@ -76,6 +78,7 @@ func test_b_weights() -> void:
 		&"PrimaryButton": UiFonts.WEIGHT_BOLD, &"SecondaryButton": UiFonts.WEIGHT_BOLD, &"TextButton": UiFonts.WEIGHT_BOLD,
 		&"ChipButton": UiFonts.WEIGHT_BOLD, &"ToggleRow": UiFonts.WEIGHT_BOLD, &"LinkTitleLabel": UiFonts.WEIGHT_BOLD,
 		&"ActionBarButton": UiFonts.WEIGHT_BOLD, &"StatusPill": UiFonts.WEIGHT_EXTRABOLD,
+		&"StatusStrip": UiFonts.WEIGHT_EXTRABOLD, &"InfoChipLabel": UiFonts.WEIGHT_MEDIUM,
 		&"TitleLabel": UiFonts.WEIGHT_SEMIBOLD, &"Label": UiFonts.WEIGHT_REGULAR, &"HintLabel": UiFonts.WEIGHT_REGULAR,
 	}
 	for type: StringName in expect:
