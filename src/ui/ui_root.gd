@@ -35,6 +35,9 @@ const SMELL_REDUCED_S: float = 0.6
 const SMELL_HUD_DIM: float = 0.6
 ## Result cards auto-hide after 8 s unless "keep messages on screen" is on (ux §9).
 const CARD_HOLD_S: float = 8.0
+## Phase 8 (ux §26.9): the spill event, and the actions that wipe the smear and write its journal line.
+const SPILL_EVENT: StringName = &"rose_over_top"
+const SPILL_WIPING_ACTIONS: Array[StringName] = [&"feed", &"discard_starter"]
 
 @onready var hud: Hud = $Hud
 @onready var card_slot: Control = $Overlays/CardSlot
@@ -49,6 +52,7 @@ const CARD_HOLD_S: float = 8.0
 @onready var place_sheet: PlaceSheet = $Sheets/Environment
 @onready var journal_sheet: JournalSheet = $Sheets/Journal
 @onready var flow_sheet: FlowSheet = $Sheets/Flow
+@onready var share_sheet: ShareSheet = $Sheets/Share
 
 var session: GameSession = null
 var settings: SettingsStore = SettingsStore.new("")
@@ -155,6 +159,8 @@ var _counter_touches: int = 0
 ## An expired hand feed shows its toast after the return flow (ux §24.6).
 var _hand_expired_toast: bool = false
 var _frame_cap_held: bool = false
+## The Session's text step was read once (at the first session_ready); after that only the Bus moves it.
+var _text_step_followed: bool = false
 
 
 func _ready() -> void:
@@ -171,7 +177,6 @@ func _ready() -> void:
 	sheets.sheet_closed.connect(_on_sheet_closed)
 	for sh: Sheet in sheets.sheets():
 		sh.height_changed.connect(_on_sheet_height_changed)
-	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
@@ -188,6 +193,7 @@ func _ready() -> void:
 	flow_sheet.finished.connect(_on_flow_finished)
 	flow_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	flow_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
+	share_sheet.shared.connect(func() -> void: toast.show_key(&"SHARE_DONE_TOAST"))
 	_setup_hand_feed()
 	presenter = EventPresenter.new()
 	presenter.name = "EventPresenter"
@@ -233,12 +239,17 @@ func _ready() -> void:
 	skip_pill.get_parent().move_child(_tap_catcher, skip_pill.get_index())
 	skip_pill.visible = false
 	resized.connect(_relayout)
-	settings_sheet.sync_from(text_scale, UiMotion.reduce)
+	settings_sheet.store = settings
+	settings_sheet.sync_reduce_motion(UiMotion.reduce)
 	_clock = Timer.new()
 	_clock.wait_time = CLOCK_CHECK_S
 	_clock.timeout.connect(_refresh_night)
 	add_child(_clock)
 	var bus: Node = get_node_or_null(^"/root/Bus")
+	# Phase 8 (D-128, architecture §18.4): the text step follows the iPhone's Text Size. The Session reads it at boot
+	# and at every return to the app, and says so here only when it changes.
+	if bus != null and bus.has_signal(&"text_scale_changed"):
+		bus.connect(&"text_scale_changed", _on_text_scale_changed)
 	if bus != null and bus.has_signal(&"starter_tapped"):
 		bus.connect(&"starter_tapped", func(_where: StringName) -> void: _dismiss_card_on_action())
 	if bus != null and bus.has_signal(&"time_lapse_finished"):
@@ -329,12 +340,14 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ session
 func bind_session(s: GameSession) -> void:
 	session = s
+	_text_step_followed = false
 	for sh: Sheet in sheets.sheets():
 		sh.session = s
 	s.state_changed.connect(_on_state_changed)
 	s.session_ready.connect(_on_session_ready)
 	s.resumed.connect(_on_session_ready)
 	s.save_failed.connect(func(reason: StringName) -> void: toast.show_key(reason))
+	s.action_applied.connect(_on_action_applied)
 	presenter.bind(s)
 	hand_flow.bind(s)
 	onboarding.session = s
@@ -350,6 +363,7 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	if store != null:
 		settings = store
 	apply_settings()
+	_follow_session_text_step()
 	apply_snapshot(session.get_snapshot())
 	_refresh_night()
 	_refresh_ready()
@@ -522,8 +536,20 @@ func _present_event_toast(e: SimEvent) -> void:
 		var drift: bool = bool(e.payload.get("drift", false)) or trait_id.is_empty()
 		key = &"EVENT_TRAIT_DRIFT_TOAST" if drift else StringName("TRAIT_%s_REVEAL_TOAST" % trait_id.to_upper())
 		args["name"] = session.get_starter().name
-	toast.show_text(session.format_text(key, args), &"", true)
+	# Phase 8 (ux §26.9, OD-N8): the spill toast has no › chevron and a tap only dismisses it, because its journal
+	# line is written at the next action and doesn't exist yet.
+	toast.show_text(session.format_text(key, args), &"", e.id != SPILL_EVENT)
 	_bus_emit2(&"event_presented", e.id, e.tier)
+
+
+## ux §26.9: a feed, an adjust (a feed action without flour) or a discard that commits before the spill toast shows
+## drops it, not shown late: that action has just wiped the smear and written the spill's journal line.
+func _on_action_applied(result: ActionResult) -> void:
+	if result == null or not result.ok or not SPILL_WIPING_ACTIONS.has(result.action_kind):
+		return
+	for i: int in range(presenter.queue.size() - 1, -1, -1):
+		if presenter.queue[i].id == SPILL_EVENT:
+			presenter.withdraw(presenter.queue[i].uid)
 
 
 func _present_event_card(e: SimEvent) -> void:
@@ -756,10 +782,31 @@ func set_insets_override(insets: SafeInsets) -> void:
 	_relayout()
 
 
+## Applies a text step (1.0, 1.25 or 1.5; others snap to the nearest). The Session's step arrives here through
+## Bus.text_scale_changed; tests and the layout matrix's --texts= call it directly, and nothing in this layer resets a
+## step it was given (a resume no longer reapplies a stored size, D-128).
 func set_text_scale(value: float) -> void:
 	text_scale = TypeScale.SCALES[TypeScale.index_of(value)]
-	settings_sheet.sync_from(text_scale, UiMotion.reduce)
+	settings_sheet.set_text_step(text_scale)
 	_rebuild_theme()
+
+
+func _on_text_scale_changed(step: float) -> void:
+	if not is_equal_approx(step, text_scale):
+		set_text_scale(step)
+
+
+## At the first boot or bind only: the step the Session already read (later changes come on the Bus, so a resume
+## never undoes a step it was given). Its default (1.0, what the stand-in bridge on desktop and in tests always gives)
+## is where this layer starts, so only a larger step needs applying, and a step forced by a test or the layout matrix
+## stays.
+func _follow_session_text_step() -> void:
+	if _text_step_followed:
+		return
+	_text_step_followed = true
+	var step: float = session.text_size_step()
+	if not is_equal_approx(step, TypeScale.SCALES[0]):
+		_on_text_scale_changed(step)
 
 
 ## 0 day to 1 night. A negative value goes back to following the Session's night factor.
@@ -770,7 +817,7 @@ func set_night_blend(value: float) -> void:
 
 func set_reduce_motion(on: bool) -> void:
 	UiMotion.reduce = on
-	settings_sheet.sync_from(text_scale, on)
+	settings_sheet.sync_reduce_motion(on)
 
 
 func insets() -> SafeInsets:
@@ -786,8 +833,36 @@ func jar_region() -> Rect2:
 func apply_settings() -> void:
 	UiMotion.reduce = settings.reduce_motion
 	Toast.keep_messages = settings.keep_messages
+	settings_sheet.store = settings
 	settings_sheet.sync_toggles(settings)
-	set_text_scale(settings.text_scale)
+	settings_sheet.sync_reduce_motion(settings.reduce_motion)
+
+
+## The share button's state (ux §26.4): &"hidden" (no starter to share: the empty jar, before naming), &"locked"
+## (moldy: the button shows its lock and a tap explains), &"waiting" (share_card() is null for another reason, such
+## as a catch-up still running: dimmed, a tap does nothing) or &"enabled". The HUD's button is wave 3's.
+func share_state() -> StringName:
+	if session == null or not session.is_booted():
+		return &"waiting"
+	var snap: StarterSnapshot = session.get_snapshot()
+	if snap == null or snap.empty_jar or session.is_first_run():
+		return &"hidden"
+	if snap.state == &"moldy":
+		return &"locked"
+	return &"enabled" if session.share_card() != null else &"waiting"
+
+
+## Opens the share preview (ux §26.4) and answers whether it opened. Moldy shows SHARE_REASON_MOLD. Nothing opens
+## while an attention sheet waits (it wins), or while another flow, sheet or mode is up.
+func open_share() -> bool:
+	var state: StringName = share_state()
+	if state == &"locked":
+		toast.show_key(&"SHARE_REASON_MOLD")
+		return false
+	if state != &"enabled" or not is_idle() or (presenter != null and presenter.has_attention()):
+		return false
+	open_sheet(&"share")
+	return sheets.current_id() == &"share"
 
 
 func open_sheet(sheet_id: StringName) -> void:
@@ -1123,26 +1198,42 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 # ------------------------------------------------------------------ the feed's ending (ux §25.9)
 ## The result card (ux §25.9): the forecast for the grams fed, then how its timing compares with last time
 ## (Session.feed_compare(), D-116), then one thing to expect. At most 3 copy lines.
+## The result card (ux §25.9, Phase 8 §26.9): the body (the forecast, or the fridge or crumb line), then up to two
+## extra lines in this order: the spill forecast, the timing comparison, what to expect. The spill line shows only with
+## a forecast body (FeedPreview.spill_forecast_key is empty otherwise). Over 3 lines, the comparison drops first.
 func _present_feed_result(preview: FeedPreview, d: JarDraft = null) -> void:
+	var notes: Array[StringName] = []
+	if d != null:
+		notes = d.notes()
+	var lines: PackedStringArray = result_lines(preview, notes)
+	var body: String = lines[0] if lines.size() > 0 else ""
+	var extra: String = "\n".join(lines.slice(1)) if lines.size() > 1 else ""
+	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, extra, [], true, CARD_HOLD_S)
+
+
+## The result card's lines for a feed's preview and its JarDraft notes, at most RESULT_MAX_LINES.
+func result_lines(preview: FeedPreview, notes: Array[StringName]) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if preview != null and preview.window_key != &"":
 		lines.append(session.format_text(&"FORECAST_LINE", {"window": String(preview.window_key)}))
 	elif preview != null and preview.fit_key != &"":
 		lines.append(tr(preview.fit_key))
+	var spill: String = ""
+	if preview != null and preview.spill_forecast_key != &"":
+		spill = tr(preview.spill_forecast_key)
 	var compare: String = _compare_line()
-	if compare != "":
-		lines.append(compare)
-	var notes: Array[StringName] = []
-	if d != null:
-		notes = d.notes()
 	var expect: StringName = expect_key(notes)
-	if expect != &"":
-		lines.append(tr(expect))
+	var expect_line: String = tr(expect) if expect != &"" else ""
+	var extras: Array[String] = []
+	for line: String in [spill, compare, expect_line]:
+		if line != "":
+			extras.append(line)
+	if lines.size() + extras.size() > RESULT_MAX_LINES and compare != "":
+		extras.erase(compare)
+	lines.append_array(PackedStringArray(extras))
 	while lines.size() > RESULT_MAX_LINES:
 		lines.remove_at(lines.size() - 1)
-	var body: String = lines[0] if lines.size() > 0 else ""
-	var extra: String = "\n".join(lines.slice(1)) if lines.size() > 1 else ""
-	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, extra, [], true, CARD_HOLD_S)
+	return lines
 
 
 ## The result card's copy lines at most (ux §25.9).
@@ -1162,17 +1253,15 @@ static func expect_key(notes: Array[StringName]) -> StringName:
 	return &""
 
 
-## FEED_COMPARE_* from the Session (D-116), or "" (no history, or T1's API not there yet).
+## FEED_COMPARE_* from the Session (D-116), or "" (no history).
 func _compare_line() -> String:
-	if session == null or not session.has_method(&"feed_compare"):
+	if session == null:
 		return ""
-	var c: Variant = session.call(&"feed_compare")
-	if not (c is Dictionary):
-		return ""
-	var key: StringName = StringName(str((c as Dictionary).get("key", "")))
+	var c: Dictionary = session.feed_compare()
+	var key: StringName = StringName(str(c.get("key", "")))
 	if key == &"":
 		return ""
-	return session.format_text(key, {"hours": int((c as Dictionary).get("hours", 0))})
+	return session.format_text(key, {"hours": int(c.get("hours", 0))})
 
 
 ## Waits `seconds` (scaled like every UI time).
@@ -1203,12 +1292,6 @@ func _on_skip() -> void:
 
 
 # ------------------------------------------------------------------ settings
-func _on_text_scale_chosen(value: float) -> void:
-	settings.text_scale = TypeScale.SCALES[TypeScale.index_of(value)]
-	_save_settings()
-	set_text_scale(value)
-
-
 func _on_reduce_motion_toggled(on: bool) -> void:
 	settings.reduce_motion = on
 	_save_settings()

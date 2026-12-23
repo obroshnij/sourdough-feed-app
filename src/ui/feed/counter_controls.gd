@@ -53,6 +53,8 @@ var right_pill: SdButton = null
 var handle: Button = null
 var pour_tag: PropTag = null
 var tip_tag: PropTag = null
+## The bag and jug names (ux §26.10). Inside the controls box, so they show and hide with the controls.
+var bag_tags: BagTags = null
 ## The controls' box (pills, bar, tray): it slides and fades as one.
 var box: Control = null
 ## The counter visits so far, this one included (the handle's words, §25.5). UiRoot sets it.
@@ -80,14 +82,20 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(box)
+	bag_tags = BagTags.new()
+	box.add_child(bag_tags)
+	bag_tags.prop_rect = _rect
 	pills = HBoxContainer.new()
 	pills.name = "Pills"
 	pills.add_theme_constant_override(&"separation", int(PILL_SPACING))
 	pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pills)
-	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.PRIMARY, "Left")
+	# Phase 8 (B's b_feed, the coordinator's ruling on T3a's report): the lid pill is Primary and "Do it for me" is
+	# Secondary. The lid is the real step that starts and ends the feed; an assist never outranks working by hand
+	# (D-115).
+	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY, "Left")
 	left_pill.pressed.connect(_on_left)
-	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.SECONDARY, "Right")
+	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.PRIMARY, "Right")
 	right_pill.pressed.connect(_on_right)
 	bar = CounterBar.new()
 	box.add_child(bar)
@@ -198,11 +206,11 @@ func plate_height(lines: int) -> float:
 	return h
 
 
-## The pill row's words, emphasis and enabled state by the flow's state (ux §25.6).
+## The pill row's words and enabled state by the flow's state (ux §25.6). Phase 8: the lid pill is always Primary and
+## "Do it for me" always Secondary (b_feed; the coordinator's ruling replaces §25.6's emphasis swap).
 func refresh() -> void:
 	if flow == null or flow.draft == null or not is_node_ready():
 		return
-	var d: JarDraft = flow.draft
 	var assisting: bool = flow.is_assisting()
 	if assisting:
 		_set_pill(left_pill, &"COUNTER_BTN_SKIP", SdButton.Variant.SECONDARY)
@@ -211,13 +219,11 @@ func refresh() -> void:
 		_set_pill(right_pill, &"COUNTER_BTN_LID_ON", SdButton.Variant.SECONDARY)
 		right_pill.disabled = true
 	else:
-		var changed: bool = d.lid_off and d.commit_kind() != JarDraft.COMMIT_NONE
 		var on: bool = flow.lid_state == &"on"
-		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY if changed else SdButton.Variant.PRIMARY)
+		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY)
 		left_pill.visible = true
 		left_pill.disabled = not flow.can_do_it()
-		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON",
-			SdButton.Variant.PRIMARY if changed else SdButton.Variant.SECONDARY)
+		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON", SdButton.Variant.PRIMARY)
 		right_pill.disabled = flow.is_closing() or flow.lid_state in [&"opening", &"closing"]
 	bar.refresh()
 	tray.refresh()
@@ -230,6 +236,8 @@ func _process(_delta: float) -> void:
 	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them.
 	if not flow.is_assisting():
 		left_pill.disabled = not flow.can_do_it()
+	if box.visible:
+		place_bag_tags()
 	if pour_tag.visible and _pour_prop != &"":
 		pour_tag.show_text(pour_tag.label.text, _rect(_pour_prop), free_region(), pour_tag.global_position)
 	if tip_tag.visible and _tip_prop != &"":
@@ -362,6 +370,12 @@ func _on_pour_changed(op: StringName, flour_id: StringName, grams: float, hooch:
 	_pour_prop = StringName("bag_%s" % flour_id) if op == JarDraft.OP_POUR_FLOUR else TAG_PROPS.get(op, &"jar")
 	var region: Rect2 = free_region()
 	pour_tag.show_text(text, _rect(_pour_prop), region, Vector2(region.get_center().x, region.position.y + 40.0))
+
+
+## The bag names follow their props every frame the controls show: inside the free region, clear of the plate.
+func place_bag_tags() -> void:
+	var keep_out: Array[Rect2] = [plate.get_rect()]
+	bag_tags.place(free_region(), keep_out, box.position)
 
 
 ## A 3D tap while the controls show: the prop's name and verb for 1.5 s. Elsewhere nothing (§25.5).

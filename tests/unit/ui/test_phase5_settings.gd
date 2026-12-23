@@ -106,9 +106,10 @@ func test_settings_root_order_and_header() -> void:
 	SessionSeam.override = fake
 	await _boot_unlocked()
 	var sheet: SettingsSheet = await _open_settings()
-	check_eq(_names(sheet.root_page), ["TextSizeLabel", "TextSizes", "Divider1", "WarningAlert", "AlertDivider",
-		"Haptics", "Divider3", "ReduceMotion", "KeepMessages", "ShowTimeLapse", "Divider4", "Privacy", "Credits",
-		"EraseDivider", "Erase"], "§21.1: 6 groups, the warning alert at row 2, erase last")
+	# Phase 8 (ux §26.6): the share reminder rows lead, the text size row is gone (its note follows group 3).
+	check_eq(_names(sheet.root_page), ["ShareReminder", "ShareTime", "Divider1", "WarningAlert", "AlertDivider",
+		"Haptics", "ReduceMotion", "KeepMessages", "ShowTimeLapse", "TextSizeNote", "Divider4", "Privacy", "Credits",
+		"EraseDivider", "Erase"], "§26.6: 5 groups, the share reminder first, the warning alert at row 2, erase last")
 	# D-081: no Sound or Volume row. The phone's volume buttons and silent switch control the sound.
 	for gone: String in ["Sound", "VolumeLabel", "Volume"]:
 		check(sheet.find_child(gone, true, false) == null, "no %s node in the sheet (D-081)" % gone)
