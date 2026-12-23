@@ -560,7 +560,7 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
   - Nothing changes in a release build: no overlay node exists there, and `QualityTier.streams_off()` and `close_bubbles_off()` already ignore the switches outside debug builds.
   - (b) also fits ADR-029's (c): the release preset already plans to exclude `src/main/dev/*`. `dev_flags.gd` stays in core, because Session reads it.
   - A layer lint (P8-OD-12, QA's if accepted) would keep it at zero exceptions after the move.
-- **Evidence.** A search of `src/core` and `src/sim` for each `class_name` declared under `src/view` and `src/ui`, with comments stripped, finds only `src/core/dev/dev_overlay.gd:184` (`QualityTier.dev_line()`) **[ran]**. `src/main/main.gd` adds the overlay only inside `if OS.is_debug_build():`, and LINT-04/10 checks that line **[read]**.
+- **Evidence.** A search of `src/core` and `src/sim` for each `class_name` declared under `src/view` and `src/ui`, with comments stripped, finds only `src/core/dev/dev_overlay.gd:184` (`QualityTier.dev_line()`) **[ran]**. `src/main/main.gd` adds the overlay only inside `if OS.is_debug_build():`, and LINT-10 (`tests/lint/test_lint_04_10.gd`) fails any `DevOverlay.new(` outside that guard; it skips `/dev/` folders, so it still covers `main.gd` after the move **[read]**.
 - **Status.** Accepted for Phase 8; the move is proposed.
 - **Revisit if:** another dev tool needs data from several layers (then it goes to `src/main/dev/` from the start), or ADR-029's release preset is built.
 
