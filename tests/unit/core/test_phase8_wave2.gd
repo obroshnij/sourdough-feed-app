@@ -264,3 +264,37 @@ func test_the_cards_best_rise_is_never_below_the_rise_it_shows() -> void:
 	var c: ShareCardData = fresh.share_card()
 	check(c != null and c.best_rise >= fresh.get_starter().rise and c.best_rise >= 1.0, "a new starter's card too")
 	_close(fresh)
+
+
+# ------------------------------------------------------------------ the share ask (T3b's ask, wave 3 ruling 1)
+func test_the_share_ask_never_turns_the_warning_alert_on() -> void:
+	# iOS-like: the prompt is out until the player answers.
+	var b := NotifierBackend.new()
+	b.supported = true
+	b.defer_answer = true
+	var s: GameSession = _session("share_ask", b)
+	s.get_settings().share_reminder = false
+	s.get_settings().notifications_asked = false
+	check_eq(s.notification_permission(), GameSession.NOTIFY_NOT_ASKED, "never asked")
+	var answers: Array[StringName] = []
+	s.notification_permission_changed.connect(func(p: StringName) -> void: answers.append(p))
+	check(not s.request_share_permission(), "the prompt is out")
+	check(s.get_settings().share_reminder and s.get_settings().share_offer_seen, "the share reminder is on")
+	check(s.get_settings().notifications_asked, "asked, as request_notifications() records it")
+	check_eq(s.notification_permission(), GameSession.NOTIFY_ASKING, "asking")
+	b.deliver_answer()
+	check_eq(s.notification_permission(), GameSession.NOTIFY_GRANTED, "granted")
+	check_eq(answers.back(), GameSession.NOTIFY_GRANTED, "notification_permission_changed says so")
+	check(not s.get_settings().notifications, "a late grant never turns the warning alert on")
+	var cfg := ConfigFile.new()
+	check_eq(cfg.load(s.get_settings().path), OK, "settings saved")
+	check(cfg.get_value(SettingsStore.SECTION, "share_reminder", false) == true
+		and cfg.get_value(SettingsStore.SECTION, "notifications", true) == false, "on disk: share on, alert off")
+	# Answered at once (a second ask, or a desktop stand-in that grants): the same, with no prompt.
+	check(s.request_share_permission(), "granted at once")
+	check(not s.get_settings().notifications, "still no warning alert")
+	_close(s)
+	# The warning alert's own ask still turns it on, so the two never mix.
+	var w: GameSession = _session("warning_ask", _granted())
+	check(w.request_notifications() and w.get_settings().notifications, "request_notifications() turns the alert on")
+	_close(w)

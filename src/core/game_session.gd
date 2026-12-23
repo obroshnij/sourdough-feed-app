@@ -1147,6 +1147,22 @@ func request_notifications() -> bool:
 	return granted and _settings.notifications
 
 
+## Phase 8 (T3b's ask, wave 3 ruling 1): the share reminder toggle and the share offer's "Turn on reminder" ask iOS in
+## context. Turns the share reminder on (set_share_reminder(true)), then the same ask as request_notifications():
+## notifications_asked, the no-answer clock and notification_permission_changed. It never turns the warning alert
+## on, now or when a late answer comes: that stays the player's own choice (D-025). Returns true when granted now.
+func request_share_permission() -> bool:
+	if _settings == null:
+		return false
+	set_share_reminder(true)
+	if not _settings.notifications_asked:
+		_settings.notifications_asked = true
+		_settings.save_settings()
+	var granted: bool = _notifier.backend.request_permission()
+	_start_ask_timeout()
+	return granted
+
+
 ## NOTIFY_UNAVAILABLE (no iOS plugin: desktop, headless, Android, or its init failed), NOTIFY_NOT_ASKED,
 ## NOTIFY_ASKING, NOTIFY_GRANTED or NOTIFY_DENIED.
 func notification_permission() -> StringName:
