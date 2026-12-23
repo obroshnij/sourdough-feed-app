@@ -1,6 +1,8 @@
 extends TestCase
 ## Headless layout of the HUD shell at fixed root sizes (AC-12.1, AC-12.2, AC-12.6, ux-design §2 and §16):
 ## every device profile x every text size x every status, with the longest copy the pill and hint show.
+## U4 (ux §26.3): the jar region ends at Hud.bar_top(), the raised Feed's disc top where Feed rises (rule 3: never
+## on short screens at larger text), and the disc stays on screen, clear of every other target.
 
 const H := preload("res://tests/unit/ui/ui_harness.gd")
 const MIN_TARGET: float = 44.0
@@ -48,7 +50,12 @@ func test_insets_gutters_and_jar_region() -> void:
 			check_close(bar.size.y, 72.0, 0.0, EPS, tag + " the bar plate is 72 pt")
 			var region: Rect2 = _ui.jar_region()
 			check_close(region.position.y, plate.end.y, 0.0, EPS, tag + " jar region starts under the plate")
-			check_close(region.end.y, bar.position.y, 0.0, EPS, tag + " jar region ends at the bar")
+			var raised: bool = size.y >= Hud.FEED_RISE_MIN_H or (size.y >= Hud.FEED_RISE_MIN_H_STANDARD
+				and is_equal_approx(scale, 1.0))
+			check_eq(_ui.hud.is_feed_raised(), raised, tag + " Feed rises above the dock only where ux §26.3 rule 3 allows")
+			var rise: float = ActionBarButton.RISE if raised else 0.0
+			check_close(_ui.hud.bar_top(), bar.position.y - rise, 0.0, EPS, tag + " bar_top() is the disc's top")
+			check_close(region.end.y, bar.position.y - rise, 0.0, EPS, tag + " jar region ends at the bar (the disc's top)")
 			print("    jar region %s: %.0f pt (%.0f%%)" % [tag, region.size.y, 100.0 * region.size.y / size.y])
 			# D-043 floors: 55% at normal text on every phone and at every size on iPhones; 360 x 640 may
 			# drop to 51% at normal text and 45% at the largest.
@@ -86,8 +93,8 @@ func test_routing_filters_on_the_top_plate() -> void:
 		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
 			stops.append(String(c.name))
 	stops.sort()
-	check_eq(stops, ["NameBlock", "Settings", "Status"],
-		"only the name block (the readings card, ux 6A), the pill and settings stop touches on the top plate")
+	check_eq(stops, ["NameBlock", "Settings", "Share", "Status"],
+		"only the name block (the readings card, ux 6A), the pill, Share and settings stop touches on the top plate")
 	check_eq(_ui.hud.mouse_filter, Control.MOUSE_FILTER_IGNORE, "HUD layer ignores touches")
 	check_eq(_ui.mouse_filter, Control.MOUSE_FILTER_IGNORE, "UI root ignores touches")
 	check_eq(_ui.hud.action_bar.mouse_filter, Control.MOUSE_FILTER_STOP, "the whole bar plate stops touches")
@@ -145,7 +152,9 @@ func _check_hud(tag: String) -> void:
 			check(lr.position.x >= 2.0 - EPS and lr.end.x <= slot.size.x - 2.0 + EPS,
 				"%s %s label '%s' fits the slot width (%.1f of %.1f)" % [tag, c.name, slot.label_text(), lr.size.x, slot.size.x])
 			check(slot.size.y - lr.end.y >= 10.0 - EPS, "%s %s label keeps >= 10 pt below (%.1f)" % [tag, c.name, slot.size.y - lr.end.y])
-		check(root_rect.encloses(r.grow(-EPS)), "%s %s %s stays on screen" % [tag, c.name, r])
+		# A spacer squeezed to nothing (Share and the gear beside a long pill) has no area to grow inward.
+		var inner: Rect2 = r.grow(-EPS) if r.size.x > 2.0 * EPS and r.size.y > 2.0 * EPS else Rect2(r.position, Vector2.ZERO)
+		check(root_rect.encloses(inner), "%s %s %s stays on screen" % [tag, c.name, r])
 		var label: Label = c as Label
 		if label != null and label.text != "":
 			_check_label(tag, label)
@@ -157,6 +166,16 @@ func _check_hud(tag: String) -> void:
 			var a: Rect2 = targets[i].get_global_rect().grow(-EPS)
 			var b: Rect2 = targets[j].get_global_rect().grow(-EPS)
 			check(not a.intersects(b), "%s hit areas %s and %s don't overlap" % [tag, targets[i].name, targets[j].name])
+	# The raised disc is a hit area too (ActionBarButton._has_point): on screen and clear of every other target.
+	var feed: ActionBarButton = _ui.hud.bar_button(&"feed")
+	if feed.raised and feed.is_visible_in_tree():
+		var disc: Rect2 = feed.disc_rect()
+		disc.position += feed.global_position
+		check(root_rect.encloses(disc.grow(-EPS)), "%s the raised Feed %s stays on screen" % [tag, disc])
+		for t: Control in targets:
+			if t != feed:
+				check(not disc.grow(-EPS).intersects(t.get_global_rect()), "%s the raised Feed %s clears %s %s" % [
+					tag, disc, t.name, t.get_global_rect()])
 
 
 func _check_label(tag: String, label: Label) -> void:

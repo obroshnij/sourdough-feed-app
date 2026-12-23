@@ -130,7 +130,8 @@ func test_sticker_buttons() -> void:
 func test_b_radii_and_shadows() -> void:
 	var p := UiPalette.new(0.0)
 	var t: Theme = ThemeBuilder.build(p, 1.0)
-	var expect: Dictionary[StringName, int] = {&"HudPlate": 22, &"BarPlate": 36, &"CardPanel": 22, &"SheetPanel": 24}
+	var expect: Dictionary[StringName, int] = {&"HudPlate": 22, &"HudTopPlate": 22, &"BarPlate": 36, &"CardPanel": 22,
+		&"SheetPanel": 24}
 	for type: StringName in expect:
 		var box: StyleBoxFlat = t.get_stylebox(&"panel", type) as StyleBoxFlat
 		check(box != null, "%s is a flat box" % type)
@@ -140,6 +141,17 @@ func test_b_radii_and_shadows() -> void:
 		check_eq(box.shadow_color, p.role(&"shadow"), "%s casts the shadow role" % type)
 		check(box.shadow_size > 0, "%s has a soft shadow" % type)
 	check_close(p.role(&"shadow").a, UiPalette.SHADOW_ALPHA, 0.0, 0.001, "the shadow role is ink at SHADOW_ALPHA")
+	# U4: the main screen's top plate is the HUD plate with 10 pt above and below; the counter's plates keep 12.
+	var top: StyleBox = t.get_stylebox(&"panel", &"HudTopPlate")
+	check_eq(top.get_margin(SIDE_TOP), float(ThemeBuilder.TOP_PLATE_PAD_V), "HudTopPlate pads 10 on top")
+	check_eq(top.get_margin(SIDE_BOTTOM), float(ThemeBuilder.TOP_PLATE_PAD_V), "and 10 below")
+	check_eq(t.get_stylebox(&"panel", &"HudPlate").get_margin(SIDE_TOP), 12.0, "HudPlate keeps 12")
+	# U4: B's raised Feed has no pressed plate (it draws its own disc) and an Extra Bold label; IconButtonLocked dims.
+	for type: StringName in [&"ActionBarRaised", &"ActionBarRaisedLocked"]:
+		check(t.get_stylebox(&"pressed", type) is StyleBoxEmpty, "%s draws no pressed plate" % type)
+		check_eq(t.get_font(&"font", type), t.get_font(&"font", &"StatusPill"), "%s's label is Extra Bold" % type)
+	check_eq(t.get_color(&"icon_normal_color", &"IconButtonLocked"), t.get_color(&"icon_disabled_color", &"IconButton"),
+		"a locked IconButton's icon takes the disabled color")
 
 
 func test_no_control_uses_the_default_theme() -> void:
