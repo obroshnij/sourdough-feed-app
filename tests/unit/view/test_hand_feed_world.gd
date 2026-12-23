@@ -644,6 +644,62 @@ func test_hooch_runs_off_first_and_keeps_the_tip_after_a_quick_release() -> void
 	check_eq(world.hand_feed.tip_deg(), 0.0, "upright within the hooch's 0.6 s and the 300 ms")
 
 
+## Art §25.1: a bag's flour lands inside the mouth on the starter, the discard lands in the bowl, each names its
+## pour for FeedFrameTrace, one at a time, and the tail falls after the release. QA's switch hides the stream only.
+func test_the_pour_streams_follow_each_pour_and_land_inside() -> void:
+	_new_world()
+	_begin()
+	_open_lid()
+	var hf: HandFeedView = world.hand_feed
+	var streams: PourStreams = hf.streams
+	check(not streams.busy() and hf.stream_name() == "", "no stream before a pour")
+	var at: Vector2 = _center(&"bag_spelt")
+	_press(at)
+	var seen: bool = false
+	var t: float = 0.0
+	while t < 3.0:
+		_frame()
+		t += DT
+		if streams.flour.visible and streams.mound.visible:
+			seen = true
+			break
+	check(seen, "the spelt's curtain and its mound show once the flour lands (%.2f s)" % t)
+	check_eq(hf.stream_name(), "flour", "the trace's stream column says flour")
+	check_eq(streams.kind, PourStreams.Kind.FLOUR, "a flour stream")
+	var land: Vector3 = streams.landing_point()
+	check(Vector2(land.x, land.z).length() <= JarGeometry.INNER_RADIUS_M - HandFeedView.STREAM_GLASS_GAP_M + 1e-4,
+			"it lands inside the mouth (%.1f mm off the axis)" % (Vector2(land.x, land.z).length() * 1000.0))
+	check_close(land.y, hf._surface_y(), 0.0, 1e-4, "on the starter's surface")
+	check_eq(streams.flour_mat.get_shader_parameter(&"flour_color"), HandFeedProps.FLOUR_DRY[&"spelt"],
+			"in the spelt's own color")
+	check(not streams.water.visible and not streams.starter.visible, "one stream at a time")
+	QualityTier.dbg_streams_off = true
+	_frames(0.2)
+	check(streams.shown_tris() == 0 and hf.stream_name() == "flour", "streams off: nothing drawn, the pour goes on")
+	QualityTier.dbg_streams_off = false
+	_frame()
+	_release(at)
+	_frame()
+	check(hf.stream_name() == "" and streams.busy(), "released: the trace says no stream, the tail still falls")
+	check(hf.is_animating(), "and the feed keeps drawing frames for it")
+	_frames(PourStreams.MOUND_SINK_S + 0.5)
+	check(not streams.busy(), "gone once it lands and the mound sinks")
+	var dir: Vector2 = hf._jar_to_bowl_dir()
+	var end: Vector2 = _drag_by(_center(&"jar"), Vector2(signf(dir.x) * 200.0, 0.0), 0.3)
+	_frames(0.5)
+	check_eq(hf.stream_name(), "starter", "the discard names itself")
+	check(streams.starter.visible, "the rope shows")
+	land = streams.landing_point()
+	var bowl: Vector3 = HandFeedProps.POS[HandFeedProps.SPOT_POUR_BOWL]
+	check(Vector2(land.x - bowl.x, land.z - bowl.z).length() <= 0.0578 - HandFeedView.STREAM_BOWL_GAP_M + 1e-4,
+			"it lands in the bowl (%.1f mm from its pour spot)" % (Vector2(land.x - bowl.x, land.z - bowl.z).length() * 1000.0))
+	check(land.y < 0.0497, "below the bowl's rim, on its pile (%.1f mm)" % (land.y * 1000.0))
+	check(streams.shown_tris() <= 2030, "the rope's %d triangles" % streams.shown_tris())
+	_release(end)
+	_frames(HandFeedView.RIGHT_S + 1.0)
+	check(not streams.busy(), "gone after the jar rights itself")
+
+
 func test_a_vertical_drag_on_the_jar_moves_the_band_and_it_eases_to_the_surface() -> void:
 	_new_world()
 	_begin()

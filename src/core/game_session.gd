@@ -1147,6 +1147,22 @@ func request_notifications() -> bool:
 	return granted and _settings.notifications
 
 
+## Phase 8 (T3b's ask, wave 3 ruling 1): the share reminder toggle and the share offer's "Turn on reminder" ask iOS in
+## context. Turns the share reminder on (set_share_reminder(true)), then the same ask as request_notifications():
+## notifications_asked, the no-answer clock and notification_permission_changed. It never turns the warning alert
+## on, now or when a late answer comes: that stays the player's own choice (D-025). Returns true when granted now.
+func request_share_permission() -> bool:
+	if _settings == null:
+		return false
+	set_share_reminder(true)
+	if not _settings.notifications_asked:
+		_settings.notifications_asked = true
+		_settings.save_settings()
+	var granted: bool = _notifier.backend.request_permission()
+	_start_ask_timeout()
+	return granted
+
+
 ## NOTIFY_UNAVAILABLE (no iOS plugin: desktop, headless, Android, or its init failed), NOTIFY_NOT_ASKED,
 ## NOTIFY_ASKING, NOTIFY_GRANTED or NOTIFY_DENIED.
 func notification_permission() -> StringName:
@@ -1552,7 +1568,9 @@ func share_card() -> ShareCardData:
 	card.honest = RuleFacts.shows_danger(_derived) or _starter.mold_risk >= SimConstants.MOLD_WATCH
 	# The honest card shows the warning word and icon, never a proud stat (rule 5): no stage, no Best rise.
 	card.maturity_stage = &"" if card.honest else SimConstants.maturity_stage(_starter.maturity)
-	card.best_rise = 0.0 if card.honest else _history.best_rise
+	# Never below the rise the picture shows: PlayerHistory records a step's rise only when the step runs, so right
+	# after a load or a new starter (before the first tick) its best_rise can trail the jar (the coordinator's check).
+	card.best_rise = 0.0 if card.honest else maxf(_history.best_rise, _starter.rise)
 	var last: FeedAction = _last_feed_of(_starter.id)
 	if last != null:
 		card.last_ratio_text = last.ratio_text_free()

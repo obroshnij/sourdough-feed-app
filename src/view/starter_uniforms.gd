@@ -14,22 +14,25 @@ static func values(p: VisualParams) -> Dictionary[StringName, Variant]:
 	return out
 
 
-## Phase 8 contract fields the starter shaders declare and read while T1 still lists them in PENDING_FIELDS
-## (data-models §11.5). Both are 0 where not given, and the shader falls back to today's math.
-const SHADER_READS_PENDING: Array[StringName] = [&"surface_m", &"hooch_m"]
-
-
 static func apply(p: VisualParams, materials: Array[ShaderMaterial]) -> void:
 	var vals: Dictionary[StringName, Variant] = values(p)
-	# Fields T1 still lists as pending (crack) are declared in the shaders now: set them too.
-	for u: StringName in VisualParams.PENDING_UNIFORMS:
+	# Fields T1 still lists as pending are declared in starter_common.gdshaderinc already (the contract's order:
+	# T2 declares, then T1 moves the field into UNIFORMS): set them too.
+	for u: StringName in VisualParams.PENDING_UNIFORMS + VisualParams.PENDING_FIELDS:
 		vals[u] = p.get(u)
-	for u: StringName in SHADER_READS_PENDING:
-		if u in p:
-			vals[u] = p.get(u)
 	for m: ShaderMaterial in materials:
 		for u: StringName in vals:
 			m.set_shader_parameter(u, vals[u])
+
+
+## The overflow smear's state uniforms (art §25.8.1): the paste's own tint, the spilled grams and how dry it is.
+## Nothing else writes them.
+const SMEAR_FIELDS: Array[StringName] = [&"tint", &"spill_g", &"spill_dry"]
+
+
+static func apply_smear(p: VisualParams, mat: ShaderMaterial) -> void:
+	for u: StringName in SMEAR_FIELDS:
+		mat.set_shader_parameter(u, p.get(u))
 
 
 ## Uniforms in `shader` named after a VisualParams field. The starter and liner shaders must

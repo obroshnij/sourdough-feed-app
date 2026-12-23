@@ -234,3 +234,67 @@ func test_share_nudge_in_fires_seconds_after_the_background_in_a_debug_build() -
 	s.on_resume()
 	check(not b.pending.has(Notifier.SHARE_ID), "canceled on resume as usual")
 	_close(s)
+
+
+# ------------------------------------------------------------------ the card's Best rise (the coordinator's check)
+## The at_peak fixture is a bare payload (starter and environment only, no history and no journal), and boot_from_fixture
+## replays nothing, so PlayerHistory.best_rise read 0.0 and the card had no Best rise until the next tick recorded the
+## rise (0.0 to 2.2 with the preview open). The card now never shows less than the rise in its own picture.
+func test_the_cards_best_rise_is_never_below_the_rise_it_shows() -> void:
+	var dir: String = fresh_dir("best_rise_fixture")
+	var clock := FakeClock.new(NOW)
+	var s := GameSession.new()
+	s.async_catch_up = false
+	s.setup(clock, SaveStore.new(dir), SettingsStore.new(dir + "/settings.cfg"))
+	s.boot_from_fixture("res://tests/unit/ui/fixtures/at_peak.json")
+	check_eq(s.get_snapshot().rise_phase, &"at_peak", "the fixture is at its peak")
+	var card: ShareCardData = s.share_card()
+	check(card != null and not card.honest, "a proud card")
+	check_close(card.best_rise, s.get_starter().rise, 0.0, 1e-12, "Best rise is at least the rise shown")
+	check(card.best_rise > 2.0, "about 2.2, not 0.0")
+	check_eq(card.last_ratio_text, "", "no journal in the fixture, so no last feed tile: that part is the fixture")
+	clock.advance(60)
+	s.tick()
+	var after: ShareCardData = s.share_card()
+	check(after.best_rise >= s.get_starter().rise, "still never below the jar after a tick")
+	check_close(after.best_rise, card.best_rise, 0.0, 0.05, "and it doesn't jump while the preview is open")
+	_close(s)
+	# A new starter: adoption resets the history to 0, and the gifted starter's rise counts before the first tick.
+	var fresh: GameSession = _session("best_rise_adopt")
+	var c: ShareCardData = fresh.share_card()
+	check(c != null and c.best_rise >= fresh.get_starter().rise and c.best_rise >= 1.0, "a new starter's card too")
+	_close(fresh)
+
+
+# ------------------------------------------------------------------ the share ask (T3b's ask, wave 3 ruling 1)
+func test_the_share_ask_never_turns_the_warning_alert_on() -> void:
+	# iOS-like: the prompt is out until the player answers.
+	var b := NotifierBackend.new()
+	b.supported = true
+	b.defer_answer = true
+	var s: GameSession = _session("share_ask", b)
+	s.get_settings().share_reminder = false
+	s.get_settings().notifications_asked = false
+	check_eq(s.notification_permission(), GameSession.NOTIFY_NOT_ASKED, "never asked")
+	var answers: Array[StringName] = []
+	s.notification_permission_changed.connect(func(p: StringName) -> void: answers.append(p))
+	check(not s.request_share_permission(), "the prompt is out")
+	check(s.get_settings().share_reminder and s.get_settings().share_offer_seen, "the share reminder is on")
+	check(s.get_settings().notifications_asked, "asked, as request_notifications() records it")
+	check_eq(s.notification_permission(), GameSession.NOTIFY_ASKING, "asking")
+	b.deliver_answer()
+	check_eq(s.notification_permission(), GameSession.NOTIFY_GRANTED, "granted")
+	check_eq(answers.back(), GameSession.NOTIFY_GRANTED, "notification_permission_changed says so")
+	check(not s.get_settings().notifications, "a late grant never turns the warning alert on")
+	var cfg := ConfigFile.new()
+	check_eq(cfg.load(s.get_settings().path), OK, "settings saved")
+	check(cfg.get_value(SettingsStore.SECTION, "share_reminder", false) == true
+		and cfg.get_value(SettingsStore.SECTION, "notifications", true) == false, "on disk: share on, alert off")
+	# Answered at once (a second ask, or a desktop stand-in that grants): the same, with no prompt.
+	check(s.request_share_permission(), "granted at once")
+	check(not s.get_settings().notifications, "still no warning alert")
+	_close(s)
+	# The warning alert's own ask still turns it on, so the two never mix.
+	var w: GameSession = _session("warning_ask", _granted())
+	check(w.request_notifications() and w.get_settings().notifications, "request_notifications() turns the alert on")
+	_close(w)

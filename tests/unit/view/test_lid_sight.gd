@@ -456,33 +456,98 @@ func test_at_mold_the_jar_stays_closed_and_every_view_still_sees_the_top() -> vo
 	check_eq(world.rig.focus_target, &"mold", "surface at mold frames the mold close-up")
 
 
-## Phase 8, hard rule 5 toward the brim: a moldy jar keeps its lid on, and the mold close-up must see the top. Up to
-## the shoulder (129 mm) it does. Above it the lid's skirt and the neck close over the top: the scan prints the
-## highest surface the close-up still sees, an open decision for the director (T2's wave 1 report).
-func test_toward_the_brim_the_mold_close_up_sees_the_top_up_to_the_shoulder() -> void:
-	var last_seen: float = -1.0
+## D-133 (D-079 amended for the view), hard rule 5 toward the brim: the mold close-up must show the mold. While a
+## pitch down to MOLD_PITCH_MIN sees the top through the glass, the lid stays on (135 mm). Above that (150 and
+## 162 mm) the skirt covers the neck, so the view lifts the locked lid along the trip's path with no twist and no
+## sound, looks at the real top from MOLD_PITCH, and puts it back as the camera releases. JarLid stays on and
+## locked the whole time: no lid sounds, no gestures, no spoon, no smell.
+const BRIM_MOLD_MM: Array[int] = [135, 142, 150, 162]
+
+
+## The moldy look as it ships (collapsed, a slight sag), filled to `mm` of surface at rise 1.
+static func moldy_at(mm: int) -> VisualParams:
+	var p: VisualParams = look("low", true)
+	p.rise = 1.0
+	p.dome = StateLooks.look_for(&"moldy").dome
+	p.level_m = float(mm) / 1000.0
+	p.surface_m = p.level_m
+	return p
+
+
+func test_near_the_brim_the_mold_close_up_lifts_the_lid_only_when_the_glass_cant_see_the_top() -> void:
 	var table: PackedStringArray = []
-	for mm: int in [100, 120, 125, 129, 135, 140, 145, 150, 155, 162]:
-		var p: VisualParams = look("brim", true)
-		p.surface_m = float(mm) / 1000.0
-		p.level_m = p.surface_m
-		_new_world(p)
+	for mm: int in BRIM_MOLD_MM:
+		_new_world(moldy_at(mm))
+		var label: String = "%d mm, moldy" % mm
 		var rest: AABB = _lid_box()
+		check(world.lid.locked, "%s: the lid is locked" % label)
 		world._focus(&"mold")
+		var left_early: bool = false
 		for i: int in int(round(2.0 / DT)):
 			_frame()
-		var seen: bool = not _blocked(rest)
-		check(_at_rest(rest), "%d mm, moldy: the lid stays on" % mm)
-		if seen:
-			last_seen = maxf(last_seen, float(mm) / 1000.0)
-		table.append("    surface %3d mm, moldy, mold close-up: top %s" % [mm, "seen" if seen else "HIDDEN by the lid"])
-		if float(mm) / 1000.0 <= JarGeometry.SHOULDER_LO_M + 1e-9:
-			check(seen, "%d mm (up to the shoulder), moldy: the mold close-up sees the top" % mm)
+			left_early = left_early or (world.rig.focus_target == &"mold" and world.peeking() and world._peek_t < WorldView.LID_LEAD_T)
+		var lifted: bool = world.peeking()
+		table.append("    %-15s lid %-9s camera pitch %.0f, top %s" % [label, "lifted" if lifted else "on", world.rig.pitch,
+				"seen" if not _lid_blocks() else "HIDDEN"])
+		check_eq(world.rig.focus_target, &"mold", "%s: the mold close-up" % label)
+		check(not _lid_blocks(), "%s: the camera sees the real top past the lid" % label)
+		check(world.rig.camera.is_position_in_frustum(_top()), "%s: the top is in frame" % label)
+		check(world.lid.is_on() and world.lid.t == 0.0 and world.lid.locked, "%s: JarLid stays on and locked" % label)
+		check_eq(_count("lid_"), 0, "%s: no lid sounds" % label)
+		check(not world.spoon.active(), "%s: no spoon" % label)
+		check(not world._lid_gestures_ok(), "%s: no lid gestures" % label)
+		check(not world.lift_allowed(), "%s: no lift" % label)
+		if mm == 135:
+			check(not lifted and _at_rest(rest), "135 mm: the glass sees the top, so the lid stays on")
+		elif mm >= 150:
+			check(lifted, "%s: the lid lifts off for the close-up" % label)
+			check(not left_early, "%s: the camera leaves only once the lid is LID_LEAD_T along" % label)
+			check_eq(world.rig.pitch, OrbitCamera.MOLD_PITCH, "%s: the close-up looks from MOLD_PITCH" % label)
+			check(world.jar.covers[world.jar.visuals.cover].global_position.distance_to(rest.get_center()) > 0.05,
+					"%s: the lid is away from the mouth" % label)
 		world._on_focus_released()
-		_frames(0.6)
+		_frames(1.0)
+		check(_at_rest(rest), "%s: the lid is back on after release" % label)
+		check(not world.peeking(), "%s: the peek is over" % label)
+		check_eq(_count("lid_"), 0, "%s: no lid sounds after release either" % label)
+		check(world.lid.holders.is_empty(), "%s: no holder left" % label)
+		_frames(1.0)
+		check(not world.is_busy(), "%s: nothing left moving" % label)
 	print("\n".join(table))
-	print("    highest surface the mold close-up sees with the lid on: %.0f mm (brim %.0f mm)" % [last_seen * 1000.0,
-			JarGeometry.BRIM_H_M * 1000.0])
+
+
+## D-133: a release mid-lift puts the lid straight back, the way it came, and the camera never leaves for the
+## close-up. Reduce motion cuts the lid off and back on.
+func test_the_mold_peek_goes_straight_back_on_a_cancel_and_cuts_with_reduce_motion() -> void:
+	_new_world(moldy_at(162))
+	var rest: AABB = _lid_box()
+	world._focus(&"mold")
+	_frames(0.2)
+	check(world.peeking() and world._peek_t > 0.0, "lifting")
+	check(world.rig.focus_target != &"mold", "the camera waits for the lid")
+	world._on_focus_released()
+	var falling: bool = true
+	var last: float = world._peek_t
+	for i: int in int(round(1.0 / DT)):
+		_frame()
+		falling = falling and world._peek_t <= last
+		last = world._peek_t
+	check(falling, "it only goes back down")
+	check(_at_rest(rest), "back on")
+	check(world.rig.focus_target != &"mold", "the camera never left for the close-up")
+	check_eq(_count("lid_"), 0, "no lid sounds")
+	# Reduce motion: the lid is off at once and the camera cuts; release puts it back at once.
+	_new_world(moldy_at(162))
+	world.set_reduce_motion(true)
+	world._focus(&"mold")
+	_frame()
+	check_eq(world._peek_t, 2.0, "reduce motion: off at once")
+	check_eq(world.rig.focus_target, &"mold", "reduce motion: the camera goes at once")
+	check(not _lid_blocks(), "reduce motion: the top shows")
+	world._on_focus_released()
+	_frame()
+	check(_at_rest(rest), "reduce motion: back on at once")
+	check_eq(_count("lid_"), 0, "reduce motion: no lid sounds")
 
 
 func test_the_empty_jar_keeps_its_lid_on() -> void:

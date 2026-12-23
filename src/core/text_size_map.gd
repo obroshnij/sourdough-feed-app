@@ -3,7 +3,7 @@ extends RefCounted
 ## The system text size to the game's text step (architecture §18.4, ux-p7's table). Pure. In core, not ui, because
 ## Session maps NativeBridge.text_size_category() and emits Bus.text_scale_changed(step); T3 only applies the step.
 
-## The steps the theme knows (SettingsStore.TEXT_SCALES).
+## The steps the theme knows (TypeScale.SCALES).
 const STEP_DEFAULT: float = 1.0
 const STEP_LARGE: float = 1.25
 const STEP_LARGEST: float = 1.5

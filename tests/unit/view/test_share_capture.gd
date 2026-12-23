@@ -116,8 +116,13 @@ func test_the_card_viewport_follows_art_and_leaves_the_live_jar_alone() -> void:
 	check(not jar.pops.visible, "no pops in a still")
 	check(jar.counter == null or not jar.counter.visible, "the jar's own counter is hidden")
 	var slab: MeshInstance3D = card.get_node(^"Slab") as MeshInstance3D
-	check_eq((slab.mesh as BoxMesh).size, ShareCapture.SLAB_SIZE, "the slab is 0.20 x 0.028 x 0.14 m")
-	check_close(slab.position.y + ShareCapture.SLAB_SIZE.y * 0.5, 0.0, 0.0, 1e-6, "its top at the jar's base")
+	check(not (slab.mesh is BoxMesh), "art's Card_Slab from share_card.glb, not the stand-in box")
+	var box: AABB = slab.mesh.get_aabb()
+	check(box.size.is_equal_approx(ShareCapture.SLAB_SIZE), "the slab is 0.20 x 0.028 x 0.14 m (%s)" % box.size)
+	check_close(box.end.y, 0.0, 0.0, 1e-5, "its top at its origin")
+	check(slab.position.is_zero_approx(), "at the jar's root, so its top is the jar's base")
+	check(slab.basis.is_equal_approx(Basis(Vector3.UP, deg_to_rad(-18.0))), "turned -18 degrees, toward the camera")
+	check_eq(PourStreams.mesh_tris(slab.mesh), 44, "art's 44 triangles")
 	check(slab.material_override == jar.counter_mat, "in the card jar's counter material")
 	var cam: Camera3D = card.get_node(^"CardCamera") as Camera3D
 	check(cam.current, "the card camera is current")
@@ -133,6 +138,13 @@ func test_the_card_viewport_follows_art_and_leaves_the_live_jar_alone() -> void:
 	check_eq((back.material_override as StandardMaterial3D).shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED,
 			"unshaded")
 	check(card.get_node(^"RimStrip") is DirectionalLight3D, "the second rim strip")
+	# The band is butter on both jars (director's ruling, art §25.9.1), never Phase 7's sage.
+	for j: JarView in [jar, world.jar]:
+		var band_mat: StandardMaterial3D = j.band.material_override as StandardMaterial3D
+		check(band_mat != null and band_mat.albedo_color == JarView.BAND_COLOR, "the band in BAND_COLOR")
+	var butter: Color = JarView.BAND_COLOR
+	check(butter.h * 360.0 > 38.0 and butter.h * 360.0 < 50.0 and butter.s > 0.3, "BAND_COLOR is butter (%s)" % butter.to_html(false))
+	check(absf(butter.h - Color("#D8B85A").h) * 360.0 < 4.0, "the hue of art's #D8B85A")
 	check(world.jar.turn_node.basis.is_equal_approx(live_turn), "the live jar keeps its turn")
 	check(world.jar.glass.material_override == live_glass, "and its glass")
 	check(world.jar.starter_mat == live_starter and jar.starter_mat != live_starter, "and its own starter material")

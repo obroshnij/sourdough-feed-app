@@ -214,7 +214,6 @@ func _ready() -> void:
 		_fail("window", "UI is %s pt, expected %dx%d (window clamped by the screen?)" % [str(shown), pt.x, pt.y])
 	for t: String in _arg("texts", "1.0,1.5").split(","):
 		if _arg("set-text", "1") == "1":
-			ui.settings.text_scale = t.to_float()
 			ui.set_text_scale(t.to_float())
 		await _settle(0.6)
 		for view: String in _arg("views", ",".join(VIEWS)).split(","):

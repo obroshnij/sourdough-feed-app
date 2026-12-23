@@ -1,28 +1,28 @@
 class_name SettingsSheet
 extends Sheet
-## Settings (ux-design §14.3, Phase 5 order §21.1): a full sheet with one Done, 6 groups split by dividers
-## with no titles:
-## 1 Text size | 2 Warning alert (§21.5; hidden with its divider when there's no plugin) | 3 Vibration |
-## 4 to 6 Reduce motion, Keep messages on screen, Time-lapse on return | 7 Privacy, 8 Credits and licenses
-## (LinkRows) | 9 Erase all data (LinkRow, last, hidden while is_first_run()).
-## There is no Sound or Volume row (D-081): the phone's volume buttons and silent switch control the sound.
-## Sub-pages replace the content, never a sheet over a sheet: Privacy (§21.3), Credits, a license page,
-## Godot's parts and one part (§21.4), and the two erase steps (§21.2). A sub-page's header is ‹ plus its title;
-## a swipe down on the header goes back one level. Read-only pages pin Back; the erase pages pin their two
-## buttons. Back restores the page's scroll. Done exists only on the root.
-## Text size and reduce motion are in-app settings because Godot 4.7.2 can't read the phone's values.
-## "Change text size" is 2 taps: the gear, then a size chip.
+## Settings (ux-design §14.3, §21.1, Phase 8 order §26.6): a full sheet with one Done, groups split by dividers with
+## no titles:
+## 1 Daily share reminder (toggle) and Reminder time (a value row, hidden while the reminder is off) | 2 Warning alert
+## (§21.5; hidden with its divider when there's no plugin) | 3 Vibration, Reduce motion, Keep messages on screen,
+## Time-lapse on return, then the text size note ("Text size follows your iPhone's Text Size setting.") | 4 Privacy,
+## Credits and licenses (LinkRows) | 5 Erase all data (LinkRow, last, hidden while is_first_run()).
+## There is no Sound or Volume row (D-081): the phone's volume buttons and silent switch control the sound. There is
+## no text size row either (D-128): the step comes from the iPhone's Text Size (Session.text_size_step()).
+## Sub-pages replace the content, never a sheet over a sheet: the reminder time picker (§26.5), Privacy (§21.3),
+## Credits, a license page, Godot's parts and one part (§21.4), and the two erase steps (§21.2). A sub-page's header
+## is ‹ plus its title; a swipe down on the header goes back one level. Read-only pages pin Back; the erase pages pin
+## their two buttons; the time picker pins nothing, as any chip tap goes back. Back restores the page's scroll. Done
+## exists only on the root.
+## Reduce motion stays an in-app setting because Godot 4.7.2 can't read the phone's value.
 
-signal text_scale_chosen(text_scale: float)
 signal reduce_motion_toggled(on: bool)
 ## &"haptics", &"keep_messages" or &"show_time_lapse".
 signal toggle_changed(setting: StringName, on: bool)
 ## Step 2's "Erase everything" (§21.2). UiRoot covers the screen, then calls Session.erase_all_data().
 signal erase_confirmed()
 
-const SIZE_KEYS: Array[StringName] = [&"SETTINGS_TEXT_STANDARD", &"SETTINGS_TEXT_LARGE", &"SETTINGS_TEXT_LARGEST"]
-
 const PAGE_ROOT: StringName = &"root"
+const PAGE_SHARE_TIME: StringName = &"share_time"
 const PAGE_PRIVACY: StringName = &"privacy"
 const PAGE_CREDITS: StringName = &"credits"
 const PAGE_LICENSE: StringName = &"license"
@@ -39,6 +39,13 @@ const FIRST_FRAME_CHARS: int = 1600
 const CHARS_PER_FRAME: int = 2400
 const ROWS_PER_FRAME: int = 24
 const BULLET: float = 6.0
+## The time picker (ux §26.5): 3 across at 100% and 125%, 2 across at 150%, 8 pt gaps.
+const TIME_GAP: int = 8
+const TIME_COLUMNS: int = 3
+const TIME_COLUMNS_LARGEST: int = 2
+## The text size note's "Aa" icon (art's), when it's there.
+const TEXT_SIZE_ICON: String = "res://assets/icons/ui_textsize.svg"
+const NOTE_ICON: float = 24.0
 
 ## Credits rows: the title and line keys, then what opens (&"godot", &"parts", a res:// file, or "" for none).
 const CREDIT_ROWS: Array[Array] = [
@@ -51,8 +58,18 @@ const CREDIT_ROWS: Array[Array] = [
 ]
 const ERASE_ITEMS: Array[StringName] = [&"ERASE_ITEM_STARTER", &"ERASE_ITEM_JOURNAL", &"ERASE_ITEM_SETTINGS"]
 
-var size_label: Label = null
-var size_chips: Array[Chip] = []
+var share_box: VBoxContainer = null
+var share_row: ToggleRow = null
+## The share reminder's note while iOS says no (NOTIF_PERM_DENIED_NOTE, as the warning alert's §21.5).
+var share_note: Label = null
+var share_time_row: ValueLinkRow = null
+var text_size_note: HBoxContainer = null
+## The time picker's chips, in time order, while its page is open.
+var time_chips: Array[TimeChip] = []
+## The text step UiRoot applies (1.0, 1.25 or 1.5): the time picker's columns follow it.
+var text_scale: float = 1.0
+## Settings the share rows read and write when no Session is bound (tests). UiRoot hands it its store.
+var store: SettingsStore = null
 var reduce_motion_row: ToggleRow = null
 var haptics_row: ToggleRow = null
 var keep_messages_row: ToggleRow = null
@@ -73,7 +90,8 @@ var erase_no: SdButton = null
 ## The page shown now: PAGE_ROOT or a sub-page id.
 var page: StringName = PAGE_ROOT
 
-var _group := ButtonGroup.new()
+var _time_group: ButtonGroup = null
+var _time_grid: GridContainer = null
 var _syncing: bool = false
 ## Page stack, root first: {"id", "node", "title_key", "title", "scroll"}.
 var _stack: Array[Dictionary] = []
@@ -107,25 +125,23 @@ func _build_content(box: VBoxContainer) -> void:
 
 
 func _build_root(box: VBoxContainer) -> void:
-	# 1. Text size.
-	size_label = Label.new()
-	size_label.name = "TextSizeLabel"
-	size_label.theme_type_variation = &"SectionLabel"
-	size_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	size_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(size_label)
-	var flow := HFlowContainer.new()
-	flow.name = "TextSizes"
-	flow.add_theme_constant_override(&"h_separation", 8)
-	flow.add_theme_constant_override(&"v_separation", 8)
-	box.add_child(flow)
-	for i: int in SIZE_KEYS.size():
-		var chip := Chip.new(SIZE_KEYS[i])
-		chip.name = "Size%d" % i
-		chip.button_group = _group
-		chip.toggled.connect(_on_size_toggled.bind(i))
-		flow.add_child(chip)
-		size_chips.append(chip)
+	# 1. The daily share reminder and its time (ux §26.5, §26.6).
+	share_box = VBoxContainer.new()
+	share_box.name = "ShareReminder"
+	share_box.add_theme_constant_override(&"separation", 4)
+	box.add_child(share_box)
+	share_row = ToggleRow.new(&"SETTINGS_SHARE_REMINDER")
+	share_row.name = "Toggle"
+	share_row.toggled.connect(_on_share_toggled)
+	share_box.add_child(share_row)
+	share_note = _text_label(&"HintLabel", "")
+	share_note.name = "Note"
+	share_note.visible = false
+	share_box.add_child(share_note)
+	share_time_row = ValueLinkRow.new(&"SETTINGS_SHARE_TIME")
+	share_time_row.name = "ShareTime"
+	share_time_row.pressed.connect(open_share_time)
+	box.add_child(share_time_row)
 	box.add_child(_divider("Divider1"))
 	# 2. Warning alert (§21.5), with its own divider so both hide together.
 	alert_row = AlertRow.new()
@@ -135,10 +151,8 @@ func _build_root(box: VBoxContainer) -> void:
 	alert_row.toggled_by_player.connect(_on_alert_toggled)
 	alert_row.open_settings_pressed.connect(func() -> void: SessionSeam.open_settings(session))
 	alert_row.show_state(SessionSeam.UNAVAILABLE, false, false)
-	# 3. Vibration.
+	# 3. Vibration, Reduce motion, Keep messages on screen, Time-lapse on return, then the text size note.
 	haptics_row = _toggle(box, &"SETTINGS_HAPTICS", &"haptics")
-	box.add_child(_divider("Divider3"))
-	# 4 to 6. Reduce motion, Keep messages on screen, Time-lapse on return.
 	reduce_motion_row = ToggleRow.new(&"SETTINGS_REDUCE_MOTION")
 	reduce_motion_row.name = "ReduceMotion"
 	reduce_motion_row.toggled.connect(func(on: bool) -> void:
@@ -147,8 +161,10 @@ func _build_root(box: VBoxContainer) -> void:
 	box.add_child(reduce_motion_row)
 	keep_messages_row = _toggle(box, &"SETTINGS_KEEP_MESSAGES", &"keep_messages")
 	time_lapse_row = _toggle(box, &"SETTINGS_TIME_LAPSE", &"show_time_lapse")
+	text_size_note = _text_size_note()
+	box.add_child(text_size_note)
 	box.add_child(_divider("Divider4"))
-	# 7 and 8. Privacy, Credits and licenses.
+	# 4. Privacy, Credits and licenses.
 	privacy_row = LinkRow.new(&"SETTINGS_PRIVACY")
 	privacy_row.name = "Privacy"
 	privacy_row.pressed.connect(open_privacy)
@@ -157,13 +173,36 @@ func _build_root(box: VBoxContainer) -> void:
 	credits_row.name = "Credits"
 	credits_row.pressed.connect(open_credits)
 	box.add_child(credits_row)
-	# 9. Erase all data, last, under its own divider.
+	# 5. Erase all data, last, under its own divider. Start a new starter joins it in wave 3 (ux §26.7).
 	erase_divider = _divider("EraseDivider")
 	box.add_child(erase_divider)
 	erase_row = LinkRow.new(&"SETTINGS_ERASE")
 	erase_row.name = "Erase"
 	erase_row.pressed.connect(open_erase)
 	box.add_child(erase_row)
+
+
+## "Aa" and SETTINGS_TEXT_SIZE_NOTE (ux §26.6): a note, not a control. The icon shows once art's file is in.
+func _text_size_note() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "TextSizeNote"
+	row.add_theme_constant_override(&"separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists(TEXT_SIZE_ICON):
+		var icon := TextureRect.new()
+		icon.name = "Icon"
+		icon.texture = load(TEXT_SIZE_ICON) as Texture2D
+		icon.custom_minimum_size = Vector2(NOTE_ICON, NOTE_ICON)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		icon.modulate = get_theme_color(&"ink_muted", ThemeBuilder.PALETTE_TYPE)
+		row.add_child(icon)
+	var text: Label = _text_label(&"HintLabel", tr(&"SETTINGS_TEXT_SIZE_NOTE"))
+	text.name = "Text"
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	return row
 
 
 func _divider(divider_name: String) -> HSeparator:
@@ -227,16 +266,19 @@ func sync_toggles(store: SettingsStore) -> void:
 	_syncing = false
 
 
-## Shows the stored values without emitting.
-func sync_from(text_scale: float, reduce_motion: bool) -> void:
+## Shows the stored reduce motion value without emitting.
+func sync_reduce_motion(reduce_motion: bool) -> void:
 	_syncing = true
-	var idx: int = TypeScale.index_of(text_scale)
-	for i: int in size_chips.size():
-		size_chips[i].set_pressed_no_signal(i == idx)
-		size_chips[i].toggled.emit(i == idx)
 	reduce_motion_row.set_pressed_no_signal(reduce_motion)
 	reduce_motion_row.queue_redraw()
 	_syncing = false
+
+
+## The text step UiRoot applies: the time picker's columns follow it (2 across at 150%).
+func set_text_step(step: float) -> void:
+	text_scale = step
+	if _time_grid != null and is_instance_valid(_time_grid):
+		_time_grid.columns = time_columns()
 
 
 ## Redraws the warning alert row from the Session's permission and the player's intent (§21.5).
@@ -246,21 +288,19 @@ func sync_alert(animate: bool) -> void:
 
 func _refresh_text() -> void:
 	super._refresh_text()
-	if size_label != null:
-		size_label.text = tr(&"SETTINGS_TEXT_SIZE")
+	if text_size_note != null:
+		(text_size_note.get_node(^"Text") as Label).text = tr(&"SETTINGS_TEXT_SIZE_NOTE")
+	if share_note != null and share_note.visible:
+		share_note.text = tr(&"NOTIF_PERM_DENIED_NOTE")
 	if not _stack.is_empty() and page != PAGE_ROOT and title_label != null:
 		title_label.text = _title_of(_stack.back())
-
-
-func _on_size_toggled(on: bool, index: int) -> void:
-	if on and not _syncing:
-		text_scale_chosen.emit(TypeScale.SCALES[index])
 
 
 func _on_open() -> void:
 	_reset_to_root()
 	SessionSeam.listen(session, &"notification_permission_changed", _on_permission_changed)
 	sync_alert(false)
+	sync_share()
 	var erasable: bool = session != null and not session.is_first_run()
 	erase_row.visible = erasable
 	erase_divider.visible = erasable
@@ -269,6 +309,114 @@ func _on_open() -> void:
 func _on_permission_changed(_state: StringName) -> void:
 	if is_open():
 		sync_alert(true)
+		sync_share()
+
+
+# ------------------------------------------------------------------ the share reminder (ux §26.5)
+## The settings the share rows show: the Session's, else the one UiRoot handed over.
+func share_settings() -> SettingsStore:
+	if session != null and session.get_settings() != null:
+		return session.get_settings()
+	return store
+
+
+## Draws the reminder rows from the stored intent and iOS's answer. iOS says no: the toggle is off and disabled
+## with the warning alert's denied note, as §21.5's row does; Open iOS Settings stays on the warning alert row,
+## one row below, because one iOS permission covers both. The time row hides while the toggle is off.
+func sync_share() -> void:
+	var st: SettingsStore = share_settings()
+	var intent: bool = st.share_reminder if st != null else true
+	var minutes: int = st.share_time_min if st != null else SettingsStore.new("").share_time_min
+	var denied: bool = SessionSeam.permission(session) == SessionSeam.DENIED
+	var on: bool = intent and not denied
+	_syncing = true
+	share_row.slide_to(on, 0.0)
+	share_row.disabled = denied
+	share_row.queue_redraw()
+	_syncing = false
+	share_note.visible = denied
+	share_note.text = tr(&"NOTIF_PERM_DENIED_NOTE") if denied else ""
+	share_time_row.visible = on
+	share_time_row.set_value(Keys.format_time(minutes * 60, 0))
+
+
+## The player's tap on the reminder toggle: Session.set_share_reminder() saves the intent and marks the offer
+## card as seen (architecture §18.3). It never asks iOS here: the ask comes only from the offer card's yes or the
+## warning alert's own opt-in (architecture §18.3, "Permission").
+func _on_share_toggled(on: bool) -> void:
+	if _syncing:
+		return
+	if session != null:
+		session.set_share_reminder(on)
+	elif store != null:
+		store.share_reminder = on
+		store.share_offer_seen = true
+	sync_share()
+
+
+## The time picker's columns at the current text step.
+func time_columns() -> int:
+	return TIME_COLUMNS_LARGEST if TypeScale.index_of(text_scale) >= TypeScale.SCALES.size() - 1 else TIME_COLUMNS
+
+
+## The reminder time sub-page (ux §26.5): 28 chips from 8:00 AM to 9:30 PM in 30 minute steps. The chosen time
+## scrolls to the middle when the page opens. One tap picks and goes back; a tap on the chosen time goes back too.
+func open_share_time() -> void:
+	var box: VBoxContainer = _page_box("ShareTimes", 12)
+	_time_grid = GridContainer.new()
+	_time_grid.name = "Times"
+	_time_grid.columns = time_columns()
+	_time_grid.add_theme_constant_override(&"h_separation", TIME_GAP)
+	_time_grid.add_theme_constant_override(&"v_separation", TIME_GAP)
+	box.add_child(_time_grid)
+	_time_group = ButtonGroup.new()
+	time_chips.clear()
+	var st: SettingsStore = share_settings()
+	var chosen_min: int = st.share_time_min if st != null else SettingsStore.new("").share_time_min
+	var chosen: TimeChip = null
+	var m: int = SettingsStore.SHARE_TIME_MIN
+	while m <= SettingsStore.SHARE_TIME_MAX:
+		var chip := TimeChip.new(m)
+		chip.name = "Time%02d%02d" % [floori(m / 60.0), m % 60]
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.button_group = _time_group
+		chip.pressed.connect(_on_time_chosen.bind(m))
+		_time_grid.add_child(chip)
+		time_chips.append(chip)
+		if m == chosen_min:
+			chosen = chip
+		m += SettingsStore.SHARE_TIME_STEP
+	if chosen != null:
+		chosen.set_pressed_no_signal(true)
+	_push(PAGE_SHARE_TIME, box, &"SETTINGS_SHARE_TIME", "")
+	if chosen != null:
+		get_tree().process_frame.connect(_center_chip.bind(chosen), CONNECT_ONE_SHOT)
+
+
+## The chosen chip.
+func chosen_time_chip() -> TimeChip:
+	for chip: TimeChip in time_chips:
+		if is_instance_valid(chip) and chip.button_pressed:
+			return chip
+	return null
+
+
+## Scrolls so `chip` sits in the middle of the visible area (after the page's own layout).
+func _center_chip(chip: TimeChip) -> void:
+	if not is_instance_valid(chip) or page != PAGE_SHARE_TIME:
+		return
+	var y_in_content: float = chip.get_global_rect().get_center().y - content.get_global_rect().position.y
+	scroll.scroll_vertical = maxi(int(y_in_content - scroll.size.y * 0.5), 0)
+
+
+func _on_time_chosen(minutes: int) -> void:
+	var st: SettingsStore = share_settings()
+	if st != null and SettingsStore.is_share_time(minutes) and st.share_time_min != minutes:
+		st.share_time_min = minutes
+		if session != null:
+			session.save_settings()
+	go_back()
+	sync_share()
 
 
 func _on_alert_toggled(on: bool) -> void:
@@ -475,7 +623,7 @@ func _apply_chrome() -> void:
 	title_label.text = tr(title_key) if on_root else _title_of(_stack.back())
 	footer_box.visible = erase
 	erase_box.visible = erase
-	done_button.visible = not erase
+	done_button.visible = not erase and page != PAGE_SHARE_TIME
 	done_button.text_key = &"UI_DONE_BTN" if on_root else &"UI_BACK_BTN"
 	if erase:
 		var final: bool = page == PAGE_ERASE_2

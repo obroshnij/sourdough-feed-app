@@ -193,7 +193,6 @@ func test_save_18_settings_and_saves_never_touch_each_other() -> void:
 	var save_bytes: PackedByteArray = h.bytes_of(SaveStore.FILE_MAIN)
 	var prefs: SettingsStore = h.session.get_settings()
 	prefs.reduce_motion = true
-	prefs.text_scale = 1.5
 	h.forget()
 	check_eq(h.session.save_settings(), OK, "settings saved")
 	check_eq(h.count(&"settings_changed"), 1, "Bus.settings_changed fires once")
@@ -202,13 +201,18 @@ func test_save_18_settings_and_saves_never_touch_each_other() -> void:
 		QaTemp.write(h.path(file_name), "gone".to_utf8_buffer())
 	h.kill()
 	h.launch()
-	check(h.settings.reduce_motion and h.settings.text_scale == 1.5, "a lost save keeps the settings")
+	check(h.settings.reduce_motion, "a lost save keeps the settings")
 	var cfg_text: String = "[prefs]\ntext_scale=\"huge\"\nreduce_motion=12\n"
 	QaTemp.write(h.path("settings.cfg"), cfg_text.to_utf8_buffer())
 	save_bytes = h.bytes_of(SaveStore.FILE_MAIN)
 	h.kill()
 	h.launch()
-	check(not h.settings.reduce_motion and h.settings.text_scale == 1.0, "bad settings values fall back to defaults")
+	check(not h.settings.reduce_motion and not ("text_scale" in h.settings),
+		"bad settings values fall back to defaults, and the old text_scale key loads quietly (SAVE-22)")
+	check_eq(h.session.save_settings(), OK, "settings saved again")
+	var saved := ConfigFile.new()
+	check(saved.load(h.path("settings.cfg")) == OK
+		and not saved.has_section_key(SettingsStore.SECTION, "text_scale"), "and the next save drops it")
 	check_eq(h.session.get_starter().id, h.disk_starter().id if h.disk_starter() != null else "", "the save still loads")
 	check_eq(h.quarantined().size() >= 2, true, "the earlier lost save files stay in quarantine")
 

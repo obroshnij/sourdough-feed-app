@@ -103,3 +103,21 @@ func test_the_brim_meshes_take_over_only_toward_the_shoulder() -> void:
 	check_close(JarGeometry.band_y(JarGeometry.FLOOR_Y_M, 0.162), JarGeometry.BAND_PARK_Y_M, 0.0, 1e-9, "the band parks")
 	check_close(JarGeometry.band_y(JarGeometry.FLOOR_Y_M, 0.030), JarGeometry.FLOOR_Y_M + 0.030, 0.0, 1e-9,
 			"under the park it follows the level")
+
+
+## Art §25.9.3: the cap's normal comes from the height the vertex shader draws, clamped at the brim and read where
+## the cap was before the neck's squeeze, with the squeeze's slope; the same in the vertex (e 2 mm) and the fragment
+## (e 0.6 mm). So a brim-full top is level (no dome highlight), and uv_top stays on the drawn position.
+func test_the_cap_normal_is_level_at_the_brim_and_carries_the_neck() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/view/shaders/starter.gdshader")
+	check(src.contains("vec3 cap_normal(vec2 xz, float y, float t, float e) {"), "one cap normal for both stages")
+	check(src.contains("float s = neck_scale(y);") and src.contains("vec2 q = xz / s;"), "read before the squeeze")
+	check(src.contains("min(cap_height(q + vec2(e, 0.0), t), BRIM_H_M) - min(cap_height(q - vec2(e, 0.0), t), BRIM_H_M)"),
+			"x slope of the brim-clamped height")
+	check(src.contains("min(cap_height(q + vec2(0.0, e), t), BRIM_H_M) - min(cap_height(q - vec2(0.0, e), t), BRIM_H_M)"),
+			"z slope of the brim-clamped height")
+	check(src.contains("return normalize(vec3(-hx / s, 2.0 * e, -hz / s));"), "the squeeze's slope")
+	check(src.contains("n = cap_normal(VERTEX.xz, VERTEX.y, t, 0.002);"), "the vertex at e 2 mm")
+	check(src.contains("vec3 n_cap = cap_normal(p.xz, v_pos.y, t, 0.0006);"), "the fragment at e 0.6 mm")
+	check(not src.contains("at_brim"), "no separate brim branch: the clamp makes the cap level there")
+	check(src.contains("vec2 uv_top = vec2(p.x * cr + p.z * sr, p.z * cr - p.x * sr) / TOP_TILE_M;"), "uv_top on p.xz")
