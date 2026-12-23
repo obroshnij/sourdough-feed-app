@@ -59,7 +59,7 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
 # 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
 # tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1362 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 271 s wall" (73cc85e, 2026-12-23)
+tests/run.sh --strict   # "RUN: PASS (godot 1368 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 266 s wall" (d55fdd3, 2026-12-23)
 
 # Layout matrix (D-109, D-128: the SE 3 and the 17 Pro Max at 100%, the SE 3 at 150%; other sizes by --devices= and --texts=). Windowed.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate" (SE 3 and 17 Pro Max at 100%, SE 3 at 150%, D-128) and a TAPS line with 0 opened nothing
