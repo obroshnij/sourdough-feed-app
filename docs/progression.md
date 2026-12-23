@@ -1,6 +1,6 @@
 # Progression
 
-Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3). **Phase 8, 2026-12-22 (accepted in D-128):** longevity, start over, and sharing as not progress, in §9. **Wave 1 docs pass, 2026-12-22:** the card shows "Mature" for `seasoned` (§2, §9.1), and the start over's new starter is a friend's starter, freshly fed (§9.2).
+Owner: `game-designer`. Status: Phase 1 wave A draft, 2026-11-26. §4.1 stage milestones added in Phase 5 (OD-46), 2026-12-03. Phase 6 pass, 2026-12-06: the routine hint points at the hearty amount (§2, D-090), "Day N" and calendar milestones (§4), feeding by hand is not an unlock (§3). **6D pass, 2026-12-18 (D-115):** free feeding and blends are not unlocks, and the `hydration` unlock becomes a lesson (§3). The routine note moves to the counter (§2), trait signals read free proportions (§5), `flour_tour` counts blends (§6), and the journal's feed line changes (§7). **D-116 pass, 2026-12-18:** all four flours stand on the counter from the first feed, so the flour unlocks become lessons (§3, the flour lessons), and `flour_tour` asks for each flour as a feed's main flour (§6). Both accepted in D-117, with narrative's `LESSON_*` keys (§3). **Phase 8, 2026-12-22 (accepted in D-128):** longevity, start over, and sharing as not progress, in §9. **Wave 1 docs pass, 2026-12-22:** the card shows "Mature" for `seasoned` (§2, §9.1), and the start over's new starter is a friend's starter, freshly fed (§9.2). **Phase 8 docs pass, 2026-12-23:** the place goes back to the counter on a start over (§9.2).
 
 See [`game-design.md`](game-design.md) for intent and [`game-mechanics.md`](game-mechanics.md) for rules. "v1" means the scientist's calibrated numbers (2026-11-26, now in `starter-simulation-spec.md` §6 and §9). "TBD (sim spec)" means not yet given.
 
@@ -267,7 +267,7 @@ It's the same split as a mold loss (game-design §5, rule 5), with a `retired` m
 |---|---|
 | Maturity (0.2), stage lines (§4.1), Day N, the trait reveal | Unlocks and flour lessons (§3) |
 | Starter milestones (§4, scope "Starter") | Player milestones (§4, scope "Player") |
-| Its history: feeds, peaks, best rise | The journal, with the old chapter closed, and every memorial |
+| Its history: feeds, peaks, best rise. The place, back to the counter | The journal, with the old chapter closed, and every memorial |
 | | The 14-day trait ring (D-064), `last_feed`, achievements, settings, coach flags, the share reminder's state |
 
 - The new starter is a friend's starter, freshly fed: 150 g at its peak, from the `restart` preset, Day 1 (mechanics §17.5).
