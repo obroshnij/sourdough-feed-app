@@ -239,7 +239,14 @@ func test_the_put_lid_on_pill() -> void:
 	check_eq(pill.text, tr(&"LID_BTN_CLOSE"), "Put lid on")
 	var r: Rect2 = pill.get_global_rect()
 	check(is_equal_approx(r.size.y, 44.0), "44 tall (%.1f)" % r.size.y)
-	check(is_equal_approx(r.end.y, ui.hud.bar_top() - 12.0), "12 pt above the bar")
+	# U4: 12 pt above the dock's plate, beside B's raised Feed (bar_top() is the disc's top), and clear of the disc.
+	var dock: Rect2 = ui.hud.action_bar.get_global_rect()
+	check(is_equal_approx(r.end.y, dock.position.y - 12.0), "12 pt above the bar (%.1f, %.1f)" % [r.end.y, dock.position.y])
+	var feed: ActionBarButton = ui.hud.bar_button(&"feed")
+	if feed.raised:
+		var disc: Rect2 = feed.disc_rect()
+		disc.position += feed.global_position
+		check(not r.intersects(disc), "clear of the raised Feed (%s, %s)" % [r, disc])
 	check(is_equal_approx(r.end.x, ui.size.x - H.device_insets(SE).gutter_right()), "at the jar region's right")
 	check(r.position.y >= ui.hud.plate_bottom(), "inside the jar region")
 	bus_heard.clear()
