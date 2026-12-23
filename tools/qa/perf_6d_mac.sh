@@ -49,9 +49,14 @@
 #   - a busy FAIL is a FAIL too when any reason is a code path (caps, focus, region, frames, a CPU cut);
 #   - a busy FAIL of only the frame-time bars (one refresh, prop step; PERF_6D_FAIL_KIND load) is tried again, up to
 #     --tries (3) in all for hand and assist: any try that passes is a PASS, a quiet try that fails is a FAIL, and
-#     when every try failed busy the mode is NOISY. An A/B mode that fails with any busy run is NOISY (no retries:
-#     5 runs each). NOISY is never a PASS: rerun on a quiet Mac. The iPhone is the real gate (OD-65).
-#     --busy-cpu=<percent> moves the CPU line (a higher one makes more runs quiet, so stricter).
+#     when every try failed busy the mode is NOISY;
+#   - an A/B mode (stream, close_bubbles) with any busy arm after the warm-up is NOISY, pass or fail, with no
+#     retries (5 runs each): load in one arm flatters the other, so a busy A/B pass proves nothing (at 686c3ed,
+#     close_bubbles' busy arms read GPU p50 off 5.33/5.23 ms, on 4.42/1.41 ms, and "passed"). Its gate's own
+#     verdict line is printed as PERF_6D_AB_BUSY. The stream mode's on runs also pass PERF-6D's hand gate, judged
+#     as hand's runs are.
+#   NOISY is never a PASS: rerun on a quiet Mac. The iPhone is the real gate (OD-65).
+#   --busy-cpu=<percent> moves the CPU line (a higher one makes more runs quiet, so stricter).
 # Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, a crash, the timeout, no [feed] line), 3 when every
 # mode that ran passed but a requested mode gave no verdict (not available yet, inconclusive, or NOISY).
 set -u
@@ -84,7 +89,7 @@ for a in "$@"; do
 		--busy-cpu=*) BUSY_CPU="${a#--busy-cpu=}" ;;
 		--tries=*) TRIES="${a#--tries=}" ;;
 		--wait-quiet=*) WAIT_QUIET="${a#--wait-quiet=}" ;;
-		-h|--help) sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,61p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -295,14 +300,24 @@ switch_ready() {
 
 # The verdict of one A/B: tests/perf/perf_ab_gate.gd on the runs' CSVs. Sets grc (3 not available, 4 inconclusive).
 ab_gate() {
-	local kind="$1" off="$2" on="$3"
+	local kind="$1" off="$2" on="$3" busy="${4:-0}"
 	godot_qa --headless --path "$ROOT" -s res://tests/perf/perf_ab_gate.gd -- --kind="$kind" --off="$off" --on="$on" \
 		> "$OUT/$kind.ab.log" 2>&1
 	grc=$?
-	grep -E '^PERF_P8|^PERF_6D_RESULT' "$OUT/$kind.ab.log" | tee -a "$SUMMARY"
 	if ! grep -q '^PERF_6D_RESULT' "$OUT/$kind.ab.log"; then
+		grep -E '^PERF_P8' "$OUT/$kind.ab.log" | tee -a "$SUMMARY"
 		echo "PERF_6D_RESULT ERROR $kind: the A/B gate printed no verdict (see $OUT/$kind.ab.log)" | tee -a "$SUMMARY"
 		grc=2
+		return
+	fi
+	if [ "$busy" = 1 ]; then
+		# D-135: a busy arm can flatter the other, so the A/B's own verdict isn't trusted either way.
+		grep -E '^PERF_P8' "$OUT/$kind.ab.log" | tee -a "$SUMMARY"
+		sed -n 's/^PERF_6D_RESULT \([A-Z ]*[A-Z]\) \(.*\)$/PERF_6D_AB_BUSY \2: the A\/B said \1, not trusted with a busy arm (D-135)/p' \
+			"$OUT/$kind.ab.log" | tee -a "$SUMMARY"
+		[ "$grc" != 2 ] && grc=5
+	else
+		grep -E '^PERF_P8|^PERF_6D_RESULT' "$OUT/$kind.ab.log" | tee -a "$SUMMARY"
 	fi
 }
 
@@ -327,15 +342,14 @@ run_stream() {
 		feed_and_gate hand "$OUT/stream_$run.log" "$gate" "${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- \
 			--switch=dbg_streams_off="$value" --then=res://src/view/dev/feed_pace.tscn --csv="feed_pace_stream_$run.csv"
 		worst_on=$(worse "$grc" "$worst_on")
-		[ "$BUSY" = 1 ] && busy_any=1
+		[ "$BUSY" = 1 ] && [ "$run" != warmup ] && busy_any=1
 		csv=$(sed -n 's/^FEED_PACE done \(.*\), active fps.*/\1/p' "$OUT/stream_$run.log" | tail -1)
 		case "$run" in
 			off*) offs="${offs:+$offs,}${csv:-missing_$run}" ;;
 			on*) ons="${ons:+$ons,}${csv:-missing_$run}" ;;
 		esac
 	done
-	ab_gate stream "$offs" "$ons"
-	[ "$grc" = 1 ] && [ "$busy_any" = 1 ] && grc=5
+	ab_gate stream "$offs" "$ons" "$busy_any"
 	grc=$(worse "$grc" "$worst_on")
 	[ "$grc" = 5 ] && echo "PERF_6D_RESULT NOISY stream: a busy machine in its runs (Mac estimate). Not a PASS" | tee -a "$SUMMARY"
 }
@@ -364,8 +378,7 @@ run_close_bubbles() {
 			on*) ons="${ons:+$ons,}$OUT/close_bubbles_$run.csv" ;;
 		esac
 	done
-	ab_gate close_bubbles "$offs" "$ons"
-	[ "$grc" = 1 ] && [ "$busy_any" = 1 ] && grc=5
+	ab_gate close_bubbles "$offs" "$ons" "$busy_any"
 	[ "$grc" = 5 ] && echo "PERF_6D_RESULT NOISY close_bubbles: a busy machine in its runs (Mac estimate). Not a PASS" \
 		| tee -a "$SUMMARY"
 }
@@ -396,7 +409,7 @@ for mode in $MODES; do
 done
 echo "PERF_6D_MACHINE $BUSY_RUNS of $RUNS windowed runs on a busy machine (D-135; Mac estimate)" | tee -a "$SUMMARY"
 if [ -n "$noisy" ] && [ "$worst" = 0 ]; then
-	echo "PERF_6D_RESULT NOISY $noisy: failed only the frame-time bars, every time on a busy machine${ran:+; PASS $ran}${na:+; NO VERDICT: $na} (Mac estimate). Not a PASS: rerun on a quiet Mac. The iPhone is the gate (OD-65)" \
+	echo "PERF_6D_RESULT NOISY $noisy: no trusted verdict on a busy machine (D-135)${ran:+; PASS $ran}${na:+; NO VERDICT: $na} (Mac estimate). Not a PASS: rerun on a quiet Mac. The iPhone is the gate (OD-65)" \
 		| tee -a "$SUMMARY"
 	exit 3
 fi

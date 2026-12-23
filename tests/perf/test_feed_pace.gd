@@ -290,7 +290,7 @@ func test_perf_6d_mac_calls_only_frame_time_misses_load_sensitive() -> void:
 	check(not Line.load_sensitive_only(Line.failures(f, 120, false)), "a lost focus is never load")
 	var sh: String = FileAccess.get_file_as_string(SCRIPT_SH)
 	for want: String in ["PERF_6D_LOAD", "PERF_6D_FAIL_KIND", "PERF_6D_RESULT NOISY", "PERF_6D_BUSY_FAIL",
-			"PERF_6D_MACHINE", "BUSY_CPU=50", "TRIES=3", "hw.perflevel0.physicalcpu", "WindowServer", "Not a PASS"]:
+			"PERF_6D_AB_BUSY", "PERF_6D_MACHINE", "BUSY_CPU=50", "TRIES=3", "hw.perflevel0.physicalcpu", "WindowServer", "Not a PASS"]:
 		check(sh.contains(want), "perf_6d_mac.sh has %s" % want)
 	var code: PackedStringArray = PackedStringArray()
 	for l: String in sh.split("\n"):
