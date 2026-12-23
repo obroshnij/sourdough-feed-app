@@ -50,6 +50,17 @@ varying vec3 v_tan;
 // the standing jar's heights.
 varying float v_tip;
 
+// Art §25.9.3: the cap's normal from the height the vertex shader gives it. xz is the drawn (squeezed) position and
+// y its height; the height is read where the cap was before the neck's squeeze and clamped at the brim, and its
+// slope carries the squeeze. e is the finite-difference step (2 mm per vertex, 0.6 mm per pixel).
+vec3 cap_normal(vec2 xz, float y, float t, float e) {
+	float s = neck_scale(y);
+	vec2 q = xz / s;
+	float hx = min(cap_height(q + vec2(e, 0.0), t), BRIM_H_M) - min(cap_height(q - vec2(e, 0.0), t), BRIM_H_M);
+	float hz = min(cap_height(q + vec2(0.0, e), t), BRIM_H_M) - min(cap_height(q - vec2(0.0, e), t), BRIM_H_M);
+	return normalize(vec3(-hx / s, 2.0 * e, -hz / s));
+}
+
 void vertex() {
 	float t = shape_time(TIME);
 	float w = UV2.y;
@@ -63,21 +74,14 @@ void vertex() {
 	}
 	// Phase 8 (art §25.8.1, Starter_Body_Brim): after every y term, nothing above the brim, and the side and cap
 	// follow the glass into the shoulder and the neck. Nothing changes below the shoulder (129 mm).
-	bool at_brim = VERTEX.y >= BRIM_H_M;
 	VERTEX.y = min(VERTEX.y, BRIM_H_M);
 	VERTEX.xz *= neck_scale(VERTEX.y);
 	v_tip = tip;
 	vec3 n = NORMAL;
-	if (at_brim && NORMAL.y > 0.7 && w > 0.99) {
-		// Flattened against the brim: the cap is level there.
-		n = vec3(0.0, 1.0, 0.0);
-		NORMAL = n;
-	} else if (NORMAL.y > 0.7 && w > 0.99) {
-		// Macro normal of the displaced cap, from the height function.
-		float e = 0.002;
-		float hx = cap_height(VERTEX.xz + vec2(e, 0.0), t) - cap_height(VERTEX.xz - vec2(e, 0.0), t);
-		float hz = cap_height(VERTEX.xz + vec2(0.0, e), t) - cap_height(VERTEX.xz - vec2(0.0, e), t);
-		n = normalize(vec3(-hx, 2.0 * e, -hz));
+	if (NORMAL.y > 0.7 && w > 0.99) {
+		// Macro normal of the displaced cap, from the height function as this shader shapes it: level where the
+		// brim flattens it, and with the neck's squeeze (art §25.9.3).
+		n = cap_normal(VERTEX.xz, VERTEX.y, t, 0.002);
 		NORMAL = n;
 	}
 	v_pos = VERTEX;
@@ -182,10 +186,9 @@ void fragment() {
 	}
 	float top_w = smoothstep(0.55, 0.85, n_obj.y);
 	if (top_w > 0.0) {
-		float e = 0.0006;
-		float hx = cap_height(p.xz + vec2(e, 0.0), t) - cap_height(p.xz - vec2(e, 0.0), t);
-		float hz = cap_height(p.xz + vec2(0.0, e), t) - cap_height(p.xz - vec2(0.0, e), t);
-		vec3 n_cap = normalize(vec3(-hx, 2.0 * e, -hz));
+		// The same cap as the vertex shader draws: at the brim a flat top shows no dome highlight (art §25.9.3).
+		// uv_top stays on p.xz, so the pits keep their real size in the neck.
+		vec3 n_cap = cap_normal(p.xz, v_pos.y, t, 0.0006);
 		n_obj = normalize(mix(n_obj, n_cap, top_w));
 	}
 
