@@ -14,7 +14,8 @@ extends Control
 ## only the screen order changes. The raised Feed's disc counts as the bar's top (bar_top()), so the jar region,
 ## the card slot and the coach marks all stay above it.
 ## U5, B's home (ux §26.3): the top plate is B's tag, the name with Share and ⚙, then the readings as 3 info chips
-## at 100% text, or as the 6A info line at 125% and 150% (and on the empty jar). The status leaves the tag for B's
+## at 100% text when all three fit, or else as the 6A info line, as at 125% and 150% and on the empty jar (the
+## coordinator's U5 ruling: the chips never drop a reading, D-086). The status leaves the tag for B's
 ## status strip above the dock (StatusPill in its strip look, with the hint at 100%), and bar_top() is the strip's
 ## top, so the camera frames the jar between the tag and the strip. Screens under STRIP_MIN_SCREEN_H keep the pill
 ## in the tag instead (360 x 640: the strip would take the jar region under D-043's 51%). Feed rises only on screens
@@ -168,7 +169,7 @@ var name_block: VBoxContainer = null
 var info_row: HBoxContainer = null
 ## The info slot's row, holding `info_row`: the slot fades this one, the crossfade fades `info_row`.
 var info_area: VBoxContainer = null
-## U5: B's three chips. Hidden at 125% and 150% and on the empty jar.
+## U5: B's three chips, all three or none. Hidden at 125% and 150%, on the empty jar, and where the three don't fit.
 var info_chips: InfoChipRow = null
 var info_line: Label = null
 var info_icon: TrendIcon = null
@@ -851,6 +852,13 @@ func _use_chips() -> bool:
 	return shown_variant == &"normal" and not _larger_text()
 
 
+## The three chips (rung 0: the place and temperature, the day, the weight) fit the tag. The chips never drop a
+## reading: where they don't fit, the readings show as the line instead (the coordinator's U5 ruling, D-086).
+## Before the first layout (width 0) the chips stand; the resize runs this again.
+func _chips_fit(width: float, ladder: PackedStringArray) -> bool:
+	return width <= 0.0 or _rung_width(0, ladder[0], true) <= width
+
+
 ## A rung's width on screen, as chips or as the line.
 func _rung_width(rung: int, raw: String, chips: bool) -> float:
 	if not chips:
@@ -865,9 +873,9 @@ func _rung_width(rung: int, raw: String, chips: bool) -> float:
 
 ## The chips of a rung, each [art's icon, its text]. The same readings as the line's rung (ux §22.1): everything,
 ## then without the weight, then the temperature (with its trend) and the day, then the short trend word, then the
-## trend icon alone. The first chip's icon is the trend's while the starter catches up with its place, so the
-## icon still carries the trend on the last rung. INFO_PLACE, INFO_AGE and INFO_WEIGHT are the readings card's
-## own keys.
+## trend icon alone. Only rung 0 ever shows as chips (_chips_fit()); the others give info_widths() its chip widths.
+## The first chip's icon is the trend's while the starter catches up with its place. INFO_PLACE, INFO_AGE and
+## INFO_WEIGHT are the readings card's own keys.
 func _chip_set(rung: int) -> Array[Array]:
 	var out: Array[Array] = []
 	if _info_args.is_empty():
@@ -940,9 +948,9 @@ func _apply_info(fade: bool) -> void:
 	if snapshot == null or info_line == null or name_block == null:
 		return
 	_info_args = _reading_args(snapshot)
-	var chips: bool = _use_chips()
 	var width: float = name_block.size.x
 	var ladder: PackedStringArray = _ladder_raw()
+	var chips: bool = _use_chips() and _chips_fit(width, ladder)
 	var raw: String = ""
 	for i: int in ladder.size():
 		_info_rung = i

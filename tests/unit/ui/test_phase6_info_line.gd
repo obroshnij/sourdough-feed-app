@@ -117,8 +117,9 @@ func test_the_trend_icon_sits_before_the_word_in_a_box_of_the_text_size_plus_4()
 		ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, &"cooling"))
 		await H.settle(tree, 4)
 		var tag: String = "@%d%%" % roundi(sc * 100.0)
-		if is_equal_approx(sc, 1.0):
-			# U5: the chips carry the trend on the first chip's icon, the word in its text (rule 7).
+		if ui.hud.info_chips.is_visible_in_tree():
+			# U5: the chips carry the trend on the first chip's icon, the word in its text. While trending, the
+			# three chips rarely fit, so this runs only where they show.
 			var chip: InfoChip = ui.hud.info_chips.get_child(0) as InfoChip
 			check_eq(chip.icon_id, &"info_cooling", tag + ": the first chip takes art's cooling icon")
 			check(chip.label.text.contains(tr(&"INFO_TREND_COOLING")), tag + ": and the word: " + chip.label.text)
@@ -174,11 +175,7 @@ func test_the_ladder_keeps_one_line_on_every_phone_and_text_size() -> void:
 					"%s %s: the day never drops" % [tag, c[0]])
 				rungs.append(ui.hud.info_rung() + 1)
 			if is_equal_approx(sc, 1.0):
-				# U5: B's chips are wider than the line. The SE's 311 pt tag fits the place, temperature and day
-				# chips (324 pt with the weight's), so the weight is one tap away there (an open decision for ux).
-				var whole: bool = not device.begins_with("iphone_se") and device != "android_360x640"
-				check_eq(rungs[0], 1 if whole else 2, "%s: the example is %s at 100%% (ux §22.1, §26.3)" % [tag,
-					"whole" if whole else "without the weight"])
+				check_eq(rungs[0], 1, "%s: the example is whole at 100%% (ux §22.1)" % tag)
 			var plate: Rect2 = ui.hud.top_plate.get_global_rect()
 			print("    6A %s: rungs %s, block %.0f pt, plate %.0f pt, jar region %.0f pt (%.1f%%)" % [tag, rungs,
 				ui.hud.name_block.size.x, plate.size.y, ui.jar_region().size.y,
@@ -217,6 +214,51 @@ func test_rung_5_keeps_the_icon_and_drops_the_word_for_a_five_digit_day_while_tr
 	check_eq(ui.hud.info_widths().size(), 3, "steady: three rungs, no trend to show")
 	check(not ui.hud.info_icon.visible, "steady: no icon")
 	await _unmount()
+
+
+## The coordinator's U5 ruling (D-086, "always know"): the chips are all three readings or none; where the three
+## don't fit (the SE's 311 pt tag, 324 pt of chips), the readings show as the line. The example's temperature, day
+## and weight all show at 100% on every phone. Elsewhere 6A's ladder (ux §22.1) still drops the weight first, while
+## trending and at 125% and 150% on narrow phones: printed, not asserted, an open decision for the coordinator.
+func test_all_three_readings_show_on_every_profile_and_text_size() -> void:
+	for device: String in H.DEVICES:
+		for sc: float in TypeScale.SCALES:
+			await _mount(device, sc)
+			var tag: String = "%s @%d%%" % [device, roundi(sc * 100.0)]
+			for trend: StringName in [&"steady", &"warming"]:
+				ui.apply_snapshot(_snap(&"counter", 22.0, 12, 148.0, trend))
+				await H.settle(tree)
+				var shown: String = _shown_text()
+				var args: Dictionary = ui.hud.reading_args()
+				var all_three: bool = true
+				for want: String in ["22", Keys.format(&"INFO_AGE", args), Keys.format(&"INFO_WEIGHT", args)]:
+					all_three = all_three and shown.contains(want)
+				if is_equal_approx(sc, 1.0) and trend == &"steady":
+					check(all_three, "%s %s: the temperature, day and weight all show (%s)" % [tag, trend, shown])
+				var chips: bool = ui.hud.info_chips.is_visible_in_tree()
+				if chips:
+					var n: int = 0
+					for c: Node in ui.hud.info_chips.get_children():
+						n += 1 if (c as Control).visible else 0
+					check_eq(n, 3, "%s %s: the chips are all three or none" % [tag, trend])
+				print("    U5 %s %s: %s, %s%s" % [tag, trend, "chips" if chips else "line", shown,
+					"" if all_three else " (6A ladder dropped the weight)"])
+			await _unmount()
+
+
+## What the readings row shows now: the visible chips' texts, or the line's labels.
+func _shown_text() -> String:
+	var parts: PackedStringArray = []
+	if ui.hud.info_chips.is_visible_in_tree():
+		for c: Node in ui.hud.info_chips.get_children():
+			var chip: InfoChip = c as InfoChip
+			if chip.visible:
+				parts.append(chip.label.text)
+	else:
+		parts.append(ui.hud.info_line.text)
+		if ui.hud.info_tail.is_visible_in_tree():
+			parts.append(ui.hud.info_tail.text)
+	return " | ".join(parts)
 
 
 func test_a_resize_or_text_size_runs_the_ladder_again_without_a_fade() -> void:
