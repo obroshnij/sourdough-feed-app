@@ -1955,7 +1955,7 @@ Captures by `art/godot/look_6d_capture.gd`, Mobile Tier B and Tier A, windowed o
 #### 24.7.7 Tools and previews
 
 - `art/godot/starter_6d_proto.gdshader`: the prototype shader (dev only, never imported).
-- `art/godot/look_6d_capture.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d]`. Windowed, about 20 s (17 s on the Mac). Renders each look with the game's shader ("today") and the prototype ("6d"). Pass `--looks=<absolute path>/art/godot/looks_6d.json`: VisualParams per look from sim.py v1.3 through a Python port of the mapper, today's and the proposed, with every §24.7.2 term (`python3 -I art/godot/looks_6d.py [--sim=<dir>] > art/godot/looks_6d.json`, values in §24.7.3). The committed file was made with `--sim=` pointing at 3d2ad3e's sim.py, before that commit reached this branch.
+- `art/godot/look_6d_capture.gd` (dev only): `Godot --path . -s <absolute path>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d]`. Windowed, about 20 s (17 s on the Mac). Renders each look with the game's shader ("today") and the prototype ("6d"). Pass `--looks=<absolute path>/art/godot/looks_6d.json`: VisualParams per look from sim.py v1.3 through a Python port of the mapper, today's and the proposed, with every §24.7.2 term (`python3 -I art/godot/looks_6d.py [--sim=<dir>] > art/godot/looks_6d.json`, values in §24.7.3). The committed file was made with `--sim=` pointing at 3d2ad3e's sim.py, before that commit reached this branch. **Since Phase 8 wave 3** the prototype is `art/godot/starter_p8_proto.gdshader` by default (`--proto-6d` keeps the old `starter_6d_proto.gdshader`), `looks_6d.json` carries `side_density` and `side_size`, and the capture renders one unsaved warm-up shot first. Why, and the numbers, in §25.9.8.
 - **Checking T2's port (QA).** Once the game shader has the §24.7.4 terms, add `--game-6d`: the "6d" shots then use the game's own shader, with the same looks file and file names, and `crumb` and `liquid` reach it through `VisualParams`. Measure those shots against §24.7.6. Without the flag, the "today" column is the game shader with `crumb` and `liquid` at 0, so it draws a paste, not a crumb.
 - `art/blender/scripts/render_crumb_reference.py`: the Cycles reference, about 40 s. `Blender -b -P art/blender/scripts/render_crumb_reference.py`.
 - Previews: `art/previews/starter_6d_reference.png` (Cycles: paste, damp crumb, floury crumb, whole wheat and rye crumbs, batter; side above, top below), `starter_6d_crumb_check.png` (rows: stiff paste, damp, floury, flour only, whole wheat, rye, watch, unhealthy, moldy, paste; columns: today top and side, 6D top and side), `starter_6d_wet_check.png` (fed 100, 167, 300, 567%, then the same at peak, then 300% after 48 h), `starter_6d_lowfill_check.png` (rows 5, 10, 20, 30, 50 g; columns fed today, fed 6D, peak today, peak 6D), `starter_6d_home_check.png` (home pose: floury crumb, damp crumb, batter, paste at peak, then the floury crumb as today draws it), `starter_6d_tierA_check.png`.
@@ -2531,7 +2531,7 @@ Three new nodes in `assets/3d/jar_v0.glb`, exported hidden. `build_jar.py` adds 
 | Shape | Per run, with r = v / L_k: offset x = across - 0.5 - 0.08 x (drift noise - 0.5). Half width hw = 0.24 - 0.12 r, plus up to 0.20 where it squeezes out under the skirt (r under 0.12), plus a 0.05 bulb around r 0.92, plus or minus 0.035 of fine noise. A round end past r 0.95. Inside where (x / hw)^2 + e^2 < 1 |
 | Wet profile | Height sqrt(1 - d^2) into the normal, so each run reads rounded and glossy |
 | Color | The flour paste's own tint only: cream for white, tan for whole wheat, gray-brown for rye. Roughness 0.22 and a little clearcoat while wet. It never takes the mold overlay or the streak colors, it is never pink, orange or red, and it never shows fuzz. It never changes color on its own: only the drying below moves it (hard rules 2 and 5) |
-| Pinholes | A few while wet, so it reads as risen starter, not icing. Cell noise in the shader, no texture: cells about 2 mm, a hole in about 1 cell in 4, radius 0.25 to 0.45 mm. Only where the run is over 2 mm wide, never at the ragged edges. Each hole is a dent in the normal and the paste's own tint x 0.85, with roughness 0.12, so it reads as a glossy pit. When dry they stay as faint pits at half the darkening. Not in the Blender preview: art checks them in T2's first capture |
+| Pinholes | A few while wet, so it reads as risen starter, not icing. Cell noise in the shader, no texture: cells about 2 mm, a hole in about 1 cell in 4, radius 0.25 to 0.45 mm. Only where the run is over 2 mm wide, never at the ragged edges. **Amended by D-133:** a hole reads lighter than the paste, never darker, because dark specks on starter look like mold spores. As built (T2, `smear.gdshader`): a shallow dent in the normal, the core at the paste's tint x 1.06 and a glossy lip (roughness 0.12). Dry, the dent goes, the core keeps half the gain (x 1.03) and the paste is matte (roughness 0.8), so dry pinholes don't show: that is the intended result (§25.9.7). Not in the Blender preview |
 | Drying | `smoothstep(7 h, 12 h, since_feed_s)` toward the liner's dried color (0.7605, 0.6939, 0.5776) and roughness 0.8. Partial fills spill at their peak, up to about 6 h after the feed, so fresh runs always come out wet. This is the scientist's option 2 and adds no save field. A stored spill start is on the Later list |
 
 **Previews** (Blender Cycles, 48 samples, Mac estimate), from `build_jar.py -- --p8-only` in about 20 s. `-- --no-p8` skips them.
@@ -2610,6 +2610,18 @@ Draw calls while shown: 5 for the label meshes, 10 with T2's Label3D words.
 | `kraft_dark` (rye) | #93835F | hue 33.1, saturation 0.36 | hue 33.3, saturation 0.39 |
 
 These run about 3 degrees under the look-dev's 36.6 and 36.3 because the props preview still uses 6D's warm counter key, not B's lights. Re-measure in the game. Reserved hues (hue under 25 at saturation over 50%) measured 0.000% on the counter view and on all five close-ups (Mac estimate).
+
+##### The word size in Godot (wave 3, accepted)
+
+Godot's Label3D measures the words wider than the look-dev did, so `pixel_size_rule` gives a smaller `pixel_size` than `pixel_size_lookdev` on the labels where the width limit wins (T2's wave 2 capture, Mac estimate):
+
+| Label | Godot | Look-dev | Ratio | Cap height in Godot |
+|---|---|---|---|---|
+| Bread flour | 0.000143 | 0.000170 | 0.84 | 6.4 mm |
+| Whole wheat | 0.000135 | 0.000156 | 0.87 | 6.0 mm |
+| Water | 0.000168 | 0.000174 | 0.97 | 7.5 mm |
+
+**Accepted, and `inner_width` stays.** In T2's counter shots (390 x 844 pt at 2x, 780 x 1688 px) every word reads, and the width rule already runs "Bread flour" and "Whole wheat" from rule to rule: about 1.2 mm of paper is left between the word box and the ink rule on each side. A wider box would run the words into the rule. The GLB and its extras are unchanged. `pixel_size_lookdev` stays as the look-dev's record, and `pixel_size_rule` is the one T2 applies. The rule's thin line breaks up at the counter view, and the whole wheat ear's bran dots read as specks. Both are small, and both stay as built.
 
 ##### Note for QA
 
@@ -2801,11 +2813,22 @@ Every number here is a Mac estimate (Forward Mobile on the Mac, Blender Cycles),
 
 The starter's shadow side is already brighter than the plate, and a fill pushes it further off. A top sun barely moves the lid, because the gap is the lid's material, not the light. The card shows the game's jar (the user's pick), so the lid stays as the game draws it.
 
-**Known differences from the plate (not changed).** The lid reads darker than in Cycles (above). Godot's creams read a little warmer and more saturated than the plate (hue 35, saturation 13 to 16% against hue 42, 7 to 9%). The band draws the game's sage where the plate has B's butter (open decision below).
+**Decided (D-133), as built in T2's wave 2:**
+- **The rig has no fill and no top light.** The sky does their job, as measured above.
+- **The card's lid stays as the game draws it:** its top reads 64 against the plate's 82. A top sun barely moves it (64 to 67), and the card shows the game's jar, the user's pick.
+- **The band is B's butter on the live jar and on the card.** Art's `#D8B85A`, lifted as the sage was until the lit side reads about `#DBC79E`, the plate's value: `JarView.BAND_COLOR` is `#D8C384`. Through Phase 7 it was sage (art `#5F7458`, game `#7A9271`).
 
-Preview: `art/previews/p8/share_card_rig.jpg`, the Blender plate beside the Godot card with `Card_Slab` (Tier A, at_peak).
+**Known differences from the plate (not changed).** The lid reads darker than in Cycles (above). Godot's creams read a little warmer and more saturated than the plate (hue 35, saturation 13 to 16% against hue 42, 7 to 9%).
 
-**Open decision: the band in B.** The live jar and the card draw the sage band (`#5F7458`, it reads `#738064` lit). B's palette has a butter band, `#D8B85A`, which reads `#DBC79E` in the plate. Art recommends butter for the game and the card, lifted as the sage was until the lit side reads about `#DBC79E`. It changes the live jar, so it needs the director's call. The Blender previews still use sage too (`bj.C["band"]`).
+Preview: `art/previews/p8/share_card_rig.jpg`, the Blender plate beside the Godot card with `Card_Slab` (Tier A, at_peak). It predates the butter band and still shows the game's sage.
+
+**The Blender side (wave 3).** `bj.C["band"]` is now butter `#D8B85A`, so the `.blend`, the jar previews and every script that builds the band picks it up on its next run. `bj.C["band_sage"]` keeps `#5F7458` for two things:
+- **`jar_v0.glb`'s placeholder material.** `build_jar.py` exports the band in sage and switches the material to butter right after the export, so the GLB is unchanged: the rebuilt `assets/3d/jar_v0.glb` is byte-identical to the committed one (SHA-256 `d42e6d6a...a73a9b` before and after, `cmp` silent), and `verify_glb.py` passes. Godot replaces the material anyway.
+- **The app icon** (`render_app_icon.py`), signed off in §23 with the whole sage-era jar. A B icon is an open decision.
+
+Rebuilt with butter: `art/previews/jar_v0_{freshly_fed,active,at_peak,collapsing,hungry,dormant,unhealthy,moldy}.png`, the four Phase 6 lid shots and `art/previews/p8/jar_p8_brim_*.jpg`. `places_check.png`, the props sheets and the reference boards pick butter up on their next rebuild.
+
+**Public repo.** Blender wrote each render's `.blend` path into the image's metadata ("File"). `bj.setup_render()` now turns that off (`use_stamp_filename = False`), and the rebuilt jar previews carry no path. Five committed props previews (`props_v0_canister`, `props_v0_jug`, `props_v0_on_scale`, `props_v1_counter`, `props_v1_spoon`) had the same field: it was removed from their PNG metadata, and every other chunk, the image data included, is byte-identical. **Still open:** the three committed `.blend` files (`jar_v0`, `kitchen_props`, `share_card`) each hold the Mac's home folder path in Blender's own file browser data, and `jar_v0.blend` also keeps the tail of the worktree path behind the lid texture's relative path (`//../../assets/textures/lid_oak_detail.png`), left over in Blender's fixed path buffer. Both were there before this wave. No other committed binary under `art/` or `assets/` holds a local path (scanned with `strings`, the `.blend` files after `zstd -d`).
 
 #### 25.9.2 The big bubble's spot
 
@@ -2825,7 +2848,7 @@ At near_peak and at_peak after a big feed, `big_bubble` grows the side mask's to
 | v2, 195 | 4553 | 2913 |
 | wrap, 0 / 30 / -90 / -120 / 150 | 3035 / 2891 / 1061 / 1813 / 3272 | 2124 / 2233 / 666 / 646 / 1773 |
 
-**For T2:** with v2 bound, turn the jar to **175** for the bubbles close-up when `big_bubble` is on (160 to 190 all work; 175 keeps `turn_to`'s direction fixed). It is nearly a half turn, so ease it over about 0.9 s, not 0.5, and cut under reduce motion. With today's wrap mask no turn beats 0, so skip the turn until v2 is bound. My first reading of the wrap mask (-105) was wrong: in Godot that region is the worst. The change stays subtle at at_peak, where `bubble_size` 0.8 already makes most voids large. Preview: `art/previews/p8/big_bubble_turn_v2.jpg` (175 with big_bubble 0, 175 with 1, 0 with 1).
+**As built (T2's wave 2, eb44f90, accepted in D-133).** The bubbles close-up turns the jar to **175** (`World.BUBBLE_SPOT_DEG`) over **0.9 s** (`BUBBLE_TURN_S`), a cut under reduce motion, and only when side mask v2 is bound and `big_bubble` is on. With `big_bubble` off, or on the wrap mask, there is no turn: no turn beats 0 on the wrap mask. 160 to 190 all work, and 175 keeps `turn_to`'s direction fixed. My first reading of the wrap mask (-105) was wrong: in Godot that region is the worst. The change stays subtle at at_peak, where `bubble_size` 0.8 already makes most voids large. Preview: `art/previews/p8/big_bubble_turn_v2.jpg` (175 with big_bubble 0, 175 with 1, 0 with 1). T2's capture of the game's turn is reviewed in §25.9.9.
 
 #### 25.9.3 The cap's normal at the brim
 
@@ -2875,7 +2898,7 @@ Preview: `art/previews/p8/brim_cap_normal.jpg` (the game's shader, the patched c
 
 Check sheet: `art/previews/places_check.png`. The stripe and rod changes are small in the blurred wall, by design.
 
-**What Godot needs (§19.5 in B, `place_presets.gd`, T2).** The baked places assume B's light. The counter row in B is key `#FAF3E8` x1.30, rim `#F2F6FC` x1.25, sky x1.10 with top `#EEF0F2` and bottom `#4E545C`. Each place's §19.5 multipliers ride on it by day: the window sill's key becomes x1.30, its rim x2.0 and its sky x1.21; the proofing box's key x1.17, rim x0.50 and sky x0.88. Their own key, rim and top colors stay, and the night is unchanged. Godot has no fill or top light: its sky does that job, as on the card.
+**What Godot needs (§19.5 in B).** `src/view/place_presets.gd` is T2's file, and since T2's wave 2 (ccfd291) it carries B's base rig: `B_KEY` 1.30, `B_RIM` 1.25, `B_SKY` 1.10 and the colors below, with each place's own multipliers on top by day and the pre-B night unchanged. The baked places assume B's light. The counter row in B is key `#FAF3E8` x1.30, rim `#F2F6FC` x1.25, sky x1.10 with top `#EEF0F2` and bottom `#4E545C`. Each place's §19.5 multipliers ride on it by day: the window sill's key becomes x1.30, its rim x2.0 and its sky x1.21; the proofing box's key x1.17, rim x0.50 and sky x0.88. Their own key, rim and top colors stay, and the night is unchanged. Godot has no fill or top light: its sky does that job, as on the card.
 
 #### 25.9.5 The mold close-up on a near-full jar (ruling B, reviewed)
 
@@ -2903,3 +2926,45 @@ T2's capture at 8fc3aa1 (Tier A, collapsing look, 40 g and 200 g wet, 200 g dry,
 - Color, measured: front left `#DBD1C2` wet, `#D3C9BC` dry. In shade `#A29784` wet, `#958B7A` dry. Warm, never gray sludge, and drying moves it only a little.
 
 **One change asked of T2: the pinholes are too dark.** Their cores reach 0.53 to 0.64 of the paste's luma when wet, where the table meant about 0.85. At 1x they read as dark specks, and dark specks on starter look like the mold's spores. Hold a hole's core to at least 0.80 of the paste wet and 0.90 dry, halve the dent in the normal, and keep the bright lip. Still to see: one view straight at the back run (yaw -120) at 40 g and 200 g, where it should be about 6 mm and 50 mm long.
+
+**T2's second capture (wave 2, after D-133), reviewed in wave 3: passes.** 40 g and 200 g, wet and dry, pinholes on and off, both tiers, yaw -120, -40, 0, 60 and 160 at 1.6x (Mac estimate):
+- **The pinholes now read lighter than the paste, never darker** (D-133). Wet, they show as a few tiny glossy specks along the run. Nothing on the run reads as a dark speck at 1.6x.
+- **Dry, the pinholes don't show:** the dry shots with pinholes on and off look the same. That matches the spec as D-133 left it. A hole can't be darker, a dry paste is matte so a pit has no gloss to catch, and a lighter dry pit would read as a fleck of flour. §25.8.1's row now says so.
+- **The back run at yaw -120 has the right length:** a squeeze-out bead of about 6 mm under the skirt at 40 g, and about 47 mm with a round end at 200 g, against the table's 6 and 50 mm.
+- Warm, glossy cream wet, a little paler and matte dry. No gray, no stripes.
+
+#### 25.9.8 The crumb look check's baseline moves to the p8 prototype (wave 3)
+
+**What failed.** `tools/qa/crumb_look_check.sh` failed two PORT rows in wave 2 (Mac estimate): `normal_100_peak_6d_side` at 1.09 V points and `runny_167_peak_6d_side` at 0.78, where the limit is 0.5. Two things were out of date, both art's:
+- `art/godot/looks_6d.json` had no `side_density` or `side_size`, so the game's shots drew the side with no side bubbles at all. The game never does that in play: VisualMapper always sets both.
+- The prototype was still `starter_6d_proto.gdshader`, which draws the side from `bubble_density` and `bubble_size` on the old wrap mask. §25.8.6 replaced that layer on purpose with side mask v2 and its own two fields, merged in D-131, with the two fields added to `VisualParams` in wave 2 (D-133). So the 6D prototype no longer shows the look the game should match.
+
+**The fix (art only, QA's script unchanged):**
+
+| File | Change |
+|---|---|
+| `art/godot/looks_6d.py`, `looks_6d.json` | Each look, today's and the proposed, now carries `side_density` and `side_size`, mirroring `VisualMapper`: `rise_eff = rise + min(0.5 * (peak_line - rise), 0.2)` (clamped to 1 to 3), `side_density = 0.15 + 0.85 * (rise_eff - 1) / 1.5`, `side_size` from the 21-row table in `art/textures/side_mask_v2_coverage.json`, times the flour blend. Moldy gets no side bubbles. The proposed block also applies `* (1 - c_on)` to the density and `* (1 - 0.5 * liquid)` to the size, as the mapper does. Every other field is unchanged. Examples: normal_100_peak 0.817 and 0.871, runny_167_peak 0.674 and 0.748 (proposed), crumb_35 0.334 and 0.747, the crumb looks 0 in the proposed block |
+| `art/godot/look_6d_capture.gd` | The prototype is now `art/godot/starter_p8_proto.gdshader`, given `p8_side_density`, `p8_side_size` and `p8_depth` (the jar's own close depth) for each shot. `--proto-6d` keeps the old 6D prototype for a comparison. The ENV line adds `proto=<name>`. One unsaved warm-up shot renders before the first saved one (T2's note: the first capture of a run is a warm-up frame) |
+
+**Why the p8 prototype is the right baseline.** It is the 6D prototype plus the §25.8.6 side layer, the cap pits and the close-up depth, so every 6D term the check was written for is still in it. Below the 129 mm shoulder, with `p8_depth` at the jar's close depth, it runs the same code as `src/view/shaders/starter.gdshader`. The game's extra terms (the brim clamp, the neck scale and the cap's normal at the brim) only act above the shoulder.
+
+**Result** (`tools/qa/crumb_look_check.sh`, windowed, 107 shots in each run, Mac estimate; the check and the `--proto-6d` run below held the window lock 77 s together):
+- `CRUMB_LOOK PORT game shader against art's prototype: worst 0.00 V points (normal_100_peak_6d_home.png) over 56 shots PASS`
+- `CRUMB_LOOK_RESULT PASS (Mac estimate)`
+- CR1 0.19 and 0.06 points, LF2 0.00 at 30 and 50 g, S1 0.00% pink, CR2 to CR6 and W1 all PASS. The crumb colors sit 3 to 4 V points lighter than §24.7's table (CR2 `#DBD1C0` V 86% against `#D1C6B5` V 82%), most likely from B's brighter key (not isolated), and stay inside every range.
+- The two runs really used different shaders: 20 of the 56 shot pairs aren't byte-identical, though none differs by more than 0.005 V points on the mean.
+
+**The same game shots against the old 6D prototype** (`--proto-6d`, a separate run): normal_100_peak side 4.78, runny_167_peak side 3.24, normal_100_peak at 50 g (low view) 0.77, crumb_35 side 0.68, and 0.41 or less elsewhere. Those four would now fail, and every one is the §25.8.6 side layer, which the 6D prototype doesn't have. That is why the whole PORT baseline moved, not only the two side rows. In the side shot the game draws the v2 voids, dense and cream, where the 6D prototype draws a few scattered ones.
+
+**For QA (optional, no change needed):** the check still finds `6d_shader=proto` in the prototype's ENV line, so it passes as it is. To make sure no one runs it against the old prototype by mistake, line 88 of `tools/qa/crumb_look_check.sh` could also require the name: `! grep -q '6d_shader=proto proto=starter_p8_proto' "$OUT/proto.log"` in place of `! grep -q '6d_shader=proto' "$OUT/proto.log"`.
+
+#### 25.9.9 Close-up bubbles: review of T2's wave 2 captures
+
+T2's captures with side mask v2 bound, `p8_depth` following the zoom, both tiers, at_peak and collapsing, 1x, 1.6x, 2.2x and 3x, plus the big bubble turn (Mac estimate). **Accepted.**
+
+- **At 1x nothing changes.** The 1x captures with the depth on and off are byte-identical for all four tier and look pairs (`cmp`), as §25.8.6 asks: `p8_depth` is 0 at 1x.
+- **Side pockets, 1.6x and 2.2x:** with the depth on they read as real cavities in a soft cream paste, with a lit lower lip and a shaded upper wall. Cream in the shadows, never gray. The streaks and the butter band read as before.
+- **Cap pits at 2.2x:** they read as insets, darker on the far edge and lighter on the near side, where the depth off draws flat darker spots. As designed. The few small brown dots on the cap are the bran flakes of §20.3, not new marks.
+- **Big bubble turn (`bb0` and `bb1`, Tier A, at_peak):** at 175 the big top-rank voids face the camera. With `big_bubble` on they read as a few larger, deeper voids among the fine ones, so the change reads without looking like a different starter.
+- **One note for T2, low priority:** at 3x the largest lobed voids show straight crease lines that meet at the void's center, like a lemon squeezer. They follow the void's medial axis, where the depth's slope changes direction, so they show more with the depth on. Flattening the depth near the center (for example, the depth eased by a smoothstep of the distance to the edge, so the floor is flat) would round them off. Only the biggest voids at the top zoom show it, so it doesn't hold the wave.
+- **The warm-up frame:** T2 notes that the first capture of each run is a warm-up frame. Two shots above are firsts: `bb0` (the big bubble's "off" shot) and the Tier A at_peak 1x shot of the close-up run. Both look fully drawn, and the 1x one is byte-identical to its pair, but **T2: repeat `bb0` once** so the on and off pair is sure. `art/godot/look_6d_capture.gd` now renders one unsaved warm-up shot first (§25.9.8).
