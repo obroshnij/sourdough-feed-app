@@ -387,6 +387,8 @@ func set_reduce_motion(on: bool) -> void:
 	hold.reduce_motion = on
 	lid.reduce_motion = on
 	jar.set_motion(not on)
+	if hand_feed != null:
+		hand_feed.reduce_motion = on
 
 
 ## Shows a VisualParams at once (first show, scrubber, captures), with no easing.
@@ -1987,6 +1989,7 @@ func _make_hand_feed() -> void:
 	hand_feed.rig = rig
 	hand_feed.audio = audio
 	hand_feed.floor_y = jar.floor_y
+	hand_feed.reduce_motion = reduce_motion
 	# Built once at launch, under the launch cover (ux §25.11 rule 8).
 	hand_feed.build()
 	hand_feed.op.connect(_bus_emit_args.bind(&"feed_op"))
