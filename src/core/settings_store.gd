@@ -6,8 +6,6 @@ extends RefCounted
 ## emits Bus.settings_changed.
 
 const SECTION: String = "prefs"
-## 1.0, 1.25 or 1.5. Scales Theme font sizes only, never content_scale_factor (architecture §9.1).
-const TEXT_SCALES: Array[float] = [1.0, 1.25, 1.5]
 ## The one-time warning-alert offer (D-074, ux-design §21.10): none, then armed by a trigger, then done once the
 ## card has appeared. Only "Erase all data" goes back to none.
 const ALERT_OFFER_NONE: StringName = &"none"
@@ -24,7 +22,6 @@ const SHARE_TIME_STEP: int = 30
 const SHARE_UNANSWERED_MAX: int = 3
 
 var path: String = "user://settings.cfg"
-var text_scale: float = 1.0
 ## Tier A glass and reduced VFX (architecture §8.1).
 var reduce_effects: bool = false
 var reduce_motion: bool = false
@@ -101,12 +98,9 @@ func load_settings() -> void:
 
 ## Every field from `cfg`; a missing or bad key gives its default (an empty ConfigFile gives all defaults).
 ## Keys this version doesn't know are ignored, with no error: an older file's sound and volume keys (removed
-## by D-081, the phone's own controls do both) load quietly and drop out on the next save.
+## by D-081, the phone's own controls do both) and its text_scale (removed in Phase 8, the text size follows the
+## system's Text Size through TextSizeMap, architecture §18.4) load quietly and drop out on the next save.
 func _read(cfg: ConfigFile) -> void:
-	var ts: Variant = cfg.get_value(SECTION, "text_scale", 1.0)
-	text_scale = 1.0
-	if typeof(ts) == TYPE_FLOAT and TEXT_SCALES.has(ts):
-		text_scale = ts
 	reduce_effects = _bool(cfg, "reduce_effects", false)
 	reduce_motion = _bool(cfg, "reduce_motion", false)
 	show_time_lapse = _bool(cfg, "show_time_lapse", true)
@@ -138,7 +132,6 @@ func _read(cfg: ConfigFile) -> void:
 
 func save_settings() -> Error:
 	var cfg := ConfigFile.new()
-	cfg.set_value(SECTION, "text_scale", text_scale)
 	cfg.set_value(SECTION, "reduce_effects", reduce_effects)
 	cfg.set_value(SECTION, "reduce_motion", reduce_motion)
 	cfg.set_value(SECTION, "show_time_lapse", show_time_lapse)

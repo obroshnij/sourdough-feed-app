@@ -184,9 +184,8 @@ func test_layout_driver_taps_atomically_and_never_retries() -> void:
 ## (--focus-cycle-before) passes with this and fails with the store line removed.
 func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -> void:
 	var src: String = FileAccess.get_file_as_string(DRIVER)
-	var store_at: int = src.find("ui.settings.text_scale = t.to_float()")
-	var set_at: int = src.find("ui.set_text_scale(t.to_float())")
-	check(store_at >= 0 and set_at > store_at, "the driver stores the text size before it sets it")
+	# Phase 8: the store has no text size and a resume keeps the step, so the driver only sets it.
+	check(src.find("ui.set_text_scale(t.to_float())") >= 0, "the driver sets the text size")
 	var motion_at: int = src.find("ui.settings.reduce_motion = ")
 	check(motion_at >= 0 and src.find("ui.set_reduce_motion(ui.settings.reduce_motion)") > motion_at,
 			"and stores reduce motion before it sets it")
