@@ -178,13 +178,13 @@ func test_layout_driver_taps_atomically_and_never_retries() -> void:
 
 
 ## QA-P6-29: the 6C fresh-clone matrix failed 17e t150 held_coach with "UiRoot.text_scale reads 1.00 after the
-## driver set 1.50", right after a "[timing] catch-up" line. The Mac window lost and regained focus, Session
-## resumed, and UiRoot.apply_settings() put back the stored size, which the driver had never written. The
-## settings sheet writes the store first (UiRoot._on_text_scale_chosen); the driver must too. QA's headless repro
-## (--focus-cycle-before) passes with this and fails with the store line removed.
-func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -> void:
+## driver set 1.50", right after a "[timing] catch-up" line: a Mac focus cycle resumed the Session, and
+## UiRoot.apply_settings() put back a stored text size the driver had never written. Phase 8 (D-128, T1 3a92002)
+## follows the system text size: the store has no text size and a resume keeps the step, so the driver only sets
+## it. Reduce motion is still stored and applied again on resume, so the driver stores it before it sets it.
+## The focus-cycle repro (--focus-cycle-before) stays, and the driver still fails a view whose text size moved.
+func test_layout_driver_sets_its_text_size_and_stores_reduce_motion() -> void:
 	var src: String = FileAccess.get_file_as_string(DRIVER)
-	# Phase 8: the store has no text size and a resume keeps the step, so the driver only sets it.
 	check(src.find("ui.set_text_scale(t.to_float())") >= 0, "the driver sets the text size")
 	var motion_at: int = src.find("ui.settings.reduce_motion = ")
 	check(motion_at >= 0 and src.find("ui.set_reduce_motion(ui.settings.reduce_motion)") > motion_at,
