@@ -348,7 +348,7 @@ func _on_open() -> void:
 func _on_permission_changed(_state: StringName) -> void:
 	if is_open():
 		sync_alert(true)
-		sync_share()
+		sync_share(true)
 
 
 # ------------------------------------------------------------------ the share reminder (ux §26.5)
@@ -359,18 +359,30 @@ func share_settings() -> SettingsStore:
 	return store
 
 
-## Draws the reminder rows from the stored intent and iOS's answer. iOS says no: the toggle is off and disabled
-## with the warning alert's denied note, as §21.5's row does; Open iOS Settings stays on the warning alert row,
-## one row below, because one iOS permission covers both. The time row hides while the toggle is off.
-func sync_share() -> void:
+## Draws the reminder rows. The toggle shows on only while nudges are planned (coordinator's ruling, wave 3d): the
+## stored intent is on, the offer is answered (share_offer_seen, here or on the offer card) and iOS has allowed, the
+## same three things ShareNudgePrefs plans from. So the default intent (on) shows off until the player answers.
+## Without notifications (UNAVAILABLE: the Mac, tests) there is no iOS answer to wait for, so it reads as allowed.
+## While iOS is asking it shows off and takes no taps, and the answer slides it (`animate`). iOS says no: off and
+## disabled with the warning alert's denied note, as §21.5's row does; Open iOS Settings stays on the warning alert
+## row, one row below, because one iOS permission covers both. The time row hides while the toggle is off.
+func sync_share(animate: bool = false) -> void:
 	var st: SettingsStore = share_settings()
 	var intent: bool = st.share_reminder if st != null else true
+	var answered: bool = st.share_offer_seen if st != null else false
 	var minutes: int = st.share_time_min if st != null else SettingsStore.new("").share_time_min
-	var denied: bool = SessionSeam.permission(session) == SessionSeam.DENIED
-	var on: bool = intent and not denied
+	var perm: StringName = SessionSeam.permission(session)
+	var denied: bool = perm == SessionSeam.DENIED
+	var allowed: bool = perm == SessionSeam.GRANTED or perm == SessionSeam.UNAVAILABLE
+	var on: bool = intent and answered and allowed
 	_syncing = true
-	share_row.slide_to(on, 0.0)
+	if share_row.button_pressed != on or share_row.is_sliding():
+		var secs: float = 0.0
+		if animate and share_row.is_visible_in_tree():
+			secs = AlertRow.SLIDE_ON_S if on else AlertRow.SLIDE_BACK_S
+		share_row.slide_to(on, secs)
 	share_row.disabled = denied
+	share_row.mouse_filter = Control.MOUSE_FILTER_IGNORE if perm == SessionSeam.ASKING else Control.MOUSE_FILTER_STOP
 	share_row.queue_redraw()
 	_syncing = false
 	share_note.visible = denied
@@ -380,10 +392,11 @@ func sync_share() -> void:
 
 
 ## The player's tap on the reminder toggle: the intent is saved and the offer card marked as seen (architecture
-## §18.3). Turning it on asks iOS in context when iOS hasn't been asked yet (coordinator's ruling 1, ux §26.5), through
-## Session.request_share_permission(), which turns the reminder on and never touches the warning alert's setting.
-## iOS's answer comes back on notification_permission_changed. Once iOS has said no the toggle is disabled, so it
-## never asks again.
+## §18.3), so a tap here answers the offer and the card never comes. Turning it on asks iOS in context when iOS
+## hasn't been asked yet (coordinator's ruling 1, ux §26.5), through Session.request_share_permission(), which turns
+## the reminder on and never touches the warning alert's setting. The toggle shows off until iOS's answer comes back
+## on notification_permission_changed (sync_share). With iOS already allowed it simply turns on. Once iOS has said
+## no the toggle is disabled, so it never asks again.
 func _on_share_toggled(on: bool) -> void:
 	if _syncing:
 		return
