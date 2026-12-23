@@ -311,7 +311,7 @@ func show_card(card: ShareCardData, jar: Image) -> void:
 	wordmark.text = tr(&"CARD_WORDMARK")
 	_place_title()
 	# Ruling 4: B's white pill with a filled icon (T3a's StatusPill.on_card; care and stop keep the HUD's look).
-	status_pill.set(&"on_card", true)
+	status_pill.on_card = true
 	_place_pill()
 	_place_jar()
 

@@ -118,6 +118,39 @@ func test_every_status_word_fits_under_the_jar() -> void:
 			"%s's pill stays on the card" % state)
 
 
+## Ruling 4 (b_share_card_1080): on the card, normal and peak pills are white (the surface role) with the filled icon;
+## care and stop look exactly as on the HUD, so the card never softens them. Moldy never makes a card, but its pill is
+## checked too.
+func test_the_card_pill_is_white_with_a_filled_icon_for_normal_and_peak() -> void:
+	var v: ShareCardView = await _view()
+	# The HUD's pill for the same state, beside the card's so both read the card's theme.
+	var hud_pill := StatusPill.new()
+	v.status_pill.get_parent().add_child(hud_pill)
+	var surface: Color = v.status_pill.get_theme_color(&"surface", ThemeBuilder.PALETTE_TYPE)
+	for state: StringName in StatusStyle.TONES:
+		v.show_card(card("Bramble", state == &"unhealthy", state), null)
+		hud_pill.set_status(state)
+		await tree.process_frame
+		var pill: StatusPill = v.status_pill
+		check(pill.on_card, "%s: the card's pill is on_card" % state)
+		var box: StyleBoxFlat = pill.get_theme_stylebox(&"normal") as StyleBoxFlat
+		var hud_box: StyleBoxFlat = hud_pill.get_theme_stylebox(&"normal") as StyleBoxFlat
+		var kind: StatusStyle.Kind = StatusStyle.kind(state)
+		if kind == StatusStyle.Kind.NORMAL or kind == StatusStyle.Kind.PEAK:
+			check_eq(box.bg_color, surface, "%s: a white fill" % state)
+			check(hud_box.bg_color != surface, "%s: which the HUD's pill doesn't have (%s)" % [state, hud_box.bg_color])
+			check(pill.icon == UiIcon.status(state, true), "%s: the filled icon" % state)
+			check(hud_pill.icon == UiIcon.status(state, false), "%s: the HUD keeps the outline icon" % state)
+		else:
+			check_eq(box.bg_color, hud_box.bg_color, "%s: the HUD's fill, unchanged" % state)
+			check_eq(box.border_color, hud_box.border_color, "%s: the HUD's border" % state)
+			check_eq(box.get_border_width(SIDE_LEFT), hud_box.get_border_width(SIDE_LEFT), "%s: the HUD's border width" % state)
+			check(pill.icon == hud_pill.icon, "%s: the HUD's icon, unchanged" % state)
+			check_eq(pill.get_theme_color(&"font_color"), hud_pill.get_theme_color(&"font_color"), "%s: the HUD's word color" % state)
+		check_eq(box.border_color, hud_box.border_color, "%s: the tone border stays" % state)
+		check_eq(pill.text, hud_pill.text, "%s: the same word" % state)
+
+
 func test_the_picture_scales_about_the_jar_and_the_card_takes_its_edge_color() -> void:
 	var v: ShareCardView = await _view()
 	var img: Image = Image.create_empty(ShareCardView.PX.x, ShareCardView.PX.y, false, Image.FORMAT_RGB8)
