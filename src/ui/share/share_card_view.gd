@@ -405,7 +405,8 @@ func text_rects() -> Dictionary[String, Rect2]:
 
 ## The picture's own backdrop color: the mean of its four corners, so the card around a scaled picture matches it.
 static func edge_color(img: Image) -> Color:
-	var sum := Color(0.0, 0.0, 0.0, 0.0)
+	# A sum of samples starts from nothing: UiPalette.CLEAR is all zeros (LINT-COLOR).
+	var sum: Color = UiPalette.CLEAR
 	var n: int = 0
 	var w: int = img.get_width()
 	var h: int = img.get_height()
