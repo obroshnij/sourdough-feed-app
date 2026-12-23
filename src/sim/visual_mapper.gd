@@ -126,13 +126,14 @@ static func side_density_of(rise_eff: float) -> float:
 	return clampf(SIDE_DENSITY_BASE + SIDE_DENSITY_SPAN * (r - 1.0) / SIDE_DENSITY_RISE, 0.0, 1.0)
 
 
-## Phase 8 wave 2 (art §25.8.6): the side layer's size for `rise_eff` on white_bread with no liquid, linearly
-## between SIDE_SIZE_BY_RISE's rows.
-## 0 wet to 1 dry (art §25.8.1): smoothstep over the time since the feed. No save field: it follows since_feed_s.
+## Phase 8 wave 2 (art §25.8.1): the overflow smear's drying, 0 wet to 1 dry, smoothstep over the time since the
+## feed. No save field: it follows since_feed_s.
 static func spill_dry_of(s: StarterState) -> float:
 	return smoothstep(SPILL_DRY_FROM_S, SPILL_DRY_TO_S, s.since_feed_s)
 
 
+## Phase 8 wave 2 (art §25.8.6): the side layer's size for `rise_eff` on white_bread with no liquid, linearly
+## between SIDE_SIZE_BY_RISE's rows.
 static func side_size_of(rise_eff: float) -> float:
 	var x: float = clampf((rise_eff - 1.0) / SIDE_RISE_STEP, 0.0, float(SIDE_SIZE_BY_RISE.size() - 1))
 	var i: int = mini(floori(x), SIDE_SIZE_BY_RISE.size() - 2)

@@ -323,7 +323,8 @@ func test_settings_round_trip() -> void:
 
 ## D-081: the sound and volume settings are gone; the phone controls both. A settings.cfg written before D-081
 ## still has their keys. It loads quietly: no error (any logged error fails this test, R-3), no quarantine, every
-## other value loads, a Session boots on it, and the next save drops the old keys.
+## other value loads, a Session boots on it, and the next save drops the old keys. Phase 8 (QA's SAVE-22): the same
+## for text_scale, since the text size follows the system's Text Size (architecture §18.4).
 func test_d_081_old_sound_and_volume_keys_load_quietly() -> void:
 	if not require(&"p4_contracts"):
 		return
@@ -332,9 +333,9 @@ func test_d_081_old_sound_and_volume_keys_load_quietly() -> void:
 	write_text(path, "[prefs]\n\ntext_scale=1.25\nhaptics=false\nkeep_messages=true\nsound=false\n"
 		+ "master_volume=0.0\nnotifications=true\n")
 	var st := SettingsStore.new(path)
-	check(not ("sound" in st) and not ("master_volume" in st), "SettingsStore has no sound or volume field")
+	check(not ("sound" in st) and not ("master_volume" in st) and not ("text_scale" in st),
+		"SettingsStore has no sound, volume or text size field")
 	st.load_settings()
-	check_eq(st.text_scale, 1.25, "text size loads")
 	check(not st.haptics and st.keep_messages and st.notifications, "the other values load")
 	check_eq(DirAccess.get_files_at(dir), PackedStringArray(["settings.cfg"]), "the file stays, nothing set aside")
 	var s := GameSession.new()
@@ -347,7 +348,8 @@ func test_d_081_old_sound_and_volume_keys_load_quietly() -> void:
 	var cfg := ConfigFile.new()
 	check_eq(cfg.load(path), OK, "the new file reads")
 	check(not cfg.has_section_key(SettingsStore.SECTION, "sound")
-		and not cfg.has_section_key(SettingsStore.SECTION, "master_volume"), "the save drops the old keys")
+		and not cfg.has_section_key(SettingsStore.SECTION, "master_volume")
+		and not cfg.has_section_key(SettingsStore.SECTION, "text_scale"), "the save drops the old keys")
 	check(cfg.has_section_key(SettingsStore.SECTION, "haptics"), "and keeps the current ones")
 	s.free()
 
