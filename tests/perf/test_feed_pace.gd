@@ -267,3 +267,38 @@ func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(gate_text.contains("Line.judged_step(") and gate_text.contains("Line.slip_note("),
 		"and judges the prop step per refresh when the line has it (OD-67)")
 	check(gate_text.contains("Line.phase7_text(f)"), "and prints the tap frame and the cuts (QA-P6-57, QA-P6-58)")
+
+
+## D-135 (2026-12-23): the Mac hand gate is load-sensitive. perf_6d_mac.sh calls a fail NOISY, never PASS, only when
+## the run was busy and every reason is a frame-time bar; any code-path reason keeps the FAIL. The bars don't move.
+func test_perf_6d_mac_calls_only_frame_time_misses_load_sensitive() -> void:
+	var f: Dictionary = Line.parse(DEVICE_120_LINE)
+	check(Line.failures(f, 120, true).is_empty(), "the device line passes at 120")
+	check(not Line.load_sensitive_only(PackedStringArray()), "a pass is not a load-sensitive fail")
+	var slow: Dictionary = Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16", "refreshes 1x2800 2x104"))
+	var bad: PackedStringArray = Line.failures(slow, 120, true)
+	check(bad.size() == 1 and bad[0].begins_with("one refresh "), "96.4%% in one refresh fails the 99%% bar: %s" % str(bad))
+	check(Line.load_sensitive_only(bad), "and that miss alone is load-sensitive")
+	var both: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16",
+		"refreshes 1x2800 2x104").replace("prop step max 11.5 mm", "prop step max 17.0 mm")), 120, true)
+	check(both.size() == 2 and Line.load_sensitive_only(both), "one refresh and the prop step together: %s" % str(both))
+	for code: Array in [["cap changes 0", "cap changes 1"], ["jar region changes 0", "jar region changes 1"]]:
+		var mixed: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16",
+			"refreshes 1x2800 2x104").replace(code[0], code[1])), 120, true)
+		check(mixed.size() == 2 and not Line.load_sensitive_only(mixed), "%s with the miss stays a code fail: %s"
+			% [code[1], str(mixed)])
+	check(not Line.load_sensitive_only(Line.failures(f, 120, false)), "a lost focus is never load")
+	var sh: String = FileAccess.get_file_as_string(SCRIPT_SH)
+	for want: String in ["PERF_6D_LOAD", "PERF_6D_FAIL_KIND", "PERF_6D_RESULT NOISY", "PERF_6D_BUSY_FAIL",
+			"PERF_6D_AB_BUSY", "PERF_6D_MACHINE", "BUSY_CPU=50", "TRIES=3", "hw.perflevel0.physicalcpu", "WindowServer", "Not a PASS"]:
+		check(sh.contains(want), "perf_6d_mac.sh has %s" % want)
+	var code: PackedStringArray = PackedStringArray()
+	for l: String in sh.split("\n"):
+		if not l.strip_edges().begins_with("#"):
+			code.append(l)
+	var body: String = "\n".join(code)
+	check(not body.contains("0.99") and not body.contains("12.5") and not body.contains("ONE_REFRESH"),
+		"and no bar of its own outside its comments: the bars live in feed_pace_line.gd only")
+	var gate: String = FileAccess.get_file_as_string(GATE)
+	check(gate.contains("PERF_6D_FAIL_KIND") and gate.contains("Line.load_sensitive_only(bad)"),
+		"the gate prints the fail's kind from Line.load_sensitive_only")
