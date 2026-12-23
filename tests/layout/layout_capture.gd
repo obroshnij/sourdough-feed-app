@@ -273,6 +273,11 @@ func _open(ui: UiRoot, view: String, px_per_pt: float) -> void:
 	if VIEWS_6B.has(view):
 		await _open_6b(view)
 		return
+	# T3b's 1a8cd4c (wave 3d): the reminder toggle shows on only once the offer is answered, so a fresh boot's
+	# Settings hides the reminder time row. Answer it with the reminder on, as the player's tap would, so the
+	# capture and the button and label rules include that row (the Mac has no notifications, so it reads as allowed).
+	if view == "settings" and session != null:
+		session.set_share_reminder(true)
 	if _arg("open", "tap") == "call":
 		if view == COUNTER_VIEW:
 			ui.call(&"open_counter")
