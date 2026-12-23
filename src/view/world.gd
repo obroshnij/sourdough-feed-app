@@ -27,6 +27,11 @@ const PEEK_S: float = JarLid.UNSCREW_S + JarLid.CARRY_S
 ## The turn to a framed spot (§18.7), by camera preset, in degrees (any whole turn of it, the short way).
 ## `big_bubble` has no framing view yet, so it has no row.
 const SPOT_TURNS: Dictionary[StringName, float] = {&"mold": 0.0}
+## The bubbles close-up turns the jar to side mask v2's column of big top-rank voids when big_bubble shows them
+## (art §25.9.2: 175, 160 to 190 all work). Nearly a half turn, so 0.9 s, a cut under reduce motion. Skipped on the
+## wrap mask, where no turn beats 0.
+const BUBBLE_SPOT_DEG: float = 175.0
+const BUBBLE_TURN_S: float = 0.9
 ## A start over's turn back to 0 (ux §26.7: the jar crossfades to the empty jar over 300 ms).
 const RESET_TURN_S: float = 0.3
 ## T1's frame cap hold (Bus.frame_cap_held, wave 2) and the view's source name in it.
@@ -771,10 +776,19 @@ func reset_turn() -> void:
 ## A view that frames a spot on the jar turns the jar to it over the camera's own move (§18.7): the mold
 ## close-up's colonies were placed and reviewed at turn 0 (D-023, rule 5: the mold must be seen).
 func _turn_to_spot(preset: StringName) -> void:
+	if preset == &"bubbles" and bubble_turn_wanted():
+		hold.turn_to(BUBBLE_SPOT_DEG, 0.0 if reduce_motion else BUBBLE_TURN_S)
+		_jar_dirty = true
+		return
 	if not SPOT_TURNS.has(preset):
 		return
 	hold.turn_to(SPOT_TURNS[preset], 0.0 if reduce_motion else OrbitCamera.FOCUS_S)
 	_jar_dirty = true
+
+
+## The bubbles close-up's turn (art §25.9.2): only with side mask v2 bound and the big bubble on.
+func bubble_turn_wanted() -> bool:
+	return jar.side_mask_v2 and jar.visuals != null and jar.visuals.big_bubble > 0.0
 
 
 func _on_event_presented(_event_id: StringName, _tier: StringName) -> void:
@@ -1501,6 +1515,7 @@ func _process(delta: float) -> void:
 	if hand_feed.showing() or hand_feed.tip_deg() != 0.0 or jar.position.y != _place_y + hold.offset().y:
 		_jar_dirty = true
 	_step_hold(delta)
+	jar.set_close_depth(rig.zoom)
 	_step_lid_tap()
 	if spoon.active():
 		spoon.step(delta)

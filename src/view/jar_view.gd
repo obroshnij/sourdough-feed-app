@@ -16,8 +16,15 @@ const SMEAR_SHADER: String = "res://src/view/shaders/smear.gdshader"
 const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
 const BACKDROP_SHADER: String = "res://src/view/shaders/backdrop.gdshader"
-## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1).
+## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1). Phase 8
+## wave 2 binds side mask v2 (art §25.8.6: same size, scale, channels and wrap, 62% coverage at full density and
+## size); the Phase 7 wrap mask stays the fallback if v2 isn't in the build.
+const SIDE_MASK_V2: String = "res://assets/textures/starter_side_mask_v2.png"
 const SIDE_MASK: String = "res://assets/textures/starter_side_bubbles_wrap.png"
+## Close-up bubbles (art §25.2, D-128): p8_depth follows the camera's zoom, 0 up to CLOSE_FROM_ZOOM (the 1x home
+## view keeps its approved look) and 1 from CLOSE_FULL_ZOOM (the bubbles close-up is 1.6x, the held zoom 1x to 3x).
+const CLOSE_FROM_ZOOM: float = 1.1
+const CLOSE_FULL_ZOOM: float = 1.5
 const TOP_MASK: String = "res://assets/textures/starter_top_pits.png"
 const LINER_MASK: String = "res://assets/textures/starter_liner_streaks.png"
 const WALL_TEX: String = "res://assets/textures/kitchen_wall.png"
@@ -49,6 +56,10 @@ var liner_mat: ShaderMaterial
 var smear: MeshInstance3D
 var smear_mat: ShaderMaterial
 var smear_blocked: bool = false
+## True when side mask v2 is bound (art §25.8.6). The bubbles close-up's turn to the big bubble needs it.
+var side_mask_v2: bool = false
+## The starter's p8_depth now (set_close_depth).
+var close_depth: float = 0.0
 var _empty: bool = false
 var counter_mat: ShaderMaterial
 var backdrop_mat: ShaderMaterial
@@ -161,8 +172,10 @@ func _make_materials() -> void:
 	quality = QualityTier.new(ReflectionCubemap.get_shared())
 	starter_mat = ShaderMaterial.new()
 	starter_mat.shader = load(STARTER_SHADER) as Shader
-	starter_mat.set_shader_parameter(&"side_mask", load(SIDE_MASK) as Texture2D)
+	side_mask_v2 = ResourceLoader.exists(SIDE_MASK_V2)
+	starter_mat.set_shader_parameter(&"side_mask", load(SIDE_MASK_V2 if side_mask_v2 else SIDE_MASK) as Texture2D)
 	starter_mat.set_shader_parameter(&"top_mask", load(TOP_MASK) as Texture2D)
+	starter_mat.set_shader_parameter(&"p8_depth", close_depth)
 	liner_mat = ShaderMaterial.new()
 	liner_mat.shader = load(LINER_SHADER) as Shader
 	liner_mat.set_shader_parameter(&"liner_mask", load(LINER_MASK) as Texture2D)
@@ -312,6 +325,21 @@ func set_wall_night(n: float) -> void:
 ## The starter-shaped materials that take VisualParams uniforms.
 func starter_materials() -> Array[ShaderMaterial]:
 	return [starter_mat, liner_mat]
+
+
+## Close-up bubbles' depth (art §25.2) for a camera zoom: 0 at the 1x home view, 1 from CLOSE_FULL_ZOOM.
+static func close_depth_for(zoom: float) -> float:
+	return smoothstep(CLOSE_FROM_ZOOM, CLOSE_FULL_ZOOM, zoom)
+
+
+## Sets the starter's p8_depth from the camera's zoom (World, every frame). QA's dbg_close_bubbles_off holds it at
+## 0. Only a change reaches the material.
+func set_close_depth(zoom: float) -> void:
+	var d: float = 0.0 if QualityTier.close_bubbles_off() else close_depth_for(zoom)
+	if is_equal_approx(d, close_depth) or starter_mat == null:
+		return
+	close_depth = d
+	starter_mat.set_shader_parameter(&"p8_depth", d)
 
 
 ## Shows a VisualParams. The band sits at the fed level (or at band_level_m while it snaps after a
@@ -466,6 +494,7 @@ func apply_look(look: ViewLook, key_dir: Vector3, rim_dir: Vector3) -> void:
 	for m: ShaderMaterial in graded:
 		m.set_shader_parameter(&"grade_saturation", look.starter_saturation)
 		m.set_shader_parameter(&"grade_value", look.starter_value)
+	starter_mat.set_shader_parameter(&"key_dir_world", key_dir)
 	starter_mat.set_shader_parameter(&"backlight_k", look.backlight_k)
 	starter_mat.set_shader_parameter(&"clearcoat_on", look.clearcoat_on)
 	starter_mat.set_shader_parameter(&"pocket_tilt", look.pocket_tilt)

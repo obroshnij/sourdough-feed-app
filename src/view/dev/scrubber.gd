@@ -12,7 +12,8 @@ extends Node
 ## Diagnostics: --stock-starter (StandardMaterial3D starter), --no-glass, --set-<field>=<value>
 ## (VisualParams overrides), --look-<field>=<value>
 ## (ViewLook overrides), --scale3d=<f> (default 1.0 in captures), --smear-<uniform>=<value> (the overflow smear's
-## material, for its look checks: --smear-pinholes=0 draws it without pinholes).
+## material, for its look checks: --smear-pinholes=0 draws it without pinholes), --close-bubbles-off (QA's
+## dbg_close_bubbles_off: the close-up bubbles keep their 1x look at every zoom, for before and after captures).
 
 const POSE_SIZE: Vector2i = Vector2i(720, 1280)
 const CLOSE_SIZE: Vector2i = Vector2i(640, 800)
@@ -23,7 +24,7 @@ const RANGES: Dictionary[StringName, Vector2] = {
 	&"lumps": Vector2(0.0, 1.0), &"hooch_depth": Vector2(0.0, 1.0), &"bubble_size": Vector2(0.0, 1.0),
 	&"streak_amount": Vector2(0.0, 1.0), &"surface_dryness": Vector2(0.0, 1.0), &"sheen": Vector2(0.0, 1.0),
 	&"fleck": Vector2(0.0, 1.0), &"dullness": Vector2(0.0, 1.0), &"mold": Vector2(0.0, 1.0),
-	&"big_bubble": Vector2(0.0, 1.0),
+	&"big_bubble": Vector2(0.0, 1.0), &"side_density": Vector2(0.0, 1.0), &"side_size": Vector2(0.0, 1.0),
 }
 
 @onready var world: WorldView = $World
@@ -54,6 +55,8 @@ func _ready() -> void:
 	if source == "sim":
 		sim_looks = StateLooks.sim_states()
 		print("SIM states reached: %s" % ", ".join(PackedStringArray(sim_looks.keys())))
+	if args.has("close-bubbles-off"):
+		QualityTier.dbg_close_bubbles_off = true
 	if args.has("tier"):
 		world.set_tier(QualityTier.Tier.B if args["tier"] == "b" else QualityTier.Tier.A)
 	if args.has("no-glass"):

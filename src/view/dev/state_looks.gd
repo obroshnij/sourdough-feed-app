@@ -52,6 +52,12 @@ static func look_for(state_id: StringName) -> VisualParams:
 	p.big_bubble = 0.0
 	p.time_override = -1.0
 	p.cover = &"loose_lid"
+	# Phase 8 wave 2 (art §25.8.6): the side layer's own amounts, as VisualMapper derives them for white bread with no
+	# liquid. The row's peak line stands in for the peak rise; a moldy jar has none.
+	var keep: float = clampf(VisualMapper.SIDE_PEAK_SHARE * (p.peak_line - p.rise), 0.0, VisualMapper.SIDE_PEAK_CAP)
+	var rise_eff: float = clampf(p.rise + keep, 1.0, 3.0)
+	p.side_density = 0.0 if p.mold > 0.0 else VisualMapper.side_density_of(rise_eff)
+	p.side_size = VisualMapper.side_size_of(rise_eff)
 	return p
 
 
