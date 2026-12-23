@@ -2,6 +2,7 @@ class_name FitLabel
 extends Label
 ## A one-line label that shrinks its font down to 85% to fit its width, then ellipsizes (ux-design §17,
 ## the starter's name row). Text is set by the owner (a player-typed name is not a tr() key).
+## A shrunk name keeps the full size's line height (U4), so a rename never moves the plate's edge or the jar.
 
 const MIN_FIT: float = 0.85
 
@@ -41,7 +42,10 @@ func _fit() -> void:
 	_base_size = get_theme_font_size(&"font_size")
 	var font: Font = get_theme_font(&"font")
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _base_size).x
-	if size.x > 0.0 and width > size.x:
+	var shrink: bool = size.x > 0.0 and width > size.x
+	# The full size's line box, whatever size is drawn (the Label's own minimum, measured before any override).
+	custom_minimum_size.y = get_minimum_size().y if shrink else 0.0
+	if shrink:
 		var target: int = maxi(floori(_base_size * size.x / width), ceili(_base_size * MIN_FIT))
 		add_theme_font_size_override(&"font_size", mini(target, _base_size))
 	_fitting = false

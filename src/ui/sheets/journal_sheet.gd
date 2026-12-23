@@ -10,7 +10,8 @@ extends Sheet
 ## Rename replaces the journal's content (no sheet over a sheet): 16 characters at most after trimming;
 ## empty or unchanged writes nothing.
 
-const SHOWN_KINDS: Array[StringName] = [&"feed", &"event", &"milestone", &"memorial", &"rename"]
+## Phase 8 (mechanics §17.4, ux §26.11): `spill`, the line for what ran over the top, with its wipe-up body.
+const SHOWN_KINDS: Array[StringName] = [&"feed", &"event", &"milestone", &"memorial", &"rename", &"spill"]
 const NAME_MAX: int = 16
 ## ux §14.1: a tap on the trait row flashes its entry (surface_alt, 600 ms).
 const FLASH_S: float = 0.6

@@ -9,6 +9,10 @@ extends Control
 ## 6B (ux §23.4, §23.6): while the jar is held the hold bar replaces the five actions on the same plate (a 200 ms
 ## crossfade), and the "Put lid on" pill sits at the bottom right of the jar region, 12 pt above the bar.
 ## UiRoot decides when each shows.
+## U4, direction B (ux §26.3, §26.4, D-128): the top plate gets Share left of ⚙, and the dock reads Smell, Inspect,
+## Feed, Place, Journal on screen, with Feed raised in the center. ACTIONS keeps the canonical order (vision.md);
+## only the screen order changes. The raised Feed's disc counts as the bar's top (bar_top()), so the jar region,
+## the card slot and the coach marks all stay above it.
 
 signal action_requested(action_id: StringName)
 signal locked_pressed(action_id: StringName, reason_key: StringName)
@@ -16,12 +20,25 @@ signal status_pressed()
 signal settings_pressed()
 ## The name block was tapped: the readings card opens or closes (ux 6A, D-092).
 signal readings_pressed()
+## ux §26.4: Share was tapped while it's enabled. UiRoot opens the share preview (T3b wires it). A tap while it's
+## locked (moldy) sends locked_pressed(SHARE_ID, SHARE_MOLD_REASON) instead, which shows the reason toast.
+signal share_pressed()
 ## The plate or the bar changed size or place.
 signal layout_changed()
 ## A plate grow that waited for the plate to come back (a name at B4, a new starter) has finished (ux §21.6).
 signal grow_finished()
 
 const ACTIONS: Array[StringName] = [&"feed", &"smell", &"inspect", &"environment", &"journal"]
+## B's dock, left to right (ux §26.3, D-128). The canonical ids and their order (ACTIONS) don't change.
+const SCREEN_ORDER: Array[StringName] = [&"smell", &"inspect", &"feed", &"environment", &"journal"]
+## ux §26.3 rule 3: Feed rises above the dock on screens this tall at any text size...
+const FEED_RISE_MIN_H: float = 700.0
+## ...and on screens this tall at 100% text only. So the SE (667 pt) keeps it in the dock at 125% and 150%, and
+## the 360 x 640 profile (Android, later) at every size, which keeps its jar region over D-043's 51% with room.
+const FEED_RISE_MIN_H_STANDARD: float = 660.0
+## ux §26.4: Share's id in locked_pressed, and its reason while moldy.
+const SHARE_ID: StringName = &"share"
+const SHARE_MOLD_REASON: StringName = &"SHARE_REASON_MOLD"
 const BAR_HEIGHT: float = 72.0
 ## D-043 and narrative §9.2: what a locked button says. Smell shows the "Best not" card instead of a toast.
 const MOLDY_LOCKS: Dictionary[StringName, StringName] = {
@@ -94,6 +111,10 @@ const LID_PILL_GAP: float = 12.0
 @onready var top_plate: PanelContainer = $TopPlate
 @onready var name_label: FitLabel = $TopPlate/Rows/NameRow/Name
 @onready var settings_button: IconButton = $TopPlate/Rows/NameRow/Settings
+## ux §26.4: built here, left of ⚙ in the pill row. Shown only on the normal plate, outside the tour.
+var share_button: IconButton = null
+## False while the share card can't be made yet (a catch-up job, ux §26.4): Share dims and does nothing.
+var share_ready: bool = true
 @onready var status_pill: StatusPill = $TopPlate/Rows/Status
 @onready var hint_label: Label = $TopPlate/Rows/Hint
 @onready var action_bar: PanelContainer = $ActionBar
@@ -157,13 +178,19 @@ func _ready() -> void:
 	for b: ActionBarButton in bar_buttons():
 		b.activated.connect(func(id: StringName) -> void: action_requested.emit(id))
 		b.locked_pressed.connect(func(id: StringName, key: StringName) -> void: locked_pressed.emit(id, key))
+	# B's top plate (U4): its own type, 10 pt above and below, so B's bigger name costs the jar less.
+	top_plate.theme_type_variation = &"HudTopPlate"
+	# B's plate buttons are 44 (b.css .ib), so the pill row is 44 tall too.
+	settings_button.side = IconButton.PLATE_SIZE
 	_build_status_row()
 	_build_name_block()
 	_build_slots()
 	_build_hold_bar()
 	_build_lid_pill()
-	# The plate starts as the normal variant: the gear at the end of the pill row (ux 6A).
+	_build_dock()
+	# The plate starts as the normal variant: Share, then the gear, at the end of the pill row (ux 6A, §26.4).
 	settings_button.reparent(status_row, false)
+	_build_share()
 	top_plate.resized.connect(func() -> void: layout_changed.emit())
 	action_bar.resized.connect(func() -> void: layout_changed.emit())
 	apply_insets(_insets)
@@ -173,6 +200,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and snapshot != null:
 		_apply_hint()
 		_apply_info(false)
+	elif what == NOTIFICATION_THEME_CHANGED or what == NOTIFICATION_RESIZED:
+		if is_node_ready():
+			_apply_feed_rise()
 
 
 func bar_buttons() -> Array[ActionBarButton]:
@@ -207,6 +237,7 @@ func apply_insets(insets: SafeInsets) -> void:
 	action_bar.offset_right = -insets.gutter_right()
 	action_bar.offset_bottom = -insets.bar_gap()
 	action_bar.offset_top = -insets.bar_gap() - BAR_HEIGHT
+	_apply_feed_rise(false)
 	_place_lid_pill()
 	layout_changed.emit()
 
@@ -255,8 +286,45 @@ func slots() -> Array[ClipSlot]:
 	return out
 
 
+## The top of the bar's tallest part: the raised Feed's disc while it shows (ux §26.3), else the bar's plate.
+## The jar region, the card slot and the coach marks end here. While the jar is held the hold bar has no disc,
+## so the hold region ends at the plate (ux §23.2).
 func bar_top() -> float:
-	return action_bar.position.y
+	return action_bar.position.y - feed_rise()
+
+
+## How far the raised Feed's disc rises above the bar's plate now: 0 when Feed sits in the dock or the jar is held.
+func feed_rise() -> float:
+	return ActionBarButton.RISE if is_feed_raised() and not _holding else 0.0
+
+
+## ux §26.3: Feed rises above the dock unless the screen is short (rule 3, FEED_RISE_MIN_H).
+func is_feed_raised() -> bool:
+	return bar_button(&"feed").raised
+
+
+## The rule, for this screen height and text size.
+func _wants_feed_raised() -> bool:
+	var h: float = size.y if size.y > 0.0 else get_viewport_rect().size.y
+	if h >= FEED_RISE_MIN_H:
+		return true
+	return h >= FEED_RISE_MIN_H_STANDARD and not _larger_text()
+
+
+## The text size is above 100% (the Theme's body size is bigger than TypeScale's standard).
+func _larger_text() -> bool:
+	return get_theme_font_size(&"font_size", &"Label") > TypeScale.size(TypeScale.Role.BODY, TypeScale.SCALES[0])
+
+
+func _apply_feed_rise(notify: bool = true) -> void:
+	var feed: ActionBarButton = bar_button(&"feed")
+	var want: bool = _wants_feed_raised()
+	if feed.raised == want:
+		return
+	feed.raised = want
+	_place_lid_pill()
+	if notify:
+		layout_changed.emit()
 
 
 func set_snapshot(snap: StarterSnapshot) -> void:
@@ -272,6 +340,7 @@ func set_snapshot(snap: StarterSnapshot) -> void:
 		name_label.set_fit_text(snap.name)
 		status_pill.set_status(snap.state, snap.dormant_cause)
 		_apply_hint()
+	_apply_share()
 	_apply_info(true)
 	var feed: ActionBarButton = bar_button(&"feed")
 	feed.emphasized = StatusStyle.FEED_EMPHASIS.has(snap.state) and snap.can_feed and not snap.empty_jar
@@ -337,6 +406,7 @@ func _show_variant(v: StringName) -> void:
 	if settings_button.get_parent() != gear_parent:
 		settings_button.reparent(gear_parent, false)
 	name_block.mouse_filter = Control.MOUSE_FILTER_STOP if v == &"normal" else Control.MOUSE_FILTER_IGNORE
+	_apply_share()
 	status_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE if v == &"unnamed" else Control.MOUSE_FILTER_STOP
 	if v == &"unnamed":
 		status_pill.show_new_dot = false
@@ -423,6 +493,58 @@ func set_tour_allowed(allowed: Array[StringName]) -> void:
 	tour_allowed = allowed.duplicate()
 	for b: ActionBarButton in bar_buttons():
 		b.modulate.a = TOUR_DIM if not allowed.is_empty() and not allowed.has(b.action_id) else 1.0
+	_apply_share()
+
+
+# ------------------------------------------------------------------ U4: Share (ux §26.4)
+## Share sits left of ⚙ in the pill row: B's 44 pt disc with art's ui_share icon.
+func _build_share() -> void:
+	share_button = IconButton.new(&"ui_share", &"SHARE_A11Y")
+	share_button.name = "Share"
+	share_button.side = IconButton.PLATE_SIZE
+	status_row.add_child(share_button)
+	status_row.move_child(share_button, settings_button.get_index())
+	share_button.pressed.connect(_on_share_pressed)
+	_apply_share()
+
+
+## ux §26.4's table. Hidden on the empty jar, before the name and during the tour. Locked while moldy (dimmed, the
+## lock badge, a tap gives the reason). Dimmed and inert while the card can't be made yet (set_share_ready).
+func _apply_share() -> void:
+	if share_button == null:
+		return
+	share_button.visible = shown_variant == &"normal" and variant == &"normal" and tour_allowed.is_empty()
+	var moldy: bool = snapshot != null and snapshot.state == &"moldy"
+	share_button.locked = moldy
+	share_button.disabled = not moldy and not share_ready
+	share_button.accessibility_description = tr(SHARE_MOLD_REASON) if moldy else ""
+
+
+## UiRoot (T3b) says whether the share card can be made now. False dims Share with no badge; a tap does nothing.
+func set_share_ready(on: bool) -> void:
+	share_ready = on
+	_apply_share()
+
+
+func is_share_shown() -> bool:
+	return share_button != null and share_button.visible
+
+
+func _on_share_pressed() -> void:
+	if share_button.disabled:
+		return
+	if share_button.locked:
+		locked_pressed.emit(SHARE_ID, SHARE_MOLD_REASON)
+		return
+	share_pressed.emit()
+
+
+# ------------------------------------------------------------------ U4: B's dock (ux §26.3)
+## The five slots in B's screen order. The nodes keep their names, so bar_button(id) still finds each.
+func _build_dock() -> void:
+	for i: int in SCREEN_ORDER.size():
+		action_slots.move_child(bar_button(SCREEN_ORDER[i]), i)
+	_apply_feed_rise(false)
 
 
 func is_tour_allowed(action_id: StringName) -> bool:
@@ -815,10 +937,19 @@ func _build_lid_pill() -> void:
 	_place_lid_pill()
 
 
-## Bottom right of the jar region: its right edge on the bar's right edge, its bottom 12 pt above the bar.
+## Bottom right of the jar region: its right edge on the bar's right edge, its bottom 12 pt above the bar. If a
+## wide label (large text on a narrow phone) would reach the raised Feed's disc, it sits 12 pt above the disc.
 func _place_lid_pill() -> void:
 	if lid_pill == null:
 		return
+	var lift: float = 0.0
+	var feed: ActionBarButton = bar_button(&"feed")
+	if feed.raised:
+		var w: float = size.x if size.x > 0.0 else get_viewport_rect().size.x
+		var pill_left: float = w - _insets.gutter_right() - lid_pill.get_combined_minimum_size().x
+		var disc_right: float = w * 0.5 + ActionBarButton.DISC * 0.5
+		if pill_left < disc_right + LID_PILL_GAP:
+			lift = ActionBarButton.RISE
 	lid_pill.anchor_left = 1.0
 	lid_pill.anchor_right = 1.0
 	lid_pill.anchor_top = 1.0
@@ -826,7 +957,7 @@ func _place_lid_pill() -> void:
 	lid_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	lid_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	lid_pill.offset_right = -_insets.gutter_right()
-	lid_pill.offset_bottom = -_insets.bar_gap() - BAR_HEIGHT - LID_PILL_GAP
+	lid_pill.offset_bottom = -_insets.bar_gap() - BAR_HEIGHT - LID_PILL_GAP - lift
 	lid_pill.offset_left = lid_pill.offset_right
 	lid_pill.offset_top = lid_pill.offset_bottom
 
@@ -842,6 +973,12 @@ func set_holding(on: bool) -> void:
 	if on == _holding:
 		return
 	_holding = on
+	if not on and is_feed_raised():
+		# bar_top() leaves out the disc while held, so the hold region ends at the hold bar's plate (ux §23.2). A
+		# layout change while held (a hint row growing) measured the main region without the disc, so it's measured
+		# again once the five actions are back. Deferred: UiRoot sends the main region right after this call, and
+		# when nothing changed while held, the second measure finds the same region and sends nothing.
+		layout_changed.emit.call_deferred()
 	var incoming: Control = hold_bar if on else action_slots
 	var outgoing: Control = action_slots if on else hold_bar
 	outgoing.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED

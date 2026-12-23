@@ -121,3 +121,39 @@ func test_stepper_limits_and_toggle() -> void:
 	check_eq(row.text, tr(&"SETTINGS_REDUCE_MOTION"), "toggle label from its key")
 	holder.queue_free()
 	await _tree.process_frame
+
+
+## B's sticker press (ux §26.3, U3): Primary and Secondary take the Theme's 3 pt move, not the 0.96 scale; with
+## reduce motion on they wear the *Still twin (no move, the fill darker), picked again at each press. A TextButton
+## keeps the scale press, and an owner's own type (the HUD's LidPill) is left alone.
+func test_sticker_press_and_reduce_motion() -> void:
+	var holder := Control.new()
+	holder.theme = load(ThemeBuilder.THEME_PATH) as Theme
+	_tree.root.add_child(holder)
+	var primary := SdButton.new(&"UI_CLOSE_A11Y", SdButton.Variant.PRIMARY)
+	var secondary := SdButton.new(&"UI_CLOSE_A11Y", SdButton.Variant.SECONDARY)
+	var pill := SdButton.new(&"UI_CLOSE_A11Y", SdButton.Variant.SECONDARY)
+	for b: SdButton in [primary, secondary, pill]:
+		holder.add_child(b)
+	pill.theme_type_variation = &"LidPill"
+	await _tree.process_frame
+	# before_each turns reduce motion on.
+	check_eq(primary.theme_type_variation, &"PrimaryButtonStill", "reduce motion: Primary wears its still twin")
+	check_eq(secondary.theme_type_variation, &"SecondaryButtonStill", "reduce motion: Secondary wears its still twin")
+	UiMotion.reduce = false
+	primary.button_down.emit()
+	check_eq(primary.theme_type_variation, &"PrimaryButton", "motion back on: the next press moves")
+	check_eq(primary.scale, Vector2.ONE, "a sticker button never scales")
+	primary.button_up.emit()
+	pill.button_down.emit()
+	check_eq(pill.theme_type_variation, &"LidPill", "an owner's type is kept")
+	UiMotion.reduce = true
+	secondary.button_down.emit()
+	check_eq(secondary.theme_type_variation, &"SecondaryButtonStill", "reduce motion on again: still at the next press")
+	secondary.button_up.emit()
+	var down: StyleBoxFlat = primary.get_theme_stylebox(&"pressed") as StyleBoxFlat
+	var still: StyleBoxFlat = secondary.get_theme_stylebox(&"pressed") as StyleBoxFlat
+	check(down != null and down.expand_margin_top < 0.0, "Primary's pressed box moves down")
+	check(still != null and is_zero_approx(still.expand_margin_top), "the still twin's pressed box stays put")
+	holder.queue_free()
+	await _tree.process_frame
