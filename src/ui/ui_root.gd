@@ -52,6 +52,7 @@ const SPILL_WIPING_ACTIONS: Array[StringName] = [&"feed", &"discard_starter"]
 @onready var place_sheet: PlaceSheet = $Sheets/Environment
 @onready var journal_sheet: JournalSheet = $Sheets/Journal
 @onready var flow_sheet: FlowSheet = $Sheets/Flow
+@onready var share_sheet: ShareSheet = $Sheets/Share
 
 var session: GameSession = null
 var settings: SettingsStore = SettingsStore.new("")
@@ -192,6 +193,7 @@ func _ready() -> void:
 	flow_sheet.finished.connect(_on_flow_finished)
 	flow_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	flow_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
+	share_sheet.shared.connect(func() -> void: toast.show_key(&"SHARE_DONE_TOAST"))
 	_setup_hand_feed()
 	presenter = EventPresenter.new()
 	presenter.name = "EventPresenter"
@@ -834,6 +836,33 @@ func apply_settings() -> void:
 	settings_sheet.store = settings
 	settings_sheet.sync_toggles(settings)
 	settings_sheet.sync_reduce_motion(settings.reduce_motion)
+
+
+## The share button's state (ux §26.4): &"hidden" (no starter to share: the empty jar, before naming), &"locked"
+## (moldy: the button shows its lock and a tap explains), &"waiting" (share_card() is null for another reason, such
+## as a catch-up still running: dimmed, a tap does nothing) or &"enabled". The HUD's button is wave 3's.
+func share_state() -> StringName:
+	if session == null or not session.is_booted():
+		return &"waiting"
+	var snap: StarterSnapshot = session.get_snapshot()
+	if snap == null or snap.empty_jar or session.is_first_run():
+		return &"hidden"
+	if snap.state == &"moldy":
+		return &"locked"
+	return &"enabled" if session.share_card() != null else &"waiting"
+
+
+## Opens the share preview (ux §26.4) and answers whether it opened. Moldy shows SHARE_REASON_MOLD. Nothing opens
+## while an attention sheet waits (it wins), or while another flow, sheet or mode is up.
+func open_share() -> bool:
+	var state: StringName = share_state()
+	if state == &"locked":
+		toast.show_key(&"SHARE_REASON_MOLD")
+		return false
+	if state != &"enabled" or not is_idle() or (presenter != null and presenter.has_attention()):
+		return false
+	open_sheet(&"share")
+	return sheets.current_id() == &"share"
 
 
 func open_sheet(sheet_id: StringName) -> void:
