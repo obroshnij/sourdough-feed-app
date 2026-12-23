@@ -233,15 +233,16 @@ func refresh() -> void:
 func _process(_delta: float) -> void:
 	if not visible or flow == null or flow.draft == null:
 		return
-	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them.
+	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them. The pour
+	# tag and the tooltip go first, so the bag names keep clear of where they are this frame (QA-P8-14).
 	if not flow.is_assisting():
 		left_pill.disabled = not flow.can_do_it()
+	if pour_tag.visible and _pour_prop != &"":
+		pour_tag.follow(_rect(_pour_prop), free_region())
+	if tip_tag.visible and _tip_prop != &"":
+		tip_tag.follow(_rect(_tip_prop), free_region())
 	if box.visible:
 		place_bag_tags()
-	if pour_tag.visible and _pour_prop != &"":
-		pour_tag.show_text(pour_tag.label.text, _rect(_pour_prop), free_region(), pour_tag.global_position)
-	if tip_tag.visible and _tip_prop != &"":
-		tip_tag.show_text(tip_tag.label.text, _rect(_tip_prop), free_region(), tip_tag.global_position)
 
 
 ## Any touch outside the open tray closes it (§25.6). The touch goes on to whatever is under it.
@@ -370,12 +371,31 @@ func _on_pour_changed(op: StringName, flour_id: StringName, grams: float, hooch:
 	_pour_prop = StringName("bag_%s" % flour_id) if op == JarDraft.OP_POUR_FLOUR else TAG_PROPS.get(op, &"jar")
 	var region: Rect2 = free_region()
 	pour_tag.show_text(text, _rect(_pour_prop), region, Vector2(region.get_center().x, region.position.y + 40.0))
+	if box.visible:
+		place_bag_tags()
 
 
-## The bag names follow their props every frame the controls show: inside the free region, clear of the plate.
+## The bag names follow their props every frame the controls show: inside the free region, clear of the plate, and
+## clear of the pour tag and the tooltip while either shows (ux §26.10: tags never overlap each other; QA-P8-14).
+## A blocked name takes its prop's other side or is nudged clear, and hides only with nowhere to go (BagTags.place).
+## The prop a shown pour tag or tooltip sits over hides its own name: that tag already names it ("Rye +23 g",
+## "Rye. Hold the bag to pour.", ux §26.10's Touch row), and both anchor to the same spot above the prop.
 func place_bag_tags() -> void:
 	var keep_out: Array[Rect2] = [plate.get_rect()]
-	bag_tags.place(free_region(), keep_out, box.position)
+	var named: Array[StringName] = []
+	if pour_tag.visible:
+		keep_out.append(_layer_rect(pour_tag))
+		named.append(_pour_prop)
+	if tip_tag.visible:
+		keep_out.append(_layer_rect(tip_tag))
+		named.append(_tip_prop)
+	bag_tags.place(free_region(), keep_out, box.position, named)
+
+
+## A top-level tag's rect in this layer's coordinates (the bag names' frame).
+func _layer_rect(tag: Control) -> Rect2:
+	var r: Rect2 = tag.get_global_rect()
+	return Rect2(r.position - global_position, r.size)
 
 
 ## A 3D tap while the controls show: the prop's name and verb for 1.5 s. Elsewhere nothing (§25.5).
@@ -387,6 +407,8 @@ func _on_tapped(target: StringName, _at: Vector2) -> void:
 	var region: Rect2 = free_region()
 	tip_tag.show_text(text, _rect(target), region, Vector2(region.get_center().x, region.position.y + 40.0))
 	tip_tag.hide_later(TOOLTIP_S)
+	if box.visible:
+		place_bag_tags()
 
 
 ## The tooltip for a 3D target, or "" for a target that has none (the counter, the scale, the bowl).
