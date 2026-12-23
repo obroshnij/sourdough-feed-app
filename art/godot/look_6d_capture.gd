@@ -2,13 +2,20 @@ extends SceneTree
 ## 6D look check (art-direction §24.7, D-116): the dry crumb, the wet end and low fills. Dev only.
 ## art/ carries .gdignore, so Godot never imports this file or the prototype shader. Run it windowed
 ## (the headless renderer draws nothing), after an import:
-##   Godot --path . -s <abs>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d]
+##   Godot --path . -s <abs>/art/godot/look_6d_capture.gd -- --looks=<looks.json> --out=<dir> [--sheets=<dir>] [--game-6d] [--proto-6d]
 ## --looks is art/godot/looks_6d.json (made by looks_6d.py): VisualParams per look, "today" (the mapper as
 ## it is) and "proposed" (art's 6D terms with the crumb and liquid fields), from sim.py v1.3 states. Each look renders twice:
-## "today" with the game's starter.gdshader, "6D" with art/godot/starter_6d_proto.gdshader (today's
-## shader plus the §24.7 terms). Writes one PNG per shot, then contact sheets (--sheets).
-## --game-6d draws the "6D" shots with the game's own shader too, for checking T2's port against §24.7.6.
-## Same looks file and file names. The crumb and liquid fields reach the shader through VisualParams.
+## "today" with the game's starter.gdshader, "6D" with art's prototype. Writes one PNG per shot, then contact sheets
+## (--sheets).
+## The prototype is art/godot/starter_p8_proto.gdshader (Phase 8 wave 3, art-direction §25.9.8): the 6D prototype's
+## terms plus the side layer on its own amounts (side_density, side_size, §25.8.6), which replaced the 6D prototype's
+## bubble_density side on purpose. Its p8_depth is the game's (0 at these poses), and its p8_side_density and
+## p8_side_size are the look's. --proto-6d draws with art/godot/starter_6d_proto.gdshader instead, the §24.7 baseline,
+## to reproduce the 6D sheets.
+## --game-6d draws the "6D" shots with the game's own shader too, for checking T2's port against the prototype
+## (tools/qa/crumb_look_check.sh, PORT). Same looks file and file names. The crumb and liquid fields reach the shader
+## through VisualParams.
+## The first frame of a run is a warm-up (T2's finding, Phase 8 wave 2), so the first shot renders once unsaved.
 
 const CLOSE: Vector2i = Vector2i(640, 800)
 const HOME: Vector2i = Vector2i(585, 1266)
@@ -24,6 +31,7 @@ var looks: Dictionary = {}
 var out_dir: String = ""
 var sheet_dir: String = ""
 var game_6d: bool = false
+var proto_file: String = "starter_p8_proto.gdshader"
 
 
 func _initialize() -> void:
@@ -41,6 +49,8 @@ func _run() -> void:
 			sheet_dir = a.trim_prefix("--sheets=")
 		elif a == "--game-6d":
 			game_6d = true
+		elif a == "--proto-6d":
+			proto_file = "starter_6d_proto.gdshader"
 	if out_dir.is_empty() or looks_path.is_empty():
 		push_error("look_6d_capture: pass --looks=<json> --out=<dir>")
 		quit(1)
@@ -67,16 +77,18 @@ func _run() -> void:
 	var here: String = (get_script() as Script).resource_path
 	if here.is_empty():
 		here = OS.get_cmdline_args()[OS.get_cmdline_args().find("-s") + 1]
-	proto_shader.code = FileAccess.get_file_as_string(here.get_base_dir().path_join("starter_6d_proto.gdshader"))
-	print("ENV renderer=%s adapter=%s proto_uniforms=%d 6d_shader=%s" % [world.renderer,
+	proto_shader.code = FileAccess.get_file_as_string(here.get_base_dir().path_join(proto_file))
+	print("ENV renderer=%s adapter=%s proto_uniforms=%d 6d_shader=%s proto=%s" % [world.renderer,
 		RenderingServer.get_video_adapter_name(), proto_shader.get_shader_uniform_list().size(),
-		"game" if game_6d else "proto"])
+		"game" if game_6d else "proto", proto_file.get_basename()])
 
 	var crumb_looks: Array[String] = ["crumb_35", "crumb_29", "crumb_20", "crumb_flour_only", "crumb_20_ww",
 		"crumb_20_rye", "crumb_20_watch", "crumb_20_unhealthy", "crumb_20_moldy", "normal_100_fed"]
 	var wet_looks: Array[String] = ["normal_100_fed", "runny_167_fed", "watery_300_fed", "watery_567_fed",
 		"normal_100_peak", "runny_167_peak", "watery_300_peak", "watery_567_peak", "watery_300_48h"]
 	var fills: Array[float] = [0.001, 0.002, 0.004, 0.006, 0.010]
+	# The warm-up: the first frame of a run draws before everything is ready.
+	await _shot(crumb_looks[0], "today", "top", -1.0, "", false)
 
 	var crumb_rows: Array = []
 	for n: String in crumb_looks:
@@ -125,7 +137,7 @@ func _params(n: String, ver: String) -> Dictionary:
 	return entry["proposed" if ver == "6d" else "today"] as Dictionary
 
 
-func _shot(n: String, ver: String, view: String, level_override: float, prefix: String = "") -> String:
+func _shot(n: String, ver: String, view: String, level_override: float, prefix: String = "", save: bool = true) -> String:
 	var d: Dictionary = _params(n, ver)
 	var p := VisualParams.new()
 	for k: String in d:
@@ -148,6 +160,10 @@ func _shot(n: String, ver: String, view: String, level_override: float, prefix: 
 	if proto:
 		mat.set_shader_parameter(&"crumb", float(d.get("crumb", 0.0)))
 		mat.set_shader_parameter(&"liquid", float(d.get("liquid", 0.0)))
+		# The p8 prototype's own names for what the game's shader reads (§25.9.8). The 6D prototype has none of them.
+		mat.set_shader_parameter(&"p8_side_density", p.side_density)
+		mat.set_shader_parameter(&"p8_side_size", p.side_size)
+		mat.set_shader_parameter(&"p8_depth", world.jar.close_depth)
 	world.jar.set_time_override(CAPTURE_TIME)
 	world.rig.fov_deg = OrbitCamera.FOV_DEG
 	var surf: float = FLOOR_Y + p.level_m * p.rise
@@ -169,6 +185,8 @@ func _shot(n: String, ver: String, view: String, level_override: float, prefix: 
 		await process_frame
 	RenderingServer.force_draw(false)
 	var img: Image = vp.get_texture().get_image()
+	if not save:
+		return ""
 	var lv: String = "" if level_override < 0.0 else "_%03dg" % int(round(level_override / (0.030 / 150.0)))
 	var path: String = out_dir.path_join("%s%s%s_%s_%s.png" % [prefix, n, lv, ver, view])
 	var err: Error = img.save_png(path)
