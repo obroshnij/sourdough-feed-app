@@ -17,6 +17,9 @@ extends Node
 ## --csv      every frame (FeedFrameTrace.CSV_HEADER), default feed_pace_<mode>_<pace>.csv
 ## --shots=<dir>  Phase 8 look checks, not for timing: a PNG of each pour SHOT_AFTER_S after it starts
 ##            (<dir>/<n>_<stream>.png, art §25.1), and of its tail just after the release (<n>_<stream>_tail.png).
+## --pipelines  every frame that compiled a render pipeline (Performance.PIPELINE_COMPILATIONS_*): what kind, the
+##            frame's interval, the feed step and the stream, to find first-use compiles (a first pour, a label's word).
+##            Prints `FEED_PACE pipelines ...` lines only; the CSV and the [feed] line are unchanged.
 ## --cut=readback  QA-P6-57: the cuts take their frame by a readback, as before Phase 7, to time it against the GPU
 ##            copy (WorldView.cut_by_readback). A feed away from the counter (a fixture whose location isn't the
 ##            counter) cuts at the tap and at the end; at the counter only an ending other than applied cuts.
@@ -40,6 +43,12 @@ const TAIL_S: float = 1.0
 ## --shots: a pour's picture this long after it starts (it has landed), its tail this long after it stops.
 const SHOT_AFTER_S: float = 0.6
 const SHOT_TAIL_S: float = 0.08
+## --pipelines: the monitors read each frame, and their names on the log line. DRAW compiles stall the frame they
+## happen in; the others compile ahead of the draw (on a mesh or surface, or a specialization in the background).
+const PIPE_MONITORS: Array[int] = [Performance.PIPELINE_COMPILATIONS_DRAW,
+	Performance.PIPELINE_COMPILATIONS_SPECIALIZATION, Performance.PIPELINE_COMPILATIONS_SURFACE,
+	Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_CANVAS]
+const PIPE_NAMES: PackedStringArray = ["draw", "specialization", "surface", "mesh", "canvas"]
 
 var pace_s: float = 4.0
 var mode: String = "hand"
@@ -51,6 +60,8 @@ var _shot_t: float = 0.0
 var _shot_n: int = 0
 var _shot_done: bool = false
 var _tail_t: float = -1.0
+var log_pipelines: bool = false
+var _pipe_last: PackedInt64Array = PackedInt64Array()
 
 var world: WorldView
 var ui: UiRoot
@@ -80,6 +91,8 @@ func _ready() -> void:
 			DirAccess.make_dir_recursive_absolute(shots_dir)
 		elif arg == "--keep-open":
 			keep_open = true
+		elif arg == "--pipelines":
+			log_pipelines = true
 		elif arg == "--cut=readback":
 			WorldView.cut_by_readback = true
 	if csv_name == "":
@@ -184,6 +197,8 @@ func _on_draft(d: JarDraft, _v: VisualParams) -> void:
 
 func _on_post_draw() -> void:
 	var now: int = Time.get_ticks_usec()
+	if log_pipelines:
+		_log_pipelines(now)
 	_last_draw_us = now
 	if trace == null:
 		return
@@ -195,6 +210,29 @@ func _on_post_draw() -> void:
 		"jar_y_mm": world.jar.position.y * 1000.0, "stream": hf.stream_name(),
 	}
 	trace.record(now, _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags, r.x, r.y)
+
+
+## --pipelines: one line for a frame whose pipeline compile counts went up, with the totals so far.
+func _log_pipelines(now_us: int) -> void:
+	var counts: PackedInt64Array = PackedInt64Array()
+	for m: int in PIPE_MONITORS:
+		counts.append(int(Performance.get_monitor(m as Performance.Monitor)))
+	if _pipe_last.size() == counts.size():
+		var parts: PackedStringArray = PackedStringArray()
+		for i: int in counts.size():
+			if counts[i] != _pipe_last[i]:
+				parts.append("%s %+d" % [PIPE_NAMES[i], counts[i] - _pipe_last[i]])
+		if not parts.is_empty():
+			var hf: HandFeedView = world.hand_feed if world != null else null
+			var stream: String = hf.stream_name() if hf != null else ""
+			var totals: PackedStringArray = PackedStringArray()
+			for i: int in counts.size():
+				totals.append("%s %d" % [PIPE_NAMES[i], counts[i]])
+			print("FEED_PACE pipelines at %d ms: %s; frame %.1f ms, step %s, stream %s, in a feed %s (totals: %s)" % [
+				now_us / 1000, ", ".join(parts), (now_us - _last_draw_us) / 1000.0 if _last_draw_us >= 0 else 0.0,
+				str(hf.phase()) if hf != null else "-", stream if stream != "" else "none",
+				"yes" if trace != null else "no", ", ".join(totals)])
+	_pipe_last = counts
 
 
 func _run() -> void:
