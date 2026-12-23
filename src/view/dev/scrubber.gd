@@ -11,7 +11,8 @@ extends Node
 ## --magenta (sky drawn pure magenta, the no-sky check), --bench=<seconds> (orbit benchmark, CSV in user://).
 ## Diagnostics: --stock-starter (StandardMaterial3D starter), --no-glass, --set-<field>=<value>
 ## (VisualParams overrides), --look-<field>=<value>
-## (ViewLook overrides), --scale3d=<f> (default 1.0 in captures).
+## (ViewLook overrides), --scale3d=<f> (default 1.0 in captures), --smear-<uniform>=<value> (the overflow smear's
+## material, for its look checks: --smear-pinholes=0 draws it without pinholes).
 
 const POSE_SIZE: Vector2i = Vector2i(720, 1280)
 const CLOSE_SIZE: Vector2i = Vector2i(640, 800)
@@ -112,6 +113,9 @@ func set_state(id: StringName) -> void:
 		if key.begins_with("set-"):
 			params.set(StringName(key.trim_prefix("set-").replace("-", "_")), float(args[key]))
 	world.set_visuals(params)
+	for key: String in args:
+		if key.begins_with("smear-") and world.jar.smear_mat != null:
+			world.jar.smear_mat.set_shader_parameter(StringName(key.trim_prefix("smear-").replace("-", "_")), float(args[key]))
 	_sync_sliders()
 
 

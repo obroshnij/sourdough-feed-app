@@ -16,6 +16,8 @@ uniform float spill_dry = 0.0;
 uniform float grade_saturation = 1.0;
 uniform float grade_value = 1.0;
 uniform float clearcoat_on = 1.0;
+// Look checks only (the dev scrubber's --smear-pinholes=0 A/B): 1 in the game.
+uniform float pinholes : hint_range(0.0, 1.0) = 1.0;
 
 // The mesh contract (art §25.8.1). Mirror these in jar_geometry.gd (tests/unit/view/test_smear.gd).
 const float SMEAR_LENGTH_M = 0.16576;
@@ -29,6 +31,15 @@ const float SMEAR_BIG_SPAN_G = 150.0;
 // The liner's dried film (art §16.5e), and the paste's wet height for the rounded profile.
 const vec3 DRIED = vec3(0.7605, 0.6939, 0.5776);
 const float WET_H_M = 0.0012;
+// Pinholes read lighter than the paste, never darker (art §25.9.7): dark specks on starter look like mold spores.
+// A hole's core is wet paste catching the light, so its albedo is lifted a little, never cut. While wet the dent
+// leans the normal half as far as the first build (0.8 at 8fc3aa1): the lower wall leans up into the light and its
+// glossy rim is the bright lip, the side walls lean half that, and the upper wall stays flat, so no side of a hole
+// sinks into a speck at any turn. Dry, the pits are flat and only a touch lighter. Art's floor, measured lit: a
+// hole at 0.80 of the paste wet and 0.90 dry, or lighter.
+const float PIT_CORE_GAIN = 1.06;
+const float PIT_DENT = 0.4;
+const float PIT_SIDE = 0.5;
 
 varying vec3 v_t;
 varying vec3 v_d;
@@ -88,7 +99,7 @@ void fragment() {
 	float sy = -WET_H_M * flat_k * e / (max(cap_v, 1e-5) * SMEAR_LENGTH_M * prof);
 
 	// Pinholes while wet: about 2 mm cells, a hole in about 1 cell in 4, radius 0.25 to 0.45 mm, only where the run
-	// is over 2 mm wide and away from its ragged edge. Dry, they stay as faint pits at half the darkening.
+	// is over 2 mm wide and away from its ragged edge. Dry, they stay as faint pits at half the strength.
 	vec2 pm = vec2(x * v_w, v * SMEAR_LENGTH_M) / 0.002;
 	vec2 cell = floor(pm);
 	float pit = 0.0;
@@ -110,16 +121,24 @@ void fragment() {
 		}
 	}
 	float where = step(0.002, 2.0 * hw_m) * (1.0 - smoothstep(0.55, 0.7, sqrt(d2)));
+	where *= pinholes;
 	pit *= where;
 	float dry_half = mix(1.0, 0.5, spill_dry);
 	float pit_k = pit * dry_half;
-	// A dent: the height rises away from the hole's center, so the normal leans into it.
-	sx += 0.8 * where * dry_half * pit_slope.x;
-	sy += 0.8 * where * dry_half * pit_slope.y;
+	// A shallow dent while wet: the height rises away from the hole's center, so the normal leans into it. Only the
+	// lower wall (pit_slope.y > 0, further down the glass) leans, up; the side walls at PIT_SIDE.
+	// Faded where the run wraps out of sight: a hole seen edge-on can't be seen, and a leaning normal there turned
+	// away from the camera and shaded a black pixel.
+	float facing = abs(dot(normalize(NORMAL), VIEW));
+	float dent = PIT_DENT * where * (1.0 - spill_dry) * smoothstep(0.15, 0.35, facing);
+	sx += dent * PIT_SIDE * pit_slope.x;
+	sy += dent * max(pit_slope.y, 0.0);
 
 	vec3 col = mix(tint, DRIED, spill_dry);
-	col *= 1.0 - 0.15 * pit_k;
-	float rough = mix(mix(0.22, 0.8, spill_dry), 0.12, pit * (1.0 - spill_dry));
+	col *= 1.0 + (PIT_CORE_GAIN - 1.0) * pit_k;
+	// Glossy toward the rim, the bright lip; the core keeps the paste's own sheen.
+	float lip = length(pit_slope) * where;
+	float rough = mix(mix(0.22, 0.8, spill_dry), 0.12, lip * (1.0 - spill_dry));
 
 	vec3 n = normalize(NORMAL - sx * v_t - sy * v_d);
 	NORMAL = FRONT_FACING ? n : -n;

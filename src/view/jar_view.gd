@@ -26,8 +26,10 @@ const WALL_NODE: StringName = &"Kitchen_Wall"
 const COUNTER_DETAIL: String = "res://assets/textures/counter_oak_detail.png"
 const LID_DETAIL: String = "res://assets/textures/lid_oak_detail.png"
 
-## Art #5F7458. Lifted a little: the Cycles reference reads light sage under its soft fill.
-const BAND_COLOR: Color = Color("#7A9271")
+## Direction B's butter (director's ruling, Phase 8 wave 2) on the live jar and on the share card: art's #D8B85A,
+## lifted as the sage was until its lit side reads about #DBC79E, as in art's plate (art §25.9.1). It was sage
+## #7A9271 (art #5F7458) through Phase 7.
+const BAND_COLOR: Color = Color("#D8C384")
 const ENAMEL_COLOR: Color = Color("#EFE7D8")
 const LINEN_COLOR: Color = Color("#E6DCCA")
 const TWINE_COLOR: Color = Color("#B79C74")

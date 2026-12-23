@@ -346,6 +346,8 @@ func set_night(n: float) -> void:
 	if _sky_mat != null:
 		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(float(pl["sky"]), 1.0, night) * lerpf(1.0, look.night_sky, night))
 		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * lerpf(float(pl["window"]), 1.0, night) * (1.0 - night))
+		_sky_mat.set_shader_parameter(&"top_color", (pl["sky_top"] as Color).lerp(PlacePresets.NIGHT_SKY_TOP, night))
+		_sky_mat.set_shader_parameter(&"bottom_color", (pl["sky_bottom"] as Color).lerp(PlacePresets.NIGHT_SKY_BOTTOM, night))
 	if jar.quality != null:
 		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(float(pl["glass"]), 1.0, night) * lerpf(1.0, 0.5, night))
 	if jar.counter_mat != null:

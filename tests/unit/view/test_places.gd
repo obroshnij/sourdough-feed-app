@@ -119,3 +119,26 @@ func test_demo_plays_with_input_on_and_bracketing_signals() -> void:
 	check(not world.is_busy(), "idle afterward")
 	if bus != null:
 		check_eq(seen, [&"started", &"finished"] as Array[StringName], "started and finished around the demo")
+
+
+## Art §25.9.4: the places by day ride on B's base rig, so the live lights match the textures baked under it.
+func test_the_places_by_day_ride_on_bs_base_rig() -> void:
+	var c: Dictionary = PlacePresets.preset(&"counter")
+	check_eq(c["key_color"], Color("#FAF3E8"), "the counter's key is B's #FAF3E8")
+	check_eq(c["rim_color"], Color("#F2F6FC"), "its rim B's #F2F6FC")
+	check_eq([c["sky_top"], c["sky_bottom"]], [Color("#EEF0F2"), Color("#4E545C")], "the sky's top and bottom in B")
+	var want: Dictionary = {
+		&"counter": [1.30, 1.25, 1.10], &"window_sill": [1.30, 2.0, 1.21], &"proofing_box": [1.17, 0.50, 0.88],
+	}
+	for id: StringName in want:
+		var p: Dictionary = PlacePresets.preset(id)
+		var w: Array = want[id]
+		check_close(float(p["key"]), float(w[0]), 0.0, 1e-6, "%s: key x%.2f" % [id, w[0]])
+		check_close(float(p["rim"]), float(w[1]), 0.0, 1e-6, "%s: rim x%.2f" % [id, w[1]])
+		check_close(float(p["sky"]), float(w[2]), 0.0, 1e-6, "%s: sky x%.2f" % [id, w[2]])
+	check_eq(PlacePresets.preset(&"window_sill")["key_color"], Color("#FBF7F1"), "a place keeps its own key color")
+	check_eq(PlacePresets.preset(&"proofing_box")["rim_color"], PlacePresets.B_RIM_COLOR, "or B's when it has none")
+	var src: String = FileAccess.get_file_as_string("res://src/view/world.gd")
+	check(src.contains("lerp(PlacePresets.NIGHT_SKY_TOP, night)") and src.contains("lerp(PlacePresets.NIGHT_SKY_BOTTOM, night)"),
+			"at night the sky goes back to the signed-off night look")
+

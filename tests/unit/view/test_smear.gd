@@ -158,3 +158,32 @@ func test_a_spill_shows_at_once_and_the_feed_wipes_it() -> void:
 	world.easer.snap_fields([&"spill_g", &"spill_dry"])
 	world.follow_visuals(_spilled(0.0))
 	check(not world.jar.smear.visible, "the feed's 0 g wipes it")
+
+
+## Art §25.9.7: a pinhole reads at or above the paste around it, never as a dark speck (dark specks on starter look
+## like mold spores). Its core's albedo is lifted, never cut, wet and dry; the dent is half 8fc3aa1's 0.8, wet only,
+## its lower wall leaning up (the bright lip) and its side walls at half that; the pinholes are on in the game. The
+## lit floor (0.80 of the paste wet, 0.90 dry) is a windowed look check: headless draws nothing.
+func test_a_pinhole_reads_at_or_above_the_paste() -> void:
+	var gain: float = U.shader_const(SHADER, "PIT_CORE_GAIN")
+	check(gain >= 1.0 and gain <= 1.12, "the core's albedo is lifted a little, never cut (%.2f)" % gain)
+	check_close(U.shader_const(SHADER, "PIT_DENT"), 0.4, 0.0, 1e-6, "the dent is half the first build's 0.8")
+	check_close(U.shader_const(SHADER, "PIT_SIDE"), 0.5, 0.0, 1e-6, "the side walls lean half as far")
+	var src: String = U.source(SHADER)
+	check(src.contains("col *= 1.0 + (PIT_CORE_GAIN - 1.0) * pit_k;"), "the albedo follows the gain")
+	check(not src.contains("1.0 - 0.15 * pit_k"), "the old darkening is gone")
+	check(src.contains("float dent = PIT_DENT * where * (1.0 - spill_dry) * smoothstep(0.15, 0.35, facing);"),
+			"the dent is wet only, and fades where the run wraps out of sight")
+	check(src.contains("sy += dent * max(pit_slope.y, 0.0);"), "only the lower wall leans, up into the light")
+	check(src.contains("sx += dent * PIT_SIDE * pit_slope.x;"), "the side walls at PIT_SIDE")
+	# The core (pit_k at its most, wet and dry) against the paste (pit_k 0), as the shader computes it.
+	for dry: float in [0.0, 1.0]:
+		var pit_k: float = 1.0 * lerpf(1.0, 0.5, dry)
+		var core: float = 1.0 + (gain - 1.0) * pit_k
+		check(core >= 1.0, "a hole's core at or above the paste, dry %.0f (%.3f)" % [dry, core])
+	check_eq(U.uniforms(SHADER).get("pinholes", ""), "float", "the A/B switch is a float")
+	check(src.contains("uniform float pinholes : hint_range(0.0, 1.0) = 1.0;"), "pinholes on by default")
+	jar = U.make_jar()
+	jar.apply_visuals(_spilled(60.0))
+	var on: Variant = jar.smear_mat.get_shader_parameter(&"pinholes")
+	check(on == null or float(on) == 1.0, "the game never turns them off")
