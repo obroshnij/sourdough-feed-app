@@ -52,3 +52,25 @@ func test_plays_only_when_the_sim_asks() -> void:
 	r.play_time_lapse = true
 	check(TimeLapsePlayer.can_play(r), "play_time_lapse true with frames")
 	check(not TimeLapsePlayer.can_play(null), "no result")
+
+
+## Every float field the jar shows blends, the Phase 8 side amounts and spill included (they sit in
+## VisualParams.PENDING_FIELDS until T1 moves them into UNIFORMS), so a time-lapse never draws one at 0.
+func test_every_float_field_blends() -> void:
+	var a := VisualParams.new()
+	var b := VisualParams.new()
+	var fields: Array[StringName] = []
+	for prop: Dictionary in a.get_property_list():
+		if (int(prop["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0 or int(prop["type"]) != TYPE_FLOAT:
+			continue
+		var f := StringName(prop["name"])
+		if f == &"time_override":
+			continue
+		fields.append(f)
+		a.set(f, 0.2)
+		b.set(f, 0.6)
+	check(fields.has(&"side_density") and fields.has(&"side_size"), "the side amounts are among them")
+	var mid: VisualParams = TimeLapsePlayer.lerp_params(a, b, 0.5)
+	for f: StringName in fields:
+		check_close(float(mid.get(f)), 0.4, 0.0, 1e-6, "%s blends" % f)
+
