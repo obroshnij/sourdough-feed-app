@@ -75,8 +75,11 @@ const ARC_S_PER_M: float = 1.2
 const ARC_H_M: float = 0.060
 const TIP_OVERLAP_S: float = 0.10
 const TIP_BACK_S: float = 0.15
-## The stream's tail falls this long after the grams stop.
-const TAIL_S: float = 0.12
+## Pour streams land this far inside the jar's glass and the bowl's rim (PourStreams.aim(), art §25.1).
+const STREAM_GLASS_GAP_M: float = 0.012
+const STREAM_BOWL_GAP_M: float = 0.022
+## The discard lands on the bowl's floor while the bowl is empty (its inner floor, about this high).
+const BOWL_FLOOR_M: float = 0.006
 ## The pour pose (art §24.6.5): the lip 10 mm inside the mouth's inner edge and 10 mm above the rim.
 const MOUTH_R_M: float = 0.034
 const LIP_IN_M: float = 0.010
@@ -142,6 +145,11 @@ const LABEL_PIXEL_M: float = LABEL_EM_M / 48.0
 const LABEL_MAX_W_M: float = 0.040
 const LABEL_COLOR: Color = Color("F1E7D6")
 const FIGTREE_PATH: String = "res://assets/fonts/figtree/Figtree-Variable.ttf"
+## Art §25.8.3: the container labels, `Label_*` meshes (paper, ink rule and icon) hidden in the GLB, one under each
+## bag and the jug, so a carried prop takes its label along. Each gets a Label3D word, tr(text_key), placed and sized
+## from its extras. If the feed's draw calls get tight, the words go first (the screen tags carry the names).
+const CONTAINER_LABEL_PREFIX: String = "Label_"
+const CONTAINER_LABEL_COUNT: int = 5
 
 const FILL_BASE: Color = Color(0.93, 0.88, 0.78)
 const HOOCH_COLOR: Color = Color(0.62, 0.52, 0.36)
@@ -164,7 +172,17 @@ enum Spoon { REST, IN, STIR, OUT, HOVER }
 
 var props: Node3D
 var label: Label3D
-var stream: MeshInstance3D
+## The container labels (art §25.8.3) and their words, built with the props.
+var container_labels: Array[MeshInstance3D] = []
+var label_words: Array[Label3D] = []
+## The pour streams (art §25.1): water, flour, the starter and its hooch.
+var streams: PourStreams
+## Reduce motion: the streams drop their splash and their dust puff. World sets it.
+var reduce_motion: bool = false:
+	set(v):
+		reduce_motion = v
+		if streams != null:
+			streams.reduce_motion = v
 var material: ShaderMaterial
 var audio: JarAudio
 var rig: OrbitCamera
@@ -250,12 +268,13 @@ var _band_ease: float = -1.0
 var _band_from: float = 0.0
 var _pt_per_m: float = 1.0
 
-## The stream: what pours, its smoothed rate, its tail.
+## The stream: what pours and its smoothed rate. PourStreams keeps its tail falling after a stop.
 var _stream_kind: StringName = &""
-var _stream_top: Vector3 = Vector3.ZERO
-var _stream_bottom: Vector3 = Vector3.ZERO
 var _stream_rate: float = 0.0
-var _tail: float = -1.0
+## The fill's top at full scale, above its origin (the stream lands on the pile).
+var _fill_top_m: float = 0.0
+## The bowl's inner radius (its extras, art §24.4).
+var _bowl_inner_r: float = 0.0578
 var _loop: String = ""
 
 ## The spoon.
@@ -287,6 +306,8 @@ class Carry:
 	var lip_rest: Vector3 = Vector3.ZERO
 	var lip_mouth: Vector3 = Vector3.ZERO
 	var tip_axis: Vector3 = Vector3.FORWARD
+	## The lip's pour axis (the jug's spout, a bag's mouth) in the prop's own space.
+	var face_local: Vector3 = Vector3.RIGHT
 	var yaw_pour: float = 0.0
 	var tip_max: float = BAG_TIP_DEG
 	## The whole arc's time, max(ARC_MIN_S, ARC_S_PER_M x its length).
@@ -352,6 +373,7 @@ func build() -> void:
 		_carries[b] = _make_carry(b)
 	_carries[HandFeedProps.JUG] = _make_carry(HandFeedProps.JUG)
 	_make_label()
+	_make_container_labels()
 	_make_stream()
 	_pose_props()
 
@@ -377,6 +399,7 @@ func _make_carry(n: StringName) -> Carry:
 		face = HandFeedProps.v3(e["mouth_w"])
 	c.lip_rest = lip
 	c.lip_local = c.rest.basis.inverse() * (lip - c.rest.origin)
+	c.face_local = (c.rest.basis.inverse() * face).normalized()
 	var out := Vector3(lip.x, 0.0, lip.z)
 	out = out.normalized() if out.length() > 1e-4 else Vector3.RIGHT
 	c.lip_mouth = Vector3(0.0, SCALE_H_M + JarGeometry.HEIGHT_M + LIP_UP_M, 0.0) + out * (MOUTH_R_M - LIP_IN_M)
@@ -413,26 +436,78 @@ func _make_label() -> void:
 	props.add_child(label)
 
 
-## The pour: a thin opaque column from the lip (the spout, the jar's rim) down to where it lands.
+## Art §25.8.3's T2 switch: each label mesh takes the props' material with no shadow, and shows with the props (they
+## all hide with this node). One Label3D word each, as its extras say.
+func _make_container_labels() -> void:
+	container_labels.clear()
+	label_words.clear()
+	for n: Node in props.find_children(CONTAINER_LABEL_PREFIX + "*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.material_override = material
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visible = true
+		container_labels.append(mi)
+		var e: Dictionary = HandFeedProps.extras(mi)
+		if e.has("text_key") and e.has("word_bottom_m"):
+			var w: Label3D = make_label_word(e)
+			mi.add_child(w)
+			label_words.append(w)
+
+
+## One container label's word from its extras (art §25.8.3): tr(text_key) in Figtree at the extras' weight, size and
+## ink, turned to the panel, sized by pixel_size_rule and set on its baseline.
+static func make_label_word(e: Dictionary) -> Label3D:
+	var w := Label3D.new()
+	w.name = "Word"
+	var key: String = String(e.get("text_key", ""))
+	w.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	w.text = TranslationServer.translate(key)
+	var size: int = int(e.get("font_size", 64.0))
+	w.font_size = size
+	w.outline_size = 0
+	w.modulate = Color(String(e.get("modulate", "#2B3A52")))
+	w.shaded = true
+	w.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	w.double_sided = false
+	w.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	w.no_depth_test = false
+	w.fixed_size = false
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var font: Font = ThemeDB.fallback_font
+	var base: FontFile = load(String(e.get("font", FIGTREE_PATH))) as FontFile
+	if base != null:
+		var f := FontVariation.new()
+		f.base_font = base
+		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): int(e.get("font_weight", 500.0))}
+		w.font = f
+		font = f
+	w.pixel_size = label_word_pixel_size(e, font.get_string_size(w.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	w.rotation_degrees = Vector3(0.0, float(e.get("label3d_yaw_deg", 0.0)), 0.0)
+	var cap: float = w.pixel_size * float(e.get("cap_em", 0.7)) * float(size)
+	var lift: float = (font.get_ascent(size) - font.get_descent(size)) * 0.5 * w.pixel_size
+	w.position = HandFeedProps.v3(e["word_bottom_m"]) + Vector3(0.0, float(e.get("baseline_cap_k", 0.31)) * cap + lift, 0.0)
+	return w
+
+
+## Art's pixel_size_rule: min(cap_max_m / (cap_em x font_size), inner_width_m / the word's width in px).
+static func label_word_pixel_size(e: Dictionary, text_w_px: float) -> float:
+	var size: float = float(e.get("font_size", 64.0))
+	var by_cap: float = float(e.get("cap_max_m", 0.011)) / (float(e.get("cap_em", 0.7)) * size)
+	if text_w_px <= 0.0:
+		return by_cap
+	return minf(by_cap, float(e.get("inner_width_m", 0.04)) / text_w_px)
+
+
+## The pour streams, built once with the props (art §25.8.2: no mesh rebuilt per frame).
 func _make_stream() -> void:
-	stream = MeshInstance3D.new()
-	stream.name = "PourStream"
-	var c := CylinderMesh.new()
-	c.top_radius = 0.0022
-	c.bottom_radius = 0.0016
-	c.height = 1.0
-	c.radial_segments = 8
-	c.rings = 1
-	c.cap_top = false
-	c.cap_bottom = false
-	stream.mesh = c
-	var m := StandardMaterial3D.new()
-	m.albedo_color = WATER_COLOR
-	m.roughness = 0.08
-	stream.material_override = m
-	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	stream.visible = false
-	add_child(stream)
+	streams = PourStreams.new()
+	streams.reduce_motion = reduce_motion
+	streams.set_hooch_color(HOOCH_COLOR)
+	add_child(streams)
+	var fill: MeshInstance3D = HandFeedProps.find(props, HandFeedProps.FILL) as MeshInstance3D
+	_fill_top_m = fill.mesh.get_aabb().end.y if fill != null and fill.mesh != null else 0.0
+	var bowl: Dictionary = HandFeedProps.extras(HandFeedProps.find(props, HandFeedProps.BOWL))
+	_bowl_inner_r = float(bowl.get("inner_radius_m", _bowl_inner_r))
 
 
 # ------------------------------------------------------------------ the feed's life (World calls these)
@@ -567,7 +642,8 @@ func is_animating() -> bool:
 		return false
 	if _t_out >= 0.0 or _t_in < ENTRY_PROPS_AT_S + PROP_SLIDE_S + PROP_GAP_S * SLIDE_ORDER.size():
 		return true
-	if _tip > 0.0 or _righting >= 0.0 or _band_ease >= 0.0 or _spoon != Spoon.REST or _smoothing or _tail >= 0.0:
+	if _tip > 0.0 or _righting >= 0.0 or _band_ease >= 0.0 or _spoon != Spoon.REST or _smoothing \
+			or (streams != null and streams.busy()):
 		return true
 	for c: Carry in _carries.values():
 		if c.moving() or c.u > 0.0:
@@ -592,7 +668,8 @@ func _reset_motion() -> void:
 	_band_ease = -1.0
 	_stream_kind = &""
 	_stream_rate = 0.0
-	_tail = -1.0
+	if streams != null:
+		streams.cut()
 	_loop = ""
 	_spoon = Spoon.REST
 	_spoon_angle = 0.0
@@ -1512,7 +1589,6 @@ static func _path_point(pts: PackedVector3Array, k: float) -> Vector3:
 func _show_stream(kind: StringName, rate: float, delta: float) -> void:
 	if kind != _stream_kind:
 		_stream_rate = rate
-		_tail = -1.0
 		_stream_kind = kind
 		_set_loop(_loop_for(kind))
 	else:
@@ -1521,11 +1597,28 @@ func _show_stream(kind: StringName, rate: float, delta: float) -> void:
 		audio.set_loop_rate(_loop, _stream_rate)
 
 
+## The pour flowing now, for FeedFrameTrace's `stream` column: "water", "flour", "starter", "hooch", or "" when
+## nothing flows. It names the pour even while QualityTier.streams_off() hides it.
+func stream_name() -> String:
+	match _stream_kind:
+		&"":
+			return ""
+		&"hooch", &"starter":
+			return String(_stream_kind)
+		HandFeedProps.JUG:
+			return "water"
+	return "flour"
+
+
 func _stop_stream(at_once: bool) -> void:
 	if _stream_kind == &"":
 		return
 	_stream_kind = &""
-	_tail = -1.0 if at_once else 0.0
+	if streams != null:
+		if at_once:
+			streams.cut()
+		else:
+			streams.stop()
 	_set_loop("")
 
 
@@ -1552,57 +1645,57 @@ func _loop_for(kind: StringName) -> String:
 
 
 func _step_stream(delta: float) -> void:
-	if stream == null:
+	if streams == null:
 		return
 	if _stream_kind != &"":
-		_place_stream()
-	elif _tail >= 0.0:
-		_tail += delta
-		if _tail >= TAIL_S:
-			_tail = -1.0
-			stream.visible = false
-			return
-		_set_stream(_stream_top.lerp(_stream_bottom, _tail / TAIL_S), _stream_bottom)
-	else:
-		stream.visible = false
+		_place_stream(delta)
+	streams.step(delta)
 
 
-func _place_stream() -> void:
-	var m: StandardMaterial3D = stream.material_override as StandardMaterial3D
-	var top: Vector3
-	var bottom: Vector3
+## The stream's lip, exit and landing for what pours now (art §25.1): the jar's rim along its tip into the bowl,
+## the jug's spout or a bag's lip into the jar.
+func _place_stream(delta: float) -> void:
+	var k: PourStreams.Kind
+	var spout: Vector3
+	var dir: Vector3
+	var land_y: float
+	var center: Vector3
+	var max_r: float
 	if _stream_kind == &"hooch" or _stream_kind == &"starter":
+		k = PourStreams.Kind.HOOCH if _stream_kind == &"hooch" else PourStreams.Kind.STARTER
 		var pivot: Vector3 = tip_pivot()
+		var tip := Basis(Vector3.BACK, deg_to_rad(_tip))
 		var lip := Vector3(-JarGeometry.INNER_RADIUS_M, lift_m() + JarGeometry.HEIGHT_M, 0.0)
-		top = pivot + Basis(Vector3.BACK, deg_to_rad(_tip)) * (lip - pivot)
+		spout = pivot + tip * (lip - pivot)
+		dir = tip * Vector3.LEFT
 		var spot: Node3D = HandFeedProps.find(props, HandFeedProps.SPOT_POUR_BOWL)
-		bottom = spot.position if spot != null else HandFeedProps.POS[HandFeedProps.SPOT_POUR_BOWL]
+		center = spot.position if spot != null else HandFeedProps.POS[HandFeedProps.SPOT_POUR_BOWL]
+		land_y = _pile_top_y()
+		max_r = _bowl_inner_r - STREAM_BOWL_GAP_M
 		var tint: Color = visuals.tint if visuals != null else Color.WHITE
-		m.albedo_color = HOOCH_COLOR if _stream_kind == &"hooch" \
-				else Color(FILL_BASE.r * tint.r, FILL_BASE.g * tint.g, FILL_BASE.b * tint.b)
+		streams.set_paste_color(Color(FILL_BASE.r * tint.r, FILL_BASE.g * tint.g, FILL_BASE.b * tint.b))
 	elif _carries.has(_stream_kind):
 		var c: Carry = _carries[_stream_kind]
-		top = carry_lip(c, c.u)
-		bottom = Vector3(top.x, _surface_y(), top.z)
-		m.albedo_color = WATER_COLOR if c.flour == &"" else HandFeedProps.FLOUR_DRY.get(c.flour, WATER_COLOR)
+		k = PourStreams.Kind.WATER if c.flour == &"" else PourStreams.Kind.FLOUR
+		spout = carry_lip(c, c.u)
+		var axis: Vector3 = carry_pose(c).basis * c.face_local
+		dir = PourStreams.exit_dir(axis, PourStreams.EXIT_DOWN_DEG[k])
+		land_y = _surface_y()
+		center = Vector3.ZERO
+		max_r = JarGeometry.INNER_RADIUS_M - STREAM_GLASS_GAP_M
+		if c.flour != &"":
+			streams.set_flour_color(HandFeedProps.FLOUR_DRY.get(c.flour, Color.WHITE))
 	else:
-		stream.visible = false
 		return
-	_stream_top = top
-	_stream_bottom = bottom
-	_set_stream(top, bottom)
+	var v: Vector3 = PourStreams.aim(spout, dir, PourStreams.EXIT_SPEED[k], land_y, center, max_r)
+	streams.pour(k, spout, v, land_y, _stream_rate, delta)
 
 
-func _set_stream(top: Vector3, bottom: Vector3) -> void:
-	var len_m: float = top.distance_to(bottom)
-	if len_m < 0.002:
-		stream.visible = false
-		return
-	var y_axis: Vector3 = (top - bottom) / len_m
-	var w: float = clampf(sqrt(maxf(_stream_rate, 1.0) / RATE_FAST_G_S), 0.5, 1.4)
-	var b := Basis(Quaternion(Vector3.UP, y_axis)) * Basis.from_scale(Vector3(w, len_m, w))
-	stream.transform = Transform3D(b, (top + bottom) * 0.5)
-	stream.visible = true
+## Where the discard lands: the top of the bowl's pile, or the bowl's floor while it is empty.
+func _pile_top_y() -> float:
+	var base: float = _rest[HandFeedProps.FILL].origin.y if _rest.has(HandFeedProps.FILL) else 0.0
+	var s: float = HandFeedProps.fill_scale(_fill_table, _sm_bowl)
+	return base + maxf(_fill_top_m * s, BOWL_FLOOR_M)
 
 
 # --- the shown values
@@ -1756,7 +1849,7 @@ func _finish_exit() -> void:
 	visuals = null
 	_reset_motion()
 	if props != null:
-		stream.visible = false
+		streams.cut()
 		_sm_bowl = 0.0
 		_pose_props()
 	if label != null:

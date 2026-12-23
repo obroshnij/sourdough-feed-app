@@ -14,6 +14,9 @@ var goal: VisualParams = VisualParams.new()
 var shown: VisualParams = VisualParams.new()
 var _vel: Dictionary[StringName, float] = {}
 var _tint_vel: Vector3 = Vector3.ZERO
+## True when the last set_goal() changed a field it copies straight through (PENDING_FIELDS). The spring never
+## sees those, so the caller shows the change itself.
+var pending_changed: bool = false
 
 
 ## Fields the spring moves (every float uniform; tint is handled per channel). A bool (6C's feed_active)
@@ -32,6 +35,12 @@ func set_goal(p: VisualParams) -> void:
 	shown.cover = goal.cover
 	shown.time_override = goal.time_override
 	shown.feed_active = goal.feed_active
+	# Fields T1 hasn't moved into UNIFORMS yet aren't eased: they follow the goal at once, so they never go stale.
+	pending_changed = false
+	for u: StringName in VisualParams.PENDING_FIELDS:
+		if shown.get(u) != goal.get(u):
+			pending_changed = true
+			shown.set(u, goal.get(u))
 
 
 ## Jump straight to the goal (first show, scrubber, end of a time-lapse).

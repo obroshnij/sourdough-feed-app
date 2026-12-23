@@ -11,11 +11,20 @@ const STARTER_SHADER: String = "res://src/view/shaders/starter.gdshader"
 ## art §24.7.5: Starter_Body's foot top, when the GLB has no starter_foot_top_m extra.
 const STARTER_FOOT_TOP_M: float = 0.004
 const LINER_SHADER: String = "res://src/view/shaders/liner.gdshader"
+## Phase 8 (art §25.8.1): the overflow smear on Overflow_Smear.
+const SMEAR_SHADER: String = "res://src/view/shaders/smear.gdshader"
 const LID_WOOD_SHADER: String = "res://src/view/shaders/lid_wood.gdshader"
 const COUNTER_SHADER: String = "res://src/view/shaders/counter.gdshader"
 const BACKDROP_SHADER: String = "res://src/view/shaders/backdrop.gdshader"
-## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1).
+## One wrap-around mask (art §24.2), so a turned jar never shows the same bubbles twice (SIDE_REPEATS 1). Phase 8
+## wave 2 binds side mask v2 (art §25.8.6: same size, scale, channels and wrap, about 60% coverage at rise 3.0 with
+## VisualMapper's side amounts); the Phase 7 wrap mask stays the fallback if v2 isn't in the build.
+const SIDE_MASK_V2: String = "res://assets/textures/starter_side_mask_v2.png"
 const SIDE_MASK: String = "res://assets/textures/starter_side_bubbles_wrap.png"
+## Close-up bubbles (art §25.2, D-128): p8_depth follows the camera's zoom, 0 up to CLOSE_FROM_ZOOM (the 1x home
+## view keeps its approved look) and 1 from CLOSE_FULL_ZOOM (the bubbles close-up is 1.6x, the held zoom 1x to 3x).
+const CLOSE_FROM_ZOOM: float = 1.1
+const CLOSE_FULL_ZOOM: float = 1.5
 const TOP_MASK: String = "res://assets/textures/starter_top_pits.png"
 const LINER_MASK: String = "res://assets/textures/starter_liner_streaks.png"
 const WALL_TEX: String = "res://assets/textures/kitchen_wall.png"
@@ -24,8 +33,10 @@ const WALL_NODE: StringName = &"Kitchen_Wall"
 const COUNTER_DETAIL: String = "res://assets/textures/counter_oak_detail.png"
 const LID_DETAIL: String = "res://assets/textures/lid_oak_detail.png"
 
-## Art #5F7458. Lifted a little: the Cycles reference reads light sage under its soft fill.
-const BAND_COLOR: Color = Color("#7A9271")
+## Direction B's butter (director's ruling, Phase 8 wave 2) on the live jar and on the share card: art's #D8B85A,
+## lifted as the sage was until its lit side reads about #DBC79E, as in art's plate (art §25.9.1). It was sage
+## #7A9271 (art #5F7458) through Phase 7.
+const BAND_COLOR: Color = Color("#D8C384")
 const ENAMEL_COLOR: Color = Color("#EFE7D8")
 const LINEN_COLOR: Color = Color("#E6DCCA")
 const TWINE_COLOR: Color = Color("#B79C74")
@@ -40,6 +51,16 @@ var floor_y: float = JarGeometry.FLOOR_Y_M
 
 var starter_mat: ShaderMaterial
 var liner_mat: ShaderMaterial
+## Phase 8 (art §25.8.1): starter that ran down the outside. Shown while VisualParams.spill_g > 0, except during a
+## feed (smear_blocked, set by World) and in the empty jar.
+var smear: MeshInstance3D
+var smear_mat: ShaderMaterial
+var smear_blocked: bool = false
+## True when side mask v2 is bound (art §25.8.6). The bubbles close-up's turn to the big bubble needs it.
+var side_mask_v2: bool = false
+## The starter's p8_depth now (set_close_depth).
+var close_depth: float = 0.0
+var _empty: bool = false
 var counter_mat: ShaderMaterial
 var backdrop_mat: ShaderMaterial
 var lid_mat: ShaderMaterial
@@ -82,6 +103,7 @@ func bind(model: Node3D) -> PackedStringArray:
 	liner = model.find_child(String(JarGeometry.NODE_LINER), true, false) as MeshInstance3D
 	band = model.find_child(String(JarGeometry.NODE_BAND), true, false) as MeshInstance3D
 	counter = model.find_child(String(JarGeometry.NODE_COUNTER), true, false) as MeshInstance3D
+	smear = model.find_child(String(JarGeometry.NODE_SMEAR), true, false) as MeshInstance3D
 	# Phase 8 (art §25.8.1): the brim starter and liner replace the old two, which stay in the GLB, hidden. The old
 	# meshes stay in use on the brim nodes while nothing reaches the shoulder (JarGeometry.BRIM_MESH_FROM_M).
 	var old_body: MeshInstance3D = model.find_child(String(JarGeometry.NODE_STARTER_OLD), true, false) as MeshInstance3D
@@ -106,7 +128,7 @@ func bind(model: Node3D) -> PackedStringArray:
 	var floor_node: Node3D = model.find_child(String(JarGeometry.NODE_FLOOR), true, false) as Node3D
 	if floor_node != null:
 		floor_y = floor_node.position.y
-	for mi: MeshInstance3D in [glass, starter, liner, band]:
+	for mi: MeshInstance3D in [glass, starter, liner, band, smear]:
 		if mi != null:
 			var extras: Dictionary = mi.get_meta("extras", {}) as Dictionary
 			contract_errors.append_array(JarGeometry.check_extras(StringName(mi.name), extras))
@@ -150,8 +172,10 @@ func _make_materials() -> void:
 	quality = QualityTier.new(ReflectionCubemap.get_shared())
 	starter_mat = ShaderMaterial.new()
 	starter_mat.shader = load(STARTER_SHADER) as Shader
-	starter_mat.set_shader_parameter(&"side_mask", load(SIDE_MASK) as Texture2D)
+	side_mask_v2 = ResourceLoader.exists(SIDE_MASK_V2)
+	starter_mat.set_shader_parameter(&"side_mask", load(SIDE_MASK_V2 if side_mask_v2 else SIDE_MASK) as Texture2D)
 	starter_mat.set_shader_parameter(&"top_mask", load(TOP_MASK) as Texture2D)
+	starter_mat.set_shader_parameter(&"p8_depth", close_depth)
 	liner_mat = ShaderMaterial.new()
 	liner_mat.shader = load(LINER_SHADER) as Shader
 	liner_mat.set_shader_parameter(&"liner_mask", load(LINER_MASK) as Texture2D)
@@ -170,6 +194,12 @@ func _make_materials() -> void:
 	if liner != null:
 		liner.material_override = liner_mat
 		liner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if smear != null:
+		smear_mat = ShaderMaterial.new()
+		smear_mat.shader = load(SMEAR_SHADER) as Shader
+		smear.material_override = smear_mat
+		smear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smear.visible = false
 	if glass != null:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var axis: Vector3 = glass.global_position if glass.is_inside_tree() else glass.position
@@ -297,11 +327,29 @@ func starter_materials() -> Array[ShaderMaterial]:
 	return [starter_mat, liner_mat]
 
 
+## Close-up bubbles' depth (art §25.2) for a camera zoom: 0 at the 1x home view, 1 from CLOSE_FULL_ZOOM.
+static func close_depth_for(zoom: float) -> float:
+	return smoothstep(CLOSE_FROM_ZOOM, CLOSE_FULL_ZOOM, zoom)
+
+
+## Sets the starter's p8_depth from the camera's zoom (World, every frame). QA's dbg_close_bubbles_off holds it at
+## 0. Only a change reaches the material.
+func set_close_depth(zoom: float) -> void:
+	var d: float = 0.0 if QualityTier.close_bubbles_off() else close_depth_for(zoom)
+	if is_equal_approx(d, close_depth) or starter_mat == null:
+		return
+	close_depth = d
+	starter_mat.set_shader_parameter(&"p8_depth", d)
+
+
 ## Shows a VisualParams. The band sits at the fed level (or at band_level_m while it snaps after a
 ## feed); the cover picks the visible lid node.
 func apply_visuals(p: VisualParams, band_level_m: float = -1.0) -> void:
 	visuals = p
 	StarterUniforms.apply(p, starter_materials())
+	if smear_mat != null:
+		StarterUniforms.apply_smear(p, smear_mat)
+	_update_smear()
 	_pick_meshes()
 	if pops != null:
 		pops.set_params(p)
@@ -364,8 +412,21 @@ func _jar_space(n: Node3D) -> Transform3D:
 	return t
 
 
-## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops.
+## The smear shows while the sim has spilled grams, except during a feed (which wipes it) and in the empty jar.
+func set_smear_blocked(blocked: bool) -> void:
+	smear_blocked = blocked
+	_update_smear()
+
+
+func _update_smear() -> void:
+	if smear != null:
+		smear.visible = visuals != null and visuals.spill_g > 0.0 and not smear_blocked and not _empty
+
+
+## The empty jar (after Discard, until Start again): no starter, no residue, no band, no pops, no smear.
 func set_empty(empty: bool) -> void:
+	_empty = empty
+	_update_smear()
 	for mi: MeshInstance3D in [starter, liner, band]:
 		if mi != null:
 			mi.visible = not empty
@@ -426,9 +487,14 @@ func set_tier(t: QualityTier.Tier) -> void:
 
 ## The per-renderer grade (ViewLook) and the light directions the glass highlights follow.
 func apply_look(look: ViewLook, key_dir: Vector3, rim_dir: Vector3) -> void:
-	for m: ShaderMaterial in starter_materials():
+	var graded: Array[ShaderMaterial] = starter_materials()
+	if smear_mat != null:
+		graded.append(smear_mat)
+		smear_mat.set_shader_parameter(&"clearcoat_on", look.clearcoat_on)
+	for m: ShaderMaterial in graded:
 		m.set_shader_parameter(&"grade_saturation", look.starter_saturation)
 		m.set_shader_parameter(&"grade_value", look.starter_value)
+	starter_mat.set_shader_parameter(&"key_dir_world", key_dir)
 	starter_mat.set_shader_parameter(&"backlight_k", look.backlight_k)
 	starter_mat.set_shader_parameter(&"clearcoat_on", look.clearcoat_on)
 	starter_mat.set_shader_parameter(&"pocket_tilt", look.pocket_tilt)

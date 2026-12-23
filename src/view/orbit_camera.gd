@@ -169,6 +169,9 @@ var starter_level_m: float = 0.030
 var starter_mid_y: float = 0.0245
 ## The visible cover's box at rest, in rig space (World sets it before a focus). Empty means no lid.
 var lid_box: AABB = AABB()
+## D-133 (D-079 amended for the view): World lifts the lid off for the mold close-up because no pitch down to
+## MOLD_PITCH_MIN sees the top past it (mold_blocked()). The close-up then looks at the real top from MOLD_PITCH.
+var mold_peek: bool = false
 var focus_target: StringName = &""
 
 var camera: Camera3D
@@ -397,13 +400,9 @@ func focus_pose(what: StringName) -> Pose:
 			var y: float = maxf(starter_mid_y, starter_top_y - 0.020)
 			return Pose.new(BUBBLES_YAW, BUBBLES_PITCH, home_dist / BUBBLES_DIST_M, Vector3(0.0, y, 0.0))
 		&"mold":
-			# Colony close-up (D-023): the top and the glass just above it, from the front left. The jar
-			# stays closed at mold (D-079), so when the lid would hide the top (a full jar), it looks
-			# lower, through the glass, 1 degree at a time.
-			var m := Pose.new(-20.0, MOLD_PITCH, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
-			while m.pitch > MOLD_PITCH_MIN and pose_hits(m, lid_box):
-				m.pitch -= 1.0
-			return m
+			# Colony close-up (D-023): the top and the glass just above it, from the front left. With the lid
+			# lifted off (mold_peek, D-133) it looks from MOLD_PITCH. Otherwise the jar stays closed (D-079).
+			return _mold_top_pose() if mold_peek else mold_search_pose()
 		&"surface":
 			var off_s := Vector3(0.0, 0.194, 0.0524)
 			return Pose.new(0.0, SURFACE_PITCH, home_dist / off_s.length(), Vector3(0.0, starter_top_y, -0.004))
@@ -417,6 +416,26 @@ func focus_pose(what: StringName) -> Pose:
 			# The orbit's start; it then turns DEV_ORBIT_DEG to end as far past home on the other side.
 			return Pose.new(HOME_YAW - DEV_ORBIT_DEG * 0.5, HOME_PITCH, 1.0 / DEV_DIST_MUL, home_target)
 	return home_pose()
+
+
+## The mold close-up on the real top from MOLD_PITCH, before any search.
+func _mold_top_pose() -> Pose:
+	return Pose.new(-20.0, MOLD_PITCH, home_dist / 0.17, Vector3(0.0, starter_top_y + 0.006, 0.0))
+
+
+## The mold close-up with the lid on (D-079): when the lid would hide the top (a full jar), it looks lower,
+## through the glass, 1 degree at a time, down to MOLD_PITCH_MIN.
+func mold_search_pose() -> Pose:
+	var m: Pose = _mold_top_pose()
+	while m.pitch > MOLD_PITCH_MIN and pose_hits(m, lid_box):
+		m.pitch -= 1.0
+	return m
+
+
+## D-133: true when even MOLD_PITCH_MIN can't see the top's center past the lid at rest (the top above about
+## 142 mm of fill). World then lifts the lid for the close-up.
+func mold_blocked() -> bool:
+	return pose_hits(mold_search_pose(), lid_box)
 
 
 ## Development under reduce motion: a still, wide 3/4 view (ux-design §10).

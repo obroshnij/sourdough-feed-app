@@ -37,7 +37,10 @@ const MISS_60_MS: float = 17.5
 ## PERF-6D's bars (test-plan §7): p95 33.4 ms or less, no frame over 50 ms after the entry.
 const BAR_P95_MS: float = 33.4
 const BAR_MAX_MS: float = 50.0
-const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,prop,prop_mm,jar_y_mm,cpu_ms,gpu_ms"
+## Phase 8 (architecture §18.9): `stream` is the pour flowing that frame (HandFeedView.stream_name(): water, flour,
+## starter or hooch, empty when none), appended last. It names the pour even while QualityTier's dbg_streams_off
+## hides it, so both arms of QA's A/B count the same frames.
+const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,prop,prop_mm,jar_y_mm,cpu_ms,gpu_ms,stream"
 
 var label: String = ""
 var refresh_hz: float = 60.0
@@ -175,10 +178,10 @@ func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictio
 	cpu_ms_list.append(cpu_ms)
 	gpu_ms_list.append(gpu_ms)
 	if keep_rows:
-		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%s,%.2f,%.2f,%.3f,%.3f" % [t, iv, delta_s * 1000.0,
+		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%s,%.2f,%.2f,%.3f,%.3f,%s" % [t, iv, delta_s * 1000.0,
 			cap, String(step), float(flags.get("props_in", 0.0)), int(flags.get("cam_move", false)),
 			int(flags.get("reframe", false)), int(flags.get("hf_anim", false)), int(flags.get("busy", false)),
-			String(worst_id), worst, float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms])
+			String(worst_id), worst, float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms, String(flags.get("stream", ""))])
 
 
 ## The prop that moved farthest in one frame, and how far (mm): [id, mm], [&"", 0] when none moved.

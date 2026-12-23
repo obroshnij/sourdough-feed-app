@@ -41,6 +41,13 @@ uniform float liquid = 0.0;
 // 0 means not given (StateLooks, older params): then u_level() is level_m * rise and hooch_th() keeps 6C's share.
 uniform float surface_m = 0.0;
 uniform float hooch_m = 0.0;
+// Phase 8 wave 2. spill_g and spill_dry drive the overflow smear (smear.gdshader, art §25.8.1); the starter and
+// liner only declare them so every VisualParams field has its uniform. side_density and side_size drive the side
+// bubble layer (art §25.8.6, D-131); 0 means not given, and the side keeps bubble_density and bubble_size.
+uniform float spill_g = 0.0;
+uniform float spill_dry = 0.0;
+uniform float side_density = 0.0;
+uniform float side_size = 0.0;
 
 // View only. authored_h comes from the GLB extras (starter_authored_height_m).
 uniform float authored_h = 0.030;
