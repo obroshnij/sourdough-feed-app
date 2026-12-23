@@ -3286,6 +3286,36 @@ On the Mac, on a fresh clone of the wave 3 merge:
 
 On the iPhone 13 Pro, with the user: MAN-P8.0 to MAN-P8.15 (§6), in the order of §6's "The iPhone session, in order", with the user's OK.
 
+**QA's Mac run, 2026-12-23 (Mac estimate), on `qa-p8-w3b`, which merges the base at 30d2f5c:**
+
+| Check | Tree | Result |
+|---|---|---|
+| `tests/run.sh --strict` | Fresh clone at 686c3ed, and the worktree at 34dd480 | Both "RUN: PASS (godot 1362 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)" and "SHARDS: perf alone, then 4 shards; 1362 passed, 0 failed, 0 skipped in 271 s wall". No import retry |
+| `sim.py vectors`, `sim.py trace` and `diff -rq` | Worktree at f6ab545. No file under `src/sim`, `tools/sim-reference` or `tests/golden` changed up to 686c3ed | "Checks: 2058 run, 0 failed"; "wrote 31 traces, 4619 rows", and `diff -rq` printed nothing |
+| `layout_matrix.sh` | Fresh clone at 686c3ed | "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate"; "TAPS: 15 sheet taps, 0 opened nothing, slowest frame in a tap 148 ms (iphone_se_3/t100/counter)". The Settings view now opens with the reminder on (T3b's 1a8cd4c), so the reminder time row is captured and checked, at 150% too |
+| `perf_6d_mac.sh --modes=all` | Fresh clone at 686c3ed, then the worktree at bfa5b14 with `--wait-quiet=300` | **NOISY, not a PASS.** Both exit 3. The second: "PERF_6D_RESULT NOISY hand, stream, close_bubbles: no trusted verdict on a busy machine (D-135); PASS assist" and "PERF_6D_MACHINE 14 of 14 windowed runs on a busy machine". No other Godot ran. macOS's Storage, corespotlightd, deleted (CacheDelete), contactsd and ANECompilerService took 60% to 495% CPU, with the disk 98% full. Hand's busy tries read 95.2% to 97.6% in one refresh and a prop step up to 18.1 mm, in line with T2's base at 97.66% under the same kind of load. The iPhone decides (OD-65): MAN-P8.7, steps 6 and 8 of the session |
+| `crumb_look_check.sh` | Fresh clone at 686c3ed | "CRUMB_LOOK_RESULT PASS (Mac estimate)", PORT worst 0.00 V points over 56 shots |
+| `build_sourdough_ios.sh --check` | Worktree at 34dd480 | "identical to the committed one" for the debug and release xcframeworks |
+| `release_flags_check.py` | Fresh clone at 686c3ed | "RELEASE_FLAGS_RESULT: PASS (9 flags, 0 failures; Mac, macOS 4.7.2.stable templates)" |
+| `export_ios_device.sh --verify` | Fresh clone at 686c3ed | "** BUILD SUCCEEDED **", unsigned, never installed. The PCK is 16,312 KiB |
+| Copy and catalog | Worktree at 34dd480 | `check_copy.py` "OK: ...", `build_catalog.py --check` "OK, up to date. src/i18n/en.csv: 877 strings" |
+| The greps | Worktree at 34dd480 | No `CARD_STAGE_SEASONED`; no `text_scale_chosen`, `_on_text_scale_chosen` or `TEXT_SCALES`; LINT-MASS green in the gate |
+
+The Mac sweep, with a temporary driver that isn't committed, on the 17 Pro Max at 440x956 and 1x, at 34dd480's code:
+- **Share:** the preview is ready at once, and the card shows the name, the stage and date, the Day badge, the jar, the state pill, the tallest rise, the place and temperature, and the wordmark.
+- **Offer card:** forced, because on the Mac it can't come due on its own (no plugin). "Not now" stores no reminder and marks the offer seen.
+- **Settings:** the reminder toggle, the time row, and the picker from 8:00 AM to 9:30 PM with a check on the chosen time.
+- **Start over:** the confirm screen with "Keep Bramble" as the primary, naming, and "Pick for me". After it, Day 1, at its peak, 150 g, and a new card.
+- **A brim-full feed:** the plate says "Full to the brim.", and the result card says "It may rise over the top.".
+- **The spill at 60x:** 6.2 g over by 10 sim minutes and 84.2 g by 120. The weight chip falls from 777 g to 692 g, and a streak shows down the glass.
+- **Held jar:** at 3×, the close-up bubbles and the spill show, "Closer" is disabled, and it turns.
+
+Two findings came from the sweep: QA-P8-13 and QA-P8-14 (§3D.1). Not seen on the Mac:
+- the offer card coming due on its own
+- any notification path
+- the pour streams by eye (at this size the jar's mouth sits behind the counter buttons)
+- any device number
+
 ---
 
 ## 11. Bug severity scale
