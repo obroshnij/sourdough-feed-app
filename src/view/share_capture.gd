@@ -108,12 +108,17 @@ func capture(request_id: int, size: Vector2i, visuals: VisualParams) -> void:
 		image.fill(CARD_COLOR)
 		drawn = false
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
-	last_probe = "[share] capture_ms %.1f, %dx%d, %s, tier %s, turn %.1f deg (Mac estimate)" % [ms, size.x, size.y,
-			"drawn" if drawn else "no renderer, flat card color", QualityTier.tier_name(_tier()), _turn_deg()]
+	last_probe = "[share] capture_ms %.1f, %dx%d, %s, tier %s, turn %.1f deg (%s)" % [ms, size.x, size.y,
+			"drawn" if drawn else "no renderer, flat card color", QualityTier.tier_name(_tier()), _turn_deg(), timing_label(OS.get_name())]
 	print(last_probe)
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null and bus.has_signal(BUS_READY):
 		bus.emit_signal(BUS_READY, request_id, image)
+
+
+## Where the timing in the probe line was measured: "device" on the phone, "Mac estimate" anywhere else (QA-P8-13).
+static func timing_label(os_name: String) -> String:
+	return "device" if os_name == "iOS" else "Mac estimate"
 
 
 ## False in the headless runner, where no frame is ever drawn (frame_post_draw never fires).
