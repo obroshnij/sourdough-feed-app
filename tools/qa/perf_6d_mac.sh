@@ -34,10 +34,26 @@
 # Frame times are printed only.
 # Needs a window: the Mac unlocked and awake (a locked Mac stalls a windowed run, test-plan §9.3). The game runs on
 # user://saves_qa_hand_feed in this checkout's own user:// (QA-P6-48), booted from the fixture, so no real save
-# changes. Writes build/qa/perf/<stamp>-mac-estimate/ (gitignored): <mode>.log, <mode>.gate.log and summary.txt.
+# changes. Writes build/qa/perf/<stamp>-mac-estimate/ (gitignored): <mode>.log, <mode>.gate.log, <mode>.load and
+# summary.txt.
+#
+# Load (D-135, test-plan §7 "A busy Mac"): the frame-time bars move with what else the Mac is doing, so every
+# windowed run is watched. Before it and every 2 s during it the script samples load1, the other Godot processes
+# and the other processes' CPU (everything outside the run's own process tree; WindowServer and kernel_task are
+# left out, they draw the run's window). A PERF_6D_LOAD line per run says quiet or BUSY. A run is BUSY when another
+# Godot process ran at any sample, the other processes' CPU reached BUSY_CPU (50%) at any sample, or load1 at the
+# start was at or over the Mac's performance core count. Before each windowed run it waits up to --wait-quiet
+# (60 s) for no other Godot and the other CPU under BUSY_CPU. The bars never change:
+#   - a PASS is a PASS, quiet or busy (load only adds misses);
+#   - a quiet FAIL is a FAIL;
+#   - a busy FAIL is a FAIL too when any reason is a code path (caps, focus, region, frames, a CPU cut);
+#   - a busy FAIL of only the frame-time bars (one refresh, prop step; PERF_6D_FAIL_KIND load) is tried again, up to
+#     --tries (3) in all for hand and assist: any try that passes is a PASS, a quiet try that fails is a FAIL, and
+#     when every try failed busy the mode is NOISY. An A/B mode that fails with any busy run is NOISY (no retries:
+#     5 runs each). NOISY is never a PASS: rerun on a quiet Mac. The iPhone is the real gate (OD-65).
+#     --busy-cpu=<percent> moves the CPU line (a higher one makes more runs quiet, so stricter).
 # Exit 0 on PASS, 1 on FAIL, 2 when it can't run (import, a crash, the timeout, no [feed] line), 3 when every
-# mode that ran passed but a requested mode gave no verdict (not available yet, or inconclusive). The default run
-# (hand, assist) never exits 3.
+# mode that ran passed but a requested mode gave no verdict (not available yet, inconclusive, or NOISY).
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
@@ -50,6 +66,10 @@ AB_DRIVER="vulkan"
 AB_RUNS=2
 BUBBLES_S=20
 TIER_FILE="src/view/quality_tier.gd"
+BUSY_CPU=50
+TRIES=3
+WAIT_QUIET=60
+PCORES="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo 4)"
 
 for a in "$@"; do
 	case "$a" in
@@ -61,7 +81,10 @@ for a in "$@"; do
 		--pace=*) PACE="${a#--pace=}" ;;
 		--fixture=*) FIXTURE="${a#--fixture=}" ;;
 		--max-fps=*) MAX_FPS="${a#--max-fps=}" ;;
-		-h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		--busy-cpu=*) BUSY_CPU="${a#--busy-cpu=}" ;;
+		--tries=*) TRIES="${a#--tries=}" ;;
+		--wait-quiet=*) WAIT_QUIET="${a#--wait-quiet=}" ;;
+		-h|--help) sed -n '2,56p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "unknown argument: $a (try --help)"; exit 2 ;;
 	esac
 done
@@ -101,7 +124,8 @@ godot_qa() { env "$QA_ENV" "$GODOT" "$@"; }
 
 echo "PERF-6D-mac, Mac estimate (not a device result). $(date '+%Y-%m-%d %H:%M')" | tee "$SUMMARY"
 echo "godot: $(godot_qa --version 2>/dev/null | head -1)  fixture: $FIXTURE  modes: $MODES  pace: $PACE s  max-fps: ${MAX_FPS:-none}" | tee -a "$SUMMARY"
-echo "machine: $(sysctl -n machdep.cpu.brand_string 2>/dev/null)  load: $(sysctl -n vm.loadavg 2>/dev/null)" | tee -a "$SUMMARY"
+echo "machine: $(sysctl -n machdep.cpu.brand_string 2>/dev/null)  load: $(sysctl -n vm.loadavg 2>/dev/null)  performance cores: $PCORES" | tee -a "$SUMMARY"
+echo "busy rule (D-135): another Godot, other CPU ${BUSY_CPU}% or more, or load1 $PCORES or more at the start; tries $TRIES; wait for quiet up to ${WAIT_QUIET} s" | tee -a "$SUMMARY"
 
 if ! godot_qa --headless --path "$ROOT" --import > "$OUT/import.log" 2>&1; then
 	echo "PERF_6D_RESULT ERROR import failed (see $OUT/import.log)" | tee -a "$SUMMARY"
@@ -114,16 +138,99 @@ run_godot() {
 		"$TIMEOUT_S" env "$QA_ENV" "$GODOT" "$@"
 }
 
-# PERF-6D: one feed in feed_pace's window, then its gate. Sets grc. $1 mode, $2 log, $3 gate|nogate, then the
-# command that opens the game.
+# D-135: one load sample. Prints "load1 other_godot other_cpu top_name top_cpu". Everything outside the process tree
+# rooted at $1 (0: none) counts as other; WindowServer and kernel_task are left out of the CPU (they draw the run's
+# window). ps's %CPU is macOS's decaying average.
+load_sample() {
+	local root="$1" l1
+	l1="$(sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}')"
+	ps -Ao pid=,ppid=,pcpu=,comm= | awk -v root="$root" -v l1="${l1:-0}" '
+		{ pid[NR] = $1; up[$1] = $2; cpu[NR] = $3
+		  c = $4; for (i = 5; i <= NF; i++) c = c " " $i
+		  k = split(c, a, "/"); name[NR] = a[k] }
+		END {
+			g = 0; s = 0; m = 0; t = "none"
+			for (i = 1; i <= NR; i++) {
+				p = pid[i]; mine = 0
+				while (p > 1) { if (p == root) { mine = 1; break }; p = up[p] }
+				if (mine) continue
+				if (name[i] == "Godot") g++
+				if (name[i] == "WindowServer" || name[i] == "kernel_task") continue
+				s += cpu[i]
+				if (cpu[i] > m) { m = cpu[i]; t = name[i] }
+			}
+			gsub(/ /, "_", t)
+			printf "%s %d %.1f %s %.1f\n", l1, g, s, t, m
+		}'
+}
+
+# Waits up to WAIT_QUIET s for no other Godot process and the other CPU under BUSY_CPU. Sets WAITED.
+wait_quiet() {
+	local l1 g cpu top topc
+	WAITED=0
+	while :; do
+		read -r l1 g cpu top topc <<< "$(load_sample 0)"
+		if [ "$g" = 0 ] && awk -v c="$cpu" -v b="$BUSY_CPU" 'BEGIN { exit !(c < b) }'; then return; fi
+		[ "$WAITED" -ge "$WAIT_QUIET" ] && return
+		sleep 5
+		WAITED=$((WAITED + 5))
+	done
+}
+
+# Runs a command in the background with a load sample before it and every 2 s while it runs, into $1. Returns the
+# command's exit code. The caller's redirections apply to the command.
+run_sampled() {
+	local lf="$1"
+	shift
+	load_sample 0 > "$lf"
+	"$@" &
+	local pid=$!
+	( while kill -0 "$pid" 2>/dev/null; do load_sample "$pid" >> "$lf"; sleep 2; done ) &
+	local spid=$!
+	wait "$pid"
+	local rc=$?
+	wait "$spid" 2>/dev/null
+	return $rc
+}
+
+# Reads a run's load file ($2) and prints its PERF_6D_LOAD line for run $1. Sets BUSY (0 or 1) and counts the run.
+RUNS=0
+BUSY_RUNS=0
+judge_load() {
+	local run="$1" lf="$2" line
+	line=$(awk -v bcpu="$BUSY_CPU" -v pc="$PCORES" -v waited="${WAITED:-0}" '
+		NR == 1 { l0 = $1; g0 = $2; c0 = $3 }
+		{ if ($1 > lmax) lmax = $1; if ($2 > gmax) gmax = $2; if ($3 >= cmax) { cmax = $3; top = $4; topc = $5 }; n++ }
+		END {
+			why = ""
+			if (gmax > 0) why = why sprintf("; %d other Godot", gmax)
+			if (cmax >= bcpu) why = why sprintf("; other CPU %.0f%% (top %s %.0f%%)", cmax, top, topc)
+			if (l0 >= pc) why = why sprintf("; load1 %.2f at the start, %d performance cores", l0, pc)
+			printf "%s: load1 %.2f at the start, max %.2f; other Godot %d at the start, max %d; other CPU %.0f%% at the start, max %.0f%% (top %s %.0f%%); %d samples; waited %d s for quiet; %s\n", \
+				"RUN", l0, lmax, g0, gmax, c0, cmax, top, topc, n, waited, (why == "" ? "quiet" : "BUSY (" substr(why, 3) ")")
+		}' "$lf")
+	echo "PERF_6D_LOAD ${line/RUN/$run}" | tee -a "$SUMMARY"
+	RUNS=$((RUNS + 1))
+	BUSY=0
+	case "$line" in *"BUSY ("*) BUSY=1; BUSY_RUNS=$((BUSY_RUNS + 1)) ;; esac
+}
+
+# Verdict codes, least to most severe: 0 PASS, 3 not available, 4 inconclusive, 5 NOISY, 1 FAIL, 2 ERROR.
+rank() { case "$1" in 0) echo 0 ;; 3|4) echo 1 ;; 5) echo 2 ;; 1) echo 3 ;; *) echo 4 ;; esac; }
+worse() { if [ "$(rank "$1")" -ge "$(rank "$2")" ]; then echo "$1"; else echo "$2"; fi; }
+
+# PERF-6D: one feed in feed_pace's window, then its gate. Sets grc (5 for a busy fail of only the frame-time bars)
+# and BUSY. $1 mode, $2 log, $3 gate|nogate, then the command that opens the game.
 feed_and_gate() {
 	local mode="$1" log="$2" gate="$3"
 	shift 3
 	local extra=()
 	[ -n "$MAX_FPS" ] && extra=(--max-fps="$MAX_FPS")
-	"$@" --fixture="$FIXTURE" --qa-hand-feed=open --pace="$PACE" --mode="$mode" \
+	wait_quiet
+	run_sampled "${log%.log}.load" "$@" --fixture="$FIXTURE" --qa-hand-feed=open --pace="$PACE" --mode="$mode" \
 		--ignore-focus-loss ${extra[@]+"${extra[@]}"} > "$log" 2>&1
 	local rc=$?
+	judge_load "$(basename "$log" .log)" "${log%.log}.load"
 	local errors
 	errors=$(grep -cE 'SCRIPT ERROR|Parse Error' "$log" | tr -d ' ')
 	echo "$(basename "$log" .log): exit=$rc script_errors=$errors log=$log" | tee -a "$SUMMARY"
@@ -136,15 +243,43 @@ feed_and_gate() {
 	godot_qa --headless --path "$ROOT" -s res://tests/perf/feed_pace_gate.gd -- --log="$log" --mode="$mode" \
 		${extra[@]+"${extra[@]}"} > "${log%.log}.gate.log" 2>&1
 	grc=$?
-	grep -E '^PERF_6D' "${log%.log}.gate.log" | tee -a "$SUMMARY"
-	if [ "$errors" != 0 ] && [ "$grc" = 0 ]; then
+	local kind
+	kind=$(sed -n 's/^PERF_6D_FAIL_KIND [^ ]* //p' "${log%.log}.gate.log" | tail -1)
+	if [ "$grc" = 1 ] && [ "$BUSY" = 1 ] && [ "$kind" = load ]; then
+		# D-135: not this mode's verdict yet. The line keeps its reasons under another name, so the summary never
+		# shows a FAIL that the verdict below overrules.
+		grep -E '^PERF_6D' "${log%.log}.gate.log" | grep -v '^PERF_6D_FAIL_KIND' \
+			| sed 's/^PERF_6D_RESULT FAIL /PERF_6D_BUSY_FAIL /' | tee -a "$SUMMARY"
+		grc=5
+	else
+		grep -E '^PERF_6D' "${log%.log}.gate.log" | grep -v '^PERF_6D_FAIL_KIND' | tee -a "$SUMMARY"
+	fi
+	if [ "$errors" != 0 ] && { [ "$grc" = 0 ] || [ "$grc" = 5 ]; }; then
 		echo "PERF_6D_RESULT FAIL $mode: $errors script errors in the run (Mac estimate)" | tee -a "$SUMMARY"
 		grc=1
 	fi
-	if [ "$rc" != 0 ] && [ "$grc" = 0 ]; then
+	if [ "$rc" != 0 ] && { [ "$grc" = 0 ] || [ "$grc" = 5 ]; }; then
 		echo "PERF_6D_RESULT ERROR $mode: the run exited $rc" | tee -a "$SUMMARY"
 		grc=2
 	fi
+}
+
+# hand or assist, best of TRIES while every fail is a busy one of only the frame-time bars (D-135). Sets grc.
+run_feed_mode() {
+	local mode="$1" try=1 log
+	while :; do
+		log="$OUT/$mode.log"
+		[ "$try" -gt 1 ] && log="$OUT/$mode.try$try.log"
+		feed_and_gate "$mode" "$log" gate run_godot --path "$ROOT" res://src/view/dev/feed_pace.tscn -- \
+			--csv="feed_pace_${mode}_${PACE}_$try.csv"
+		[ "$grc" = 5 ] && [ "$try" -lt "$TRIES" ] || break
+		try=$((try + 1))
+		echo "PERF_6D_RETRY $mode: try $try of $TRIES, the last failed only the frame-time bars on a busy machine" \
+			| tee -a "$SUMMARY"
+	done
+	[ "$grc" = 0 ] && [ "$try" -gt 1 ] && echo "PERF_6D $mode passed on try $try of $TRIES" | tee -a "$SUMMARY"
+	[ "$grc" = 5 ] && echo "PERF_6D_RESULT NOISY $mode: $try tries, each failed only the frame-time bars on a busy machine (Mac estimate). Not a PASS" \
+		| tee -a "$SUMMARY"
 }
 
 # Phase 8: is T2's switch in QualityTier yet? Prints the NOT AVAILABLE line when it isn't.
@@ -183,7 +318,7 @@ ab_order() {
 # stream: the hand feed with the pour streams off, then as shipped. Every on run also passes PERF-6D's hand gate.
 run_stream() {
 	switch_ready stream dbg_streams_off || { grc=3; return; }
-	local run value csv offs="" ons="" worst_on=0
+	local run value csv offs="" ons="" worst_on=0 busy_any=0
 	for run in $(ab_order); do
 		value=false
 		[[ "$run" = off* ]] && value=true
@@ -191,7 +326,8 @@ run_stream() {
 		[[ "$run" = on* ]] && gate=gate
 		feed_and_gate hand "$OUT/stream_$run.log" "$gate" "${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- \
 			--switch=dbg_streams_off="$value" --then=res://src/view/dev/feed_pace.tscn --csv="feed_pace_stream_$run.csv"
-		[ "$grc" -gt "$worst_on" ] && worst_on=$grc
+		worst_on=$(worse "$grc" "$worst_on")
+		[ "$BUSY" = 1 ] && busy_any=1
 		csv=$(sed -n 's/^FEED_PACE done \(.*\), active fps.*/\1/p' "$OUT/stream_$run.log" | tail -1)
 		case "$run" in
 			off*) offs="${offs:+$offs,}${csv:-missing_$run}" ;;
@@ -199,22 +335,29 @@ run_stream() {
 		esac
 	done
 	ab_gate stream "$offs" "$ons"
-	if [ "$worst_on" -gt 0 ] && [ "$grc" != 2 ]; then grc=$worst_on; fi
+	[ "$grc" = 1 ] && [ "$busy_any" = 1 ] && grc=5
+	grc=$(worse "$grc" "$worst_on")
+	[ "$grc" = 5 ] && echo "PERF_6D_RESULT NOISY stream: a busy machine in its runs (Mac estimate). Not a PASS" | tee -a "$SUMMARY"
 }
 
 # close_bubbles: held_capture at 3x with the close-up bubbles off, then as shipped.
 run_close_bubbles() {
 	switch_ready close_bubbles dbg_close_bubbles_off || { grc=3; return; }
-	local run value secs offs="" ons=""
+	local run value secs offs="" ons="" busy_any=0 rc
 	for run in $(ab_order); do
 		value=false
 		[[ "$run" = off* ]] && value=true
 		secs="$BUBBLES_S"
 		[ "$run" = warmup ] && secs=3
-		"${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- --switch=dbg_close_bubbles_off="$value" \
-			--then=res://tests/perf/held_capture.tscn --perf-log="$OUT/close_bubbles_$run.csv" --fixture="$FIXTURE" \
+		wait_quiet
+		run_sampled "$OUT/close_bubbles_$run.load" "${AB_GODOT[@]}" res://tests/perf/perf_switch.tscn -- \
+			--switch=dbg_close_bubbles_off="$value" --then=res://tests/perf/held_capture.tscn \
+			--perf-log="$OUT/close_bubbles_$run.csv" --fixture="$FIXTURE" \
 			--seconds="$secs" --base-seconds=3 > "$OUT/close_bubbles_$run.log" 2>&1
-		echo "close_bubbles_$run: exit=$? log=$OUT/close_bubbles_$run.log" | tee -a "$SUMMARY"
+		rc=$?
+		judge_load "close_bubbles_$run" "$OUT/close_bubbles_$run.load"
+		[ "$BUSY" = 1 ] && [ "$run" != warmup ] && busy_any=1
+		echo "close_bubbles_$run: exit=$rc log=$OUT/close_bubbles_$run.log" | tee -a "$SUMMARY"
 		grep -E '^PERF_SWITCH|^PERF_6B_ENV|^PERF_6B held_3x' "$OUT/close_bubbles_$run.log" | tee -a "$SUMMARY"
 		case "$run" in
 			off*) offs="${offs:+$offs,}$OUT/close_bubbles_$run.csv" ;;
@@ -222,17 +365,19 @@ run_close_bubbles() {
 		esac
 	done
 	ab_gate close_bubbles "$offs" "$ons"
+	[ "$grc" = 1 ] && [ "$busy_any" = 1 ] && grc=5
+	[ "$grc" = 5 ] && echo "PERF_6D_RESULT NOISY close_bubbles: a busy machine in its runs (Mac estimate). Not a PASS" \
+		| tee -a "$SUMMARY"
 }
 
 worst=0
 ran=""
 na=""
+noisy=""
 for mode in $MODES; do
 	grc=0
 	case "$mode" in
-		hand|assist)
-			feed_and_gate "$mode" "$OUT/$mode.log" gate run_godot --path "$ROOT" res://src/view/dev/feed_pace.tscn -- \
-				--csv="feed_pace_${mode}_${PACE}.csv" ;;
+		hand|assist) run_feed_mode "$mode" ;;
 		stream) run_stream ;;
 		close_bubbles) run_close_bubbles ;;
 		*) echo "PERF_6D_RESULT ERROR unknown mode $mode (hand, assist, stream, close_bubbles)" | tee -a "$SUMMARY"
@@ -242,9 +387,19 @@ for mode in $MODES; do
 		na="${na:+$na, }$mode ($([ "$grc" = 3 ] && echo "not available yet" || echo "inconclusive"))"
 		continue
 	fi
+	if [ "$grc" = 5 ]; then
+		noisy="${noisy:+$noisy, }$mode"
+		continue
+	fi
 	ran="${ran:+$ran, }$mode"
-	[ "$grc" -gt "$worst" ] && worst=$grc
+	worst=$(worse "$grc" "$worst")
 done
+echo "PERF_6D_MACHINE $BUSY_RUNS of $RUNS windowed runs on a busy machine (D-135; Mac estimate)" | tee -a "$SUMMARY"
+if [ -n "$noisy" ] && [ "$worst" = 0 ]; then
+	echo "PERF_6D_RESULT NOISY $noisy: failed only the frame-time bars, every time on a busy machine${ran:+; PASS $ran}${na:+; NO VERDICT: $na} (Mac estimate). Not a PASS: rerun on a quiet Mac. The iPhone is the gate (OD-65)" \
+		| tee -a "$SUMMARY"
+	exit 3
+fi
 case "$worst" in
 	0)
 		if [ -z "$na" ]; then

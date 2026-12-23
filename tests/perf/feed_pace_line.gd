@@ -204,6 +204,19 @@ static func failures(f: Dictionary, cap: int, valid: bool) -> PackedStringArray:
 	return out
 
 
+## D-135 (2026-12-23): which of failures()' reasons a busy Mac can cause. Only the frame-time bars move with load: the
+## prop step (a frame that slips a refresh carries a longer step) and the one-refresh share. Cap changes, the caps,
+## a lost focus, region changes, too few frames and a cut on the CPU are code paths, not load, so a run that fails
+## one of them fails whatever the machine was doing. True when `bad` is not empty and every reason is load-sensitive.
+static func load_sensitive_only(bad: PackedStringArray) -> bool:
+	if bad.is_empty():
+		return false
+	for reason: String in bad:
+		if not (reason.begins_with("prop step ") or reason.begins_with("one refresh ")):
+			return false
+	return true
+
+
 ## The Phase 7 fields as one report text: "tap 9.1 ms, begin cut 0.30 ms on gpu (copy 0.10, set 0.20), end cut none".
 ## Parts at 0 are left out. The tap's frame is a watch item, not a bar (QA-P6-58).
 static func phase7_text(f: Dictionary) -> String:
