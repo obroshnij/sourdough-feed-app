@@ -175,7 +175,8 @@ def render_icon(path, size, samples):
         "Starter_Body": bj.build_starter(coll, (m_starter,)),
         "Starter_Liner": bj.build_liner(coll, (m_liner,)),
         "Jar_Lid_Loose": bj.build_lid_loose(coll, (bj.mat_lid_wood(),)),
-        "Rubber_Band": bj.build_band(coll, (bj.mat_simple("M_Rubber_Band", bj.C["band"], 0.55, subsurf=0.1),)),
+        # The signed-off icon (art-direction 23) keeps its sage band; a B icon is an open decision (25.9.1).
+        "Rubber_Band": bj.build_band(coll, (bj.mat_simple("M_Rubber_Band", bj.C["band_sage"], 0.55, subsurf=0.1),)),
         "Counter": bj.build_counter(coll, (bj.mat_counter(),)),
     }
     bj.add_starter_shape_modifier(objs["Starter_Body"], bj.mat_mold_fuzz())

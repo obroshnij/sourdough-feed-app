@@ -191,7 +191,8 @@ C = {
     "linen":        "#E6DCCA",
     "linen_stripe": "#8E9F86",
     "twine":        "#B79C74",
-    "band":         "#5F7458",
+    "band":         "#D8B85A",   # B's butter (D-133), the live jar's and the card's band, for every preview
+    "band_sage":    "#5F7458",   # Phases 2 to 7: jar_v0.glb's placeholder (byte-identical GLB) and the app icon
     "counter_lt":   "#D2C09E",   # pale oak butcher block
     "counter_dk":   "#B19B76",
     "tile_a":       "#A3B69F",   # authored greener: warm key light pulls it toward khaki
@@ -2056,6 +2057,8 @@ def setup_render(samples, scale):
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGB"
     sc.render.film_transparent = False
+    # Public repo: Blender writes the .blend's absolute path into each image's metadata ("File") by default.
+    sc.render.use_stamp_filename = False
     vs = sc.view_settings
     try:
         vs.view_transform = "AgX"
@@ -2326,7 +2329,9 @@ def main():
     m_enamel = mat_enamel()
     m_linen = mat_linen()
     m_twine = mat_simple("M_Twine", C["twine"], 0.8, bump_scale=900.0, bump_strength=0.4)
-    m_band = mat_simple("M_Rubber_Band", C["band"], 0.55, subsurf=0.1)
+    # The GLB keeps the sage placeholder, so it stays byte-identical (Godot replaces the material). The .blend and
+    # the previews get B's butter right after the export (art-direction 25.9.1).
+    m_band = mat_simple("M_Rubber_Band", C["band_sage"], 0.55, subsurf=0.1)
     m_counter = mat_counter()
     setup_world()
 
@@ -2369,6 +2374,9 @@ def main():
         export_materials="EXPORT", export_image_format="NONE")   # placeholders only, no images
     mark_hidden(GLB_OUT, HIDDEN_NAMES)
     print("EXPORTED", GLB_OUT, os.path.getsize(GLB_OUT), "bytes, hidden:", ", ".join(HIDDEN_NAMES))
+    band_bsdf = [n for n in m_band.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled"][0]
+    band_bsdf.inputs["Base Color"].default_value = hexcol(C["band"])
+    print("BAND: the GLB keeps %s, the .blend and previews show %s" % (C["band_sage"], C["band"]))
     for n in HIDDEN_NAMES:
         objs[n].hide_render = True
 
