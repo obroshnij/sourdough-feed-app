@@ -53,6 +53,8 @@ var right_pill: SdButton = null
 var handle: Button = null
 var pour_tag: PropTag = null
 var tip_tag: PropTag = null
+## The bag and jug names (ux §26.10). Inside the controls box, so they show and hide with the controls.
+var bag_tags: BagTags = null
 ## The controls' box (pills, bar, tray): it slides and fades as one.
 var box: Control = null
 ## The counter visits so far, this one included (the handle's words, §25.5). UiRoot sets it.
@@ -80,6 +82,9 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(box)
+	bag_tags = BagTags.new()
+	box.add_child(bag_tags)
+	bag_tags.prop_rect = _rect
 	pills = HBoxContainer.new()
 	pills.name = "Pills"
 	pills.add_theme_constant_override(&"separation", int(PILL_SPACING))
@@ -231,6 +236,8 @@ func _process(_delta: float) -> void:
 	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them.
 	if not flow.is_assisting():
 		left_pill.disabled = not flow.can_do_it()
+	if box.visible:
+		place_bag_tags()
 	if pour_tag.visible and _pour_prop != &"":
 		pour_tag.show_text(pour_tag.label.text, _rect(_pour_prop), free_region(), pour_tag.global_position)
 	if tip_tag.visible and _tip_prop != &"":
@@ -363,6 +370,12 @@ func _on_pour_changed(op: StringName, flour_id: StringName, grams: float, hooch:
 	_pour_prop = StringName("bag_%s" % flour_id) if op == JarDraft.OP_POUR_FLOUR else TAG_PROPS.get(op, &"jar")
 	var region: Rect2 = free_region()
 	pour_tag.show_text(text, _rect(_pour_prop), region, Vector2(region.get_center().x, region.position.y + 40.0))
+
+
+## The bag names follow their props every frame the controls show: inside the free region, clear of the plate.
+func place_bag_tags() -> void:
+	var keep_out: Array[Rect2] = [plate.get_rect()]
+	bag_tags.place(free_region(), keep_out, box.position)
 
 
 ## A 3D tap while the controls show: the prop's name and verb for 1.5 s. Elsewhere nothing (§25.5).
