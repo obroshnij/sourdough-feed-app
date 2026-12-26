@@ -156,6 +156,30 @@ func test_away_summary_after_the_time_lapse() -> void:
 	check(ui.card.body_label.text.split("\n").size() <= ReturnSummary.MAX_LINES, "at most 3 rows")
 
 
+## The time-lapse's Skip button kept its old left edge when it moved to the bottom center, so half of it was off the
+## screen (found while recording the store video, Phase 9). Visible isn't enough: this measures where it is.
+func test_skip_is_whole_and_centered() -> void:
+	for device: String in ["iphone_se_375x667", "iphone_17e_390x844", "iphone_17_pro_max_440x956"]:
+		await boot("active", device)
+		session.on_background()
+		clock.advance(6 * 3600)
+		session.on_resume()
+		await wait(0.1)
+		check(session.get_last_catch_up().play_time_lapse, device + ": the time-lapse plays")
+		for pass_name: String in ["first layout", "laid out again"]:
+			var pill: Rect2 = ui.skip_pill.get_global_rect()
+			var screen: Rect2 = ui.get_global_rect()
+			var note: String = "%s, %s: Skip %s on %s" % [device, pass_name, pill, screen]
+			check(ui.skip_pill.visible and screen.encloses(pill), "whole, " + note)
+			check(absf(pill.get_center().x - screen.get_center().x) <= 1.0, "centered, " + note)
+			check(pill.size.x >= ui.skip_pill.get_combined_minimum_size().x, "wide enough for its word, " + note)
+			ui._relayout()
+			await wait(0.05)
+		ui.skip_pill.pressed.emit()
+		Bus.time_lapse_finished.emit()
+		await wait(0.4)
+
+
 func _bus_has(sig: StringName) -> bool:
 	var bus: Node = tree.root.get_node_or_null(^"Bus")
 	return bus != null and bus.has_signal(sig)

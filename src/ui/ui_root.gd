@@ -1132,6 +1132,9 @@ func _place_overlays() -> void:
 	card_slot.offset_top = top + CARD_GAP
 	card_slot.offset_bottom = bottom - CARD_GAP
 	skip_pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	# The preset keeps the old left and right edges. Both at the center, the button grows to each side from there.
+	skip_pill.offset_left = 0.0
+	skip_pill.offset_right = 0.0
 	skip_pill.offset_bottom = -(size.y - bottom) - CARD_GAP
 	skip_pill.offset_top = skip_pill.offset_bottom - skip_pill.custom_minimum_size.y
 	skip_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH

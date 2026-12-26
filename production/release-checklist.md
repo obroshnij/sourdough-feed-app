@@ -13,8 +13,9 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | The first-Share freeze | Merged (e263b6b). Not yet seen on the phone |
 | `{temp} °C` in the Place menu, and the cut-off text on the share card | Merged (bdfb7db) |
 | Safety wording in the notification, the journal and the support page | Merged (6d9a4d5) |
-| The help address on the game's Privacy page | The text is merged (32c037c). The page shows it with `t2-p9`'s next commit |
-| `python3 -I tools/build/check_release.py` after the last merge | PASS after 2827b03. Again after the last merge |
+| The help address on the game's Privacy page | Merged (32c037c, 1f3db4b) |
+| The time-lapse's Skip button, half off the left edge since Phase 3 | Fixed, with a test that measures its place on 3 phone sizes |
+| `python3 -I tools/build/check_release.py` after the last merge | PASS after the Skip fix. Again after any later change |
 | Tests for the changed parts, by `--filter`, and the 7 lints | With each merge |
 | Full test run | **Skipped at the user's request (D-144).** Last full pass: a9ec0af, 2026-12-26, before this phase's code changes |
 
@@ -49,6 +50,7 @@ One short session on the release build. Each check but the last takes under a mi
 | Share, first time after opening | No visible freeze |
 | Place, proofing box | The Warmth row shows a temperature |
 | Share card | The middle fact is whole |
+| Come back after more than an hour | The time-lapse plays, and Skip is whole and centered |
 | Larger text in iOS Settings, then back | The game follows it, nothing is cut off |
 | Start a new starter | The old one is in the journal |
 | 15 minutes of play | The phone stays comfortable to hold, and the battery drop is written down (OD-52) |
