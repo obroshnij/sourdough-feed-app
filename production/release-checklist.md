@@ -33,7 +33,7 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | Decision | Why it matters |
 |---|---|
 | ~~The app id~~: `io.github.obroshnij.sourdough` (D-145) | Done. It can't change after the first upload |
-| Which contact email to show in public | The user has one. It waits for a clear yes, because a public repo and web page can't be taken back. It goes only on the support page, never in the app or in this file |
+| ~~A contact email~~ | Done (D-146). It goes only on the support page |
 | Yes to publishing the privacy and support pages | The store page needs both addresses |
 | The EU trader statement | A legal statement, so only the user can make it |
 
