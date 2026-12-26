@@ -285,7 +285,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 ### Wave 2: the release candidate
 
 - App Store screenshots from the real game (art, ux).
-- QA's release checklist, then the full gate on a fresh clone.
+- The [release checklist](../production/release-checklist.md). ~~The full gate on a fresh clone~~: skipped by the user (D-144). Filtered tests, the lints and `check_release.py` run instead.
 - One short iPhone session on the release build: larger text, starting over, Copy and Cancel, the jar running over, and the first Share. Prepared from the Mac so each check takes under a minute.
 - 15 minutes of play for battery and heat (OD-52).
 
@@ -308,7 +308,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 
 ### Done when
 
-The gate is green on a fresh clone, the release build passes its phone session, the listing says only what the build does, and a TestFlight build has run on at least two other iPhone models.
+`check_release.py` and the filtered tests pass on the merged branch (D-144), the release build passes its phone session, the listing says only what the build does, and a TestFlight build has run on at least two other iPhone models.
 
 ### Not in Phase 9
 
