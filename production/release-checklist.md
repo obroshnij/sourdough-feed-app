@@ -33,7 +33,7 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | Decision | Why it matters |
 |---|---|
 | ~~The app id~~: `io.github.obroshnij.sourdough` (D-145) | Done. It can't change after the first upload |
-| A contact email made only for the game | It would be public. Apple's Support URL text asks for real contact information |
+| Which contact email to show in public | The user has one. It waits for a clear yes, because a public repo and web page can't be taken back. It goes only on the support page, never in the app or in this file |
 | Yes to publishing the privacy and support pages | The store page needs both addresses |
 | The EU trader statement | A legal statement, so only the user can make it |
 
@@ -56,7 +56,7 @@ One short session on the release build. Each check but the last takes under a mi
 
 Read from Apple's help pages on 2026-12-26, mostly as summaries. Confirm each one on screen.
 
-1. In App Store Connect, under Business, accept the latest agreement if it asks. No app can be added before that.
+1. ~~In App Store Connect, under Business, accept the latest agreement if it asks.~~ Done, the user says (2026-12-26).
 2. Add the app: platform iOS, the name "Sourdough Simulator", English (U.S.), the app id, and a SKU (any private code). This is also where we learn whether the name is taken.
 3. Open the archive in Xcode's Organizer and upload it.
 4. TestFlight: try the build on at least two other iPhone models. A build can be tested for 90 days. The first build for outside testers goes through Apple's review.
