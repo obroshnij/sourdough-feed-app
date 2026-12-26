@@ -1,6 +1,19 @@
 # Production board
 
-Owner: director (the only writer). Teammates report by message. Last updated 2026-12-22.
+Owner: director (the only writer). Teammates report by message. Last updated 2026-12-26.
+
+## Phase 9: release (branch `phase-9-release`, D-139)
+
+Plan in `roadmap.md` Phase 9.
+
+| Step | Owner | Status |
+|---|---|---|
+| PR #7, Phase 8 into `main` | the user | open, waiting for the user's merge |
+| Wave 1: the release build, version 1.0.0, no dev tools inside, the plugin's boot line | `t1-p9` | in progress on `t1-p9-release` |
+| Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | in progress on `t2-p9-share` |
+| Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, then the scientist | in progress on `narr-p9-store` |
+| Wave 2: screenshots, QA's release checklist, the phone session on the release build | art, ux, QA, the user | after wave 1 |
+| Wave 3: the Apple account, signing, TestFlight, submission | the user, director | waits for the user's decisions |
 
 ## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)
 
@@ -288,4 +301,4 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | 4. Polish and the rest of the MVP | Merged into `main` (PR #3) |
 | 5. Mobile validation | Merged into `main` (PR #4) |
 | 6. Hands-on starter care | Merged into `main` (PR #5, ceff11c) |
-| 7. Polish and fixes | In progress on `phase-7-polish` (D-126), PR #6 |
+| 7. Polish and fixes | Plan merged into `main` (PR #6); wave 1's fixes come with Phase 8 (PR #7) |

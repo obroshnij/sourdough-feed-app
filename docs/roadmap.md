@@ -270,6 +270,49 @@ Then one iPhone session with the user:
 - **Android (D-054) and store submission:** as in Phase 7.
 - **The dried smear down the glass** is P1. It ships if art's budget allows, else later.
 
+## Phase 9: Release (branch `phase-9-release`, D-139)
+
+The user called the game ready for release on 2026-12-26 and asked to start. iOS only (D-054), TestFlight before the App Store. No new features.
+
+### Wave 1: no paid account needed
+
+| Work | Owner |
+|---|---|
+| A release build of the iPhone app that installs on the user's phone, with version 1.0.0 and the app id outside the repo. Proof that no dev panel, dev flag or test scene is in it. The unused 32-bit shader copies, if they can go safely. A boot line for the plugin's state (QA-P8-16) | T1 |
+| The 0.4 s freeze on the first Share of a launch (D-136). Log lines for the held jar's frames and the feed's draw calls (QA-P8-16) | T2 |
+| The store listing rewritten for today's game, the age-rating answers corrected, and the text of the privacy policy and support pages | narrative, checked by the scientist |
+
+### Wave 2: the release candidate
+
+- App Store screenshots from the real game (art, ux).
+- QA's release checklist, then the full gate on a fresh clone.
+- One short iPhone session on the release build: larger text, starting over, Copy and Cancel, the jar running over, and the first Share. Prepared from the Mac so each check takes under a minute.
+- 15 minutes of play for battery and heat (OD-52).
+
+### Wave 3: with the user's Apple account
+
+- The user joins the Apple Developer Program and signs in to Xcode. Nobody else handles the Apple ID.
+- Distribution signing, the App Store Connect record, and a first TestFlight build on phones other than the 13 Pro.
+- The user confirms every store answer and submits, or tells the director to.
+
+### The user's decisions
+
+| Decision | Needed by |
+|---|---|
+| Join the Apple Developer Program | wave 3 |
+| App name, seller name, price, category | wave 3 |
+| The final app id. It can't change after the first upload | wave 3 |
+| Where the privacy and support pages live, and the contact address on them | wave 3 |
+| The age-rating answers, alcohol above all (D-075) | wave 3 |
+
+### Done when
+
+The gate is green on a fresh clone, the release build passes its phone session, the listing says only what the build does, and a TestFlight build has run on at least two other iPhone models.
+
+### Not in Phase 9
+
+Android (D-054), new features, and the kitchen wall's shape (D-049).
+
 ## Top risks
 
 | Risk | Mitigation |
