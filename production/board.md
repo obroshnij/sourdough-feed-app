@@ -8,7 +8,7 @@ Plan in `roadmap.md` Phase 9.
 
 | Step | Owner | Status |
 |---|---|---|
-| PR #7, Phase 8 into `main` | the user | open, waiting for the user's merge |
+| PR #7, Phase 8 into `main` | the user | merged 2026-12-26 |
 | Wave 1: the release build, version 1.0.0, no dev tools inside, the plugin's boot line | `t1-p9` | in progress on `t1-p9-release` |
 | Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | in progress on `t2-p9-share` |
 | Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, then the scientist | in progress on `narr-p9-store` |
