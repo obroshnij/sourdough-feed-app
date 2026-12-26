@@ -280,8 +280,12 @@ func _ready() -> void:
 
 ## Adds DeviceProbe when the game itself runs (DeviceProbe.wanted), never in tests, captures or a release.
 func _add_device_probe() -> void:
-	if OS.is_debug_build() and DeviceProbe.wanted(get_tree()):
-		add_child(DeviceProbe.new(self))
+	# By path: the release pack leaves src/view/dev out, and a script that names a missing class doesn't parse at all.
+	const DEVICE_PROBE: String = "res://src/view/dev/device_probe.gd"
+	if OS.is_debug_build() and ResourceLoader.exists(DEVICE_PROBE):
+		var probe: GDScript = load(DEVICE_PROBE) as GDScript
+		if probe.call(&"wanted", get_tree()):
+			add_child(probe.new(self) as Node)
 
 
 ## The Counter mesh moves from the jar's GLB to a fixed Set node, keeping where it is, so the counter
