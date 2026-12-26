@@ -151,3 +151,30 @@ func test_the_card_viewport_follows_art_and_leaves_the_live_jar_alone() -> void:
 	check(world.jar.glass.material_override == live_glass, "and its glass")
 	check(world.jar.starter_mat == live_starter and jar.starter_mat != live_starter, "and its own starter material")
 	card.free()
+
+
+## PERF-P8-SHARE (Phase 9): the backdrop's material outlives a picture. Only the card uses its shader, so a new one
+## per picture freed the shader with the viewport, and the engine froze the first Share until its pipelines were built.
+func test_the_backdrop_material_is_kept_between_pictures() -> void:
+	_new_world()
+	var v: VisualParams = StateLooks.look_for(&"at_peak")
+	var card: SubViewport = world.share.build(Vector2i(216, 270), v)
+	var first: Material = (card.get_node(^"Backdrop") as MeshInstance3D).material_override
+	card.free()
+	card = world.share.build(Vector2i(216, 270), v)
+	check(first != null and (card.get_node(^"Backdrop") as MeshInstance3D).material_override == first, "the same material")
+	check_eq((first as StandardMaterial3D).albedo_color, ShareCapture.backdrop_albedo(world.renderer), "in the same color")
+	card.free()
+
+
+## The warm-up runs once, on an idle screen only: the idle frame cap, and no finger or key down.
+func test_the_warm_up_waits_for_an_idle_screen() -> void:
+	check(ShareCapture.idle_for_warm_up(GameSession.IDLE_FPS, false), "idle and nothing pressed")
+	check(not ShareCapture.idle_for_warm_up(GameSession.IDLE_FPS, true), "not under a finger")
+	check(not ShareCapture.idle_for_warm_up(GameSession.ACTIVE_FPS, false), "not at the active cap")
+	check(not ShareCapture.idle_for_warm_up(0, false), "not before the session sets a cap")
+	_new_world()
+	world.share.warm_up()
+	check(not world.share.is_processing(), "it stops watching for good")
+	check(not world.share.warmed, "headless has nothing to warm")
+	check_eq(world.share.get_child_count(), 0, "and adds nothing")

@@ -29,6 +29,8 @@ extends RefCounted
 ##   begin cut, end cut  the CPU cost of the cut at the Feed tap (staging the counter away from it) and at the
 ##                       ending (QA-P6-57), from WorldView's CutCost: "begin cut 0.42 ms on gpu (copy 0.12, read
 ##                       0.00, convert 0.00, upload 0.00, set 0.30)", or "begin cut none" when no cut ran
+## Phase 9 field, after those (QA-P8-16, PERF-P8-DRAWS), left off when no draw calls were given (headless):
+##   most draw calls     the largest 3D (shadows included) and UI draw calls of any frame, the commit's included
 
 ## The props' entry: the counter view's 700 ms (HandFeedView.ENTRY_S), the frames PERF-6D lets hitch once.
 const ENTRY_S: float = 0.7
@@ -81,6 +83,8 @@ var rows: PackedStringArray = PackedStringArray()
 ## Bus.jar_region_changed between the feed's start and its ending (PERF-6D: 0). The main region coming back
 ## after the ending belongs to the way home, not to the feed (QA-P6-52), so region_changed() stops counting there.
 var region_changes: int = 0
+## The most draw calls in one frame: 3D (shadows included) and UI (QA-P8-16).
+var draws_max: Vector2i = Vector2i.ZERO
 
 var _start_us: int = -1
 var _last_us: int = -1
@@ -137,9 +141,10 @@ func region_changed() -> void:
 
 
 ## One drawn frame at `now_us`. `pos` holds the props' global positions by name (missing ones skip). `flags`
-## and the render times go into the CSV row only.
+## and the render times go into the CSV row only. `draws` is the frame's draw calls (3D, UI), from draw_calls().
 func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictionary[StringName, Vector3],
-		flags: Dictionary = {}, cpu_ms: float = 0.0, gpu_ms: float = 0.0) -> void:
+		flags: Dictionary = {}, cpu_ms: float = 0.0, gpu_ms: float = 0.0, draws: Vector2i = Vector2i.ZERO) -> void:
+	draws_max = draws_max.max(draws)
 	if _start_us < 0:
 		_start_us = now_us
 		_last_us = now_us
@@ -235,6 +240,28 @@ func cap_seconds() -> Dictionary[int, float]:
 	return out
 
 
+## "cap 120 24.3 s (refreshes 1x2888 2x16)", one per cap seen, lowest first.
+func caps_text() -> String:
+	var out: PackedStringArray = PackedStringArray()
+	var secs: Dictionary[int, float] = cap_seconds()
+	var keys: Array[int] = secs.keys()
+	keys.sort()
+	for c: int in keys:
+		out.append("cap %d %.1f s (refreshes %s)" % [c, secs[c], buckets_text(intervals_at_cap(c), refresh_hz)])
+	return ", ".join(out)
+
+
+## The refresh buckets as "1x2888 2x16", fewest refreshes first.
+static func buckets_text(intervals: PackedFloat64Array, hz: float) -> String:
+	var b: Dictionary[int, int] = refresh_buckets(intervals, hz)
+	var keys: Array[int] = b.keys()
+	keys.sort()
+	var out: PackedStringArray = PackedStringArray()
+	for k: int in keys:
+		out.append("%dx%d" % [k, b[k]])
+	return " ".join(out)
+
+
 func cap_changes() -> int:
 	var n: int = 0
 	for i: int in range(1, caps.size()):
@@ -276,18 +303,6 @@ func summary() -> Dictionary:
 
 func line() -> String:
 	var s: Dictionary = summary()
-	var caps_text: PackedStringArray = PackedStringArray()
-	var secs: Dictionary[int, float] = cap_seconds()
-	var keys: Array[int] = secs.keys()
-	keys.sort()
-	for c: int in keys:
-		var b: Dictionary[int, int] = refresh_buckets(intervals_at_cap(c), refresh_hz)
-		var bk: Array[int] = b.keys()
-		bk.sort()
-		var parts: PackedStringArray = PackedStringArray()
-		for k: int in bk:
-			parts.append("%dx%d" % [k, b[k]])
-		caps_text.append("cap %d %.1f s (refreshes %s)" % [c, secs[c], " ".join(parts)])
 	var commit_text: String = "commit %.1f ms" % commit_ms if commit_ms >= 0.0 else "commit n/a"
 	return ("[feed] %s: %d frames in %.1f s, p50 %.1f p95 %.1f p99 %.1f max %.1f ms, %s, staged %s, entry max %.1f"
 		+ " ms, after entry over 17.5 ms %d, over 33.4 ms %d, over 50 ms %d; %s; cap changes %d; %.0f Hz screen; prop"
@@ -295,11 +310,12 @@ func line() -> String:
 		+ " p95 %.2f max %.2f ms, %s") % [label,
 		int(s["frames"]), float(s["total_s"]), float(s["p50"]), float(s["p95"]), float(s["p99"]), float(s["max"]),
 		commit_text, "yes" if staged else "no", float(s["entry_max"]), int(s["over_17"]), int(s["over_33"]),
-		int(s["over_50"]), ", ".join(caps_text), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
+		int(s["over_50"]), caps_text(), cap_changes(), refresh_hz, float(s["prop_max_mm"]),
 		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", prop_refresh_max_mm,
 		String(prop_refresh_max_id) if prop_refresh_max_id != &"" else "none", region_changes,
 		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)] \
-		+ (", " + look if not look.is_empty() else "") + ", " + phase7_text()
+		+ (", " + look if not look.is_empty() else "") + ", " + phase7_text() \
+		+ (", " + draws_text() if draws_max != Vector2i.ZERO else "")
 
 
 ## The Phase 7 fields, last on the line: "tap 9.1 ms, begin cut ..., end cut ..." (QA-P6-58, QA-P6-57). "tap"
@@ -307,6 +323,18 @@ func line() -> String:
 func phase7_text() -> String:
 	return "%s, %s, %s" % ["tap %.1f ms" % tap_ms if tap_ms >= 0.0 else "tap n/a",
 		CutCost.text_of(cut_begin, "begin"), CutCost.text_of(cut_end, "end")]
+
+
+## "most draw calls 3D 27, UI 14", or "draw calls n/a" with no renderer.
+func draws_text() -> String:
+	return "draw calls n/a" if draws_max == Vector2i.ZERO else "most draw calls 3D %d, UI %d" % [draws_max.x, draws_max.y]
+
+
+## The last drawn frame's draw calls for record(): 3D (visible and shadow) and UI.
+static func draw_calls(vp: Viewport) -> Vector2i:
+	return Vector2i(vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		+ vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))
 
 
 ## "GPU p50 .. ms" when the driver gave any GPU time, else "GPU n/a" (Metal: no timestamp queries).

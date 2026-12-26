@@ -85,6 +85,7 @@ func _build_content(box: VBoxContainer) -> void:
 	dial = Stepper.new()
 	dial.name = "Warmth"
 	dial.format_key = &"PLACE_TEMP_C"
+	dial.value_arg = "temp"
 	_dial_row.add_child(dial)
 	dial.value_changed.connect(_on_dial_changed)
 	_dial_timer = Timer.new()
