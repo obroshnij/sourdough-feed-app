@@ -321,6 +321,7 @@ A lead line in the title style (60), then one short paragraph per key (120), in 
 | `PRIVACY_BODY_4` | The warning alert and share reminder come only if you allow them. Your phone schedules both. Nothing is sent. | 120 |
 | `PRIVACY_BODY_5` | Your phone's own backups, like iCloud Backup, can include the game's save, as they can for any app. | 120 |
 | `PRIVACY_BODY_6` | To remove it from this phone, use Erase all data in Settings, or delete the app. | 120 |
+| `PRIVACY_BODY_7` | Full privacy policy, and how to reach us: obroshnij.github.io/sourdough-feed-app | 120 |
 
 `PRIVACY_BODY_5` is there so `_3` never overclaims: iOS device backups can copy app data, and that's the phone's doing, not the game's. Never write "there's no copy anywhere". `_6` says "from this phone" for the same reason: until T1 reports on iOS backups, the page doesn't claim the data exists nowhere else after an erase (D-074). If a network feature is ever added, this page changes in the same commit.
 
@@ -328,6 +329,10 @@ A lead line in the title style (60), then one short paragraph per key (120), in 
 - `PRIVACY_BODY_3` keeps fact F3 and adds sharing. "The game sends nothing" stays true: the game hands one image to iOS's share sheet at the player's tap, gets back only "completed" or not, and never learns where it went (architecture §18.1). "Where you send it" covers every choice in that sheet, Save Image included. It says "starter and its journal" rather than listing settings, to fit the 120.
 - `PRIVACY_BODY_4` covers both notification kinds (F4). It says "come only if you allow them" rather than "off unless you turn it on", because the share reminder's stored intent starts on, and nothing is scheduled until the player answers the offer card (or sets the toggle in Settings) and iOS allows it (mechanics §17.3, §3.2). "Allow" covers both steps. "Your phone schedules both" keeps the on-device fact.
 - `PRIVACY_BODY_2` ("never uses the internet") stays true of the game. Whatever app the player picks in the share sheet is that app's doing.
+
+**Phase 9 (D-142).** `PRIVACY_BODY_7` puts the policy and a way to make contact inside the game (guidelines 5.1.1(i) and 1.5). It's plain text and not a link, because the game never opens web addresses (LINT-NET). The address is the short index page, [`store/index.md`](store/index.md), which links to both pages. No email address in the game, ever: that is on the support page only.
+- **Keep the words before the address about this long.** They fill the first line, so the address gets a line of its own. Measured with Godot's TextServer at 16 pt, for widths from 303 to 408 pt, which covers the SE and the 17 Pro Max. A shorter opening ("Full privacy policy and help:") split the address after the slash. The address alone is 286 pt wide.
+- At the larger text sizes the address can still break, after the slash or a hyphen. A label of its own would not stop that on the SE.
 
 ### 3.6 Credits and licenses (Phase 5)
 
@@ -1550,4 +1555,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **Phase 8 docs pass, 2026-12-23 (matched to the build at `032c2fc`):** §3.10 now says restart naming ends on the usual `NAME_DONE_TOAST`, with no restart page and no sympathy or joke (the director accepted T3b's build). §3.2 gives the share toggle's states: on only when reminders are planned, off before the offer is answered, and on or off in Settings answers the offer (the coordinator's ruling, built in T3b's 1a8cd4c and merged at `4d8aee5`), and the denied row keeps Open iOS Settings on the warning alert row. §3.5's `PRIVACY_BODY_4` note, §3.9's caption, `SHARE_FAILED` and Day sticker notes, and §15.1's offer card and tap rules follow ux §26.4 and §26.5 as built. No key or text changed in that pass (af8c361). Then, at `4d8aee5`, the four text size keys left over from the old row retire with the coordinator's OK (§3.2): `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE` and `_LARGEST`. The catalog drops from 881 to 877 strings.
 
-**Phase 9, 2026-12-26 (the release check of every string against the build):** three lines changed. `REASON_MASS` pointed to ratios that 6D removed (§3.1). `MEMORIAL_CAUSE_UNFED` loses its day count, which could be 0 ([`narrative.md`](narrative.md) §9.3), and `NOTIF_WARNING_BODY` says to check for mold before feeding (§15), both D-142. No key is added or removed. The other findings are listed in [`store-listing.md`](store-listing.md) §5.2.
+**Phase 9, 2026-12-26 (the release check of every string against the build):** three lines changed. `REASON_MASS` pointed to ratios that 6D removed (§3.1). `MEMORIAL_CAUSE_UNFED` loses its day count, which could be 0 ([`narrative.md`](narrative.md) §9.3), and `NOTIF_WARNING_BODY` says to check for mold before feeding (§15), both D-142. One key is added, `PRIVACY_BODY_7` (§3.5), so the catalog has 878 strings. The other findings are listed in [`store-listing.md`](store-listing.md) §5.2.

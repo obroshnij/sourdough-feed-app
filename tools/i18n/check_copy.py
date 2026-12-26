@@ -90,7 +90,8 @@ START_BAD = re.compile(r"(?<![a-z])(abandon\w*|unsafe|give up|gave up|giving up|
 # shipped font's own advance widths (hmtx, no kerning): they match ux's Godot TextServer
 # measurements at wght 400 within 1% (COUNTER_NOTE_DRY_TAP 579 pt here, 576 pt in Godot).
 FONT = "assets/fonts/figtree/Figtree-Variable.ttf"
-WRAP_RULES = [(re.compile(r"^COUNTER_NOTE_\w+_TAP$"), 16, 307, 2)]
+WRAP_RULES = [(re.compile(r"^COUNTER_NOTE_\w+_TAP$"), 16, 307, 2),
+              (re.compile(r"^PRIVACY_BODY_7$"), 16, 307, 2)]  # the address on a line of its own
 
 
 def font_metrics(path: Path) -> tuple[dict[int, int], list[int], int]:

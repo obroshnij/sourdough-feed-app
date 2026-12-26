@@ -620,6 +620,7 @@ PRIVACY_BODY_3,Your starter and its journal stay on this phone. The game sends n
 PRIVACY_BODY_4,The warning alert and share reminder come only if you allow them. Your phone schedules both. Nothing is sent.
 PRIVACY_BODY_5,"Your phone’s own backups, like iCloud Backup, can include the game’s save, as they can for any app."
 PRIVACY_BODY_6,"To remove it from this phone, use Erase all data in Settings, or delete the app."
+PRIVACY_BODY_7,"Full privacy policy, and how to reach us: obroshnij.github.io/sourdough-feed-app"
 PRIVACY_TITLE,Privacy
 REACT_FEED_AT_PEAK,Fed right at its peak. Nicely timed.
 REACT_FEED_ENERGETIC,Fed. It seems delighted with the new flour.
