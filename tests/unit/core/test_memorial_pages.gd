@@ -107,7 +107,9 @@ func _check_page(m: Memorial, loss: Loss, tag: String) -> void:
 	for key: StringName in keys:
 		check(TranslationServer.translate(key) != key, tag + ": %s is in the catalog" % key)
 	var cause: String = Keys.format(m.cause_key(), m.cause_args())
-	check(cause.contains(" %d days " % m.unfed_days) and not cause.contains("{"), tag + ": " + cause)
+	# D-142: the line names mold and shows no day count, because the count can be 0. unfed_days is checked above.
+	check_eq(m.cause_key(), &"MEMORIAL_CAUSE_UNFED", tag + ": the mold cause line, not the retired one")
+	check(cause.contains("mold") and not cause.contains("days") and not cause.contains("{"), tag + ": " + cause)
 	var dates: String = Keys.format(&"MEMORIAL_DATES", m.dates_args())
 	check(not dates.contains("{"), tag + ": " + dates)
 
