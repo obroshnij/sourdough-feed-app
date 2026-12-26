@@ -5,6 +5,8 @@ extends CoreCase
 
 const RELEASE: String = "iOS release"
 const DAILY: String = "iOS"
+## D-145. The store knows the app by this id, so it can't change after the first upload.
+const STORE_ID: String = "io.github.obroshnij.sourdough"
 ## The one file under src/**/dev that ships: Session reads DevFlags in every build, and it parses to nothing in release.
 const SHIPS: PackedStringArray = ["res://src/core/dev/dev_flags.gd"]
 
@@ -14,11 +16,17 @@ func test_the_release_preset_is_the_daily_one_without_dev_files() -> void:
 	var release: Dictionary = _preset(RELEASE)
 	if not check(not daily.is_empty() and not release.is_empty(), "both presets exist"):
 		return
-	for key: String in ["name", "runnable", "export_path", "exclude_filter"]:
+	for key: String in ["name", "runnable", "export_path", "exclude_filter", "application/bundle_identifier"]:
 		check(daily.has(key) and release.has(key), "both have %s" % key)
 		daily.erase(key)
 		release.erase(key)
 	check_eq(release, daily, "every other setting is the same, so what we test daily is what ships")
+
+
+func test_only_the_release_preset_has_the_store_id() -> void:
+	for p: Dictionary in _presets():
+		var id: String = str(p.get("application/bundle_identifier" if p["platform"] == "iOS" else "package/unique_name", ""))
+		check_eq(id, STORE_ID if p["name"] == RELEASE else "com.example.sourdough", "%s: its id" % p["name"])
 
 
 func test_the_release_preset_leaves_every_dev_file_out() -> void:
