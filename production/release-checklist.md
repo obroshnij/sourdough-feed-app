@@ -9,12 +9,12 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | Step | State |
 |---|---|
 | Release build with no development tools inside, version 1.0.0 | Merged (286d80e). Built unsigned |
-| An archive Xcode can upload (`--release --archive`) | In progress, `t1-p9` |
+| An archive Xcode can upload: `tools/build/export_ios_device.sh --release --archive --build=1` | Merged (2827b03). Proven unsigned. The signed one waits for the phone session |
 | The first-Share freeze | Merged (e263b6b). Not yet seen on the phone |
 | `{temp} °C` in the Place menu, and the cut-off text on the share card | Merged (bdfb7db) |
 | Safety wording in the notification, the journal and the support page | Merged (6d9a4d5) |
 | The help address on the game's Privacy page | The text is merged (32c037c). The page shows it with `t2-p9`'s next commit |
-| `python3 -I tools/build/check_release.py` after the last merge | PASS at 6f6fdeb. Again after the last merge |
+| `python3 -I tools/build/check_release.py` after the last merge | PASS after 2827b03. Again after the last merge |
 | Tests for the changed parts, by `--filter`, and the 7 lints | With each merge |
 | Full test run | **Skipped at the user's request (D-144).** Last full pass: a9ec0af, 2026-12-26, before this phase's code changes |
 
@@ -62,7 +62,8 @@ Read from Apple's help pages on 2026-12-26, mostly as summaries. Confirm each on
 3. Open the archive in Xcode's Organizer and upload it.
 4. TestFlight: try the build on at least two other iPhone models. A build can be tested for 90 days. The first build for outside testers goes through Apple's review.
 5. Fill in the store page from section 2. South Korea may ask for a business number. If it does, Korea waits (D-141).
-6. Choose the release option. Suggested: "Manually release this version", so the user picks the day.
-7. Submit for review. The user presses the button.
+6. Export compliance: the app says it uses no encryption that needs an answer (`ITSAppUsesNonExemptEncryption` is false). The user confirms it.
+7. Choose the release option. Suggested: "Manually release this version", so the user picks the day.
+8. Submit for review. The user presses the button.
 
 Not confirmed yet: which fields Apple requires before the first submission, whether the app id has to be registered first, and whether an individual account can add internal testers. The pages we read didn't say it clearly.
