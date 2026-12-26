@@ -11,8 +11,8 @@ Plan in `roadmap.md` Phase 9.
 | PR #7, Phase 8 into `main` | the user | merged 2026-12-26 |
 | Wave 1: the release build, version 1.0.0, no dev tools inside, the plugin's boot line | `t1-p9` | in progress on `t1-p9-release` |
 | Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | in progress on `t2-p9-share` |
-| Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, then the scientist | in progress on `narr-p9-store` |
-| Started early at the user's request: 6 App Store screenshots (1320 x 2868) and one app preview video (886 x 1920, 22 to 28 s), all from the real game | `art-p9`, captions `narr-p9` | in progress on `art-p9-store` |
+| Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, `sci-p9` | merged as drafts (1a68097); the scientist's changes are being applied on `narr-p9-store` |
+| Started early at the user's request: 7 App Store screenshots (1320 x 2868) and one app preview video (886 x 1920, 22 to 28 s), all from the real game | `art-p9`, captions `narr-p9` | in progress on `art-p9-store` |
 | Wave 2: QA's release checklist, the phone session on the release build | QA, the user | after wave 1 |
 | Wave 3: signing, TestFlight, submission. Account, seller, price, name and pages are settled (D-140) | the user, director | after wave 2 |
 
