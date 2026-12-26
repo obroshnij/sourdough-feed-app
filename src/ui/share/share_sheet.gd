@@ -157,6 +157,8 @@ func _format(key: StringName, args: Dictionary) -> String:
 
 
 func _on_open() -> void:
+	ShareTrace.begin()
+	var u: int = ShareTrace.now()
 	if session != null:
 		card = session.share_card()
 	SessionSeam.listen(session, &"state_changed", _on_state_changed)
@@ -165,6 +167,7 @@ func _on_open() -> void:
 	preview.modulate.a = 0.0
 	_show_failed(false)
 	_show_card_words()
+	ShareTrace.part("card data", u)
 	_request_picture()
 	set_process(true)
 
@@ -178,6 +181,7 @@ func close() -> void:
 
 ## Drops every pending answer and lets the frame cap go.
 func _end_flow() -> void:
+	ShareTrace.end("closed")
 	request_id += 1
 	phase = Phase.IDLE
 	ring.visible = false
@@ -254,7 +258,9 @@ func _on_picture_ready(id: int, image: Image) -> void:
 	if id != request_id or not is_open() or phase != Phase.WAITING or card == null:
 		return
 	phase = Phase.COMPOSING
+	var u: int = ShareTrace.now()
 	card_view.show_card(card, image)
+	ShareTrace.part("card words", u)
 	var img: Image = await card_view.card_image(image)
 	if id != request_id or not is_open():
 		return
@@ -262,16 +268,20 @@ func _on_picture_ready(id: int, image: Image) -> void:
 		_picture_failed()
 		return
 	card_image = img
+	u = ShareTrace.now()
 	preview.texture = ImageTexture.create_from_image(img)
+	ShareTrace.part("card texture", u)
 	_fade_card_in()
 	phase = Phase.READY
 	ring.visible = false
 	done_button.disabled = false
 	_hold_cap(false)
+	ShareTrace.end("ready")
 
 
 ## ux §26.4 3d: no picture in 5 s. Share asks for a new one.
 func _picture_failed() -> void:
+	ShareTrace.end("no picture")
 	phase = Phase.NO_PICTURE
 	ring.visible = false
 	done_button.disabled = false

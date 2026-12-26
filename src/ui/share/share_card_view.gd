@@ -498,5 +498,7 @@ func card_image(jar: Image) -> Image:
 	await get_tree().process_frame
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	var u: int = ShareTrace.now()
 	var img: Image = get_texture().get_image()
+	ShareTrace.part("card readback", u)
 	return img

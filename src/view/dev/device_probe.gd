@@ -17,7 +17,14 @@ extends Node
 ##                             end of their exit (FeedFrameTrace), with the time at each frame cap and each frame
 ##                             in display refreshes, and after the GPU times the jar's crumb and liquid once the
 ##                             props are out (QA-P6-55, PERF-6D point 7). Last, the Feed tap's own frame
-##                             (QA-P6-58) and the CPU cost of the feed's cuts (QA-P6-57).
+##                             (QA-P6-58), the CPU cost of the feed's cuts (QA-P6-57) and the most draw calls of
+##                             any frame, 3D and UI (QA-P8-16).
+##   [hold] put back #n        PERF-P8-BUBBLES: every frame from the lift to the landing (HoldFrameTrace), with the
+##                             `[feed]` line's refresh counts, and the closest zoom's frames on their own.
+##   [share] open #n           PERF-P8-SHARE: where one Share open's time goes (ShareTrace): each long frame with
+##                             the steps inside it, every step's ms and the render pipelines built.
+## A pause (Save Image, another app) isn't a frame: the interval after it starts at the resume, a `[sheet]` line
+## it fell in says "app paused in it", and a hold it cuts short ends as "paused".
 
 ## A sheet slides in over 0.30 s and the camera reframes over 0.3 s after it.
 const SHEET_WINDOW_S: float = 0.6
@@ -56,6 +63,12 @@ var _feed: FeedFrameTrace = null
 var _feed_ending: StringName = &""
 var _feed_counts: Dictionary[String, int] = {}
 var _delta_s: float = 0.0
+## The jar being held (from its lift to the frame it lands in), or null.
+var _hold: HoldFrameTrace = null
+var _hold_landed: bool = false
+var _hold_count: int = 0
+var _share_count: int = 0
+var _window_paused: bool = false
 
 
 ## True only in a debug build whose current scene is the game's main scene.
@@ -71,7 +84,9 @@ func _init(p_world: WorldView = null) -> void:
 
 
 func _ready() -> void:
+	RenderingServer.frame_pre_draw.connect(_on_pre_draw)
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
+	ShareTrace.armed = true
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null:
 		bus.connect(&"sheet_opened", _on_sheet_opened)
@@ -79,16 +94,26 @@ func _ready() -> void:
 		bus.connect(&"jar_region_changed", _on_region)
 		bus.connect(&"feed_draft_changed", _on_feed_draft_changed)
 		bus.connect(&"hand_feed_ended", _on_hand_feed_ended)
+		bus.connect(&"jar_hold_changed", _on_hold_changed)
 
 
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_on_post_draw):
 		RenderingServer.frame_post_draw.disconnect(_on_post_draw)
+	if RenderingServer.frame_pre_draw.is_connected(_on_pre_draw):
+		RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
+	ShareTrace.armed = false
+	ShareTrace.active = null
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED:
 		_resume_us = Time.get_ticks_usec()
+		if _last_us >= 0:
+			_last_us = _resume_us
+		_window_paused = _window_end_us >= 0
+	elif what == NOTIFICATION_APPLICATION_PAUSED and _hold != null:
+		_flush_hold("paused")
 
 
 func _process(delta: float) -> void:
@@ -119,6 +144,11 @@ func _process(delta: float) -> void:
 		_render_ms = PackedFloat64Array()
 
 
+func _on_pre_draw() -> void:
+	if ShareTrace.active != null:
+		ShareTrace.active.pre_draw(Time.get_ticks_usec())
+
+
 func _on_post_draw() -> void:
 	if world == null:
 		return
@@ -145,7 +175,13 @@ func _on_post_draw() -> void:
 	if _feed != null:
 		var r: Vector2 = FeedFrameTrace.render_ms(get_viewport())
 		_feed.record(now, _delta_s, Engine.max_fps, world.hand_feed.phase(),
-			FeedFrameTrace.prop_positions(world.hand_feed), {}, r.x, r.y)
+			FeedFrameTrace.prop_positions(world.hand_feed), {}, r.x, r.y, FeedFrameTrace.draw_calls(get_viewport()))
+	if _hold != null:
+		_hold.record(now, _delta_s, Engine.max_fps, world.rig.zoom, world.hold.turn_deg,
+			FeedFrameTrace.draw_calls(get_viewport()))
+		if _hold_landed:
+			_flush_hold("put back")
+	_step_share(now)
 	if _window_end_us >= 0:
 		_window_ms.append(interval_ms)
 		_window_caps.x = mini(_window_caps.x, Engine.max_fps)
@@ -159,9 +195,7 @@ func _jar_drawn() -> bool:
 
 
 func _draw_calls_3d() -> int:
-	var vp: Viewport = get_viewport()
-	return vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME) \
-		+ vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	return FeedFrameTrace.draw_calls(get_viewport()).x
 
 
 ## The `[render] main` line for these frame intervals, with the last drawn frame's counters.
@@ -261,6 +295,38 @@ func _flush_feed() -> void:
 	_feed_ending = &""
 
 
+## Bus.jar_hold_changed. A lift from a set-down carries on the same hold.
+func _on_hold_changed(state: StringName) -> void:
+	if state == JarHold.ON_COUNTER:
+		_hold_landed = _hold != null
+		return
+	_hold_landed = false
+	if _hold == null:
+		_hold = HoldFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
+
+
+func _flush_hold(ending: String) -> void:
+	_hold_count += 1
+	_hold.label = "%s #%d" % [ending, _hold_count]
+	print(_hold.line())
+	_hold = null
+	_hold_landed = false
+
+
+## The share sheet starts and ends the trace (ShareTrace.begin, end); this gives it the drawn frames and prints it.
+func _step_share(now_us: int) -> void:
+	var t: ShareTrace = ShareTrace.active
+	ShareTrace.last_draw_us = now_us
+	if t == null:
+		return
+	t.post_draw(now_us)
+	if t.done(now_us):
+		_share_count += 1
+		t.label = "#%d" % _share_count
+		ShareTrace.active = null
+		print(t.line(ShareCapture.timing_label(OS.get_name())))
+
+
 func _on_sheet_opened(sheet_id: StringName) -> void:
 	_sheets_open += 1
 	_start_window("open", sheet_id)
@@ -279,15 +345,16 @@ func _start_window(kind: String, sheet_id: StringName) -> void:
 	_window_label = "%s #%d" % [key, _sheet_counts[key]]
 	_window_end_us = Time.get_ticks_usec() + int(SHEET_WINDOW_S * 1e6)
 	_window_ms = PackedFloat64Array()
+	_window_paused = false
 	_window_caps = Vector2i(Engine.max_fps, Engine.max_fps)
 
 
 func _flush_window() -> void:
 	var s: Dictionary = frame_stats(_window_ms)
-	print("[sheet] %s: %d frames in %.0f ms, max %.1f ms, p95 %.1f ms, over %.0f ms: %d, cap %s fps, jar region pt %s" % [
+	print("[sheet] %s: %d frames in %.0f ms, max %.1f ms, p95 %.1f ms, over %.0f ms: %d, cap %s fps, jar region pt %s%s" % [
 		_window_label, int(s["frames"]), float(s["total_ms"]), float(s["max_ms"]), float(s["p95_ms"]), HITCH_MS,
 		int(s["hitches"]), str(_window_caps.x) if _window_caps.x == _window_caps.y else "%d..%d" % [_window_caps.x, _window_caps.y],
-		_region_text()])
+		_region_text(), ", app paused in it" if _window_paused else ""])
 	_window_end_us = -1
 	_window_label = ""
 

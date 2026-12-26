@@ -209,7 +209,8 @@ func _on_post_draw() -> void:
 		"reframe": world.rig.is_reframing(), "hf_anim": hf.is_animating(), "busy": world.is_busy(),
 		"jar_y_mm": world.jar.position.y * 1000.0, "stream": hf.stream_name(),
 	}
-	trace.record(now, _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags, r.x, r.y)
+	trace.record(now, _delta_s, Engine.max_fps, hf.phase(), FeedFrameTrace.prop_positions(hf), flags, r.x, r.y,
+		FeedFrameTrace.draw_calls(get_viewport()))
 
 
 ## --pipelines: one line for a frame whose pipeline compile counts went up, with the totals so far.
