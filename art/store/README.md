@@ -41,4 +41,6 @@ Finished files: `build/promo/store/` (gitignored). Import the project first afte
   and stops a pour halfway.
 - `take.sh` writes `override.cfg` in the project root while it records, because the movie maker reads its frame size
   from the project settings, and removes it afterward. Never commit that file.
+- The return time-lapse stops after 12 real seconds, and recording runs slower than real time. The driver stretches
+  that limit for the take, so the whole rise plays as it does on a phone. The rise itself is untouched.
 - These pictures show the look on a Mac. They are not measurements of a phone.

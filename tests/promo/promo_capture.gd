@@ -139,6 +139,14 @@ func _bubbles() -> void:
 func _signs() -> void:
 	await _boot(_arg("save", "rising_1440"))
 	await _wait(0.5)
+	# The first smell of the visit also brings up the game's news, over the lid. Let both pass, then smell again.
+	await _tap(ui.hud.bar_button(&"smell"))
+	await _until(func() -> bool: return ui.card.is_shown())
+	await _quiet()
+	if ui.card.is_shown():
+		ui.card.dismiss(true)
+	await _until(func() -> bool: return not ui.card.is_shown() and not ui.card.is_animating())
+	await _wait(0.5)
 	await _tap(ui.hud.bar_button(&"smell"))
 	await _until(func() -> bool: return ui.card.is_shown())
 	await _wait(0.8)
@@ -455,6 +463,8 @@ func _mark(what: String) -> void:
 
 func _shoot(file: String) -> void:
 	await RenderingServer.frame_post_draw
+	if ui.toast.is_shown():
+		push_error("PROMO a passing message is in %s" % file)
 	var img: Image = get_viewport().get_texture().get_image()
 	img.convert(Image.FORMAT_RGB8)
 	var dir: String = _arg("out", "res://build/promo/shots")
@@ -463,6 +473,16 @@ func _shoot(file: String) -> void:
 	img.save_png(path)
 	print("PROMO shot %s %dx%d, state %s, rise %.2f, zoom %.2f" % [path, img.get_width(), img.get_height(),
 		session.get_snapshot().state, session.get_starter().rise, world.rig.zoom])
+
+
+## Waits until nothing is queued or showing at the top for 2 s.
+func _quiet() -> void:
+	var since: float = _t
+	while _t - since < 2.0:
+		if ui.toast.is_shown() or ui.toast.is_animating() or not ui.presenter.queue.is_empty():
+			since = _t
+		Engine.max_fps = 0
+		await get_tree().process_frame
 
 
 ## Waits in frame time, so a movie's seconds are the film's own.

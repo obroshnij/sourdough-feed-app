@@ -116,11 +116,15 @@ def main():
             cmd += ["-i", str(clip)]
         v, a, length = "0:v", "0:a", clips[0][1]
         for i, (_, secs, dissolve) in enumerate(clips[1:], 1):
-            # A dissolve of one frame is a cut.
-            d = max(dissolve, 1.0 / FPS)
-            graph += "[%s][%d:v]xfade=transition=fade:duration=%.5f:offset=%.5f[x%d];" % (v, i, d, length - d, i)
-            graph += "[%s][%d:a]acrossfade=d=%.5f:c1=qsin:c2=qsin[y%d];" % (a, i, d, i)
-            v, a, length = "x%d" % i, "y%d" % i, length + secs - d
+            if dissolve > 0.0:
+                graph += "[%d:v]settb=1/%d[t%d];[%s][t%d]xfade=transition=fade:duration=%.5f:offset=%.5f[x%d];" % (
+                    i, FPS, i, v, i, dissolve, length - dissolve, i)
+                graph += "[%s][%d:a]acrossfade=d=%.5f:c1=qsin:c2=qsin[y%d];" % (a, i, dissolve, i)
+            else:
+                # A plain cut. No frame may mix the two pictures.
+                graph += "[%s][%s][%d:v][%d:a]concat=n=2:v=1:a=1[c%d][y%d];[c%d]settb=1/%d[x%d];" % (
+                    v, a, i, i, i, i, i, FPS, i)
+            v, a, length = "x%d" % i, "y%d" % i, length + secs - dissolve
         out_s = video.get("fade_out_s", 0.6)
         graph += "[%s]fade=t=out:st=%.4f:d=%.4f:color=%s," % (
             v, length - out_s, out_s, data["colors"]["navy"].replace("#", "0x"))
