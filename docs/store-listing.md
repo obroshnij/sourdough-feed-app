@@ -7,7 +7,7 @@ Rules for this page:
 - Same voice as the game ([`narrative.md`](narrative.md) §4): plain, warm, calm. No em dashes, no exclamation marks, no ALL CAPS. The game's banned words apply (narrative §4.4).
 - **It is a game.** "Simulator" in the name can sound like a baking tool, so the first sentence says "game", and the last block says it gives no baking, food-safety or medical advice.
 - **No price words.** The game is free, with no ads and no purchases (D-140), and the store page shows the price by itself. Apple bars prices from names, subtitles, screenshots and previews (guideline 2.3.7), and asks for no specific prices in the description (its product page advice). "No in-app purchases" is a fact about the game, so it stays. `check_store.py` still stops the word "free".
-- `python3 -I tools/i18n/check_store.py .` checks the limits, the keywords, the captions, the What's New text, the two pages in [`store/`](store/) and the word lists.
+- `python3 -I tools/i18n/check_store.py .` checks the limits, the keywords, the captions, the What's New text, the three pages in [`store/`](store/), the word lists, and that the contact address is on the support page only.
 - **The science lines are checked.** `sourdough-scientist` checked §2, caption 3 and the support page on 2026-12-26, and every change is in (D-142). A new or changed science line gets "check" in §2 until it has been seen.
 
 ## 1. Fields
@@ -141,6 +141,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 - **The share card doesn't change this.** The player's tap opens the iPhone's share sheet, and the player sends the picture. The game learns only whether sharing finished, never the app or the person.
 - **Photos:** Save Image adds one picture, after iOS asks. The game can't read the photo library.
 - Saves stay in the game's own storage on the phone. The phone's backups can include them (`PRIVACY_BODY_5`).
+- **The contact email doesn't change this**, as I read Apple's rules: the player writes it in their own mail app, outside the game. The privacy page says what happens to it.
 - Apple says developers don't answer for data Apple collects itself, such as App Analytics. The privacy page mentions it anyway, so nobody is surprised.
 
 ## 5. Open items before submission
@@ -150,23 +151,24 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Item | State | Who |
 |---|---|---|
 | App name | "Sourdough Simulator" (D-140). Availability shows only in App Store Connect. Fallbacks in §1 | the user, when the record is made |
+| App id | Done: `io.github.obroshnij.sourdough` (D-145). It can't change after the first upload | |
 | Price | Done: free, no ads, no purchases (D-140) | |
 | Countries | Done: every App Store country and region except Russia, Belarus, mainland China, Hong Kong and Macau (D-141). South Korea is open there, because Apple may ask for a business number | the user, at submission |
 | Seller name | Done: the user's own legal name, which an individual account shows. It stays out of this repo | |
 | Copyright line | Apple's format is the year and the owner, so it needs the same name. Type it in App Store Connect only, never here | the user |
-| Privacy policy page | Written: [`store/privacy-policy.md`](store/privacy-policy.md). Not published | the user's OK, then the director |
-| Support page | Written, with the scientist's changes in (D-142): [`store/support.md`](store/support.md). Not published | the user's OK, then the director |
-| **How players reach the developer** | GitHub issues (D-140). **Open: a contact email too?** Issues alone may not be enough for Apple. Its Support URL text asks for "actual contact information (legal address, email address, telephone number), as may be required by local law", and an issue needs a GitHub account. Suggestion: an email address made only for the game | the user |
+| The web pages | Written: [`store/index.md`](store/index.md), a short page that links to [`store/privacy-policy.md`](store/privacy-policy.md) and [`store/support.md`](store/support.md). The scientist's changes are in (D-142). Not published | the user's OK, then the director |
+| How players reach the developer | Done: a contact email first, then GitHub issues (D-146). The email address is on the support page and nowhere else, and `check_store.py` stops it anywhere else | |
 | **EU trader status** | App Store Connect asks every developer. A trader's address, phone and email are shown on the store page in the EU. Apple says a hobbyist who doesn't mean to earn from an app is unlikely to be one. It's the user's own legal statement | the user |
-| **Privacy policy and contact inside the app** | Decided: both addresses go on the Privacy page as plain text, because the game never opens web addresses (D-142). Guideline 5.1.1(i) wants a policy link in the app, and 1.5 wants a way to make contact there. Not in the game yet: it waits for the final addresses | `t3-ui` and me, after the email answer |
+| Policy and contact inside the app | Words done: `PRIVACY_BODY_7` gives the address of the index page as plain text (guidelines 5.1.1(i) and 1.5, D-142). The Privacy page doesn't show it yet | `t2-p9` |
 | Publishing the pages | Decided: from a separate `gh-pages` branch with only the two pages and a short index (D-142). GitHub Pages can't publish `docs/store/` alone, and publishing `docs/` would make every design doc a web page. Not tested yet | the user's yes, then the director |
 | Privacy manifest | It must agree with "Data Not Collected" and name the required-reason APIs in use | `tech-architect` |
 | Screenshots and the video | Captions done (§7). Being shot | `art-director` |
 | Category | Proposed: Games, with Simulation first and Casual second | the user |
 | Age rating | Alcohol is settled: Infrequent (D-143). The other answers in §3 are drafts, content made by users among them | the user, in App Store Connect |
 | Science lines | Done, 2026-12-26: §2, caption 3, `store/support.md`, `MEMORIAL_CAUSE_UNFED` and `NOTIF_WARNING_BODY` (D-142) | |
+| Tests | No full run before the release, at the user's request (D-144). The changed parts run by `--filter`, with the 7 lints and `check_release.py`. Last full pass: a9ec0af, before Phase 9's code changes | the director |
 
-**Does a page need the developer's name?** Not by the Apple rules I read. The guidelines ask for a way to make contact, not a name, and the store page shows the seller by itself. European privacy law (GDPR article 13) asks for the identity and contact details of whoever collects personal data. The game collects none, so "the developer of Sourdough" is what both pages say. This is my reading, not legal advice.
+**Does a page need the developer's name?** Not by the Apple rules I read. The guidelines ask for a way to make contact, not a name, and the store page shows the seller by itself. **One open point since players can email (D-146), the user's to settle:** European privacy law (GDPR article 13) asks for the identity and contact details of whoever collects personal data. The game collects none, but an email someone sends us holds some. The pages still say "the developer of Sourdough" and give no name. This is my reading, not legal advice.
 
 ### 5.2 In-app lines found in the release check
 

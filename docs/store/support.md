@@ -105,11 +105,9 @@ We can't bring back a lost starter, because we never have a copy.
 
 ## Ask a question
 
-Open an issue on the game's GitHub page. You need a GitHub account.
+**By email.** Write to [vitalii.tereshchenko@gmail.com](mailto:vitalii.tereshchenko@gmail.com). You don't need an account. Emails are private.
 
-[Ask a question or report a problem](https://github.com/obroshnij/sourdough-feed-app/issues/new)
-
-**Issues are public. Anyone can read them.** Please leave out your full name, address, phone number, email and anything else personal. Check your screenshots too.
+**On GitHub.** If you have a GitHub account, you can [open an issue](https://github.com/obroshnij/sourdough-feed-app/issues/new). **Issues are public. Anyone can read them.** Please leave out your full name, address, phone number, email and anything else personal. Check your screenshots too.
 
 It helps to tell us:
 
@@ -117,4 +115,4 @@ It helps to tell us:
 - your iPhone model and iOS version
 - the game's version, from Settings, then Credits and licenses
 
-See also our [privacy policy](privacy-policy.md).
+Our [privacy policy](privacy-policy.md#this-website-and-questions) says what happens to an email you send us.

@@ -7,7 +7,10 @@ Usage, from the repo root: python3 -I tools/i18n/check_store.py .   Exit 0 means
 - Keywords: ASCII, comma-separated with no spaces, no repeats, no word already in the name or subtitle.
 - The What's New ```text block (4,000 at most) and the captions of the screenshot and video tables
   (7.1 and 7.2: headline at most 30, small line at most 40).
-- docs/store/*.md: the privacy and support pages. Every relative link and #anchor must resolve.
+- docs/store/*.md: the index, privacy and support pages. Every relative link and #anchor must resolve,
+  and the index must link to the other two.
+- The contact email (D-146) is on support.md only, once, as a mailto link. No email address in the listing
+  or the other pages, and that address in no other file of the repo. Errors never print the address.
 - All of these files: no em dash. Shipped text (fields, description, What's New, captions, the pages):
   no exclamation mark, none of the game's banned words (BANNED, read from check_copy.py so the two
   lists can't drift), and none of the store-only claims below. "free" is banned because Apple bars
@@ -15,6 +18,7 @@ Usage, from the repo root: python3 -I tools/i18n/check_store.py .   Exit 0 means
 The listing is never part of en.csv, so build_catalog.py doesn't read this file. Owner: narrative-designer.
 """
 import ast
+import os
 import re
 import sys
 from pathlib import Path
@@ -27,7 +31,11 @@ DESCRIPTION_MAX = 4000
 WHATS_NEW_MAX = 4000
 HEADLINE_MAX = 30
 SMALL_LINE_MAX = 40
-PAGES = ["privacy-policy.md", "support.md"]
+PAGES = ["index.md", "privacy-policy.md", "support.md"]
+CONTACT_PAGE = "support.md"
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+SKIP_DIRS = {".git", ".godot", "build", "worktrees", "__pycache__"}
+SCAN_MAX_BYTES = 2_000_000
 # Claims the listing must never make: it is a game, not a safety or baking course (D-072 brief).
 STORE_BANNED = ["healthy", "health", "teaches", "learn to bake", "guarantee", "foolproof",
                 "perfect starter", "free"]
@@ -120,7 +128,7 @@ for name, path in pages.items():
         if "—" in line:
             errors.append(f"store/{name}:{i}: em dash")
     for target in re.findall(r"\]\(([^)]+)\)", body):
-        if target.startswith("https://"):
+        if target.startswith("https://") or (name == CONTACT_PAGE and target.startswith("mailto:")):
             continue
         file, _, anchor = target.partition("#")
         dest = path.parent / file if file else path
@@ -128,6 +136,32 @@ for name, path in pages.items():
             errors.append(f"store/{name}: broken link {target}")
         elif anchor and anchor not in anchors(dest.read_text(encoding="utf-8")):
             errors.append(f"store/{name}: no heading for {target}")
+
+index = pages["index.md"]
+if index.exists():
+    for name in PAGES[1:]:
+        if f"]({name})" not in index.read_text(encoding="utf-8"):
+            errors.append(f"store/index.md: no link to {name}")
+
+# The contact address: one mailto link on the support page, and nowhere else in the repo.
+contact = pages[CONTACT_PAGE].read_text(encoding="utf-8") if pages[CONTACT_PAGE].exists() else ""
+mailtos = re.findall(r"\[([^\]]+)\]\(mailto:([^)]+)\)", contact)
+if len(mailtos) != 1 or mailtos[0][0] != mailtos[0][1] or len({a.lower() for a in EMAIL.findall(contact)}) != 1:
+    errors.append(f"store/{CONTACT_PAGE}: needs exactly one contact address, as a mailto link that shows it")
+for name, path in [("store-listing.md", DOC)] + [(f"store/{n}", p) for n, p in pages.items() if n != CONTACT_PAGE]:
+    if path.exists() and EMAIL.search(path.read_text(encoding="utf-8")):
+        errors.append(f"{name}: an email address. It goes on store/{CONTACT_PAGE} only (D-146)")
+scanned = 0
+for folder, dirs, files in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+    for f in files:
+        path = Path(folder) / f
+        if path == pages[CONTACT_PAGE] or path.is_symlink() or path.stat().st_size > SCAN_MAX_BYTES:
+            continue
+        scanned += 1
+        body_low = path.read_bytes().lower()
+        if any(address.lower().encode() in body_low for _shown, address in mailtos):
+            errors.append(f"{path.relative_to(root)}: holds the contact address. It goes on store/{CONTACT_PAGE} only (D-146)")
 
 kw = found.get("Keywords", "")
 if kw:
@@ -163,4 +197,5 @@ if errors:
     for e in errors:
         print("  " + e)
     sys.exit(1)
-print("OK: limits, keywords, captions, page links, em dashes, exclamation marks, banned words")
+print(f"OK: limits, keywords, captions, page links, contact address ({scanned} other files scanned), em dashes, "
+      "exclamation marks, banned words")

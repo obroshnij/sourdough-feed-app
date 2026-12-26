@@ -55,7 +55,7 @@ Your phone's own backups, like iCloud Backup, can include the game's save, as th
 
 ## How to delete your data
 
-We hold no data about you, so there is nothing for us to delete.
+The game gives us no data about you, so we have nothing from it to delete. If you emailed us, you can [ask us to delete your email](#this-website-and-questions).
 
 To remove the game's data from your phone, do one of these:
 
@@ -66,7 +66,7 @@ Pictures you saved to Photos or sent to someone stay where they are. Older phone
 
 ## Children
 
-The game is made for adults. It collects nothing from anyone, children included.
+The game is made for adults. The game collects nothing from anyone, children included.
 
 ## What Apple does
 
@@ -78,13 +78,18 @@ All of this comes from Apple, not from the game.
 
 ## This website and questions
 
-These pages, and the place to ask questions, are run by GitHub. GitHub records the internet address of people who visit, for security. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+This part is about our web pages and your questions, not the game.
 
-If you ask us a question on GitHub, your question and your GitHub name are public. Anyone can read them. Please leave out personal details.
+GitHub runs these pages. It records the internet address of people who visit, for security. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+You can ask us a question in two ways. Both are on the [support page](support.md#ask-a-question).
+
+- **By email.** Emails are private. We get your email address and what you write. We use them only to answer you. Our email provider stores them for us. You can ask us to delete them.
+- **On GitHub.** Your question and your GitHub name are public. Anyone can read them. Please leave out personal details.
 
 ## Changes
 
-If the game changes what it does with data, we will change this page and the date at the top.
+If the game or we change what we do with data, we will change this page and the date at the top.
 
 ## Contact
 
