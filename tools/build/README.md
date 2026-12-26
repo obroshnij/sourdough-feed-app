@@ -104,7 +104,7 @@ tools/build/export_ios_device.sh --release --archive --build=1            # sign
 tools/build/export_ios_device.sh --release --archive --build=1 --verify   # the same, unsigned, to prove it builds
 ```
 
-**The store id** is `io.github.obroshnij.sourdough` (D-145). It can't change after the first upload, so the `iOS release` preset, `check_release.py` and `test_release_preset.gd` all pin it. The store app installs beside the development app and starts a new game. The first signed `--release` build or archive registers the id on the user's Apple account, so make it with the user there.
+**The store id** is `io.github.obroshnij.sourdough` (D-145). It can't change after the first upload, so the `iOS release` preset, `check_release.py` and `test_release_preset.gd` all pin it. The store app installs beside the development app and starts a new game. The id was registered by hand on developer.apple.com on 2026-12-26. A signed archive doesn't do it: it uses the team's wildcard profile. A new upload needs a new build number (`--build=2`).
 
 | | Debug build | Release build |
 |---|---|---|

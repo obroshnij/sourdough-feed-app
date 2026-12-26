@@ -110,7 +110,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Advertising | No | Never ads |
 | Profanity or crude humor | None | Banned words list, narrative §4.4 |
 | Horror or fear themes | None | Mold is shown calmly and kindly (narrative §9) |
-| **Alcohol, tobacco or drug use or references** | **Infrequent** | The user's decision (D-143). See below |
+| **Alcohol, tobacco or drug use or references** | **None** | The user's decision (D-148). See below |
 | Mature or suggestive themes, sexuality or nudity | None | None |
 | Medical or treatment information | None | No medical claims |
 | Health or wellness topics | No | Sourdough is food. No such claims |
@@ -125,11 +125,10 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 - Content like this sits in Apple's 4+ tier, so the answer doesn't change the rating. A Yes would bring in guideline 1.2: filtering, reporting and blocking for a feature the game doesn't have.
 - The honest part goes in the review notes: "The player can name the starter. The name appears on a picture the player can share through the iOS share sheet. The app has no server and shows no other player's content."
 
-**Alcohol: Infrequent. The user kept the lines (D-143).** The game never shows anyone drinking. It does mention alcohol as part of fermentation (hooch, the boozy smell), and three smell lines compare it to a drink: "Boozy, like stale beer.", "A whiff of alcohol, like cheap wine." and the short note "beer" (`SMELL_ALCOHOL_1`, `_2` and `_NOTE`).
+**Alcohol: None (D-148, which replaces D-143's "Infrequent").** Apple's form asks about references to the consumption of alcohol. The game never shows or mentions anyone drinking. It does mention alcohol as part of fermentation (hooch, the boozy smell), and three smell lines compare it to a drink: "Boozy, like stale beer.", "A whiff of alcohol, like cheap wine." and the short note "beer" (`SMELL_ALCOHOL_1`, `_2` and `_NOTE`).
 
-- **Likely rating: 13+.** Also A14 in Brazil, and 12+ in Korea and Vietnam. That is my reading of Apple's pages, and App Store Connect works out the real one.
-- What it costs: families who limit apps by age won't see it for younger children. The game is written for adults.
-- **Never answer None while those lines are in the game.** Guideline 2.3.6 asks for honest answers.
+- **Rating: 4+**, worked out by App Store Connect on 2026-12-26.
+- If App Review reads the three lines as references, answer "Infrequent" or reword them. Guideline 2.3.6 asks for honest answers.
 - The screenshots and the video still show nothing about alcohol (§7.3).
 
 ## 4. App privacy label
@@ -164,7 +163,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Privacy manifest | It must agree with "Data Not Collected" and name the required-reason APIs in use | `tech-architect` |
 | Screenshots and the video | Captions done (§7). Being shot | `art-director` |
 | Category | Proposed: Games, with Simulation first and Casual second | the user |
-| Age rating | Alcohol is settled: Infrequent (D-143). The other answers in §3 are drafts, content made by users among them | the user, in App Store Connect |
+| Age rating | Done: every answer in §3 is in App Store Connect, 4+ (D-148) | |
 | Science lines | Done, 2026-12-26: §2, caption 3, `store/support.md`, `MEMORIAL_CAUSE_UNFED` and `NOTIF_WARNING_BODY` (D-142) | |
 | Tests | No full run before the release, at the user's request (D-144). The changed parts run by `--filter`, with the 7 lints and `check_release.py`. Last full pass: a9ec0af, before Phase 9's code changes | the director |
 
