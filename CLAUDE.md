@@ -23,7 +23,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 8, share and refresh (D-128),** is merged into `main` (PR #7). It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 to 3 are done (D-130 to D-135): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 added start over, the spill and its forecast, pour streams, container labels, close-up bubbles, B's type, buttons and dock with a Share button, the share preview and card, the reminder settings and the system text size. Wave 3 added the status strip and info chips, Share wired with start over and the offer card, the reminder toggle that shows its true state, and the docs pass. The Mac exit pass is done (D-135), and so is the iPhone session (D-136): the feed runs at 120 fps on the phone, and some rows weren't tested there. The slow first launch it found (8.6 s) is down to 3.7 s with an empty cache, which the user accepted (D-137, D-138). See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
 
-**Phase 9, release (D-139),** is in progress on branch `phase-9-release`, started from Phase 8's tip. No new features: a release build, the store listing, the first-Share freeze, then TestFlight. Nothing is uploaded, submitted or published without the user's yes. See [`docs/roadmap.md`](docs/roadmap.md) Phase 9.
+**Phase 9, release (D-139),** is on branch `phase-9-release`, started from Phase 8's tip. No new features. **Version 1.0.0 (build 1) was submitted to App Review on 2026-12-26 (D-148)** and waits for Apple. The release is manual: the user presses the button after approval. This build has not run on a phone. Nothing is uploaded, submitted or published without the user's yes. Steps and open checks: [`production/release-checklist.md`](production/release-checklist.md). See [`docs/roadmap.md`](docs/roadmap.md) Phase 9.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -93,6 +93,10 @@ tools/build/export_ios_sim.sh --run          # boot check only; crashes in the G
 tools/build/export_ios_device.sh --run
 tools/build/export_ios_device.sh --launch-only   # relaunch the installed build and read the probe lines
 tools/build/export_ios_device.sh --verify        # unsigned build only, proves export and compile
+# The App Store build (Phase 9). Each upload needs a new --build number. Uploading needs the user's yes. The archive goes up with
+# xcodebuild -exportArchive and an options plist (method app-store-connect, destination upload), kept outside the repo.
+tools/build/export_ios_device.sh --release --archive --build=1   # "RELEASE_CHECK archive PASS", build/Sourdough-1.0.0-1.xcarchive (2391c9d)
+python3 -I tools/build/check_release.py          # "RELEASE_CHECK quick PASS"
 # Never pass --remove-existing-content to devicectl: it empties the app's whole data container, real save included (D-138).
 # After a new shader or a new stock material in code, list it for the shader baker, or the phone compiles it on first use (D-137).
 # Every baked export runs check_shader_bake.py by itself: "SHADER_BAKE_PCK PASS: 31 3D shaders in the iPhone's group ..."

@@ -27,7 +27,7 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | 7 screenshots and the preview video | Done and in App Store Connect (D-148) |
 | Privacy page, support page and a short home page | Published with the user's yes on 2026-12-26 at `https://obroshnij.github.io/sourdough-feed-app/`, from the `gh-pages` branch (c676614). All links checked. To change a page: edit `docs/store/`, then copy it to `gh-pages`. The seller's name isn't on the policy: the user's call |
 | Age rating | Done: 4+, alcohol "None" (D-148) |
-| Privacy label | "Data Not Collected" saved. Publishing it waits for the user's final yes |
+| Privacy label | Done: "Data Not Collected", published 2026-12-26 |
 | Countries | Done: 170 countries and regions, everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141). Korea didn't ask for a business number |
 
 ## 3. What the user decides
@@ -38,7 +38,8 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | ~~A contact email~~ | Done (D-146). It goes only on the support page |
 | ~~Publishing the privacy and support pages~~ | Done (D-147) |
 | ~~The EU trader statement~~ | Done: not a trader (D-148) |
-| The final yes: publish the privacy label and submit for review | Nothing goes to Apple's reviewers without it |
+| ~~The final yes~~: publish the privacy label and submit for review | Done, 2026-12-26 |
+| When to release, after approval | The release is manual, so nothing goes public until the user presses the button |
 
 ## 4. On the iPhone
 
@@ -67,7 +68,7 @@ Read from Apple's help pages on 2026-12-26, mostly as summaries. Confirm each on
 5. ~~Fill in the store page.~~ Done.
 6. ~~Export compliance.~~ Apple took the build's own answer (`ITSAppUsesNonExemptEncryption` is false) and asked nothing.
 7. ~~Release option.~~ "Manually release this version".
-8. Submit for review, after the user's final yes. Apple's own check on 2026-12-26 found one thing missing: publishing the privacy label.
+8. ~~Submit for review.~~ Submitted 2026-12-26, status "Waiting for Review". Apple says it can take up to 48 hours and sends an email.
 9. After approval, the user presses the release button.
 
 Not confirmed yet: whether an individual account can add internal testers. The pages we read didn't say it clearly.

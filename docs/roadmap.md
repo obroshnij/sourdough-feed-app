@@ -293,7 +293,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 
 - The Apple account is a paid individual one (D-140). The user does every sign-in. Nobody else handles the Apple ID.
 - Distribution signing, the App Store Connect record, and a first TestFlight build on phones other than the 13 Pro.
-- The user confirms every store answer and submits, or tells the director to.
+- The user confirms every store answer and submits, or tells the director to. **Submitted 2026-12-26 (D-148), waiting for review.** The phone session and TestFlight were skipped before it, at the user's request.
 
 ### The user's decisions
 
@@ -301,10 +301,10 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 |---|---|
 | ~~App name, seller name, price~~: "Sourdough Simulator", the user's own name, free (D-140) | done |
 | ~~The final app id~~: `io.github.obroshnij.sourdough` (D-145) | done |
-| ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140). The user's OK to publish them | wave 3 |
-| The age-rating answers. ~~Alcohol~~: "Infrequent", the lines stay (D-143). The rest are confirmed in App Store Connect | wave 3 |
+| ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140), published (D-147) | done |
+| ~~The age-rating answers~~: 4+, alcohol "None" (D-148) | done |
 | ~~Countries~~: everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141) | done |
-| The EU trader declaration, which only the user can make (D-141) | wave 3 |
+| ~~The EU trader declaration~~: not a trader (D-148) | done |
 
 ### Done when
 
