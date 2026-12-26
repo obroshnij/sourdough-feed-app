@@ -101,14 +101,13 @@ func _moments() -> void:
 	_feed(51.0, {&"white_bread": 102.0}, 102.0)
 	_to(23, 8, 0)
 	_keep("peak_morning")
-	# One more night, this time on the window sill: tall and tangy by a bright morning.
+	# One more night, this time on the window sill. At 07:00 the level is at its very top: at its peak, tangy, and
+	# no dried film on the glass yet. That film shows as soon as the level drops, about 15 minutes later.
 	_to(23, 21, 40)
 	_do(SetEnvironmentAction.to_location(&"window_sill"))
 	_feed(84.0, {&"white_bread": 98.0}, 98.0)
-	for hhmm: int in [730, 830, 930] as Array[int]:
-		@warning_ignore("integer_division")
-		_to(24, hhmm / 100, hhmm % 100)
-		_keep("sill_morning_%d" % hhmm)
+	_to(24, 7, 0)
+	_keep("sill_morning")
 
 
 func _feed(keep: float, flours: Dictionary[StringName, float], water: float) -> void:

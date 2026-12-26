@@ -34,7 +34,7 @@ shots() {
   mkdir -p "$SHOTS"
   capture hero
   capture pour
-  capture signs --save=sill_morning_730
+  capture signs --save=sill_morning
   capture rising --save=just_fed
   capture rising --save=rising_1440
   capture bubbles

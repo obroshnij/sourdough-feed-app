@@ -102,17 +102,17 @@ func _hero() -> void:
 	await _shoot("hero")
 
 
-## A real pour of white bread flour into the open jar, after pouring some starter out and adding water.
+## A real pour of water into the open jar, after pouring some starter out and adding white bread flour.
 func _pour() -> void:
 	await _boot("before_feed")
 	await _open_counter()
 	await _lid(true)
 	await _pour_out(95.0)
-	await _hold_on(&"jug", func() -> bool: return draft.water_g >= 94.0)
+	await _hold_on(&"bag_white_bread", func() -> bool: return draft.flour_total_g() >= 94.0)
 	await _wait(1.2)
-	_press(0, world.prop_rect(&"bag_white_bread").get_center())
-	for g: int in [60, 80, 94, 95] as Array[int]:
-		await _until(func() -> bool: return draft.flour_total_g() >= float(g))
+	_press(0, world.prop_rect(&"jug").get_center())
+	for g: int in [15, 30, 45, 60, 75] as Array[int]:
+		await _until(func() -> bool: return draft.water_g >= float(g))
 		await _shoot("pour_%d" % g)
 	_release(0)
 
@@ -191,7 +191,7 @@ func _share() -> void:
 ## A finger turns the jar slowly on the counter.
 func _v_hero() -> void:
 	await _boot("peak_morning")
-	await _turn_slowly("turn", -170.0, 7.0)
+	await _turn_slowly("turn", -300.0, 4.0)
 
 
 ## A whole feed by hand: lid off, some starter out, water, flour, stirred, lid on.
@@ -226,7 +226,7 @@ func _v_rise() -> void:
 	await _wait(1.0)
 
 
-## A double tap lifts the jar, a finger turns it, two fingers zoom in on the bubbles.
+## A double tap lifts the jar, a finger turns it, two fingers zoom in, and it turns on past the bubbles.
 func _v_hold() -> void:
 	await _boot("peak_morning")
 	await _wait(0.5)
@@ -239,19 +239,23 @@ func _v_hold() -> void:
 		await _wait(0.1)
 	await _until(func() -> bool: return world.hold.state == &"held")
 	_mark("held")
-	_press(0, c + Vector2(100.0, 0.0))
-	await _slide(0, c + Vector2(-110.0, 0.0), 1.6)
+	_press(0, c + Vector2(150.0, 0.0))
+	await _slide(0, c + Vector2(-150.0, 0.0), 0.9)
 	_release(0)
-	await _wait(0.2)
+	await _wait(0.1)
 	_mark("zoom")
 	_press(0, c + Vector2(-30.0, 40.0))
 	_press(1, c + Vector2(30.0, -40.0))
-	_slide(0, c + Vector2(-78.0, 104.0), 1.8)
-	await _slide(1, c + Vector2(78.0, -104.0), 1.8)
+	_slide(0, c + Vector2(-78.0, 104.0), 1.3)
+	await _slide(1, c + Vector2(78.0, -104.0), 1.3)
 	_release(1)
 	_release(0)
+	await _wait(0.1)
 	_mark("zoomed")
-	await _wait(2.0)
+	_press(0, c + Vector2(120.0, 0.0))
+	await _slide(0, c + Vector2(-120.0, 0.0), 2.4)
+	_release(0)
+	await _wait(0.6)
 
 
 ## The place choice in the evening: from the counter to the window sill.
@@ -286,7 +290,7 @@ func _v_share() -> void:
 
 ## The last look: the jar on the window sill in the morning.
 func _v_end() -> void:
-	await _boot("sill_morning_730")
+	await _boot("sill_morning")
 	await _turn_slowly("turn", 130.0, 6.0)
 
 
