@@ -20,6 +20,10 @@ const EXPECTED: Dictionary = {
 	"rendering/textures/vram_compression/import_etc2_astc": true,
 	"rendering/scaling_3d/scale": 0.75,
 	"rendering/anti_aliasing/quality/msaa_3d": 1,
+	# D-084: Godot's own phone values, set for every platform. The Mac bakes the iPhone's shaders with the Mac's
+	# settings, and these two are part of a shader's name. The phone's look doesn't change (test_shader_bake.gd).
+	"rendering/reflections/sky_reflections/texture_array_reflections": false,
+	"rendering/shading/overrides/force_lambert_over_burley": true,
 	"debug/gdscript/warnings/untyped_declaration": 2,
 	"debug/gdscript/warnings/inferred_declaration": 0,
 	"debug/gdscript/warnings/unsafe_property_access": 2,

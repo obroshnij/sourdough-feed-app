@@ -46,7 +46,36 @@ The team ID and bundle id are passed to `xcodebuild` as `DEVELOPMENT_TEAM` and `
 
 The import is always headless. A windowed export rewrites `project.godot`; the script snapshots it first and puts it back ("Note: the export rewrote project.godot; restored it."). A baker preset without the Metal Toolchain stops before the import with exit code 2 and says how to fix it. An unknown `PRESET` also stops with exit code 2. A headless export of a baker preset bakes nothing and says nothing: its pack is byte for byte the no-baker pack (checked 2026-12-05 with `--export-pack`). That is why the script exports baker presets windowed.
 
-Measured 2026-12-05 (D-084). Phone lines are "iPhone 13 Pro (device)", iOS 26.6, launch 1 and 2 after install; build lines are this Mac:
+**What the baker needs from us (2026-12-26).** Godot looks up a baked shader by a group name (renderer settings and engine code) and a version name (the material's code). A file under any other name is never read and nothing warns. The phone then compiles the shader and keeps it in its own cache, which survives a reinstall, so only the first launch after a shader change is slow. Until 2026-12-26 no 3D shader in our pack ever matched, for three reasons, each now covered:
+
+| Cause | Fix | Check |
+|---|---|---|
+| The Mac bakes with the Mac's renderer settings. Two of them have other values on phones and are part of the names | `project.godot` sets the phone's values for every platform: `texture_array_reflections=false`, `force_lambert_over_burley=true` | `tests/unit/core/test_shader_bake.gd` |
+| The baker visits only materials saved in files. The game builds its own in code | `src/main/shader_bake.tscn` holds one of each. The game never loads it | the same test: it walks the real world and the share card |
+| Godot's export cache compares only a scene's own file, so an edited shader was never baked again | `export_ios_device.sh` clears `.godot/exported` first | `check_shader_bake.py`, on every export |
+
+After adding a shader, or a stock material with new modes or flags, run this and commit the scene (the test says so too):
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s res://tools/build/shader_bake.gd -- --write   # "SHADER_BAKE PASS 29 materials in res://src/main/shader_bake.tscn"
+```
+
+`check_shader_bake.py` also compares a pack with a `--verbose` log from the phone or the Mac: `python3 -I tools/build/check_shader_bake.py build/ios-device/Sourdough.pck --log <log>`. It fails when that run missed a shader the pack doesn't hold. A Godot upgrade changes the group name, and the check then says so: read the new one from a phone log and update `PHONE_GROUP`.
+
+**Testing a first launch.** An app that was installed before has a warm cache, so 0 misses there proves nothing. A new `IOS_BUNDLE_ID` installs a second app with an empty cache and leaves the real one and its starter alone. Never delete the real app for this: that deletes the starter.
+
+| Mac estimate, not a phone number | Not baked | Baked |
+|---|---|---|
+| Shaders missed on an empty cache, editor binary | 62 | 1, which only the editor binary asks for |
+| The same with the macOS export template | not run | 0 |
+| First jar frame, empty cache, first run ever | 10811.0 ms | 2752.1 ms |
+| First jar frame, empty cache, second run (macOS keeps its own compiled copies) | 2608.2 ms | 1215.3 ms |
+| A whole feed by hand, empty cache | not run | 0 misses, 0 pipelines compiled while drawing, max frame 24.6 ms |
+| First Share, empty cache | 173.5 ms | 137.4 ms the first time ever, 43.8 ms after. A warm cache gives 38.0 ms |
+
+The export takes about 70 s on this Mac, and the PCK is 41,779 KiB, up from 16,312 KiB. About half of the baked 3D shaders are 32-bit copies that Godot always adds and Metal never uses.
+
+Measured 2026-12-05 (D-084), with a warm shader cache on the phone in both columns, so these launch times say nothing about the baker. Phone lines are "iPhone 13 Pro (device)", iOS 26.6, launch 1 and 2 after a reinstall; build lines are this Mac:
 
 | | `iOS` (baker) | `iOS (no shader baker)` |
 |---|---|---|
