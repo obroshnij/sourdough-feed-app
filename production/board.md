@@ -13,7 +13,7 @@ Plan in `roadmap.md` Phase 9.
 | Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | in progress on `t2-p9-share` |
 | Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, then the scientist | in progress on `narr-p9-store` |
 | Wave 2: screenshots, QA's release checklist, the phone session on the release build | art, ux, QA, the user | after wave 1 |
-| Wave 3: the Apple account, signing, TestFlight, submission | the user, director | waits for the user's decisions |
+| Wave 3: signing, TestFlight, submission. Account, seller, price, name and pages are settled (D-140) | the user, director | after wave 2 |
 
 ## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)
 

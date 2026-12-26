@@ -274,7 +274,7 @@ Then one iPhone session with the user:
 
 The user called the game ready for release on 2026-12-26 and asked to start. iOS only (D-054), TestFlight before the App Store. No new features.
 
-### Wave 1: no paid account needed
+### Wave 1: nothing leaves the Mac
 
 | Work | Owner |
 |---|---|
@@ -291,7 +291,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 
 ### Wave 3: with the user's Apple account
 
-- The user joins the Apple Developer Program and signs in to Xcode. Nobody else handles the Apple ID.
+- The Apple account is a paid individual one (D-140). The user does every sign-in. Nobody else handles the Apple ID.
 - Distribution signing, the App Store Connect record, and a first TestFlight build on phones other than the 13 Pro.
 - The user confirms every store answer and submits, or tells the director to.
 
@@ -299,10 +299,9 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 
 | Decision | Needed by |
 |---|---|
-| Join the Apple Developer Program | wave 3 |
-| App name, seller name, price, category | wave 3 |
+| ~~App name, seller name, price~~: "Sourdough Simulator", the user's own name, free (D-140) | done |
 | The final app id. It can't change after the first upload | wave 3 |
-| Where the privacy and support pages live, and the contact address on them | wave 3 |
+| ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140). The user's OK to publish them | wave 3 |
 | The age-rating answers, alcohol above all (D-075) | wave 3 |
 
 ### Done when
