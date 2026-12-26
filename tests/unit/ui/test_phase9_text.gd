@@ -2,12 +2,14 @@ extends SliceUiCase
 ## Phase 9: words every player can read. The Warmth row showed the raw "{temp} °C" with the proofing box chosen, and
 ## the share card cut its middle stat ("1:2:2 · br…"). The row's text; every last-feed text whole on the card; and a
 ## sweep over the main screen, every sheet and its pages, the counter, the cards and the tour, for any text that still
-## has a { or } in it. The license pages are left out: they show license texts word for word (D-074). Owner: T3b.
+## has a { or } in it. The license pages are left out: they show license texts word for word (D-074). Last, the policy's address on the Privacy page. Owner: T3b.
 
 const SE: String = "iphone_se_375x667"
 const PRO_MAX: String = "iphone_17_pro_max_440x956"
 ## Beside `text`: the words the choice cards, tiles, rows and bar buttons draw themselves.
 const DRAWN_TEXTS: Array[StringName] = [&"title_text", &"sub_text", &"detail_text", &"_label"]
+
+const POLICY_ADDRESS: String = "obroshnij.github.io/sourdough-feed-app"
 
 ## Texts read by the sweep so far, and the ones with a brace ("view: node 'text'").
 var _read: int = 0
@@ -165,6 +167,36 @@ func test_an_everyday_card_keeps_its_full_size() -> void:
 	await tree.process_frame
 	check_eq(_check_tiles(view, ShareCardView.tile_texts(c), "1:2:2 of bread flour"), ShareCardView.VALUE_PT,
 		"a 1:2:2 of bread flour needs no shrinking")
+
+
+# ------------------------------------------------------------------ the Privacy page's address
+func test_the_policy_address_is_whole_on_the_se_at_100_and_150() -> void:
+	await boot("at_peak", SE)
+	var sheet: SettingsSheet = await _open(&"settings") as SettingsSheet
+	sheet.open_privacy()
+	await wait(0.4)
+	# 100% again last: the address follows the text size while the page is open.
+	for text_scale: float in [1.0, 1.5, 1.0] as Array[float]:
+		var tag: String = "%d%%" % roundi(text_scale * 100.0)
+		ui.set_text_scale(text_scale)
+		await H.settle(tree, 4)
+		var page: Control = sheet.page_node()
+		var line: VBoxContainer = page.get_child(page.get_child_count() - 1) as VBoxContainer
+		if not check(line != null and line.name == &"Policy", "%s: the policy line comes last" % tag):
+			return
+		var lead: Label = line.get_child(0) as Label
+		var address: Label = line.get_node(^"Address") as Label
+		check_eq(lead.text + " " + address.text, tr(&"PRIVACY_BODY_7"), "%s: the catalog's words" % tag)
+		check_eq(address.text, POLICY_ADDRESS, "%s: the address alone on its line" % tag)
+		var pt: int = address.get_theme_font_size(&"font_size")
+		var w: float = address.get_theme_font(&"font").get_string_size(address.text, HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
+		check(w <= address.size.x, "%s: whole (%.1f pt of text in %.1f, at %d pt)" % [tag, w, address.size.x, pt])
+		check_eq(address.get_line_count(), 1, "%s: on one line" % tag)
+		check(pt >= TypeScale.size(TypeScale.Role.BODY, 1.0), "%s: never smaller than the 100%% text (%d pt)" % [tag, pt])
+		sheet.scroll.scroll_vertical = 100000
+		await H.settle(tree, 2)
+		check(sheet.scroll.get_global_rect().grow(0.5).encloses(address.get_global_rect()),
+			"%s: scrolls fully into view (%s in %s)" % [tag, address.get_global_rect(), sheet.scroll.get_global_rect()])
 
 
 # ------------------------------------------------------------------ no placeholder on any screen
