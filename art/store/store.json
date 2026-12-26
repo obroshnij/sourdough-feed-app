@@ -1,0 +1,48 @@
+{
+  "_about": "All text and layout for the App Store pictures and the preview video. Wording is narrative-designer's (docs/store-listing.md section 7). art/store/README.md says how to rebuild.",
+  "name": "Sourdough Simulator",
+  "colors": {
+    "navy": "#13213A", "cobalt": "#2F4E7A", "cream": "#FBF6EA", "yellow": "#F4C542", "night": "#191512"
+  },
+  "screenshots": [
+    {"file": "screenshot_1", "lines": ["Meet your", "sourdough", "starter"], "size": 192, "layout": "melt", "bg": "cobalt", "ink": "cream",
+     "shot": "hero", "top": 640, "crop_y": 0, "melt": 195},
+    {"file": "screenshot_2", "lines": ["Feed it", "by hand"], "size": 236, "text_y": 130, "layout": "window", "bg": "yellow", "ink": "navy",
+     "shot": "pour_45", "top": 680, "crop_y": 160, "scale": 1.0},
+    {"file": "screenshot_3", "lines": ["New to", "sourdough?", "Play first"], "size": 192, "layout": "window", "bg": "cream", "ink": "navy",
+     "shot": "smell_sill_morning", "top": 806, "crop_y": 178, "scale": 1.0},
+    {"file": "screenshot_4", "lines": ["It rises", "in real time"], "size": 212, "text_y": 210, "layout": "pair", "bg": "navy", "ink": "yellow", "label_ink": "cream",
+     "shots": ["just_fed", "rising_1440"], "labels": ["Just fed", "6 hours later"], "top": 810, "crop": [342, 540, 636, 1690]},
+    {"file": "screenshot_5", "lines": ["Get close to", "every bubble"], "size": 192, "layout": "melt", "bg": "cobalt", "ink": "cream",
+     "shot": "held_3_zoom_2.25", "top": 0, "crop_y": 0, "hold": 330, "melt": 390},
+    {"file": "screenshot_6", "lines": ["Choose where", "it lives"], "size": 176, "layout": "melt", "bg": "night", "ink": "yellow",
+     "shot": "place_sill_evening_window_sill", "top": 430, "crop_y": 0, "melt": 205},
+    {"file": "screenshot_7", "lines": ["Share its", "best days"], "size": 252, "text_y": 150, "layout": "window", "bg": "yellow", "ink": "navy",
+     "shot": "share", "top": 808, "crop_y": 808, "scale": 1.0}
+  ],
+  "video": {
+    "_about": "Marks come from the driver's log. offset and secs are seconds of film. name: true prints the app's name from the top of this file.",
+    "fade_out_s": 0.35,
+    "segments": [
+      {"lines": ["Meet your", "sourdough starter"], "bg": "cobalt", "ink": "cream",
+       "pieces": [{"take": "v_hero", "mark": "turn", "offset": 0.6, "secs": 1.8}]},
+      {"lines": ["Feed it", "by hand"], "bg": "yellow", "ink": "navy", "size": 116,
+       "pieces": [
+         {"take": "v_feed", "mark": "lid_off", "offset": 0.1, "secs": 0.9},
+         {"take": "v_feed", "mark": "water", "offset": 0.35, "secs": 2.6},
+         {"take": "v_feed", "mark": "flour", "offset": 0.55, "secs": 2.2},
+         {"take": "v_feed", "mark": "stir", "offset": 0.7, "secs": 2.2},
+         {"take": "v_feed", "mark": "lid_on", "offset": 0.2, "secs": 1.1}]},
+      {"lines": ["It rises in real time"], "small": "Hours of rising, sped up here", "bg": "navy", "ink": "yellow", "size": 82,
+       "pieces": [{"take": "v_rise", "mark": "lapse", "offset": 0.5, "secs": 4.2}]},
+      {"lines": ["Pick it up,", "look closer"], "bg": "cobalt", "ink": "cream", "size": 104,
+       "pieces": [{"take": "v_hold", "mark": "lift", "offset": 0.2, "secs": 4.7}]},
+      {"lines": ["Choose", "where it lives"], "bg": "night", "ink": "yellow", "size": 104,
+       "pieces": [{"take": "v_place", "mark": "choose", "offset": -0.25, "secs": 2.8}]},
+      {"lines": ["Share", "its best days"], "bg": "yellow", "ink": "navy", "size": 104,
+       "pieces": [{"take": "v_share", "mark": "tap", "offset": -0.2, "secs": 3.0}]},
+      {"name": true, "bg": "cobalt", "ink": "cream", "size": 116, "dissolve": 0.3,
+       "pieces": [{"take": "v_end", "mark": "turn", "offset": 1.0, "secs": 2.2}]}
+    ]
+  }
+}
