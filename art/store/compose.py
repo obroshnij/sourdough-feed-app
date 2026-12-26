@@ -11,9 +11,11 @@ Output: 1320 x 2868 PNG, 8-bit RGB, no alpha, and contact_sheet.png with all of 
 import html
 import json
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -114,6 +116,14 @@ def chrome(page_path, out, width, height, transparent=False):
                        timeout=60)
 
 
+def tag_srgb(png):
+    """Marks a PNG as sRGB, right after its header. ffmpeg drops the mark; the pixels stay as they are."""
+    data = png.read_bytes()
+    if b"sRGB" not in data[:200]:
+        body = b"sRGB" + bytes([0])
+        png.write_bytes(data[:33] + struct.pack(">I", 1) + body + struct.pack(">I", zlib.crc32(body)) + data[33:])
+
+
 def main():
     shots, out = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
     only = set(sys.argv[3:])
@@ -136,6 +146,7 @@ def main():
                 src.write_text(page(item, data["colors"], shots))
                 chrome(src, raw, W, H)
                 subprocess.run([FFMPEG, "-v", "error", "-y", "-i", str(raw), "-pix_fmt", "rgb24", str(target)], check=True)
+                tag_srgb(target)
                 print("%s: \"%s\", contrast %.1f:1" % (target.name, " ".join(item["lines"]), ratio))
             if target.exists():
                 done.append(target)
