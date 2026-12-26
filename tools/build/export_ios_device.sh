@@ -6,11 +6,16 @@
 #   tools/build/export_ios_device.sh --launch-only  # launch the installed app and capture its log (no export, no build)
 #   tools/build/export_ios_device.sh --verify       # export + unsigned device build (CODE_SIGNING_ALLOWED=NO), no Apple ID needed
 #   tools/build/export_ios_device.sh --release ...  # the store build, with any of the modes above (Phase 9)
+#   tools/build/export_ios_device.sh --release --archive [--build=N]   # a signed .xcarchive to upload from Xcode's Organizer
+#   tools/build/export_ios_device.sh --release --archive --verify      # the same archive unsigned, to prove it builds
 #
 # --release exports the "iOS release" preset with Godot's release template and builds Xcode's Release configuration. It
 #   leaves our development files out, drops the shader copies an iPhone never reads (strip_pack.gd), and stops unless
 #   check_release.py passes: what is in the pack, whether the pack starts, and what the app says about itself. Its
-#   output is in build/ios-release*, beside the debug build's. No archive and no upload (README.md, "The release build").
+#   output is in build/ios-release*, beside the debug build's (README.md, "The release build").
+# --archive makes build/Sourdough-<version>-<build>.xcarchive and runs check_release.py on it. It never uploads: the user
+#   does that in Xcode's Organizer. --build=N sets the build number, which must be new for every upload (default: the
+#   preset's application/version). A signed release build or archive registers its id on the Apple account.
 #
 # Local settings come from tools/build/local.env (gitignored; copy local.env.example). Environment variables win over it,
 #   even empty ones: IOS_DEVICE= ignores the file's IOS_DEVICE and detects the phone.
@@ -18,8 +23,9 @@
 #   IOS_DEVICE     UDID, serial number or name of the iPhone. Unset: the paired physical iPhone in devicectl. With more
 #                  than one paired, the script won't guess: it lists them (names masked) and stops with exit 2.
 #   IOS_BUNDLE_ID  Development bundle id. Default io.github.obroshnij.sourdough.dev.
-#   IOS_RELEASE_BUNDLE_ID  Bundle id for --release. No default: a signed release build stops without it. The same value
-#                  as IOS_BUNDLE_ID replaces the development app on the phone and keeps its save; another id installs beside it.
+#   IOS_RELEASE_BUNDLE_ID  Bundle id for --release. Default: the "iOS release" preset's, the store app's id (D-145). It
+#                  installs beside the development app and starts a new game. Another id works for a test install, not for
+#                  --archive. The same value as IOS_BUNDLE_ID replaces the development app and keeps its save.
 # Other overrides: GODOT; PRESET (default "iOS", shader baker on, D-084; fallback "iOS (no shader baker)", which exports
 #   headless and needs no Metal Toolchain; "iOS release" with --release); WAIT_S (seconds of log capture, default 20);
 #   IOS_DESTINATION ("device" or "generic"; default "device" with --run, because free provisioning registers only a
@@ -45,17 +51,26 @@ LAUNCH_ARGS="${LAUNCH_ARGS-"--verbose"}"
 LOGS="$ROOT/build/logs"
 LOCAL_ENV="$ROOT/tools/build/local.env"
 
-MODE=build RELEASE=0
+MODE=build RELEASE=0 ARCHIVE=0 BUILD_NUMBER=""
 for arg in "$@"; do
 	case "$arg" in
 		--release) RELEASE=1 ;;
+		--archive) ARCHIVE=1 ;;
+		--build=*)
+			BUILD_NUMBER="${arg#--build=}"
+			[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "ERROR: --build needs a whole number above 0, for example --build=2."; exit 2; } ;;
 		--run | --launch-only | --verify)
 			[[ "$MODE" == build ]] || { echo "ERROR: use only one of --run, --launch-only and --verify."; exit 2; }
 			case "$arg" in --run) MODE=run ;; --launch-only) MODE=launch ;; --verify) MODE=verify ;; esac ;;
 		-h | --help) awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
-		*) echo "ERROR: unknown option '$arg'. Use --release, --run, --launch-only, --verify or --help."; exit 2 ;;
+		*) echo "ERROR: unknown option '$arg'. Use --release, --archive, --build=N, --run, --launch-only, --verify or --help."; exit 2 ;;
 	esac
 done
+if [[ $RELEASE -eq 0 && ( $ARCHIVE -eq 1 || -n "$BUILD_NUMBER" ) ]]; then echo "ERROR: --archive and --build need --release."; exit 2; fi
+if [[ $ARCHIVE -eq 1 ]]; then
+	[[ "$MODE" == build || "$MODE" == verify ]] || { echo "ERROR: --archive goes with --verify or alone. An archive is not installed on a phone."; exit 2; }
+	IOS_DESTINATION=generic  # an archive is for every iPhone, and needs none here
+fi
 # TAG names the output folders and logs, so a release build never overwrites a debug one. FLAG is for the hints below.
 if [[ $RELEASE -eq 1 ]]; then
 	TAG=ios-release CONFIG=Release EXPORT_ARG=--export-release PRESET="${PRESET:-iOS release}" FLAG="--release "
@@ -97,6 +112,15 @@ SIGNING NOT SET UP: $1
 EOF
 }
 
+# Prints a preset's option (no quotes), or "missing" when no preset has that name.
+preset_value() {
+	awk -v want="name=\"$1\"" -v key="$2=" '
+		/^\[/ { sec = $0; next }
+		!found && sec ~ /^\[preset\.[0-9]+\]$/ && $0 == want { found = 1; opts = sec; sub(/\]$/, ".options]", opts); next }
+		found && sec == opts && index($0, key) == 1 { val = substr($0, length(key) + 1); gsub(/^"|"$/, "", val) }
+		END { print (found ? val : "missing") }' "$ROOT/export_presets.cfg"
+}
+
 # ---------- 1. local settings (KEY=value lines; the environment wins) ----------
 if [[ -f "$LOCAL_ENV" ]]; then
 	while IFS='=' read -r key value || [[ -n "$key" ]]; do
@@ -115,15 +139,16 @@ ID_VAR=IOS_BUNDLE_ID
 if [[ $RELEASE -eq 1 ]]; then
 	ID_VAR=IOS_RELEASE_BUNDLE_ID
 	DEV_BUNDLE_ID="$IOS_BUNDLE_ID"
-	IOS_BUNDLE_ID="${IOS_RELEASE_BUNDLE_ID:-}"
-	if [[ -z "$IOS_BUNDLE_ID" && "$MODE" == verify ]]; then
-		IOS_BUNDLE_ID=com.example.sourdough  # the presets' placeholder: an unsigned build goes nowhere
-	elif [[ -z "$IOS_BUNDLE_ID" ]]; then
-		echo "ERROR: a signed release build needs IOS_RELEASE_BUNDLE_ID (tools/build/local.env, see local.env.example):"
-		echo "  - the same value as IOS_BUNDLE_ID replaces the development app on the phone and keeps its save"
-		echo "  - another id installs beside it and starts a new game"
-		exit 2
+	STORE_ID="$(preset_value "$PRESET" application/bundle_identifier)"
+	[[ "$STORE_ID" != missing ]] || { echo "ERROR: export_presets.cfg has no preset named '$PRESET'."; exit 2; }
+	IOS_BUNDLE_ID="${IOS_RELEASE_BUNDLE_ID:-$STORE_ID}"
+	if [[ "$IOS_BUNDLE_ID" != "$STORE_ID" ]]; then
+		[[ $ARCHIVE -eq 0 ]] || { echo "ERROR: an archive is for the store, whose id is $STORE_ID (D-145). Unset IOS_RELEASE_BUNDLE_ID."; exit 2; }
+		echo "Note: IOS_RELEASE_BUNDLE_ID replaces the store id $STORE_ID in this build."
 	fi
+	VERSION="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' "$ROOT/project.godot")"
+	BUILD_NUMBER="${BUILD_NUMBER:-$(preset_value "$PRESET" application/version)}"
+	echo "Version: $VERSION, build $BUILD_NUMBER"
 	if [[ "$IOS_BUNDLE_ID" == "$DEV_BUNDLE_ID" && "$MODE" != verify ]]; then
 		echo "Note: this release build takes the development app's place on the phone, and keeps its save."
 	fi
@@ -132,17 +157,10 @@ fi
 echo "Bundle id: $IOS_BUNDLE_ID"
 
 # ---------- 1b. the export preset and its shader baker (not needed for --launch-only) ----------
-# Prints "on" or "off" for the named preset's shader_baker/enabled, or "missing" when no preset has that name.
-preset_baker() {
-	awk -v want="name=\"$1\"" '
-		/^\[/ { sec = $0; next }
-		!found && sec ~ /^\[preset\.[0-9]+\]$/ && $0 == want { found = 1; opts = sec; sub(/\]$/, ".options]", opts); next }
-		found && sec == opts && /^shader_baker\/enabled=/ { sub(/^[^=]*=/, ""); val = $0 }
-		END { print (found ? (val == "true" ? "on" : "off") : "missing") }' "$ROOT/export_presets.cfg"
-}
 BAKER=""
 if [[ "$MODE" != launch ]]; then
-	BAKER="$(preset_baker "$PRESET")"
+	BAKER="$(preset_value "$PRESET" shader_baker/enabled)"
+	case "$BAKER" in true) BAKER=on ;; missing) ;; *) BAKER=off ;; esac
 	case "$BAKER" in
 		missing) echo "ERROR: export_presets.cfg has no preset named '$PRESET'."; exit 2 ;;
 		on)
@@ -163,7 +181,7 @@ fi
 # ---------- 2. the iPhone (needed to install and launch, and as the signed build's destination) ----------
 DEVICECTL="$(xcrun -f devicectl)"
 DEV_UDID="" DEV_ID="" DEV_NAME="" DEV_SERIAL="" DEV_ECID="" DEV_MODEL="" DEV_OS="" DEV_MODE="" DEV_PAIRING="" DEV_REALITY=""
-if [[ "$MODE" != verify || "${IOS_DESTINATION:-}" == device ]]; then
+if [[ ( "$MODE" != verify && $ARCHIVE -eq 0 ) || "${IOS_DESTINATION:-}" == device ]]; then
 	"$DEVICECTL" list devices --json-output "$LOGS/$TAG-devices.json" >/dev/null 2>&1 || true
 	if [[ -s "$LOGS/$TAG-devices.json" ]]; then
 		# Heredoc to a file, not inside $( ): bash 3.2 misparses heredocs within command substitution.
@@ -214,8 +232,8 @@ elif [[ "$MODE" == run || "$MODE" == launch || "${IOS_DESTINATION:-}" == device 
 		echo "ERROR: no paired iPhone found. Pair it once over USB (tap Trust on the phone), then check: xcrun devicectl list devices"
 	fi
 	exit 1
-elif [[ "$MODE" == verify ]]; then
-	echo "iPhone: not needed for --verify"
+elif [[ "$MODE" == verify || $ARCHIVE -eq 1 ]]; then
+	echo "iPhone: not needed"
 else
 	echo "iPhone: none paired (only --run and --launch-only need one)"
 fi
@@ -295,6 +313,13 @@ case "$DEST_KIND" in
 	*) echo "ERROR: IOS_DESTINATION must be 'device' or 'generic'."; exit 2 ;;
 esac
 APP="$DD/Build/Products/$CONFIG-iphoneos/Sourdough.app"
+ACTION=(build) WHAT="$CONFIG build"
+if [[ $ARCHIVE -eq 1 ]]; then
+	XCARCHIVE="$ROOT/build/Sourdough-$VERSION-$BUILD_NUMBER.xcarchive"
+	[[ "$MODE" == verify ]] && XCARCHIVE="${XCARCHIVE%.xcarchive}-unsigned.xcarchive"
+	APP="$XCARCHIVE/Products/Applications/Sourdough.app"
+	ACTION=(-archivePath "$XCARCHIVE" archive) WHAT="$CONFIG archive"
+fi
 
 if [[ "$MODE" != launch ]]; then
 	cd "$ROOT"
@@ -351,29 +376,35 @@ if [[ "$MODE" != launch ]]; then
 	done
 
 	XB=(xcodebuild -project "$OUT/Sourdough.xcodeproj" -scheme Sourdough -configuration "$CONFIG" -destination "$DEST" -derivedDataPath "$DD")
+	[[ $RELEASE -eq 1 ]] && XB+=(CURRENT_PROJECT_VERSION="$BUILD_NUMBER")
 	if [[ "$MODE" == verify ]]; then
-		XB+=(PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" CODE_SIGNING_ALLOWED=NO build)
+		XB+=(PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" CODE_SIGNING_ALLOWED=NO "${ACTION[@]}")
 		XLOG="$LOGS/$TAG-unsigned-xcodebuild.log"
 		KIND="unsigned"
 	else
 		XB+=(-allowProvisioningUpdates)
 		[[ "$DEST_KIND" == device ]] && XB+=(-allowProvisioningDeviceRegistration)
 		XB+=(DEVELOPMENT_TEAM="$IOS_TEAM_ID" PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" CODE_SIGN_STYLE=Automatic)
-		# Godot gives the Release configuration a store identity ("Apple Distribution"), which can't install on a phone.
-		[[ $RELEASE -eq 1 ]] && XB+=(CODE_SIGN_IDENTITY="Apple Development")
-		XB+=(build)
+		# Godot gives the Release configuration the identity "Apple Distribution". Xcode refuses that together with
+		# automatic signing, and it can't install on a phone. "Apple Development" is what automatic signing uses, for an
+		# archive too: Organizer signs it again for the store when the user uploads it.
+		if [[ $RELEASE -eq 1 ]]; then
+			XB+=(CODE_SIGN_IDENTITY="Apple Development")
+			echo "Signing: this registers $IOS_BUNDLE_ID on the Apple account, if it isn't there yet."
+		fi
+		XB+=("${ACTION[@]}")
 		XLOG="$LOGS/$TAG-xcodebuild.log"
 		KIND="signed"
 	fi
 	[[ "$DEST_KIND" == device ]] && SHOWN_DEST="id=$(mask "$DEV_UDID")" || SHOWN_DEST="$DEST"
-	echo "xcodebuild: $KIND $CONFIG build for $SHOWN_DEST ..."
+	echo "xcodebuild: $KIND $WHAT for $SHOWN_DEST ..."
 	T0=$(date +%s)
 	set +e
 	"${XB[@]}" >"$XLOG" 2>&1
 	RC=$?
 	set -e
 	echo "xcodebuild: exit $RC in $(( $(date +%s) - T0 )) s (log: build/logs/$(basename "$XLOG"))"
-	grep -E "error:|\*\* BUILD" "$XLOG" | head -6 | sed "s#$ROOT/##g" | scrub || true
+	grep -E "error:|\*\* (BUILD|ARCHIVE)" "$XLOG" | head -6 | sed "s#$ROOT/##g" | scrub || true
 	if [[ $RC -ne 0 || ! -d "$APP" ]]; then
 		if grep -q -E "to be unlocked|Please unlock|Timed out waiting for all destinations|Unable to find a destination|is not connected|is busy" "$XLOG"; then
 			echo "DEVICE: xcodebuild could not use the iPhone. Unlock it, keep it unlocked and on the same Wi-Fi (or on the cable) during"
@@ -391,7 +422,23 @@ if [[ "$MODE" != launch ]]; then
 		exit 1
 	fi
 	echo "App: ${APP#"$ROOT/"} ($(du -sh "$APP" | cut -f1 | tr -d ' '), bundle id $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"), $(lipo -archs "$APP/Sourdough"))"
-	if [[ $RELEASE -eq 1 ]]; then python3 -I tools/build/check_release.py app "$APP" || exit 1; fi
+	if [[ $ARCHIVE -eq 1 ]]; then
+		python3 -I tools/build/check_release.py archive "$XCARCHIVE" --build="$BUILD_NUMBER" \
+			|| { echo "ERROR: don't upload ${XCARCHIVE#"$ROOT/"}."; exit 1; }
+	elif [[ $RELEASE -eq 1 ]]; then
+		python3 -I tools/build/check_release.py app "$APP" --id="$IOS_BUNDLE_ID" --build="$BUILD_NUMBER" || exit 1
+	fi
+	if [[ $ARCHIVE -eq 1 ]]; then
+		[[ "$KIND" == unsigned ]] || codesign -dv "$APP" 2>&1 | grep -E "^(Authority|TeamIdentifier)=" | head -2 | scrub || true
+		echo "Archive: ${XCARCHIVE#"$ROOT/"} ($(du -sh "$XCARCHIVE" | cut -f1 | tr -d ' '), $KIND). Nothing was uploaded."
+		if [[ "$KIND" == unsigned ]]; then
+			echo "It proves the archive builds. Don't upload it: make a signed one without --verify."
+		else
+			echo "To upload it: open \"${XCARCHIVE#"$ROOT/"}\", then follow tools/build/README.md, \"The release build\"."
+		fi
+		echo "VERSION $VERSION BUILD $BUILD_NUMBER"
+		exit 0
+	fi
 	if [[ "$KIND" == unsigned ]]; then
 		echo "Unsigned: proves the export and the device compile and link. It cannot be installed; sign in to Xcode for --run."
 		exit 0

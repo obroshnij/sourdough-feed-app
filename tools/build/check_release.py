@@ -6,9 +6,11 @@
   python3 -I tools/build/check_release.py boot PACK            # the pack starts in Godot's release template on the Mac
   python3 -I tools/build/check_release.py stripped FULL SMALL  # strip_pack.gd left out only the shader copies it may
   python3 -I tools/build/check_release.py app Sourdough.app    # Info.plist, privacy manifest, icon, binary, pack
+  python3 -I tools/build/check_release.py archive X.xcarchive  # what Organizer reads, the crash symbols, then the app
 
-Run the quick form after any merge that touches src/ or the presets. `export_ios_device.sh --release` runs the other
-four on the real pack and app, and stops on a failure.
+Run the quick form after any merge that touches src/ or the presets. `export_ios_device.sh --release` runs the
+others on the real pack, app and archive, and stops on a failure. --id and --build are what that build was made with;
+without them the app must carry the store id and the preset's build number.
 
 Why "boot" is its own check: a script that names a missing class doesn't parse, and the store build leaves src/**/dev
 out. The editor and every test still have those files, so only a run of this pack shows it. The Mac run uses the macOS
@@ -36,6 +38,7 @@ GODOT = os.environ.get("GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
 TEMPLATES = Path(os.environ.get("GODOT_TEMPLATES", os.path.expanduser(
     "~/Library/Application Support/Godot/export_templates/4.7.2.stable")))
 PRESET = "iOS release"
+STORE_ID = "io.github.obroshnij.sourdough"  # D-145. It can't change after the first upload.
 SCENE_CACHE = "/shader_cache/SceneForwardMobileShaderRD/"
 
 # Everything a release pack may hold. A file anywhere else fails, so a new folder is a decision and not an accident.
@@ -213,7 +216,22 @@ def tool(*cmd: str) -> str:
     return subprocess.run(cmd, capture_output=True, text=True, errors="replace", check=True, timeout=300).stdout
 
 
-def check_app(app: Path, r: Report) -> None:
+def check_archive(archive: Path, r: Report, app_id: str, build: str) -> None:
+    info = plistlib.loads((archive / "Info.plist").read_bytes())
+    props = info.get("ApplicationProperties", {})  # Organizer offers an upload only for an archive that has them
+    r.check([props.get(k) for k in ("ApplicationPath", "CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion")]
+            == ["Applications/Sourdough.app", app_id, project_version(), build],
+            f"an app archive: {props.get('CFBundleIdentifier')} {props.get('CFBundleShortVersionString')} ({props.get('CFBundleVersion')})")
+    inside = sorted(str(p.relative_to(archive / "Products")) for p in (archive / "Products").glob("*/*"))
+    r.check(inside == ["Applications/Sourdough.app"], f"one app and nothing else in it: {', '.join(inside)}")
+    app = archive / "Products/Applications/Sourdough.app"
+    uuids = [set(re.findall(r"UUID: (\S+)", tool("xcrun", "dwarfdump", "--uuid", str(p))))
+             for p in (app / "Sourdough", archive / "dSYMs/Sourdough.app.dSYM")]
+    r.check(bool(uuids[0]) and uuids[0] == uuids[1], "the crash symbols (dSYM) belong to this binary")
+    check_app(app, r, app_id, build)
+
+
+def check_app(app: Path, r: Report, app_id: str, wanted_build: str) -> None:
     info = plistlib.loads((app / "Info.plist").read_bytes())
     binary = str(app / info["CFBundleExecutable"])
     symbols = set(tool("xcrun", "nm", "-u", binary).split())
@@ -223,8 +241,10 @@ def check_app(app: Path, r: Report) -> None:
           f"pack {(app / 'Sourdough.pck').stat().st_size / 1048576:.0f} MiB")
 
     version, build = info["CFBundleShortVersionString"], info["CFBundleVersion"]
-    r.check(version == project_version() and build == preset_option("application/version"),
-            f"version {version}, build {build}, as in project.godot and the preset")
+    found = info["CFBundleIdentifier"]
+    r.check(found == app_id, f"app id {found}, {'the store id' if found == STORE_ID else 'not the store id'} (wanted {app_id})")
+    r.check(version == project_version() and build == wanted_build,
+            f"version {version} (project.godot's), build {build} (wanted {wanted_build})")
     r.check(re.fullmatch(r"\d+(\.\d+){0,2}", version) is not None and re.fullmatch(r"\d+(\.\d+){0,2}", build) is not None,
             "both are one to three whole numbers")
     # Printed by Godot's debug template only: its --help text for a flag that release templates don't have.
@@ -283,8 +303,10 @@ def export_pack(out: Path) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("what", nargs="?", default="quick", choices=["quick", "pack", "boot", "stripped", "app"])
+    ap.add_argument("what", nargs="?", default="quick", choices=["quick", "pack", "boot", "stripped", "app", "archive"])
     ap.add_argument("paths", nargs="*", type=Path)
+    ap.add_argument("--id", default=STORE_ID)
+    ap.add_argument("--build", default=preset_option("application/version"))
     args = ap.parse_args()
     if len(args.paths) != {"quick": 0, "stripped": 2}.get(args.what, 1):
         ap.error(f"wrong number of paths for {args.what}")
@@ -303,8 +325,10 @@ def main() -> int:
             check_boot(args.paths[0], r)
         elif args.what == "stripped":
             check_stripped(args.paths[0], args.paths[1], r)
+        elif args.what == "archive":
+            check_archive(args.paths[0], r, args.id, args.build)
         else:
-            check_app(args.paths[0], r)
+            check_app(args.paths[0], r, args.id, args.build)
     except (OSError, ValueError, KeyError, AttributeError, struct.error, subprocess.SubprocessError) as err:
         print(f"RELEASE_CHECK {args.what} ERROR {type(err).__name__}: {err}")
         return 2

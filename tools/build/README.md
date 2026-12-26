@@ -5,7 +5,7 @@ Owner: T1 (export configuration). See `docs/decisions.md` D-044, D-054, D-058 an
 | Script | What it does | Status |
 |---|---|---|
 | `export_ios_device.sh` | Exports the iOS Xcode project (Mobile renderer, Metal on the phone) and builds it for a real iPhone with `xcodebuild`. The default preset `iOS` has the shader baker on and exports windowed; the fallback `PRESET="iOS (no shader baker)"` exports headless (see "Shader baker" below). `--run` installs it on the paired iPhone, launches it and saves the console log. `--launch-only` relaunches the installed app and captures the log. `--verify` builds unsigned (`CODE_SIGNING_ALLOWED=NO`) to prove the export and compile without an Apple ID. `--help` lists every setting. | **Works on the user's iPhone 13 Pro** (D-058): signed build, install, launch and log summary. Without an Xcode sign-in the script stops with "SIGNING NOT SET UP" and exit code 3. **Shader baker on by default since 2026-12-05 (D-084)**: measured on the phone, numbers below. |
-| `export_ios_device.sh --release` | The store build, with any of the modes above: Godot's release template, Xcode's Release configuration, preset `iOS release`. See "The release build". | **Built unsigned (2026-12-26).** Not signed or installed yet. |
+| `export_ios_device.sh --release` | The store build, with any of the modes above: Godot's release template, Xcode's Release configuration, preset `iOS release`. See "The release build". | **Built and archived unsigned (2026-12-26).** Not signed, installed or uploaded yet. |
 | `check_release.py`, `strip_pack.gd` | What a release build must be, and the tool that drops the shader copies an iPhone never reads. `--release` runs both. `python3 -I tools/build/check_release.py` alone is the quick check after a merge. | **Work (2026-12-26).** |
 | `export_ios_sim.sh` | Exports the iOS Xcode project and builds it for the iPhone simulator. `--run` installs, launches and captures a screenshot. | **Boot and logic checks only.** No renderer draws on the iOS simulator here (D-044). Since Phase 3 the app loads `main.tscn` with 0 script errors, then crashes about a frame later with SIGSEGV in Godot's `RasterizerCanvasGLES3::_render_items`, because the simulator's OpenGL can't compile shaders or allocate buffers. Before Phase 3 it only showed a blank screen. See the iOS note on `production/board.md`. |
 | `retarget_ios_sim_lib.py`, `ios_sim_metal_stubs.m` | **Unofficial workaround.** The stock 4.7.2 iOS template ships an x86_64-only simulator library, while this Mac's only simulator runtime is arm64-only. These rebuild the arm64 *device* library for the simulator platform and stub two Metal constants missing from the simulator SDK. | **Simulator boot checks only. Never use for device or release builds.** Drop them when an official template ships an arm64 simulator library. |
@@ -20,9 +20,9 @@ Owner: T1 (export configuration). See `docs/decisions.md` D-044, D-054, D-058 an
 |---|---|
 | `IOS_TEAM_ID` | Read from this Mac's Apple Development certificate (the certificate's team field), then from the Apple ID signed in to Xcode. |
 | `IOS_DEVICE` | The paired physical iPhone in `xcrun devicectl list devices`. With more than one paired, the script won't guess: it lists them (model, iOS version and masked name) and stops with exit code 2 before any build or install. This Mac has two paired iPhone 13 Pros, so keep `IOS_DEVICE` in `local.env`. A UDID, serial number or name works. |
-| `IOS_BUNDLE_ID` | `io.github.obroshnij.sourdough.dev`. The committed presets keep the `com.example.sourdough` placeholder until the release id is picked. |
+| `IOS_BUNDLE_ID` | `io.github.obroshnij.sourdough.dev`. The committed presets keep the `com.example.sourdough` placeholder, except `iOS release`, which has the store id. |
 
-| `IOS_RELEASE_BUNDLE_ID` | A signed `--release` build stops and says what to set. `--release --verify` uses the placeholder. |
+| `IOS_RELEASE_BUNDLE_ID` | `io.github.obroshnij.sourdough`, the store app's id, from the `iOS release` preset (D-145). Another id is for a test install only: `--archive` refuses it. |
 
 The team ID and bundle id are passed to `xcodebuild` as `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER`. They never touch a tracked file, so `git status` stays clean after a run. The exported Info.plist reads the bundle id from `$(PRODUCT_BUNDLE_IDENTIFIER)`.
 
@@ -100,9 +100,11 @@ python3 -I tools/build/check_release.py                 # quick, about 30 s, no 
 tools/build/export_ios_device.sh --release --verify     # unsigned, proves export, compile and every check
 tools/build/export_ios_device.sh --release --run        # signed, installs and launches on the iPhone
 tools/build/export_ios_device.sh --release --launch-only
+tools/build/export_ios_device.sh --release --archive --build=1            # signed .xcarchive for the store, never uploads
+tools/build/export_ios_device.sh --release --archive --build=1 --verify   # the same, unsigned, to prove it builds
 ```
 
-**Before a signed build,** set `IOS_RELEASE_BUNDLE_ID` in `local.env`. The same value as `IOS_BUNDLE_ID` replaces the development app on the phone and keeps its save. Another id installs a second app that starts a new game. The store id is still open (D-140).
+**The store id** is `io.github.obroshnij.sourdough` (D-145). It can't change after the first upload, so the `iOS release` preset, `check_release.py` and `test_release_preset.gd` all pin it. The store app installs beside the development app and starts a new game. The first signed `--release` build or archive registers the id on the user's Apple account, so make it with the user there.
 
 | | Debug build | Release build |
 |---|---|---|
@@ -111,7 +113,7 @@ tools/build/export_ios_device.sh --release --launch-only
 | Our development files (`src/**/dev`) | in the pack | only `dev_flags.gd`, which reads nothing in a release build |
 | Pack | about 41,800 KiB | 26,848 KiB |
 | 32-bit shader copies | in the pack | left out: 31 files, 14.5 MiB |
-| App, unsigned | 141 MiB | 111 MiB: engine binary 83, pack 26 |
+| App, unsigned | 141 MiB | 111 MiB: engine binary 83, pack 26. In an archive 88 MiB, because Xcode strips the binary to 60 |
 
 **What stops a release build** (`check_release.py`, exit 1):
 
@@ -121,7 +123,8 @@ tools/build/export_ios_device.sh --release --launch-only
 | `pack` | Only game folders; no dev, test, spike, capture or tool file; exactly the game's own scenes; none of the dev classes |
 | `boot` | The pack starts twice in Godot's macOS release template with an empty home folder: a new game, then its save. No script or engine error |
 | `check_shader_bake.py` | Every material is in the group the iPhone asks for |
-| `app` | Version, build, release engine, iPhone only, iOS 15.0, SDK, encryption flag, permission lines, privacy manifest against the APIs in the binary, icon opacity, and the pack again |
+| `archive` | Only with `--archive`: the id, version and build Organizer reads, one app inside, crash symbols that match it, then the `app` checks |
+| `app` | The store id, version, build, release engine, iPhone only, iOS 15.0, SDK, encryption flag, permission lines, privacy manifest against the APIs in the binary, icon opacity, and the pack again |
 
 **Why `boot` matters.** A script that names a missing class doesn't parse, and the store build has no dev classes. So `main.gd` loads the F3 panel and `world.gd` loads the device probe by path, inside a debug check. LINT-10 and `tests/unit/core/test_release_preset.gd` guard that in the gate.
 
@@ -133,13 +136,10 @@ tools/build/export_ios_device.sh --release --launch-only
 
 **Permission lines.** Godot writes blank camera, microphone and photo library lines, and Apple says a purpose string must not be blank. The script removes the camera and photo library ones, because nothing in the binary asks for them. The microphone line stays with a text (`privacy/microphone_usage_description`, words in `docs/game-copy.md`): the engine's sound code contains the request, though the game never makes it.
 
-**For the upload, later** (not built; the paid account is there, D-140):
+**Upload to the store.** `tools/build/export_ios_device.sh --release --archive --build=N` makes `build/Sourdough-<version>-<N>.xcarchive`, checks it and prints the version and build. N must be new for every upload.
+Then the user runs `open build/Sourdough-<version>-<N>.xcarchive`, and in Organizer clicks Distribute App, picks App Store Connect and clicks Distribute, signed in with their own Apple ID ([Apple's steps](https://developer.apple.com/documentation/xcode/distributing-your-app-for-beta-testing-and-releases)).
 
-- the final app id, registered with Apple, and an app record in App Store Connect
-- an Apple Distribution certificate and an App Store profile, which Xcode's automatic signing can make
-- `xcodebuild archive` with the Release configuration, without this script's `CODE_SIGN_IDENTITY="Apple Development"`, then `xcodebuild -exportArchive` with an App Store export method. Archiving also strips the binary, from 83 to about 60 MiB
-- a new build number for every upload
-- Xcode 26 or later with the iOS 26 SDK or later (this Mac has 27.2)
+The archive is signed with "Apple Development", which is what automatic signing uses, and Organizer signs it again for the store. The script never uploads and never calls `xcodebuild -exportArchive`. Only the unsigned archive has been made so far.
 
 ## The SourdoughIOS plugin (`build_sourdough_ios.sh`)
 
