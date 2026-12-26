@@ -217,7 +217,7 @@ The status pill's `accessibility_name` is the status word itself (12, within 40)
 | `REASON_KEEP_RANGE` | Keep at least 1 g, and no more than is in the jar. | 60 |
 | `REASON_FLOUR` | Pick a flour to feed with. | 60 |
 | `REASON_WATER` | Too much or too little water for a starter. | 60 |
-| `REASON_MASS` | Those amounts don't add up. Try one of the ratios. | 60 |
+| `REASON_MASS` | That's more than the jar can hold. | 60 |
 | `REASON_HOOCH_CHOICE` | Pour off the hooch or stir it in first. | 60 |
 | `REASON_ENVIRONMENT` | That place isn't available. | 60 |
 | `REASON_INSPECT_KIND` | That one can't be inspected yet. | 60 |
@@ -228,7 +228,7 @@ The status pill's `accessibility_name` is the status word itself (12, within 40)
 | `REASON_SAVE_FAILED` | Couldn't save just now. Trying again soon. | 60 |
 | `REASON_NOT_READY` | One moment. Still getting ready. | 60 |
 
-`REASON_NAME` states the 16-character name slot (ux-design §18, the `{name}` worst case in §1.3). `REASON_SAVE_FAILED` is shown once per failing streak. The next action, state change or 10-minute autosave tries again.
+`REASON_MASS` fires only when the total is over the rim (`feed_limits.gd`). It said "Try one of the ratios" until 2026-12-26, but there has been no ratio to pick since 6D (D-115). `REASON_NAME` states the 16-character name slot (ux-design §18, the `{name}` worst case in §1.3). `REASON_SAVE_FAILED` is shown once per failing streak. The next action, state change or 10-minute autosave tries again.
 
 ### 3.2 Shared controls and settings
 
@@ -321,6 +321,7 @@ A lead line in the title style (60), then one short paragraph per key (120), in 
 | `PRIVACY_BODY_4` | The warning alert and share reminder come only if you allow them. Your phone schedules both. Nothing is sent. | 120 |
 | `PRIVACY_BODY_5` | Your phone's own backups, like iCloud Backup, can include the game's save, as they can for any app. | 120 |
 | `PRIVACY_BODY_6` | To remove it from this phone, use Erase all data in Settings, or delete the app. | 120 |
+| `PRIVACY_BODY_7` | Full privacy policy, and how to reach us: obroshnij.github.io/sourdough-feed-app | 120 |
 
 `PRIVACY_BODY_5` is there so `_3` never overclaims: iOS device backups can copy app data, and that's the phone's doing, not the game's. Never write "there's no copy anywhere". `_6` says "from this phone" for the same reason: until T1 reports on iOS backups, the page doesn't claim the data exists nowhere else after an erase (D-074). If a network feature is ever added, this page changes in the same commit.
 
@@ -328,6 +329,10 @@ A lead line in the title style (60), then one short paragraph per key (120), in 
 - `PRIVACY_BODY_3` keeps fact F3 and adds sharing. "The game sends nothing" stays true: the game hands one image to iOS's share sheet at the player's tap, gets back only "completed" or not, and never learns where it went (architecture §18.1). "Where you send it" covers every choice in that sheet, Save Image included. It says "starter and its journal" rather than listing settings, to fit the 120.
 - `PRIVACY_BODY_4` covers both notification kinds (F4). It says "come only if you allow them" rather than "off unless you turn it on", because the share reminder's stored intent starts on, and nothing is scheduled until the player answers the offer card (or sets the toggle in Settings) and iOS allows it (mechanics §17.3, §3.2). "Allow" covers both steps. "Your phone schedules both" keeps the on-device fact.
 - `PRIVACY_BODY_2` ("never uses the internet") stays true of the game. Whatever app the player picks in the share sheet is that app's doing.
+
+**Phase 9 (D-142).** `PRIVACY_BODY_7` puts the policy and a way to make contact inside the game (guidelines 5.1.1(i) and 1.5). It's plain text and not a link, because the game never opens web addresses (LINT-NET). The address is the short index page, [`store/index.md`](store/index.md), which links to both pages. No email address in the game, ever: that is on the support page only.
+- **Keep the words before the address about this long.** They fill the first line, so the address gets a line of its own. Measured with Godot's TextServer at 16 pt, for widths from 303 to 408 pt, which covers the SE and the 17 Pro Max. A shorter opening ("Full privacy policy and help:") split the address after the slash. The address alone is 286 pt wide.
+- At the larger text sizes the address can still break, after the slash or a hyphen. A label of its own would not stop that on the SE.
 
 ### 3.6 Credits and licenses (Phase 5)
 
@@ -500,17 +505,19 @@ The layout is ux §26.4.1 (direction B). Every word on the card comes from the s
 - **`CARD_WORDMARK`** is a `tr()` key like every other word on the card (rule 3). "Sourdough" until the store name is set (D-128).
 - **Not added:** `CARD_DAY_TOGETHER` ("days together") was direction C's numeral label, and D-128 picked B.
 
-#### 3.9.3 The photo permission line (shown by iOS)
+#### 3.9.3 Permission lines (shown by iOS)
 
 D-128 makes this rule 3's second exception (P8-OD-3). iOS shows `NSPhotoLibraryAddUsageDescription` itself, in English, in its own alert the first time the player picks Save Image. It can't go through `tr()`, so it's not in `en.csv`. Its row has a fourth column, where it ships, which keeps it out of the catalog builder's 3-column rows. `check_copy.py` lints it like any other line (length, banned words, no placeholder, no exclamation mark, no double quote or backslash), and once the file exists it checks that the `[plist]` line in `ios/plugins/SourdoughIOS.gdip` holds exactly this text (§16).
 
 | Key | Text | Max | Ships in |
 |---|---|---|---|
 | `NSPhotoLibraryAddUsageDescription` | Lets you save a picture of your starter to Photos when you choose Save Image. | 100 | `ios/plugins/SourdoughIOS.gdip`, `[plist]` |
+| `NSMicrophoneUsageDescription` | Sourdough never uses the microphone. | 100 | `export_presets.cfg`, `privacy/microphone_usage_description` |
 
 - iOS's own alert title already names the game and Photos, so the line only says why, in one plain sentence.
 - It has no apostrophe or quote, so the plist and this doc can't drift on curly against straight quotes. T1's line: `NSPhotoLibraryAddUsageDescription:string="Lets you save a picture of your starter to Photos when you choose Save Image."`
 - It claims only what the game does: it adds one picture when the player asks, and never reads Photos.
+- **The microphone line (Phase 9, asked for by T1).** iOS never shows it, because the game never records sound. Godot's sound code contains the request, and Apple doesn't accept a blank reason. So the line just says the plain truth. A search of `src/`, `project.godot`, `native/` and `ios/` on 2026-12-26 found no microphone or recording code.
 
 ### 3.10 Start a new starter (Phase 8, D-128)
 
@@ -1413,7 +1420,7 @@ Quiet, on the journal's back page only (progression §6).
 
 ## 15. Notifications (after the vertical slice)
 
-Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no counting. **No notification about mold**: nothing about it is urgent, and the sheet waits for the player.
+Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no counting. **No notification ever says mold was found**: nothing about it is urgent, and the sheet waits for the player. The warning alert does say to check for it, because looking comes before feeding (D-142).
 
 | Key | Text | Max |
 |---|---|---|
@@ -1422,9 +1429,11 @@ Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no 
 | `NOTIF_HUNGRY_TITLE` | Ready for a feed | 30 |
 | `NOTIF_HUNGRY_BODY` | {name} has eaten everything. Feed it whenever suits you. | 90 |
 | `NOTIF_WARNING_TITLE` | Warning signs | 30 |
-| `NOTIF_WARNING_BODY` | Away? That's OK. {name} is showing warning signs. A feed soon turns it around. | 90 |
+| `NOTIF_WARNING_BODY` | Away? That's OK. {name} shows warning signs. Check for mold. If none, feed it. | 90 |
 
-Only `NOTIF_WARNING_*` is ever scheduled (D-025, D-057). `NOTIF_PEAK_SOON_*` and `NOTIF_HUNGRY_*` stay unused.
+Of these, only `NOTIF_WARNING_*` is ever scheduled (D-025, D-057). `NOTIF_PEAK_SOON_*` and `NOTIF_HUNGRY_*` stay unused.
+
+**The warning alert can come while the jar is in the fridge, so no text may say it doesn't.** It's rare: a jar fed first shows no warning signs there for about 39 days, past the 14 days the forecast looks ahead. A jar left unfed for 3.5 to 4.25 days at the counter and then chilled shows them 2 to 9 days later (the scientist's finding, run again on the reference sim, 2026-12-26).
 
 **Permission states (Phase 5, ux-design §21).** There is no pre-prompt: the Warning alert row's note is visible before the tap, so tapping the toggle goes straight to iOS's own dialog, whose text the game can't change. Notifications need no Info.plist usage string. If iOS says no, or the permission is later turned off in iOS Settings, the row stays off and shows the note and button below.
 
@@ -1545,3 +1554,5 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **Phase 8 wave 2, 2026-12-22 (OD-N6 and OD-N7, the director's rulings):** §15.1's notes now say the share reminder skips every day the card would be honest, the watch stage included, and give the body order: `_ROUND_DAY`, then `_AT_PEAK`, then `_PLAIN`. `RESTART_BODY_LATER` drops "a spoonful" for `START_OVER_BODY`'s "freshly fed" and "at its peak", since both pages offer the same 150 g `restart` preset ([`narrative.md`](narrative.md) §9.4). No key is added or removed. A grep of `src/`, `tests/` and `tools/` finds the key read only by `flow_sheet.gd` and no copy of the old text, apart from one code comment in `game_session.gd`. `python3 -I tools/i18n/check_copy.py .` reports 881 strings (narrative 134, events 72, game copy 675) and `OK`. `build_catalog.py .` wrote `en.csv` (881 strings, 54400 bytes, sha256 `990b922feea65059`), and `--check` then printed `OK, up to date.`
 
 **Phase 8 docs pass, 2026-12-23 (matched to the build at `032c2fc`):** §3.10 now says restart naming ends on the usual `NAME_DONE_TOAST`, with no restart page and no sympathy or joke (the director accepted T3b's build). §3.2 gives the share toggle's states: on only when reminders are planned, off before the offer is answered, and on or off in Settings answers the offer (the coordinator's ruling, built in T3b's 1a8cd4c and merged at `4d8aee5`), and the denied row keeps Open iOS Settings on the warning alert row. §3.5's `PRIVACY_BODY_4` note, §3.9's caption, `SHARE_FAILED` and Day sticker notes, and §15.1's offer card and tap rules follow ux §26.4 and §26.5 as built. No key or text changed in that pass (af8c361). Then, at `4d8aee5`, the four text size keys left over from the old row retire with the coordinator's OK (§3.2): `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE` and `_LARGEST`. The catalog drops from 881 to 877 strings.
+
+**Phase 9, 2026-12-26 (the release check of every string against the build):** three lines changed. `REASON_MASS` pointed to ratios that 6D removed (§3.1). `MEMORIAL_CAUSE_UNFED` loses its day count, which could be 0 ([`narrative.md`](narrative.md) §9.3), and `NOTIF_WARNING_BODY` says to check for mold before feeding (§15), both D-142. One key is added, `PRIVACY_BODY_7` (§3.5), so the catalog has 878 strings. The other findings are listed in [`store-listing.md`](store-listing.md) §5.2.

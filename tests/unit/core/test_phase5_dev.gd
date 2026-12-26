@@ -8,6 +8,15 @@ const PLUGIN_LICENSE: String = "res://ios/plugins/NotificationSchedulerPlugin.LI
 const PLUGIN_LICENSE_SOURCE: String = "res://third_party/godot-notification-scheduler/LICENSE"
 
 
+class FakeSizeBackend extends NativeBridgeBackend:
+	func is_supported() -> bool:
+		return true
+
+
+	func text_size_category() -> String:
+		return "UICTContentSizeCategoryL"
+
+
 func before_each() -> void:
 	I18nLoader.load_all()
 
@@ -80,7 +89,7 @@ func test_the_license_files_ship() -> void:
 			check(filter.contains("ios/plugins/*.LICENSE.txt"), "%s ships the plugin license" % cfg.get_value(section, "name"))
 			check(bool(cfg.get_value(opts, "plugins/NotificationSchedulerPlugin", false)),
 				"%s links the notification plugin" % cfg.get_value(section, "name"))
-	check_eq(seen, 2, "both iOS presets")
+	check_eq(seen, 3, "every iOS preset, the release one too")
 
 
 func test_the_engine_license_data_is_there_and_the_device_report() -> void:
@@ -90,9 +99,13 @@ func test_the_engine_license_data_is_there_and_the_device_report() -> void:
 	var s := GameSession.new()
 	s.setup(FakeClock.new(T0), SaveStore.new(fresh_dir("p5_report")))
 	var lines: PackedStringArray = s.print_device_report(false)
-	check_eq(lines.size(), 3, "three lines")
+	check_eq(lines.size(), 4, "four lines")
 	check(lines[0].begins_with("[device] notifications: singleton false, backend stand-in"), "desktop: the stand-in")
 	check(lines[1].begins_with("[device] licenses: license text "), "license counts")
+	check_eq(lines[3], "[device] native bridge: supported false, text size category ", "desktop: the bridge's stand-in")
+	s.use_native_bridge(NativeBridge.new(FakeSizeBackend.new()))
+	check_eq(s.print_device_report(false)[3],
+		"[device] native bridge: supported true, text size category UICTContentSizeCategoryL", "what a working plugin gives")
 	s.free()
 	check_eq(GameSession.masked_path("/var/mobile/Containers/Data/Application/0A1B2C3D-0000-4E5F-8A9B-0123456789AB/Documents"),
 		"/var/mobile/Containers/Data/Application/<id>/Documents", "the container id is masked")
@@ -101,10 +114,12 @@ func test_the_engine_license_data_is_there_and_the_device_report() -> void:
 
 
 ## The iOS privacy manifest (PrivacyInfo.xcprivacy) must agree with "Data Not Collected". Godot 4.7.2 writes it from
-## the preset: no tracking, no collected data types, and its own required-reason APIs (file timestamps DDA9.1 and
-## C617.1, system boot time 35F9.1, disk space E174.1 and 85F4.1). The notification plugin adds NSUserDefaults for
-## its own cache: reason CA92.1, which is bit value 4 of privacy/user_defaults_access_reasons in 4.7.2 (1 gives
-## 1C8F.1 and 2 gives AC6B.1, checked by export, Phase 5).
+## the preset: no tracking, no collected data types, and the engine's required-reason APIs. Phase 9 declares only what
+## is true for us: file timestamps C617.1 (bit value 2), system boot time 35F9.1 (1) and disk space E174.1 (1).
+## Godot's own defaults add DDA9.1 and 85F4.1, which are for showing file times and disk space to the player, and the
+## game shows neither. The notification plugin adds NSUserDefaults for its own cache: reason CA92.1, which is bit value
+## 4 of privacy/user_defaults_access_reasons in 4.7.2 (1 gives 1C8F.1 and 2 gives AC6B.1, checked by export, Phase 5).
+## check_release.py compares the built app's manifest with the APIs in its binary.
 func test_the_privacy_manifest_options() -> void:
 	var cfg := ConfigFile.new()
 	check_eq(cfg.load("res://export_presets.cfg"), OK, "presets load")
@@ -116,13 +131,16 @@ func test_the_privacy_manifest_options() -> void:
 		var opts: String = section + ".options"
 		var name: String = str(cfg.get_value(section, "name"))
 		check_eq(int(cfg.get_value(opts, "privacy/user_defaults_access_reasons", 0)), 4, "%s: NSUserDefaults, CA92.1" % name)
+		check_eq(int(cfg.get_value(opts, "privacy/file_timestamp_access_reasons", 0)), 2, "%s: file times, C617.1" % name)
+		check_eq(int(cfg.get_value(opts, "privacy/system_boot_time_access_reasons", 0)), 1, "%s: boot time, 35F9.1" % name)
+		check_eq(int(cfg.get_value(opts, "privacy/disk_space_access_reasons", 0)), 1, "%s: disk space, E174.1" % name)
 		check(not bool(cfg.get_value(opts, "privacy/tracking_enabled", false)), "%s: no tracking" % name)
 		check(str(cfg.get_value(opts, "privacy/tracking_domains", "")).replace("[]", "").replace("PackedStringArray()", "")
 			.strip_edges().is_empty(), "%s: no tracking domains" % name)
 		for key: String in cfg.get_section_keys(opts):
 			if key.begins_with("privacy/collected_data/") and key.ends_with("/collected"):
 				check(not bool(cfg.get_value(opts, key, false)), "%s: %s stays off" % [name, key])
-	check_eq(seen, 2, "both iOS presets")
+	check_eq(seen, 3, "every iOS preset, the release one too")
 
 
 ## D-076 (art §23): both iOS presets use art's icon master and the flat launch_bg launch screen, and the boot
@@ -151,7 +169,7 @@ func test_the_icon_and_launch_screen() -> void:
 		check(bool(cfg.get_value(opts, "storyboard/use_custom_bg_color", false)), "%s: a custom launch color" % name)
 		var bg: Variant = cfg.get_value(opts, "storyboard/custom_bg_color", Color.BLACK)
 		check(bg is Color and (bg as Color).is_equal_approx(LAUNCH), "%s: the launch color is #B1B4B5" % name)
-	check_eq(seen, 2, "both iOS presets")
+	check_eq(seen, 3, "every iOS preset, the release one too")
 	check(not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), "no boot logo")
 	var splash: Variant = ProjectSettings.get_setting("application/boot_splash/bg_color", Color.BLACK)
 	check(splash is Color and (splash as Color).is_equal_approx(LAUNCH), "the boot splash is #B1B4B5")

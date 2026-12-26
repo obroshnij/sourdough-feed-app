@@ -5,6 +5,7 @@ extends TestCase
 ## commit's frame kept apart.
 
 const US: int = 1000
+const FeedPaceLine := preload("res://tests/perf/feed_pace_line.gd")
 
 
 func _trace(intervals_ms: Array[float], caps: Array[int]) -> FeedFrameTrace:
@@ -308,3 +309,21 @@ func test_feed_pace_done_line_carries_the_feed_fps() -> void:
 			"FEED_PACE done /tmp/x.csv, active fps 60 (NOT VALID: focus lost 2 times)", "without one, and not valid")
 	var session: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"Session")
 	check(session != null and session.has_method(&"feed_fps"), "the Session has feed_fps()")
+
+
+## QA-P8-16 (PERF-P8-DRAWS): the most draw calls of any frame, 3D and UI on their own, go last on the line, so QA's
+## parser reads the rest unchanged. Headless gives none, and then the line ends as before.
+func test_the_most_draw_calls_go_last() -> void:
+	var pos: Dictionary[StringName, Vector3] = {}
+	var t := FeedFrameTrace.new("draws", 120.0)
+	t.record(0, 0.0, 120, &"counter", pos, {}, 0.0, 0.0, Vector2i(20, 9))
+	var before: Dictionary = FeedPaceLine.parse(t.line())
+	t.record(8333, 0.0083, 120, &"pour_flour", pos, {}, 0.0, 0.0, Vector2i(27, 5))
+	t.record(16667, 0.0083, 120, &"counter", pos, {}, 0.0, 0.0, Vector2i(21, 14))
+	check(not before.is_empty(), "one frame parses")
+	check_eq(t.draws_max, Vector2i(27, 14), "each kind's own largest")
+	check(t.line().ends_with(", %s, most draw calls 3D 27, UI 14" % t.phase7_text()), "last: %s" % t.line())
+	var with: Dictionary = FeedPaceLine.parse(t.line())
+	t.draws_max = Vector2i.ZERO
+	check(t.line().ends_with(t.phase7_text()), "none given: as before: %s" % t.line())
+	check_eq(with, FeedPaceLine.parse(t.line()), "QA's parser reads the same numbers with and without it")

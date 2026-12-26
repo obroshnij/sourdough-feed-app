@@ -430,7 +430,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 | `MEMORIAL_EPITAPH_ENERGETIC` | It greeted every feed like good news. | 90 |
 | `MEMORIAL_EPITAPH_SENSITIVE` | It noticed everything, including you. | 90 |
 | `MEMORIAL_EPITAPH_RESILIENT` | It weathered plenty before this. | 90 |
-| `MEMORIAL_CAUSE_UNFED` | It went about {days} days without a feed at room temperature. That's long enough for mold to take hold. | 120 |
+| `MEMORIAL_CAUSE_UNFED` | It went a while without a proper feed, and mold took hold. | 120 |
 | `MEMORIAL_CAUSE_RETIRED` | Retired by choice, to make room for a fresh start. Bakers do that now and then. | 120 |
 | `MEMORIAL_BTN_NEXT` | Continue | 18 |
 | `MEMORIAL_TIP` | Worth knowing: in the fridge, a starter can wait weeks between feeds. | 90 |
@@ -448,7 +448,7 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 
 **Epitaph pick (deterministic):** if a trait was revealed, use `MEMORIAL_EPITAPH_<TRAIT>`. Otherwise `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`.
 
-**`{days}` in `MEMORIAL_CAUSE_UNFED`** counts days since the last feed spent at `temp_c` ≥ 11 °C. Fridge days don't count toward mold (scientist). The in-game minimum is at least 4 (6 once fed), so the plural is always correct. A spare left unfed after "Start again" molds after 5 warm days at `warm_spot` and after 4 in a 30 °C `proofing_box` (sim-final, `tests/unit/sim/test_memorial_days.gd`).
+**No day count in `MEMORIAL_CAUSE_UNFED` (D-142, 2026-12-26, words checked by the scientist).** The line used to say "about {days} days without a feed at room temperature", which is false in two cases, both run on the reference sim. A jar left 8.7 days at the counter, then given 2 g of flour and 2 g of water, molds 0.9 days later. A fed jar left in the fridge molds after about 82 days. Both pages would have said "about 0 days". "A proper feed" is true of every path. The page still stores the count (`Memorial.unfed_days`), and the code still passes `days`, which the text ignores. It counts whole days since the last feed at `temp_c` ≥ 11 °C, so fridge days aren't in it, although mold still grows in the fridge, slowly. `tests/unit/sim/test_memorial_days.gd` keeps its lowest values after a normal feed or none.
 
 **Stat values** are numbers or short words (`{height}` such as "2.3×", a trait name). They use the 12-character value slot.
 

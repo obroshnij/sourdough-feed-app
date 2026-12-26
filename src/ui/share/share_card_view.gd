@@ -11,7 +11,8 @@ extends SubViewport
 ## - top right: the Day sticker, "DAY" (the label's uppercase flag; the catalog says "Day") over the numeral, and the
 ##   round-day ribbon under it on day 7, 30, 100 and 365
 ## - the status pill (the HUD's StatusPill: icon and word, never color alone, rule 7)
-## - a white panel of up to 3 tiles: Tallest rise, Last feed, the place; a tile with no data is left out
+## - a white panel of up to 3 tiles: Tallest rise, Last feed, the place; a tile with no data is left out. A tile takes
+##   the room its words need, and all the values shrink together until every one is whole (tiles_pt)
 ## - the wordmark
 ## The honest card (rule 5, ux §26.4.1) has "Day N · since {date}" under the name, no sticker or ribbon, no Tallest
 ## rise tile, and the HUD's own word and border ("At risk" for unhealthy).
@@ -53,6 +54,9 @@ const EDGE_SAMPLE: int = 4
 ## The tile dividers: short and quiet (b_share_card_1080), the outline role at half strength.
 const DIVIDER_H: float = 40.0
 const DIVIDER_ALPHA: float = 0.5
+const DIVIDER_W: float = 1.5
+## Air on each side of a tile's words.
+const TILE_PAD: float = 3.0
 const WORDMARK_BOTTOM: float = 6.0
 ## Not words: the separator in "Steady · since Nov 11, 2026" and "1:2:2 · rye", and the rise's unit ("2.4×"),
 ## as the counter plate's JOIN (game-copy §3.9.2 gives the shapes).
@@ -66,6 +70,9 @@ const DAY_TRACK: int = 2
 const NUMERAL_PT: int = 44
 const RIBBON_PT: int = 13
 const VALUE_PT: int = 20
+## The smallest the tiles' values go before one ellipsizes. No ratio a feed can end with needs it: scraping and
+## filling the jar over and over gives at most "1:388250:388250", which fits at 13.
+const VALUE_MIN_PT: int = 12
 const TILE_LABEL_PT: int = 14
 const WORDMARK_PT: int = 17
 
@@ -440,36 +447,85 @@ static func tr_key(key: StringName) -> String:
 	return String(TranslationServer.translate(key))
 
 
+## What each tile's words need across, in points, with the values at `pt`: the wider of its value and its label.
+static func tile_widths(rows: Array[PackedStringArray], pt: int) -> PackedFloat32Array:
+	var t: Theme = card_theme()
+	var value_font: Font = t.get_font(&"font", &"CardValueLabel")
+	var label_font: Font = t.get_font(&"font", &"CardTileLabel")
+	var out := PackedFloat32Array()
+	for row: PackedStringArray in rows:
+		var value_w: float = value_font.get_string_size(row[0], HORIZONTAL_ALIGNMENT_LEFT, -1, pt).x
+		var label_w: float = label_font.get_string_size(row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, tile_label_pt(pt)).x
+		out.append(ceilf(maxf(value_w, label_w)) + TILE_PAD * 2.0)
+	return out
+
+
+## A label is never larger than its value.
+static func tile_label_pt(pt: int) -> int:
+	return mini(TILE_LABEL_PT, pt)
+
+
+## The one size every value on the row takes: the largest up to VALUE_PT at which all the tiles' words fit whole in
+## `room` points, never under VALUE_MIN_PT.
+static func tiles_pt(rows: Array[PackedStringArray], room: float) -> int:
+	for pt: int in range(VALUE_PT, VALUE_MIN_PT, -1):
+		if _sum(tile_widths(rows, pt)) <= room:
+			return pt
+	return VALUE_MIN_PT
+
+
+static func _sum(widths: PackedFloat32Array) -> float:
+	var total: float = 0.0
+	for w: float in widths:
+		total += w
+	return total
+
+
+## The panel's inside width less the dividers: the room `count` tiles share.
+func _tiles_room(count: int) -> float:
+	var box: StyleBox = panel.get_theme_stylebox(&"panel")
+	return panel.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) - DIVIDER_W * maxi(count - 1, 0)
+
+
 func _build_tiles(card: ShareCardData) -> void:
 	for child: Node in tiles.get_children():
 		tiles.remove_child(child)
 		child.queue_free()
 	var rows: Array[PackedStringArray] = tile_texts(card)
 	panel.visible = not rows.is_empty()
+	var room: float = _tiles_room(rows.size())
+	var pt: int = tiles_pt(rows, room)
+	var widths: PackedFloat32Array = tile_widths(rows, pt)
+	# Under 1 only when even VALUE_MIN_PT is too wide: the tiles then share the shortage and the longest ellipsizes.
+	var squeeze: float = minf(room / maxf(_sum(widths), 1.0), 1.0)
 	for i: int in rows.size():
 		if i > 0:
 			var line := ColorRect.new()
 			line.name = "Divider%d" % i
 			line.color = UiPalette.faded(_color(&"outline"), DIVIDER_ALPHA)
-			line.custom_minimum_size = Vector2(1.5, DIVIDER_H)
+			line.custom_minimum_size = Vector2(DIVIDER_W, DIVIDER_H)
 			line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tiles.add_child(line)
 		var tile := VBoxContainer.new()
 		tile.name = "Tile%d" % i
+		# Equal tiles, as long as each one's words fit in its share.
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.x = floorf(widths[i] * squeeze)
 		tile.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_theme_constant_override(&"separation", 0)
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tiles.add_child(tile)
 		var value: Label = _label(&"CardValueLabel", "Value")
 		value.text = rows[i][0]
+		value.add_theme_font_size_override(&"font_size", pt)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		value.clip_text = true
 		tile.add_child(value)
 		var label: Label = _label(&"CardTileLabel", "Label")
 		label.text = rows[i][1]
+		label.add_theme_font_size_override(&"font_size", tile_label_pt(pt))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.clip_text = true
@@ -498,5 +554,7 @@ func card_image(jar: Image) -> Image:
 	await get_tree().process_frame
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	var u: int = ShareTrace.now()
 	var img: Image = get_texture().get_image()
+	ShareTrace.part("card readback", u)
 	return img

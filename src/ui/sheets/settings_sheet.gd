@@ -45,6 +45,8 @@ const ERASE_GUARD_S: float = 0.5
 const FIRST_FRAME_CHARS: int = 1600
 const CHARS_PER_FRAME: int = 2400
 const ROWS_PER_FRAME: int = 24
+## The smallest the Privacy page's address shrinks to.
+const ADDRESS_MIN_PT: int = 12
 const BULLET: float = 6.0
 ## The time picker (ux §26.5): 3 across at 100% and 125%, 2 across at 150%, 8 pt gaps.
 const TIME_GAP: int = 8
@@ -520,7 +522,25 @@ func open_privacy() -> void:
 	box.add_child(_text_label(&"TitleLabel", tr(&"PRIVACY_BODY_1")))
 	for i: int in range(2, 7):
 		box.add_child(_text_label(&"BodyLabel", tr(StringName("PRIVACY_BODY_%d" % i))))
+	box.add_child(_policy_line())
 	_push(PAGE_PRIVACY, box, &"PRIVACY_TITLE", "")
+
+
+## PRIVACY_BODY_7: where the full policy is. Plain text that opens nothing (hard rule 6). The address, its last word,
+## gets a line of its own and shrinks to fit it, so it is never cut off or split: at 150% on the SE it is wider than
+## the page.
+func _policy_line() -> VBoxContainer:
+	var text: String = tr(&"PRIVACY_BODY_7")
+	var at: int = text.rfind(" ")
+	var line: VBoxContainer = _page_box("Policy", 0)
+	line.add_child(_text_label(&"BodyLabel", text.left(maxi(at, 0))))
+	var address := FitLabel.new()
+	address.name = "Address"
+	address.theme_type_variation = &"BodyLabel"
+	address.floor_pt = ADDRESS_MIN_PT
+	address.text = text.substr(at + 1)
+	line.add_child(address)
+	return line
 
 
 func open_credits() -> void:

@@ -9,11 +9,11 @@ Plan in `roadmap.md` Phase 9.
 | Step | Owner | Status |
 |---|---|---|
 | PR #7, Phase 8 into `main` | the user | merged 2026-12-26 |
-| Wave 1: the release build, version 1.0.0, no dev tools inside, the plugin's boot line | `t1-p9` | in progress on `t1-p9-release` |
-| Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | in progress on `t2-p9-share` |
-| Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, then the scientist | in progress on `narr-p9-store` |
-| Started early at the user's request: 6 App Store screenshots (1320 x 2868) and one app preview video (886 x 1920, 22 to 28 s), all from the real game | `art-p9`, captions `narr-p9` | in progress on `art-p9-store` |
-| Wave 2: QA's release checklist, the phone session on the release build | QA, the user | after wave 1 |
+| Wave 1: the release build, version 1.0.0, no dev tools inside, the plugin's boot line | `t1-p9` | done, merged (286d80e, 2827b03): the release build, the unsigned archive and the store id. Signing waits for the phone session |
+| Wave 1: the first-Share freeze, log lines for the held jar and the feed's draw calls | `t2-p9` | done, merged (bdfb7db, 1f3db4b): the first Share, the Warmth row, the share card's stats and the Privacy page's help line |
+| Wave 1: the listing, the age-rating answers, the privacy and support pages | `narr-p9`, `sci-p9` | done, merged (1a68097, 6d9a4d5, 32c037c). Follow-ups after 1.0.0: the comment in `notifier.gd` and EC-28 still say the fridge never reaches a warning, and it can within 2 to 9 days if the jar was unfed for about 4 days first |
+| Started early at the user's request: 7 App Store screenshots (1320 x 2868) and one app preview video (886 x 1920, 22 to 28 s), all from the real game | `art-p9`, captions `narr-p9` | in progress on `art-p9-store` |
+| Wave 2: the [release checklist](release-checklist.md), the phone session on the release build. No full gate (D-144) | director, the user | in progress |
 | Wave 3: signing, TestFlight, submission. Account, seller, price, name and pages are settled (D-140) | the user, director | after wave 2 |
 
 ## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)

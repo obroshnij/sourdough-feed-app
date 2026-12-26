@@ -90,7 +90,8 @@ START_BAD = re.compile(r"(?<![a-z])(abandon\w*|unsafe|give up|gave up|giving up|
 # shipped font's own advance widths (hmtx, no kerning): they match ux's Godot TextServer
 # measurements at wght 400 within 1% (COUNTER_NOTE_DRY_TAP 579 pt here, 576 pt in Godot).
 FONT = "assets/fonts/figtree/Figtree-Variable.ttf"
-WRAP_RULES = [(re.compile(r"^COUNTER_NOTE_\w+_TAP$"), 16, 307, 2)]
+WRAP_RULES = [(re.compile(r"^COUNTER_NOTE_\w+_TAP$"), 16, 307, 2),
+              (re.compile(r"^PRIVACY_BODY_7$"), 16, 307, 2)]  # the address on a line of its own
 
 
 def font_metrics(path: Path) -> tuple[dict[int, int], list[int], int]:
@@ -269,11 +270,16 @@ for d in DOCS:
             os_notes.append(f"{key}: {ships} not there yet, so the shipped text isn't compared")
             continue
         found = []
+        # In export_presets.cfg the line has Godot's option name, the row's second code span, not the plist key.
+        opt = re.search(r"`export_presets\.cfg`,\s*`([\w/]+)`", line)
+        name = opt.group(1) if opt else key
         for j, sl in enumerate(target.read_text(encoding="utf-8").splitlines(), 1):
-            sm = re.match(r"^\s*" + key + r"(?::(\w+))?\s*=\s*\"(.*)\"\s*$", sl)
+            sm = re.match(r"^\s*" + re.escape(name) + r"(?::(\w+))?\s*=\s*\"(.*)\"\s*$", sl)
             if sm:
                 found.append((j, sm.group(1), sm.group(2)))
-        if not found:
+        if not found and opt:
+            os_notes.append(f"{key}: no {name} in {ships} yet, so the shipped text isn't compared")
+        elif not found:
             errors.append(f"{ships}: no {key} line, but {where} says it ships there")
         for j, typ, shipped in found:
             if typ not in (None, "string"):

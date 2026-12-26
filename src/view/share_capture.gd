@@ -5,6 +5,8 @@ extends Node
 ## second jar drawn from `visuals` (glass, starter, band, its cover seated, no feed props), a slab, a plain backdrop
 ## quad, the card's lights and camera. The jar shows the player's current turn. One frame is drawn, read back and
 ## sent as Bus.jar_picture_ready(request_id, image), then the viewport is freed. The live jar is never touched.
+## The backdrop's material is the one part only the card uses: it is kept between pictures and warmed up once while
+## the main screen is idle (warm_up()), or freeing it with the viewport freezes the first Share.
 ##
 ## The rig is built from art §25.4's numbers, confirmed in §25.9.1. The slab is art's `Card_Slab` from
 ## assets/3d/share_card.glb (5 mm rounded top edges, its top at y 0) in the counter shader with direction B's pale
@@ -70,12 +72,53 @@ var pending: Dictionary[int, SubViewport] = {}
 var last_probe: String = ""
 ## Dev seam for src/view/dev/share_check.gd's calibration: the backdrop's albedo when its alpha is above 0.
 var backdrop_albedo_override: Color = Color(0.0, 0.0, 0.0, 0.0)
+## The backdrop is warm: warm_up() ran, or a picture was drawn first. Never in the headless runner.
+var warmed: bool = false
+var _backdrop_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null and bus.has_signal(BUS_REQUESTED):
 		bus.connect(BUS_REQUESTED, _on_requested)
+
+
+## Watches for the idle main screen, for the one warm-up.
+func _process(_delta: float) -> void:
+	if idle_for_warm_up(Engine.max_fps, Input.is_anything_pressed()):
+		warm_up()
+
+
+## The idle frame cap (no touch and nothing moving for GameSession.IDLE_AFTER_S) and no finger or key down now.
+static func idle_for_warm_up(max_fps: int, pressed: bool) -> bool:
+	return max_fps > 0 and max_fps <= GameSession.IDLE_FPS and not pressed
+
+
+## Builds the backdrop's render pipeline ahead of the first Share. A hidden quad with the same kind of mesh and
+## material is enough: the engine builds a surface's pipeline on a worker thread when the surface first appears, seen
+## or not. Once per run and never after a Share, and only on an idle screen (idle_for_warm_up()), so not near the
+## first jar frame. No picture is drawn. The debug line has its main-thread cost and the drawing time of its frame.
+func warm_up() -> void:
+	set_process(false)
+	if warmed or not can_draw():
+		return
+	warmed = true
+	var t0: int = Time.get_ticks_usec()
+	var quad := MeshInstance3D.new()
+	quad.name = "BackdropWarmUp"
+	quad.mesh = _backdrop_mesh()
+	quad.material_override = _backdrop_material()
+	quad.visible = false
+	add_child(quad)
+	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	await RenderingServer.frame_pre_draw
+	t0 = Time.get_ticks_usec()
+	await RenderingServer.frame_post_draw
+	var draw_ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	quad.queue_free()
+	if OS.is_debug_build():
+		print("[share] warm-up on the idle screen: %.1f ms on the main thread, drawing %.1f ms (%s)" % [ms, draw_ms,
+			timing_label(OS.get_name())])
 
 
 func _on_requested(request_id: int, size: Vector2i, visuals: VisualParams) -> void:
@@ -95,12 +138,17 @@ func capture(request_id: int, size: Vector2i, visuals: VisualParams) -> void:
 	var drawn: bool = can_draw()
 	var image: Image = null
 	if drawn:
+		warmed = true
+		var u: int = ShareTrace.now()
 		var vp: SubViewport = build(size, visuals)
+		ShareTrace.part("jar scene", u)
 		pending[request_id] = vp
 		await RenderingServer.frame_post_draw
+		u = ShareTrace.now()
 		image = vp.get_texture().get_image()
+		ShareTrace.part("jar readback", u)
 		pending.erase(request_id)
-		vp.queue_free()
+		_drop.call_deferred(vp)
 		if image != null and not image.is_empty() and image.get_format() != Image.FORMAT_RGBA8:
 			image.convert(Image.FORMAT_RGBA8)
 	if image == null or image.is_empty():
@@ -114,6 +162,13 @@ func capture(request_id: int, size: Vector2i, visuals: VisualParams) -> void:
 	var bus: Node = get_node_or_null(^"/root/Bus")
 	if bus != null and bus.has_signal(BUS_READY):
 		bus.emit_signal(BUS_READY, request_id, image)
+
+
+## Frees a drawn card viewport, timed for the Share trace.
+func _drop(vp: SubViewport) -> void:
+	var u: int = ShareTrace.now()
+	vp.free()
+	ShareTrace.part("jar cleanup", u)
 
 
 ## Where the timing in the probe line was measured: "device" on the phone, "Mac estimate" anywhere else (QA-P8-13).
@@ -262,17 +317,31 @@ static func slab_mesh() -> Mesh:
 func _add_backdrop(vp: SubViewport) -> void:
 	var quad := MeshInstance3D.new()
 	quad.name = "Backdrop"
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(BACKDROP_SIZE_M, BACKDROP_SIZE_M)
-	quad.mesh = mesh
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = backdrop_albedo_override if backdrop_albedo_override.a > 0.0 else backdrop_albedo(_renderer())
-	quad.material_override = m
+	quad.mesh = _backdrop_mesh()
+	quad.material_override = _backdrop_material()
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dir: Vector3 = view_dir()
 	quad.transform = Transform3D(Basis.looking_at(-dir, Vector3.UP), CAM_TARGET - dir * BACKDROP_DIST_M)
 	vp.add_child(quad)
+
+
+static func _backdrop_mesh() -> QuadMesh:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(BACKDROP_SIZE_M, BACKDROP_SIZE_M)
+	return mesh
+
+
+## One backdrop material for every picture, kept for the life of the game. Nothing else uses its shader, so freeing
+## the material with the card's viewport freed the shader too, and the engine then blocks the main thread until the
+## shader's pipelines are built (PipelineHashMapRD.clear_pipelines()). On the first Share they queue behind the jar's
+## own, so the frame after the picture froze (PERF-P8-SHARE).
+func _backdrop_material() -> StandardMaterial3D:
+	if _backdrop_mat == null:
+		_backdrop_mat = StandardMaterial3D.new()
+		_backdrop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_backdrop_mat.albedo_color = backdrop_albedo_override if backdrop_albedo_override.a > 0.0 \
+		else backdrop_albedo(_renderer())
+	return _backdrop_mat
 
 
 static func backdrop_albedo(renderer: String) -> Color:

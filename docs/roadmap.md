@@ -285,7 +285,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 ### Wave 2: the release candidate
 
 - App Store screenshots from the real game (art, ux).
-- QA's release checklist, then the full gate on a fresh clone.
+- The [release checklist](../production/release-checklist.md). ~~The full gate on a fresh clone~~: skipped by the user (D-144). Filtered tests, the lints and `check_release.py` run instead.
 - One short iPhone session on the release build: larger text, starting over, Copy and Cancel, the jar running over, and the first Share. Prepared from the Mac so each check takes under a minute.
 - 15 minutes of play for battery and heat (OD-52).
 
@@ -300,13 +300,15 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 | Decision | Needed by |
 |---|---|
 | ~~App name, seller name, price~~: "Sourdough Simulator", the user's own name, free (D-140) | done |
-| The final app id. It can't change after the first upload | wave 3 |
+| ~~The final app id~~: `io.github.obroshnij.sourdough` (D-145) | done |
 | ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140). The user's OK to publish them | wave 3 |
-| The age-rating answers, alcohol above all (D-075) | wave 3 |
+| The age-rating answers. ~~Alcohol~~: "Infrequent", the lines stay (D-143). The rest are confirmed in App Store Connect | wave 3 |
+| ~~Countries~~: everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141) | done |
+| The EU trader declaration, which only the user can make (D-141) | wave 3 |
 
 ### Done when
 
-The gate is green on a fresh clone, the release build passes its phone session, the listing says only what the build does, and a TestFlight build has run on at least two other iPhone models.
+`check_release.py` and the filtered tests pass on the merged branch (D-144), the release build passes its phone session, the listing says only what the build does, and a TestFlight build has run on at least two other iPhone models.
 
 ### Not in Phase 9
 
