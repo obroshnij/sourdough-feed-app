@@ -8,7 +8,7 @@ Rules for this page:
 - **It is a game.** "Simulator" in the name can sound like a baking tool, so the first sentence says "game", and the last block says it gives no baking, food-safety or medical advice.
 - **No price words.** The game is free, with no ads and no purchases (D-140), and the store page shows the price by itself. Apple bars prices from names, subtitles, screenshots and previews (guideline 2.3.7), and asks for no specific prices in the description (its product page advice). "No in-app purchases" is a fact about the game, so it stays. `check_store.py` still stops the word "free".
 - `python3 -I tools/i18n/check_store.py .` checks the limits, the keywords, the captions, the What's New text, the two pages in [`store/`](store/) and the word lists.
-- **Lines marked "check" in §2 are new or changed science lines. `sourdough-scientist` has not seen them yet.**
+- **The science lines are checked.** `sourdough-scientist` checked §2, caption 3 and the support page on 2026-12-26, and every change is in (D-142). A new or changed science line gets "check" in §2 until it has been seen.
 
 ## 1. Fields
 
@@ -48,7 +48,7 @@ What you do
 Gentle by design
 • A day away usually leaves it hungry, not ruined. A good feed or two brings it back.
 • Fill the jar too full and it may rise over the top and run down the glass. What runs out is lost. The rest carries on.
-• In the game, the only way to lose it is mold. That takes several days without a proper feed, far longer in the fridge, and it shows warning signs first.
+• In the game, the only way to lose it is mold. There, mold takes several days without a proper feed, far longer in the fridge, and warning signs come first.
 • No streaks, no timers to beat, no ads, no in-app purchases.
 
 As it grows
@@ -70,7 +70,7 @@ Checks against the game on 2026-12-26. "Sim" is a run of the reference simulatio
 | Line | True because | Science |
 |---|---|---|
 | "rises after a feed, peaks, then slowly falls back, all on the real clock" | The sim runs on the phone's clock and catches up on return. "A feed", not "every feed": in the fridge it barely rises (D-075) | ok, 2026-12-03 |
-| "Bakers use one to raise bread" | What a starter is for (SCI) | check |
+| "Bakers use one to raise bread" | What a starter is for (SCI) | ok, 2026-12-26 |
 | "Pour in flour and water, stir, and put the lid back on. Any order, any amounts the jar will hold. There are buttons too" | Free feeding (D-115, D-116). `COUNTER_COACH_FIRST` says "Any order, any amounts, by hand or with the buttons. The lid going back on finishes it." Pouring stops only at the rim (D-128) | |
 | "bread flour, whole wheat, rye and spelt" | All four stand on the counter from the first feed, and one feed can mix them. **The old line said they open up over time, which has been false since 6D** | |
 | "Turn the jar, or pick it up and look closely" | A drag turns it 360° (Phase 8), a double tap lifts it, a pinch zooms to 3× (6B) | |
@@ -79,10 +79,10 @@ Checks against the game on 2026-12-26. "Sim" is a run of the reference simulatio
 | "Warmth speeds it up. The fridge lets it wait for weeks." | The warmest place, 30 °C, is still below the yeast optimum. Sim: fed and put in the fridge, warning signs start after 39 days. Already hungry, after 32 | ok, 2026-12-03 |
 | "It notes each feed, each peak and each small surprise" | The journal logs every feed, one peak per rise, and the events | |
 | "a picture of your jar with its name, its day and its best rise. It goes only where you send it." | The share card (game-copy §3.9). Only the player's tap opens the iPhone's share sheet | |
-| "A day away usually leaves it hungry, not ruined. A good feed or two brings it back." | "Usually" and "good" are new, because feeds are free now. Sim: 9 kinds of feed in 5 places, 45 runs. After 24 h, 39 were hungry, 5 too dry to rise and 1 sinking. None was at risk or moldy | check |
-| "Fill the jar too full and it may rise over the top ... What runs out is lost. The rest carries on." | `rose_over_top` (D-128). It costs weight and nothing else. Sim: a jar filled to the rim, 776 g, kept 335 g a day later | check |
+| "A day away usually leaves it hungry, not ruined. A good feed or two brings it back." | "Usually" and "good" are new, because feeds are free now. Sim: 9 kinds of feed in 5 places, 45 runs. After 24 h, 39 were hungry, 5 too dry to rise and 1 sinking. None was at risk or moldy | ok, 2026-12-26 |
+| "Fill the jar too full and it may rise over the top ... What runs out is lost. The rest carries on." | `rose_over_top` (D-128). It costs weight and nothing else. Sim: a jar filled to the rim, 776 g, kept 335 g a day later | ok, 2026-12-26 |
 | "the only way to lose it is mold" | Vision: "Mold is the only loss". Start over is the player's choice, so it isn't a loss. "In the game" stays, because in real life pink, orange or red streaks also mean discard | ok, 2026-12-03 |
-| "several days without a proper feed, far longer in the fridge, and it shows warning signs first" | **Changed.** The old line said "without food outside the fridge", which read as if a jar in the fridge never molds. Sim: about 6 days in a 30 °C proofing box, 9 at the counter, 82 in the fridge. "Proper", because a pinch of flour hardly slows mold on a run-down jar. Warning signs came first in every run | check |
+| "There, mold takes several days without a proper feed, far longer in the fridge, and warning signs come first" | The scientist's wording (D-142). "There" means in the game, and nothing here is said about a real jar. Sim: about 6 days in a 30 °C proofing box, 9 at the counter, 82 in the fridge. "Proper", because a pinch of flour hardly slows mold on a run-down jar. Warning signs came first in every run | ok, 2026-12-26 |
 | "No streaks, no timers to beat, no ads, no in-app purchases" | Vision and D-140. No code for any of them | |
 | "New places and new things to look for open up over time" | The window sill, the proofing box, and two inspections (`src/sim/unlocks.gd`). "I know starters" opens them at once | |
 | "In time it shows a character of its own" | Traits at stage `steady`, wording only (narrative §7) | |
@@ -90,8 +90,8 @@ Checks against the game on 2026-12-26. "Sim" is a run of the reference simulatio
 | "Works fully offline. No accounts, no analytics, no tracking." | LINT-NET runs in the test gate, and a search of the code found no network class. Same words as the in-app privacy page | |
 | "Two optional notifications ... Neither comes unless you say yes." | The warning alert is off until the player turns it on. The share reminder waits for a yes to its offer or its switch. iOS then asks too | |
 | "Text follows your iPhone's Text Size setting. You can turn on reduced motion in the game." | D-128: the old three-size selector is gone. Settings has "Reduce motion". No VoiceOver claim (D-055) | |
-| "Thinking about a real one someday? This is a relaxed way to get a feel for it first. You'll see how a starter rises, falls, smells and gets hungry" | New, the user's wish. The four things it names are states and smells the sim produces. It promises a feel for how a starter behaves, not a skill, a result or a safety lesson | check |
-| "it can't tell you how a real jar is doing" | New, for the name "Simulator". The timings are tuned for play (SCI §9.2). It fits the line above: the game shows how starters behave in general and says nothing about the one on a player's counter | check |
+| "Thinking about a real one someday? This is a relaxed way to get a feel for it first. You'll see how a starter rises, falls, smells and gets hungry" | New, the user's wish. The four things it names are states and smells the sim produces. It promises a feel for how a starter behaves, not a skill, a result or a safety lesson | ok, 2026-12-26 |
+| "it can't tell you how a real jar is doing" | New, for the name "Simulator". The timings are tuned for play (SCI §9.2). It fits the line above: the game shows how starters behave in general and says nothing about the one on a player's counter | ok, 2026-12-26 |
 
 ## 3. Age rating questionnaire (draft answers)
 
@@ -110,7 +110,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Advertising | No | Never ads |
 | Profanity or crude humor | None | Banned words list, narrative §4.4 |
 | Horror or fear themes | None | Mold is shown calmly and kindly (narrative §9) |
-| **Alcohol, tobacco or drug use or references** | **Infrequent**, as the text stands | See below |
+| **Alcohol, tobacco or drug use or references** | **Infrequent** | The user's decision (D-143). See below |
 | Mature or suggestive themes, sexuality or nudity | None | None |
 | Medical or treatment information | None | No medical claims |
 | Health or wellness topics | No | Sourdough is food. No such claims |
@@ -125,16 +125,12 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 - Content like this sits in Apple's 4+ tier, so the answer doesn't change the rating. A Yes would bring in guideline 1.2: filtering, reporting and blocking for a feature the game doesn't have.
 - The honest part goes in the review notes: "The player can name the starter. The name appears on a picture the player can share through the iOS share sheet. The app has no server and shows no other player's content."
 
-**Alcohol: the user's decision (D-075).** The game never shows anyone drinking. It does mention alcohol as part of fermentation (hooch, the boozy smell), and three smell lines compare it to a drink: "Boozy, like stale beer.", "A whiff of alcohol, like cheap wine." and the short note "beer" (`SMELL_ALCOHOL_1`, `_2` and `_NOTE`). D-075 counted two and missed the note.
+**Alcohol: Infrequent. The user kept the lines (D-143).** The game never shows anyone drinking. It does mention alcohol as part of fermentation (hooch, the boozy smell), and three smell lines compare it to a drink: "Boozy, like stale beer.", "A whiff of alcohol, like cheap wine." and the short note "beer" (`SMELL_ALCOHOL_1`, `_2` and `_NOTE`).
 
-| Option | Answer | Likely rating |
-|---|---|---|
-| **A. Keep the lines (recommended)** | Infrequent | 13+. Also A14 in Brazil, 12+ in Korea and Vietnam |
-| B. Rewrite the three comparisons first | None | 4+, since every other answer is None or No |
-
-- A is the honest answer for the text as it is, and the game is written for adults, so 13+ costs little. What it does cost: families who limit apps by age won't see it for younger children.
-- B is fair too. Apple's definition speaks of "the consumption of alcohol", and the game shows none. It's three short strings, plus the scientist's check.
-- Don't answer None with the lines as they are. Guideline 2.3.6 asks for honest answers.
+- **Likely rating: 13+.** Also A14 in Brazil, and 12+ in Korea and Vietnam. That is my reading of Apple's pages, and App Store Connect works out the real one.
+- What it costs: families who limit apps by age won't see it for younger children. The game is written for adults.
+- **Never answer None while those lines are in the game.** Guideline 2.3.6 asks for honest answers.
+- The screenshots and the video still show nothing about alcohol (§7.3).
 
 ## 4. App privacy label
 
@@ -159,16 +155,16 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Seller name | Done: the user's own legal name, which an individual account shows. It stays out of this repo | |
 | Copyright line | Apple's format is the year and the owner, so it needs the same name. Type it in App Store Connect only, never here | the user |
 | Privacy policy page | Written: [`store/privacy-policy.md`](store/privacy-policy.md). Not published | the user's OK, then the director |
-| Support page | Written: [`store/support.md`](store/support.md). Not published | the user's OK, then the director |
-| **How players reach the developer** | Decided: GitHub issues, no email (D-140). **It may not be enough for Apple.** Its Support URL text asks for "actual contact information (legal address, email address, telephone number), as may be required by local law", and an issue needs a GitHub account. Suggestion: an email address made only for the game | the user |
+| Support page | Written, with the scientist's changes in (D-142): [`store/support.md`](store/support.md). Not published | the user's OK, then the director |
+| **How players reach the developer** | GitHub issues (D-140). **Open: a contact email too?** Issues alone may not be enough for Apple. Its Support URL text asks for "actual contact information (legal address, email address, telephone number), as may be required by local law", and an issue needs a GitHub account. Suggestion: an email address made only for the game | the user |
 | **EU trader status** | App Store Connect asks every developer. A trader's address, phone and email are shown on the store page in the EU. Apple says a hobbyist who doesn't mean to earn from an app is unlikely to be one. It's the user's own legal statement | the user |
-| **Privacy policy and contact inside the app** | Missing. Guideline 5.1.1(i) wants a policy link in the app, and 1.5 wants a way to make contact there. LINT-NET bars opening web addresses, so the simplest fix is both addresses as plain text on the Privacy page, once the pages are live | the director, then `t3-ui` and me |
-| Publishing the pages | GitHub Pages offers only the repo root or all of `docs/`, not `docs/store/` alone. With `docs/`, every design doc becomes a web page too, unless a small config leaves them out. I have not tested a Pages build | the director, `tech-architect` |
+| **Privacy policy and contact inside the app** | Decided: both addresses go on the Privacy page as plain text, because the game never opens web addresses (D-142). Guideline 5.1.1(i) wants a policy link in the app, and 1.5 wants a way to make contact there. Not in the game yet: it waits for the final addresses | `t3-ui` and me, after the email answer |
+| Publishing the pages | Decided: from a separate `gh-pages` branch with only the two pages and a short index (D-142). GitHub Pages can't publish `docs/store/` alone, and publishing `docs/` would make every design doc a web page. Not tested yet | the user's yes, then the director |
 | Privacy manifest | It must agree with "Data Not Collected" and name the required-reason APIs in use | `tech-architect` |
 | Screenshots and the video | Captions done (§7). Being shot | `art-director` |
 | Category | Proposed: Games, with Simulation first and Casual second | the user |
-| Age rating | §3. Two answers need a decision: alcohol, and content made by users | the user |
-| Science lines | The "check" rows in §2, caption 3 in §7.1, all of `store/support.md`, and the new words for `MEMORIAL_CAUSE_UNFED` and `NOTIF_WARNING_BODY` | `sourdough-scientist` |
+| Age rating | Alcohol is settled: Infrequent (D-143). The other answers in §3 are drafts, content made by users among them | the user, in App Store Connect |
+| Science lines | Done, 2026-12-26: §2, caption 3, `store/support.md`, `MEMORIAL_CAUSE_UNFED` and `NOTIF_WARNING_BODY` (D-142) | |
 
 **Does a page need the developer's name?** Not by the Apple rules I read. The guidelines ask for a way to make contact, not a name, and the store page shows the seller by itself. European privacy law (GDPR article 13) asks for the identity and contact details of whoever collects personal data. The game collects none, so "the developer of Sourdough" is what both pages say. This is my reading, not legal advice.
 
@@ -176,9 +172,9 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 
 | Key | Text now | Problem | State |
 |---|---|---|---|
-| **`MEMORIAL_CAUSE_UNFED`** | It went about {days} days without a feed at room temperature. That's long enough for mold to take hold. | **False in two cases.** After a tiny feed on a run-down jar, or a long stay in the fridge, it says "about 0 days". Suggestion: "It went a while without a proper feed, and mold took hold." | **Not changed.** D-070 and AC-27.5 set the day count, and a QA test fails without it (`test_memorial_pages.gd`, line 110). For the director, then QA and the scientist (narrative §9.3) |
+| `MEMORIAL_CAUSE_UNFED` | It went a while without a proper feed, and mold took hold. | It said "about {days} days without a feed at room temperature", which could be "about 0 days" after a tiny feed or a long fridge stay | **Changed** (D-142), narrative §9.3 |
 | `REASON_MASS` | That's more than the jar can hold. | It said "Try one of the ratios", and there are none since 6D | **Changed**, game-copy §3.1 |
-| `NOTIF_WARNING_BODY` | Away? That's OK. {name} is showing warning signs. A feed soon turns it around. | It skips "look for mold first", which every in-app warning says. Suggestion: "Away? That's OK. {name} is showing warning signs. Look it over soon, then feed it." | For the scientist |
+| `NOTIF_WARNING_BODY` | Away? That's OK. {name} shows warning signs. Check for mold. If none, feed it. | It said "A feed soon turns it around" and skipped the look that comes first | **Changed** (D-142), game-copy §15 |
 | `CREDITS_NOTIF_PLUGIN_LINE` | Schedules the warning alert on iPhone. MIT License. | True but incomplete. It schedules the share reminder too | Listed |
 | `UNLOCK_RYE_*`, `UNLOCK_SPELT_*`, `UNLOCK_WHOLE_WHEAT_*`, `UNLOCK_HYDRATION_*` | "New in the pantry" and the like | Only old saves can still show them | Leave |
 
@@ -205,7 +201,7 @@ Captions for `art-director` to shoot. This list is final unless the user changes
 | 1 | Meet your sourdough starter | The main screen by day, the jar at its peak | The player names one starter and keeps it |
 | 2 | Feed it by hand | The counter, with flour pouring from a bag into the open jar | 6D: hold a bag or a jug to pour, stir with the spoon (D-115) |
 | 3 | New to sourdough? Play first | A real smell or inspect result, with the jar in view. A yeasty or tangy smell, never the boozy one | The game shows how a starter smells and looks, and what each sign means. "Play" keeps it a game, not a course |
-| 4 | It rises in real time | The jar far above its rubber band | The sim runs on the phone's clock. The band marks the level after the last feed |
+| 4 | It rises in real time | The same jar twice, side by side, with one label under each: "Just fed" and "6 hours later". The second stands far above its rubber band | The sim runs on the phone's clock. The band marks the level after the last feed. Both are captures of one simulated day, 6 h 10 min apart (`art-director`). A new gap needs a new label |
 | 5 | Get close to every bubble | The jar picked up, at full zoom | 6B: a double tap lifts the jar, a pinch zooms to 3× (D-088) |
 | 6 | Choose where it lives | Another place, in evening light | Five places, each with its own temperature. The sheet's title is "Where it lives" |
 | 7 | Share its best days | The share card | The Share button makes a picture card (D-128) |

@@ -18,30 +18,35 @@ Help for **Sourdough Simulator** on iPhone. On your phone it is called "Sourdoug
 
 ## My starter looks bad
 
+**Look at the surface first.** Fuzz of any color, or pink, orange or red, means throw all of it out.
+
 ### There is fuzz on top
 
 That's mold. In the game, a moldy starter can't be saved. Discard all of it, even the parts that look clean, then start again. Your journal stays, with a page for the old starter.
 
-**The same goes for a real one.** Fuzz of any color, or pink, orange or red color, means throw all of it out. Don't taste it, and don't keep a clean-looking spoonful. In real life, mold can come with no warning at all.
+**The same goes for a real one.** Fuzz of any color, or pink, orange or red color, means throw all of it out. Don't taste it or bake with it, and don't keep a clean-looking spoonful. In real life, mold can come with no warning at all. Not sure? Throw it out.
 
 ### The game says "At risk"
 
-These are warning signs: a musty smell, a tired, flat look, sometimes a dry skin. Look at the surface first. If there is no mold, feed it soon, and give it a proper feed. A pinch of flour is not enough.
+These are warning signs: a musty smell, a tired, flat look, sometimes a dry skin. Look at the surface first. If there is no fuzz, pink, orange or red, feed it soon, and give it a proper feed. A pinch of flour is not enough.
 
 ### There is dark liquid on top
 
 That's hooch, and it means hungry. It can be gray, brown or even black. Pour it off or stir it in, then feed.
 
+Pink, orange or red liquid isn't hooch. Throw all of it out.
+
 ### It smells sharp, like nail polish remover
 
-That means hungry too. Feed it.
+That usually means hungry too. Feed it.
 
 ### It isn't rising
 
 A few common reasons:
 
 - It's in the fridge. The cold almost stops it. Move it somewhere warmer and feed it.
-- It's very dry. Add water.
+- It already rose and fell. It's hungry, so feed it.
+- It's very dry. Add water and flour.
 - It was just fed. A rise takes hours, on the real clock.
 - It got only a little flour. A bigger feed gives it more to work with.
 
@@ -51,13 +56,15 @@ The jar was too full for the rise. What ran out is lost, and the rest carries on
 
 ### I was away for a few days
 
-Feed it and look in again tomorrow. In the game, a hungry starter comes back after a good feed or two. Going away for longer? Put it in the fridge first. It can wait there for weeks.
+Look at the surface first. No fuzz, pink, orange or red? Feed it and look in again tomorrow. In the game, a hungry starter comes back after a good feed or two.
+
+Going away for longer? Feed it, then put it in the fridge. In the game, it can wait there for weeks.
 
 ## Notifications
 
 There are two, and both are optional. Find them in the game's Settings.
 
-- **Warning alert.** One alert if warning signs start while you're away. It never comes at night. It doesn't come while the starter is in the fridge.
+- **Warning alert.** One alert if warning signs start while you're away. It never comes at night. It rarely comes while the starter is in the fridge.
 - **Daily share reminder.** At most one a day, at the time you pick.
 
 **The reminder didn't come.** That can be normal. It skips days when the starter is in the fridge or shows warning signs, and days when you have just shared a card. If you haven't shared after a few reminders, it takes a week off.

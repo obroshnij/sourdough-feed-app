@@ -1415,7 +1415,7 @@ Quiet, on the journal's back page only (progression §6).
 
 ## 15. Notifications (after the vertical slice)
 
-Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no counting. **No notification about mold**: nothing about it is urgent, and the sheet waits for the player.
+Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no counting. **No notification ever says mold was found**: nothing about it is urgent, and the sheet waits for the player. The warning alert does say to check for it, because looking comes before feeding (D-142).
 
 | Key | Text | Max |
 |---|---|---|
@@ -1424,9 +1424,11 @@ Local only, opt-in, outside quiet hours (D-007, game-design OD-1). No guilt, no 
 | `NOTIF_HUNGRY_TITLE` | Ready for a feed | 30 |
 | `NOTIF_HUNGRY_BODY` | {name} has eaten everything. Feed it whenever suits you. | 90 |
 | `NOTIF_WARNING_TITLE` | Warning signs | 30 |
-| `NOTIF_WARNING_BODY` | Away? That's OK. {name} is showing warning signs. A feed soon turns it around. | 90 |
+| `NOTIF_WARNING_BODY` | Away? That's OK. {name} shows warning signs. Check for mold. If none, feed it. | 90 |
 
-Only `NOTIF_WARNING_*` is ever scheduled (D-025, D-057). `NOTIF_PEAK_SOON_*` and `NOTIF_HUNGRY_*` stay unused.
+Of these, only `NOTIF_WARNING_*` is ever scheduled (D-025, D-057). `NOTIF_PEAK_SOON_*` and `NOTIF_HUNGRY_*` stay unused.
+
+**The warning alert can come while the jar is in the fridge, so no text may say it doesn't.** It's rare: a jar fed first shows no warning signs there for about 39 days, past the 14 days the forecast looks ahead. A jar left unfed for 3.5 to 4.25 days at the counter and then chilled shows them 2 to 9 days later (the scientist's finding, run again on the reference sim, 2026-12-26).
 
 **Permission states (Phase 5, ux-design §21).** There is no pre-prompt: the Warning alert row's note is visible before the tap, so tapping the toggle goes straight to iOS's own dialog, whose text the game can't change. Notifications need no Info.plist usage string. If iOS says no, or the permission is later turned off in iOS Settings, the row stays off and shows the note and button below.
 
@@ -1548,4 +1550,4 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 
 **Phase 8 docs pass, 2026-12-23 (matched to the build at `032c2fc`):** §3.10 now says restart naming ends on the usual `NAME_DONE_TOAST`, with no restart page and no sympathy or joke (the director accepted T3b's build). §3.2 gives the share toggle's states: on only when reminders are planned, off before the offer is answered, and on or off in Settings answers the offer (the coordinator's ruling, built in T3b's 1a8cd4c and merged at `4d8aee5`), and the denied row keeps Open iOS Settings on the warning alert row. §3.5's `PRIVACY_BODY_4` note, §3.9's caption, `SHARE_FAILED` and Day sticker notes, and §15.1's offer card and tap rules follow ux §26.4 and §26.5 as built. No key or text changed in that pass (af8c361). Then, at `4d8aee5`, the four text size keys left over from the old row retire with the coordinator's OK (§3.2): `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE` and `_LARGEST`. The catalog drops from 881 to 877 strings.
 
-**Phase 9, 2026-12-26 (the release check of every string against the build):** one line changed. `REASON_MASS` pointed to ratios that 6D removed (§3.1). No key is added or removed. The other findings, `MEMORIAL_CAUSE_UNFED` first ([`narrative.md`](narrative.md) §9.3), are listed in [`store-listing.md`](store-listing.md) §5.2.
+**Phase 9, 2026-12-26 (the release check of every string against the build):** three lines changed. `REASON_MASS` pointed to ratios that 6D removed (§3.1). `MEMORIAL_CAUSE_UNFED` loses its day count, which could be 0 ([`narrative.md`](narrative.md) §9.3), and `NOTIF_WARNING_BODY` says to check for mold before feeding (§15), both D-142. No key is added or removed. The other findings are listed in [`store-listing.md`](store-listing.md) §5.2.

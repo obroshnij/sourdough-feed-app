@@ -1014,7 +1014,7 @@ D-068 settles it: the richer journal is what exists now, a chapter per starter, 
 | AC-27.2 | A revealed trait, then a drift (AC-16.1, AC-16.3) | The journal | One trait card per trait, in words (`TRAIT_*`), and one drift line (`EVENT_TRAIT_DRIFT_*`). Never a number or a bar. | auto, T1 + T3 |
 | AC-27.3 | Unlocks earned in play (progression §3) | The journal | One milestone line per unlock (`UNLOCK_<ID>_TOAST`, body `UNLOCK_<ID>_BODY`, both in `en.csv`), in `Unlocks.EARNED` order when several open at once, never twice. Unlocks are per player, so a new starter neither loses them nor repeats their lines. | auto, QA |
 | AC-27.4 | A starter's first real-time feed | The journal | Exactly one Day one page for a starter adopted through the tour or the skip path (AC-13.8). A "Start again" starter gets none, because the page is about taking over from M. (D-070). | auto, QA |
-| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3 (`{days}` at least 4, and at least 6 once fed, D-070). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
+| AC-27.5 | Each loss | The journal | One memorial page per loss with the stats and epitaph of narrative §9.3. The cause line is `MEMORIAL_CAUSE_UNFED`, with no day count and no raw placeholder (D-142). The page still stores the count: at least 4, and at least 6 once fed (D-070). Memorial pages are never dropped by the journal caps (SAVE-13). | auto, QA + T1 |
 | AC-27.6 | The whole journal | Rendered, and over a long play | Every entry kind renders with its copy (T1's `test_journal_copy`), and the journal stays inside SAVE-13's caps. | auto, T1 + QA |
 
 ### 3A.14 Carried from Phase 3 (D-052)

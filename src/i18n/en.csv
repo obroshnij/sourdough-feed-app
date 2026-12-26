@@ -459,7 +459,7 @@ LOC_WINDOW_SILL,Window sill
 LOC_WINDOW_SILL_SUB,Slower rise
 MEMORIAL_BTN_NEXT,Continue
 MEMORIAL_CAUSE_RETIRED,"Retired by choice, to make room for a fresh start. Bakers do that now and then."
-MEMORIAL_CAUSE_UNFED,It went about {days} days without a feed at room temperature. That’s long enough for mold to take hold.
+MEMORIAL_CAUSE_UNFED,"It went a while without a proper feed, and mold took hold."
 MEMORIAL_DATES,{start_date} to {end_date}
 MEMORIAL_EPITAPH_1,It rose and fell and rose again. A good life for flour and water.
 MEMORIAL_EPITAPH_2,"Flour, water and good company. Not a bad recipe."
@@ -578,7 +578,7 @@ NOTIF_SHARE_BODY_AT_PEAK,Standing tall in the jar right now. A good moment for a
 NOTIF_SHARE_BODY_PLAIN,"Tap to see today’s card. Share it, or just admire it."
 NOTIF_SHARE_BODY_ROUND_DAY,{day} days together today. Want a picture to mark it?
 NOTIF_SHARE_TITLE,"{name}, Day {day}"
-NOTIF_WARNING_BODY,Away? That’s OK. {name} is showing warning signs. A feed soon turns it around.
+NOTIF_WARNING_BODY,"Away? That’s OK. {name} shows warning signs. Check for mold. If none, feed it."
 NOTIF_WARNING_TITLE,Warning signs
 ONBOARD_COUNTER_FLOUR,"Hold any flour bag to pour in about {flour_g} g, or hold Flour."
 ONBOARD_COUNTER_INTRO,"Feed it by hand or with the buttons, in any order. Here’s the usual way, step by step."
