@@ -24,8 +24,8 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 | Step | State |
 |---|---|
 | Name, subtitle, description, keywords | Drafted, [`docs/store-listing.md`](../docs/store-listing.md) |
-| 7 screenshots and the preview video | In progress, `art-p9`. The user picks |
-| Privacy page, support page and a short home page | Final drafts in `docs/store/`, not published |
+| 7 screenshots and the preview video | First version done. Pictures 2 and 3 are being retaken and the video recut, `art-p9`. The user picks |
+| Privacy page, support page and a short home page | Published with the user's yes on 2026-12-26 at `https://obroshnij.github.io/sourdough-feed-app/`, from the `gh-pages` branch (c676614). All links checked. To change a page: edit `docs/store/`, then copy it to `gh-pages`. The seller's name isn't on the policy: the user's call |
 | Age rating | Alcohol "Infrequent" (D-143). The other answers are drafted in store-listing §3 |
 | Privacy label | "Data Not Collected" (store-listing §4) |
 | Countries | Everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141) |
