@@ -181,6 +181,69 @@ func test_perf_6d_mac_judges_the_step_per_refresh_when_the_line_has_it() -> void
 		"13 mm per refresh fails, a speed bug: %s" % str(fast))
 
 
+## Phase 7 (t2-smooth 8716831, QA-P6-57 and QA-P6-58): the tap frame and the two cuts, last on the line. Built from
+## FeedFrameTrace's own line, with no look so the GPU text must stop at ", tap " (it ran to the line's end before).
+func test_perf_6d_mac_reads_the_tap_and_cut_fields() -> void:
+	var pos: Dictionary[StringName, Vector3] = {}
+	var t := FeedFrameTrace.new("qa p7", 120.0)
+	t.start_after(1_000_000)
+	var us: int = 1_067_600
+	t.record(us, 0.0676, 120, &"counter", pos)
+	for i: int in 70:
+		us += 8_333
+		t.record(us, 0.008333, 120, &"counter", pos)
+	t.staged = true
+	t.cut_begin = CutCost.new()
+	t.cut_begin.cuts = 1
+	t.cut_begin.gpu = true
+	t.cut_begin.copy_ms = 0.12
+	t.cut_begin.swaps = 1
+	t.cut_begin.set_ms = 0.21
+	t.cut_end = CutCost.new()
+	t.cut_end.cuts = 1
+	t.cut_end.read_ms = 4.5
+	t.cut_end.convert_ms = 1.0
+	t.cut_end.upload_ms = 0.5
+	var line: String = t.line()
+	var f: Dictionary = Line.parse(line)
+	if not check(not f.is_empty(), "the line parses: %s" % line):
+		return
+	check_eq(String(f["gpu"]), "GPU n/a", "with no look, the GPU text stops at the tap: %s" % line)
+	check_close(float(f["tap_ms"]), 67.6, 0.0, 0.05, "the tap's frame")
+	check_close(float(f["max_ms"]), 8.333, 0.0, 0.05, "and it stays out of the max")
+	check_eq(String(f["begin_cut"]), "gpu", "the begin cut copied on the GPU")
+	check_close(float(f["begin_cut_ms"]), 0.33, 0.0, 0.005, "its total")
+	var b: Dictionary = f["begin_cut_parts"]
+	check_close(float(b.get("copy", -1.0)), 0.12, 0.0, 0.005, "its copy")
+	check_close(float(b.get("set", -1.0)), 0.21, 0.0, 0.005, "its set swap")
+	check_eq(String(f["end_cut"]), "cpu", "the end cut read back")
+	check_close(float((f["end_cut_parts"] as Dictionary).get("read", -1.0)), 4.5, 0.0, 0.005, "its read")
+	var bad: PackedStringArray = Line.failures(f, 120, true)
+	check(bad.size() == 1 and bad[0].begins_with("end cut 6.00 ms on cpu"), "a readback cut fails the gate: %s" % str(bad))
+	check_eq(Line.phase7_text(f), "tap 67.6 ms, begin cut 0.33 ms on gpu (copy 0.12, set 0.21), end cut 6.00 ms on cpu "
+		+ "(read 4.50, convert 1.00, upload 0.50)", "the gate's report text")
+	t.cut_end = null
+	var g: Dictionary = Line.parse(t.line())
+	check_eq(String(g["end_cut"]), "", "\"end cut none\" reads as no cut")
+	check_close(float(g["end_cut_ms"]), -1.0, 0.0, 0.0, "with no total")
+	check(Line.failures(g, 120, true).is_empty(), "and a GPU begin cut passes: %s" % str(Line.failures(g, 120, true)))
+	# T2's sample tail (8716831), after a look: the look still stops the GPU text, and the fields read the same.
+	var t2: Dictionary = Line.parse(DEVICE_120_LINE + ", crumb 0.50 liquid 0.25, tap 9.1 ms, begin cut 0.30 ms on gpu "
+		+ "(copy 0.10, read 0.00, convert 0.00, upload 0.00, set 0.20), end cut none")
+	check_eq(String(t2["gpu"]), "GPU n/a", "a look still ends the GPU text")
+	check_close(float(t2["tap_ms"]), 9.1, 0.0, 0.0001, "tap")
+	check_eq(String(t2["begin_cut"]), "gpu", "begin on gpu")
+	check_close(float((t2["begin_cut_parts"] as Dictionary)["read"]), 0.0, 0.0, 0.0, "read 0")
+	# A line from before Phase 7 has none of the fields, and nothing about them fails it.
+	var old: Dictionary = Line.parse(DEVICE_120_LINE)
+	check_close(float(old["tap_ms"]), -1.0, 0.0, 0.0, "no tap on an old line")
+	check(String(old["begin_cut"]).is_empty() and String(old["end_cut"]).is_empty(), "no cuts on an old line")
+	check_eq(Line.phase7_text(old), "tap n/a, begin cut none, end cut none", "the old line's report text")
+	var none: Dictionary = Line.parse(DEVICE_120_LINE + ", tap n/a, begin cut none, end cut none")
+	check_eq(String(none["gpu"]), "GPU n/a", "\"tap n/a\" ends the GPU text too")
+	check_close(float(none["tap_ms"]), -1.0, 0.0, 0.0, "tap n/a")
+
+
 func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 	check(ResourceLoader.exists(SCENE), "feed_pace.tscn exists")
 	var gate: GDScript = load(GATE) as GDScript
@@ -203,3 +266,39 @@ func test_perf_6d_mac_scene_gate_and_script_are_wired() -> void:
 		"the gate takes the Session's feed fps when printed, else D-124's rule, and checks one against the other")
 	check(gate_text.contains("Line.judged_step(") and gate_text.contains("Line.slip_note("),
 		"and judges the prop step per refresh when the line has it (OD-67)")
+	check(gate_text.contains("Line.phase7_text(f)"), "and prints the tap frame and the cuts (QA-P6-57, QA-P6-58)")
+
+
+## D-135 (2026-12-23): the Mac hand gate is load-sensitive. perf_6d_mac.sh calls a fail NOISY, never PASS, only when
+## the run was busy and every reason is a frame-time bar; any code-path reason keeps the FAIL. The bars don't move.
+func test_perf_6d_mac_calls_only_frame_time_misses_load_sensitive() -> void:
+	var f: Dictionary = Line.parse(DEVICE_120_LINE)
+	check(Line.failures(f, 120, true).is_empty(), "the device line passes at 120")
+	check(not Line.load_sensitive_only(PackedStringArray()), "a pass is not a load-sensitive fail")
+	var slow: Dictionary = Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16", "refreshes 1x2800 2x104"))
+	var bad: PackedStringArray = Line.failures(slow, 120, true)
+	check(bad.size() == 1 and bad[0].begins_with("one refresh "), "96.4%% in one refresh fails the 99%% bar: %s" % str(bad))
+	check(Line.load_sensitive_only(bad), "and that miss alone is load-sensitive")
+	var both: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16",
+		"refreshes 1x2800 2x104").replace("prop step max 11.5 mm", "prop step max 17.0 mm")), 120, true)
+	check(both.size() == 2 and Line.load_sensitive_only(both), "one refresh and the prop step together: %s" % str(both))
+	for code: Array in [["cap changes 0", "cap changes 1"], ["jar region changes 0", "jar region changes 1"]]:
+		var mixed: PackedStringArray = Line.failures(Line.parse(DEVICE_120_LINE.replace("refreshes 1x2888 2x16",
+			"refreshes 1x2800 2x104").replace(code[0], code[1])), 120, true)
+		check(mixed.size() == 2 and not Line.load_sensitive_only(mixed), "%s with the miss stays a code fail: %s"
+			% [code[1], str(mixed)])
+	check(not Line.load_sensitive_only(Line.failures(f, 120, false)), "a lost focus is never load")
+	var sh: String = FileAccess.get_file_as_string(SCRIPT_SH)
+	for want: String in ["PERF_6D_LOAD", "PERF_6D_FAIL_KIND", "PERF_6D_RESULT NOISY", "PERF_6D_BUSY_FAIL",
+			"PERF_6D_AB_BUSY", "PERF_6D_MACHINE", "BUSY_CPU=50", "TRIES=3", "hw.perflevel0.physicalcpu", "WindowServer", "Not a PASS"]:
+		check(sh.contains(want), "perf_6d_mac.sh has %s" % want)
+	var code: PackedStringArray = PackedStringArray()
+	for l: String in sh.split("\n"):
+		if not l.strip_edges().begins_with("#"):
+			code.append(l)
+	var body: String = "\n".join(code)
+	check(not body.contains("0.99") and not body.contains("12.5") and not body.contains("ONE_REFRESH"),
+		"and no bar of its own outside its comments: the bars live in feed_pace_line.gd only")
+	var gate: String = FileAccess.get_file_as_string(GATE)
+	check(gate.contains("PERF_6D_FAIL_KIND") and gate.contains("Line.load_sensitive_only(bad)"),
+		"the gate prints the fail's kind from Line.load_sensitive_only")

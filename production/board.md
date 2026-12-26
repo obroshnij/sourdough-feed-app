@@ -2,6 +2,48 @@
 
 Owner: director (the only writer). Teammates report by message. Last updated 2026-12-22.
 
+## Phase 8: share and refresh (branch `phase-8-share-refresh`, D-128)
+
+The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card and daily reminder, pouring to the brim with a real spill, pour streams, container labels, the UI rework in direction B, the free turn, close-up bubbles, the system text size and start over. The branch starts from `phase-7-polish` at 926a553, so Phase 7's fixes are in it. The user approved it on 2026-12-22 ("Start Phase 8"). Tracks that don't need T1's contracts start in wave 0 with it, and still merge in the plan's order. For Phase 8, T1 also owns `src/sim/events/rules/**` and `tests/unit/sim/rules/**`, because there is no T4. After each merge, the director removes the agent's worktree if it is clean and fully merged.
+
+| Step | Owner | Status |
+|---|---|---|
+| Godot 4.7.2 source for the plugin's headers (47,744,300 bytes, SHA-256 and SHA-512 match the release) | director | done, kept outside the repo |
+| Wave 0: contracts (Bus signals, settings fields, `ShareCardData`, `NativeBridge` stand-in, `BRIM_G` and `jar_g`, `surface_m` and `spill_g`, the discard cause). Also D-129's follow-up: settle a waiting reference before a catch-up job copies the history | `t1-p8` | done, merged at 0b50be0 (12526fc), milestone `p8_contracts`. Gate 1167 passed (D-130) |
+| Wave 0 docs: OffFrameWork, the identity-checked settle and the 4-frame save wait, the `FeedPreview` wait hook's layering, the dev scenes in the release pack (D-129) | `arch-p8w` | done, merged at c503a5e (cb80fd2): ADR-028 and ADR-029, the 15 cross-doc rulings (D-130) |
+| Started early with wave 0: V33 and V38 in `sim.py`, the traces unchanged, and the crumb's early-exit proposal (D-129) | `sci-p8w` | done on `sci-p8-w1` (32a896c): spec v1.4, V38, V39 early exit, vectors 2058 run, 0 failed, traces identical. Held to merge with T1's wave 1 capacity move (D-130) |
+| Started early with wave 0: the brim range, streams, labels, the five UI icons, the kitchen in B's colors, side mask v2 | `art-p8w` | done, merged at f6aae53 and 1f64b09: brim nodes hidden, mask v2, labels, icons, B wall, launch fill, smear rules, 19k feed budget (D-131) |
+| Started early with wave 0: about 25 Phase 8 keys, `PRIVACY_BODY_3`, the photo permission line and its lint | `narr-p8` | done, merged at 62a0cfc, then the scientist's fixes at c87d5ed and the reminder catch-up at 838f76f: 881 strings (D-130) |
+| Started early with wave 0: U0 tokens, U1 B's palette with a contrast test, QA's two sheet test speedups | `t3a-p8` | done, merged at 2d042e5: U0 roles, U1 palette B, contrast test (440 checks), sheet speedups (D-130) |
+| Wave 0 docs passes: game design (§17, BT-35, §8), ux (§26, the toast and result card calls) | `gd-p8w`, `ux-p8w` | done, merged at f1d7e92 and 838f76f (D-130) |
+| Wave 1: the brim (`JAR_CAPACITY_G` to `BRIM_G` with every reader), the scientist's branch, the §23.10 early exit, the real `plan_share` | `t1-p8` | done, merged at e950330 (7178a66), with the scientist's branch (D-132) |
+| Wave 1: the `SourdoughIOS` plugin, the device bridge backend, the B launch color in `project.godot` and the storyboard | `t1-ios` | done, merged at 7673a57 (6dea312): unsigned build succeeds, rebuild check identical, nothing installed (D-131) |
+| Wave 1: the free 360° turn, the jar root split, `ShareCapture` | `t2-p8` | done, merged at 0338f49 (102b06a): the turn with coast, `ShareCapture`, the brim body. Combined gate 1229 passed (D-132) |
+| Wave 1: LINT-NET, LINT-COLOR, the perf modes, the SE 3 at 150% in the matrix, the test plan's Phase 8 section | `qa-p8` | done, merged at 0ef9993 (e1dc33d): LINT-NET, LINT-COLOR, A/B perf modes, 27-view matrix, test plan §3D (D-132) |
+| Wave 1 docs: the nudge variant and skip, `hooch_m`, `is_feeding()` | `arch-p8w1` | done, merged at a924944 (ad564f3) |
+| Wave 2: start over, the spill forecast line, the side bubble fields, the share folder, the nudge's debug fire time, then `surface_m` and `hooch_m` into the uniforms | `t1-p8` | done, merged at e8bfb45 (47d71f1) and 49dfc73 (3880d20: `text_scale` removed, the card's best rise, `request_share_permission()`) (D-134) |
+| Wave 2: the spill and smear, pour streams, the 3D label words, close-up bubbles with `TAP_SIDE`, B's lights, QA's A/B switches, the mold framing near the brim | `t2-p8` | done, merged at 4dc4dd0 (6f439b6), gate 1326 passed. Perf FAIL under load is open: interleaved A/B in progress (D-134) |
+| Wave 2: U2 type and U3 components, `LAUNCH_BG` in B | `t3a-p8w2` | done, merged at 023aab2 (c27054d); gate on the combined tree 1253 passed (D-133) |
+| Wave 2: share preview and card, the reminder toggle and time, the text size row removed and the system size wired, bag name tags, the spill line, the journal's spill kind | `t3b-p8` | done, merged at cc73649 (c0df91f), gate 1295 passed (D-134) |
+| Wave 2: the card rig (slab, lights, numbers), the cap pass at the brim, the mold framing with T2, the places in B | `art-p8w2` | done, merged at f649be1 (120e36d), gate 1253 passed (D-133) |
+| Wave 2: LINT-MASS, the release flag check with `--share-nudge-in`, SAVE-22, the test plan for T1's wave 2 and the mold close-up | `qa-p8w2` | done, merged at 3374ed8 (97b5a1b) |
+| Wave 3 started early: U4, the HUD with the Share button and B's dock | `t3a-p8w2` | done, merged at 02203f0 (a349dc0), gate 1265 passed |
+| Wave 3: U5, the status strip above the dock and the info chips in the top tag (ux §26.3) | `t3a-p8w2` | done, merged at ef14a5b (1828e23) with QA's tests at 6ec4461, gate 1350 passed |
+| Wave 3: Share wired, the offer card, the start-over flow, the share nudge tap, the permission ask, the card text clear of the jar | `t3b-p8` | done, merged at d5aa947, the pill at 1dd7ecb and the true-state toggle at 4d8aee5, gate 1360 passed |
+| Wave 3: the last 4 fields into `UNIFORMS`, the F3 overlay line | `t1-p8` | done, merged with T2's at f05dfdf |
+| Wave 3: the perf FAIL, an interleaved A/B against 49dfc73 and the first-pour material check | `t2-p8` | done: no regression (base fails as often), no first-use compile on Metal; spill timing merged at f05dfdf, gate 1354 passed (D-135) |
+| Wave 3: the crumb PORT side rows rebaselined, the label word size, art docs | `art-p8w3` | done, merged at d5a6ff4, crumb check PASS |
+| Wave 3: the docs pass (gd, sci, ux, arch, narrative; four text-size keys retired, 877 strings) | docs owners | done, merged by 30d2f5c, gate 1360 passed |
+| Wave 3: QA's exit pass, the busy-Mac perf rule, the iPhone session list | `qa-p8w3` | done, merged at 73cc85e, gate 1362 passed; Mac perf NOISY, so the iPhone decides (D-135) |
+| Before the iPhone session: QA-P8-13 (capture line label, T2) and QA-P8-14 (bag tag under the pour tag, T3b; also the pour tag and tooltip now leave again) | `t2-p8fix`, `t3b-p8fix` | done, merged at f175370 and d55fdd3, gate 1368 passed |
+| Exit: the iPhone session with the user (test plan §6 MAN-P8, in QA's order) | the user, director | done 2026-12-26 on 90abb80, ended by the user with some rows not tested on the phone (D-136) |
+| Before the merge: the first launch after an install takes 8.6 s, baked shaders miss on the phone (D-136, D-137) | `t1-p8bake` | shaders fixed, merged at 00ae125, gate 1371 passed. Phone, empty cache: 0 misses, 3.7 s, accepted by the user (D-138). Done |
+| MAN-P8 results into the test plan | `qa-engineer` | done, 44b13e4 merged. 14 phone rows are open, listed in test plan §6 "Still open on the phone" |
+| Follow-ups from the results: the 0.4 s freeze on the first Share of a launch; log lines for the held jar's frames, the feed's draw calls and the plugin's boot state (QA-P8-16); whether the 30 draw-call budget means 3D only (QA-P8-17) | T1, T2, architect | open, not blocking the merge |
+| Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
+| Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
+| Exit: full gate, vectors and traces, layout at 100% and the SE 3 at 150%, Mac perf, one iPhone session | director, QA, the user | after wave 3 |
+
 ## Phase 7: polish and fixes (branch `phase-7-polish`, D-125, D-126)
 
 The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wave 1 fixes on the Mac, then one iPhone session with the user. The user approved it on 2026-12-22 ("start phase 7"). After each merge, the director removes the agent's worktree if it is clean and fully merged (its branch stays).
@@ -10,10 +52,25 @@ The user's pick after 6D: no new features. The plan is `roadmap.md` Phase 7: wav
 |---|---|---|
 | Record the 6D device run (build 87963b3) in the test plan, open the commit-frame finding, and list every open item as the Phase 7 backlog | `qa-engineer` | done, merged at 873f45a on `phase-6-hands-on`: PERF-6D at 120, QA-P6-53 to 55 verified on the device, QA-P6-57 (commit frame, S3) and QA-P6-58 (S4) opened, OD-68, QA-P5-1 to 6 and 8 closed. 21 backlog items, none S0 to S2 |
 | Phase 7 plan (D-126) | director | done, approved by the user 2026-12-22 |
-| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | in progress |
-| Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | in progress |
-| Wave 1: device timing lines, sheet right gap (D-080), consistency spoon review, ux §25.12 | `t1-core`, `t3-ui`, `art-director`, `ux-designer` | in progress |
-| Wave 2: one iPhone session (normal feed at 120, crumb and its commit frame, EC-74, Low Power Mode, lift, turn and zoom at 120, the stir's feel, optional battery) | director and the user, QA reads | after wave 1 |
+| Wave 1: the commit frame (QA-P6-57, 58) | `t1-core`, `t2-smooth`, then `sourdough-scientist` | T2's half done, merged at 7c3676b: the cut copies the frame on the GPU, and a staged feed's commit frame is 17.0 ms on the Mac (was 46.9). `tap`, `begin cut` and `end cut` are on the `[feed]` line (D-127). T1's half done, merged at e625f5b: the feed reference and the preview forecast run on worker threads, the save waits at most 4 frames, and the main thread waited 0.0 ms in `perf_6d_mac.sh`. The scientist signed off: same numbers, vectors 1879 run, 0 failed (D-129) |
+| Wave 1: gate time (OD-57), release export check (AC-35.5), baked-pack license lint, import crash, `layout_capture`, test-plan OD hygiene | `qa-engineer`, `t1-core` | done, merged at 4cf618c: the gate runs perf alone, then 4 shards, 1125 passed in 274 s wall (was 16 min). "RELEASE_FLAGS_RESULT: PASS" with every dev flag inert in a release build. The license lint reads the baked pack. 194 imports gave 0 crashes, so the import crash is closed as mitigated by D-066. `layout_capture` refuses headless runs |
+| Wave 1: device timing lines, sheet right gap (D-080) | `t1-core`, `t3-ui` | done: T1's `[timing]` lines for the feed reference, the preview forecast, the save write and the notification forecast (e625f5b). The right gap was already 20 pt; T3 fixed the 1 pt short slide (770b527). Layout matrix PASS, `perf_6d_mac.sh` PASS all modes, crumb look PASS at 35144ce (D-129) |
+| Wave 1: ux §18.1 and §22 to §25 match the build and D-107 to D-126 | `ux-designer` | done, merged at 46efac9. Open: what a tap on the scale does (D-121) and whether the 6 s "Do it for me" target was met, asked of T2 and T3 |
+| Wave 1: consistency spoon review (art §24.8) | `art-director` | done, merged at 3570aca. Follow-ups: T2's polish P-1 to P-4 (strand material, bowl turn, one steel, lift cap), T1's `VisualParams.consistency` field so the strand follows the state (today a dry crumb lifts a glossy strand, against hard rule 2), the scientist's check of the §24.8.5 look table, and ux's call on a lower camera (P-5). Steel stays, refined (art's pick) |
+| Wave 2: one iPhone session (normal feed at 120, crumb and its commit frame, EC-74, Low Power Mode, lift, turn and zoom at 120, the stir's feel, optional battery) | director and the user, QA reads | next. Also read the "main thread waited" line on a crumb (D-129) and judge the "Do it for me" time of about 8.4 s (D-127) |
+
+## Phase 8 design round (the user's list of 2026-12-22)
+
+The user asked for a daily share reminder and a share card, real pour streams, filling to the brim (not the rubber band), names or icons on the containers, a brighter full UI/UX rework picked from 2 or 3 mockup directions, turning the jar 360 degrees at any time, deeper bubbles, the system font size instead of the text-size setting, and a way to discard all and start over. Design only until the user picks a direction and approves the plan.
+
+| Step | Owner | Status |
+|---|---|---|
+| UI/UX directions with mockups, share entry and flow, settings, start over, 360 gestures | `ux-designer` (ux-p7) | done, merged at 01ada6f: ux §26 and `docs/mockups/p8/` (15 PNGs, 3 cards). The user picked B |
+| Pour streams, deeper bubbles, container labels or icons, the scene in each direction, share card render, the jar's brim volume | `art-director` (art-p8) | done, merged at 27c43a8: art §25, `art/previews/p8/`, the fill table `assets/3d/classic_jar_fill_table.json` |
+| Share card stats and reminder rules, brim fill and overflow, start over | `game-designer` (gd-p8) | done, merged at 2023d07: game-design §12, mechanics §17, progression §9 |
+| Share plugin and card render, daily reminder, system font size, capacity change, start over, 360 turning, perf budgets, how the rework lands | `tech-architect` (arch-p8) | done, merged at 89c4ffb: architecture §18, data-models §11, ADR-021 to ADR-027 |
+| Brim overflow science and spec proposal, bubble reference, safe share stats, what a fresh start means | `sourdough-scientist` (sci-p8) | done, merged at f848b41: spec §23 (v1.4), science §14. Also signed off T1's Phase 7 forecast change (D-129) |
+| Phase 8 plan, decisions and mockups for the user | director | done: `roadmap.md` Phase 8 and D-128, on branch `phase-8-share-refresh`. Waiting for the user's go-ahead |
 
 ## Phase 6: hands-on starter care (branch `phase-6-hands-on`, D-085)
 
@@ -182,7 +239,7 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 ## Phase 4 gate notes
 
 - 2026-11-27, gate on 07bc7f5: "import retried after signal 11". Godot's first import crashed once (SIGSEGV this time, SIGABRT in Phase 3) and the retry passed: 458 passed, 0 failed. Engine-side, not our code (test-plan §1). Quote this in the Phase 4 exit report.
-- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it.
+- 2026-11-27, gate on 706efeb: "import retried after signal 11" again, the second fresh clone in a row, both after T2 committed the audio and places `.import` files. No longer rare. **QA to find which asset's first import crashes** and whether import order or a setting avoids it. Closed in Phase 7 wave 1 (D-129): QA ran 194 imports with 0 crashes, so it counts as mitigated by D-066.
 
 ## Phase 5 follow-ups raised in Phase 4
 
@@ -192,7 +249,7 @@ iOS first (D-054). No screen-reader work and no Godot 4.8 (D-055). Audio from a 
 | If the starter feels static on the iPhone (MAN-D3), slowly move the side bubbles (art §16.4), then re-measure AC-02.1 | art, T2 |
 | Compatibility-renderer look rows (PB2, PB5, WS5, FL2, FL5) for the Android phase (D-065) | T2, art |
 | The iOS "warning signs" notification plugin: download (asked first, with its size), wire, and check on the iPhone (D-057, MAN-D6) | T1 |
-| The consistency spoon's look (steel, 200 mm handle, 10° lean, the lid slid 120 mm aside) for art to review. The strand is the same for every state, because `VisualParams` has no consistency field (T1 could add one) | art, T2, T1 |
+| The consistency spoon's look. Reviewed by art in Phase 7 (art §24.8, merged at 3570aca; the lid rests at `Spot_Lid`, not 120 mm aside). Follow-ups on the Phase 7 board | art, T2, T1 |
 | About 300 "Unicode parsing error" lines on stderr from `tests/save/` (QA's corrupt-save fixtures); harmless, but noise in the gate log | QA |
 
 ## Phase 4 follow-ups raised in Phase 3

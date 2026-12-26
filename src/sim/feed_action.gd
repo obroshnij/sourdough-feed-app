@@ -199,7 +199,7 @@ static func from_dict(d: Dictionary) -> FeedAction:
 
 ## 6D (D-115, data-models §4.3): not moldy; flour ids canonical, each >= 0, and the map may be empty (an adjust);
 ## water >= 0; the hooch choice canonical; then FeedLimits.check()'s physical limits (the keep from 0.001 g to
-## mass_g, the total from min(5 g, the jar) to 200 g). No flour minimum, no hydration range and no ratio cap, so
+## Sim.jar_g(), the total from min(5 g, the jar) to BRIM_G, 776.5 g since Phase 8 wave 1). No flour minimum, no hydration range and no ratio cap, so
 ## every 6A amount, every 6C hand feed and every JarDraft.to_action() passes.
 func validate(state: StarterState, _env: EnvironmentState, _catalog: SimCatalog) -> StringName:
 	if state.moldy:

@@ -1,0 +1,7 @@
+FAIL res://tests/lint/test_lint_mass.gd::test_lint_mass_src_reads_the_jar_through_jar_g
+res://src/sim/visual_mapper.gd:8 raw mass_g, LEVEL_M_PER_G
+res://src/ui/hud/planted_mass.gd:11 raw mass_g
+res://src/ui/hud/planted_mass.gd:12 mass_g by name
+res://src/ui/hud/planted_mass.gd:13 JAR_CAPACITY_G
+res://src/ui/hud/planted_mass.gd:14 200 literal
+PASS res://tests/lint/test_lint_mass.gd::test_lint_mass_catches_raw_reads_and_skips_the_allowed_ones

@@ -4,12 +4,17 @@
 #
 #   tests/run.sh                    lints, then --import, then every tests/**/test_*.gd, then the export lint
 #   tests/run.sh -- --filter=save   arguments after -- go to tests/run_tests.gd (R-7)
-#   tests/run.sh --strict           a skipped test or lint counts as a failure (phase exit gate)
+#   tests/run.sh --strict           a skipped test or lint counts as a failure, and the export lint also checks
+#                                   the baked iOS pack (a Godot window opens for about 20 s; phase exit gate)
 #   tests/run.sh --selftest         prove the runner catches every known false pass (R-9)
 #
 # Environment: GODOT (engine binary), RUN_TIMEOUT_S (outer timeout per Godot call, default 1200). History:
 # 300 until the Phase 3 exit (suite about 210 s on the Mac), then 600. On 2026-12-05 the suite took 619 s and
 # 632 s on the Mac (703 tests), so 600 killed healthy runs mid-suite; 1200 keeps about 2x headroom (R-6).
+# RUN_SHARDS (default 4, OD-57, Phase 7): without --filter, tests/perf/ runs alone first (R-2), then the other
+# files run in RUN_SHARDS Godot processes at once, each with its own user:// folder; RUN_SHARDS=1 runs them in one
+# process as before. Most of the suite waits on frame caps and timers, not the CPU, so shards cut the wall time.
+# GODOT_WINDOW_LOCK: a mkdir lock the strict export lint waits for before its window (check_export_licenses.py).
 # Exit 0 only when every step passed. The last line is always "RUN: PASS ..." or "RUN: FAIL ...".
 # Written for the bash 3.2 that ships with macOS.
 
@@ -20,6 +25,7 @@ GODOT="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
 # The license lint (tools/qa/check_export_licenses.py) runs the same engine through this variable.
 export GODOT
 RUN_TIMEOUT_S="${RUN_TIMEOUT_S:-1200}"
+RUN_SHARDS="${RUN_SHARDS:-4}"
 RESULT_RE='^RESULT: ([0-9]+) passed, ([0-9]+) failed, ([0-9]+) skipped$'
 # The engine's exit report (leaks), which 4.7.2 can print on stdout after RESULT, for example "ERROR: 39 RID
 # allocations of type ... were leaked at exit.". runner_last_line skips it, so it never hides RESULT; the leak
@@ -38,7 +44,7 @@ while [ $# -gt 0 ]; do
     --selftest) MODE=selftest ;;
     --strict) STRICT=1 ;;
     --) shift; RUNNER_ARGS=("$@"); break ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "run.sh: unknown option $1 (see --help)"; echo "RUN: FAIL bad arguments"; exit 2 ;;
   esac
   shift
@@ -65,19 +71,29 @@ else
   QA_ENV="XDG_DATA_HOME=$QA_HOME/share"
 fi
 
-# Makes the checkout's Godot data folder and refreshes its links. An entry Godot already made there for real is
-# kept as it is.
+# Makes a Godot data folder (default: the checkout's, QA_DATA) and refreshes its links. An entry Godot already made
+# there for real is kept as it is.
 qa_home_setup() {
-  local entry name
-  mkdir -p "$QA_DATA/app_userdata" || return 1
+  local data="${1:-$QA_DATA}" entry name
+  mkdir -p "$data/app_userdata" || return 1
   [ -d "$QA_REAL_DATA" ] || return 0
   for entry in "$QA_REAL_DATA"/*; do
     [ -e "$entry" ] || continue
     name="$(basename "$entry")"
     [ "$name" = app_userdata ] && continue
-    [ -e "$QA_DATA/$name" ] && [ ! -L "$QA_DATA/$name" ] && continue
-    ln -sfn "$entry" "$QA_DATA/$name" || return 1
+    [ -e "$data/$name" ] && [ ! -L "$data/$name" ] && continue
+    ln -sfn "$entry" "$data/$name" || return 1
   done
+}
+
+# OD-57: shard I's home (its own user://, like QA_HOME's), and the env line and data folder that go with it.
+shard_home() { echo "$ROOT/.godot/qa_home_s$1"; }
+shard_env() {
+  if [ "$(uname -s)" = Darwin ]; then echo "HOME=$(shard_home "$1")"; else echo "XDG_DATA_HOME=$(shard_home "$1")/share"; fi
+}
+shard_data() {
+  if [ "$(uname -s)" = Darwin ]; then echo "$(shard_home "$1")/Library/Application Support/Godot"
+  else echo "$(shard_home "$1")/share/godot"; fi
 }
 if ! qa_home_setup; then
   echo "FAIL run.sh could not make this checkout's user:// folder in $QA_DATA"
@@ -94,7 +110,7 @@ runner_last_line() {
 # Never use --quit-after as a watchdog: it exits 0 on a hang.
 godot_timed() {
   local limit="$1"; shift
-  env "$QA_ENV" perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
+  env "${GODOT_ENV:-$QA_ENV}" perl -e '$t = shift @ARGV; alarm $t; exec @ARGV or die "run.sh: cannot exec $ARGV[0]: $!\n"' \
     "$limit" "$GODOT" "$@"
 }
 
@@ -209,6 +225,15 @@ run_suite() {
     code=${PIPESTATUS[0]}
     cat "$err" >&2
   fi
+  judge_run "$out" "$err" "$code" "$limit" "$dir" "$quiet"
+}
+
+# judge_run OUT ERR CODE LIMIT [DIR QUIET]: R-6's verdict on one runner process from its stdout and stderr files
+# and exit code. With DIR, a run whose only failures are in tests/perf/ gets OD-39's one retry. Sets SUITE_P,
+# SUITE_F, SUITE_S. Returns 0 pass, 1 fail.
+judge_run() {
+  local out="$1" err="$2" code="$3" limit="$4" dir="${5:-}" quiet="${6:-1}" line
+  SUITE_P=0; SUITE_F=0; SUITE_S=0
   line="$(runner_last_line "$out")"
   if [ $code -eq 142 ]; then
     echo "TIMEOUT: the runner was killed after ${limit} s (a hang, or a runtime error in _init)"
@@ -219,7 +244,7 @@ run_suite() {
     return 1
   fi
   SUITE_P="${BASH_REMATCH[1]}"; SUITE_F="${BASH_REMATCH[2]}"; SUITE_S="${BASH_REMATCH[3]}"
-  if [ "$SUITE_F" -gt 0 ] && [ $code -eq 1 ] && only_perf_failed "$out" "$SUITE_F"; then
+  if [ -n "$dir" ] && [ "$SUITE_F" -gt 0 ] && [ $code -eq 1 ] && only_perf_failed "$out" "$SUITE_F"; then
     retry_perf "$dir" "$quiet" "$limit" "$out" && code=0
   fi
   if [ "$SUITE_F" -gt 0 ] || [ $code -ne 0 ]; then
@@ -235,8 +260,9 @@ run_suite() {
   # (the DummyTexture RID line). Under --strict any
   # "leaked at exit" or "still in use at exit" line fails the run, so a new leak shows in the commit that
   # adds it. Without --strict it is a WARN.
-  local leaks
-  leaks="$(cat "$out" "$err" "$WORK/perf_retry_out.txt" "$WORK/perf_retry_err.txt" 2>/dev/null \
+  local leaks retry_out="" retry_err=""
+  [ -n "$dir" ] && { retry_out="$WORK/perf_retry_out.txt"; retry_err="$WORK/perf_retry_err.txt"; }
+  leaks="$(cat "$out" "$err" $retry_out $retry_err 2>/dev/null \
     | grep -E 'leaked at exit|still in use at exit' | head -n 3 | tr '\n' ' ')"
   if [ -n "$leaks" ]; then
     if [ "${CASE_STRICT:-$STRICT}" = 1 ]; then
@@ -246,6 +272,50 @@ run_suite() {
     echo "WARN leaked at exit (this fails --strict, D-063): $leaks"
   fi
   return 0
+}
+
+# run_sharded DIR N [runner args...] (OD-57): imports and runs tests/perf/ alone in a fresh process (R-2, with OD-39's
+# retry), then the other files in N runner processes at once (--shard=i/N), each with its own user:// folder, and
+# judges each process as run_suite does. Prints each shard's output when all are done, then the slowest tests of
+# the whole run. Sets SUITE_P, SUITE_F, SUITE_S to the sums. Returns 0 when every process passed.
+run_sharded() {
+  local dir="$1" n="$2"; shift 2
+  local rc=0 p=0 f=0 s=0 i started now code
+  started=$(date +%s)
+  echo "-- tests/perf/ alone, then $n shards at once (RUN_SHARDS, OD-57)"
+  run_suite "$dir" 1 0 "$RUN_TIMEOUT_S" --filter=res://tests/perf/ "$@" || rc=1
+  p=$SUITE_P; f=$SUITE_F; s=$SUITE_S
+  for i in $(seq 1 "$n"); do
+    if ! qa_home_setup "$(shard_data "$i")"; then
+      echo "FAIL run.sh could not make shard $i's user:// folder in $(shard_data "$i")"; return 1
+    fi
+  done
+  for i in $(seq 1 "$n"); do
+    (
+      GODOT_ENV="$(shard_env "$i")"
+      t0=$(date +%s)
+      godot_timed "$RUN_TIMEOUT_S" --headless --path "$dir" -s res://tests/run_tests.gd -- --shard="$i/$n" "$@" \
+        >"$WORK/shard_$i.out" 2>"$WORK/shard_$i.err"
+      echo "$? $(( $(date +%s) - t0 ))" >"$WORK/shard_$i.code"
+    ) &
+  done
+  wait
+  for i in $(seq 1 "$n"); do
+    read -r code secs <"$WORK/shard_$i.code"
+    echo "-- shard $i of $n (user:// in $(shard_data "$i")/app_userdata, ${secs} s)"
+    cat "$WORK/shard_$i.out"
+    cat "$WORK/shard_$i.err" >&2
+    judge_run "$WORK/shard_$i.out" "$WORK/shard_$i.err" "$code" "$RUN_TIMEOUT_S" || rc=1
+    p=$((p + SUITE_P)); f=$((f + SUITE_F)); s=$((s + SUITE_S))
+  done
+  now=$(date +%s)
+  echo "SLOWEST tests of the whole run (ms, from each PASS line):"
+  cat "$WORK/suite_out.txt" "$WORK"/shard_*.out 2>/dev/null \
+    | sed -nE 's/^PASS (res:[^ ]+) \([0-9]+ checks\) in ([0-9]+) ms$/\2 \1/p' | sort -rn | head -n 10 \
+    | sed 's/^/    /'
+  echo "SHARDS: perf alone, then $n shards; $p passed, $f failed, $s skipped in $((now - started)) s wall"
+  SUITE_P=$p; SUITE_F=$f; SUITE_S=$s
+  return $rc
 }
 
 # ------------------------------------------------------------------ lints (python, repo root)
@@ -435,15 +505,29 @@ run_lint glb art/blender/scripts/verify_glb.py assets/3d/jar_v0.glb
 lint_golden_fresh
 lint_audio
 
-echo "== godot tests (user:// in $QA_DATA/app_userdata, QA-P6-48)"
-run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
+# OD-57: shard unless the run is filtered or updates goldens (those stay one process, as before).
+SHARD_OK=1
+for a in ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}; do
+  case "$a" in --filter=*|--update-golden|--shard=*) SHARD_OK=0 ;; esac
+done
+if [ "$SHARD_OK" = 1 ] && [ "$RUN_SHARDS" -gt 1 ] 2>/dev/null; then
+  echo "== godot tests (user:// in $QA_DATA/app_userdata for tests/perf/, one folder per shard, QA-P6-48)"
+  run_sharded "$ROOT" "$RUN_SHARDS" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
+else
+  echo "== godot tests (user:// in $QA_DATA/app_userdata, QA-P6-48)"
+  run_suite "$ROOT" 1 0 "$RUN_TIMEOUT_S" ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"}
+fi
 SUITE_RC=$?
 
 # AC-29.3, OD-49 (approved in D-078): every font OFL text and third-party LICENSE ships, byte for byte, in
 # both iOS presets' exported pack (SIL OFL 1.1, condition 2). It exports with Godot, so it runs after the
 # suite's --import. About 5 s on the Mac.
 echo "== export lint"
-run_lint licenses tools/qa/check_export_licenses.py
+if [ "$STRICT" = 1 ]; then
+  run_lint licenses tools/qa/check_export_licenses.py --baked
+else
+  run_lint licenses tools/qa/check_export_licenses.py
+fi
 
 STATUS=PASS
 GODOT_SUMMARY="godot $SUITE_P passed, $SUITE_F failed, $SUITE_S skipped"

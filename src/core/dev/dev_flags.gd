@@ -17,6 +17,10 @@ extends RefCounted
 ##                       anything else is ignored. The idle cap stays IDLE_FPS.
 ##   --ignore-focus-loss  D-116: on desktop, focus out and in are not a background or a resume
 ##                       (Session.ignores_focus_loss()), so a windowed QA run behind other windows stays valid.
+##   --share-nudge-in=<s>  Phase 8 (QA's P8-Q1, MAN-P8.5): the share nudge planned at background fires <s> seconds
+##                       later instead of at the player's time (Session.share_nudge_debug_in_s()). Every other
+##                       rule still applies, and the [timing] line says why when none is planned. A whole number
+##                       from 1 to SHARE_NUDGE_IN_MAX_S; anything else is ignored.
 ## In release builds every field stays empty: parse_args() ignores every flag unless `debug` is true.
 
 var fixture: String = ""
@@ -29,6 +33,8 @@ var qa_hand_feed: StringName = &""
 ## 0 = no override, else the active and the feed's frame cap.
 var max_fps: int = 0
 var ignore_focus_loss: bool = false
+## 0 = the player's time, else seconds from the background to the share nudge.
+var share_nudge_in_s: int = 0
 
 const QA_HAND_FEED_COMMIT: StringName = &"commit"
 ## 6D (QA-P6-39, a T3 ask): the points T3's driver stops at, in a feed's usual order. `blend` is a second flour.
@@ -37,6 +43,8 @@ const QA_HAND_FEED_POINTS: Array[StringName] = [
 ]
 ## The highest --max-fps accepted: twice the 13 Pro's 120 Hz display link.
 const MAX_FPS_LIMIT: int = 240
+## The latest --share-nudge-in accepted: the share plan's forward run reaches 48 h at most.
+const SHARE_NUDGE_IN_MAX_S: int = 48 * 3600
 
 
 static func parse() -> DevFlags:
@@ -73,4 +81,8 @@ static func parse_args(args: PackedStringArray, debug: bool) -> DevFlags:
 				f.max_fps = n.to_int()
 		elif arg == "--ignore-focus-loss":
 			f.ignore_focus_loss = true
+		elif arg.begins_with("--share-nudge-in="):
+			var s: String = arg.trim_prefix("--share-nudge-in=")
+			if s.is_valid_int() and s.to_int() >= 1 and s.to_int() <= SHARE_NUDGE_IN_MAX_S:
+				f.share_nudge_in_s = s.to_int()
 	return f

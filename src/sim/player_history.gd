@@ -82,7 +82,19 @@ var trait_challenger_days: int = 0
 ## Per starter. Seconds from the last feed to its first at_peak step at the counter (22 C), from a copy of the
 ## post-feed state with its own feed_jitter and temp_c 22 (Forecast.reference_at_peak_s). -1 = none within
 ## Forecast.HORIZON_STEPS, or no feed yet. warm_and_quick (T4) compares the real peak with it.
-var feed_ref_at_peak_s: int = -1
+## QA-P6-57 (D-126): record_action() doesn't run that forecast (a crumb never peaks, so it ran all 2,880 steps
+## on the commit frame). It keeps a copy of the post-feed state, and the first read runs the same call on it,
+## unless Session settled it first from its worker thread (settle_feed_ref()). Every reader, the save included,
+## gets the value the feed would have written at once.
+var feed_ref_at_peak_s: int:
+	get:
+		if _feed_ref_input != null:
+			_feed_ref_s = Forecast.reference_at_peak_s(_feed_ref_input)
+			_feed_ref_input = null
+		return _feed_ref_s
+	set(value):
+		_feed_ref_input = null
+		_feed_ref_s = value
 ## Per player, never reset: earned unlock id (Unlocks.EARNED) -> grid sim time it opened.
 var unlocks: Dictionary[StringName, int] = {}
 ## Not saved: unlocks opened since Session last journaled them (take_new_unlocks()).
@@ -90,6 +102,11 @@ var _new_unlocks: Array[StringName] = []
 ## Not saved: false when the loaded history predates Phase 4 (no "unlocks" key), so Session grants the P1
 ## unlocks its starter already earned (OD-29, D-063).
 var had_unlocks: bool = true
+## Not saved: feed_ref_at_peak_s's stored value. Read it through feed_ref_at_peak_s.
+var _feed_ref_s: int = -1
+## Not saved: the post-feed state whose reference run hasn't happened yet, or null (QA-P6-57). A copy that
+## nothing changes, so a copy() of this history may share it.
+var _feed_ref_input: StarterState = null
 ## Not saved: the LocalDay.day_index of the newest bucket in `daily`, -1 = not looked up yet.
 var _day_index: int = -1
 ## Not saved: the newest bucket and the Unix range [_cur_from, _cur_to) of its local day at _cur_offset.
@@ -123,6 +140,7 @@ static func feed_timing_class(d: DerivedState) -> StringName:
 ## Every action is a foreground act, so an action during an at_peak phase means the player saw the peak.
 ## `after` is the state right after the action (the post-feed state, for the trait reveal, the unlocks and
 ## feed_ref_at_peak_s); null skips those. `utc_offset_s` picks the local day of the trait buckets.
+## A feed's reference run doesn't happen here (QA-P6-57): see feed_ref_at_peak_s and feed_ref_pending().
 func record_action(action: GameAction, before: StarterState, derived_before: DerivedState,
 		env_before: EnvironmentState = null, after: StarterState = null, utc_offset_s: int = 0) -> void:
 	if derived_before.rise_phase == &"at_peak":
@@ -171,7 +189,8 @@ func record_action(action: GameAction, before: StarterState, derived_before: Der
 	warm_unfed_s = 0
 	last_feed = feed.to_dict()
 	if after != null:
-		feed_ref_at_peak_s = Forecast.reference_at_peak_s(after)
+		# The same input reference_at_peak_s(after) read here before QA-P6-57, kept for the first read.
+		_feed_ref_input = after.copy()
 		if dominant_trait == &"" and not after.moldy and after.maturity >= Unlocks.STEADY:
 			_set_trait(Traits.leader(daily), before.sim_time_unix)
 	_open_due(before, after, Unlocks.lesson_flours(unlocks, feed))
@@ -357,12 +376,37 @@ func record_seen(key: StringName) -> int:
 	return n
 
 
+## QA-P6-57 (D-126): the post-feed state still waiting for its reference run, or null. Session copies it for its
+## worker thread and hands the answer back with settle_feed_ref(). Never change it.
+func feed_ref_pending() -> StarterState:
+	return _feed_ref_input
+
+
+## QA-P6-57: Forecast.reference_at_peak_s() ran on a copy of `input` (Session's worker thread). Keeps `value` and
+## returns true while `input` is the state still waiting. A read, a newer feed or a reset that came first wins:
+## false, and nothing changes.
+func settle_feed_ref(input: StarterState, value: int) -> bool:
+	if input == null or input != _feed_ref_input:
+		return false
+	feed_ref_at_peak_s = value
+	return true
+
+
+## A copy, with any reference run still waiting carried over unrun (QA-P6-57): Session's get_history() and the
+## catch-up job copy it, and neither needs the value.
 func copy() -> PlayerHistory:
-	var h: PlayerHistory = PlayerHistory.from_dict(to_dict())
+	var h: PlayerHistory = PlayerHistory.from_dict(_to_dict(false))
+	if h != null:
+		h._feed_ref_input = _feed_ref_input
 	return h
 
 
 func to_dict() -> Dictionary:
+	return _to_dict(true)
+
+
+## `resolve` false writes feed_ref_at_peak_s's stored value without running a waiting reference (copy() only).
+func _to_dict(resolve: bool) -> Dictionary:
 	var smelled: Dictionary = {}
 	for k: StringName in smelled_descriptors:
 		smelled[String(k)] = smelled_descriptors[k]
@@ -412,7 +456,7 @@ func to_dict() -> Dictionary:
 		"past_traits": past,
 		"trait_challenger": String(trait_challenger),
 		"trait_challenger_days": trait_challenger_days,
-		"feed_ref_at_peak_s": feed_ref_at_peak_s,
+		"feed_ref_at_peak_s": feed_ref_at_peak_s if resolve else _feed_ref_s,
 		"unlocks": opened,
 	}
 

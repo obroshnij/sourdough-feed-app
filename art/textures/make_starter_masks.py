@@ -8,8 +8,18 @@ Writes 8-bit PNGs (gray + alpha, linear data, never color-managed):
     assets/textures/starter_liner_streaks.png  512 x 256, tiles in u; v is clamped
     assets/textures/starter_side_bubbles_wrap.png  2048 x 512, once around the jar, tiles in
                     u and v (6B, art-direction §24.2). Drawn last from the same generator.
+    assets/textures/starter_side_mask_v2.png  2048 x 512, the same size, scale and channels as
+                    the wrap mask, for the Phase 8 close-up bubbles (art-direction §25.2 and
+                    §25.8.6): denser, partly merged large pockets, so pocket coverage reaches
+                    about 62% at density 1 and size 1 (the wrap mask tops out at 46%). Drawn
+                    after everything above from its own seed, so the masks above stay
+                    byte-identical. The game reads it only once T2 ports the close-up layer.
+    art/textures/side_mask_v2_coverage.json  the measured coverage grids of both side masks
+                    and the proposed rise to (bubble_density, bubble_size) table for VisualMapper.
 The old 512 x 512 starter_side_bubbles.png is retired in 6B. Its features are still drawn
 first, without writing the file, so the masks above stay byte-identical.
+
+    python3 -I art/textures/make_starter_masks.py --no-v2   skips the v2 mask and the JSON
 
 Channel meaning (docs/art-direction.md §16.3 and §16.4 have the UV mapping and shader math):
     side, top   L = feature field F: 1 - rho inside a bubble or pit (rho = 0 at its
@@ -30,9 +40,11 @@ Every random draw comes from one seeded generator, so re-running gives
 byte-identical files.
 """
 
+import json
 import math
 import os
 import struct
+import sys
 import zlib
 
 import numpy as np
@@ -254,35 +266,72 @@ def assign_ranks(features, w_size, w_cluster, w_rand):
             f.p = f.parent.p
 
 
+def footprint(f, W, H):
+    """The texels around feature f: (index, rho, edge px to the outline along the ray)."""
+    ext = f.r * math.sqrt(max(f.aspect, 1.0 / f.aspect)) * 1.6
+    h = int(math.ceil(ext + VORONOI_PAD_PX))
+    ix0, iy0 = int(math.floor(f.cx)), int(math.floor(f.cy))
+    offs = np.arange(-h, h + 1)
+    xs = ix0 + offs
+    ys = iy0 + offs
+    dx = (xs + 0.5 - f.cx)[None, :]
+    dy_up = -(ys + 0.5 - f.cy)[:, None]            # image rows grow down; shapes use y up
+    c, s = math.cos(f.tilt), math.sin(f.tilt)
+    lx = c * dx + s * dy_up
+    ly = -s * dx + c * dy_up
+    sa = math.sqrt(f.aspect)
+    qx = lx / (f.r / sa)
+    qy = ly / (f.r * sa)
+    qd = np.hypot(qx, qy)
+    theta = np.arctan2(qy, qx)
+    rho = qd / f.boundary(theta)
+    dist = np.hypot(dx, dy_up)
+    rw = np.where(rho > 1e-6, dist / np.maximum(rho, 1e-6), f.r)
+    edge = dist - rw                                # px to the outline along the ray
+    return np.ix_(ys % H, xs % W), rho, edge
+
+
+def share_overlap_ranks(features, size_px):
+    """Side mask v2: features whose outlines overlap become one void with one rank (its largest
+    member's), so it appears all at once. Otherwise P switches rank inside the overlap and a pocket that is
+    in while its neighbor is out gets cut along that line, a hard edge through its deep part (seen
+    as a dark jagged strip in the 3x captures). Returns the group sizes."""
+    W, H = (int(v) for v in tile_size(size_px))
+    owner = np.full((H, W), -1, dtype=np.int64)
+    up = list(range(len(features)))
+
+    def find(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+
+    for i, f in enumerate(features):
+        sub, rho, _ = footprint(f, W, H)
+        inside = rho < 1.0
+        cur = owner[sub]
+        for j in np.unique(cur[inside & (cur >= 0)]):
+            a, b = find(i), find(int(j))
+            if a != b:
+                up[a] = b
+        owner[sub] = np.where(inside & (cur < 0), i, cur)
+    groups = {}
+    for i in range(len(features)):
+        groups.setdefault(find(i), []).append(i)
+    for members in groups.values():
+        p = features[max(members, key=lambda i: features[i].r)].p
+        for i in members:
+            features[i].p = p
+    return sorted((len(m) for m in groups.values()), reverse=True)
+
+
 def rasterize(features, size_px):
     W, H = (int(v) for v in tile_size(size_px))
     F = np.zeros((H, W))
     P = np.ones((H, W))
     best = np.full((H, W), float(VORONOI_PAD_PX))
     for f in features:
-        ext = f.r * math.sqrt(max(f.aspect, 1.0 / f.aspect)) * 1.6
-        h = int(math.ceil(ext + VORONOI_PAD_PX))
-        ix0, iy0 = int(math.floor(f.cx)), int(math.floor(f.cy))
-        offs = np.arange(-h, h + 1)
-        xs = ix0 + offs
-        ys = iy0 + offs
-        dx = (xs + 0.5 - f.cx)[None, :]
-        dy_up = -(ys + 0.5 - f.cy)[:, None]            # image rows grow down; shapes use y up
-        c, s = math.cos(f.tilt), math.sin(f.tilt)
-        lx = c * dx + s * dy_up
-        ly = -s * dx + c * dy_up
-        sa = math.sqrt(f.aspect)
-        qx = lx / (f.r / sa)
-        qy = ly / (f.r * sa)
-        qd = np.hypot(qx, qy)
-        theta = np.arctan2(qy, qx)
-        rho = qd / f.boundary(theta)
-        dist = np.hypot(dx, dy_up)
-        rw = np.where(rho > 1e-6, dist / np.maximum(rho, 1e-6), f.r)
-        edge = dist - rw                                # px to the outline along the ray
-        iy = ys % H
-        ix = xs % W
-        sub = np.ix_(iy, ix)
+        sub, rho, edge = footprint(f, W, H)
         F[sub] = np.maximum(F[sub], np.clip(1.0 - rho, 0.0, 1.0))
         cur = best[sub]
         win = edge < cur
@@ -449,6 +498,142 @@ def liner_mask(rng):
 
 
 # =============================================================================
+# Side mask v2 (Phase 8, art-direction §25.2 and §25.8.6)
+# =============================================================================
+SEED_V2 = 20261222
+# Per 512 x 512 tile, times SIDE_WRAP_SCALE for the wrap. Same scale as the wrap mask (0.1166 mm/px).
+# Against SIDE_CLASSES: a new class of big lobed pockets, more large and medium pockets, a little less
+# spacing so neighbors touch and merge, and twice the share of lobes on the big ones. Coverage at
+# density 1 and size 1 is about 62% (union of the outlines), so paste walls always show between them.
+SIDE_V2_CLASSES = [
+    dict(n=9, r_mm=(3.0, 5.4), aspect=(1.1, 1.8), flat_share=0.15, tilt_sd=0.30,
+         tear=(0.25, 0.7), tear_share=0.45, wobble=(0.10, 0.24), clustered=0.6,
+         merge_share=0.60, spacing=0.86),
+    dict(n=36, r_mm=(1.6, 3.0), aspect=(1.1, 2.0), flat_share=0.12, tilt_sd=0.30,
+         tear=(0.25, 0.75), tear_share=0.5, wobble=(0.08, 0.22), clustered=0.7,
+         merge_share=0.40, spacing=0.88),
+    dict(n=150, r_mm=(0.75, 1.6), aspect=(1.0, 1.7), flat_share=0.15, tilt_sd=0.30,
+         tear=(0.2, 0.6), tear_share=0.35, wobble=(0.05, 0.15), clustered=0.7,
+         merge_share=0.18, spacing=0.88),
+    dict(n=340, r_mm=(0.34, 0.75), aspect=(1.0, 1.4), flat_share=0.2, tilt_sd=0.35,
+         tear=(0.1, 0.4), tear_share=0.15, wobble=(0.03, 0.09), clustered=0.6,
+         merge_share=0.05, spacing=0.92),
+    dict(n=700, r_mm=(0.23, 0.34), aspect=(1.0, 1.25), tilt_sd=0.4,
+         tear=(0.0, 0.0), wobble=(0.0, 0.05), clustered=0.5, spacing=1.0),
+]
+# Rank weights: less weight on size than v1 (0.40), so coverage keeps growing with density instead of
+# saturating once the big pockets are in.
+V2_RANK_W = (0.25, 0.25, 0.50)
+
+# The shader's feature() constants (starter_common.gdshaderinc). Coverage below mirrors feature():
+# a texel is pocket where F > 1 - frac, frac = (SIZE_MIN + (1 - SIZE_MIN) * size) * grow.
+GROW_RAMP = 0.08
+SIZE_MIN = 0.12
+# §25.2's target, agreed with sci-p8: about (1 - 0.9 / rise) - 0.10, capped near 60% at rise 3.0.
+COVER_OFFSET = 0.10
+# The proposed density path: pockets keep appearing until rise 2.5. size is then solved per rise so
+# coverage meets the target on the v2 mask.
+DENSITY_AT_1, DENSITY_FULL_RISE = 0.15, 2.5
+
+
+def _smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def quantize(a):
+    return np.round(np.clip(a, 0.0, 1.0) * 255.0) / 255.0
+
+
+def coverage(F, P, density, size):
+    """Share of texels inside a pocket at (density, size), as the shader's feature() draws it."""
+    grow = _smoothstep(P, P + GROW_RAMP, density)
+    frac = (SIZE_MIN + (1.0 - SIZE_MIN) * size) * grow
+    return float(np.mean((F > 1.0 - frac) & (frac >= 0.002)))
+
+
+def cover_target(rise):
+    return max(0.0, 1.0 - 0.9 / rise - COVER_OFFSET)
+
+
+def density_for_rise(rise):
+    k = (rise - 1.0) / (DENSITY_FULL_RISE - 1.0)
+    return min(1.0, max(0.0, DENSITY_AT_1 + (1.0 - DENSITY_AT_1) * k))
+
+
+def size_for(F, P, density, target):
+    """Smallest size in 0..1 whose coverage reaches target at this density (bisection)."""
+    if coverage(F, P, density, 0.0) >= target:
+        return 0.0
+    if coverage(F, P, density, 1.0) <= target:
+        return 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(14):
+        mid = 0.5 * (lo + hi)
+        if coverage(F, P, density, mid) >= target:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+def side_mask_v2():
+    rng = np.random.default_rng(SEED_V2)
+    classes = [dict(c, n=c["n"] * SIDE_WRAP_SCALE) for c in SIDE_V2_CLASSES]
+    size_px = (SIDE_WRAP_W, SIDE_WRAP_H)
+    mmpp = SIDE_WRAP_TILE_W_M * 1000.0 / SIDE_WRAP_W
+    feats = place_features(rng, size_px, mmpp, classes, 12 * SIDE_WRAP_SCALE, (3.0, 9.0))
+    assign_ranks(feats, *V2_RANK_W)
+    groups = share_overlap_ranks(feats, size_px)
+    F, P = rasterize(feats, size_px)
+    return F, P, feats, mmpp, groups
+
+
+def coverage_report(F1, P1, F2, P2):
+    """The measured grids and the proposed rise table, on the masks as stored (8 bit)."""
+    F1, P1, F2, P2 = quantize(F1), quantize(P1), quantize(F2), quantize(P2)
+    steps = [round(0.1 * i, 1) for i in range(11)]
+    grid = {}
+    for name, F, P in (("v1_wrap", F1, P1), ("v2", F2, P2)):
+        grid[name] = [[round(100.0 * coverage(F, P, d, s), 1) for s in steps] for d in steps]
+    looks = {"freshly_fed": (0.1, 0.1), "active": (0.7, 0.35), "at_peak": (0.65, 0.8),
+             "collapsing": (0.4, 0.75), "hungry": (0.2, 0.85)}
+    today = {k: {"density": d, "size": s, "v1_pct": round(100.0 * coverage(F1, P1, d, s), 1),
+                 "v2_pct": round(100.0 * coverage(F2, P2, d, s), 1)} for k, (d, s) in looks.items()}
+    table = []
+    last = -1.0
+    for i in range(21):
+        rise = round(1.0 + 0.1 * i, 1)
+        target = cover_target(rise)
+        d = density_for_rise(rise)
+        s = size_for(F2, P2, d, target)
+        got = coverage(F2, P2, d, s)
+        assert got >= last - 1e-9, "coverage must grow with rise"
+        last = got
+        table.append({"rise": rise, "target_pct": round(100.0 * target, 1), "bubble_density": round(d, 3),
+                      "bubble_size": round(s, 3), "v2_pct": round(100.0 * got, 1)})
+    return {
+        "about": "Pocket coverage in percent: the share of side-mask texels inside a pocket at "
+                 "(bubble_density, bubble_size), as starter.gdshader feature() draws it (air > 0.5), "
+                 "on the 8-bit masks as stored. Rows are density 0.0 to 1.0, columns size 0.0 to 1.0, "
+                 "step 0.1. Mask measurement, not a render. art-direction.md §25.2 and §25.8.6.",
+        "steps": steps,
+        "grid_pct": grid,
+        "today_looks": today,
+        "rise_table": {
+            "about": "Proposed VisualMapper path for the side layer only (new side_density and "
+                     "side_size; the cap and the bubble pops keep bubble_density and bubble_size), on the "
+                     "v2 mask, for white_bread (SIZE_K 1, no liquid): keep today's flour and liquid factors "
+                     "on top. target = max(0, 1 - 0.9 / rise - 0.10). density = clamp(0.15 + 0.85 * "
+                     "(rise - 1) / 1.5). size is solved so coverage meets the target; read it linearly "
+                     "between rows. Feed it rise_eff = rise + min(0.5 * (peak_rise - rise), 0.2), so a "
+                     "collapsing starter keeps a little of its peak's pockets and never more than the peak's.",
+            "rows": table,
+        },
+    }
+
+
+# =============================================================================
 def main():
     rng = np.random.default_rng(SEED)
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -485,6 +670,24 @@ def main():
     print("WROTE %s  %dx%d  %d features  %.4f mm/px  around %.2f mm, v span %.2f mm  coverage %.1f%%"
           % (path, SIDE_WRAP_W, SIDE_WRAP_H, len(feats), mmpp, SIDE_WRAP_TILE_W_M * 1000,
              SIDE_WRAP_TILE_W_M * 1000 * SIDE_WRAP_H / SIDE_WRAP_W, 100.0 * np.mean(F > 0)))
+
+    if "--no-v2" in sys.argv[1:]:
+        return
+    F2, P2, feats2, mmpp2, groups = side_mask_v2()
+    path = os.path.join(OUT_DIR, "starter_side_mask_v2.png")
+    write_png_la(path, F2, P2)
+    print("WROTE %s  %dx%d  %d features in %d voids (largest %s)  %.4f mm/px  coverage %.1f%% (8 bit, density 1, size 1)"
+          % (path, SIDE_WRAP_W, SIDE_WRAP_H, len(feats2), len(groups), groups[:5], mmpp2,
+             100.0 * coverage(quantize(F2), quantize(P2), 1.0, 1.0)))
+    report = coverage_report(F, P, F2, P2)
+    path = os.path.join(HERE, "side_mask_v2_coverage.json")
+    with open(path, "w") as f:
+        json.dump(report, f, indent=1)
+        f.write("\n")
+    print("WROTE %s" % path)
+    for row in report["rise_table"]["rows"][::2]:
+        print("  rise %.1f  target %4.1f%%  density %.3f  size %.3f  v2 %4.1f%%"
+              % (row["rise"], row["target_pct"], row["bubble_density"], row["bubble_size"], row["v2_pct"]))
 
 
 if __name__ == "__main__":

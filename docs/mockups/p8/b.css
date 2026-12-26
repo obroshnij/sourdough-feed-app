@@ -1,0 +1,25 @@
+/* Direction B, "Cobalt Morning": bold and fresh. Navy ink, white plates, a butter-yellow primary with a
+   sticker edge, cobalt for selection. Contrast in ux §26.3. */
+body {
+  --surface: #FFFFFF; --surface-alt: #EDF1F7; --ink: #13213A; --ink-muted: #475673; --outline: #7A879F;
+  --accent: #F4C542; --on-accent: #13213A; --cobalt: #2B4FA0; --accent-tint: #FFF3CC;
+  --good: #1F7A4A; --good-tint: #E3F3EA; --watch: #8A6400; --care: #6E4F12; --stop: #A3261B; --rest: #2D5C9E;
+  --plate: rgba(255, 255, 255, .95); --plate-r: 22px; --shadow: 0 10px 26px rgba(19, 33, 58, .26);
+  --name-w: 900; --name-s: 27px; --name-var: "opsz" 72, "SOFT" 100, "WONK" 0; --name-ls: -.2px; --title-w: 900;
+  --ib-bg: #EDF1F7; --btn2-bg: #FFFFFF; --sb: #FFFFFF;
+  --scrim: rgba(19, 33, 58, .42); --sheet: #F4F6FA; --group-bg: #FFFFFF; --group-r: 18px; --sep: #E3E8F0;
+  --group-shadow: 0 2px 0 #DCE2EC;
+  --tg-on: #2B4FA0; --tg-off: #EDF1F7; --card: #FFFFFF; --card-r: 22px; --tag-bg: #13213A; --tag-ink: #FFFFFF;
+  --standin: linear-gradient(#2F4E7A 0 50%, #E9E2D3 50% 100%);
+}
+.pill { --tone: var(--good); --tone-tint: var(--good-tint); }
+/* The sticker edge: a 2 pt navy outline and a 4 pt navy bottom edge. Pressed: the edge goes to 1 pt and the
+   button moves down 3 pt. The navy edge carries the button's shape (16:1 on white), so the butter fill
+   (1.6:1 on white) never has to. */
+.btn.primary, .btn.secondary, .fab { border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.btn.secondary { background: #FFFFFF; }
+.btn.pressed { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn { font-weight: 700; }
+.slot { font-weight: 700; }
+.fab { position: absolute; left: 161px; top: 704px; width: 68px; height: 68px; border-radius: 50%; background: var(--accent); color: var(--ink); display: flex; align-items: center; justify-content: center; z-index: 3; }
+.row { font-weight: 700; }

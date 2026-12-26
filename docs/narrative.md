@@ -1,6 +1,6 @@
 # Narrative
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26.
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 8 additions, 2026-12-22 (D-128): tone rows (§4.2, §4.3), the `retired` memorial (§9.3, §9.5) and open decisions (§10). Phase 8 docs pass, 2026-12-23: §9.5 matched to the build at `032c2fc`.
 
 Companion docs: [`events-catalog.md`](events-catalog.md) (events), [`game-copy.md`](game-copy.md) (all other strings). Canonical ids come from [`vision.md`](vision.md).
 
@@ -88,6 +88,9 @@ Every starter has these. Traits (§7) color them but never change them.
 | Warning (`unhealthy`) | serious, kind, clear | "At risk. Check for mold, then feed." |
 | Loss (`moldy`) | plain, kind, final | "This is mold. Please discard it." |
 | Milestones | fond, one flourish | "First peak. Domed and very pleased with itself." |
+| Sharing and the share reminder (Phase 8) | light, warm, no pressure | "Tap to see today's card. Share it, or just admire it." |
+| A spill (Phase 8) | wry, practical | "Up and over the top. Some of it ran down the jar." |
+| Start over (Phase 8) | plain, kind, no sympathy needed | "{name} retires. It's poured away, and the jar is washed." |
 
 ### 4.3 Do and don't
 
@@ -106,6 +109,10 @@ Every starter has these. Traits (§7) color them but never change them.
 | Explaining | "Peak: its tallest point, just before it falls." | "Optimal leavening window reached." | Plain language. |
 | Puns | One light pun in a name suggestion, rarely elsewhere. | "You're on a roll! Rise and shine! You knead this!" | Pun pileups read childish. |
 | Science | "Warmth speeds it up. The fridge slows it down." | "Sourdough is great for your gut." | No health claims (vision safety rules). |
+| Share reminder | "Bramble, Day 42. Tap to see today's card. Share it, or just admire it." | "Don't forget to share Bramble! 5 days in a row!" | An invitation the player can ignore. Never guilt, streaks or counts. |
+| The share card | "Steady · since Nov 11, 2026" | "Healthy and ready to bake. Older is better." | The card is a record of care, not a ranking or a safety claim. |
+| A spill | "Up and over the top. Some of it ran down the jar." | "Your starter exploded!" | A mess to wipe, never a disaster. No health effect. |
+| Start over | "{name} retires. It's poured away, and the jar is washed." | "Abandon {name}? It deserved better." | A choice, not a failure. No guilt. |
 
 ### 4.4 Banned words
 
@@ -389,7 +396,7 @@ Sources for the safety lines: King Arthur Baking says pink or orange streaks mea
 | 3. Confirm | "Discard it" opens a confirmation. | `MOLD_CONFIRM_*` |
 | 4. Discard | The jar is emptied and washed on screen (art-director). One toast. | `MOLD_DONE_TOAST` |
 | 5. Memorial | A journal page closes the starter's chapter. Stats, an epitaph, what happened, one tip. | `MEMORIAL_*` |
-| 6. Start again | A page offers a fresh spoonful. "Not today" leaves a clean, empty jar. | `RESTART_*`, `EMPTY_JAR_*`. Slice: "Start again" only. "Not today" and the empty jar are Phase 4 (D-047). |
+| 6. Start again | A page offers a fresh starter: M.'s spare after a first loss, a friend's after later ones (§9.4). "Not today" leaves a clean, empty jar. | `RESTART_*`, `EMPTY_JAR_*`. Slice: "Start again" only. "Not today" and the empty jar are Phase 4 (D-047). |
 | 7. New starter | Naming (§6), then normal play. Earned knowledge stays (game-design §5). | `NAME_*` |
 
 ### 9.3 Memorial strings
@@ -424,11 +431,12 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 | `MEMORIAL_EPITAPH_SENSITIVE` | It noticed everything, including you. | 90 |
 | `MEMORIAL_EPITAPH_RESILIENT` | It weathered plenty before this. | 90 |
 | `MEMORIAL_CAUSE_UNFED` | It went about {days} days without a feed at room temperature. That's long enough for mold to take hold. | 120 |
+| `MEMORIAL_CAUSE_RETIRED` | Retired by choice, to make room for a fresh start. Bakers do that now and then. | 120 |
 | `MEMORIAL_BTN_NEXT` | Continue | 18 |
 | `MEMORIAL_TIP` | Worth knowing: in the fridge, a starter can wait weeks between feeds. | 90 |
 | `RESTART_TITLE` | Start again? | 26 |
 | `RESTART_BODY_FIRST` | In the fridge, a small jar with M.'s writing on the lid: "Spare. Just in case." | 120 |
-| `RESTART_BODY_LATER` | A friend has a spoonful of starter to spare. It's young, but it's ready. | 120 |
+| `RESTART_BODY_LATER` | A friend has starter to spare, freshly fed and at its peak. It's young, but it's ready for your first feed. | 120 |
 | `RESTART_BTN_YES` | Start again | 18 |
 | `RESTART_BTN_LATER` | Not today | 18 |
 | `EMPTY_JAR_TITLE` | An empty jar | 26 |
@@ -447,8 +455,31 @@ Slots: attention sheet title 26 and body 280; confirmation title 26 and body 120
 ### 9.4 Restart frame
 
 - **First loss:** M.'s spare in the fridge (`RESTART_BODY_FIRST`). It closes M.'s thread kindly. Agreed with `game-designer` (mechanics §8.2) and the scientist. As built, it is the `first_restart` preset (`src/sim/starter_presets.gd`): fed, 1 h out, then 14 days in the fridge, at maturity 0.2 like every preset, so it is `young` and earns all three stage lines (D-073). It starts cold `dormant` on the counter and warms up. The first feed gives `recovering`, and the rise is normal by the second. That reuses `REACT_FRIDGE_OUT_NEUTRAL`, `waking_up` and `back_to_strength`, so the restart is an active beat, not a wait.
-- **Later losses:** "a spoonful from a friend" (`RESTART_BODY_LATER`), starting at `at_peak`, so a second loss never brings another wait.
+- **Later losses:** a friend's starter, freshly fed (`RESTART_BODY_LATER`), the `restart` preset: 150 g at `at_peak`, maturity 0.2, at the counter, Day 1. So a second loss never brings another wait. It was "a spoonful from a friend" until 2026-12-22. The weight line shows 150 g, which no spoonful weighs, so it now uses `START_OVER_BODY`'s wording (game-copy §3.10), the same preset. "Young" is true (maturity 0.2), and "ready for your first feed" says what comes next without implying it's ready to bake.
+
+### 9.5 Start over (Phase 8, D-128)
+
+"Start a new starter" in Settings is a choice, not a loss (mechanics §17.5, ux §26.7). The confirm page and its lists are in [`game-copy.md`](game-copy.md) §3.10. This section is the memorial side.
+
+| Rule | How it reads |
+|---|---|
+| The page | The same journal memorial page as after mold, with the cause `retired`: title, dates, epitaph, the cause line, and the Character stat when a trait was revealed (`JournalSheet._memorial()`). A start over shows no memorial page in its own flow: the mold discard's page (Days together, Feeds, Peaks and the tip) comes only after mold, and the confirm page goes straight to naming. So the farewell is read in the journal. |
+| Cause line | `MEMORIAL_CAUSE_RETIRED`, with no args. It's the farewell: a fact, a small shrug, no mourning. It never says the starter was unsafe, failed or was given up on. |
+| No unfed line | `MEMORIAL_CAUSE_UNFED` is the mold cause and never shows on a retired page. |
+| No tip | `MEMORIAL_TIP` (the fridge tip) is about avoiding mold, so a retired page leaves it out. |
+| Epitaph | The usual pick (§9.3): the trait's epitaph if one was revealed, else `MEMORIAL_EPITAPH_<1 + starter_seed % 3>`. All seven read true for a starter that retired. No `MEMORIAL_EPITAPH_RETIRED` (agreed with T1, 2026-12-22). |
+| No restart page | The confirm page's body (`START_OVER_BODY`) already told the new starter's story: a friend's starter, freshly fed, at its peak. Naming opens next, in its restart version, and ends on the usual `NAME_DONE_TOAST` ("{name} it is."), the same confirmation every naming gets. No sympathy and no joke (game-copy §3.10). |
+| Safety | While `moldy`, the Settings row opens the mold flow instead (ux §26.7 as built): Settings closes, then the `mold_found` sheet if it's still waiting, else the mold discard's confirm page. So a moldy starter always leaves through the mold flow, its "discard" lines and the mold memorial, never as a retirement (rule 5). |
+
+"Bakers do that now and then" keeps the page warm without sympathy. Starting fresh is ordinary kitchen practice: throw it all out, wash the jar, begin again (mechanics §17.5, sci-p8). The memorial lint (`MEMORIAL_`, game-copy §16) and the start-over lint both cover the line.
 
 ## 10. Decisions (narrative)
 
-None open. OD-N1 (traits), OD-N2 (the M. frame) and OD-N5 (renaming, P1) were accepted in D-022. OD-N3 (skip path starts at `at_peak`) and OD-N4 (M.'s spare starts cold `dormant`) were settled with `game-designer` (game-mechanics §8.1, §8.2).
+OD-N1 (traits), OD-N2 (the M. frame) and OD-N5 (renaming, P1) were accepted in D-022. OD-N3 (skip path starts at `at_peak`) and OD-N4 (M.'s spare starts cold `dormant`) were settled with `game-designer` (game-mechanics §8.1, §8.2).
+
+**Phase 8 (D-128), open for the director or the named owner:**
+- OD-N6, **settled (director's ruling, mechanics §17.3):** the share reminder has a third variant, `round_day`. The order is `_ROUND_DAY` on Days 7, 30, 100 and 365, then `_AT_PEAK`, then `_PLAIN` (game-copy §15.1). `ShareNudgePlan.variant` carries all three ids.
+- OD-N7, **settled (director's ruling, mechanics §17.3):** the share reminder skips every day the card would be honest, `RuleFacts.shows_danger` or `mold_risk` ≥ 0.3 in any state, the watch stage included. So no nudge fires beside warning signs (game-copy §15.1).
+- OD-N8: the `rose_over_top` toast has no journal entry to open at fire time, because the spill line is written at the next action. Narrative's assumption: a tap on it only dismisses it (events-catalog §4.12). ux to confirm.
+- OD-N9: a brim-full feed fires the `rose_over_top` toast about 3 minutes after the feed (spec §23.3), so the player may still be on the result card. Where it shows then is ux's call (events-catalog §4.12).
+- OD-N10: where the result card has no forecast (the fridge, a crumb), narrative assumes it has no spill line either, and the toast and the journal tell a spill (game-copy §7.4). ux and T3b to confirm.

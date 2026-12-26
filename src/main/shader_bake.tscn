@@ -1,0 +1,532 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://src/view/shaders/backdrop.gdshader" id="1_p2025"]
+[ext_resource type="Shader" path="res://src/view/shaders/box.gdshader" id="2_4epgb"]
+[ext_resource type="Shader" path="res://src/view/shaders/counter.gdshader" id="3_f8mlt"]
+[ext_resource type="Shader" path="res://src/view/shaders/glass_back.gdshader" id="4_slpf7"]
+[ext_resource type="Shader" path="res://src/view/shaders/glass_front_a.gdshader" id="5_uq151"]
+[ext_resource type="Shader" path="res://src/view/shaders/glass_front_b.gdshader" id="6_3n6ms"]
+[ext_resource type="Shader" path="res://src/view/shaders/kitchen_sky.gdshader" id="7_w1dre"]
+[ext_resource type="Shader" path="res://src/view/shaders/lid_wood.gdshader" id="8_oh67r"]
+[ext_resource type="Shader" path="res://src/view/shaders/liner.gdshader" id="9_3blm0"]
+[ext_resource type="Shader" path="res://src/view/shaders/pop_ring.gdshader" id="10_nkms3"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_clumps.gdshader" id="11_704e5"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_drops.gdshader" id="12_3mhtm"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_flour.gdshader" id="13_udnwk"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_landing.gdshader" id="14_em7g3"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_starter.gdshader" id="15_smm5v"]
+[ext_resource type="Shader" path="res://src/view/shaders/pour_water.gdshader" id="16_f4h5g"]
+[ext_resource type="Shader" path="res://src/view/shaders/props.gdshader" id="17_2jfng"]
+[ext_resource type="Shader" path="res://src/view/shaders/smear.gdshader" id="18_lw1ph"]
+[ext_resource type="Shader" path="res://src/view/shaders/starter.gdshader" id="19_bjngk"]
+[ext_resource type="Shader" path="res://src/view/shaders/wisp.gdshader" id="20_2bi8p"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_omhse"]
+render_priority = 0
+shader = ExtResource("1_p2025")
+shader_parameter/tod_tint = null
+shader_parameter/energy = null
+shader_parameter/night = null
+shader_parameter/lamp_color = null
+shader_parameter/night_floor = null
+shader_parameter/night_gain = null
+shader_parameter/night_keep_hue = null
+shader_parameter/night_floor_b = null
+shader_parameter/place_mix = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_8kxu1"]
+render_priority = 0
+shader = ExtResource("2_4epgb")
+shader_parameter/energy = null
+shader_parameter/night = null
+shader_parameter/night_mult = null
+shader_parameter/fade = null
+shader_parameter/saturation = null
+shader_parameter/night_k = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_un7ug"]
+render_priority = 0
+shader = ExtResource("3_f8mlt")
+shader_parameter/oak_light = null
+shader_parameter/oak_dark = null
+shader_parameter/jar_radius = null
+shader_parameter/contact_strength = null
+shader_parameter/grade_value = null
+shader_parameter/key_dir = null
+shader_parameter/glass_h = null
+shader_parameter/starter_floor = null
+shader_parameter/starter_top = null
+shader_parameter/starter_r = null
+shader_parameter/lid_on = null
+shader_parameter/lid_y0 = null
+shader_parameter/lid_y1 = null
+shader_parameter/lid_seated_k = null
+shader_parameter/drop_strength = null
+shader_parameter/jar_xz = null
+shader_parameter/jar_lift_m = null
+shader_parameter/lid_rest_xz = null
+shader_parameter/lid_rest_r = null
+shader_parameter/lid_rest_strength = null
+shader_parameter/lid_rest_k = null
+shader_parameter/sill_k = null
+shader_parameter/sill_value = null
+shader_parameter/sill_light = null
+shader_parameter/sill_dark = null
+shader_parameter/box_k = null
+shader_parameter/box_rect = null
+shader_parameter/glass_strength = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6u5yx"]
+render_priority = 0
+shader = ExtResource("4_slpf7")
+shader_parameter/key_dir = null
+shader_parameter/key_color = null
+shader_parameter/rim_dir = null
+shader_parameter/rim_color = null
+shader_parameter/edge_tint = null
+shader_parameter/f0 = null
+shader_parameter/reflection_strength = null
+shader_parameter/spec_strength = null
+shader_parameter/spec_power = null
+shader_parameter/base_absorb = null
+shader_parameter/edge_absorb = null
+shader_parameter/edge_power = null
+shader_parameter/fog = null
+shader_parameter/back_strength = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yl3ff"]
+render_priority = 0
+shader = ExtResource("5_uq151")
+shader_parameter/key_dir = null
+shader_parameter/key_color = null
+shader_parameter/rim_dir = null
+shader_parameter/rim_color = null
+shader_parameter/edge_tint = null
+shader_parameter/f0 = null
+shader_parameter/reflection_strength = null
+shader_parameter/spec_strength = null
+shader_parameter/spec_power = null
+shader_parameter/base_absorb = null
+shader_parameter/edge_absorb = null
+shader_parameter/edge_power = null
+shader_parameter/fog = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hswsc"]
+render_priority = 0
+shader = ExtResource("6_3n6ms")
+shader_parameter/key_dir = null
+shader_parameter/key_color = null
+shader_parameter/rim_dir = null
+shader_parameter/rim_color = null
+shader_parameter/edge_tint = null
+shader_parameter/f0 = null
+shader_parameter/reflection_strength = null
+shader_parameter/spec_strength = null
+shader_parameter/spec_power = null
+shader_parameter/base_absorb = null
+shader_parameter/edge_absorb = null
+shader_parameter/edge_power = null
+shader_parameter/fog = null
+shader_parameter/refraction = null
+shader_parameter/jar_axis = null
+shader_parameter/far_wall_strength = null
+shader_parameter/glass_tint = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qpjxy"]
+shader = ExtResource("7_w1dre")
+shader_parameter/top_color = null
+shader_parameter/horizon_color = null
+shader_parameter/bottom_color = null
+shader_parameter/window_dir = null
+shader_parameter/window_color = null
+shader_parameter/window_energy = null
+shader_parameter/energy = null
+
+[sub_resource type="Sky" id="Sky_0r6gk"]
+sky_material = SubResource("ShaderMaterial_qpjxy")
+
+[sub_resource type="Environment" id="Environment_nat8a"]
+sky = SubResource("Sky_0r6gk")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_x5vci"]
+render_priority = 0
+shader = ExtResource("8_oh67r")
+shader_parameter/oak_light = null
+shader_parameter/oak_dark = null
+shader_parameter/grade_value = null
+shader_parameter/grade_saturation = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cjooe"]
+render_priority = 0
+shader = ExtResource("9_3blm0")
+shader_parameter/level_m = null
+shader_parameter/rise = null
+shader_parameter/dome = null
+shader_parameter/activity = null
+shader_parameter/bubble_density = null
+shader_parameter/peak_line = null
+shader_parameter/lumps = null
+shader_parameter/hooch_depth = null
+shader_parameter/bubble_size = null
+shader_parameter/streak_amount = null
+shader_parameter/surface_dryness = null
+shader_parameter/sheen = null
+shader_parameter/tint = null
+shader_parameter/fleck = null
+shader_parameter/dullness = null
+shader_parameter/mold = null
+shader_parameter/big_bubble = null
+shader_parameter/time_override = null
+shader_parameter/crack = null
+shader_parameter/feed_active = null
+shader_parameter/feed_flour_m = null
+shader_parameter/feed_water_m = null
+shader_parameter/feed_mix = null
+shader_parameter/crumb = null
+shader_parameter/liquid = null
+shader_parameter/surface_m = null
+shader_parameter/hooch_m = null
+shader_parameter/spill_g = null
+shader_parameter/spill_dry = null
+shader_parameter/side_density = null
+shader_parameter/side_size = null
+shader_parameter/authored_h = null
+shader_parameter/starter_r = null
+shader_parameter/grade_saturation = null
+shader_parameter/motion_k = null
+shader_parameter/grade_value = null
+shader_parameter/feed_flour_tint = null
+shader_parameter/tip_slope = null
+shader_parameter/tip_dir = null
+shader_parameter/foot_top_m = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_y5bvq"]
+render_priority = 0
+shader = ExtResource("10_nkms3")
+shader_parameter/tint = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_thpvm"]
+render_priority = 0
+shader = ExtResource("11_704e5")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/flour_color = null
+shader_parameter/grade_value = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qhvdj"]
+render_priority = 0
+shader = ExtResource("12_3mhtm")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/facing_color = null
+shader_parameter/grazing_color = null
+shader_parameter/grade_value = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ale0w"]
+render_priority = 0
+shader = ExtResource("13_udnwk")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/flour_color = null
+shader_parameter/grade_value = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0imq7"]
+render_priority = 0
+shader = ExtResource("14_em7g3")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/facing_color = null
+shader_parameter/grazing_color = null
+shader_parameter/grade_value = null
+shader_parameter/splash_on = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ch28r"]
+render_priority = 0
+shader = ExtResource("15_smm5v")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/paste_color = null
+shader_parameter/bubble_color = null
+shader_parameter/coil_turns = null
+shader_parameter/clearcoat_on = null
+shader_parameter/grade_value = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_h80qv"]
+render_priority = 0
+shader = ExtResource("16_f4h5g")
+shader_parameter/spout = null
+shader_parameter/exit_vel = null
+shader_parameter/gravity = null
+shader_parameter/land_y = null
+shader_parameter/exit_speed = null
+shader_parameter/rate = null
+shader_parameter/t_start = null
+shader_parameter/t_stop = null
+shader_parameter/t_now = null
+shader_parameter/wobble = null
+shader_parameter/facing_color = null
+shader_parameter/grazing_color = null
+shader_parameter/streak_color = null
+shader_parameter/grade_value = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_g6pbh"]
+render_priority = 0
+shader = ExtResource("17_2jfng")
+shader_parameter/oak_light = null
+shader_parameter/oak_dark = null
+shader_parameter/flour_tint = null
+shader_parameter/fill_tint = null
+shader_parameter/grade_value = null
+shader_parameter/grade_saturation = null
+shader_parameter/fade = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hnkm8"]
+render_priority = 0
+shader = ExtResource("18_lw1ph")
+shader_parameter/tint = null
+shader_parameter/spill_g = null
+shader_parameter/spill_dry = null
+shader_parameter/grade_saturation = null
+shader_parameter/grade_value = null
+shader_parameter/clearcoat_on = null
+shader_parameter/pinholes = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7qknu"]
+render_priority = 0
+shader = ExtResource("19_bjngk")
+shader_parameter/level_m = null
+shader_parameter/rise = null
+shader_parameter/dome = null
+shader_parameter/activity = null
+shader_parameter/bubble_density = null
+shader_parameter/peak_line = null
+shader_parameter/lumps = null
+shader_parameter/hooch_depth = null
+shader_parameter/bubble_size = null
+shader_parameter/streak_amount = null
+shader_parameter/surface_dryness = null
+shader_parameter/sheen = null
+shader_parameter/tint = null
+shader_parameter/fleck = null
+shader_parameter/dullness = null
+shader_parameter/mold = null
+shader_parameter/big_bubble = null
+shader_parameter/time_override = null
+shader_parameter/crack = null
+shader_parameter/feed_active = null
+shader_parameter/feed_flour_m = null
+shader_parameter/feed_water_m = null
+shader_parameter/feed_mix = null
+shader_parameter/crumb = null
+shader_parameter/liquid = null
+shader_parameter/surface_m = null
+shader_parameter/hooch_m = null
+shader_parameter/spill_g = null
+shader_parameter/spill_dry = null
+shader_parameter/side_density = null
+shader_parameter/side_size = null
+shader_parameter/authored_h = null
+shader_parameter/starter_r = null
+shader_parameter/grade_saturation = null
+shader_parameter/motion_k = null
+shader_parameter/grade_value = null
+shader_parameter/feed_flour_tint = null
+shader_parameter/tip_slope = null
+shader_parameter/tip_dir = null
+shader_parameter/foot_top_m = null
+shader_parameter/scatter_color = null
+shader_parameter/backlight_k = null
+shader_parameter/rim_k = null
+shader_parameter/clearcoat_on = null
+shader_parameter/pocket_tilt = null
+shader_parameter/pocket_k = null
+shader_parameter/cap_spec = null
+shader_parameter/cap_value = null
+shader_parameter/hooch_value = null
+shader_parameter/hooch_desat = null
+shader_parameter/hooch_dark_lift = null
+shader_parameter/flake_k = null
+shader_parameter/flake_desat = null
+shader_parameter/p8_depth = null
+shader_parameter/key_dir_world = null
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_yeoqb"]
+render_priority = 0
+shader = ExtResource("20_2bi8p")
+shader_parameter/tint = null
+shader_parameter/life = null
+shader_parameter/fade = null
+shader_parameter/seed = null
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n05pr"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hfkxi"]
+clearcoat_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_c6jja"]
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6af6d"]
+cull_mode = 2
+rim_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r6ddt"]
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h2d35"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qi168"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_13ls5"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+shading_mode = 0
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+texture_repeat = false
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vrciv"]
+transparency = 4
+vertex_color_use_as_albedo = true
+vertex_color_is_srgb = true
+texture_repeat = false
+
+[node name="ShaderBake" type="Node3D" unique_id=1273861326]
+
+[node name="Backdrop" type="MeshInstance3D" parent="." unique_id=720889169]
+material_override = SubResource("ShaderMaterial_omhse")
+
+[node name="Box" type="MeshInstance3D" parent="." unique_id=1019205704]
+material_override = SubResource("ShaderMaterial_8kxu1")
+
+[node name="Counter" type="MeshInstance3D" parent="." unique_id=1796563008]
+material_override = SubResource("ShaderMaterial_un7ug")
+
+[node name="GlassBack" type="MeshInstance3D" parent="." unique_id=1648432923]
+material_override = SubResource("ShaderMaterial_6u5yx")
+
+[node name="GlassFrontA" type="MeshInstance3D" parent="." unique_id=1946100833]
+material_override = SubResource("ShaderMaterial_yl3ff")
+
+[node name="GlassFrontB" type="MeshInstance3D" parent="." unique_id=1544055110]
+material_override = SubResource("ShaderMaterial_hswsc")
+
+[node name="KitchenSky" type="WorldEnvironment" parent="." unique_id=1331108844]
+environment = SubResource("Environment_nat8a")
+
+[node name="LidWood" type="MeshInstance3D" parent="." unique_id=781081159]
+material_override = SubResource("ShaderMaterial_x5vci")
+
+[node name="Liner" type="MeshInstance3D" parent="." unique_id=1989021426]
+material_override = SubResource("ShaderMaterial_cjooe")
+
+[node name="PopRing" type="MeshInstance3D" parent="." unique_id=702226890]
+material_override = SubResource("ShaderMaterial_y5bvq")
+
+[node name="PourClumps" type="MeshInstance3D" parent="." unique_id=179279264]
+material_override = SubResource("ShaderMaterial_thpvm")
+
+[node name="PourDrops" type="MeshInstance3D" parent="." unique_id=751545249]
+material_override = SubResource("ShaderMaterial_qhvdj")
+
+[node name="PourFlour" type="MeshInstance3D" parent="." unique_id=239146249]
+material_override = SubResource("ShaderMaterial_ale0w")
+
+[node name="PourLanding" type="MeshInstance3D" parent="." unique_id=607497235]
+material_override = SubResource("ShaderMaterial_0imq7")
+
+[node name="PourStarter" type="MeshInstance3D" parent="." unique_id=732684625]
+material_override = SubResource("ShaderMaterial_ch28r")
+
+[node name="PourWater" type="MeshInstance3D" parent="." unique_id=1897886793]
+material_override = SubResource("ShaderMaterial_h80qv")
+
+[node name="Props" type="MeshInstance3D" parent="." unique_id=445060601]
+material_override = SubResource("ShaderMaterial_g6pbh")
+
+[node name="Smear" type="MeshInstance3D" parent="." unique_id=1720213895]
+material_override = SubResource("ShaderMaterial_hnkm8")
+
+[node name="Starter" type="MeshInstance3D" parent="." unique_id=463040428]
+material_override = SubResource("ShaderMaterial_7qknu")
+
+[node name="Wisp" type="MeshInstance3D" parent="." unique_id=654970049]
+material_override = SubResource("ShaderMaterial_yeoqb")
+
+[node name="Stock00" type="MeshInstance3D" parent="." unique_id=547434545]
+material_override = SubResource("StandardMaterial3D_n05pr")
+
+[node name="Stock01" type="MeshInstance3D" parent="." unique_id=1451948567]
+material_override = SubResource("StandardMaterial3D_hfkxi")
+
+[node name="Stock02" type="MeshInstance3D" parent="." unique_id=1464245121]
+material_override = SubResource("StandardMaterial3D_c6jja")
+
+[node name="Stock03" type="MeshInstance3D" parent="." unique_id=1428527960]
+material_override = SubResource("StandardMaterial3D_6af6d")
+
+[node name="Stock04" type="MeshInstance3D" parent="." unique_id=1527502025]
+material_override = SubResource("StandardMaterial3D_r6ddt")
+
+[node name="Stock05" type="MeshInstance3D" parent="." unique_id=1109665325]
+material_override = SubResource("StandardMaterial3D_h2d35")
+
+[node name="Stock06" type="MeshInstance3D" parent="." unique_id=1117258255]
+material_override = SubResource("StandardMaterial3D_qi168")
+
+[node name="Stock07" type="MeshInstance3D" parent="." unique_id=1586355249]
+material_override = SubResource("StandardMaterial3D_13ls5")
+
+[node name="Stock08" type="MeshInstance3D" parent="." unique_id=1864239591]
+material_override = SubResource("StandardMaterial3D_vrciv")

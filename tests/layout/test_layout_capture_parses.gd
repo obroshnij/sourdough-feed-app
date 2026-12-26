@@ -95,7 +95,7 @@ func test_layout_driver_parses_and_matches_the_device_table() -> void:
 
 ## Phase 6A (D-086, AC-38.15, AC-38.17): the driver checks T3's info line by the agreed hook names, and the matrix runs
 ## the 6A exit's three text sizes by default (roadmap: 100, 125 and 150%).
-func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> void:
+func test_layout_driver_checks_the_info_line_and_defaults_to_three_runs() -> void:
 	var script: GDScript = load(DRIVER) as GDScript
 	if not check(script != null and script.can_instantiate(), "layout_capture.gd parses"):
 		return
@@ -114,10 +114,12 @@ func test_layout_driver_checks_the_info_line_and_defaults_to_two_phones() -> voi
 	check_eq(trends.get(&"warming", &""), &"INFO_TREND_WARMING", "warming shows INFO_TREND_WARMING")
 	check_eq(trends.get(&"cooling", &""), &"INFO_TREND_COOLING", "cooling shows INFO_TREND_COOLING")
 	var sh: String = FileAccess.get_file_as_string("res://tools/qa/layout_matrix.sh")
-	# D-109 (the user's call): the gate runs a small and a large phone at the default text size. The other
-	# devices and 125 and 150% stay available as flags.
-	check(sh.contains("DEVICES=\"iphone_se_3,iphone_17_pro_max\""), "layout_matrix.sh defaults to the SE 3 and the 17 Pro Max")
-	check(sh.contains("TEXTS=\"1.0\""), "at 100% text")
+	# D-109 (the user's call) as adjusted by D-128: the gate runs a small and a large phone at the default text size,
+	# plus the SE 3 at 150% (system text size, architecture §18.4). The other devices and sizes stay available as flags.
+	check(sh.contains("DEFAULT_RUNS=\"iphone_se_3:1.0,iphone_17_pro_max:1.0,iphone_se_3:1.5\""),
+		"layout_matrix.sh defaults to the SE 3 and the 17 Pro Max at 100%, and the SE 3 at 150%")
+	check(sh.contains("--runs=") and sh.contains("--devices=") and sh.contains("--texts="),
+		"and takes --runs, --devices and --texts for other sizes")
 	check(sh.contains("--texts=1.0,1.25,1.5") or sh.contains("1.0,1.25,1.5"), "and documents the larger sizes as a flag")
 	# QA-P6-48 (R-11): the windowed runs use this checkout's own user://, the same folder run.sh's Godot uses, so a
 	# layout run never reads or writes another checkout's saves, or the game's real ones.
@@ -176,15 +178,14 @@ func test_layout_driver_taps_atomically_and_never_retries() -> void:
 
 
 ## QA-P6-29: the 6C fresh-clone matrix failed 17e t150 held_coach with "UiRoot.text_scale reads 1.00 after the
-## driver set 1.50", right after a "[timing] catch-up" line. The Mac window lost and regained focus, Session
-## resumed, and UiRoot.apply_settings() put back the stored size, which the driver had never written. The
-## settings sheet writes the store first (UiRoot._on_text_scale_chosen); the driver must too. QA's headless repro
-## (--focus-cycle-before) passes with this and fails with the store line removed.
-func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -> void:
+## driver set 1.50", right after a "[timing] catch-up" line: a Mac focus cycle resumed the Session, and
+## UiRoot.apply_settings() put back a stored text size the driver had never written. Phase 8 (D-128, T1 3a92002)
+## follows the system text size: the store has no text size and a resume keeps the step, so the driver only sets
+## it. Reduce motion is still stored and applied again on resume, so the driver stores it before it sets it.
+## The focus-cycle repro (--focus-cycle-before) stays, and the driver still fails a view whose text size moved.
+func test_layout_driver_sets_its_text_size_and_stores_reduce_motion() -> void:
 	var src: String = FileAccess.get_file_as_string(DRIVER)
-	var store_at: int = src.find("ui.settings.text_scale = t.to_float()")
-	var set_at: int = src.find("ui.set_text_scale(t.to_float())")
-	check(store_at >= 0 and set_at > store_at, "the driver stores the text size before it sets it")
+	check(src.find("ui.set_text_scale(t.to_float())") >= 0, "the driver sets the text size")
 	var motion_at: int = src.find("ui.settings.reduce_motion = ")
 	check(motion_at >= 0 and src.find("ui.set_reduce_motion(ui.settings.reduce_motion)") > motion_at,
 			"and stores reduce motion before it sets it")
@@ -192,3 +193,21 @@ func test_layout_driver_keeps_its_text_size_and_motion_in_the_settings_store() -
 	check(cycle.contains("NOTIFICATION_APPLICATION_FOCUS_OUT") and cycle.contains("NOTIFICATION_APPLICATION_FOCUS_IN"),
 			"the repro sends the app-level focus pair, which Session treats as background and resume")
 	check(src.contains("_arg(\"focus-cycle-before\", \"\")"), "--focus-cycle-before reaches the view loop")
+
+
+## Phase 7 (QA-P5-6, wave 1 task 5): run headless, the driver measured nothing real. The SE at 125% printed
+## "buttons=0 labels=0" and a tap that "heard=nothing", and failed 2 views, while the same row passed in a window.
+## The driver now refuses a headless run before it boots anything: exit 2 and a LAYOUT_ERROR line, no LAYOUT line,
+## so a headless run can never read as a layout result. This runs it headless for real (about 1 s).
+func test_layout_driver_refuses_a_headless_run() -> void:
+	var scene: String = "res://tests/layout/layout_capture.tscn"
+	var output: Array = []
+	var code: int = OS.execute(OS.get_executable_path(), QaChild.game_command(
+			PackedStringArray(["--device=iphone_se_3", "--texts=1.25", "--views=main"]), scene), output, true)
+	var text: String = ""
+	for chunk: Variant in output:
+		text += str(chunk)
+	check_eq(code, 2, "a headless run exits 2 (bad usage), not 0 or 1")
+	check(text.contains("LAYOUT_ERROR headless"), "and says why: %s" % text.strip_edges().right(300))
+	check(not text.contains("LAYOUT_ENV") and not text.contains("LAYOUT_RESULT"),
+			"before it boots the game or prints any layout line")

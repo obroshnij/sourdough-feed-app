@@ -53,6 +53,8 @@ var right_pill: SdButton = null
 var handle: Button = null
 var pour_tag: PropTag = null
 var tip_tag: PropTag = null
+## The bag and jug names (ux §26.10). Inside the controls box, so they show and hide with the controls.
+var bag_tags: BagTags = null
 ## The controls' box (pills, bar, tray): it slides and fades as one.
 var box: Control = null
 ## The counter visits so far, this one included (the handle's words, §25.5). UiRoot sets it.
@@ -80,14 +82,20 @@ func _ready() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(box)
+	bag_tags = BagTags.new()
+	box.add_child(bag_tags)
+	bag_tags.prop_rect = _rect
 	pills = HBoxContainer.new()
 	pills.name = "Pills"
 	pills.add_theme_constant_override(&"separation", int(PILL_SPACING))
 	pills.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(pills)
-	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.PRIMARY, "Left")
+	# Phase 8 (B's b_feed, the coordinator's ruling on T3a's report): the lid pill is Primary and "Do it for me" is
+	# Secondary. The lid is the real step that starts and ends the feed; an assist never outranks working by hand
+	# (D-115).
+	left_pill = _pill(&"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY, "Left")
 	left_pill.pressed.connect(_on_left)
-	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.SECONDARY, "Right")
+	right_pill = _pill(&"COUNTER_BTN_LID_OFF", SdButton.Variant.PRIMARY, "Right")
 	right_pill.pressed.connect(_on_right)
 	bar = CounterBar.new()
 	box.add_child(bar)
@@ -198,11 +206,11 @@ func plate_height(lines: int) -> float:
 	return h
 
 
-## The pill row's words, emphasis and enabled state by the flow's state (ux §25.6).
+## The pill row's words and enabled state by the flow's state (ux §25.6). Phase 8: the lid pill is always Primary and
+## "Do it for me" always Secondary (b_feed; the coordinator's ruling replaces §25.6's emphasis swap).
 func refresh() -> void:
 	if flow == null or flow.draft == null or not is_node_ready():
 		return
-	var d: JarDraft = flow.draft
 	var assisting: bool = flow.is_assisting()
 	if assisting:
 		_set_pill(left_pill, &"COUNTER_BTN_SKIP", SdButton.Variant.SECONDARY)
@@ -211,13 +219,11 @@ func refresh() -> void:
 		_set_pill(right_pill, &"COUNTER_BTN_LID_ON", SdButton.Variant.SECONDARY)
 		right_pill.disabled = true
 	else:
-		var changed: bool = d.lid_off and d.commit_kind() != JarDraft.COMMIT_NONE
 		var on: bool = flow.lid_state == &"on"
-		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY if changed else SdButton.Variant.PRIMARY)
+		_set_pill(left_pill, &"FEED_BTN_DO_IT", SdButton.Variant.SECONDARY)
 		left_pill.visible = true
 		left_pill.disabled = not flow.can_do_it()
-		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON",
-			SdButton.Variant.PRIMARY if changed else SdButton.Variant.SECONDARY)
+		_set_pill(right_pill, &"COUNTER_BTN_LID_OFF" if on else &"COUNTER_BTN_LID_ON", SdButton.Variant.PRIMARY)
 		right_pill.disabled = flow.is_closing() or flow.lid_state in [&"opening", &"closing"]
 	bar.refresh()
 	tray.refresh()
@@ -227,13 +233,16 @@ func refresh() -> void:
 func _process(_delta: float) -> void:
 	if not visible or flow == null or flow.draft == null:
 		return
-	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them.
+	# The Do it pill wakes 150 ms after the Feed tap; the props move every frame, and the tags follow them. The pour
+	# tag and the tooltip go first, so the bag names keep clear of where they are this frame (QA-P8-14).
 	if not flow.is_assisting():
 		left_pill.disabled = not flow.can_do_it()
 	if pour_tag.visible and _pour_prop != &"":
-		pour_tag.show_text(pour_tag.label.text, _rect(_pour_prop), free_region(), pour_tag.global_position)
+		pour_tag.follow(_rect(_pour_prop), free_region())
 	if tip_tag.visible and _tip_prop != &"":
-		tip_tag.show_text(tip_tag.label.text, _rect(_tip_prop), free_region(), tip_tag.global_position)
+		tip_tag.follow(_rect(_tip_prop), free_region())
+	if box.visible:
+		place_bag_tags()
 
 
 ## Any touch outside the open tray closes it (§25.6). The touch goes on to whatever is under it.
@@ -362,6 +371,31 @@ func _on_pour_changed(op: StringName, flour_id: StringName, grams: float, hooch:
 	_pour_prop = StringName("bag_%s" % flour_id) if op == JarDraft.OP_POUR_FLOUR else TAG_PROPS.get(op, &"jar")
 	var region: Rect2 = free_region()
 	pour_tag.show_text(text, _rect(_pour_prop), region, Vector2(region.get_center().x, region.position.y + 40.0))
+	if box.visible:
+		place_bag_tags()
+
+
+## The bag names follow their props every frame the controls show: inside the free region, clear of the plate, and
+## clear of the pour tag and the tooltip while either shows (ux §26.10: tags never overlap each other; QA-P8-14).
+## A blocked name takes its prop's other side or is nudged clear, and hides only with nowhere to go (BagTags.place).
+## The prop a shown pour tag or tooltip sits over hides its own name: that tag already names it ("Rye +23 g",
+## "Rye. Hold the bag to pour.", ux §26.10's Touch row), and both anchor to the same spot above the prop.
+func place_bag_tags() -> void:
+	var keep_out: Array[Rect2] = [plate.get_rect()]
+	var named: Array[StringName] = []
+	if pour_tag.visible:
+		keep_out.append(_layer_rect(pour_tag))
+		named.append(_pour_prop)
+	if tip_tag.visible:
+		keep_out.append(_layer_rect(tip_tag))
+		named.append(_tip_prop)
+	bag_tags.place(free_region(), keep_out, box.position, named)
+
+
+## A top-level tag's rect in this layer's coordinates (the bag names' frame).
+func _layer_rect(tag: Control) -> Rect2:
+	var r: Rect2 = tag.get_global_rect()
+	return Rect2(r.position - global_position, r.size)
 
 
 ## A 3D tap while the controls show: the prop's name and verb for 1.5 s. Elsewhere nothing (§25.5).
@@ -373,6 +407,8 @@ func _on_tapped(target: StringName, _at: Vector2) -> void:
 	var region: Rect2 = free_region()
 	tip_tag.show_text(text, _rect(target), region, Vector2(region.get_center().x, region.position.y + 40.0))
 	tip_tag.hide_later(TOOLTIP_S)
+	if box.visible:
+		place_bag_tags()
 
 
 ## The tooltip for a 3D target, or "" for a target that has none (the counter, the scale, the bowl).

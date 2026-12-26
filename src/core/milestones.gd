@@ -60,6 +60,13 @@ extends RefCounted
 ##   p6d_qa_child  QA-P6-39, QA-P6-40: --qa-hand-feed=<point> parses DevFlags.QA_HAND_FEED_POINTS (open, pour,
 ##                 flour, blend, water, stir, commit), and a debug build prints `QA_HAND_FEED saved` after the
 ##                 deferred lid-on save. Merge with T3's point driver and QA's rewritten HF-07b and HF-07c
+##   p8_contracts  D-128 wave 0 (architecture §18, data-models §11, spec v1.4 §23): Bus jar_picture_requested,
+##                 jar_picture_ready, share_finished, notification_opened and text_scale_changed; the share
+##                 settings; ShareCardData and Session.share_card(); NativeBridge (stand-in) and share_file(); the
+##                 buffered notification tap; TextSizeMap and check_text_size(); Sim.jar_g(), overflow_g() and the
+##                 keep clamp and hooch_g on jar_g; JarFill; VisualParams surface_m, spill_g and hooch_m (pending
+##                 uniforms); rose_over_top and the spill journal line; the retired discard and memorial; stubs
+##                 for Notifier.plan_share() and can_start_over()
 ## 6D's wave 3 (architecture §17.9) deleted the 6A and 6C pieces above that nothing reads any more: FeedAmount,
 ## FeedAmounts and data/feed_amounts.json, get_feed_amounts(), read_feed_amounts(), preview_amount(),
 ## amount_for() and FeedPreview.amount_id; FeedDraft, FeedBounds, SimConstants.HAND_*, hand_feed_changed,
@@ -69,7 +76,7 @@ extends RefCounted
 const LANDED: Array[StringName] = [
 	&"contracts", &"m2_sim", &"m3_clock", &"m4_save", &"m5_catchup", &"p3_contracts", &"p3_rules",
 	&"p4_contracts", &"p6a_readings", &"p6a_amounts", &"p6b_contracts", &"p6c_contracts",
-	&"p6c_core", &"p6c_qa_child", &"p6d_contracts", &"p6d_core", &"p6d_qa_child",
+	&"p6c_core", &"p6c_qa_child", &"p6d_contracts", &"p6d_core", &"p6d_qa_child", &"p8_contracts",
 ]
 
 

@@ -10,14 +10,16 @@ extends HoldCase
 const LIFT: StringName = &"lift"
 const RESET: StringName = &"reset"
 const NONE: StringName = &"none"
-## How far the camera is turned away from home before each pair, so a reset is visible (deg of yaw).
+## How far the camera is pitched away from home before each pair, so a reset is visible (pt of vertical drag,
+## 12° of pitch). Vertical, because since the free turn (D-128, ux §26.8) a horizontal drag turns the jar and
+## leaves the camera home; the vertical part still pitches it, before and after T2's change.
 const AWAY_PT: float = 60.0
 ## 6C's feed sheet. Once T3's counter lands it is gone, and Feed opens the counter instead.
 const FEED_SHEET: String = "res://src/ui/sheets/feed_sheet.gd"
 
 
 ## AC-41.6: the double tap table at its edges. Each pair starts with the jar on the counter and the camera
-## turned 18° from home. a and b are where the presses land, gap is from the first release to the second
+## pitched 12° from home. a and b are where the presses land, gap is from the first release to the second
 ## press, move_* is how far that finger slides, hold_* how long it stays down.
 func test_ac41_6_double_tap_edges() -> void:
 	if not await mount("at_peak", false):
@@ -98,13 +100,15 @@ func test_ac41_6_held_double_tap_anywhere_puts_back() -> void:
 			"%s: the put back was heard: %s" % [where, str(hold_states(h0))])
 
 
-## HOLD-04: a tap then a drag within 300 ms is never a double tap, on the counter (it orbits) or held (it
-## turns). And tap, drag, tap is no double tap either: a drag's release breaks a pair (t2-view).
+## HOLD-04: a tap then a drag within 300 ms is never a double tap, on the counter (it turns the jar since the free
+## turn, D-128; it orbited before) or held (it turns). And tap, drag, tap is no double tap either: a drag's
+## release breaks a pair (t2-view).
 func test_hold_04_a_tap_then_a_drag_is_never_a_double_tap() -> void:
 	if not await mount("at_peak", false):
 		return
 	var p: Vector2 = jar_rect().get_center()
 	var yaw0: float = world.rig.yaw
+	var turn0: float = _turn_deg()
 	var t: int = ms + 1000
 	tap(p, t)
 	touch(0, p, true, t + 100)
@@ -113,7 +117,8 @@ func test_hold_04_a_tap_then_a_drag_is_never_a_double_tap() -> void:
 	touch(0, p + Vector2(40.0, 0.0), false, t + 260)
 	await frames(3)
 	check(hold_states().is_empty(), "a tap then a drag never lifts: %s" % str(hold_states()))
-	check(absf(world.rig.yaw - yaw0) > 5.0, "the drag orbited (yaw %.2f to %.2f)" % [yaw0, world.rig.yaw])
+	check(_swept_since(yaw0, turn0) > 5.0, "the drag turned the jar or orbited (yaw %.2f to %.2f, turn %.1f to %.1f)"
+		% [yaw0, world.rig.yaw, turn0, _turn_deg()])
 	# Tap, drag, tap: the first and last taps are 280 ms and 0 pt apart, with a drag between them.
 	await frames(30)
 	world.rig.go_home(false)
@@ -134,7 +139,7 @@ func test_hold_04_a_tap_then_a_drag_is_never_a_double_tap() -> void:
 	if not check(await lift(), "held"):
 		return
 	var h0: int = hold_log.size()
-	var turn0: float = _turn_deg()
+	turn0 = _turn_deg()
 	p = jar_rect().get_center()
 	t = ms + 1000
 	tap(p, t)
@@ -304,12 +309,14 @@ func test_lid_02_the_resting_lid_never_takes_a_press_on_the_glass() -> void:
 		return
 	var l1: int = lid_log.size()
 	var before: Vector3 = pose()
+	var turn0: float = _turn_deg()
 	swipe(p, Vector2(-120.0, 0.0))
 	await seconds(0.6)
 	check(lid_changes(l1).is_empty() and lid_state() == &"off",
 		"a drag from the glass at %s (inside the resting lid's rect %s) never carries the lid: %s, now %s"
 		% [str(p), str(rest), str(lid_changes(l1)), lid_state()])
-	check(absf(pose().x - before.x) > 5.0, "the drag orbits: yaw %.1f to %.1f" % [before.x, pose().x])
+	check(_swept_since(before.x, turn0) > 5.0, "the drag turns the jar or orbits: yaw %.1f to %.1f, turn %.1f to %.1f"
+		% [before.x, pose().x, turn0, _turn_deg()])
 
 
 ## The point of `r` nearest its center where the screen ray meets the jar's glass or starter first, or INF.
@@ -343,6 +350,7 @@ func test_lid_02_a_lid_drag_never_orbits() -> void:
 	if not check(lid.has_area(), "the lid has a hit rect"):
 		return
 	var before: Vector3 = pose()
+	var turn0: float = _turn_deg()
 	var l0: int = lid_log.size()
 	var p: Vector2 = lid.get_center()
 	touch(0, p, true, ms + 1000)
@@ -356,6 +364,7 @@ func test_lid_02_a_lid_drag_never_orbits() -> void:
 	await frames(4)
 	check(far, "the finger left the lid's rect")
 	check_eq(pose(), before, "the camera never moved")
+	check_eq(_turn_deg(), turn0, "and the jar never turned (a lid drag twists the lid, ux §26.8)")
 	check(not lid_changes(l0).is_empty() and lid_changes(l0)[0] == "opening/player",
 		"the drag twisted the lid: %s" % str(lid_changes(l0)))
 	check(lid_state() != &"on", "a 200 pt twist leaves it partly unscrewed: %s" % lid_state())
@@ -366,9 +375,11 @@ func test_lid_02_a_lid_drag_never_orbits() -> void:
 	var l1: int = lid_log.size()
 	var glass := Vector2(jar_rect().get_center().x, jar_rect().end.y - 24.0)
 	before = pose()
+	turn0 = _turn_deg()
 	swipe(glass, Vector2(120.0, 0.0))
 	await frames(4)
-	check(absf(world.rig.yaw - before.x) > 10.0, "a drag from the glass orbits (yaw %.2f to %.2f)" % [before.x, world.rig.yaw])
+	check(_swept_since(before.x, turn0) > 10.0, "a drag from the glass turns the jar or orbits (yaw %.2f to %.2f, turn "
+		% [before.x, world.rig.yaw] + "%.1f to %.1f)" % [turn0, _turn_deg()])
 	check(lid_changes(l1).is_empty() and lid_state() == &"on", "and never twists: %s" % str(lid_changes(l1)))
 	world.rig.go_home(false)
 	await frames(2)
@@ -376,9 +387,11 @@ func test_lid_02_a_lid_drag_never_orbits() -> void:
 	if check(await open_lid(), "the lid is off"):
 		var rest: Rect2 = lid_rest_rect()
 		before = pose()
+		turn0 = _turn_deg()
 		swipe(rest.get_center(), Vector2(-20.0, 0.0), 4)
 		await seconds(0.6)
 		check_eq(pose(), before, "a carry from the resting lid never orbits")
+		check_eq(_turn_deg(), turn0, "or turns the jar")
 		check_eq(lid_state(), &"off", "a short carry goes back to its spot")
 		emit(&"lid_requested", [false])
 		await until(func() -> bool: return lid_state() == &"on", 3.0)
@@ -388,9 +401,11 @@ func test_lid_02_a_lid_drag_never_orbits() -> void:
 	lid = lid_rect()
 	var l2: int = lid_log.size()
 	before = pose()
+	turn0 = _turn_deg()
 	swipe(lid.get_center(), Vector2(100.0, 0.0))
 	await frames(4)
-	check(absf(world.rig.yaw - before.x) > 10.0, "refused: a lid drag orbits (yaw %.2f to %.2f)" % [before.x, world.rig.yaw])
+	check(_swept_since(before.x, turn0) > 10.0, "refused: a lid drag turns the jar or orbits (yaw %.2f to %.2f, turn "
+		% [before.x, world.rig.yaw] + "%.1f to %.1f)" % [turn0, _turn_deg()])
 	world.rig.go_home(false)
 	await frames(2)
 	var n0: int = order.size()
@@ -472,11 +487,11 @@ func _pair(c: Dictionary) -> StringName:
 	return RESET if at_home() else NONE
 
 
-## The camera turned AWAY_PT of drag from home, at rest (no inertia).
+## The camera pitched AWAY_PT of vertical drag from home, at rest (no inertia).
 func _turn_away() -> void:
 	world.rig.go_home(false)
 	await frames(2)
-	swipe(off_jar(), Vector2(AWAY_PT, 0.0))
+	swipe(off_jar(), Vector2(0.0, AWAY_PT))
 	await frames(3)
 	world.rig.stop_inertia()
 	await frames(1)
@@ -504,6 +519,12 @@ func _where(spec: String, r: Rect2) -> Vector2:
 		"off":
 			return off_jar()
 	return c
+
+
+## How far one-finger drags moved the view since (yaw0, turn0): the camera's yaw before the free turn, the jar's
+## turn (wrapped) after it (D-128, ux §26.8, architecture §18.7).
+func _swept_since(yaw0: float, turn0: float) -> float:
+	return absf(world.rig.yaw - yaw0) + absf(wrapf(_turn_deg() - turn0, -180.0, 180.0))
 
 
 ## The jar's turn in degrees, read from the view's JarHold.
@@ -535,8 +556,8 @@ func _check_stop(label: String, c: Control, pairs: bool) -> void:
 	_close_anything()
 	await seconds(0.4)
 	check(hold_states(h0).is_empty(), "%s: two taps on it never lift" % label)
-	check(absf(world.rig.yaw - away.x) < 0.5, "%s: two taps on it never reset the camera (%.2f to %.2f)" % [label,
-		away.x, world.rig.yaw])
+	check(pose().distance_to(away) < 0.5, "%s: two taps on it never reset the camera (%s to %s)" % [label,
+		str(away), str(pose())])
 	# Jar, this control, jar: each a frame apart, all within 300 ms and 24 pt for the two jar taps.
 	await _turn_away()
 	away = pose()
@@ -551,8 +572,8 @@ func _check_stop(label: String, c: Control, pairs: bool) -> void:
 	_close_anything()
 	await seconds(0.4)
 	check(hold_states(h0).is_empty(), "%s between two jar taps: no lift (it breaks the pair, ux §23.2)" % label)
-	check(absf(world.rig.yaw - away.x) < 0.5, "%s between two jar taps: no camera reset (%.2f to %.2f)" % [label,
-		away.x, world.rig.yaw])
+	check(pose().distance_to(away) < 0.5, "%s between two jar taps: no camera reset (%s to %s)" % [label,
+		str(away), str(pose())])
 
 
 ## A touch on a bar button may still open its sheet on some engine paths; close whatever opened so the next

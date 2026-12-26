@@ -580,6 +580,11 @@ func world_pose(at_t: float, seated_world: Transform3D, rest_world: Transform3D)
 	if at_t <= 1.0 + LIFT_U:
 		return Transform3D(Basis.IDENTITY, up) * seated_world * seat_offset(at_t)
 	var start: Transform3D = Transform3D(Basis.IDENTITY, up) * seated_world * seat_offset(1.0 + LIFT_U)
+	return _carry(start, at_t, rest_world)
+
+
+## The carry from `start` (the lid lifted clear of the neck) to rest_world, for at_t from 1 + LIFT_U to 2.
+static func _carry(start: Transform3D, at_t: float, rest_world: Transform3D) -> Transform3D:
 	var s: float = clampf((at_t - 1.0 - LIFT_U) / (1.0 - LIFT_U), 0.0, 1.0)
 	var kxz: float = _smooth(clampf(s / CARRY_XZ_U, 0.0, 1.0))
 	var high: float = start.origin.y + ARC_H_M
@@ -593,15 +598,30 @@ func world_pose(at_t: float, seated_world: Transform3D, rest_world: Transform3D)
 	return Transform3D(b, pos)
 
 
+## D-133 (D-079 amended for the view): the mold close-up's peek on a locked lid. The trip's path at the same
+## at_t, with no twist: the first half rises the unscrew's height straight up, then it lifts clear and is carried
+## to its spot. World drives at_t itself; t, the state and the events stay as they are, so it makes no sound.
+func peek_pose(at_t: float, seated_world: Transform3D, rest_world: Transform3D) -> Transform3D:
+	var screw: float = clampf(at_t, 0.0, 1.0)
+	var lift: float = _smooth(clampf((at_t - 1.0) / LIFT_U, 0.0, 1.0))
+	var rise: float = screw * unscrew_turns * thread_pitch_m + lift * lift_clear_m
+	var on_jar: Transform3D = seated_world * Transform3D(Basis.IDENTITY, Vector3(0.0, rise, 0.0))
+	if at_t <= 1.0 + LIFT_U:
+		return on_jar
+	return _carry(on_jar, at_t, rest_world)
+
+
 ## How much of the seated lid's shadow the counter draws: 1 on the jar, 0 once it's carried away.
-func seated_shadow_k() -> float:
-	return 1.0 - _smooth(clampf((t - 1.0) / SHADOW_U, 0.0, 1.0))
+func seated_shadow_k(at_t: float = -1.0) -> float:
+	var x: float = t if at_t < 0.0 else at_t
+	return 1.0 - _smooth(clampf((x - 1.0) / SHADOW_U, 0.0, 1.0))
 
 
 ## lid_rest_k for the counter: 0 to 1 over the last REST_FADE_M of the set-down (art §24.1), from the lid's
-## height above its spot.
-func rest_shadow_k(height_above_rest_m: float) -> float:
-	if t < 1.0 + LIFT_U + (1.0 - LIFT_U) * CARRY_DOWN_FROM_U:
+## height above its spot. at_t is the trip position shown (t when not given).
+func rest_shadow_k(height_above_rest_m: float, at_t: float = -1.0) -> float:
+	var x: float = t if at_t < 0.0 else at_t
+	if x < 1.0 + LIFT_U + (1.0 - LIFT_U) * CARRY_DOWN_FROM_U:
 		return 0.0
 	return 1.0 - clampf(height_above_rest_m / REST_FADE_M, 0.0, 1.0)
 

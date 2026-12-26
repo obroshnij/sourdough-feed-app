@@ -52,7 +52,9 @@ func test_launch_cover_holds_then_reveals_onto_b1() -> void:
 	await _mount_with_cover()
 	var cover: ScreenCover = ui.cover
 	check(cover.is_holding() and cover.modulate.a >= 0.999, "the cover is up from the first frame")
-	check_eq(cover.color, UiPalette.LAUNCH_BG, "in launch_bg #C2B79E")
+	check_eq(cover.color, UiPalette.LAUNCH_BG, "in launch_bg")
+	# D-130, D-131: the same B color as the boot splash, the clear color and the iOS storyboard.
+	check_eq(UiPalette.LAUNCH_BG.to_html(false).to_upper(), "B1B4B5", "launch_bg is direction B's #B1B4B5")
 	check_eq(cover.mouse_filter, Control.MOUSE_FILTER_STOP, "and takes every touch while it holds")
 	check_eq(cover.get_index(), ui.get_child_count() - 1, "on top of everything in the UI")
 	var order: Array[String] = []

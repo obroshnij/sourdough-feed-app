@@ -40,6 +40,8 @@ func test_jar_band_and_hud_tuck() -> void:
 ## AC-23.2: a sheet's slide and the card's fade report busy to the idle frame cap, then stop.
 func test_ui_tweens_report_busy_to_the_frame_cap() -> void:
 	UiMotion.reduce = false
+	# D-129: this checks a real open and close animation, so it runs at full speed (SliceUiCase uses 0.05).
+	UiMotion.time_scale = 1.0
 	await _boot_unlocked()
 	await wait(0.6)
 	bus_heard.clear()

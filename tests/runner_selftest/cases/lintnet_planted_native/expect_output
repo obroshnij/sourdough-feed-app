@@ -1,0 +1,6 @@
+FAIL res://tests/lint/test_lint_net.gd::test_lint_net_native_has_no_network_apis
+res://native/ios/sourdough_ios/sourdough_ios.mm:3 Network/
+res://native/ios/sourdough_ios/sourdough_ios.mm:8 NSURLSession
+FAIL res://tests/lint/test_lint_net.gd::test_lint_net_plugins_link_no_network_framework
+res://ios/plugins/SourdoughIOS.gdip:6 network framework
+PASS res://tests/lint/test_lint_net.gd::test_lint_net_our_plugin_ships_with_its_source

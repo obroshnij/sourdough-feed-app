@@ -107,6 +107,12 @@ func step(secs: float) -> void:
 			t.custom_step(secs)
 
 
+## Takes the row's new height now, for a row whose content changed this frame (U5: the chips giving way to a line),
+## instead of at the row's deferred minimum_size_changed. Nothing happens when the height is the same.
+func refresh() -> void:
+	_retarget()
+
+
 ## Jumps a running tween to its end state (a sheet opened mid-tween, ux §21.6 "Interruptions").
 func finish_now() -> void:
 	if _tween != null and _tween.is_valid():

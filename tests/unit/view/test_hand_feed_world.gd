@@ -463,6 +463,60 @@ func test_the_draft_shows_and_the_sims_state_waits_for_the_end() -> void:
 	check(not world.pops_should_mute(), "pops come back")
 
 
+## The ruling of 2026-12-23: the feed that spilled ends with a fresh run that waits at 0 g while the smear hides,
+## then flows down to the sim's grams over about VisualEaser.SETTLE_S. The feed wiped the old smear.
+func test_a_feed_that_spilled_ends_with_a_fresh_run_flowing_in() -> void:
+	_new_world()
+	var before: VisualParams = StateLooks.look_for(&"at_peak")
+	before.spill_g = 20.0
+	before.spill_dry = 0.8
+	world.set_visuals(before)
+	check(world.jar.smear.visible, "an old spill on the glass")
+	_begin()
+	check(not world.jar.smear.visible, "hidden during the feed")
+	var sim: VisualParams = StateLooks.look_for(&"freshly_fed")
+	sim.spill_g = 35.0
+	sim.spill_dry = 0.0
+	world._on_state_changed(null, sim)
+	_bus().emit_signal(&"hand_feed_ended", JarDraft.ENDING_APPLIED)
+	check_eq(world.easer.shown.spill_g, 0.0, "the fresh run starts from nothing")
+	check_eq(world.easer.shown.spill_dry, 0.0, "wet")
+	_frame()
+	var first: float = float(world.jar.smear_mat.get_shader_parameter(&"spill_g"))
+	check(first < 5.0, "a little after one frame (%.2f g), not the old 20 g" % first)
+	_frames(VisualEaser.SETTLE_S + 0.2)
+	check_close(float(world.jar.smear_mat.get_shader_parameter(&"spill_g")), 35.0, 0.0, 2.0,
+			"then it flows down to the sim's grams")
+	check(world.jar.smear.visible, "and shows")
+	world.feed.begin(FeedMoment.SETTLE)
+	world._spill_fresh = true
+	world._process(DT)
+	check(world.easer.shown.spill_g < 1.0, "while the settle beat hides the smear, a fresh run waits at 0 g (%.2f)"
+			% world.easer.shown.spill_g)
+	check(world.jar.smear_blocked, "hidden then")
+	world.feed = FeedMoment.new()
+	world._process(DT)
+	check(not world._spill_fresh, "and flows once the smear shows")
+
+
+## A feed that didn't spill leaves the glass clean at once: the old smear never eases away under the props.
+func test_a_feed_that_did_not_spill_wipes_the_smear_at_once() -> void:
+	_new_world()
+	var before: VisualParams = StateLooks.look_for(&"at_peak")
+	before.spill_g = 20.0
+	before.spill_dry = 0.8
+	world.set_visuals(before)
+	_begin()
+	var sim: VisualParams = StateLooks.look_for(&"freshly_fed")
+	sim.spill_g = 0.0
+	sim.spill_dry = 0.0
+	world._on_state_changed(null, sim)
+	_bus().emit_signal(&"hand_feed_ended", JarDraft.ENDING_APPLIED)
+	check(world.easer.shown.spill_g == 0.0 and world.easer.shown.spill_dry == 0.0, "wiped at once")
+	_frame()
+	check(not world.jar.smear.visible, "gone")
+
+
 # ------------------------------------------------------------------ bags and the jug
 
 func test_a_bag_held_with_the_lid_on_hovers_and_bumps_the_lid_and_pours_nothing() -> void:
@@ -534,10 +588,16 @@ func test_the_jug_stops_at_the_room_and_hovers_back() -> void:
 	draft.kept_g = 190.0
 	_changed()
 	_clear()
+	# The jar's room comes from the draft, so the test holds at either capacity (200 g, or the brim in Phase 8).
+	var limit: float = draft.total_g() + draft.room_g()
 	var at: Vector2 = _center(&"jug")
 	_press(at)
-	_frames(3.0)
-	check_close(draft.total_g(), SimConstants.JAR_CAPACITY_G, 0.0, 1e-3, "water up to the jar's room")
+	var waited: float = 0.0
+	while draft.room_g() > 1e-3 and waited < 120.0:
+		_frames(0.5)
+		waited += 0.5
+	_frames(0.5)
+	check_close(draft.total_g(), limit, 0.0, 1e-3, "water up to the jar's room (%.1f g, %.1f s)" % [limit, waited])
 	check_eq(_count(feedback, &"feed_bound"), 1, "feed_bound once at the limit")
 	var c: HandFeedView.Carry = world.hand_feed.carry(HandFeedProps.JUG)
 	check(c.full, "the jug knows it's full")
@@ -636,6 +696,62 @@ func test_hooch_runs_off_first_and_keeps_the_tip_after_a_quick_release() -> void
 	check(world.hand_feed.tip_deg() > 0.0 or tip_at_release == 0.0, "the jar rights itself after the layer")
 	_frames(HandFeedView.HOOCH_KEEP_S + HandFeedView.RIGHT_S + 0.1)
 	check_eq(world.hand_feed.tip_deg(), 0.0, "upright within the hooch's 0.6 s and the 300 ms")
+
+
+## Art §25.1: a bag's flour lands inside the mouth on the starter, the discard lands in the bowl, each names its
+## pour for FeedFrameTrace, one at a time, and the tail falls after the release. QA's switch hides the stream only.
+func test_the_pour_streams_follow_each_pour_and_land_inside() -> void:
+	_new_world()
+	_begin()
+	_open_lid()
+	var hf: HandFeedView = world.hand_feed
+	var streams: PourStreams = hf.streams
+	check(not streams.busy() and hf.stream_name() == "", "no stream before a pour")
+	var at: Vector2 = _center(&"bag_spelt")
+	_press(at)
+	var seen: bool = false
+	var t: float = 0.0
+	while t < 3.0:
+		_frame()
+		t += DT
+		if streams.flour.visible and streams.mound.visible:
+			seen = true
+			break
+	check(seen, "the spelt's curtain and its mound show once the flour lands (%.2f s)" % t)
+	check_eq(hf.stream_name(), "flour", "the trace's stream column says flour")
+	check_eq(streams.kind, PourStreams.Kind.FLOUR, "a flour stream")
+	var land: Vector3 = streams.landing_point()
+	check(Vector2(land.x, land.z).length() <= JarGeometry.INNER_RADIUS_M - HandFeedView.STREAM_GLASS_GAP_M + 1e-4,
+			"it lands inside the mouth (%.1f mm off the axis)" % (Vector2(land.x, land.z).length() * 1000.0))
+	check_close(land.y, hf._surface_y(), 0.0, 1e-4, "on the starter's surface")
+	check_eq(streams.flour_mat.get_shader_parameter(&"flour_color"), HandFeedProps.FLOUR_DRY[&"spelt"],
+			"in the spelt's own color")
+	check(not streams.water.visible and not streams.starter.visible, "one stream at a time")
+	QualityTier.dbg_streams_off = true
+	_frames(0.2)
+	check(streams.shown_tris() == 0 and hf.stream_name() == "flour", "streams off: nothing drawn, the pour goes on")
+	QualityTier.dbg_streams_off = false
+	_frame()
+	_release(at)
+	_frame()
+	check(hf.stream_name() == "" and streams.busy(), "released: the trace says no stream, the tail still falls")
+	check(hf.is_animating(), "and the feed keeps drawing frames for it")
+	_frames(PourStreams.MOUND_SINK_S + 0.5)
+	check(not streams.busy(), "gone once it lands and the mound sinks")
+	var dir: Vector2 = hf._jar_to_bowl_dir()
+	var end: Vector2 = _drag_by(_center(&"jar"), Vector2(signf(dir.x) * 200.0, 0.0), 0.3)
+	_frames(0.5)
+	check_eq(hf.stream_name(), "starter", "the discard names itself")
+	check(streams.starter.visible, "the rope shows")
+	land = streams.landing_point()
+	var bowl: Vector3 = HandFeedProps.POS[HandFeedProps.SPOT_POUR_BOWL]
+	check(Vector2(land.x - bowl.x, land.z - bowl.z).length() <= 0.0578 - HandFeedView.STREAM_BOWL_GAP_M + 1e-4,
+			"it lands in the bowl (%.1f mm from its pour spot)" % (Vector2(land.x - bowl.x, land.z - bowl.z).length() * 1000.0))
+	check(land.y < 0.0497, "below the bowl's rim, on its pile (%.1f mm)" % (land.y * 1000.0))
+	check(streams.shown_tris() <= 2030, "the rope's %d triangles" % streams.shown_tris())
+	_release(end)
+	_frames(HandFeedView.RIGHT_S + 1.0)
+	check(not streams.busy(), "gone after the jar rights itself")
 
 
 func test_a_vertical_drag_on_the_jar_moves_the_band_and_it_eases_to_the_surface() -> void:
@@ -1037,6 +1153,7 @@ func _probe_commit_at(cap: int) -> void:
 			var probe := DeviceProbe.new(world)
 			world.add_child(probe)
 			probe.set_process(false)
+			probe._on_post_draw()  # the frame drawn before the Feed tap's (QA-P6-58)
 			_begin(0.0, false)
 			_changed()
 			for i: int in 30:
@@ -1056,7 +1173,22 @@ func _probe_commit_at(cap: int) -> void:
 				_device_frame(probe, &"", dt)
 			check(flushed_at >= 0, "%s: the trace flushes" % tag)
 			check_eq(trace.look, FeedFrameTrace.look_text(world.jar.visuals), "%s: QA-P6-55, the look at the flush" % tag)
-			check(trace.line().ends_with(", " + trace.look), "%s: after the GPU: %s" % [tag, trace.line()])
+			check(trace.line().ends_with(", %s, %s" % [trace.look, trace.phase7_text()]),
+					"%s: the look after the GPU, then Phase 7's fields: %s" % [tag, trace.line()])
+			# QA-P6-57: headless takes no frame, so only the staged feed's set swaps show, in and out.
+			var staged: bool = place != &"counter"
+			check(trace.cut_begin == world.feed_cut_begin and trace.cut_end == world.feed_cut_end,
+					"%s: the trace holds this feed's cut records" % tag)
+			check_eq(trace.cut_begin.cuts + trace.cut_end.cuts, 0, "%s: no frame headless" % tag)
+			check_eq(trace.cut_begin.swaps, 1 if staged else 0, "%s: staged in at the tap" % tag)
+			check_eq(trace.cut_end.swaps, 1 if staged else 0, "%s: and back at the end" % tag)
+			var cuts_text: String = ", begin cut none, end cut none" if not staged \
+				else ", begin cut %s, end cut %s" % [trace.cut_begin.text("begin").trim_prefix("begin cut "),
+					trace.cut_end.text("end").trim_prefix("end cut ")]
+			check(trace.line().ends_with(cuts_text), "%s: in the line: %s" % [tag, trace.line()])
+			check(not staged or trace.line().contains(" ms on none (copy 0.00, read 0.00"),
+					"%s: a set swap, no frame: %s" % [tag, trace.line()])
+			check(trace.tap_ms > 0.0, "%s: QA-P6-58, the tap's frame (%.2f ms)" % [tag, trace.tap_ms])
 			check_eq(trace.staged, place != &"counter", "%s: staged only away from the counter" % tag)
 			check(trace.line().contains(", staged %s, " % ("yes" if place != &"counter" else "no")),
 					"%s: the line says where it ran" % tag)

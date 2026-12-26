@@ -55,6 +55,7 @@ static func builtin() -> SimCatalog:
 		k.dryness_mult = SimConstants.CONTAINER_DRY[id]
 		if id == &"classic_jar":
 			k.scene_path = "res://assets/3d/jar_v0.glb"
+			k.fill_table = JarFill.classic_jar_table()
 		c.containers[id] = k
 	for id: StringName in SimConstants.COVER_IDS:
 		var v := CoverProfile.new()

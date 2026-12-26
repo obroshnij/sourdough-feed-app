@@ -21,6 +21,14 @@ extends RefCounted
 ##                       while the trace runs), p50, p95 and max. GPU ms only where the driver has timestamp
 ##                       queries: Godot 4.7.2's Metal driver has none (timestamp_query_pool_get_results zeroes
 ##                       the results), so on the Mac and the iPhone the line says "GPU n/a"
+##   (look)              the starter's crumb and liquid when the trace ends (DeviceProbe only, QA-P6-55)
+## Phase 7 fields, appended after all of those so older parsers read the rest unchanged:
+##   tap                 the Feed tap's own frame (QA-P6-58): from the frame drawn before the tap to the tap's
+##                       frame, in ms, kept out of the stats like the commit's; "tap n/a" when the caller gave no
+##                       previous frame (start_after)
+##   begin cut, end cut  the CPU cost of the cut at the Feed tap (staging the counter away from it) and at the
+##                       ending (QA-P6-57), from WorldView's CutCost: "begin cut 0.42 ms on gpu (copy 0.12, read
+##                       0.00, convert 0.00, upload 0.00, set 0.30)", or "begin cut none" when no cut ran
 
 ## The props' entry: the counter view's 700 ms (HandFeedView.ENTRY_S), the frames PERF-6D lets hitch once.
 const ENTRY_S: float = 0.7
@@ -29,7 +37,10 @@ const MISS_60_MS: float = 17.5
 ## PERF-6D's bars (test-plan §7): p95 33.4 ms or less, no frame over 50 ms after the entry.
 const BAR_P95_MS: float = 33.4
 const BAR_MAX_MS: float = 50.0
-const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,prop,prop_mm,jar_y_mm,cpu_ms,gpu_ms"
+## Phase 8 (architecture §18.9): `stream` is the pour flowing that frame (HandFeedView.stream_name(): water, flour,
+## starter or hooch, empty when none), appended last. It names the pour even while QualityTier's dbg_streams_off
+## hides it, so both arms of QA's A/B count the same frames.
+const CSV_HEADER: String = "t_ms,interval_ms,delta_ms,cap,step,props_in,cam_move,reframe,hf_anim,busy,prop,prop_mm,jar_y_mm,cpu_ms,gpu_ms,stream"
 
 var label: String = ""
 var refresh_hz: float = 60.0
@@ -53,8 +64,15 @@ var staged: bool = false
 ## The commit's frame interval (ms), -1 until one is recorded.
 var commit_ms: float = -1.0
 ## The starter's look when the trace ends, look_text()'s "crumb 1.00 liquid 0.00" (QA-P6-55). Empty leaves it
-## off the line (feed_pace).
+## off the line.
 var look: String = ""
+## QA-P6-58: the Feed tap's own frame interval (ms), -1 until recorded. The first record() measures it from the
+## previous drawn frame given to start_after().
+var tap_ms: float = -1.0
+## QA-P6-57: the cuts' CPU cost at the Feed tap and at the ending (WorldView.feed_cut_begin and feed_cut_end), or
+## null when the caller has none.
+var cut_begin: CutCost = null
+var cut_end: CutCost = null
 var cpu_ms_list := PackedFloat64Array()
 var gpu_ms_list := PackedFloat64Array()
 ## The CSV rows, only when `keep_rows` (the Mac tool): flags and render times the summary doesn't need.
@@ -66,6 +84,7 @@ var region_changes: int = 0
 
 var _start_us: int = -1
 var _last_us: int = -1
+var _before_us: int = -1
 var _last_pos: Dictionary[StringName, Vector3] = {}
 var _commit_next: bool = false
 var _ended: bool = false
@@ -78,6 +97,13 @@ func _init(p_label: String = "", p_refresh_hz: float = 60.0) -> void:
 
 func started() -> bool:
 	return _start_us >= 0
+
+
+## QA-P6-58: the time of the frame drawn before the Feed tap's (DeviceProbe's and feed_pace's last post-draw), so
+## the first record(), the tap's frame, measures its interval as tap_ms. Call it before that first record().
+func start_after(prev_us: int) -> void:
+	if _start_us < 0:
+		_before_us = prev_us
 
 
 func frames() -> int:
@@ -118,6 +144,8 @@ func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictio
 		_start_us = now_us
 		_last_us = now_us
 		_last_pos = pos.duplicate()
+		if _before_us >= 0 and now_us > _before_us:
+			tap_ms = float(now_us - _before_us) / 1000.0
 		return
 	var t: float = float(now_us - _start_us) / 1000.0
 	var iv: float = float(now_us - _last_us) / 1000.0
@@ -150,10 +178,10 @@ func record(now_us: int, delta_s: float, cap: int, step: StringName, pos: Dictio
 	cpu_ms_list.append(cpu_ms)
 	gpu_ms_list.append(gpu_ms)
 	if keep_rows:
-		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%s,%.2f,%.2f,%.3f,%.3f" % [t, iv, delta_s * 1000.0,
+		rows.append("%.2f,%.3f,%.3f,%d,%s,%.3f,%d,%d,%d,%d,%s,%.2f,%.2f,%.3f,%.3f,%s" % [t, iv, delta_s * 1000.0,
 			cap, String(step), float(flags.get("props_in", 0.0)), int(flags.get("cam_move", false)),
 			int(flags.get("reframe", false)), int(flags.get("hf_anim", false)), int(flags.get("busy", false)),
-			String(worst_id), worst, float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms])
+			String(worst_id), worst, float(flags.get("jar_y_mm", 0.0)), cpu_ms, gpu_ms, String(flags.get("stream", ""))])
 
 
 ## The prop that moved farthest in one frame, and how far (mm): [id, mm], [&"", 0] when none moved.
@@ -238,6 +266,7 @@ func summary() -> Dictionary:
 		"p99": percentile(interval_ms, 0.99), "max": percentile(interval_ms, 1.0),
 		"entry_max": percentile(entry, 1.0), "over_17": over.x, "over_33": over.y, "over_50": over.z,
 		"prop_max_mm": float(prop_step_max()[1]), "prop_max_id": prop_step_max()[0], "commit_ms": commit_ms,
+		"tap_ms": tap_ms,
 		"prop_refresh_max_mm": prop_refresh_max_mm, "prop_refresh_max_id": prop_refresh_max_id, "staged": staged,
 		"gpu_p50": percentile(gpu_ms_list, 0.50), "gpu_p95": percentile(gpu_ms_list, 0.95),
 		"gpu_max": percentile(gpu_ms_list, 1.0), "cpu_p50": percentile(cpu_ms_list, 0.50),
@@ -270,7 +299,14 @@ func line() -> String:
 		String(s["prop_max_id"]) if s["prop_max_id"] != &"" else "none", prop_refresh_max_mm,
 		String(prop_refresh_max_id) if prop_refresh_max_id != &"" else "none", region_changes,
 		float(s["cpu_p50"]), float(s["cpu_p95"]), float(s["cpu_max"]), gpu_text(s)] \
-		+ (", " + look if not look.is_empty() else "")
+		+ (", " + look if not look.is_empty() else "") + ", " + phase7_text()
+
+
+## The Phase 7 fields, last on the line: "tap 9.1 ms, begin cut ..., end cut ..." (QA-P6-58, QA-P6-57). "tap"
+## shows once on the line, so ", tap " finds it.
+func phase7_text() -> String:
+	return "%s, %s, %s" % ["tap %.1f ms" % tap_ms if tap_ms >= 0.0 else "tap n/a",
+		CutCost.text_of(cut_begin, "begin"), CutCost.text_of(cut_end, "end")]
 
 
 ## "GPU p50 .. ms" when the driver gave any GPU time, else "GPU n/a" (Metal: no timestamp queries).

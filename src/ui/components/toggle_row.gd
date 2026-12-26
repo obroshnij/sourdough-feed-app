@@ -1,7 +1,7 @@
 class_name ToggleRow
 extends Button
 ## Toggle row (ux-design §17, settings): a row at least 52 tall with the label on the left and a 51 x 31
-## switch on the right. On: accent track with a check in the knob. Off: outline track. The check makes "on"
+## switch on the right. On: select track with a check in the knob. Off: outline track. The check makes "on"
 ## readable without color. Disabled (the warning alert when iOS said no, ux §21.5): the switch draws in the
 ## disabled color and the label dims, with the reason shown below it by the owner. `slide_to()` moves the knob
 ## over time (the alert row's 120 ms and 200 ms slides); a plain tap still flips at once.
@@ -97,12 +97,12 @@ func _set_knob(v: float) -> void:
 
 
 func _draw() -> void:
-	var accent: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+	var on_c: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 	var outline: Color = get_theme_color(&"outline", ThemeBuilder.PALETTE_TYPE)
-	var knob_c: Color = get_theme_color(&"on_accent", ThemeBuilder.PALETTE_TYPE)
+	var knob_c: Color = get_theme_color(&"on_select", ThemeBuilder.PALETTE_TYPE)
 	if disabled:
-		accent = get_theme_color(&"disabled", ThemeBuilder.PALETTE_TYPE)
-		outline = accent
+		on_c = get_theme_color(&"disabled", ThemeBuilder.PALETTE_TYPE)
+		outline = on_c
 	var k: float = knob_position()
 	var shows_on: bool = k >= 0.5
 	var r := Rect2(Vector2(size.x - 16.0 - SWITCH.x, (size.y - SWITCH.y) * 0.5), SWITCH)
@@ -111,7 +111,7 @@ func _draw() -> void:
 	track.anti_aliasing = true
 	track.corner_detail = 12
 	if shows_on:
-		track.bg_color = accent
+		track.bg_color = on_c
 	else:
 		track.bg_color = get_theme_color(&"surface_alt", ThemeBuilder.PALETTE_TYPE)
 		track.border_color = outline
@@ -126,4 +126,4 @@ func _draw() -> void:
 		var check: Texture2D = UiIcon.texture(&"ui_check")
 		if check != null:
 			var s: float = 16.0
-			draw_texture_rect(check, Rect2(center - Vector2(s, s) * 0.5, Vector2(s, s)), false, accent)
+			draw_texture_rect(check, Rect2(center - Vector2(s, s) * 0.5, Vector2(s, s)), false, on_c)

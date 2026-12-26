@@ -1,0 +1,81 @@
+/* Phase 8 mockups (ux-designer): shared layout. Sizes are in pt (1 CSS px = 1 pt, rendered at 2x).
+   Direction tokens and looks live in a.css, b.css and c.css. Built by build.py. */
+@font-face { font-family: Figtree; src: url(../../../assets/fonts/figtree/Figtree-Variable.ttf); font-weight: 300 900; }
+@font-face { font-family: Fraunces; src: url(../../../assets/fonts/fraunces/Fraunces-Variable.ttf); font-weight: 100 900; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; }
+body { position: relative; font-family: Figtree, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; background: #222; }
+.abs { position: absolute; }
+.flex { display: flex; align-items: center; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1; min-width: 0; }
+
+/* The 3D scene: art's render with no HUD, or a labeled stand-in while it is pending. */
+.scene { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.scene.pending { background: var(--standin); }
+.scene.pending::after { content: attr(data-note); position: absolute; left: 0; right: 0; top: 47%; text-align: center; font: 600 14px Figtree; color: rgba(255, 255, 255, .8); }
+
+/* Icons: the game's own SVGs (assets/icons) and the proposals in icons/, tinted by currentColor. */
+.i { display: inline-block; flex: none; background: currentColor; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; -webkit-mask-size: contain; }
+
+/* iOS chrome, 390 x 844 (iPhone 17e, safe top 47 / bottom 34, ux §2). */
+.sb { position: absolute; left: 0; right: 0; top: 0; height: 47px; color: var(--sb); z-index: 50; }
+.sb .t { position: absolute; left: 0; width: 132px; top: 15px; text-align: center; font: 600 17px Figtree; letter-spacing: -.2px; }
+.sb .island { position: absolute; left: 135px; top: 11px; width: 120px; height: 35px; border-radius: 18px; background: #000; }
+.sb .r { position: absolute; right: 27px; top: 19px; display: flex; gap: 6px; align-items: center; }
+.home-ind { position: absolute; left: 128px; top: 831px; width: 134px; height: 5px; border-radius: 3px; background: var(--sb); z-index: 50; }
+
+/* Plates sit on the 3D. Text never sits on the scene itself (ux §1). */
+.plate { position: absolute; background: var(--plate); border-radius: var(--plate-r); box-shadow: var(--shadow); }
+.name { font-family: Fraunces, serif; font-weight: var(--name-w); font-size: var(--name-s); line-height: 1.12; font-variation-settings: var(--name-var); letter-spacing: var(--name-ls, 0); color: var(--ink); white-space: nowrap; }
+.info { font: 400 16px/1.35 Figtree; color: var(--ink-muted); white-space: nowrap; }
+.hint { font: 400 16px/1.35 Figtree; color: var(--ink-muted); }
+.ib { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: var(--ib-bg); color: var(--ib-ink, var(--ink)); display: flex; align-items: center; justify-content: center; }
+
+/* Status: always icon + word (+ tone), never color alone (hard rule 7). */
+.pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 11px; border-radius: 22px; border: 2px solid var(--tone); background: var(--tone-tint); font: 600 17px Figtree; color: var(--ink); white-space: nowrap; }
+.pill .i { color: var(--tone); }
+
+/* Buttons */
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 56px; border-radius: 28px; font: 600 17px Figtree; white-space: nowrap; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.secondary { background: var(--btn2-bg); color: var(--ink); border: 1.5px solid var(--outline); }
+.btn.text { background: none; color: var(--ink-muted); height: 44px; }
+
+/* Bars */
+.bar { position: absolute; left: 16px; top: 730px; width: 358px; height: 72px; display: flex; }
+.slot { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 10px; gap: 4px; font: 600 14px/19px Figtree; color: var(--ink); }
+
+/* Sheets */
+.scrim { position: absolute; inset: 0; background: var(--scrim); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sheet); border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .2); }
+.grab { position: absolute; left: 177px; top: 7px; width: 36px; height: 5px; border-radius: 3px; background: var(--outline); opacity: .55; }
+.sh-head { position: absolute; left: 0; right: 0; top: 14px; height: 56px; display: flex; align-items: center; padding: 0 12px 0 24px; }
+.sh-title { font-family: Fraunces, serif; font-weight: var(--title-w); font-size: 24px; font-variation-settings: var(--name-var); color: var(--ink); flex: 1; }
+.sh-head .ib { position: static; }
+
+/* Settings rows */
+.group { background: var(--group-bg); border-radius: var(--group-r); overflow: hidden; box-shadow: var(--group-shadow, none); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px; font: 600 17px/1.25 Figtree; color: var(--ink); }
+.row + .row { border-top: 1px solid var(--sep); }
+.row .sub { font: 400 16px/1.35 Figtree; color: var(--ink-muted); }
+.row .val { font: 400 17px Figtree; color: var(--ink-muted); }
+.row .lead { color: var(--ink-muted); }
+.row.danger { color: var(--ink); }
+.tg { width: 51px; height: 31px; border-radius: 16px; background: var(--tg-off); border: 1.5px solid var(--outline); position: relative; flex: none; }
+.tg::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 25px; height: 25px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
+.tg.on { background: var(--tg-on); border-color: var(--tg-on); }
+.tg.on::after { left: 21.5px; }
+.tg.on::before { content: ""; position: absolute; z-index: 2; left: 29px; top: 9px; width: 9px; height: 5px; border-left: 2.2px solid var(--tg-on); border-bottom: 2.2px solid var(--tg-on); transform: rotate(-45deg); }
+.note { font: 400 16px/1.35 Figtree; color: var(--ink-muted); display: flex; gap: 10px; align-items: flex-start; }
+.fade { position: absolute; left: 0; right: 0; height: 28px; background: linear-gradient(to bottom, transparent, var(--sheet)); }
+
+/* Cards, toasts, tags */
+.card { position: absolute; left: 16px; width: 358px; padding: 20px; background: var(--card); border-radius: var(--card-r); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
+.card h3 { font: 600 20px/1.2 Figtree; color: var(--ink); margin-bottom: 6px; }
+.card p { font: 400 16px/1.35 Figtree; color: var(--ink); }
+.tag { position: absolute; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border-radius: 17px; background: var(--tag-bg); color: var(--tag-ink); font: 600 16px Figtree; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }
+
+/* Annotation callouts (only on the mockup, never in the game) */
+.ann { position: absolute; font: 600 11px/1.25 Figtree; color: #fff; background: #4B2BB8; padding: 3px 7px; border-radius: 9px; z-index: 60; white-space: nowrap; }

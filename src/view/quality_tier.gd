@@ -19,9 +19,35 @@ const SHADER_FRONT_B: String = "res://src/view/shaders/glass_front_b.gdshader"
 const PRIORITY_BACK: int = -1
 const PRIORITY_FRONT: int = 1
 
+## QA's A/B switches (test-plan §7, architecture §18.9): tools/qa/perf_6d_mac.sh sets them by name through
+## tests/perf/perf_switch.gd, and the view reads them live each frame. Release builds ignore them: read them through
+## streams_off() and close_bubbles_off(), never directly. The F3 overlay shows dev_line().
+## - dbg_streams_off: the pour streams (art §25.1) hide, while the pour itself, its grams and its sound go on.
+## - dbg_close_bubbles_off: the close-up bubble layer (art §25.8.6) stays at its 1x look at every zoom.
+static var dbg_streams_off: bool = false
+static var dbg_close_bubbles_off: bool = false
+
 var back_a: ShaderMaterial
 var front_a: ShaderMaterial
 var front_b: ShaderMaterial
+
+
+static func streams_off() -> bool:
+	return dbg_streams_off and OS.is_debug_build()
+
+
+static func close_bubbles_off() -> bool:
+	return dbg_close_bubbles_off and OS.is_debug_build()
+
+
+## The overlay's line for the switches, "" when none is on.
+static func dev_line() -> String:
+	var on: PackedStringArray = []
+	if streams_off():
+		on.append("streams off")
+	if close_bubbles_off():
+		on.append("close bubbles off")
+	return "" if on.is_empty() else "A/B: " + ", ".join(on)
 
 
 ## The tier for a renderer and the player's "reduce effects" setting.

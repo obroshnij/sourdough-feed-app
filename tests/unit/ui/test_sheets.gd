@@ -20,6 +20,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	UiMotion.reduce = false
+	UiMotion.time_scale = 1.0
 	if _ui != null:
 		_ui.set_text_scale(1.0)
 		_ui.get_parent().queue_free()
@@ -32,6 +33,9 @@ func test_every_sheet_fits_at_every_size() -> void:
 		for scale: float in TypeScale.SCALES:
 			_ui = H.mount(_tree.root, device, scale)
 			_ui.apply_snapshot(H.snapshot(&"active"))
+			# D-129 (test-plan OD-57): sheets open and close at 5% speed. The in-loop after_each() below puts
+			# reduce and time_scale back, so set it again for every size. Only the layout is checked here.
+			UiMotion.time_scale = 0.05
 			await H.settle(_tree)
 			for s: Sheet in _ui.sheets.sheets():
 				_ui.sheets.open(s.sheet_id)

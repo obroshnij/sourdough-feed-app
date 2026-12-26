@@ -16,7 +16,8 @@ extends Node
 ##   [feed] <ending> #n        PERF-6C and the 6D smoothness check: every frame from the props coming in to the
 ##                             end of their exit (FeedFrameTrace), with the time at each frame cap and each frame
 ##                             in display refreshes, and after the GPU times the jar's crumb and liquid once the
-##                             props are out (QA-P6-55, PERF-6D point 7).
+##                             props are out (QA-P6-55, PERF-6D point 7). Last, the Feed tap's own frame
+##                             (QA-P6-58) and the CPU cost of the feed's cuts (QA-P6-57).
 
 ## A sheet slides in over 0.30 s and the camera reframes over 0.3 s after it.
 const SHEET_WINDOW_S: float = 0.6
@@ -231,6 +232,11 @@ func _on_feed_draft_changed(_draft: JarDraft, _visuals: VisualParams) -> void:
 		_feed = FeedFrameTrace.new("", DisplayServer.screen_get_refresh_rate())
 		_feed_ending = &""
 		FeedFrameTrace.set_measuring(get_viewport(), true)
+		# QA-P6-58: this is the Feed tap's frame, so its interval runs from the last frame drawn before it.
+		_feed.start_after(_last_us)
+		# QA-P6-57: World began the feed on this same signal and made the feed's two cut records.
+		_feed.cut_begin = world.feed_cut_begin
+		_feed.cut_end = world.feed_cut_end
 	# World begins the feed (and stages it) on this same signal, before this probe hears it.
 	if _feed != null and world.staged_place() != &"":
 		_feed.staged = true

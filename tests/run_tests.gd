@@ -4,8 +4,11 @@ extends SceneTree
 ## Holds no test logic, and uses preload paths only, so it parses without the class cache.
 ##
 ## User args after `--`: --filter=<substring of "file::test">, --seeds=<n> (default 100),
-## --update-golden (refused when CI=1).
-## Output: one PASS, SKIP or FAIL line per test (a FAIL may add indented detail lines),
+## --update-golden (refused when CI=1), --shard=<i>/<n> (OD-57: run.sh runs tests/perf/ alone first, then n shards
+## at once, each in its own process and user:// folder; shard i of n runs every non-perf file whose place in the
+## sorted list is i - 1 modulo n, so every file runs in exactly one shard).
+## Output: one PASS, SKIP or FAIL line per test (a FAIL may add indented detail lines; a PASS ends with its time,
+## "(<n> checks) in <ms> ms"), then the SLOW lines (OD-57: the slowest tests and files, each with its wall time),
 ## then exactly `RESULT: <n> passed, <m> failed, <k> skipped` as the last line.
 
 const LoggerScript := preload("res://tests/lib/error_logger.gd")
@@ -15,6 +18,8 @@ const TEST_ROOT := "res://tests"
 ## Timing tests run first, in a fresh process. Measured 2026-11-27: the 14-day catch-up took a median of
 ## about 228 ms alone but 256 to 283 ms after the ~300 other tests in the same process.
 const RUN_FIRST_DIR := "res://tests/perf/"
+## OD-57: how many of the slowest tests and files the SLOW lines name.
+const SLOW_SHOWN := 20
 
 var _logger: LoggerScript
 var _passed: int = 0
@@ -22,6 +27,12 @@ var _failed: int = 0
 var _skipped: int = 0
 var _filter: String = ""
 var _config: Dictionary = {"seeds": 100, "update_golden": false}
+## OD-57: 0 when not sharded, else this process's shard (1 to _shards).
+var _shard: int = 0
+var _shards: int = 0
+## OD-57: [ms, "path::name"] per test run (before_each to after_each), and [ms, path] per file (load to last test).
+var _test_ms: Array[Array] = []
+var _file_ms: Array[Array] = []
 
 
 func _initialize() -> void:
@@ -45,11 +56,14 @@ func _run_all() -> void:
 		for path: String in paths:
 			if not path.begins_with(RUN_FIRST_DIR):
 				ordered.append(path)
+		if _shards > 0:
+			ordered = _shard_files(ordered)
 		for path: String in ordered:
 			await _run_file(path)
 		var stray: PackedStringArray = _logger.take()
 		if not stray.is_empty():
 			_record_fail("<runner>", "<outside any test>", stray)
+		_print_slowest()
 	print("Ran %d tests in %.1f s" % [_passed + _failed + _skipped,
 			(Time.get_ticks_msec() - started_ms) / 1000.0])
 	print("RESULT: %d passed, %d failed, %d skipped" % [_passed, _failed, _skipped])
@@ -66,16 +80,45 @@ func _parse_args(args: PackedStringArray) -> String:
 			if not value.is_valid_int() or value.to_int() < 1:
 				return "--seeds needs a positive integer, got \"%s\"" % value
 			_config["seeds"] = value.to_int()
+		elif arg.begins_with("--shard="):
+			var parts: PackedStringArray = arg.trim_prefix("--shard=").split("/")
+			if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int() \
+					or parts[1].to_int() < 1 or parts[0].to_int() < 1 or parts[0].to_int() > parts[1].to_int():
+				return "--shard needs <i>/<n> with 1 <= i <= n, got \"%s\"" % arg.trim_prefix("--shard=")
+			_shard = parts[0].to_int()
+			_shards = parts[1].to_int()
 		elif arg == "--update-golden":
 			if OS.get_environment("CI") == "1":
 				return "--update-golden is refused when CI=1"
 			_config["update_golden"] = true
 		else:
-			return "unknown argument \"%s\" (known: --filter=, --seeds=, --update-golden)" % arg
+			return "unknown argument \"%s\" (known: --filter=, --seeds=, --update-golden, --shard=)" % arg
 	return ""
 
 
+## OD-57: this shard's files. tests/perf/ never runs in a shard (run.sh runs it alone first, R-2); every other file
+## goes to exactly one shard, by its place in the sorted list modulo the shard count.
+func _shard_files(ordered: PackedStringArray) -> PackedStringArray:
+	var mine: PackedStringArray = PackedStringArray()
+	var i: int = 0
+	for path: String in ordered:
+		if path.begins_with(RUN_FIRST_DIR):
+			continue
+		if i % _shards == _shard - 1:
+			mine.append(path)
+		i += 1
+	return mine
+
+
 func _run_file(path: String) -> void:
+	var started_us: int = Time.get_ticks_usec()
+	await _run_file_tests(path)
+	var ms: float = (Time.get_ticks_usec() - started_us) / 1000.0
+	if ms >= 1.0:
+		_file_ms.append([ms, path])
+
+
+func _run_file_tests(path: String) -> void:
 	var script: GDScript = load(path) as GDScript
 	var load_errors: PackedStringArray = _logger.take()
 	if script == null or not script.can_instantiate():
@@ -116,10 +159,13 @@ func _run_file(path: String) -> void:
 
 
 func _run_test(path: String, instance: CaseScript, name: String) -> void:
+	var started_us: int = Time.get_ticks_usec()
 	instance._begin_test(_config.duplicate())
 	await instance.before_each()
 	await instance.call(name)
 	await instance.after_each()
+	var ms: float = (Time.get_ticks_usec() - started_us) / 1000.0
+	_test_ms.append([ms, "%s::%s" % [path, name]])
 	var outcome: Dictionary = instance._end_test(_logger.take())
 	var failures: PackedStringArray = outcome["failures"]
 	var skip_reason: String = outcome["skip"]
@@ -133,7 +179,7 @@ func _run_test(path: String, instance: CaseScript, name: String) -> void:
 		_record_fail(path, name, PackedStringArray(["no checks: a test must assert through check*()"]))
 	else:
 		_passed += 1
-		print("PASS %s::%s (%d checks)" % [path, name, checks])
+		print("PASS %s::%s (%d checks) in %d ms" % [path, name, checks, roundi(ms)])
 
 
 func _record_fail(path: String, test: String, messages: PackedStringArray) -> void:
@@ -144,6 +190,24 @@ func _record_fail(path: String, test: String, messages: PackedStringArray) -> vo
 		print("    " + messages[i].replace("\n", "\n    "))
 	if messages.size() > 20:
 		print("    ... and %d more" % (messages.size() - 20))
+
+
+## OD-57: the slowest tests and files, before the Ran and RESULT lines. A file's time includes loading it.
+func _print_slowest() -> void:
+	var total: float = 0.0
+	for row: Array in _file_ms:
+		total += float(row[0])
+	if total <= 0.0:
+		return
+	_test_ms.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	_file_ms.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	print("SLOW tests, the %d slowest of %d (%.1f s in all files):" % [mini(SLOW_SHOWN, _test_ms.size()),
+			_test_ms.size(), total / 1000.0])
+	for i: int in mini(SLOW_SHOWN, _test_ms.size()):
+		print("SLOW test %8.0f ms %4.1f%% %s" % [_test_ms[i][0], 100.0 * float(_test_ms[i][0]) / total, _test_ms[i][1]])
+	print("SLOW files, the %d slowest of %d:" % [mini(SLOW_SHOWN, _file_ms.size()), _file_ms.size()])
+	for i: int in mini(SLOW_SHOWN, _file_ms.size()):
+		print("SLOW file %8.0f ms %4.1f%% %s" % [_file_ms[i][0], 100.0 * float(_file_ms[i][0]) / total, _file_ms[i][1]])
 
 
 func _extends_case(script: Script) -> bool:

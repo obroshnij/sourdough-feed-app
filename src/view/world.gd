@@ -22,6 +22,18 @@ const SKY_SHADER: String = "res://src/view/shaders/kitchen_sky.gdshader"
 ## before the camera leaves, so the lid is out of the way before the camera passes the rim. Checked frame
 ## by frame in tests/unit/view/test_lid_sight.gd.
 const LID_LEAD_T: float = 1.5
+## D-133: the peek's whole trip (0 to 2) takes the holders' automatic trip time, JarLid.UNSCREW_S + CARRY_S.
+const PEEK_S: float = JarLid.UNSCREW_S + JarLid.CARRY_S
+## The turn to a framed spot (§18.7), by camera preset, in degrees (any whole turn of it, the short way).
+## `big_bubble` has no framing view yet, so it has no row.
+const SPOT_TURNS: Dictionary[StringName, float] = {&"mold": 0.0}
+## The bubbles close-up turns the jar to side mask v2's column of big top-rank voids when big_bubble shows them
+## (art §25.9.2: 175, 160 to 190 all work). Nearly a half turn, so 0.9 s, a cut under reduce motion. Skipped on the
+## wrap mask, where no turn beats 0.
+const BUBBLE_SPOT_DEG: float = 175.0
+const BUBBLE_TURN_S: float = 0.9
+## A start over's turn back to 0 (ux §26.7: the jar crossfades to the empty jar over 300 ms).
+const RESET_TURN_S: float = 0.3
 ## T1's frame cap hold (Bus.frame_cap_held, wave 2) and the view's source name in it.
 const FRAME_CAP_HELD: StringName = &"frame_cap_held"
 const FRAME_CAP_SOURCE: StringName = &"view"
@@ -45,7 +57,8 @@ const HIT_RIM_SAMPLES: int = 32
 ## mount the UI at a device size inside the 64 x 64 headless window, so they set it.
 var screen_h_pt: float = 0.0
 
-@onready var jar: JarView = $Jar
+## JarAnchor (position, lift, tip). Its child JarTurn holds the yaw (architecture §18.7).
+@onready var jar: JarView = $JarAnchor
 @onready var rig: OrbitCamera = $CameraRig
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var key_light: DirectionalLight3D = $KeyLight
@@ -55,11 +68,15 @@ var screen_h_pt: float = 0.0
 var renderer: String = ""
 var look: ViewLook
 var tier: QualityTier.Tier = QualityTier.Tier.A
+## The share card's picture (Bus.jar_picture_requested, architecture §18.2).
+var share: ShareCapture = null
 var reduce_effects: bool = false
 var reduce_motion: bool = false
 ## Live easing toward Session's VisualParams, and the feed sequence on top of it.
 var easer := VisualEaser.new()
 var feed := FeedMoment.new()
+## A feed that spilled and whose fresh run hasn't started to flow yet (_hold_fresh_spill).
+var _spill_fresh: bool = false
 var wisps: SmellWisps
 var dust: CPUParticles3D
 var _band_from: float = -1.0
@@ -102,6 +119,19 @@ var cut_left: float = 0.0
 var _cut_s: float = 0.0
 var _cut_layer: CanvasLayer
 var _cut_rect: TextureRect
+## QA-P6-57: the cut's frame copied on the GPU (the Mobile renderer), a RenderingDevice texture shown through
+## a Texture2DRD, kept until the fade ends. Invalid and null between cuts.
+var _snap_rd: RID = RID()
+var _snap_tex: Texture2DRD = null
+## Dev seam (feed_pace's --cut=readback, cut_timing): take the cut's frame by a readback even where the GPU copy
+## works, to time the two side by side. Never set by the game.
+static var cut_by_readback: bool = false
+## QA-P6-57: what the last hand feed's cuts cost on the CPU, at the Feed tap (staging the counter) and at the
+## ending, for the dev probes' [feed] line. New ones at each feed's start.
+var feed_cut_begin := CutCost.new()
+var feed_cut_end := CutCost.new()
+## Where _on_cut adds its parts while one of those moments runs, else null.
+var _cut_cost: CutCost = null
 
 ## 6B: the held jar and the screw lid (architecture §15.3, §15.7). World owns the one instance of each.
 var hold := JarHold.new()
@@ -125,6 +155,14 @@ var _pending_kinds: Array[StringName] = []
 var _lid_wait: StringName = &""
 ## The view lets go of the lid once the camera no longer looks through where it was.
 var _view_letting_go: bool = false
+## D-133 (D-079 amended for the view): the mold close-up's peek. When no pitch down to MOLD_PITCH_MIN sees the
+## top past the locked lid (a fill above about 142 mm), the view lifts the lid off along the trip's path with no
+## twist and no sound, and the camera looks at the real top. JarLid stays on and locked: no events, no
+## Bus.lid_changed, no gestures, no spoon, no wisps. _peek_t is the trip position shown (0 on, 2 at its spot).
+var _peek_t: float = 0.0
+var _peek_goal: float = 0.0
+## The mold close-up waiting for the peek to clear the rim before the camera leaves.
+var _peek_wait: StringName = &""
 ## The spoon waits for the lid to be off; it holds the lid while it runs.
 var _spoon_waiting: bool = false
 var _spoon_holding: bool = false
@@ -138,6 +176,13 @@ var _jar_dirty: bool = true
 var _jar_xz_shown: Vector2 = Vector2.INF
 var _lid_t_shown: float = -1.0
 var _lid_jar_shown: Transform3D = Transform3D()
+## The jar's turn and the lid's own yaw last shown: a lid that lies still is rewritten as the jar turns under it.
+var _lid_turn_shown: Vector2 = Vector2.ZERO
+## The screw lid's yaw (degrees) on top of the jar's turn while it's on, and its own yaw where it lies once
+## it's off (§18.7: the lid turns with the jar only while it's on). Each follows the other: the lid set down
+## keeps the yaw it had on the jar, and goes back on at the yaw it lies at, so a carry never spins it.
+var _lid_yaw_deg: float = 0.0
+var _lid_rest_yaw_deg: float = 0.0
 var _lid_moved: bool = false
 var _lid_state_shown: StringName = JarLid.ON
 var _moldy: bool = false
@@ -156,14 +201,15 @@ var _hf_stored: VisualParams = null
 var _hf_before: VisualParams = null
 ## The real place while a hand feed is staged on the counter (view only), else &"".
 var _staged_from: StringName = &""
-## The tip last given to the starter's shaders (JarView.set_tip).
+## The tip last given to the starter's shaders (JarView.set_tip), and the turn it was given at.
 var _tip_shown: float = 0.0
+var _tip_turn_shown: float = 0.0
 
 
 func _ready() -> void:
 	renderer = RenderingServer.get_current_rendering_method()
 	look = ViewLook.for_renderer(renderer)
-	jar.bind($Jar/Model as Node3D)
+	jar.bind($JarAnchor/JarTurn/Model as Node3D)
 	jar.bind_wall($Wall as Node3D)
 	var places_root: Node3D = get_node_or_null(^"Places") as Node3D
 	if places_root != null:
@@ -176,8 +222,9 @@ func _ready() -> void:
 	rig.tapped.connect(_on_tapped)
 	rig.double_tapped.connect(_on_double_tapped)
 	rig.cut.connect(_on_cut)
-	rig.held_turned.connect(_on_held_turned)
-	rig.held_turn_released.connect(_on_held_turn_released)
+	rig.jar_turned.connect(_on_jar_turned)
+	rig.jar_turn_released.connect(_on_jar_turn_released)
+	rig.jar_turn_stopped.connect(stop_turn)
 	rig.lid_dragged.connect(_on_lid_dragged)
 	rig.lid_released.connect(_on_lid_released)
 	rig.held_zoom_changed.connect(_on_held_zoom_changed)
@@ -190,6 +237,11 @@ func _ready() -> void:
 	audio = JarAudio.new()
 	audio.name = "Audio"
 	add_child(audio)
+	# Phase 8 share card (architecture §18.2 step 2): draws its own jar in its own World3D on request.
+	share = ShareCapture.new()
+	share.name = "ShareCapture"
+	share.world = self
+	add_child(share)
 	jar.pops.popped.connect(audio.play_pop)
 	_make_hand_feed()
 	var bus: Node = get_node_or_null(^"/root/Bus")
@@ -203,6 +255,7 @@ func _ready() -> void:
 		bus.connect(&"feed_moment", _on_feed_moment)
 		bus.connect(&"feedback", audio.on_feedback)
 		bus.connect(&"event_presented", audio.on_event)
+		bus.connect(&"event_presented", _on_event_presented)
 		bus.connect(&"starter_tapped", _on_starter_tapped)
 		bus.connect(&"smell_moment_started", _on_smell_started)
 		bus.connect(&"smell_moment_finished", _on_smell_finished)
@@ -300,6 +353,8 @@ func set_night(n: float) -> void:
 	if _sky_mat != null:
 		_sky_mat.set_shader_parameter(&"energy", look.sky_energy * lerpf(float(pl["sky"]), 1.0, night) * lerpf(1.0, look.night_sky, night))
 		_sky_mat.set_shader_parameter(&"window_energy", 0.6 * lerpf(float(pl["window"]), 1.0, night) * (1.0 - night))
+		_sky_mat.set_shader_parameter(&"top_color", (pl["sky_top"] as Color).lerp(PlacePresets.NIGHT_SKY_TOP, night))
+		_sky_mat.set_shader_parameter(&"bottom_color", (pl["sky_bottom"] as Color).lerp(PlacePresets.NIGHT_SKY_BOTTOM, night))
 	if jar.quality != null:
 		jar.quality.set_shared(&"reflection_strength", look.glass_reflection * lerpf(float(pl["glass"]), 1.0, night) * lerpf(1.0, 0.5, night))
 	if jar.counter_mat != null:
@@ -341,10 +396,13 @@ func set_reduce_motion(on: bool) -> void:
 	hold.reduce_motion = on
 	lid.reduce_motion = on
 	jar.set_motion(not on)
+	if hand_feed != null:
+		hand_feed.reduce_motion = on
 
 
 ## Shows a VisualParams at once (first show, scrubber, captures), with no easing.
 func set_visuals(p: VisualParams) -> void:
+	_spill_fresh = false
 	easer.set_goal(p)
 	easer.snap()
 	_show(easer.shown)
@@ -358,7 +416,32 @@ func follow_visuals(p: VisualParams) -> void:
 		# The fed fields jump; the band snap waits for T1's settle beat (or the timeout).
 		if _band_from < 0.0:
 			_band_from = easer.shown.level_m
-		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth"])
+		# The table heights (surface_m, hooch_m) move with level_m and rise, the feed wipes the smear, and the side
+		# bubbles start over with the fresh paste.
+		easer.snap_fields([&"level_m", &"rise", &"lumps", &"peak_line", &"streak_amount", &"hooch_depth",
+				&"surface_m", &"hooch_m", &"spill_g", &"spill_dry", &"side_density", &"side_size"])
+
+
+## The smear's timing (art §25.8.1, the coordinator's ruling of 2026-12-23). A spill that happens now, while you
+## watch or from the feed that spilled, eases in and flows down. On boot, resume, a place change and the end of a
+## time-lapse the smear jumps to the sim's state, so an old spill never plays as new. spill_dry moves with
+## spill_g (VisualEaser.SPILL_FIELDS). Boot and the time-lapse's end snap everything (set_visuals).
+func _snap_spill() -> void:
+	_spill_fresh = false
+	easer.snap_fields(VisualEaser.SPILL_FIELDS)
+	if time_lapse == null:
+		_show(easer.shown)
+
+
+## A feed that spilled: its fresh run waits at 0 g while the smear hides (the props, the settle beat), then eases
+## in from nothing once it shows again.
+func _hold_fresh_spill() -> void:
+	if not _spill_fresh:
+		return
+	if (hand_feed != null and hand_feed.active) or feed.active():
+		easer.restart_fields({&"spill_g": 0.0, &"spill_dry": float(easer.goal.spill_dry)})
+	else:
+		_spill_fresh = false
 
 
 ## Moves the jar to a place (art-direction.md §19.4): the set and lights cross-fade while the jar
@@ -367,6 +450,7 @@ func set_place(id: StringName, animated: bool) -> void:
 	id = PlacePresets.resolve(id)
 	if id == place and _move_t < 0.0:
 		return
+	_snap_spill()
 	_place_from = _place_now.duplicate()
 	_place_to = PlacePresets.preset(id)
 	place = id
@@ -427,23 +511,26 @@ func _set_wall_textures() -> void:
 
 # ------------------------------------------------------------------ the jar's transform
 
-## The only writer of the Jar's transform (§15.4): the place move's height composed with the hold. Also
-## moves what follows the jar: Tier B's axis, the counter's shadow and ring, the camera's held jar and
-## the lid. Runs only on frames where something moved.
+## The only writer of the jar's transform (§15.4, §18.7): JarAnchor gets the place move's height composed with
+## the hold's lift (and the hooch tip), JarTurn the hold's turn. Also moves what follows the jar: Tier B's
+## axis, the counter's shadow and ring, the camera's held jar and the lid. Runs only on frames where something
+## moved.
 func _apply_jar_transform() -> void:
 	_jar_dirty = false
 	var on_scale: float = hand_feed.lift_m() if hand_feed != null else 0.0
-	var xf := Transform3D(hold.basis(), Vector3(0.0, _place_y + on_scale, 0.0) + hold.offset())
+	jar.set_turn(hold.basis())
+	var xf := Transform3D(Basis.IDENTITY, Vector3(0.0, _place_y + on_scale, 0.0) + hold.offset())
 	var tip: float = hand_feed.tip_deg() if hand_feed != null else 0.0
 	if tip != 0.0:
 		# The hooch pour tips the jar about the rounded base edge toward the bowl (art §24.4, Spot_Tip_Pivot).
 		var pv: Vector3 = hand_feed.tip_pivot()
 		xf = Transform3D(Basis(Vector3.BACK, deg_to_rad(tip)), pv) * Transform3D(Basis.IDENTITY, -pv) * xf
 	jar.transform = xf
-	if tip != _tip_shown:
-		# The starter's surface and the hooch stay level with the world while the glass tips.
+	if tip != _tip_shown or (tip != 0.0 and hold.turn_deg != _tip_turn_shown):
+		# The starter's surface and the hooch stay level with the world while the glass tips, at any turn.
 		_tip_shown = tip
-		jar.set_tip(tip)
+		_tip_turn_shown = hold.turn_deg
+		jar.set_tip(tip, hold.turn_deg)
 	var xz := Vector2(jar.position.x, jar.position.z)
 	if xz != _jar_xz_shown:
 		_jar_xz_shown = xz
@@ -554,7 +641,7 @@ func _step_hold(delta: float) -> void:
 func lift_allowed() -> bool:
 	return hold_allowed and _live and time_lapse == null and not _demo and _sheets_open == 0 and _move_t < 0.0 \
 			and not covered and rig.focus_target == &"" and not _smelling and not feed.active() and not spoon.active() \
-			and not _spoon_waiting and _lid_wait == &"" and not lid.is_busy() \
+			and not _spoon_waiting and _lid_wait == &"" and not lid.is_busy() and not peeking() and _peek_wait == &"" \
 			and (lid.on_jar() or lid.at_rest()) and not hand_feed.showing()
 
 
@@ -621,7 +708,7 @@ func _lid_gestures_ok() -> bool:
 		allowed = true
 	lid.blocked = not (allowed and hold.is_on_counter() and not hold.is_moving() and _sheets_open == 0 \
 			and time_lapse == null and not covered and _move_t < 0.0 and rig.focus_target == &"")
-	return jar.lid_cover() != &"" and lid.can_gesture()
+	return jar.lid_cover() != &"" and lid.can_gesture() and not peeking() and _peek_wait == &""
 
 
 ## A single tap: a poke or a tink on the jar, a lid tap's assist after the double tap window, and while
@@ -682,14 +769,53 @@ func _step_lid_tap() -> void:
 		lid.assist(lid.tap_direction_open())
 
 
-func _on_held_turned(dx_pt: float) -> void:
+## The horizontal part of a one-finger drag (OrbitCamera.jar_turned): turns the jar on the counter or held
+## (§18.7, ux §26.8). The camera only sends it outside focus presets, feeds and hold moves.
+func _on_jar_turned(dx_pt: float) -> void:
 	hold.drag_turn(dx_pt)
 	_jar_dirty = true
 
 
-func _on_held_turn_released(vel_pt_s: float) -> void:
+func _on_jar_turn_released(vel_pt_s: float) -> void:
 	hold.release_turn(vel_pt_s)
 	_jar_dirty = true
+
+
+## Stops the jar's spin: a press, and every camera move (inspect, "Show me", the mold close-up, smell, an
+## event, a feed and an attention sheet; §18.7, mechanics §17.6). A Turn step or a spot turn keeps going.
+func stop_turn() -> void:
+	hold.stop_turn()
+
+
+## Turns the jar back to 0, art's composed facing (§18.6: the jar empties on a start over, and after a mold
+## discard), the short way over RESET_TURN_S, or at once with reduce motion. The lid on it goes back to its
+## own 0 with it. Public, so a later wave can call it directly.
+func reset_turn() -> void:
+	hold.reset_turn(RESET_TURN_S)
+	_lid_yaw_deg = 0.0
+	_jar_dirty = true
+
+
+## A view that frames a spot on the jar turns the jar to it over the camera's own move (§18.7): the mold
+## close-up's colonies were placed and reviewed at turn 0 (D-023, rule 5: the mold must be seen).
+func _turn_to_spot(preset: StringName) -> void:
+	if preset == &"bubbles" and bubble_turn_wanted():
+		hold.turn_to(BUBBLE_SPOT_DEG, 0.0 if reduce_motion else BUBBLE_TURN_S)
+		_jar_dirty = true
+		return
+	if not SPOT_TURNS.has(preset):
+		return
+	hold.turn_to(SPOT_TURNS[preset], 0.0 if reduce_motion else OrbitCamera.FOCUS_S)
+	_jar_dirty = true
+
+
+## The bubbles close-up's turn (art §25.9.2): only with side mask v2 bound and the big bubble on.
+func bubble_turn_wanted() -> bool:
+	return jar.side_mask_v2 and jar.visuals != null and jar.visuals.big_bubble > 0.0
+
+
+func _on_event_presented(_event_id: StringName, _tier: StringName) -> void:
+	stop_turn()
 
 
 func _on_held_zoom_changed(can_in: bool, can_out: bool) -> void:
@@ -711,7 +837,7 @@ func jar_hit_rect() -> Rect2:
 ## The lid on the jar (seated or unscrewing, before it lifts clear) plus 8 pt. Empty when there is none.
 func lid_hit_rect() -> Rect2:
 	var cover: StringName = jar.lid_cover()
-	if cover == &"" or lid.t > 1.0 + JarLid.LIFT_U:
+	if cover == &"" or lid.t > 1.0 + JarLid.LIFT_U or peeking():
 		return Rect2()
 	var mi: MeshInstance3D = jar.covers[cover]
 	return _projected_rect(mi.global_transform, mi.get_aabb())
@@ -753,8 +879,8 @@ func hit_test(origin: Vector3, dir: Vector3) -> StringName:
 	var d: Vector3 = (inv.basis * dir).normalized()
 	if _ray_lid_on_jar(o, d) >= 0.0:
 		return &"lid"
-	var top: float = jar.floor_y + JarGeometry.surface_top_m(jar.visuals.level_m, jar.visuals.rise, jar.visuals.dome) \
-			+ JarGeometry.feed_layers_m(jar.visuals)
+	var top: float = jar.floor_y + minf(JarGeometry.surface_top_m(jar.visuals.level_m, jar.visuals.rise, jar.visuals.dome,
+			jar.visuals.surface_m) + JarGeometry.feed_layers_m(jar.visuals), JarGeometry.BRIM_H_M)
 	var t_starter: float = _ray_cylinder(o, d, JarGeometry.STARTER_RADIUS_M, jar.floor_y, top)
 	var t_glass: float = _ray_cylinder(o, d, JarGeometry.OUTER_RADIUS_M, 0.0, JarGeometry.HEIGHT_M)
 	var t_rest: float = _ray_lid_rest(origin, dir.normalized())
@@ -861,7 +987,7 @@ func _carry_path() -> PackedVector2Array:
 	var cover: StringName = jar.lid_cover()
 	var cam: Camera3D = rig.camera
 	var j: Transform3D = jar.transform
-	var seat: Transform3D = j * jar.seated_lid(cover) * lid.seat_offset(1.0) if cover != &"" else j
+	var seat: Transform3D = j * _lid_yaw() * jar.seated_lid(cover) * lid.seat_offset(1.0) if cover != &"" else j
 	return PackedVector2Array([cam.unproject_position(lid_rest().origin), cam.unproject_position(seat.origin)])
 
 
@@ -915,31 +1041,52 @@ func _on_lid_requested(open: bool) -> void:
 func _apply_lid_pose() -> void:
 	var j: Transform3D = jar.transform
 	var rattle: float = lid.rattle_deg()
+	# D-133: the peek shows its own trip position on a lid JarLid keeps on.
+	var trip_t: float = _peek_t if _peek_t > 0.0 else lid.t
+	_follow_lid_yaw(trip_t)
 	var rest: Transform3D = lid_rest()
-	if is_equal_approx(lid.t, _lid_t_shown) and j.is_equal_approx(_lid_jar_shown) and rattle == 0.0 and not lid.is_rattling() \
-			and rest.is_equal_approx(_lid_rest_shown) and lid.hover_k == _lid_hover_shown:
+	rest.basis = Basis(Vector3.UP, deg_to_rad(_lid_rest_yaw_deg)) * rest.basis
+	if is_equal_approx(trip_t, _lid_t_shown) and j.is_equal_approx(_lid_jar_shown) and rattle == 0.0 and not lid.is_rattling() \
+			and rest.is_equal_approx(_lid_rest_shown) and lid.hover_k == _lid_hover_shown \
+			and Vector2(hold.turn_deg, _lid_yaw_deg) == _lid_turn_shown:
 		return
-	_lid_moved = not is_equal_approx(lid.t, _lid_t_shown) or lid.hover_k != _lid_hover_shown
-	_lid_t_shown = lid.t
+	_lid_moved = not is_equal_approx(trip_t, _lid_t_shown) or lid.hover_k != _lid_hover_shown
+	_lid_t_shown = trip_t
 	_lid_jar_shown = j
+	_lid_turn_shown = Vector2(hold.turn_deg, _lid_yaw_deg)
 	_lid_rest_shown = rest
 	_lid_hover_shown = lid.hover_k
 	var poses: Dictionary[StringName, Transform3D] = {}
 	for cover: StringName in JarView.LID_COVERS:
 		if not jar.covers.has(cover):
 			continue
-		var w: Transform3D = lid.world_pose(lid.t, j * jar.seated_lid(cover), rest)
+		var seated: Transform3D = j * _lid_yaw() * jar.seated_lid(cover)
+		var w: Transform3D = lid.peek_pose(_peek_t, seated, rest) if _peek_t > 0.0 else lid.world_pose(lid.t, seated, rest)
 		if rattle != 0.0:
 			w.basis = w.basis * Basis(Vector3.UP, deg_to_rad(rattle))
 		poses[cover] = w
 	jar.set_lid_poses(poses, j)
 	if jar.counter_mat != null:
-		jar.counter_mat.set_shader_parameter(&"lid_seated_k", lid.seated_shadow_k())
+		jar.counter_mat.set_shader_parameter(&"lid_seated_k", lid.seated_shadow_k(trip_t))
 		var h: float = 0.0
 		if poses.has(&"loose_lid"):
 			h = poses[&"loose_lid"].origin.y - rest.origin.y
-		jar.counter_mat.set_shader_parameter(&"lid_rest_k", lid.rest_shadow_k(h))
+		jar.counter_mat.set_shader_parameter(&"lid_rest_k", lid.rest_shadow_k(h, trip_t))
 	rig.set_held_jar(jar.position, lid.is_off())
+
+
+## §18.7: the lid on the jar turns with it, so where it would lie follows the turn; once it's off, it lies
+## still, and the yaw it would go back on at follows the jar instead. Wrapped, so the numbers stay small.
+func _follow_lid_yaw(trip_t: float) -> void:
+	if trip_t <= 1.0 + JarLid.LIFT_U:
+		_lid_rest_yaw_deg = wrapf(hold.turn_deg + _lid_yaw_deg, -180.0, 180.0)
+	else:
+		_lid_yaw_deg = wrapf(_lid_rest_yaw_deg - hold.turn_deg, -180.0, 180.0)
+
+
+## The lid's own yaw on the jar, about the jar's axis, in the anchor's space (before JarTurn's turn).
+func _lid_yaw() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(_lid_yaw_deg)), Vector3.ZERO)
 
 
 ## Each frame: the lid's time, the holders' waits (a view's camera, the spoon, the wisps, the dust), its
@@ -950,6 +1097,7 @@ func _step_lid(delta: float) -> void:
 	# 6D (architecture §17.5): with anything loose a carried lid hovers over the mouth for the close stir.
 	lid.hover = hand_feed != null and hand_feed.active and hand_feed.draft != null and hand_feed.draft.loose_g() > 0.0
 	lid.step(delta)
+	_step_peek(delta)
 	if hand_feed != null:
 		# The mouth is clear once the lid is lifted off the neck (a carry, or at rest on its spot).
 		hand_feed.lid_off = lid.t >= 1.0 + JarLid.LIFT_U - 1e-4 and not lid.hovering()
@@ -1070,6 +1218,7 @@ func _run_pending() -> void:
 ## Focus requests and reframes wait for a lift to end (§19.4, at most 1.3 s), and for a held jar to be
 ## put back (§15.6).
 func _on_focus_requested(target: StringName) -> void:
+	stop_turn()
 	if not hold.is_on_counter():
 		_unqueue(&"focus")
 		_put_back_then(&"focus", _on_focus_requested.bind(target))
@@ -1101,7 +1250,20 @@ func _focus(target: StringName) -> void:
 	# Rig space is jar space here: a focus waits for a place move and a hold to end, so the jar is at the origin.
 	rig.lid_box = jar.lid_rest_box()
 	_lid_wait = &""
-	if _needs_lid(_camera_preset(target)):
+	_peek_wait = &""
+	var preset: StringName = _camera_preset(target)
+	if _needs_peek(preset):
+		rig.mold_peek = true
+		_peek_goal = 2.0
+		if reduce_motion:
+			_peek_t = 2.0
+		if _peek_t < LID_LEAD_T:
+			_peek_wait = target
+			return
+		_go(target)
+		return
+	_end_peek()
+	if _needs_lid(preset):
 		_view_letting_go = false
 		lid.hold(&"view")
 		if lid.t < LID_LEAD_T and not lid.locked:
@@ -1116,7 +1278,10 @@ func _focus(target: StringName) -> void:
 func _go(target: StringName) -> void:
 	# A reduce-motion lid jumped in _focus: show it where it is before the camera's cut.
 	_apply_lid_pose()
-	rig.focus(_camera_preset(target))
+	var preset: StringName = _camera_preset(target)
+	stop_turn()
+	_turn_to_spot(preset)
+	rig.focus(preset)
 	if target == &"top" and not empty_jar and jar.visuals.mold <= 0.0:
 		lid.hold(&"spoon")
 		_spoon_holding = true
@@ -1130,7 +1295,7 @@ func _start_spoon_when_open() -> void:
 		return
 	_spoon_waiting = false
 	var v: VisualParams = jar.visuals
-	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome), v.tint, reduce_motion)
+	spoon.start(jar.floor_y + JarGeometry.surface_top_m(v.level_m, v.rise, v.dome, v.surface_m), v.tint, reduce_motion)
 
 
 ## Back to the free orbit. The camera goes first; the view lets go of the lid once the camera no longer
@@ -1139,6 +1304,7 @@ func _release() -> void:
 	_stop_spoon()
 	_lid_wait = &""
 	rig.release_focus()
+	_end_peek()
 	if lid.holders.has(&"view"):
 		if reduce_motion:
 			lid.let_go(&"view")
@@ -1169,6 +1335,41 @@ func _crosses_lid(preset: StringName) -> bool:
 ## The lid comes off for such a preset. Never at mold, where the jar stays closed, nor in an empty jar.
 func _needs_lid(preset: StringName) -> bool:
 	return not empty_jar and jar.visuals.mold <= 0.0 and _crosses_lid(preset)
+
+
+## D-133: the mold close-up lifts the locked screw lid only when even its lowest pitch can't see the top past it.
+func _needs_peek(preset: StringName) -> bool:
+	return preset == &"mold" and not empty_jar and jar.visuals.mold > 0.0 and jar.lid_cover() != &"" \
+			and lid.is_on() and rig.mold_blocked()
+
+
+## The peek goes back on as the camera releases: from wherever it is, the way it came (a cancel mid-lift puts it
+## straight back), or at once with reduce motion.
+func _end_peek() -> void:
+	_peek_wait = &""
+	_peek_goal = 0.0
+	rig.mold_peek = false
+	if reduce_motion and _peek_t > 0.0:
+		_peek_t = 0.0
+		_apply_lid_pose()
+
+
+## The peek's step: toward its goal at the trip's pace. It drops when the close-up is no longer the mold one or
+## the jar is no longer moldy (a discard), and the camera leaves once it is LID_LEAD_T along.
+func _step_peek(delta: float) -> void:
+	if _peek_goal > 0.0 and _peek_wait == &"" and (rig.focus_target != &"mold" or empty_jar or jar.visuals.mold <= 0.0):
+		_end_peek()
+	if _peek_t != _peek_goal:
+		_peek_t = move_toward(_peek_t, _peek_goal, delta * 2.0 / PEEK_S)
+	if _peek_wait != &"" and _peek_t >= LID_LEAD_T:
+		var target: StringName = _peek_wait
+		_peek_wait = &""
+		_go(target)
+
+
+## True while the mold close-up's peek is off the jar or moving (D-133).
+func peeking() -> bool:
+	return _peek_t > 0.0 or _peek_goal > 0.0
 
 
 ## At mold the jar stays closed: a view that would need the lid off becomes the mold close-up, which
@@ -1202,14 +1403,20 @@ func sight_crosses(box: AABB) -> bool:
 
 ## Reduce motion's crossfade cut (ux-design §16): the last frame stays on top of the 3D (below the UI)
 ## and fades out over fade_s while the camera is already at its new pose. No frame to grab headless.
+## QA-P6-57: the frame is copied on the GPU where a RenderingDevice runs (the Mobile renderer), so the CPU never
+## waits for it. A readback is the fallback (Compatibility). Both show the same pixels, opaque, on the same layer.
 func _on_cut(fade_s: float) -> void:
 	_cut_s = maxf(fade_s, 0.001)
 	cut_left = _cut_s
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return
-	var img: Image = get_viewport().get_texture().get_image()
-	if img == null or img.is_empty():
+	var cost: CutCost = _cut_cost if _cut_cost != null else CutCost.new()
+	var tex: Texture2D = null if cut_by_readback else _frame_on_gpu(cost)
+	if tex == null:
+		tex = _frame_by_readback(cost)
+	if tex == null:
 		return
+	cost.cuts += 1
 	if _cut_layer == null:
 		_cut_layer = CanvasLayer.new()
 		_cut_layer.name = "CutFade"
@@ -1221,9 +1428,74 @@ func _on_cut(fade_s: float) -> void:
 		_cut_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cut_layer.add_child(_cut_rect)
 		add_child(_cut_layer)
-	_cut_rect.texture = cut_texture(img)
+	_cut_rect.texture = tex
 	_cut_rect.modulate.a = 1.0
 	_cut_layer.visible = true
+
+
+## QA-P6-57: the viewport's last drawn frame copied into a texture of the cut's own, on the GPU. The copy is
+## recorded in this frame's commands ahead of this frame's draw, so it holds the frame on screen now, and the CPU
+## never waits for the GPU (a readback waits for every frame in flight). The copy's view reads alpha as 1, so it
+## shows opaque, as the readback's RGB8 frame does. Null where it can't run (no RenderingDevice, as in
+## Compatibility, or rendering off this thread): the caller reads back instead.
+func _frame_on_gpu(cost: CutCost) -> Texture2D:
+	var t0: int = Time.get_ticks_usec()
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if rd == null or not RenderingServer.is_on_render_thread():
+		return null
+	var src: RID = RenderingServer.texture_get_rd_texture(
+		RenderingServer.viewport_get_texture(get_viewport().get_viewport_rid()))
+	if not src.is_valid() or not rd.texture_is_valid(src):
+		return null
+	var f: RDTextureFormat = rd.texture_get_format(src)
+	if f.samples != RenderingDevice.TEXTURE_SAMPLES_1 \
+			or (f.usage_bits & RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT) == 0:
+		return null
+	if not _snap_rd.is_valid():
+		var nf := RDTextureFormat.new()
+		nf.texture_type = RenderingDevice.TEXTURE_TYPE_2D
+		nf.width = f.width
+		nf.height = f.height
+		nf.format = f.format
+		# Copy-from too, so the dev tool cut_timing can read it back to check its pixels.
+		nf.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT \
+			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+		var view := RDTextureView.new()
+		view.swizzle_a = RenderingDevice.TEXTURE_SWIZZLE_ONE
+		_snap_rd = rd.texture_create(nf, view)
+		if not _snap_rd.is_valid():
+			return null
+		if _snap_tex == null:
+			_snap_tex = Texture2DRD.new()
+		_snap_tex.texture_rd_rid = _snap_rd
+	else:
+		var have: RDTextureFormat = rd.texture_get_format(_snap_rd)
+		if have.width != f.width or have.height != f.height or have.format != f.format:
+			# The window changed size between two cuts that overlap: start over next time, read back now.
+			return null
+	if rd.texture_copy(src, _snap_rd, Vector3.ZERO, Vector3.ZERO, Vector3(f.width, f.height, 1), 0, 0, 0, 0) != OK:
+		return null
+	cost.copy_ms += float(Time.get_ticks_usec() - t0) / 1000.0
+	cost.gpu = true
+	return _snap_tex
+
+
+## The cut's frame by a readback (no RenderingDevice): the CPU waits for the GPU, then converts and uploads it.
+func _frame_by_readback(cost: CutCost) -> Texture2D:
+	var t0: int = Time.get_ticks_usec()
+	var img: Image = get_viewport().get_texture().get_image()
+	var t1: int = Time.get_ticks_usec()
+	cost.read_ms += float(t1 - t0) / 1000.0
+	if img == null or img.is_empty():
+		return null
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var t2: int = Time.get_ticks_usec()
+	cost.convert_ms += float(t2 - t1) / 1000.0
+	var tex: ImageTexture = cut_texture(img)
+	cost.upload_ms += float(Time.get_ticks_usec() - t2) / 1000.0
+	cost.gpu = false
+	return tex
 
 
 ## The cut's frame as a texture, always RGBA8 (QA-P6-54). An opaque viewport reads back as RGB8, which Metal
@@ -1244,6 +1516,19 @@ func _step_cut(delta: float) -> void:
 		if cut_left <= 0.0:
 			_cut_layer.visible = false
 			_cut_rect.texture = null
+			_free_snap()
+
+
+## Frees the GPU copy once nothing shows it, so a cut holds no memory between cuts (as the readback's texture).
+func _free_snap() -> void:
+	if not _snap_rd.is_valid():
+		return
+	if _snap_tex != null:
+		_snap_tex.texture_rd_rid = RID()
+	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if rd != null and rd.texture_is_valid(_snap_rd):
+		rd.free_rid(_snap_rd)
+	_snap_rd = RID()
 
 
 func _process(delta: float) -> void:
@@ -1253,6 +1538,7 @@ func _process(delta: float) -> void:
 	if hand_feed.showing() or hand_feed.tip_deg() != 0.0 or jar.position.y != _place_y + hold.offset().y:
 		_jar_dirty = true
 	_step_hold(delta)
+	jar.set_close_depth(rig.zoom)
 	_step_lid_tap()
 	if spoon.active():
 		spoon.step(delta)
@@ -1269,6 +1555,7 @@ func _process(delta: float) -> void:
 	_poll_night(delta)
 	var was_active: bool = feed.active()
 	feed.step(delta)
+	_hold_fresh_spill()
 	if easer.is_settled() and not feed.active() and not was_active and not hand_feed.visuals_moving():
 		return
 	_show(easer.step(delta))
@@ -1301,6 +1588,8 @@ func _show(p: VisualParams) -> void:
 	else:
 		_band_from = -1.0
 	var cover_was: StringName = jar.lid_cover()
+	# Art §25.8.1: the smear hides during a feed, which wipes it.
+	jar.smear_blocked = (hand_feed != null and hand_feed.active) or feed.active()
 	jar.apply_visuals(shown, band_level)
 	_set_starter_for_camera(shown)
 	if jar.lid_cover() != cover_was:
@@ -1310,8 +1599,9 @@ func _show(p: VisualParams) -> void:
 
 func _set_starter_for_camera(p: VisualParams) -> void:
 	rig.starter_level_m = p.level_m
-	rig.starter_mid_y = jar.floor_y + 0.55 * p.level_m * p.rise
-	rig.starter_top_y = jar.floor_y + JarGeometry.surface_top_m(p.level_m, p.rise, p.dome) + JarGeometry.feed_layers_m(p)
+	rig.starter_mid_y = jar.floor_y + 0.55 * JarGeometry.u_level(p)
+	rig.starter_top_y = jar.floor_y + minf(JarGeometry.surface_top_m(p.level_m, p.rise, p.dome, p.surface_m)
+			+ JarGeometry.feed_layers_m(p), JarGeometry.BRIM_H_M)
 
 
 ## Reduce effects swaps the glass tier, reduce motion stops camera inertia. Read at session_ready
@@ -1349,6 +1639,8 @@ func _on_resumed(summary: CatchUpResult) -> void:
 	# whichever comes first ends it, the other finds it ended.
 	if hand_feed.active and not JarDraft.survives_resume(summary):
 		_on_hand_feed_ended(JarDraft.ENDING_EXPIRED)
+	# Session sent the caught-up state just before this: whatever spilled while away is already there.
+	_snap_spill()
 	start_time_lapse(summary)
 
 
@@ -1408,9 +1700,10 @@ func _poll_night(delta: float) -> void:
 ## cap's frames.
 func is_busy() -> bool:
 	return time_lapse != null or _move_t >= 0.0 or feed.active() or _smelling or rig.is_animating() or hand_feed.showing() \
-			or rig.is_reframing() or not easer.is_settled() or absf(rig.yaw_velocity) > 0.0 or absf(rig.pitch_velocity) > 0.0 \
+			or rig.is_reframing() or not easer.is_settled() or absf(rig.pitch_velocity) > 0.0 \
 			or cut_left > 0.0 or (spoon.active() and not spoon.reduce_motion) or _lid_wait != &"" \
-			or hold.is_moving() or lid.is_busy() or _lid_tap_pending or _spoon_waiting
+			or hold.is_moving() or lid.is_busy() or _lid_tap_pending or _spoon_waiting or _peek_t != _peek_goal \
+			or _peek_wait != &""
 
 
 ## T1's frame cap (6D, Bus.frame_cap_held): the view holds source `view` while any view animation runs and
@@ -1463,6 +1756,8 @@ func set_empty(empty: bool) -> void:
 		return
 	empty_jar = empty
 	jar.set_empty(empty)
+	if empty:
+		reset_turn()
 	_refresh_lock()
 	if not empty:
 		audio.play("starter_new")
@@ -1480,9 +1775,12 @@ func _on_state_changed(snapshot: StarterSnapshot, visuals: VisualParams) -> void
 	if snapshot != null:
 		set_empty(snapshot.empty_jar)
 		_moldy = snapshot.state == &"moldy"
-	if snapshot != null and PlacePresets.resolve(snapshot.location) != place:
+	var moved: bool = snapshot != null and PlacePresets.resolve(snapshot.location) != place
+	if moved:
 		_request_place(snapshot.location)
 	follow_visuals(visuals)
+	if moved:
+		_snap_spill()
 	if visuals != null and visuals.mold > 0.0:
 		_moldy = true
 	_refresh_lock()
@@ -1523,6 +1821,7 @@ func _on_feed_moment(step: StringName) -> void:
 ## The smell moment: the lid comes off (smell holds it), wisps tinted by what the sim smells like once
 ## it's off, a small camera dolly.
 func _on_smell_started() -> void:
+	stop_turn()
 	if not hold.is_on_counter():
 		_unqueue(&"smell")
 		_put_back_then(&"smell", _on_smell_started)
@@ -1606,6 +1905,7 @@ func _on_starter_tapped(where: StringName) -> void:
 ## cut (§15.6).
 func _on_sheet_opened(_sheet_id: StringName) -> void:
 	_sheets_open += 1
+	stop_turn()
 	_update_pop_mute()
 	audio.on_sheet(true)
 	rig.set_input_enabled(false)
@@ -1676,6 +1976,10 @@ func snap_for_background() -> void:
 	_snap_down(false)
 	_lid_wait = &""
 	_view_letting_go = false
+	_peek_wait = &""
+	_peek_goal = 0.0
+	_peek_t = 0.0
+	rig.mold_peek = false
 	_wisps_pending = &""
 	_dust_pending = false
 	spoon.stop()
@@ -1731,6 +2035,7 @@ func _make_hand_feed() -> void:
 	hand_feed.rig = rig
 	hand_feed.audio = audio
 	hand_feed.floor_y = jar.floor_y
+	hand_feed.reduce_motion = reduce_motion
 	# Built once at launch, under the launch cover (ux §25.11 rule 8).
 	hand_feed.build()
 	hand_feed.op.connect(_bus_emit_args.bind(&"feed_op"))
@@ -1767,6 +2072,7 @@ func _exit_tree() -> void:
 	if bus != null and bus.has_signal(FRAME_CAP_HELD):
 		bus.emit_signal(FRAME_CAP_HELD, FRAME_CAP_SOURCE, false)
 	_busy = false
+	_free_snap()
 
 
 ## QA seam: a feed is on (from the first Bus.feed_draft_changed to hand_feed_ended).
@@ -1839,14 +2145,19 @@ func _on_feed_draft_changed(draft: JarDraft, visuals: VisualParams) -> void:
 
 
 func _begin_hand_feed(draft: JarDraft, visuals: VisualParams) -> void:
+	stop_turn()
 	_hf_stored = null
 	_hf_before = easer.goal.copy() if easer.goal != null else null
+	feed_cut_begin = CutCost.new()
+	feed_cut_end = CutCost.new()
+	_cut_cost = feed_cut_begin
 	if not hold.is_on_counter():
 		_snap_down(true)
 	_lid_tap_pending = false
 	spoon.stop()
 	if PlacePresets.resolve(place) != &"counter":
-		_stage_counter()
+		_timed_set(_stage_counter)
+	_cut_cost = null
 	hand_feed.begin(draft, visuals, easer.shown.level_m if easer.shown != null else -1.0)
 	rig.set_feed_mode(true)
 	_update_counter_pose()
@@ -1870,8 +2181,17 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		rig.feed_frame(rig.home_pose(), HandFeedView.EXIT_S)
 		if shown != null:
 			follow_visuals(shown)
+			if shown.spill_g > 0.0:
+				# This feed spilled: the fresh run flows down from 0 g once the smear shows (_hold_fresh_spill).
+				easer.restart_fields({&"spill_g": 0.0, &"spill_dry": shown.spill_dry})
+				_spill_fresh = true
+			else:
+				# The feed wiped the smear (art §25.8.1): it never eases away under the props going out.
+				_snap_spill()
 	else:
+		_cut_cost = feed_cut_end
 		_on_cut(ENDING_FADE_S if ending != JarDraft.ENDING_EXPIRED else OrbitCamera.CUT_S)
+		_cut_cost = null
 		hand_feed.end(ending, false)
 		rig.feed_frame(rig.home_pose(), 0.0)
 		if shown != null:
@@ -1884,11 +2204,25 @@ func _on_hand_feed_ended(ending: StringName) -> void:
 		# Bus.lid_changed goes out in this frame.
 		_step_lid(0.0)
 	if _staged_from != &"":
-		_unstage_counter()
+		_cut_cost = feed_cut_end
+		_timed_set(_unstage_counter)
+		_cut_cost = null
 	_jar_dirty = true
 	_apply_jar_transform()
 	_refresh_lock()
 	_update_pop_mute()
+
+
+## QA-P6-57: runs a set's swap (_stage_counter or _unstage_counter) and adds its CPU time, less any cut it took
+## inside, to the moment being timed (_cut_cost) as its set part.
+func _timed_set(swap: Callable) -> void:
+	var cost: CutCost = _cut_cost
+	var frame_before: float = cost.frame_ms() if cost != null else 0.0
+	var t0: int = Time.get_ticks_usec()
+	swap.call()
+	if cost != null:
+		cost.set_ms += float(Time.get_ticks_usec() - t0) / 1000.0 - (cost.frame_ms() - frame_before)
+		cost.swaps += 1
 
 
 ## The hand feed's props are the counter's (art §24.4): away from the counter the set and lights cut to the

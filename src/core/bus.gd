@@ -162,3 +162,27 @@ signal feed_tapped(target: StringName, at: Vector2)
 ## close stir (architecture §17.5).
 @warning_ignore("unused_signal")
 signal feed_close_held()
+
+## Phase 8 "Share and refresh" (D-128, architecture §18.11 wave 0). jar_turned is not here: it stays OrbitCamera's
+## own signal inside the view (tech-architect's correction to D-128's list).
+## ui to view. Render the share card's jar picture at `size` pixels from `visuals` (ShareCardData.visuals, so the
+## picture and the words come from one state, rule 2), in the view's own World3D with art's card rig (art §25.4),
+## lid on, at the current turn. Never touches the live jar. Answered by jar_picture_ready with the same id.
+@warning_ignore("unused_signal")
+signal jar_picture_requested(request_id: int, size: Vector2i, visuals: VisualParams)
+## view to ui. The picture for request `request_id`. The UI drops an answer whose id isn't its latest request (the
+## preview was reopened).
+@warning_ignore("unused_signal")
+signal jar_picture_ready(request_id: int, image: Image)
+## core to ui. The system share sheet closed: `completed` is true when the player sent or saved the image. Only the
+## boolean, never an app name or activity type. Session stores last_share_unix on true before emitting it.
+@warning_ignore("unused_signal")
+signal share_finished(completed: bool)
+## core to ui. The player opened the app from one of our notifications: `kind` is Notifier's id (&"share_nudge",
+## &"warning_signs"). For share_nudge, T3 opens the share preview once session_ready has fired.
+@warning_ignore("unused_signal")
+signal notification_opened(kind: StringName)
+## core to ui. The system text size changed (read at boot and on focus-in): `step` is TextSizeMap.step_for() of the
+## new category, 1.0, 1.25 or 1.5 (architecture §18.4).
+@warning_ignore("unused_signal")
+signal text_scale_changed(step: float)

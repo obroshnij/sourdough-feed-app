@@ -5,6 +5,9 @@ extends TestCase
 
 const LOOKS_PATH: String = "res://tests/unit/sim/looks_6d_58c6148.json"
 const TOL: float = 1e-6
+## Phase 8 wave 1: how far the table's level may sit above art's 0.2 mm per g in the straight body (the floor
+## fillet lifts it by about 0.37 mm; JarFill.CLASSIC_JAR_M).
+const LEVEL_FILLET_M: float = 0.0005
 ## Every field art's rows carry but `crack`: art's port leaves rye's cracked top out, T1's mapper keeps it.
 const FIELDS: Array[StringName] = [&"level_m", &"rise", &"dome", &"activity", &"bubble_density", &"bubble_size",
 	&"peak_line", &"streak_amount", &"lumps", &"hooch_depth", &"surface_dryness", &"dullness", &"sheen", &"fleck",
@@ -83,6 +86,12 @@ func test_the_mapper_matches_arts_rows() -> void:
 		for f: StringName in FIELDS:
 			var got: float = v.get(f)
 			var exp_v: float = want[String(f)]
+			if f == &"level_m":
+				# Phase 8 wave 1: level_m comes from JarFill's table, not art's 0.2 mm per g. In the straight body
+				# the two differ by the floor fillet's offset only, under LEVEL_FILLET_M.
+				if absf(got - exp_v) > LEVEL_FILLET_M:
+					bad.append("%s level_m: ours %.6f, art's 0.2 mm/g %.6f" % [name, got, exp_v])
+				exp_v = JarFill.classic_height_m(Sim.jar_g(s) / SimConstants.PASTE_G_PER_ML)
 			if absf(got - exp_v) > TOL:
 				bad.append("%s %s: ours %.9f, art %.9f" % [name, f, got, exp_v])
 		var tint: Array = want["tint"]
@@ -196,15 +205,21 @@ func test_during_jar_shows_the_live_jar_and_the_loose_layers() -> void:
 	d.pour_water(20.0)
 	live = VisualMapper.during_jar(s, env, d)
 	check_eq(live.rise, now.rise, "added only: the body is the live jar")
-	check_close(live.feed_flour_m, 30.0 * VisualMapper.LEVEL_M_PER_G, 1e-12, 1e-12, "the flour layer")
-	check_close(live.feed_water_m, 20.0 * VisualMapper.LEVEL_M_PER_G, 1e-12, 1e-12, "the water layer")
+	# Phase 8 wave 1: the layers go through JarFill above the body's risen top. In the straight body that is still
+	# the old 0.2 mm per g, to the table's rounding.
+	var top_ml: float = Sim.jar_g(s) * s.rise / SimConstants.PASTE_G_PER_ML
+	var want: Vector2 = VisualMapper.layers_m(top_ml, 30.0, 20.0)
+	check_close(live.feed_flour_m, want.x, 1e-12, 1e-12, "the flour layer, through the table")
+	check_close(live.feed_water_m, want.y, 1e-12, 1e-12, "the water layer, on the flour")
+	check_close(live.feed_flour_m, 30.0 * VisualMapper.LEVEL_M_PER_G, 0.0, 1e-4, "about 0.2 mm per g in the body")
+	check_close(live.feed_water_m, 20.0 * VisualMapper.LEVEL_M_PER_G, 0.0, 1e-4, "about 0.2 mm per g in the body")
 	check_eq(live.feed_mix, 0.0, "nothing mixed")
 	d.stir_by(0.25)
 	live = VisualMapper.during_jar(s, env, d)
 	check_eq(live.hooch_depth, 0.0, "a stir takes the hooch in")
 	check_eq(live.rise, 1.0, "a stir knocks the rise down (spec §22.2)")
 	check_close(live.feed_mix, d.mixed_k(), 1e-12, 1e-12, "feed_mix is mixed_k()")
-	check_close(live.feed_flour_m + live.feed_water_m, 40.0 * VisualMapper.LEVEL_M_PER_G, 1e-9, 1e-9,
+	check_close(live.feed_flour_m + live.feed_water_m, 40.0 * VisualMapper.LEVEL_M_PER_G, 0.0, 1e-4,
 		"the 40 g still loose")
 	var moldy: StarterState = s.copy()
 	moldy.moldy = true

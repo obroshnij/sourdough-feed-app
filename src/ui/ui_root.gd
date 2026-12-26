@@ -35,6 +35,9 @@ const SMELL_REDUCED_S: float = 0.6
 const SMELL_HUD_DIM: float = 0.6
 ## Result cards auto-hide after 8 s unless "keep messages on screen" is on (ux §9).
 const CARD_HOLD_S: float = 8.0
+## Phase 8 (ux §26.9): the spill event, and the actions that wipe the smear and write its journal line.
+const SPILL_EVENT: StringName = &"rose_over_top"
+const SPILL_WIPING_ACTIONS: Array[StringName] = [&"feed", &"discard_starter"]
 
 @onready var hud: Hud = $Hud
 @onready var card_slot: Control = $Overlays/CardSlot
@@ -49,6 +52,7 @@ const CARD_HOLD_S: float = 8.0
 @onready var place_sheet: PlaceSheet = $Sheets/Environment
 @onready var journal_sheet: JournalSheet = $Sheets/Journal
 @onready var flow_sheet: FlowSheet = $Sheets/Flow
+@onready var share_sheet: ShareSheet = $Sheets/Share
 
 var session: GameSession = null
 var settings: SettingsStore = SettingsStore.new("")
@@ -106,12 +110,32 @@ const ERASE_HOLD_MIN_S: float = 0.3
 ## ux §21.10: the offer card's body crossfade and button collapse after iOS answers.
 const OFFER_BODY_S: float = 0.25
 const OFFER_COLLAPSE_S: float = 0.18
+## Phase 8 (ux §26.5): the share reminder's offer, a UI-only kind beside the warning alert's &"warning" and &"away".
+const SHARE_OFFER: StringName = &"share"
+## The offer rises on this Day if the player never shared.
+const SHARE_OFFER_DAY: int = 3
+## Phase 8 (ux §26.7): the start-over beats. Settings closes, the old chapter closes at 220 ms, naming opens at 600 ms.
+const START_OVER_COMMIT_S: float = 0.22
+const START_OVER_NAMING_S: float = 0.6
+## Phase 8 (architecture §18.3): the kind of a share nudge tap, and how long a cold start's tap waits for the launch
+## cover before it is dropped.
+const SHARE_NUDGE_KIND: StringName = &"share_nudge"
+const SHARE_TAP_WAIT_S: float = 12.0
 var cover: ScreenCover = null
 ## The launch cover is up and hasn't started to lift.
 var launch_holding: bool = false
 ## "Erase everything" was confirmed and the cover hasn't lifted yet.
 var erase_running: bool = false
 var _erased: bool = false
+## The warning alert's offer rose in this run of the app: the share offer waits for another run (ux §26.5).
+var alert_offer_this_run: bool = false
+## Phase 8 start over (ux §26.7): the STOP layer while it runs, and whether the naming now open is its restart naming.
+var start_over_running: bool = false
+var _start_over_naming: bool = false
+var _stop_layer: Control = null
+## The last share nudge tap: &"opened", &"dropped" or &"" (none yet). For tests and the probe.
+var last_share_tap: StringName = &""
+var _share_tap_token: int = 0
 ## Frames drawn (RenderingServer.frame_post_draw; processed frames in a headless run).
 var _draws: int = 0
 var _layout_line: String = ""
@@ -155,6 +179,8 @@ var _counter_touches: int = 0
 ## An expired hand feed shows its toast after the return flow (ux §24.6).
 var _hand_expired_toast: bool = false
 var _frame_cap_held: bool = false
+## The Session's text step was read once (at the first session_ready); after that only the Bus moves it.
+var _text_step_followed: bool = false
 
 
 func _ready() -> void:
@@ -171,7 +197,6 @@ func _ready() -> void:
 	sheets.sheet_closed.connect(_on_sheet_closed)
 	for sh: Sheet in sheets.sheets():
 		sh.height_changed.connect(_on_sheet_height_changed)
-	settings_sheet.text_scale_chosen.connect(_on_text_scale_chosen)
 	settings_sheet.reduce_motion_toggled.connect(_on_reduce_motion_toggled)
 	settings_sheet.toggle_changed.connect(_on_setting_toggled)
 	inspect_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
@@ -188,6 +213,7 @@ func _ready() -> void:
 	flow_sheet.finished.connect(_on_flow_finished)
 	flow_sheet.camera_focus.connect(func(t: StringName) -> void: _bus_emit(&"camera_focus_requested", t))
 	flow_sheet.camera_release.connect(func() -> void: _bus_emit(&"camera_focus_released"))
+	share_sheet.shared.connect(func() -> void: toast.show_key(&"SHARE_DONE_TOAST"))
 	_setup_hand_feed()
 	presenter = EventPresenter.new()
 	presenter.name = "EventPresenter"
@@ -199,7 +225,7 @@ func _ready() -> void:
 	presenter.present_card.connect(_present_event_card)
 	presenter.present_sheet.connect(_present_event_sheet)
 	presenter.withdraw_shown.connect(_on_event_withdrawn)
-	presenter.offer_pending = func() -> StringName: return SessionSeam.offer_pending(session) if session != null else &""
+	presenter.offer_pending = _offer_kind
 	presenter.present_offer.connect(_present_offer)
 	presenter.jar_away = func() -> bool: return jar_state != &"on_counter"
 	presenter.waits = _event_waits
@@ -233,12 +259,17 @@ func _ready() -> void:
 	skip_pill.get_parent().move_child(_tap_catcher, skip_pill.get_index())
 	skip_pill.visible = false
 	resized.connect(_relayout)
-	settings_sheet.sync_from(text_scale, UiMotion.reduce)
+	settings_sheet.store = settings
+	settings_sheet.sync_reduce_motion(UiMotion.reduce)
 	_clock = Timer.new()
 	_clock.wait_time = CLOCK_CHECK_S
 	_clock.timeout.connect(_refresh_night)
 	add_child(_clock)
 	var bus: Node = get_node_or_null(^"/root/Bus")
+	# Phase 8 (D-128, architecture §18.4): the text step follows the iPhone's Text Size. The Session reads it at boot
+	# and at every return to the app, and says so here only when it changes.
+	if bus != null and bus.has_signal(&"text_scale_changed"):
+		bus.connect(&"text_scale_changed", _on_text_scale_changed)
 	if bus != null and bus.has_signal(&"starter_tapped"):
 		bus.connect(&"starter_tapped", func(_where: StringName) -> void: _dismiss_card_on_action())
 	if bus != null and bus.has_signal(&"time_lapse_finished"):
@@ -250,6 +281,13 @@ func _ready() -> void:
 	if bus != null and bus.has_signal(&"jar_hold_zoom_changed"):
 		bus.connect(&"jar_hold_zoom_changed", _on_hold_zoom_changed)
 	settings_sheet.erase_confirmed.connect(_on_erase_confirmed)
+	settings_sheet.start_over_confirmed.connect(_on_start_over_confirmed)
+	settings_sheet.start_over_mold.connect(_on_start_over_mold)
+	# Phase 8 (ux §26.4): the HUD's Share opens the preview; a locked (moldy) Share sends locked_pressed instead.
+	hud.share_pressed.connect(func() -> void: open_share())
+	if bus != null and bus.has_signal(&"notification_opened"):
+		bus.connect(&"notification_opened", _on_notification_opened)
+	_setup_stop_layer()
 	_setup_cover()
 	var s: GameSession = get_node_or_null(^"/root/Session") as GameSession
 	if s != null:
@@ -329,12 +367,14 @@ func _notification(what: int) -> void:
 # ------------------------------------------------------------------ session
 func bind_session(s: GameSession) -> void:
 	session = s
+	_text_step_followed = false
 	for sh: Sheet in sheets.sheets():
 		sh.session = s
 	s.state_changed.connect(_on_state_changed)
 	s.session_ready.connect(_on_session_ready)
 	s.resumed.connect(_on_session_ready)
 	s.save_failed.connect(func(reason: StringName) -> void: toast.show_key(reason))
+	s.action_applied.connect(_on_action_applied)
 	presenter.bind(s)
 	hand_flow.bind(s)
 	onboarding.session = s
@@ -350,6 +390,7 @@ func _on_session_ready(summary: CatchUpResult) -> void:
 	if store != null:
 		settings = store
 	apply_settings()
+	_follow_session_text_step()
 	apply_snapshot(session.get_snapshot())
 	_refresh_night()
 	_refresh_ready()
@@ -380,7 +421,7 @@ func _on_state_changed(snapshot: StarterSnapshot, _visuals: VisualParams) -> voi
 func is_idle() -> bool:
 	return not sheets.has_open_sheet() and not smell_running and not feed_running and not return_running \
 		and not (onboarding != null and onboarding.active) and not (cover != null and cover.visible) \
-		and not hand_feeding()
+		and not hand_feeding() and not start_over_running
 
 
 ## D-050: while a long catch-up runs on its worker thread, the saved state shows and apply() would refuse.
@@ -388,6 +429,7 @@ func is_idle() -> bool:
 func _refresh_ready() -> void:
 	var ready: bool = session == null or (session.is_booted() and not session.is_catching_up())
 	hud.set_actions_enabled(ready)
+	_sync_share_button()
 	if ready:
 		_ready_poll.stop()
 	elif _ready_poll.is_stopped():
@@ -497,7 +539,12 @@ func _on_flow_finished(outcome: StringName) -> void:
 				show_empty_card()
 		&"discarded":
 			card.dismiss(true)
-			toast.show_key(&"MOLD_DONE_TOAST")
+			if _start_over_naming:
+				# ux §26.7: a start over ends on the new name, not the mold flow's washed jar.
+				_start_over_naming = false
+				toast.show_text(session.format_text(&"NAME_DONE_TOAST", {"name": session.get_starter().name}))
+			else:
+				toast.show_key(&"MOLD_DONE_TOAST")
 		&"deferred":
 			_show_discard_card_if_moldy()
 
@@ -522,8 +569,20 @@ func _present_event_toast(e: SimEvent) -> void:
 		var drift: bool = bool(e.payload.get("drift", false)) or trait_id.is_empty()
 		key = &"EVENT_TRAIT_DRIFT_TOAST" if drift else StringName("TRAIT_%s_REVEAL_TOAST" % trait_id.to_upper())
 		args["name"] = session.get_starter().name
-	toast.show_text(session.format_text(key, args), &"", true)
+	# Phase 8 (ux §26.9, OD-N8): the spill toast has no › chevron and a tap only dismisses it, because its journal
+	# line is written at the next action and doesn't exist yet.
+	toast.show_text(session.format_text(key, args), &"", e.id != SPILL_EVENT)
 	_bus_emit2(&"event_presented", e.id, e.tier)
+
+
+## ux §26.9: a feed, an adjust (a feed action without flour) or a discard that commits before the spill toast shows
+## drops it, not shown late: that action has just wiped the smear and written the spill's journal line.
+func _on_action_applied(result: ActionResult) -> void:
+	if result == null or not result.ok or not SPILL_WIPING_ACTIONS.has(result.action_kind):
+		return
+	for i: int in range(presenter.queue.size() - 1, -1, -1):
+		if presenter.queue[i].id == SPILL_EVENT:
+			presenter.withdraw(presenter.queue[i].uid)
 
 
 func _present_event_card(e: SimEvent) -> void:
@@ -550,6 +609,10 @@ func _present_event_card(e: SimEvent) -> void:
 ## call as the Settings toggle; iOS's answer crossfades the body (250 ms), collapses the buttons (180 ms) and
 ## the card leaves on the toast timing. No answer (T1's 10 s fallback): it leaves quietly.
 func _present_offer(kind: StringName) -> void:
+	if kind == SHARE_OFFER:
+		_present_share_offer()
+		return
+	alert_offer_this_run = true
 	SessionSeam.mark_offered(session)
 	var body_key: StringName = &"ALERT_OFFER_BODY_WARNING" if kind == &"warning" else &"ALERT_OFFER_BODY_AWAY"
 	var no := SdButton.new(&"ALERT_OFFER_NO", SdButton.Variant.TEXT)
@@ -590,6 +653,192 @@ func _on_offer_answer(state: StringName) -> void:
 		# The 10 s fallback (T1 clears the ask): the card leaves quietly. It still counts as shown.
 		card.dismissable = true
 		card.dismiss(true)
+
+
+# ------------------------------------------------------------------ the share reminder's offer (ux §26.5)
+## The presenter's offer poll: the warning alert's offer wins; else the share reminder's when it is due.
+func _offer_kind() -> StringName:
+	if session == null:
+		return &""
+	var alert: StringName = SessionSeam.offer_pending(session)
+	if alert != &"":
+		return alert
+	return SHARE_OFFER if share_offer_due() else &""
+
+
+## The share reminder's offer card is due (ux §26.5, architecture §18.3): once per player (share_offer_seen), after the
+## first completed share or from Day 3, never in the run of the app that showed the warning alert's offer, never while
+## moldy or empty, in the tour or before naming (share_state() isn't enabled then), and only when iOS can still say
+## yes (not asked or allowed: no plugin, or a no, means a reminder could never fire).
+func share_offer_due() -> bool:
+	if session == null or not session.is_booted() or alert_offer_this_run:
+		return false
+	var st: SettingsStore = session.get_settings()
+	if st == null or st.share_offer_seen or share_state() != &"enabled":
+		return false
+	if onboarding != null and onboarding.active:
+		return false
+	var perm: StringName = SessionSeam.permission(session)
+	if perm != SessionSeam.NOT_ASKED and perm != SessionSeam.GRANTED:
+		return false
+	return st.last_share_unix > 0 or session.get_snapshot().day_number >= SHARE_OFFER_DAY
+
+
+## b_reminder_offer: the nudge card with a TextButton "Not now" above a PrimaryButton "Turn on reminder". It stays
+## until answered. "Not now" turns the reminder off; "Turn on reminder" turns it on and asks iOS when iOS hasn't been
+## asked, then the body crossfades to SHARE_OFFER_ON or _OFF and the card leaves on the toast timing, as §21.10's does.
+## Either answer marks the offer seen (Session.set_share_reminder() and request_share_permission() both do).
+func _present_share_offer() -> void:
+	var st: SettingsStore = session.get_settings()
+	var minutes: int = st.share_time_min if st != null else SettingsStore.new("").share_time_min
+	var no := SdButton.new(&"SHARE_OFFER_NO", SdButton.Variant.TEXT)
+	no.name = "ShareOfferNo"
+	var yes := SdButton.new(&"SHARE_OFFER_YES", SdButton.Variant.PRIMARY)
+	yes.name = "ShareOfferYes"
+	no.pressed.connect(func() -> void:
+		session.set_share_reminder(false)
+		card.dismissable = true
+		card.dismiss(true))
+	yes.pressed.connect(_on_share_offer_yes.bind(yes, no))
+	card.stacked = true
+	card.present(&"share_offer", tr(&"SHARE_OFFER_TITLE"), session.format_text(&"SHARE_OFFER_BODY",
+		{"time": Keys.format_time(minutes * 60, 0), "name": session.get_starter().name}), "", [no, yes], false)
+
+
+func _on_share_offer_yes(yes: SdButton, no: SdButton) -> void:
+	for b: SdButton in [yes, no]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.focus_mode = Control.FOCUS_NONE
+	SessionSeam.listen(session, &"notification_permission_changed", _on_share_offer_answer)
+	if SessionSeam.permission(session) == SessionSeam.NOT_ASKED:
+		SettingsSheet.ask_share_permission(session)
+	else:
+		session.set_share_reminder(true)
+	var now: StringName = SessionSeam.permission(session)
+	if now != SessionSeam.ASKING:
+		_on_share_offer_answer(SessionSeam.DENIED if now == SessionSeam.DENIED else SessionSeam.GRANTED)
+
+
+func _on_share_offer_answer(state: StringName) -> void:
+	if not card.is_shown() or card.kind != &"share_offer" or not card.buttons_slot.present:
+		return
+	if state == SessionSeam.ASKING:
+		return
+	if state == SessionSeam.GRANTED or state == SessionSeam.DENIED:
+		var line: String = tr(&"SHARE_OFFER_ON" if state == SessionSeam.GRANTED else &"SHARE_OFFER_OFF")
+		card.crossfade_body(line, OFFER_BODY_S)
+		card.collapse_buttons(OFFER_COLLAPSE_S)
+		card.dismissable = true
+		card.hold_for(UiMotion.toast_duration(line))
+	else:
+		# T1's 10 s no-answer clock: the reminder stays on, the card leaves quietly.
+		card.dismissable = true
+		card.dismiss(true)
+
+
+# ------------------------------------------------------------------ the share button and the nudge tap (ux §26.4, §26.5)
+## The HUD's Share is ready (not dimmed) only when a card can be made now. Hidden, locked and the tour are the HUD's.
+## Before the Session boots (the launch cover is up) and without one (the test and driver seams), the HUD keeps its
+## own state; session_ready runs _refresh_ready, which syncs it.
+func _sync_share_button() -> void:
+	if hud != null and session != null and session.is_booted():
+		hud.set_share_ready(share_state() == &"enabled")
+
+
+## A tap on the share nudge (architecture §18.3): the preview opens once the main screen is idle; a cold start waits for
+## the launch cover. If the return flow, an attention event, the tour, naming or any other card or sheet is there
+## first, the tap is dropped, not queued (ux §26.5). Other kinds (the warning alert) just open the game.
+func _on_notification_opened(kind: StringName) -> void:
+	if kind != SHARE_NUDGE_KIND:
+		return
+	_share_tap_token += 1
+	var token: int = _share_tap_token
+	var end_ms: int = Time.get_ticks_msec() + int(SHARE_TAP_WAIT_S * 1000.0)
+	while token == _share_tap_token and Time.get_ticks_msec() < end_ms and _launch_pending():
+		await get_tree().process_frame
+	# One more frame: the return flow starts as the cover lifts.
+	await get_tree().process_frame
+	if token != _share_tap_token:
+		return
+	if _launch_pending() or _share_tap_blocked():
+		last_share_tap = &"dropped"
+		return
+	last_share_tap = &"opened" if open_share() else &"dropped"
+
+
+## The launch cover is still up, or the Session isn't ready yet.
+func _launch_pending() -> bool:
+	return launch_holding or (cover != null and cover.visible) or session == null or not session.is_booted() \
+		or session.is_catching_up()
+
+
+## Something that comes before the preview is showing or waiting: the return flow, an attention event, the tour or
+## naming, any card or sheet.
+func _share_tap_blocked() -> bool:
+	return return_running or not is_idle() or card.is_shown() or sheets.has_open_sheet() \
+		or (presenter != null and presenter.has_attention()) or (onboarding != null and onboarding.active)
+
+
+# ------------------------------------------------------------------ start a new starter (ux §26.7)
+## A full-screen layer that takes every touch while a start over runs (the STOP layer).
+func _setup_stop_layer() -> void:
+	_stop_layer = Control.new()
+	_stop_layer.name = "StopLayer"
+	_stop_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stop_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stop_layer.visible = false
+	add_child(_stop_layer)
+
+
+## "Start a new starter" on the confirm page: at 0 the STOP layer and Settings closes (220 ms); at 220 ms the old
+## chapter closes with the cause `retired` (the jar crossfades to the clean empty jar, the turn and place reset in the
+## view); at 600 ms restart naming opens, where "Pick for me" confirms in 1 tap and there is no "Not today". A kill
+## during naming relaunches to the empty jar with "Start again", as after mold.
+func _on_start_over_confirmed() -> void:
+	if start_over_running or session == null:
+		return
+	if not session.can_start_over():
+		settings_sheet.close()
+		return
+	start_over_running = true
+	_stop_layer.visible = true
+	move_child(_stop_layer, get_child_count() - 1)
+	card.dismiss(true)
+	toast.dismiss()
+	settings_sheet.close()
+	var t0: int = Time.get_ticks_msec()
+	await get_tree().create_timer(START_OVER_COMMIT_S * UiMotion.time_scale).timeout
+	var r: ActionResult = session.apply(DiscardStarterAction.to_empty_jar(DiscardStarterAction.CAUSE_RETIRED))
+	if r == null or not r.ok:
+		_stop_layer.visible = false
+		start_over_running = false
+		if r != null and r.reason_key != &"":
+			toast.show_key(r.reason_key)
+		return
+	UiFeedback.send(self, &"discard")
+	var wait_ms: int = t0 + int(START_OVER_NAMING_S * 1000.0 * UiMotion.time_scale) - Time.get_ticks_msec()
+	if wait_ms > 0:
+		await get_tree().create_timer(wait_ms / 1000.0).timeout
+	_start_over_naming = true
+	flow_sheet.restart = true
+	flow_sheet._presses = 0
+	flow_sheet.reshow(&"naming")
+	_stop_layer.visible = false
+	start_over_running = false
+
+
+## The start-over row while moldy: Settings closes, then today's mold discard flow (§14.5). A mold sheet still waiting
+## takes its turn through the presenter; else the confirm page opens, as the discard card's "Discard it" does.
+func _on_start_over_mold() -> void:
+	settings_sheet.close()
+	if session == null:
+		return
+	for e: SimEvent in session.get_pending_events():
+		if e.id == &"mold_found":
+			return
+	await get_tree().create_timer(START_OVER_COMMIT_S * UiMotion.time_scale).timeout
+	card.dismiss(true)
+	flow_sheet.start_discard()
 
 
 func _ack_nudge(choice: StringName) -> void:
@@ -731,6 +980,7 @@ func apply_snapshot(snapshot: StarterSnapshot) -> void:
 		return
 	hud.set_snapshot(snapshot)
 	hud.set_hint_override(_forecast_hint(snapshot))
+	_sync_share_button()
 	# No "new" dots during the tour or in the unnamed and empty variants (ux §4, §14.4).
 	var touring: bool = onboarding != null and onboarding.active
 	hud.status_pill.show_new_dot = _is_state_new(snapshot.state) and not touring and hud.variant == &"normal"
@@ -756,10 +1006,31 @@ func set_insets_override(insets: SafeInsets) -> void:
 	_relayout()
 
 
+## Applies a text step (1.0, 1.25 or 1.5; others snap to the nearest). The Session's step arrives here through
+## Bus.text_scale_changed; tests and the layout matrix's --texts= call it directly, and nothing in this layer resets a
+## step it was given (a resume no longer reapplies a stored size, D-128).
 func set_text_scale(value: float) -> void:
 	text_scale = TypeScale.SCALES[TypeScale.index_of(value)]
-	settings_sheet.sync_from(text_scale, UiMotion.reduce)
+	settings_sheet.set_text_step(text_scale)
 	_rebuild_theme()
+
+
+func _on_text_scale_changed(step: float) -> void:
+	if not is_equal_approx(step, text_scale):
+		set_text_scale(step)
+
+
+## At the first boot or bind only: the step the Session already read (later changes come on the Bus, so a resume
+## never undoes a step it was given). Its default (1.0, what the stand-in bridge on desktop and in tests always gives)
+## is where this layer starts, so only a larger step needs applying, and a step forced by a test or the layout matrix
+## stays.
+func _follow_session_text_step() -> void:
+	if _text_step_followed:
+		return
+	_text_step_followed = true
+	var step: float = session.text_size_step()
+	if not is_equal_approx(step, TypeScale.SCALES[0]):
+		_on_text_scale_changed(step)
 
 
 ## 0 day to 1 night. A negative value goes back to following the Session's night factor.
@@ -770,7 +1041,7 @@ func set_night_blend(value: float) -> void:
 
 func set_reduce_motion(on: bool) -> void:
 	UiMotion.reduce = on
-	settings_sheet.sync_from(text_scale, on)
+	settings_sheet.sync_reduce_motion(on)
 
 
 func insets() -> SafeInsets:
@@ -786,8 +1057,36 @@ func jar_region() -> Rect2:
 func apply_settings() -> void:
 	UiMotion.reduce = settings.reduce_motion
 	Toast.keep_messages = settings.keep_messages
+	settings_sheet.store = settings
 	settings_sheet.sync_toggles(settings)
-	set_text_scale(settings.text_scale)
+	settings_sheet.sync_reduce_motion(settings.reduce_motion)
+
+
+## The share button's state (ux §26.4): &"hidden" (no starter to share: the empty jar, before naming), &"locked"
+## (moldy: the button shows its lock and a tap explains), &"waiting" (share_card() is null for another reason, such
+## as a catch-up still running: dimmed, a tap does nothing) or &"enabled". The HUD's button is wave 3's.
+func share_state() -> StringName:
+	if session == null or not session.is_booted():
+		return &"waiting"
+	var snap: StarterSnapshot = session.get_snapshot()
+	if snap == null or snap.empty_jar or session.is_first_run():
+		return &"hidden"
+	if snap.state == &"moldy":
+		return &"locked"
+	return &"enabled" if session.share_card() != null else &"waiting"
+
+
+## Opens the share preview (ux §26.4) and answers whether it opened. Moldy shows SHARE_REASON_MOLD. Nothing opens
+## while an attention sheet waits (it wins), or while another flow, sheet or mode is up.
+func open_share() -> bool:
+	var state: StringName = share_state()
+	if state == &"locked":
+		toast.show_key(&"SHARE_REASON_MOLD")
+		return false
+	if state != &"enabled" or not is_idle() or (presenter != null and presenter.has_attention()):
+		return false
+	open_sheet(&"share")
+	return sheets.current_id() == &"share"
 
 
 func open_sheet(sheet_id: StringName) -> void:
@@ -1123,26 +1422,42 @@ func _present_smell(text: SmellCardText, first_time: bool) -> void:
 # ------------------------------------------------------------------ the feed's ending (ux §25.9)
 ## The result card (ux §25.9): the forecast for the grams fed, then how its timing compares with last time
 ## (Session.feed_compare(), D-116), then one thing to expect. At most 3 copy lines.
+## The result card (ux §25.9, Phase 8 §26.9): the body (the forecast, or the fridge or crumb line), then up to two
+## extra lines in this order: the spill forecast, the timing comparison, what to expect. The spill line shows only with
+## a forecast body (FeedPreview.spill_forecast_key is empty otherwise). Over 3 lines, the comparison drops first.
 func _present_feed_result(preview: FeedPreview, d: JarDraft = null) -> void:
+	var notes: Array[StringName] = []
+	if d != null:
+		notes = d.notes()
+	var lines: PackedStringArray = result_lines(preview, notes)
+	var body: String = lines[0] if lines.size() > 0 else ""
+	var extra: String = "\n".join(lines.slice(1)) if lines.size() > 1 else ""
+	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, extra, [], true, CARD_HOLD_S)
+
+
+## The result card's lines for a feed's preview and its JarDraft notes, at most RESULT_MAX_LINES.
+func result_lines(preview: FeedPreview, notes: Array[StringName]) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if preview != null and preview.window_key != &"":
 		lines.append(session.format_text(&"FORECAST_LINE", {"window": String(preview.window_key)}))
 	elif preview != null and preview.fit_key != &"":
 		lines.append(tr(preview.fit_key))
+	var spill: String = ""
+	if preview != null and preview.spill_forecast_key != &"":
+		spill = tr(preview.spill_forecast_key)
 	var compare: String = _compare_line()
-	if compare != "":
-		lines.append(compare)
-	var notes: Array[StringName] = []
-	if d != null:
-		notes = d.notes()
 	var expect: StringName = expect_key(notes)
-	if expect != &"":
-		lines.append(tr(expect))
+	var expect_line: String = tr(expect) if expect != &"" else ""
+	var extras: Array[String] = []
+	for line: String in [spill, compare, expect_line]:
+		if line != "":
+			extras.append(line)
+	if lines.size() + extras.size() > RESULT_MAX_LINES and compare != "":
+		extras.erase(compare)
+	lines.append_array(PackedStringArray(extras))
 	while lines.size() > RESULT_MAX_LINES:
 		lines.remove_at(lines.size() - 1)
-	var body: String = lines[0] if lines.size() > 0 else ""
-	var extra: String = "\n".join(lines.slice(1)) if lines.size() > 1 else ""
-	card.present(&"feed_result", tr(&"FEED_DONE_TITLE"), body, extra, [], true, CARD_HOLD_S)
+	return lines
 
 
 ## The result card's copy lines at most (ux §25.9).
@@ -1162,17 +1477,15 @@ static func expect_key(notes: Array[StringName]) -> StringName:
 	return &""
 
 
-## FEED_COMPARE_* from the Session (D-116), or "" (no history, or T1's API not there yet).
+## FEED_COMPARE_* from the Session (D-116), or "" (no history).
 func _compare_line() -> String:
-	if session == null or not session.has_method(&"feed_compare"):
+	if session == null:
 		return ""
-	var c: Variant = session.call(&"feed_compare")
-	if not (c is Dictionary):
-		return ""
-	var key: StringName = StringName(str((c as Dictionary).get("key", "")))
+	var c: Dictionary = session.feed_compare()
+	var key: StringName = StringName(str(c.get("key", "")))
 	if key == &"":
 		return ""
-	return session.format_text(key, {"hours": int((c as Dictionary).get("hours", 0))})
+	return session.format_text(key, {"hours": int(c.get("hours", 0))})
 
 
 ## Waits `seconds` (scaled like every UI time).
@@ -1203,12 +1516,6 @@ func _on_skip() -> void:
 
 
 # ------------------------------------------------------------------ settings
-func _on_text_scale_chosen(value: float) -> void:
-	settings.text_scale = TypeScale.SCALES[TypeScale.index_of(value)]
-	_save_settings()
-	set_text_scale(value)
-
-
 func _on_reduce_motion_toggled(on: bool) -> void:
 	settings.reduce_motion = on
 	_save_settings()
@@ -1521,6 +1828,7 @@ func _on_hand_feed_ended(ending: StringName, result: ActionResult, preview: Feed
 	_hold_frame_cap(false)
 	counter.close()
 	_counter_touches = 0
+	_sync_share_button()
 	var d: JarDraft = hand_flow.last_draft
 	if ending == JarDraft.ENDING_APPLIED:
 		var adjust: bool = d != null and d.commit_kind() == JarDraft.COMMIT_ADJUST

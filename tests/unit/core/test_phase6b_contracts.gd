@@ -105,7 +105,7 @@ func test_the_hold_coach_flag_is_optional_on_load_and_round_trips() -> void:
 	if not require(&"p6b_contracts"):
 		return
 	var dir: String = fresh_dir("hold_coach")
-	# A settings file from before 6B: no hold_coach_seen key.
+	# A settings file from before 6B: no hold_coach_seen key, and a text_scale key Phase 8 drops (it loads quietly).
 	var old_path: String = dir + "/old.cfg"
 	var old := ConfigFile.new()
 	old.set_value(SettingsStore.SECTION, "text_scale", 1.25)
@@ -115,7 +115,7 @@ func test_the_hold_coach_flag_is_optional_on_load_and_round_trips() -> void:
 	var a := SettingsStore.new(old_path)
 	a.load_settings()
 	check_eq(a.hold_coach_seen, false, "a missing key reads false")
-	check_eq([a.text_scale, a.haptics, a.alert_offer], [1.25, false, SettingsStore.ALERT_OFFER_DONE],
+	check_eq([a.haptics, a.alert_offer], [false, SettingsStore.ALERT_OFFER_DONE],
 		"and the rest of the old file still loads")
 	# Seen, saved, read back.
 	a.hold_coach_seen = true
@@ -178,7 +178,7 @@ func test_the_hold_invite_flag_is_optional_on_load_and_round_trips() -> void:
 	var a := SettingsStore.new(old_path)
 	a.load_settings()
 	check_eq(a.hold_invite_seen, false, "a missing key reads false")
-	check_eq([a.text_scale, a.hold_coach_seen], [1.5, true], "and the rest of the old file still loads")
+	check_eq(a.hold_coach_seen, true, "and the rest of the old file still loads")
 	# Seen, saved, read back. The two flags are separate keys: one never sets the other.
 	a.hold_invite_seen = true
 	a.hold_coach_seen = false

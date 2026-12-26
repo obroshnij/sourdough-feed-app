@@ -4,12 +4,15 @@ extends CounterCase
 ## Bus (answer_lids). The flow's clock is the fake one, so every assist step is stepped, never waited on.
 ##
 ## The expected actions are worked out here by hand from the rules in AC-42.22 and BT-25 (scale by J / K, whole
-## grams half away from zero, flours at least 1 g, the water first off when rounding passes 200 g), never by
-## calling FeedRecipe.repeat(): T1's unit test sweeps repeat() itself (HF-16). These check what the player gets
+## grams half away from zero, flours at least 1 g, the water first off when rounding passes the jar's capacity),
+## never by calling FeedRecipe.repeat(): T1's unit test sweeps repeat() itself (HF-16).
+## The capacity is read from the code (an empty JarDraft's room_g()): 200 g through Phase 7, the brim's 776.5 g
+## from Phase 8 (D-128, spec §23). Cases that depend on it carry hand-worked answers for both. These check what the player gets
 ## through the button: the action history records, and the starter equal to a twin that applied that action.
 ##
 ## The "last time" for the clamp cases is a history block in the seeded fixture (CounterCase.seeded_fixture),
-## because a jar lighter than its own last keep, or a last feed over 200 g, can't come from a feed in this jar.
+## because a jar lighter than its own last keep, or a last feed over the capacity, can't come from a feed in this
+## jar.
 
 const LAST_MAX_MS: int = 30_000
 ## A hand-made X lands within float noise (150 - 50 is 100.00000000000001 after the draft's scaling); the
@@ -117,7 +120,7 @@ func test_ac_42_22_a_broken_recipe_file_reads_as_null() -> void:
 			"\"water_g\": 50, \"hooch_choice\": \"pour_off\"}}",
 		"ratio 0": ok.replace("3.2", "0"),
 		"unknown flour": ok.replace("white_bread", "cake_flour"),
-		"over 200 g": ok.replace("\"water_g\": 50", "\"water_g\": 150"),
+		"over the capacity": ok.replace("\"water_g\": 50", "\"water_g\": %d" % ceili(capacity_g())),
 		"bad hooch choice": ok.replace("pour_off", "drink_it"),
 	}
 	check(ok.contains("\"version\": 1") and ok.contains("3.2") and ok.contains("\"water_g\": 50"),
@@ -143,7 +146,7 @@ func test_bt_25_a_jar_lighter_than_the_keep_keeps_all_of_it_and_scales_the_rest(
 		return
 	var jar: float = session.get_starter().mass_g
 	check_eq(jar, 150.0, "the jar holds 150 g, under last time's 200 g keep")
-	# 20 x 0.75 = 15, 9 x 0.75 = 6.75 -> 7, 1 x 0.75 = 0.75 -> 1, 31 x 0.75 = 23.25 -> 23. Total 196 <= 200.
+	# 20 x 0.75 = 15, 9 x 0.75 = 6.75 -> 7, 1 x 0.75 = 0.75 -> 1, 31 x 0.75 = 23.25 -> 23. Total 196, under the capacity.
 	var want: FeedAction = _feed(150.0, {&"white_bread": 15.0, &"rye": 7.0, &"spelt": 1.0}, 23.0, &"pour_off")
 	check(await open_counter(), "Feed opens the counter")
 	tick_ms(160)
@@ -156,12 +159,21 @@ func test_bt_25_a_jar_lighter_than_the_keep_keeps_all_of_it_and_scales_the_rest(
 		_check_ratio(got, x, "the lighter jar")
 
 
-func test_bt_25_over_200_g_scales_everything_to_fit_and_takes_water_first() -> void:
+func test_bt_25_over_the_capacity_scales_everything_to_fit_and_takes_water_first() -> void:
 	if not ready_6d():
 		return
-	# Last time: 100 / 100 / 100. The jar holds 150, so the keep fits, but 300 g passes 200: scale by 2/3 to
-	# 66.67 each, rounded 67 + 67 + 67 = 201, so 1 g comes off the water: 67 / 67 / 66 (BT-25, rule 5).
-	var x: FeedAction = _feed(100.0, {&"white_bread": 100.0}, 100.0, &"pour_off")
+	# Last time: 100 / 350 / 350, 800 g. The jar holds 150, so the keep fits, but 800 g passes the capacity C:
+	# scale everything by C / 800, round half away from zero, and if the sum still passes C the water gives the
+	# grams back first (BT-25, rule 5). Worked by hand for both capacities:
+	# - C = 200 (through Phase 7): x 0.25 is 25 / 87.5 / 87.5, rounded 25 + 88 + 88 = 201, so 25 / 88 / 87.
+	# - C = 776.5 (the brim, D-128): x 0.970625 is 97.06 / 339.72 / 339.72, rounded 97 + 340 + 340 = 777, over
+	#   776.5, so 97 / 340 / 339 (776 g: whole grams can't reach the half gram).
+	var cap: float = capacity_g()
+	var answers: Dictionary = {200.0: [25.0, 88.0, 87.0], 776.5: [97.0, 340.0, 339.0]}
+	if not check(answers.has(cap), "a hand-worked answer exists for the capacity %.1f g" % cap):
+		return
+	var want: Array = answers[cap]
+	var x: FeedAction = _feed(100.0, {&"white_bread": 350.0}, 350.0, &"pour_off")
 	if not await mount_counter(FIXTURE, true, DEVICE, _history(x, 1)):
 		return
 	check(await open_counter(), "Feed opens the counter")
@@ -169,10 +181,10 @@ func test_bt_25_over_200_g_scales_everything_to_fit_and_takes_water_first() -> v
 	await press_left()
 	check(await run_until_closed(LAST_MAX_MS), "the assist ends the feed")
 	var got: FeedAction = last_feed()
-	_check_action(got, _feed(67.0, {&"white_bread": 67.0}, 66.0, &"pour_off"), "67 / 67 / 66")
+	_check_action(got, _feed(float(want[0]), {&"white_bread": float(want[1])}, float(want[2]), &"pour_off"),
+		"%d / %d / %d" % [int(want[0]), int(want[1]), int(want[2])])
 	if got != null:
-		check(got.kept_g + got.flour_total_g() + got.water_g <= SimConstants.JAR_CAPACITY_G,
-			"the total is at most 200 g")
+		check(got.kept_g + got.flour_total_g() + got.water_g <= cap, "the total is at most the capacity, %.1f g" % cap)
 		_check_ratio(got, x, "over capacity")
 
 
@@ -234,35 +246,40 @@ func test_hf_14_mid_feed_it_only_lowers_the_keep_and_only_raises_the_rest() -> v
 				bad.append("%s fell to %.3f" % [id, now.flours_g.get(id, 0.0)])
 		if now.water_g < float(seen["water"]) - 1e-9:
 			bad.append("water fell to %.3f" % now.water_g)
-		if now.total_g() > SimConstants.JAR_CAPACITY_G + 1e-9:
-			bad.append("total %.3f over 200 g" % now.total_g())
+		if now.total_g() > capacity_g() + 1e-9:
+			bad.append("total %.3f over the capacity" % now.total_g())
 		seen["kept"] = now.kept_g
 		seen["flour"] = now.flours_g.duplicate()
 		seen["water"] = now.water_g
 	check(await run_until_closed(LAST_MAX_MS, watch), "the assist ends the feed")
 	var bad: Array = seen["bad"]
-	check(bad.is_empty(), "never pours starter back, takes flour or water out, or passes 200 g: %s" % str(bad))
+	check(bad.is_empty(), "never pours starter back, takes flour or water out, or passes the capacity: %s" % str(bad))
 	_check_action(last_feed(), _feed(60.0, {&"white_bread": 50.0}, 70.0, &"pour_off"),
 		"it lands 60 / 50 / 70: the flour up to the plan, the rest left as the player had it")
 
 
-func test_hf_14_near_the_top_it_never_passes_200_g() -> void:
+func test_hf_14_near_the_top_it_never_passes_the_capacity() -> void:
 	if not ready_6d() or not await mount_counter(FIXTURE, true):
 		return
-	# By hand: 150 kept, 40 white bread and 5 water (195 g). The plan wants 50 flour and 50 water, but only
-	# 5 g of room is left: the flour takes it (canonical order, the room stops the pour), the water stays 5.
+	# By hand: 150 kept, 40 white bread and water to 5 g under the capacity C (5 g of water at C = 200, 581.5 g
+	# at the brim's 776.5). The plan wants 50 flour and 50 water, but only 5 g of room is left: the flour takes
+	# it (canonical order, the room stops the pour) and ends at 45, and the water stays where the player left it.
+	var cap: float = capacity_g()
+	var water: float = cap - 5.0 - 150.0 - 40.0
 	check(await open_counter(), "Feed opens the counter")
 	await lid_off()
 	op(JarDraft.OP_POUR_FLOUR, 40.0)
-	op(JarDraft.OP_POUR_WATER, 5.0)
+	op(JarDraft.OP_POUR_WATER, water)
 	tick_ms(200)
 	await press_left()
 	check(await run_until_closed(LAST_MAX_MS), "the assist ends the feed")
 	var got: FeedAction = last_feed()
 	if check(got != null, "a feed was recorded"):
-		check_close(got.kept_g + got.flour_total_g() + got.water_g, 200.0, 0.0, 1e-6, "it fills to 200 g, no more")
+		check_close(got.kept_g + got.flour_total_g() + got.water_g, cap, 0.0, 1e-6,
+			"it fills to the capacity, %.1f g, no more" % cap)
 		check_eq(got.kept_g, 150.0, "the keep stays 150")
-		check(got.water_g >= 5.0, "the water never goes down")
+		check_close(got.flour_total_g(), 45.0, 0.0, 1e-6, "the flour takes the last 5 g")
+		check(got.water_g >= water - 1e-6, "the water never goes down (%.1f g by hand)" % water)
 
 
 # ------------------------------------------------------------------ the button's rules
@@ -431,6 +448,11 @@ func _history(last: FeedAction, real_feeds: int) -> Dictionary:
 
 
 ## Half away from zero, as BT-25 and QA-P6-34 say (GDScript's roundf does this too; spelled out here).
+## The jar's capacity as the code has it: an empty draft's room. 200 g through Phase 7, BRIM_G from Phase 8.
+static func capacity_g() -> float:
+	return JarDraft.new().room_g()
+
+
 static func _round(g: float) -> float:
 	return floorf(g + 0.5) if g >= 0.0 else -floorf(-g + 0.5)
 

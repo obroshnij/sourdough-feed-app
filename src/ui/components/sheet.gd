@@ -37,6 +37,8 @@ const GRABBER := Vector2(36, 5)
 ## engine's message queue overflows (the QA-P5-2 crash). Past the limit the sheet stops following its content
 ## for the rest of the frame and reports one error, so a test fails at once instead of flooding the log.
 const MAX_REMEASURES_PER_FRAME: int = 16
+## D-080: float noise, in quarter points, that the panel's quarter-point rounding ignores.
+const QUARTER_SLACK: float = 0.001
 
 @export var sheet_id: StringName = &""
 @export var title_key: StringName = &""
@@ -199,9 +201,34 @@ func is_scrolling() -> bool:
 	return scroll != null and content.get_combined_minimum_size().y > scroll.size.y + 0.5
 
 
-## The sheet's top edge once open, in this control's coordinates.
+## The sheet's top edge once open, in this control's coordinates: where the panel's top settles (D-080, whole
+## quarter points), so the jar band ends exactly at the panel.
 func open_top() -> float:
-	return size.y - sheet_height()
+	return _panel_bottom(0.0) - panel_height(sheet_height())
+
+
+## D-080: the panel's drawn height for a sheet height `h`, in whole quarter points. Rounded up so a fit sheet's
+## content always fits, but never past the jar band's cap. A quarter point is exact in the engine's 32-bit floats,
+## so the panel's height comes out exactly the same at every step of a slide or drag. With a free float the
+## engine's edge math made a 283 pt panel 282.99994 at some steps, the body's box layout cut its 274.99994 pt
+## down to 274 when anything re-sorted it, and the scroll area came out 1 pt short of its content: the bar and
+## the fade showed on a still sheet, and stayed until the next real resize.
+func panel_height(h: float) -> float:
+	var q: float = _quarter_up(h)
+	if height_kind != Height.FULL:
+		q = minf(q, floorf(max_height() * 4.0 + QUARTER_SLACK) * 0.25)
+	return maxf(q, 0.0)
+
+
+## D-080: the panel's bottom edge for a slide or drag `shift`, rounded up to a whole quarter point. At rest it is
+## the screen's bottom edge.
+func _panel_bottom(shift: float) -> float:
+	return _quarter_up(size.y + shift)
+
+
+## `v` rounded up to a whole quarter point. Float noise just above a quarter (283.0000001) stays on it.
+static func _quarter_up(v: float) -> float:
+	return ceilf(v * 4.0 - QUARTER_SLACK) * 0.25
 
 
 func open() -> void:
@@ -213,7 +240,7 @@ func open() -> void:
 	_shown_h = -1.0
 	_layout()
 	_last_h = sheet_height()
-	_animate(0.0, UiMotion.sheet_open(), Tween.EASE_OUT)
+	_animate(0.0, UiMotion.sheet_open() * UiMotion.time_scale, Tween.EASE_OUT)
 	opened.emit(sheet_id)
 
 
@@ -221,7 +248,7 @@ func close() -> void:
 	if not _open:
 		return
 	_open = false
-	_animate(1.0, UiMotion.sheet_close(), Tween.EASE_IN)
+	_animate(1.0, UiMotion.sheet_close() * UiMotion.time_scale, Tween.EASE_IN)
 	closed.emit(sheet_id)
 
 
@@ -278,8 +305,10 @@ func _build() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.anchor_left = 0.0
 	panel.anchor_right = 1.0
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
+	# D-080: anchored at the top, so each edge is its own offset. Anchored at the bottom, each edge was a
+	# fractional slide offset plus the screen's height, and the two sums rounded apart in 32-bit floats.
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 0.0
 	add_child(panel)
 
 	var body := VBoxContainer.new()
@@ -307,7 +336,8 @@ func _build() -> void:
 	_header.add_child(row)
 	title_label = Label.new()
 	title_label.name = "Title"
-	title_label.theme_type_variation = &"TitleLabel"
+	# B (ux §26.3, b.css .sh-title): sheet titles are Fraunces Black, as the name.
+	title_label.theme_type_variation = &"SheetTitleLabel"
 	title_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -394,8 +424,11 @@ func _layout() -> void:
 	var shift: float = (0.0 if UiMotion.reduce else _slide * h) + _drag_offset
 	panel.offset_left = _insets.left
 	panel.offset_right = -_insets.right
-	panel.offset_top = -h + shift
-	panel.offset_bottom = shift
+	# D-080: whole quarter points for both edges, so the panel is exactly panel_height(h) tall at every step and
+	# the scroll area is never 1 pt short of its content mid-slide.
+	var bottom: float = _panel_bottom(shift)
+	panel.offset_top = bottom - panel_height(h)
+	panel.offset_bottom = bottom
 	panel.modulate.a = 1.0 - _slide if UiMotion.reduce else 1.0
 	scrim.color = get_theme_color(&"scrim", ThemeBuilder.PALETTE_TYPE)
 	scrim.modulate.a = 1.0 - _slide
@@ -453,7 +486,7 @@ func _refresh_fade() -> void:
 		return
 	var surface: Color = get_theme_color(&"surface", ThemeBuilder.PALETTE_TYPE)
 	var grad := Gradient.new()
-	grad.set_color(0, Color(surface, 0.0))
+	grad.set_color(0, UiPalette.faded(surface, 0.0))
 	grad.set_color(1, surface)
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
@@ -543,6 +576,6 @@ func _draw_grabber(grabber: Control) -> void:
 	var c: Color = get_theme_color(&"outline", ThemeBuilder.PALETTE_TYPE)
 	var r := Rect2(Vector2((grabber.size.x - GRABBER.x) * 0.5, 4.0), GRABBER)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(c, 0.6)
+	box.bg_color = UiPalette.faded(c, 0.6)
 	box.set_corner_radius_all(3)
 	grabber.draw_style_box(box, r)

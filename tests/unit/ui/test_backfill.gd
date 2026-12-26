@@ -417,10 +417,13 @@ func test_ac12_7_tap_budgets() -> void:
 	ui.journal_sheet.close()
 	await wait(0.3)
 	taps = 0
+	# Phase 8 (D-128, ux §26.6): text size follows the iPhone, so the settings path is the share reminder's toggle.
+	# _tap() turns a toggle on, so the reminder starts off here.
+	session.set_share_reminder(false)
+	taps = 0
 	await _tap(ui.hud.settings_button)
-	await _tap(ui.settings_sheet.size_chips[1])
-	check(is_equal_approx(ui.text_scale, 1.25) and taps == 2, "change text size: 2 taps")
-	ui.set_text_scale(1.0)
+	await _tap(ui.settings_sheet.share_row)
+	check(session.get_settings().share_reminder and taps == 2, "turn the share reminder back on: 2 taps")
 
 
 # ------------------------------------------------------------------ AC-12.8 (cards and toasts)

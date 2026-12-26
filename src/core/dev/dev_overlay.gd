@@ -180,6 +180,10 @@ func refresh() -> void:
 		f.x, f.y, Engine.max_fps, RenderingServer.get_current_rendering_method(),
 		session.notification_permission(), ("\n" + _test_note) if _test_note != "" else "",
 	]
+	# Phase 8 (T2's ask): QA's A/B switches (QualityTier's streams and close bubbles), only when one is on.
+	var ab: String = QualityTier.dev_line()
+	if ab != "":
+		_status.text += "\n" + ab
 
 
 func _button(text: String, action: Callable) -> Button:

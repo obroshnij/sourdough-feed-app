@@ -34,10 +34,25 @@ func _ready() -> void:
 	add_child(label)
 
 
-## Shows `text` centered over `prop` (a screen rect; an empty rect uses `fallback`), kept inside `bounds`.
+## Shows `text` centered over `prop` (a screen rect; an empty rect uses `fallback`), kept inside `bounds`. It cancels
+## a pending hide_later(): a new pour or tap starts the tag's stay again.
 func show_text(text: String, prop: Rect2, bounds: Rect2, fallback: Vector2) -> void:
 	label.text = text
 	_hide_at_ms = -1
+	_place(prop, bounds, fallback)
+	if not visible or modulate.a < 1.0:
+		_fade(1.0, IN_S)
+	visible = true
+
+
+## Keeps the shown tag over `prop` as the prop moves, with its text, fade and pending hide untouched. An empty rect
+## keeps it where it is. The counter calls this every frame; show_text() there would cancel hide_later(), and the tag
+## would never leave (found with QA-P8-14).
+func follow(prop: Rect2, bounds: Rect2) -> void:
+	_place(prop, bounds, global_position + Vector2(size.x * 0.5, size.y))
+
+
+func _place(prop: Rect2, bounds: Rect2, fallback: Vector2) -> void:
 	reset_size()
 	var w: float = minf(get_combined_minimum_size().x, MAX_W)
 	size = Vector2(w, get_combined_minimum_size().y)
@@ -49,9 +64,6 @@ func show_text(text: String, prop: Rect2, bounds: Rect2, fallback: Vector2) -> v
 		pos.x = clampf(pos.x, bounds.position.x, maxf(bounds.end.x - size.x, bounds.position.x))
 		pos.y = clampf(pos.y, bounds.position.y, maxf(bounds.end.y - size.y, bounds.position.y))
 	global_position = pos
-	if not visible or modulate.a < 1.0:
-		_fade(1.0, IN_S)
-	visible = true
 
 
 ## Fades out after `stay_s` (0: now).

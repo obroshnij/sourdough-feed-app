@@ -23,6 +23,7 @@ const SINGLETON_NAME: StringName = &"NotificationSchedulerPlugin"
 const POOL_BASE: Dictionary[String, int] = {
 	Notifier.WARNING_ID: 4100,
 	Notifier.TEST_ID: 4200,
+	Notifier.SHARE_ID: 4300,
 }
 const POOL_SIZE: int = 3
 const MIN_DELAY_S: int = 1

@@ -7,83 +7,164 @@ extends RefCounted
 ## changes, so every Control keeps resolving to that one resource.
 ##
 ## Every Control type the UI uses is styled here, so no default Godot look ships (AC-12.5).
+## Every color comes from the palette's roles (UiPalette.role(), U0 in architecture §18.10), so a new palette or the
+## night blend reaches every box and label. UiPalette.CLEAR is the one non-role: no fill.
+##
+## U2 and U3 (architecture §18.10), direction B "Cobalt Morning" (ux §26.2, §26.3, docs/mockups/p8/b.css):
+## - Type: buttons, rows, chips and the bar labels in Figtree Bold, the status word Extra Bold, the name and the
+##   sheet titles in Fraunces Black (TypeScale NAME and SHEET_TITLE). Sizes are TypeScale's.
+## - The sticker edge: PrimaryButton (butter) and SecondaryButton (white) carry a 2 pt ink border and a 4 pt ink
+##   drop edge in every state but disabled. Pressed, the button moves down 3 pt onto a 1 pt drop edge. With
+##   reduce motion on, SdButton uses the *Still types: no move, the fill 8% darker instead. A disabled one keeps
+##   its fill, with an outline edge and no drop edge (ux §26.2.1). So a SecondaryButton's label never sits on
+##   the 3D scene.
+## - Radii and shadows: plates 22 and the bar 36 (a full pill), cards 22, sheets 24 on top. Plates, cards and
+##   sheets cast B's soft ink shadow (y 10, blur 26) at UiPalette.SHADOW_ALPHA.
 
 const THEME_PATH: String = "res://src/ui/theme/sourdough_theme.tres"
 const PALETTE_TYPE: StringName = &"Palette"
 
 ## Fully rounded: StyleBoxFlat scales radii down to fit the box.
 const PILL_RADIUS: int = 100
+## B's status strip (ux §26.3): radius 20.
+const STRIP_RADIUS: int = 20
+## B's info chip (ux §26.3, b_home: height 30, radius 15, padding 0 10 0 8).
+const CHIP_RADIUS: int = 15
+const CHIP_PAD_LEFT: int = 8
+const CHIP_PAD_RIGHT: int = 10
 const FOCUS_RING: int = 2
 const FOCUS_GAP: int = 2
 ## ux-design §17 asks for 1.5 pt outlines. StyleBoxFlat borders are whole units, so they use 2.
 const OUTLINE_W: int = 2
+## B's name line is 1.12 em (b.css .name). Fraunces' own line box is 1.26 em, so the display face drops this much
+## above and below: 1.11 to 1.16 em over its six sizes. The top plate then grows 4 pt for B's bigger name, not 8,
+## which keeps the 360 x 640 jar region over its 51% floor (D-043).
+const DISPLAY_LINE_TRIM: int = 2
+## B's sticker edge (ux §26.3): the 2 pt ink border is OUTLINE_W. The drop edge is a hard ink copy of the button
+## 4 pt lower; pressed, the button moves 3 pt down and the drop edge is 1 pt, so its bottom stays put.
+const STICKER_DROP: int = 4
+## The main screen's top plate's padding above and below (U4, HudTopPlate).
+const TOP_PLATE_PAD_V: int = 10
+const STICKER_PRESS_MOVE: int = 3
+const STICKER_PRESS_DROP: int = 1
+## The sticker types and their reduce-motion twins (SdButton picks the twin while UiMotion.reduce is on).
+const STICKER_TYPES: Array[StringName] = [&"Button", &"SecondaryButton", &"PrimaryButton"]
+const STILL_TYPES: Dictionary[StringName, StringName] = {
+	&"SecondaryButton": &"SecondaryButtonStill", &"PrimaryButton": &"PrimaryButtonStill",
+}
+## Radii (ux §26.3, b.css): the top plate 22, the dock 36 (a full pill on its 72 pt), cards 22, sheets 24.
+const PLATE_RADIUS: int = 22
+const BAR_RADIUS: int = 36
+const CARD_RADIUS: int = 22
+const SHEET_RADIUS: int = 24
+## B's soft shadow (b.css --shadow: y 10, blur 26) for plates and cards, and the sheet's (y -10, blur 30).
+## StyleBoxFlat's shadow_size is the blur's reach. The color is the `shadow` role (ink at SHADOW_ALPHA).
+const SHADOW_OFFSET := Vector2(0, 10)
+const SHADOW_SIZE: int = 26
+const SHEET_SHADOW_OFFSET := Vector2(0, -10)
+const SHEET_SHADOW_SIZE: int = 30
 
 ## Theme type variations, by component.
 const LABEL_TYPES: Array[StringName] = [
-	&"TitleLabel", &"NameLabel", &"HintLabel", &"BodyLabel", &"SectionLabel", &"ToastLabel",
-	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel", &"LinkTitleLabel",
+	&"TitleLabel", &"NameLabel", &"SheetTitleLabel", &"HintLabel", &"BodyLabel", &"SectionLabel", &"ToastLabel",
+	&"ReasonLabel", &"BarPopupLabel", &"ValueLabel", &"LinkTitleLabel", &"InfoChipLabel",
 ]
 const BUTTON_TYPES: Array[StringName] = [
-	&"PrimaryButton", &"SecondaryButton", &"TextButton", &"IconButton", &"ChipButton",
-	&"ActionBarButton", &"ActionBarButtonLocked", &"StatusPill", &"ToggleRow", &"StepButton", &"LinkRow",
-	&"LidPill",
+	&"PrimaryButton", &"SecondaryButton", &"PrimaryButtonStill", &"SecondaryButtonStill", &"TextButton",
+	&"IconButton", &"IconButtonLocked", &"ChipButton", &"ActionBarButton", &"ActionBarButtonLocked",
+	&"ActionBarRaised", &"ActionBarRaisedLocked", &"StatusPill", &"ToggleRow",
+	&"StepButton", &"LinkRow", &"LidPill", &"StatusStrip",
 ]
 const PANEL_TYPES: Array[StringName] = [
-	&"HudPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate",
+	&"HudPlate", &"HudTopPlate", &"BarPlate", &"SheetPanel", &"CardPanel", &"ToastPanel", &"PopupPlate", &"InfoChip",
 ]
 
 
 static func build(palette: UiPalette, text_scale: float) -> Theme:
 	var t := Theme.new()
-	var regular: FontVariation = UiFonts.figtree(UiFonts.WEIGHT_REGULAR)
-	var semibold: FontVariation = UiFonts.figtree(UiFonts.WEIGHT_SEMIBOLD)
-	var display: FontVariation = UiFonts.fraunces(UiFonts.WEIGHT_SEMIBOLD)
-	var title: int = TypeScale.size(TypeScale.Role.TITLE, text_scale)
-	var button: int = TypeScale.size(TypeScale.Role.BUTTON, text_scale)
-	var body: int = TypeScale.size(TypeScale.Role.BODY, text_scale)
-	var bar: int = TypeScale.size(TypeScale.Role.BAR_LABEL, text_scale)
-	var popup: int = TypeScale.size(TypeScale.Role.BAR_POPUP, text_scale)
-	t.default_font = regular
-	t.default_font_size = body
+	var f := Faces.new()
+	f.regular = UiFonts.figtree(UiFonts.WEIGHT_REGULAR)
+	f.medium = UiFonts.figtree(UiFonts.WEIGHT_MEDIUM)
+	f.semibold = UiFonts.figtree(UiFonts.WEIGHT_SEMIBOLD)
+	f.bold = UiFonts.figtree(UiFonts.WEIGHT_BOLD)
+	f.extrabold = UiFonts.figtree(UiFonts.WEIGHT_EXTRABOLD)
+	f.display = UiFonts.fraunces(UiFonts.WEIGHT_BLACK)
+	f.display.spacing_top = -DISPLAY_LINE_TRIM
+	f.display.spacing_bottom = -DISPLAY_LINE_TRIM
+	var z := Sizes.new()
+	z.title = TypeScale.size(TypeScale.Role.TITLE, text_scale)
+	z.button = TypeScale.size(TypeScale.Role.BUTTON, text_scale)
+	z.body = TypeScale.size(TypeScale.Role.BODY, text_scale)
+	z.bar = TypeScale.size(TypeScale.Role.BAR_LABEL, text_scale)
+	z.popup = TypeScale.size(TypeScale.Role.BAR_POPUP, text_scale)
+	z.name = TypeScale.size(TypeScale.Role.NAME, text_scale)
+	z.sheet_title = TypeScale.size(TypeScale.Role.SHEET_TITLE, text_scale)
+	t.default_font = f.regular
+	t.default_font_size = z.body
 	t.default_base_scale = 1.0
 
 	_palette_colors(t, palette)
-	_labels(t, palette, regular, semibold, display, title, button, body, popup)
-	_buttons(t, palette, regular, semibold, title, button, body, bar)
+	_labels(t, palette, f, z)
+	_buttons(t, palette, f, z)
 	_panels(t, palette)
-	_misc(t, palette, regular, button, body)
+	_misc(t, palette, f.regular, z.button, z.body)
 	return t
+
+
+## The faces of one build (UiFonts), by weight.
+class Faces:
+	extends RefCounted
+	var regular: FontVariation = null
+	## B's info chips (500).
+	var medium: FontVariation = null
+	var semibold: FontVariation = null
+	var bold: FontVariation = null
+	var extrabold: FontVariation = null
+	## Fraunces Black: the name and the sheet titles.
+	var display: FontVariation = null
+
+
+## The sizes of one build (TypeScale), at its text size.
+class Sizes:
+	extends RefCounted
+	var title: int = 0
+	var button: int = 0
+	var body: int = 0
+	var bar: int = 0
+	var popup: int = 0
+	var name: int = 0
+	var sheet_title: int = 0
 
 
 ## The roles as theme colors, so components read colors from the Theme, never from constants.
 static func _palette_colors(t: Theme, p: UiPalette) -> void:
-	var roles: Dictionary[StringName, Color] = {
-		&"surface": p.surface(), &"surface_alt": UiPalette.SURFACE_ALT, &"plate": p.plate(),
-		&"ink": UiPalette.INK, &"ink_muted": UiPalette.INK_MUTED, &"accent": UiPalette.ACCENT,
-		&"on_accent": UiPalette.ON_ACCENT, &"outline": UiPalette.OUTLINE, &"disabled": UiPalette.DISABLED,
-		&"care_fill": UiPalette.CARE_FILL, &"scrim": p.scrim(), &"shadow": p.shadow(),
-	}
-	for tone_id: StringName in UiPalette.TONES:
-		roles[StringName("tone_%s" % tone_id)] = UiPalette.TONES[tone_id]
-	for role: StringName in roles:
-		t.set_color(role, PALETTE_TYPE, roles[role])
+	for role: StringName in UiPalette.ROLES:
+		t.set_color(role, PALETTE_TYPE, p.role(role))
 
 
-static func _labels(t: Theme, p: UiPalette, regular: Font, semibold: Font, display: Font, title: int,
-		button: int, body: int, popup: int) -> void:
-	var body_gap: int = _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT)
-	_label(t, &"Label", &"", regular, body, UiPalette.INK, body_gap)
-	_label(t, &"TitleLabel", &"Label", semibold, title, UiPalette.INK, _line_gap(semibold, title, TypeScale.TITLE_LINE_HEIGHT))
-	_label(t, &"NameLabel", &"Label", display, title, UiPalette.INK, _line_gap(display, title, TypeScale.TITLE_LINE_HEIGHT))
-	_label(t, &"HintLabel", &"Label", regular, body, UiPalette.INK_MUTED, body_gap)
-	_label(t, &"BodyLabel", &"Label", regular, body, UiPalette.INK, body_gap)
-	_label(t, &"SectionLabel", &"Label", semibold, body, UiPalette.INK, body_gap)
-	_label(t, &"ToastLabel", &"Label", regular, body, p.surface(), body_gap)
-	_label(t, &"ReasonLabel", &"Label", regular, body, UiPalette.INK_MUTED, body_gap)
-	_label(t, &"BarPopupLabel", &"Label", semibold, popup, p.surface(), 0)
-	_label(t, &"ValueLabel", &"Label", semibold, title, UiPalette.INK, 0)
-	# LinkRow's title (ux §21.1): 17 / 21 / 26 semibold, ink.
-	_label(t, &"LinkTitleLabel", &"Label", semibold, button, UiPalette.INK, _line_gap(semibold, button, TypeScale.BODY_LINE_HEIGHT))
+static func _labels(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
+	var body_gap: int = _line_gap(f.regular, z.body, TypeScale.BODY_LINE_HEIGHT)
+	var ink: Color = p.role(&"ink")
+	var muted: Color = p.role(&"ink_muted")
+	var surface: Color = p.role(&"surface")
+	_label(t, &"Label", &"", f.regular, z.body, ink, body_gap)
+	# Card titles stay Figtree SemiBold (b.css .card h3, 600 20).
+	_label(t, &"TitleLabel", &"Label", f.semibold, z.title, ink, _line_gap(f.semibold, z.title, TypeScale.TITLE_LINE_HEIGHT))
+	_label(t, &"NameLabel", &"Label", f.display, z.name, ink, _line_gap(f.display, z.name, TypeScale.TITLE_LINE_HEIGHT))
+	_label(t, &"SheetTitleLabel", &"Label", f.display, z.sheet_title, ink,
+		_line_gap(f.display, z.sheet_title, TypeScale.TITLE_LINE_HEIGHT))
+	_label(t, &"HintLabel", &"Label", f.regular, z.body, muted, body_gap)
+	_label(t, &"BodyLabel", &"Label", f.regular, z.body, ink, body_gap)
+	_label(t, &"SectionLabel", &"Label", f.semibold, z.body, ink, body_gap)
+	_label(t, &"ToastLabel", &"Label", f.regular, z.body, surface, body_gap)
+	_label(t, &"ReasonLabel", &"Label", f.regular, z.body, muted, body_gap)
+	# The bar label at 200% on a long press: bold, as the bar label.
+	_label(t, &"BarPopupLabel", &"Label", f.bold, z.popup, surface, 0)
+	_label(t, &"ValueLabel", &"Label", f.semibold, z.title, ink, 0)
+	# LinkRow's title (ux §21.1): 17 / 21 / 26, ink, bold as B's rows (b.css .row).
+	_label(t, &"LinkTitleLabel", &"Label", f.bold, z.button, ink, _line_gap(f.bold, z.button, TypeScale.BODY_LINE_HEIGHT))
+	# B's info chips (ux §26.3, b_home): Figtree Medium 16, ink, on surface_alt.
+	_label(t, &"InfoChipLabel", &"Label", f.medium, z.body, ink, 0)
 
 
 static func _label(t: Theme, type: StringName, base: StringName, font: Font, size: int, color: Color,
@@ -93,125 +174,196 @@ static func _label(t: Theme, type: StringName, base: StringName, font: Font, siz
 	t.set_font(&"font", type, font)
 	t.set_font_size(&"font_size", type, size)
 	t.set_color(&"font_color", type, color)
-	t.set_color(&"font_shadow_color", type, Color(0, 0, 0, 0))
-	t.set_color(&"font_outline_color", type, Color(0, 0, 0, 0))
+	t.set_color(&"font_shadow_color", type, UiPalette.CLEAR)
+	t.set_color(&"font_outline_color", type, UiPalette.CLEAR)
 	t.set_constant(&"line_spacing", type, line_gap)
 	t.set_constant(&"outline_size", type, 0)
 	t.set_constant(&"shadow_outline_size", type, 0)
 
 
-static func _buttons(t: Theme, p: UiPalette, regular: Font, semibold: Font, title: int, button: int, body: int,
-		bar: int) -> void:
-	var ink: Color = UiPalette.INK
-	var alt: Color = UiPalette.SURFACE_ALT
-	# Base Button = SecondaryButton look, so even an unstyled Button never shows the default theme.
+static func _buttons(t: Theme, p: UiPalette, f: Faces, z: Sizes) -> void:
+	var ink: Color = p.role(&"ink")
+	var muted: Color = p.role(&"ink_muted")
+	var surface: Color = p.role(&"surface")
+	var alt: Color = p.role(&"surface_alt")
+	var plate: Color = p.role(&"plate")
+	var outline: Color = p.role(&"outline")
+	var off: Color = p.role(&"disabled")
+	var accent: Color = p.role(&"accent")
+	var on_accent: Color = p.role(&"on_accent")
+	var select: Color = p.role(&"select")
+	var on_select: Color = p.role(&"on_select")
+	var clear: Color = UiPalette.CLEAR
+	# B's sticker buttons (ux §26.2.1, §26.3). The base Button is SecondaryButton, so even an unstyled Button never
+	# shows the default theme. SecondaryButton is white (the surface role, softer at night like every sheet) in
+	# every state, so its label never sits on the 3D scene.
 	for type: StringName in [&"Button", &"SecondaryButton"]:
-		_button_box(t, type, _flat(Color(0, 0, 0, 0), PILL_RADIUS, 20, 10, UiPalette.OUTLINE),
-			_flat(alt, PILL_RADIUS, 20, 10, UiPalette.OUTLINE),
-			_flat(Color(0, 0, 0, 0), PILL_RADIUS, 20, 10, UiPalette.DISABLED), PILL_RADIUS)
-		_button_text(t, type, semibold, button, ink, ink, UiPalette.DISABLED)
+		_sticker_box(t, type, surface, ink, outline, 20, 10)
+		_button_text(t, type, f.bold, z.button, ink, ink, off)
 	t.set_type_variation(&"SecondaryButton", &"Button")
-
+	# B's butter is decoration (1.63:1 on white): the 2 pt ink edge carries the button's shape (ux §26.2.1). A
+	# disabled one turns surface_alt with an outline edge (ux §17, as the locked Feed button, ux §26.3).
 	t.set_type_variation(&"PrimaryButton", &"Button")
-	_button_box(t, &"PrimaryButton", _flat(UiPalette.ACCENT, PILL_RADIUS, 24, 12),
-		_flat(UiPalette.pressed(UiPalette.ACCENT), PILL_RADIUS, 24, 12), _flat(alt, PILL_RADIUS, 24, 12), PILL_RADIUS)
-	_button_text(t, &"PrimaryButton", semibold, button, UiPalette.ON_ACCENT, UiPalette.ON_ACCENT, UiPalette.DISABLED)
+	_sticker_box(t, &"PrimaryButton", accent, ink, outline, 24, 12, alt)
+	_button_text(t, &"PrimaryButton", f.bold, z.button, on_accent, on_accent, off)
+	# Reduce motion: no move, the fill 8% darker instead (ux §26.3). Only the pressed boxes differ.
+	_sticker_still(t, &"SecondaryButtonStill", &"SecondaryButton", surface, ink, 20, 10)
+	_sticker_still(t, &"PrimaryButtonStill", &"PrimaryButton", accent, ink, 24, 12)
 
 	t.set_type_variation(&"TextButton", &"Button")
-	_button_box(t, &"TextButton", _empty(12, 8), _flat(alt, 12, 12, 8), _empty(12, 8), 12)
-	_button_text(t, &"TextButton", semibold, button, UiPalette.INK_MUTED, ink, UiPalette.DISABLED)
+	_button_box(t, &"TextButton", _empty(12, 8), _flat(alt, 12, 12, 8), _empty(12, 8), 12, ink)
+	_button_text(t, &"TextButton", f.bold, z.button, muted, ink, off)
 	# Icons are imported at 4x (96 px); every button draws them at 24 pt.
 	for type: StringName in [&"Button", &"SecondaryButton", &"PrimaryButton", &"TextButton"]:
 		t.set_constant(&"icon_max_width", type, 24)
 
+	# B's round icon buttons (b.css .ib): a 44 pt surface_alt disc (a 24 pt icon plus 10 around), so the icon
+	# reads as a button on a plate or a sheet. Locked (Share while moldy): the icon in the disabled color, plus the
+	# component's lock badge, and it still takes taps.
 	t.set_type_variation(&"IconButton", &"Button")
-	_button_box(t, &"IconButton", _flat(p.plate(), PILL_RADIUS, 12, 12), _flat(alt, PILL_RADIUS, 12, 12),
-		_flat(p.plate(), PILL_RADIUS, 12, 12), PILL_RADIUS)
-	_button_text(t, &"IconButton", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"IconButton", _flat(alt, PILL_RADIUS, 10, 10), _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 10),
+		_flat(alt, PILL_RADIUS, 10, 10), PILL_RADIUS, ink)
+	_button_text(t, &"IconButton", f.bold, z.button, ink, ink, off)
 	t.set_constant(&"icon_max_width", &"IconButton", 24)
-	# 6B "Put lid on" (ux §23.6): the IconButton plate and label, 44 tall at 100% (a 22 pt line plus 11 + 11).
+	t.set_type_variation(&"IconButtonLocked", &"IconButton")
+	_button_text(t, &"IconButtonLocked", f.bold, z.button, off, off, off)
+	# 6B "Put lid on" (ux §23.6): a plate pill over the jar, 44 tall at 100% (a 22 pt line plus 11 + 11).
 	t.set_type_variation(&"LidPill", &"Button")
-	_button_box(t, &"LidPill", _flat(p.plate(), PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
-		_flat(p.plate(), PILL_RADIUS, 16, 11), PILL_RADIUS)
-	_button_text(t, &"LidPill", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"LidPill", _flat(plate, PILL_RADIUS, 16, 11), _flat(alt, PILL_RADIUS, 16, 11),
+		_flat(plate, PILL_RADIUS, 16, 11), PILL_RADIUS, ink)
+	_button_text(t, &"LidPill", f.bold, z.button, ink, ink, off)
 
 	t.set_type_variation(&"StepButton", &"Button")
-	_button_box(t, &"StepButton", _flat(Color(0, 0, 0, 0), PILL_RADIUS, 12, 12, UiPalette.OUTLINE),
-		_flat(alt, PILL_RADIUS, 12, 12, UiPalette.OUTLINE), _flat(Color(0, 0, 0, 0), PILL_RADIUS, 12, 12, UiPalette.DISABLED),
-		PILL_RADIUS)
-	_button_text(t, &"StepButton", semibold, button, ink, ink, UiPalette.DISABLED)
+	_button_box(t, &"StepButton", _flat(clear, PILL_RADIUS, 12, 12, outline),
+		_flat(alt, PILL_RADIUS, 12, 12, outline), _flat(clear, PILL_RADIUS, 12, 12, off),
+		PILL_RADIUS, ink)
+	_button_text(t, &"StepButton", f.bold, z.button, ink, ink, off)
 
 	t.set_type_variation(&"ChipButton", &"Button")
-	var chip_rest: StyleBoxFlat = _flat(alt, PILL_RADIUS, 16, 10, UiPalette.OUTLINE)
-	var chip_on: StyleBoxFlat = _flat(UiPalette.ACCENT, PILL_RADIUS, 16, 10, UiPalette.ACCENT)
-	_button_box(t, &"ChipButton", chip_rest, _flat(UiPalette.pressed(alt), PILL_RADIUS, 16, 10, UiPalette.OUTLINE),
-		_flat(alt, PILL_RADIUS, 16, 10, UiPalette.DISABLED), PILL_RADIUS)
-	# A toggled chip uses the pressed slot: accent fill, on_accent label, check icon (component).
+	var chip_rest: StyleBoxFlat = _flat(alt, PILL_RADIUS, 16, 10, outline)
+	var chip_on: StyleBoxFlat = _flat(select, PILL_RADIUS, 16, 10, select)
+	_button_box(t, &"ChipButton", chip_rest, _flat(UiPalette.pressed(alt), PILL_RADIUS, 16, 10, outline),
+		_flat(alt, PILL_RADIUS, 16, 10, off), PILL_RADIUS, ink)
+	# A toggled chip uses the pressed slot: select fill, on_select label, check icon (component). The chosen chip
+	# is cobalt with a white label (ux §26.2.1).
 	t.set_stylebox(&"pressed", &"ChipButton", chip_on)
 	t.set_stylebox(&"hover_pressed", &"ChipButton", chip_on)
-	_button_text(t, &"ChipButton", semibold, body, ink, UiPalette.ON_ACCENT, UiPalette.DISABLED)
+	_button_text(t, &"ChipButton", f.bold, z.body, ink, on_select, off)
 	t.set_constant(&"icon_max_width", &"ChipButton", 20)
 
 	for type: StringName in [&"ActionBarButton", &"ActionBarButtonLocked"]:
 		t.set_type_variation(type, &"Button")
-		_button_box(t, type, _empty(2, 6), _flat(alt, 20, 2, 6), _empty(2, 6), 20)
+		_button_box(t, type, _empty(2, 6), _flat(alt, 20, 2, 6), _empty(2, 6), 20, ink)
 		t.set_constant(&"icon_max_width", type, 28)
 		t.set_constant(&"h_separation", type, 4)
-	_button_text(t, &"ActionBarButton", semibold, bar, ink, ink, UiPalette.DISABLED)
-	_button_text(t, &"ActionBarButtonLocked", semibold, bar, UiPalette.DISABLED, UiPalette.DISABLED, UiPalette.DISABLED)
+	_button_text(t, &"ActionBarButton", f.bold, z.bar, ink, ink, off)
+	_button_text(t, &"ActionBarButtonLocked", f.bold, z.bar, off, off, off)
+	# B's raised Feed (ux §26.3, U4): the component draws its disc, so the slot has no pressed plate; the label is
+	# Extra Bold (b_home's Feed slot, 800).
+	t.set_type_variation(&"ActionBarRaised", &"ActionBarButton")
+	t.set_type_variation(&"ActionBarRaisedLocked", &"ActionBarButtonLocked")
+	for type: StringName in [&"ActionBarRaised", &"ActionBarRaisedLocked"]:
+		_button_box(t, type, _empty(2, 6), _empty(2, 6), _empty(2, 6), 20, ink)
+	_button_text(t, &"ActionBarRaised", f.extrabold, z.bar, ink, ink, off)
+	_button_text(t, &"ActionBarRaisedLocked", f.extrabold, z.bar, off, off, off)
 
+	# The status word is B's strongest line after the name: Extra Bold (b_home's strip, 800).
 	t.set_type_variation(&"StatusPill", &"Button")
-	var pill: StyleBoxFlat = _flat(alt, PILL_RADIUS, 10, 6, UiPalette.OUTLINE)
-	_button_box(t, &"StatusPill", pill, _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 6, UiPalette.OUTLINE), pill, PILL_RADIUS)
-	_button_text(t, &"StatusPill", semibold, button, ink, ink, ink)
+	var pill: StyleBoxFlat = _flat(alt, PILL_RADIUS, 10, 6, outline)
+	_button_box(t, &"StatusPill", pill, _flat(UiPalette.pressed(alt), PILL_RADIUS, 10, 6, outline), pill, PILL_RADIUS, ink)
+	_button_text(t, &"StatusPill", f.extrabold, z.button, ink, ink, ink)
 	t.set_constant(&"icon_max_width", &"StatusPill", 24)
 	t.set_constant(&"h_separation", &"StatusPill", 8)
+	# B's status strip under the jar (ux §26.3, U5): the plate (white 0.95, radius 20) with B's soft shadow. The word
+	# is the pill's, Extra Bold in ink. StatusPill draws the tone disc and the chevron, sets the margins around them
+	# and adds the 3 pt tone border for `unhealthy` and `moldy`.
+	t.set_type_variation(&"StatusStrip", &"Button")
+	var strip: StyleBoxFlat = _shadowed(_flat(plate, STRIP_RADIUS, 0, 0), p.role(&"shadow"), SHADOW_OFFSET, SHADOW_SIZE)
+	var strip_down: StyleBoxFlat = strip.duplicate() as StyleBoxFlat
+	strip_down.bg_color = UiPalette.pressed(plate)
+	_button_box(t, &"StatusStrip", strip, strip_down, strip, STRIP_RADIUS, ink)
+	_button_text(t, &"StatusStrip", f.extrabold, z.button, ink, ink, ink)
 
-	# OptionRow / OptionCard: surface_alt; selected adds a 3 pt accent border (the component adds the check).
+	# OptionRow / OptionCard: surface_alt; selected adds a 3 pt select border (the component adds the check).
 	t.set_type_variation(&"ChoiceButton", &"Button")
 	var choice_on: StyleBoxFlat = _flat(alt, 16, 0, 0)
-	choice_on.border_color = UiPalette.ACCENT
+	choice_on.border_color = select
 	choice_on.set_border_width_all(3)
-	_button_box(t, &"ChoiceButton", _flat(alt, 16, 0, 0), _flat(UiPalette.pressed(alt), 16, 0, 0), _flat(alt, 16, 0, 0), 16)
+	_button_box(t, &"ChoiceButton", _flat(alt, 16, 0, 0), _flat(UiPalette.pressed(alt), 16, 0, 0), _flat(alt, 16, 0, 0), 16, ink)
 	t.set_stylebox(&"pressed", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"hover_pressed", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"pressed_mirrored", &"ChoiceButton", choice_on)
 	t.set_stylebox(&"hover_pressed_mirrored", &"ChoiceButton", choice_on)
-	_button_text(t, &"ChoiceButton", semibold, button, ink, ink, UiPalette.DISABLED)
-	t.set_font(&"title_font", &"ChoiceButton", semibold)
-	t.set_font_size(&"title_size", &"ChoiceButton", button)
-	t.set_font(&"sub_font", &"ChoiceButton", regular)
-	t.set_font_size(&"sub_size", &"ChoiceButton", body)
+	_button_text(t, &"ChoiceButton", f.bold, z.button, ink, ink, off)
+	t.set_font(&"title_font", &"ChoiceButton", f.bold)
+	t.set_font_size(&"title_size", &"ChoiceButton", z.button)
+	t.set_font(&"sub_font", &"ChoiceButton", f.regular)
+	t.set_font_size(&"sub_size", &"ChoiceButton", z.body)
 
+	# B's settings rows (b.css .row): the label 17 / 21 / 26 bold, ink.
 	t.set_type_variation(&"ToggleRow", &"Button")
 	# Right margin leaves room for the 51 x 31 switch the component draws.
 	var row: StyleBox = _empty(4, 10)
 	row.content_margin_right = 16 + 51 + 8
 	var row_down: StyleBoxFlat = _flat(alt, 12, 4, 10)
 	row_down.content_margin_right = row.content_margin_right
-	_button_box(t, &"ToggleRow", row, row_down, row, 12)
+	_button_box(t, &"ToggleRow", row, row_down, row, 12, ink)
 	t.set_stylebox(&"pressed", &"ToggleRow", row)
 	t.set_stylebox(&"hover_pressed", &"ToggleRow", row)
-	_button_text(t, &"ToggleRow", regular, body, ink, ink, UiPalette.DISABLED)
-	t.set_constant(&"line_spacing", &"ToggleRow", _line_gap(regular, body, TypeScale.BODY_LINE_HEIGHT))
+	_button_text(t, &"ToggleRow", f.bold, z.button, ink, ink, off)
+	t.set_constant(&"line_spacing", &"ToggleRow", _line_gap(f.bold, z.button, TypeScale.BODY_LINE_HEIGHT))
 
 	# LinkRow (ux §21.1): no fill at rest. The component fades its own surface_alt press fill (80 / 120 ms) and
 	# lays out its title, sub line and chevron inside these margins.
 	t.set_type_variation(&"LinkRow", &"Button")
 	var link: StyleBox = _empty(4, 8)
-	_button_box(t, &"LinkRow", link, link, link, 12)
-	_button_text(t, &"LinkRow", semibold, button, ink, ink, ink)
-	var _unused: int = title
+	_button_box(t, &"LinkRow", link, link, link, 12, ink)
+	_button_text(t, &"LinkRow", f.bold, z.button, ink, ink, ink)
+
+
+## B's sticker button (ux §26.3): `fill` with a 2 pt `edge` border and a 4 pt drop edge in `edge`. Pressed, the
+## box moves down STICKER_PRESS_MOVE (its label too) onto a STICKER_PRESS_DROP edge. Disabled: `off_fill` (the
+## fill when CLEAR) with a 2 pt `off_edge` border and no drop edge.
+static func _sticker_box(t: Theme, type: StringName, fill: Color, edge: Color, off_edge: Color, pad_h: int,
+		pad_v: int, off_fill: Color = UiPalette.CLEAR) -> void:
+	var rest: StyleBoxFlat = _sticker(fill, edge, pad_h, pad_v, false)
+	var down: StyleBoxFlat = _sticker(fill, edge, pad_h, pad_v, true)
+	var gone: StyleBoxFlat = _flat(off_fill if off_fill.a > 0.0 else fill, PILL_RADIUS, pad_h, pad_v, off_edge)
+	_button_box(t, type, rest, down, gone, PILL_RADIUS, edge)
+
+
+## A reduce-motion twin of a sticker type: the base type's boxes, with a pressed box that stays put and darkens.
+static func _sticker_still(t: Theme, type: StringName, base: StringName, fill: Color, edge: Color, pad_h: int,
+		pad_v: int) -> void:
+	t.set_type_variation(type, base)
+	var down: StyleBoxFlat = _sticker(UiPalette.pressed(fill), edge, pad_h, pad_v, false)
+	for slot: StringName in [&"pressed", &"hover_pressed", &"pressed_mirrored", &"hover_pressed_mirrored"]:
+		t.set_stylebox(slot, type, down)
+
+
+static func _sticker(fill: Color, edge: Color, pad_h: int, pad_v: int, pressed: bool) -> StyleBoxFlat:
+	var s: StyleBoxFlat = _flat(fill, PILL_RADIUS, pad_h, pad_v, edge)
+	s.shadow_color = edge
+	# StyleBoxFlat draws a shadow only at size 1 or more, and fills it solid where the box has a center: a 1 pt
+	# reach is the drop edge's anti-aliasing, not a blur.
+	s.shadow_size = 1
+	s.shadow_offset = Vector2(0, STICKER_PRESS_DROP if pressed else STICKER_DROP)
+	if pressed:
+		s.expand_margin_top = -STICKER_PRESS_MOVE
+		s.expand_margin_bottom = STICKER_PRESS_MOVE
+		s.content_margin_top = pad_v + STICKER_PRESS_MOVE
+		s.content_margin_bottom = pad_v - STICKER_PRESS_MOVE
+	return s
 
 
 static func _button_box(t: Theme, type: StringName, normal: StyleBox, down: StyleBox, disabled: StyleBox,
-		radius: int) -> void:
+		radius: int, ink: Color) -> void:
 	t.set_stylebox(&"normal", type, normal)
 	t.set_stylebox(&"hover", type, normal)
 	t.set_stylebox(&"pressed", type, down)
 	t.set_stylebox(&"hover_pressed", type, down)
 	t.set_stylebox(&"disabled", type, disabled)
-	t.set_stylebox(&"focus", type, _focus_ring(radius))
+	t.set_stylebox(&"focus", type, _focus_ring(ink, radius))
 	for suffix: String in ["_mirrored"]:
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			t.set_stylebox(StringName(state + suffix), type, t.get_stylebox(StringName(state), type))
@@ -226,7 +378,7 @@ static func _button_text(t: Theme, type: StringName, font: Font, size: int, norm
 	for name: StringName in [&"font_pressed_color", &"font_hover_pressed_color"]:
 		t.set_color(name, type, down)
 	t.set_color(&"font_disabled_color", type, disabled)
-	t.set_color(&"font_outline_color", type, Color(0, 0, 0, 0))
+	t.set_color(&"font_outline_color", type, UiPalette.CLEAR)
 	for name: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color"]:
 		t.set_color(name, type, normal)
 	for name: StringName in [&"icon_pressed_color", &"icon_hover_pressed_color"]:
@@ -237,25 +389,39 @@ static func _button_text(t: Theme, type: StringName, font: Font, size: int, norm
 
 
 static func _panels(t: Theme, p: UiPalette) -> void:
-	var surface: Color = p.surface()
+	var surface: Color = p.role(&"surface")
+	var ink: Color = p.role(&"ink")
+	var shadow: Color = p.role(&"shadow")
 	for type: StringName in [&"PanelContainer", &"Panel"]:
 		t.set_stylebox(&"panel", type, _flat(surface, 20, 0, 0))
-	var plate: StyleBoxFlat = _flat(p.plate(), 24, 16, 12)
-	_panel(t, &"HudPlate", plate)
-	# No vertical padding: the five buttons are the 72 pt slots themselves (ux-design §4).
-	_panel(t, &"BarPlate", _flat(p.plate(), 28, 4, 0))
-	var sheet: StyleBoxFlat = _flat(surface, 24, 20, 8)
+	# B's plates over the scene (ux §26.3): white 0.95, radius 22, the soft shadow.
+	_panel(t, &"HudPlate", _shadowed(_flat(p.role(&"plate"), PLATE_RADIUS, 16, 12), shadow, SHADOW_OFFSET, SHADOW_SIZE))
+	# The main screen's top plate (U4): the same plate, 10 pt above and below, so B's bigger name and Share cost the
+	# jar region less (D-043's 51% on 360 x 640 keeps 8 pt more room).
+	_panel(t, &"HudTopPlate", _shadowed(_flat(p.role(&"plate"), PLATE_RADIUS, 16, TOP_PLATE_PAD_V), shadow, SHADOW_OFFSET,
+		SHADOW_SIZE))
+	# No vertical padding: the five buttons are the 72 pt slots themselves (ux-design §4). B's dock is a full pill.
+	_panel(t, &"BarPlate", _shadowed(_flat(p.role(&"plate"), BAR_RADIUS, 4, 0), shadow, SHADOW_OFFSET, SHADOW_SIZE))
+	var sheet: StyleBoxFlat = _flat(surface, SHEET_RADIUS, 20, 8)
 	sheet.corner_radius_bottom_left = 0
 	sheet.corner_radius_bottom_right = 0
 	sheet.content_margin_bottom = 0
-	_panel(t, &"SheetPanel", sheet)
-	var card: StyleBoxFlat = _flat(surface, 20, 20, 20)
-	card.shadow_color = p.shadow()
-	card.shadow_size = 24
-	card.shadow_offset = Vector2(0, 8)
-	_panel(t, &"CardPanel", card)
-	_panel(t, &"ToastPanel", _flat(UiPalette.INK, 16, 16, 12))
-	_panel(t, &"PopupPlate", _flat(UiPalette.INK, 16, 16, 10))
+	_panel(t, &"SheetPanel", _shadowed(sheet, shadow, SHEET_SHADOW_OFFSET, SHEET_SHADOW_SIZE))
+	_panel(t, &"CardPanel", _shadowed(_flat(surface, CARD_RADIUS, 20, 20), shadow, SHADOW_OFFSET, SHADOW_SIZE))
+	_panel(t, &"ToastPanel", _flat(ink, 16, 16, 12))
+	_panel(t, &"PopupPlate", _flat(ink, 16, 16, 10))
+	# B's info chip (ux §26.3, b_home): surface_alt, a full pill on its 30 pt, 8 pt before the icon, 10 after the text.
+	var chip := _flat(p.role(&"surface_alt"), CHIP_RADIUS, 0, 0)
+	chip.content_margin_left = CHIP_PAD_LEFT
+	chip.content_margin_right = CHIP_PAD_RIGHT
+	_panel(t, &"InfoChip", chip)
+
+
+static func _shadowed(box: StyleBoxFlat, color: Color, offset: Vector2, reach: int) -> StyleBoxFlat:
+	box.shadow_color = color
+	box.shadow_size = reach
+	box.shadow_offset = offset
+	return box
 
 
 static func _panel(t: Theme, type: StringName, box: StyleBox) -> void:
@@ -264,35 +430,38 @@ static func _panel(t: Theme, type: StringName, box: StyleBox) -> void:
 
 
 static func _misc(t: Theme, p: UiPalette, regular: Font, button: int, body: int) -> void:
+	var ink: Color = p.role(&"ink")
+	var surface: Color = p.role(&"surface")
+	var outline: Color = p.role(&"outline")
 	# Scrolling: a thin outline grabber, no track.
 	for type: StringName in [&"VScrollBar", &"HScrollBar"]:
 		var track := StyleBoxEmpty.new()
 		track.set_content_margin_all(3)
 		t.set_stylebox(&"scroll", type, track)
 		t.set_stylebox(&"scroll_focus", type, track)
-		var grab: StyleBoxFlat = _flat(Color(UiPalette.OUTLINE, 0.5), 3, 3, 3)
+		var grab: StyleBoxFlat = _flat(UiPalette.faded(outline, 0.5), 3, 3, 3)
 		for name: StringName in [&"grabber", &"grabber_highlight", &"grabber_pressed"]:
 			t.set_stylebox(name, type, grab)
 	t.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	t.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
 	# Text field (naming, Phase 3): outline 2, ink 17, focus ring.
-	var field: StyleBoxFlat = _flat(p.surface(), 14, 16, 12, UiPalette.OUTLINE)
+	var field: StyleBoxFlat = _flat(surface, 14, 16, 12, outline)
 	t.set_stylebox(&"normal", &"LineEdit", field)
 	t.set_stylebox(&"read_only", &"LineEdit", field)
-	t.set_stylebox(&"focus", &"LineEdit", _focus_ring(14))
+	t.set_stylebox(&"focus", &"LineEdit", _focus_ring(ink, 14))
 	t.set_font(&"font", &"LineEdit", regular)
 	t.set_font_size(&"font_size", &"LineEdit", button)
-	t.set_color(&"font_color", &"LineEdit", UiPalette.INK)
-	t.set_color(&"font_placeholder_color", &"LineEdit", UiPalette.INK_MUTED)
-	t.set_color(&"caret_color", &"LineEdit", UiPalette.INK)
-	t.set_color(&"selection_color", &"LineEdit", Color(UiPalette.ACCENT, 0.3))
-	t.set_color(&"font_selected_color", &"LineEdit", UiPalette.INK)
+	t.set_color(&"font_color", &"LineEdit", ink)
+	t.set_color(&"font_placeholder_color", &"LineEdit", p.role(&"ink_muted"))
+	t.set_color(&"caret_color", &"LineEdit", ink)
+	t.set_color(&"selection_color", &"LineEdit", UiPalette.faded(p.role(&"select"), 0.3))
+	t.set_color(&"font_selected_color", &"LineEdit", ink)
 	# Tooltips are not used, but never default.
-	t.set_stylebox(&"panel", &"TooltipPanel", _flat(UiPalette.INK, 12, 12, 8))
+	t.set_stylebox(&"panel", &"TooltipPanel", _flat(ink, 12, 12, 8))
 	t.set_font_size(&"font_size", &"TooltipLabel", body)
-	t.set_color(&"font_color", &"TooltipLabel", p.surface())
+	t.set_color(&"font_color", &"TooltipLabel", surface)
 	var line := StyleBoxLine.new()
-	line.color = UiPalette.SURFACE_ALT
+	line.color = p.role(&"surface_alt")
 	line.thickness = 1
 	t.set_stylebox(&"separator", &"HSeparator", line)
 	t.set_constant(&"separation", &"HSeparator", 1)
@@ -300,7 +469,7 @@ static func _misc(t: Theme, p: UiPalette, regular: Font, button: int, body: int)
 	t.set_constant(&"separation", &"HBoxContainer", 8)
 
 
-static func _flat(bg: Color, radius: int, pad_h: int, pad_v: int, border: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
+static func _flat(bg: Color, radius: int, pad_h: int, pad_v: int, border: Color = UiPalette.CLEAR) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.set_corner_radius_all(radius)
@@ -326,10 +495,10 @@ static func _empty(pad_h: int, pad_v: int) -> StyleBoxEmpty:
 
 
 ## ux-design §17 focus: a 2 pt ink ring with a 2 pt gap, outside the control.
-static func _focus_ring(radius: int) -> StyleBoxFlat:
+static func _focus_ring(ink: Color, radius: int) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.draw_center = false
-	s.border_color = UiPalette.INK
+	s.border_color = ink
 	s.set_border_width_all(FOCUS_RING)
 	s.set_corner_radius_all(radius + FOCUS_RING + FOCUS_GAP)
 	s.set_expand_margin_all(FOCUS_RING + FOCUS_GAP)

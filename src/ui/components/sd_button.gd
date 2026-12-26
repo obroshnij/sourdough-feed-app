@@ -1,8 +1,12 @@
 class_name SdButton
 extends Button
-## PrimaryButton (56 tall, accent), SecondaryButton (52, outline) and TextButton (44, no fill), ux-design §17.
+## PrimaryButton (56 tall, butter), SecondaryButton (52, white) and TextButton (44, no fill), ux-design §17.
 ## Text and the accessibility name come only from tr() keys. Whoever disables one also shows the reason
 ## (AC-12.9), for example with a ReasonLabel under it.
+## B (ux §26.3, U3): Primary and Secondary are sticker buttons. Their press is the Theme's 3 pt move onto a 1 pt
+## drop edge, so they don't take UiMotion's 0.96 scale. With reduce motion on they use the Theme's *Still twins
+## (no move, the fill 8% darker), picked again on every press because the setting can change while one is
+## shown. A button whose owner set another type (the HUD's LidPill) keeps it and the scale press.
 
 enum Variant { PRIMARY, SECONDARY, TEXT }
 
@@ -39,8 +43,8 @@ func _ready() -> void:
 	text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_apply_variant()
 	_refresh_text()
-	button_down.connect(UiMotion.press.bind(self, true))
-	button_up.connect(UiMotion.press.bind(self, false))
+	button_down.connect(_on_press.bind(true))
+	button_up.connect(_on_press.bind(false))
 	pressed.connect(func() -> void: UiFeedback.send(self, feedback_moment))
 
 
@@ -50,8 +54,35 @@ func _notification(what: int) -> void:
 
 
 func _apply_variant() -> void:
-	theme_type_variation = TYPES[variant]
+	theme_type_variation = _wanted_type()
 	custom_minimum_size = Vector2(MIN_WIDTH, MIN_HEIGHTS[variant])
+
+
+## The Theme type for the variant now: a sticker variant's *Still twin while reduce motion is on.
+func _wanted_type() -> StringName:
+	var type: StringName = TYPES[variant]
+	if UiMotion.reduce and ThemeBuilder.STILL_TYPES.has(type):
+		return ThemeBuilder.STILL_TYPES[type]
+	return type
+
+
+## True while this button wears one of the variant types (or their twins), not an owner's own type.
+func _wears_variant_type() -> bool:
+	return TYPES.values().has(theme_type_variation) or ThemeBuilder.STILL_TYPES.values().has(theme_type_variation)
+
+
+func _is_sticker() -> bool:
+	return ThemeBuilder.STICKER_TYPES.has(theme_type_variation) \
+		or ThemeBuilder.STILL_TYPES.values().has(theme_type_variation)
+
+
+func _on_press(down: bool) -> void:
+	if down and _wears_variant_type():
+		theme_type_variation = _wanted_type()
+	if _is_sticker():
+		scale = Vector2.ONE
+	else:
+		UiMotion.press(self, down)
 
 
 func _refresh_text() -> void:

@@ -81,6 +81,12 @@ extends Node
 ## - Debug only: --max-fps=<n> replaces ACTIVE_FPS and the feed's rate (active_fps(), feed_fps()); --ignore-focus-loss
 ##   makes focus out and in no background on desktop (ignores_focus_loss(), which T2's World and T3's HandFeedFlow
 ##   read too).
+##
+## Phase 7 (QA-P6-57, D-126): the commit frame runs no forecast. preview_feed()'s peak forecast and the feed's 22 C
+## reference (PlayerHistory.feed_ref_at_peak_s) run on worker threads (OffFrameWork) and are handed back on a later
+## frame. Anything that reads either value sooner takes it from the thread there (waiting for it if it must), so
+## every reader sees what it saw before. The lid-on save waits for the reference, at most SAVE_WAIT_MAX_FRAMES
+## frames after the commit's (D-116's "within 5 frames" holds), and any other save waits for its thread.
 
 ## After launch load and catch-up. `summary` may be empty. Read get_return_summary() in the handler.
 signal session_ready(summary: CatchUpResult)
@@ -120,6 +126,12 @@ const QA_HAND_FEED_SETTINGS: String = QA_HAND_FEED_SAVE_DIR + "/settings.cfg"
 ## The QA save loop's work per frame, and how often it prints a count.
 const QA_SAVE_BUDGET_US: int = 12000
 const QA_SAVE_PRINT_EVERY: int = 50
+## QA-P6-57: a lid-on save waits for the feed's reference run (on its worker thread) at most this many process
+## frames after the commit's, then waits for the thread on that frame. QA's harness gives the save 5 frames (D-116,
+## D-121). A run that never peaks (a crumb, a pinch) is about 35 ms on the Mac (estimate), longer than 4 frames at
+## 120 Hz, so its last part may still land on the save's frame: the [timing] line says how long the main thread
+## waited.
+const SAVE_WAIT_MAX_FRAMES: int = 4
 ## Debug time travel saves go to `<save dir>` plus this suffix, never to the real save (see
 ## set_debug_time_scale()).
 const TIME_TRAVEL_SUFFIX: String = "_time_travel"
@@ -158,6 +170,13 @@ const SCREEN_HZ_UNREAD: int = -2
 const LEGACY_CAP_SOURCE: StringName = &"legacy"
 ## D-124: UiRoot's (T3) source, held from the Feed tap until the feed's ending. Its hold starts the feed's rate.
 const UI_CAP_SOURCE: StringName = &"ui"
+## Phase 8 (ux §26.7): start_over_row()'s answers.
+const START_OVER_HIDDEN: StringName = &"hidden"
+const START_OVER_ROW: StringName = &"start_over"
+const START_OVER_MOLD_FLOW: StringName = &"mold_flow"
+## Phase 8 (architecture §18.2): the share card's folder under OS.get_cache_dir(). Erase all data and every discard
+## (a start over or the mold discard, the coordinator's wave 2 ruling 3) delete it.
+const SHARE_CACHE_FOLDER: String = "share"
 ## D-124: World's (T2) source, held while any view animation runs. After the ending, the feed's rate lasts until
 ## it lets go, which is when the props have left.
 const VIEW_CAP_SOURCE: StringName = &"view"
@@ -253,6 +272,8 @@ var _job_id: int = -1
 ## The real app (start() and the resume notifications) catches up on a worker thread. Tests call boot() and
 ## on_resume(), which stay synchronous, or boot_async() plus wait_for_catch_up().
 var async_catch_up: bool = true
+## Phase 8: tests point the share card folder (share_cache_dir()) at a fresh folder ending in "/share".
+var share_cache_dir_override: String = ""
 var _timer: Timer = null
 var _idle_timer: Timer = null
 var _flags: DevFlags = DevFlags.new()
@@ -267,6 +288,9 @@ var _screen_hz: int = SCREEN_HZ_UNREAD
 ## 6D (D-116, QA-P6-40): a feed's save waits for the frame after the commit. True until _save() writes it.
 var _save_pending: bool = false
 var _save_pending_frame: int = 0
+## QA-P6-57 (D-126): forecasts taken off the frame that asked for them, and the feed's reference run among them.
+var _off_frame: OffFrameWork = OffFrameWork.new()
+var _ref_run: OffFrameWork.Run = null
 ## 6D (mechanics §16.8): the last feed's comparison inputs, captured at the commit, computed on the first
 ## feed_compare() call after it. Empty when the last apply wasn't a feed that compares.
 var _compare_in: Dictionary = {}
@@ -286,6 +310,15 @@ var _ask_timer: Timer = null
 ## Debug: the dev overlay's test notification waits for a permission answer; its delay in seconds, 0 for none.
 var _test_after_grant_s: int = 0
 var _haptics: Haptics = Haptics.new()
+## Phase 8 (architecture §18.2): the share sheet and the system text size. The stand-in until start() or a test
+## gives another (use_native_bridge()).
+var _native: NativeBridge = null
+## Phase 8: the latest notification tap (Notifier's id) that came before session_ready or resumed, &"" none.
+var _pending_open_kind: StringName = &""
+## Phase 8 (mechanics §17.3): the share nudge's latest plan, made at background (for tests and the F3 overlay).
+var _share_plan: ShareNudgePlan = ShareNudgePlan.none(&"not_planned")
+## Phase 8 (architecture §18.4): the last text step sent on Bus.text_scale_changed (TextSizeMap.step_for()).
+var _text_step: float = TextSizeMap.STEP_DEFAULT
 ## The latest launch's load report (QA's kill-mid-save line) and the save count it loaded.
 var _last_load: SaveLoadReport = null
 var _loaded_save_count: int = 0
@@ -306,16 +339,18 @@ func _ready() -> void:
 	_wire_bus()
 
 
-## Polls the worker-thread catch-up while one runs. With no job it switches itself off, so the order of
-## _ready() and boot_async() doesn't matter.
+## Polls the worker-thread catch-up while one runs, and the off-frame forecasts (QA-P6-57). With neither it switches
+## itself off, so the order of _ready() and boot_async() doesn't matter.
 func _process(_delta: float) -> void:
+	if _off_frame.busy():
+		_off_frame.poll()
 	if _job != null:
 		if WorkerThreadPool.is_task_completed(_job_id):
 			_finish_job()
 	elif _qa_save_loop:
 		if _booted:
 			_qa_save_burst()
-	else:
+	elif not _off_frame.busy():
 		set_process(false)
 
 
@@ -334,6 +369,9 @@ func setup(clock: Clock, store: SaveStore, settings: SettingsStore = null,
 	_asking_for_intent = false
 	_test_after_grant_s = 0
 	_haptics = Haptics.new(haptics_backend, _settings)
+	use_native_bridge(NativeBridge.new())
+	_pending_open_kind = &""
+	_text_step = TextSizeMap.STEP_DEFAULT
 
 
 ## The game's entry point, called once by Main. Builds the real seams unless setup() already ran.
@@ -345,7 +383,8 @@ func start() -> void:
 		var clock: Clock = SystemClock.new()
 		if OS.is_debug_build():
 			clock = DebugClock.new(_flags.time_scale)
-		var dir: String = FIXTURE_SAVE_DIR if _flags.fixture != "" else SAVE_DIR
+		# AC-35.5: each flag's use checks the build too, on top of DevFlags.parse()'s gate.
+		var dir: String = FIXTURE_SAVE_DIR if OS.is_debug_build() and _flags.fixture != "" else SAVE_DIR
 		var settings := SettingsStore.new()
 		# A launch with --time-scale runs in the time-travel sandbox from the start, so scaled time never
 		# reaches the real save (debug builds only; DevFlags is empty in release builds).
@@ -355,14 +394,20 @@ func start() -> void:
 			dir = QA_HAND_FEED_SAVE_DIR
 			settings = SettingsStore.new(QA_HAND_FEED_SETTINGS)
 			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA_HAND_FEED_SAVE_DIR))
-		elif _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
+		elif OS.is_debug_build() and _flags.fixture == "" and not is_equal_approx(_flags.time_scale, 1.0):
 			dir += TIME_TRAVEL_SUFFIX
 			_time_travel = true
-		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else.
+		# The iOS plugin's singleton when the export has it (D-072), the stand-in everywhere else. The native bridge
+		# comes first (t1-ios, Phase 8 wave 1): the notification plugin's initialize() inside for_platform(clock)
+		# emits a tap queued while Godot loaded, and the bridge must already be connected to catch it. setup()
+		# resets to the stand-in, so the bridge is handed over after it; the tap is re-emitted deferred and waits
+		# in _pending_open_kind until session_ready.
+		var native := NativeBridge.new(DeviceNativeBridgeBackend.for_platform())
 		setup(clock, SaveStore.new(dir), settings, NotifierBackends.for_platform(clock),
 			DeviceHapticsBackend.new())
+		use_native_bridge(native)
 		_settings.load_settings()
-	if _flags.fixture != "":
+	if OS.is_debug_build() and _flags.fixture != "":
 		boot_from_fixture(_flags.fixture)
 	elif async_catch_up:
 		boot_async()
@@ -476,6 +521,12 @@ func ignores_focus_loss() -> bool:
 	return OS.is_debug_build() and _flags.ignore_focus_loss and not OS.has_feature("mobile")
 
 
+## Phase 8 (QA's P8-Q1, MAN-P8.5): seconds from the background to the share nudge with --share-nudge-in, else 0
+## (the player's time). Always 0 in a release build.
+func share_nudge_debug_in_s() -> int:
+	return _flags.share_nudge_in_s if OS.is_debug_build() else 0
+
+
 ## `QA_KILL_SAVE loaded ok=<true|false> source=<file|none> count=<n> quarantined=<n>` for the latest load.
 func qa_loaded_line() -> String:
 	var r: SaveLoadReport = _last_load if _last_load != null else SaveLoadReport.new()
@@ -580,6 +631,8 @@ func on_background() -> void:
 	# iOS's permission prompt makes the app inactive: the no-answer clock only runs while the app is active.
 	_stop_ask_timeout()
 	wait_for_catch_up()
+	# QA-P6-57: the off-frame forecasts finish here, so the save below and the rules have their values.
+	_off_frame.finish_all()
 	if not _booted:
 		return
 	var res: CatchUpResult = _live_sync(true)
@@ -590,7 +643,8 @@ func on_background() -> void:
 	_save()
 	if waited:
 		_print_qa_saved()
-	_update_notification()
+	_update_notification(&"background")
+	_update_share_nudge()
 
 
 ## Returning (APPLICATION_RESUMED): clock rules, catch-up, save, resumed(summary). Synchronous: tests and
@@ -608,6 +662,7 @@ func on_resume() -> CatchUpResult:
 func _finish_resume(summary: CatchUpResult) -> void:
 	# The player is back, so the warning-signs notification has nothing left to say (D-057).
 	_notifier.cancel()
+	_settle_share_nudge()
 	# The player may have changed it in iOS Settings. Only once asked: iOS then answers with no prompt.
 	if _settings != null and _settings.notifications_asked:
 		_notifier.backend.recheck_permission()
@@ -622,6 +677,7 @@ func _finish_resume(summary: CatchUpResult) -> void:
 	resumed.emit(summary)
 	_emit_entries(entries)
 	_emit_releases()
+	_flush_notification_open()
 
 
 ## Android back with no sheet open (T3 decides): save, then quit.
@@ -636,6 +692,7 @@ func shutdown() -> void:
 	if not OS.is_debug_build():
 		return
 	wait_for_catch_up()
+	_off_frame.finish_all()
 	if _booted:
 		on_background()
 	for t: Timer in [_timer, _idle_timer]:
@@ -678,6 +735,7 @@ func shutdown() -> void:
 	_qa_saves = 0
 	_cap_held.clear()
 	_save_pending = false
+	_ref_run = null
 	_compare_in = {}
 	_compare_out = {}
 	_open_draft = null
@@ -695,9 +753,15 @@ func _notification(what: int) -> void:
 			and ignores_focus_loss():
 		return
 	match what:
+		NOTIFICATION_PREDELETE:
+			# A worker-thread forecast still running must be waited for before its Session goes (a kill in QA's
+			# harness frees the Session right after a feed). Nothing is handed back: the Session is going.
+			_off_frame.abandon()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
 			on_background()
 		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			if what == NOTIFICATION_APPLICATION_FOCUS_IN and _booted:
+				check_text_size()
 			if _booted and not _foreground:
 				if async_catch_up:
 					resume_async()
@@ -727,6 +791,11 @@ func apply(action: GameAction) -> ActionResult:
 	if _starter.empty and not (action is StartAgainAction or action is DiscardStarterAction
 			or action is AdoptStarterAction):
 		reason = GameAction.REASON_EMPTY_JAR
+	if reason == &"" and action is DiscardStarterAction:
+		# Phase 8 (architecture §18.6): a start over is never before naming or mid-feed (the tour is sandboxed).
+		var retire: DiscardStarterAction = action
+		if retire.cause == DiscardStarterAction.CAUSE_RETIRED and (is_first_run() or is_feeding()):
+			reason = NOT_READY_KEY
 	if reason == &"" and action is AckEventAction:
 		var ack_check: AckEventAction = action
 		if _ledger.find_pending(ack_check.event_uid) == null:
@@ -753,6 +822,9 @@ func apply(action: GameAction) -> ActionResult:
 	match action.kind:
 		&"feed":
 			var feed: FeedAction = action
+			var spill: JournalEntry = _spill_entry(before)
+			if spill != null:
+				entries.append(spill)
 			if not feed.is_feed():
 				# 6D (architecture §17.6): an adjust. No RNG draw (Sim.apply_feed() draws only with flour), no feed
 				# rule, and one `adjust` entry that already says what was poured out (hooch included).
@@ -812,6 +884,9 @@ func apply(action: GameAction) -> ActionResult:
 			_ledger.remove_pending(ack.event_uid)
 		&"discard_starter":
 			var discard: DiscardStarterAction = action
+			var spilled: JournalEntry = _spill_entry(before)
+			if spilled != null:
+				entries.append(spilled)
 			main_entry = _discard_starter(discard)
 		&"start_again":
 			var again: StartAgainAction = action
@@ -869,6 +944,8 @@ func apply(action: GameAction) -> ActionResult:
 		_append_journal(entry)
 	var event_entries: Array[JournalEntry] = _record_events(result.events)
 	_collect_releases()
+	# QA-P6-57 (D-126): a feed's 22 C reference (record_action() kept its input) runs on a worker thread, not here.
+	_start_feed_ref_run()
 	# 8. save. 6D (D-116, QA-P6-40): a feed or an adjust (the lid going on) saves on the next frame, off the commit
 	# frame; anything else at once.
 	if action.kind == &"feed":
@@ -877,7 +954,7 @@ func apply(action: GameAction) -> ActionResult:
 		_save()
 	# A pending warning-signs notification follows every change to its forecast (D-057).
 	if _notifier.is_pending() and action.kind in [&"feed", &"environment", &"discard_starter", &"start_again"]:
-		_update_notification()
+		_update_notification(action.kind)
 	# 9. signals
 	action_applied.emit(result)
 	_emit_state()
@@ -1068,6 +1145,22 @@ func request_notifications() -> bool:
 		save_settings()
 	_start_ask_timeout()
 	return granted and _settings.notifications
+
+
+## Phase 8 (T3b's ask, wave 3 ruling 1): the share reminder toggle and the share offer's "Turn on reminder" ask iOS in
+## context. Turns the share reminder on (set_share_reminder(true)), then the same ask as request_notifications():
+## notifications_asked, the no-answer clock and notification_permission_changed. It never turns the warning alert
+## on, now or when a late answer comes: that stays the player's own choice (D-025). Returns true when granted now.
+func request_share_permission() -> bool:
+	if _settings == null:
+		return false
+	set_share_reminder(true)
+	if not _settings.notifications_asked:
+		_settings.notifications_asked = true
+		_settings.save_settings()
+	var granted: bool = _notifier.backend.request_permission()
+	_start_ask_timeout()
+	return granted
 
 
 ## NOTIFY_UNAVAILABLE (no iOS plugin: desktop, headless, Android, or its init failed), NOTIFY_NOT_ASKED,
@@ -1263,8 +1356,23 @@ func forecast_feed(feed: FeedAction) -> PeakForecast:
 
 ## A feed's preview (FeedPlanner.preview()): grams, discard, forecast words, notes and the hooch step. Changes
 ## nothing. One forecast, so call it once per feed (the counter's result line), not every frame.
+## QA-P6-57 (D-126): the counter calls it on the commit frame, so its forecast runs on a worker thread and fills in
+## forecast, window_key and routine_hint on a later frame. A read before then waits for the thread, same answer.
+## Outside the tree (unit tests) nothing runs on a thread, and the first read runs the forecast.
 func preview_feed(feed: FeedAction) -> FeedPreview:
-	return FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
+	var p: FeedPreview = FeedPlanner.preview(_starter, _env, _history, feed, now_unix(), local_utc_offset_s())
+	var inputs: Array = p.forecast_inputs()
+	if inputs.is_empty() or not is_inside_tree():
+		return p
+	var state: StarterState = inputs[0]
+	var env: EnvironmentState = inputs[1]
+	var action: FeedAction = inputs[2]
+	var run: OffFrameWork.Run = _off_frame.start("feed preview forecast",
+		Forecast.peak_window.bind(state.copy(), env.copy(), action.copy()), _on_preview_run.bind(p, state))
+	# A read before the thread is done waits for it rather than running the forecast twice.
+	p.wait_with(_off_frame.finish.bind(run))
+	set_process(true)
+	return p
 
 
 ## "Feed like last time" (AC-05.3): a new FeedAction equal to the last accepted feed field by field, or
@@ -1290,7 +1398,7 @@ func begin_feed() -> JarDraft:
 		draft.reason_key = GameAction.REASON_EMPTY_JAR
 	if draft.is_refused():
 		return draft
-	draft.jar_g = _starter.mass_g
+	draft.jar_g = Sim.jar_g(_starter)
 	draft.culture_hydration_pct = _starter.culture_hydration
 	if _starter.hooch >= CatchUp.HOOCH_VISIBLE:
 		draft.hooch_g = FeedLimits.hooch_g(_starter)
@@ -1324,6 +1432,7 @@ func counter_bags() -> Array[StringName]:
 func routine_note_due() -> bool:
 	if not _booted or _job != null or _demo != null or _starter.empty or _history.last_feed.is_empty():
 		return false
+	_finish_feed_ref_run()
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed)
 	if last == null or not last.is_feed():
 		return false
@@ -1365,15 +1474,14 @@ func feed_compare() -> Dictionary:
 
 ## 6D (architecture §17.4, mechanics §16.3): "Do it for me"'s plan for the jar now. FeedRecipe.repeat() from
 ## PlayerHistory.last_feed (the recipe's first_feed before any feed with flour), with the jar after the plan's
-## hooch choice: mass_g, less the hooch when it is visible and the plan pours it off. Read-only.
+## hooch choice: Sim.jar_g(), less the hooch when it is visible and the plan pours it off (FeedLimits.jar_g()), up
+## to BRIM_G (Phase 8 wave 1). Read-only.
 func repeat_feed_action() -> FeedAction:
 	var recipe: FeedRecipe = get_feed_recipe()
 	var last: FeedAction = FeedAction.from_dict(_history.last_feed) if not _history.last_feed.is_empty() else null
 	var choice: StringName = last.hooch_choice if last != null else recipe.first_feed.hooch_choice
-	var avail: float = _starter.mass_g
-	if choice == &"pour_off" and _starter.hooch >= CatchUp.HOOCH_VISIBLE:
-		avail = FeedLimits.jar_g(_starter, choice)
-	return recipe.repeat(last, avail, SimConstants.JAR_CAPACITY_G, SimConstants.SCRAPE_G)
+	var avail: float = FeedLimits.jar_g(_starter, choice)
+	return recipe.repeat(last, avail, SimConstants.BRIM_G, SimConstants.SCRAPE_G)
 
 
 ## 6D (architecture §17.4): the first feed and the routine ratio. Read once from FEED_RECIPE_PATH; if the file is
@@ -1415,11 +1523,187 @@ func preview_memorial() -> Memorial:
 	return _build_memorial(_clock.now_unix())
 
 
+## Phase 8: true from the Feed tap until the props have left (feed_cap_on(), D-124). The share card and a start over
+## wait for it.
+func is_feeding() -> bool:
+	return _feed_cap
+
+
+## Phase 8 start over (architecture §18.6, mechanics §17.5, ux §26.7): true when apply() would accept
+## DiscardStarterAction.to_empty_jar(&"retired") now. False before boot and during a catch-up, in the tour (the
+## demo), before naming, on the empty jar, during a feed (is_feeding()) and while moldy (the mold is dealt with the
+## usual way). start_over_row() says what Settings shows.
+func can_start_over() -> bool:
+	return start_over_row() == START_OVER_ROW
+
+
+## Phase 8 (ux §26.7): what the Settings row does now. START_OVER_HIDDEN before boot, during a catch-up, in the
+## tour, before naming, on the empty jar (it has "Start again" already) and during a feed. START_OVER_MOLD_FLOW while
+## moldy: the row shows and opens today's mold discard flow instead. Else START_OVER_ROW: the confirm page, then
+## apply(DiscardStarterAction.to_empty_jar(&"retired")), then naming, then StartAgainAction.
+func start_over_row() -> StringName:
+	if not _booted or _job != null or _demo != null or _starter.empty or is_first_run() or is_feeding():
+		return START_OVER_HIDDEN
+	if _starter.moldy or _derived.state == &"moldy":
+		return START_OVER_MOLD_FLOW
+	return START_OVER_ROW
+
+
+## Phase 8 (data-models §11.2, architecture §18.1): the share card for the jar now, or null while moldy, on the
+## empty jar, in the tour, before naming, during a feed, before boot and during a catch-up. Read-only: never touches
+## the save. The words come from the same state as the picture (`visuals`, rule 2), and the day, place and
+## temperature are the info line's (get_snapshot()), so the two always agree.
+func share_card() -> ShareCardData:
+	if not _booted or _job != null or _demo != null or _starter.empty or _starter.moldy or is_first_run() \
+			or is_feeding() or _derived.state == &"moldy":
+		return null
+	var snap: StarterSnapshot = get_snapshot()
+	var card := ShareCardData.new()
+	card.starter_id = _starter.id
+	card.name = _starter.name
+	card.day_number = snap.day_number
+	card.born_unix = _starter.born_unix
+	card.state_id = _derived.state
+	card.dormant_cause = snap.dormant_cause
+	card.honest = RuleFacts.shows_danger(_derived) or _starter.mold_risk >= SimConstants.MOLD_WATCH
+	# The honest card shows the warning word and icon, never a proud stat (rule 5): no stage, no Best rise.
+	card.maturity_stage = &"" if card.honest else SimConstants.maturity_stage(_starter.maturity)
+	# Never below the rise the picture shows: PlayerHistory records a step's rise only when the step runs, so right
+	# after a load or a new starter (before the first tick) its best_rise can trail the jar (the coordinator's check).
+	card.best_rise = 0.0 if card.honest else maxf(_history.best_rise, _starter.rise)
+	var last: FeedAction = _last_feed_of(_starter.id)
+	if last != null:
+		card.last_ratio_text = last.ratio_text_free()
+		for row: Array in FeedAction.share_pcts(last.flour_g):
+			card.last_flours.append(row[1])
+	card.location = _env.location
+	card.temperature_c = _env.temperature_c
+	card.round_day = ShareCardData.is_round_day(card.day_number, card.honest)
+	card.visuals = get_visuals()
+	card.made_unix = _clock.real_now_unix()
+	return card
+
+
+## This starter's newest feed with flour, from its own journal chapter (never PlayerHistory.last_feed, which carries
+## over to the next starter). Null before its first feed, or when the entry predates journal_facts().
+func _last_feed_of(starter_id: String) -> FeedAction:
+	for i: int in range(_journal.size() - 1, -1, -1):
+		var e: JournalEntry = _journal[i]
+		if e.starter_id != starter_id or e.kind != &"feed":
+			continue
+		var feed: FeedAction = FeedAction.from_dict(e.data)
+		if feed != null and feed.is_feed():
+			return feed
+	return null
+
+
+## Phase 8: the native bridge (share sheet, system text size).
+func get_native_bridge() -> NativeBridge:
+	if _native == null:
+		use_native_bridge(NativeBridge.new())
+	return _native
+
+
+## Swaps the native bridge (start() on the device; tests inject one with a fake backend).
+func use_native_bridge(bridge: NativeBridge) -> void:
+	if _native != null:
+		if _native.share_finished.is_connected(_on_native_share_finished):
+			_native.share_finished.disconnect(_on_native_share_finished)
+		if _native.notification_opened.is_connected(_on_native_notification_opened):
+			_native.notification_opened.disconnect(_on_native_notification_opened)
+	_native = bridge
+	_native.share_finished.connect(_on_native_share_finished)
+	_native.notification_opened.connect(_on_native_notification_opened)
+
+
+## Phase 8: hands the card image at `path` (under OS.get_cache_dir()) to the share sheet. True when the sheet opened;
+## Bus.share_finished follows. False on the stand-in, while a sheet is open, or for any other path. No caption
+## (D-128).
+func share_file(path: String) -> bool:
+	return get_native_bridge().share_image(path) == OK
+
+
+## The sheet closed. A completed share stores last_share_unix (real time) and clears the backoff
+## (share_unanswered and share_pause_until_unix), then saves the settings. Either way Bus.share_finished(completed).
+func _on_native_share_finished(completed: bool) -> void:
+	if completed and _settings != null and _clock != null:
+		_settings.last_share_unix = _clock.real_now_unix()
+		_settings.share_unanswered = 0
+		_settings.share_pause_until_unix = 0
+		save_settings()
+	_bus_emit(&"share_finished", [completed])
+
+
+## A notification tap. Sent at once when the session is up and in the foreground; else the latest is kept and sent
+## right after session_ready or resumed (a cold start's tap can come before either).
+func _on_native_notification_opened(kind: StringName) -> void:
+	if kind == &"":
+		return
+	_pending_open_kind = kind
+	if _booted and _foreground and _job == null:
+		_flush_notification_open()
+
+
+func _flush_notification_open() -> void:
+	if _pending_open_kind == &"":
+		return
+	var kind: StringName = _pending_open_kind
+	_pending_open_kind = &""
+	_bus_emit(&"notification_opened", [kind])
+
+
+## The waiting notification tap, &"" none. Read-only, for tests.
+func pending_notification_open() -> StringName:
+	return _pending_open_kind
+
+
+## Phase 8 (architecture §18.4): reads the system text size (NativeBridge.text_size_category()), maps it with
+## TextSizeMap.step_for(), and sends Bus.text_scale_changed(step) only when the step changed. At boot and on
+## FOCUS_IN. Returns the step now.
+func check_text_size() -> float:
+	var step: float = TextSizeMap.step_for(get_native_bridge().text_size_category())
+	if not is_equal_approx(step, _text_step):
+		_text_step = step
+		_bus_emit(&"text_scale_changed", [step])
+	return _text_step
+
+
+## The text step now (1.0, 1.25 or 1.5).
+func text_size_step() -> float:
+	return _text_step
+
+
+## The settings sheet's share reminder row (ux §26.5): saves the intent, and marks the offer card as seen, so the
+## offer never shows after the player has chosen here.
+func set_share_reminder(on: bool) -> void:
+	if _settings == null:
+		return
+	_settings.share_reminder = on
+	_settings.share_offer_seen = true
+	save_settings()
+
+
+## Emits a Bus signal by name when the Session is in the tree with the Bus autoload (never in unit tests).
+func _bus_emit(signal_name: StringName, args: Array) -> void:
+	var bus: Node = get_node_or_null("/root/Bus") if is_inside_tree() else null
+	if bus == null or not bus.has_signal(signal_name):
+		return
+	bus.callv(&"emit_signal", [signal_name] + args)
+
+
 ## Which start the next discard gives: &"first_restart" (M.'s spare, RESTART_BODY_FIRST) or &"restart"
-## (a friend's spoonful, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
+## (a friend's starter, freshly fed: 150 g at its peak, RESTART_BODY_LATER). Read it before applying DiscardStarterAction.
 ## On an empty jar (Phase 4) the discard is already in the memorials, so the first loss is one memorial.
+## Phase 8 (architecture §18.6): only mold memorials count, so M.'s spare stays the first loss's rescue, and the
+## empty jar after a start over (a retired memorial) always gives &"restart".
 func restart_preset() -> StringName:
-	var earlier: int = _memorials.size() - (1 if _starter.empty else 0)
+	if _starter.empty and not _memorials.is_empty() and _memorials[-1].cause == DiscardStarterAction.CAUSE_RETIRED:
+		return &"restart"
+	var mold: int = 0
+	for m: Memorial in _memorials:
+		if m.cause == DiscardStarterAction.CAUSE_MOLD:
+			mold += 1
+	var earlier: int = mold - (1 if _starter.empty else 0)
 	return &"first_restart" if earlier <= 0 else &"restart"
 
 
@@ -1512,7 +1796,16 @@ func erase_all_data() -> Error:
 	_stop_ask_timeout()
 	_asking_for_intent = false
 	_test_after_grant_s = 0
+	_pending_open_kind = &""
+	# Phase 8 wave 1 (architect's pass): a draft open at the erase is the old starter's. Start over clears it too.
+	_open_draft = null
+	# cancel_all() above took the share nudge too; the settings erase below resets its backoff fields.
+	_share_plan = ShareNudgePlan.none(&"not_planned")
 	var err: Error = _store.erase_all()
+	if err != OK:
+		return err
+	# Phase 8 (architecture §18.2): the share card goes with everything else.
+	err = delete_share_cache()
 	if err != OK:
 		return err
 	var real_dir: String = _store.base_dir.trim_suffix(TIME_TRAVEL_SUFFIX)
@@ -1557,6 +1850,8 @@ func dump_state(path: String) -> Error:
 
 
 func build_payload() -> Dictionary:
+	# The history's last feed reference comes from its thread, not a second run (QA-P6-57).
+	_finish_feed_ref_run()
 	var journal: Array = []
 	for e: JournalEntry in _journal:
 		journal.append(e.to_dict())
@@ -1580,6 +1875,7 @@ func _finish_boot(summary: CatchUpResult, first_launch: bool) -> void:
 	_booted = true
 	_foreground = true
 	_notifier.cancel()
+	_settle_share_nudge()
 	_journal_transitions(summary)
 	var entries: Array[JournalEntry] = _record_events(summary.events)
 	_prepare_return(summary, first_launch)
@@ -1591,6 +1887,8 @@ func _finish_boot(summary: CatchUpResult, first_launch: bool) -> void:
 	session_ready.emit(summary)
 	_emit_entries(entries)
 	_emit_releases()
+	check_text_size()
+	_flush_notification_open()
 
 
 ## Builds the return summary for a launch or resume. When it shows, the events it covers are told there (and
@@ -1657,6 +1955,9 @@ func _start_job(kind: StringName, first_launch: bool) -> bool:
 	job.first_launch = first_launch
 	job.starter = _starter.copy()
 	job.env = _env.copy()
+	# D-129: a feed's 22 C reference still running on its worker thread settles first, so the job's history copy
+	# carries its feed_ref_at_peak_s.
+	_finish_feed_ref_run()
 	job.history = _history.copy()
 	job.ledger = _ledger.copy()
 	job.catalog = _catalog
@@ -1676,8 +1977,9 @@ func _finish_job() -> void:
 	var job: CatchUpJob = _job
 	_job = null
 	_job_id = -1
-	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32).
-	set_process(_qa_save_loop)
+	# QA's save loop (start() starts it while this boot's catch-up runs) keeps _process on (QA-P6-32), and so does
+	# an off-frame forecast still running (QA-P6-57).
+	set_process(_qa_save_loop or _off_frame.busy())
 	_starter = job.starter
 	_env = job.env
 	_history = job.history
@@ -1709,6 +2011,8 @@ func _sync_to_clock() -> CatchUpResult:
 	elif decision.action == &"hold":
 		summary = CatchUpResult.empty(_starter.sim_time_unix)
 	else:
+		# A rule may read the last feed's reference: take it from its thread, not a second run (QA-P6-57).
+		_finish_feed_ref_run()
 		var t0: int = Time.get_ticks_usec()
 		summary = CatchUp.run_with_rules(_starter, _env, _history, _ledger, _catalog, now,
 			_clock.local_utc_offset_s(), false, _step_rules(false))
@@ -1729,6 +2033,8 @@ func _live_sync(foreground: bool) -> CatchUpResult:
 	_session_now += maxi(elapsed, 0)
 	_last_wall = now
 	_last_mono_ms += mono_delta_s * 1000
+	# A rule may read the last feed's reference: take it from its thread, not a second run (QA-P6-57).
+	_finish_feed_ref_run()
 	var res: CatchUpResult = CatchUp.run_with_rules(_starter, _env, _history, _ledger, _catalog, _session_now,
 		_clock.local_utc_offset_s(), foreground, _step_rules(foreground))
 	_refresh()
@@ -1771,6 +2077,9 @@ func _record_events(events: Array[SimEvent]) -> Array[JournalEntry]:
 	for e: SimEvent in events:
 		if SimEvent.STAGE_TOAST_IDS.has(e.id):
 			# D-073: the stage line written on the same feed is the record.
+			continue
+		if SimEvent.JOURNAL_AT_NEXT_ACTION_IDS.has(e.id):
+			# Phase 8 (mechanics §17.4): rose_over_top's line is _spill_entry(), written at the next action.
 			continue
 		var key: StringName = e.key_for("JOURNAL_TITLE")
 		var data: Dictionary = {"event_id": String(e.id), "event_uid": e.uid}
@@ -1917,6 +2226,12 @@ func _defer_save() -> void:
 func _on_save_frame() -> void:
 	if _save_pending and Engine.get_process_frames() <= _save_pending_frame:
 		return
+	# QA-P6-57: the save holds the feed's reference, still on its worker thread. It waits for it, at most
+	# SAVE_WAIT_MAX_FRAMES frames after the commit's; after that _save() waits for the thread.
+	if _save_pending and Engine.get_process_frames() - _save_pending_frame < SAVE_WAIT_MAX_FRAMES:
+		_off_frame.poll()
+		if _off_frame.is_running(_ref_run):
+			return
 	get_tree().process_frame.disconnect(_on_save_frame)
 	flush_pending_save()
 
@@ -1944,11 +2259,18 @@ func _save() -> Error:
 	_save_pending = false
 	if _store == null:
 		return ERR_UNCONFIGURED
+	# The payload holds the last feed's reference: take it from its thread rather than run it again (QA-P6-57).
+	_finish_feed_ref_run()
+	var t0: int = Time.get_ticks_usec()
 	var now: int = _clock.now_unix()
 	_meta.save_count += 1
 	_meta.saved_unix = now
 	_meta.app_version = APP_VERSION
 	var err: Error = _store.save(build_payload())
+	# Every save but QA's save loop (thousands a second): from the payload's build to the rename.
+	if not _qa_save_loop:
+		_log_timing("save write (%s, %.1f KB)" % [error_string(err), _store.last_bytes / 1024.0], -1,
+			Time.get_ticks_usec() - t0)
 	if err != OK:
 		_meta.save_count -= 1
 		if not _save_failing:
@@ -2018,13 +2340,13 @@ func _adopt(state: StarterState, starter_name: String, path: StringName) -> void
 	_reset_session_clock(now)
 
 
-func _build_memorial(now: int) -> Memorial:
+func _build_memorial(now: int, cause: StringName = DiscardStarterAction.CAUSE_MOLD) -> Memorial:
 	var m := Memorial.new()
 	m.starter_id = _starter.id
 	m.name = _starter.name
 	m.born_unix = _starter.born_unix
 	m.ended_unix = now
-	m.cause = &"mold"
+	m.cause = cause
 	var journal_feeds: int = 0
 	for e: JournalEntry in _journal:
 		if e.starter_id == _starter.id and e.kind == &"feed":
@@ -2041,7 +2363,7 @@ func _build_memorial(now: int) -> Memorial:
 
 func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 	var now: int = action.at_unix
-	var m: Memorial = _build_memorial(now)
+	var m: Memorial = _build_memorial(now, action.cause)
 	var entry: JournalEntry = _make_entry(&"memorial", &"MEMORIAL_TITLE", m.to_dict())
 	entry.args = {"name": m.name}
 	# The old starter's waiting events (the mold_found sheet, a warning card) go with it, so none comes back on
@@ -2051,6 +2373,12 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 		if _released.has(e.uid):
 			_to_withdraw.append(e.uid)
 	var preset: StringName = restart_preset()
+	if action.cause == DiscardStarterAction.CAUSE_RETIRED:
+		# Phase 8: a start over always restarts from a friend's starter at its peak (the restart preset).
+		preset = &"restart"
+		_start_over_cleanup()
+	# The coordinator's wave 2 ruling 3: a finished starter's card has no reason to stay, whatever the cause.
+	delete_share_cache()
 	_memorials.append(m)
 	if action.keep_empty:
 		# Phase 4: committed at "Discard". The jar is washed and stays empty until StartAgainAction.
@@ -2061,7 +2389,56 @@ func _discard_starter(action: DiscardStarterAction) -> JournalEntry:
 	return entry
 
 
-## "Start again" from the empty jar: a fresh spoonful from restart_preset(), named.
+## Phase 8 start over (architecture §18.6, mechanics §17.5): what goes with the old starter besides the memorial and
+## its waiting events. A waiting notification tap and an open draft are the old starter's. The share nudge is
+## canceled and its plan dropped; a nudge that never fired doesn't count toward the backoff, so share_planned_unix
+## goes to 0 uncounted, and the rest of the reminder's state stays (settings are kept). The card in cache/share/ goes
+## in _discard_starter(), for every cause. The warning alert follows the empty jar through apply()'s re-plan.
+func _start_over_cleanup() -> void:
+	_pending_open_kind = &""
+	_open_draft = null
+	_notifier.cancel_share()
+	_share_plan = ShareNudgePlan.none(&"not_planned")
+	if _settings != null and _settings.share_planned_unix != 0:
+		_settings.share_planned_unix = 0
+		_settings.save_settings()
+
+
+## Phase 8 (architecture §18.2): the folder the share card is written to, OS.get_cache_dir() + "/share", or
+## share_cache_dir_override when set (tests).
+func share_cache_dir() -> String:
+	if not share_cache_dir_override.is_empty():
+		return share_cache_dir_override
+	return OS.get_cache_dir().path_join(SHARE_CACHE_FOLDER)
+
+
+## Phase 8 (architecture §18.2): deletes the share card folder and what is in it. Erase all data and every discard
+## call it. OK when the folder is gone or never existed; else the first error, and what was deleted stays deleted.
+func delete_share_cache() -> Error:
+	var dir: String = share_cache_dir()
+	if dir.is_empty() or not dir.trim_suffix("/").ends_with("/" + SHARE_CACHE_FOLDER) \
+			or not DirAccess.dir_exists_absolute(dir):
+		return OK
+	return _delete_tree(dir)
+
+
+static func _delete_tree(dir: String) -> Error:
+	var da: DirAccess = DirAccess.open(dir)
+	if da == null:
+		return DirAccess.get_open_error()
+	da.include_hidden = true
+	for f: String in da.get_files():
+		var err: Error = DirAccess.remove_absolute(dir.path_join(f))
+		if err != OK:
+			return err
+	for sub: String in da.get_directories():
+		var err: Error = _delete_tree(dir.path_join(sub))
+		if err != OK:
+			return err
+	return DirAccess.remove_absolute(dir)
+
+
+## "Start again" from the empty jar: a new starter from restart_preset(), named.
 func _start_again(action: StartAgainAction) -> void:
 	_new_starter_from(restart_preset(), action.starter_name, action.at_unix)
 
@@ -2104,14 +2481,87 @@ func _merge_move(entry: JournalEntry) -> JournalEntry:
 
 ## Plans the warning-signs notification from the current state (D-057). Not for an unnamed gifted starter.
 ## Always on the wall clock, never on a debug time scale (D-068): real_now_unix() ignores the scale and jumps.
-func _update_notification() -> void:
+## `why` names the caller in the [timing] line: &"background" (AC-20.9's forecast on background) or an action kind.
+func _update_notification(why: StringName = &"background") -> void:
 	var enabled: bool = _settings != null and _settings.notifications and not is_first_run() \
 		and _notifier.backend.permission_state() == NotifierBackend.PERMISSION_GRANTED
 	var t0: int = Time.get_ticks_usec()
 	var fire: int = _notifier.update(_starter, _env, _clock.now_unix(), _clock.local_utc_offset_s(), enabled,
 		_starter.name, _clock.real_now_unix())
 	if enabled:
-		_log_timing("notification forecast (fires at %d)" % fire, -1, Time.get_ticks_usec() - t0)
+		_log_timing("notification forecast (%s, fires at %d)" % [why, fire], -1, Time.get_ticks_usec() - t0)
+	elif why == &"background":
+		# AC-20.9 on the phone: say why no forecast ran, rather than print nothing.
+		_log_timing("notification forecast (background, not run: notifications %s, permission %s)" % [
+			"on" if _settings != null and _settings.notifications else "off", notification_permission()], -1, -1)
+
+
+## Phase 8 (mechanics §17.3, architecture §18.3): plans the share nudge at background, after the warning alert (so
+## its day is known). The cheap rules first (Notifier.share_gate()), so the 48 h forward run only steps for a player
+## who opted in. Stores the fire time in share_planned_unix (0 none) for the backoff, and saves the settings when it
+## changed. Real time only, as the warning's.
+func _update_share_nudge() -> void:
+	if _settings == null or _clock == null:
+		return
+	var real_now: int = _clock.real_now_unix()
+	var offset: int = _clock.local_utc_offset_s()
+	var granted: bool = _notifier.backend.permission_state() == NotifierBackend.PERMISSION_GRANTED
+	var prefs: ShareNudgePrefs = ShareNudgePrefs.from_settings(_settings, granted, real_now)
+	var gate: StringName = Notifier.share_gate(_starter, _env, prefs)
+	var t0: int = Time.get_ticks_usec()
+	if gate != &"":
+		_share_plan = ShareNudgePlan.none(gate)
+		# The coordinator's ruling 6 (wave 1): the iPhone session reads this line, so it says why nothing ran.
+		_log_timing(share_timing_text(_share_plan, false), -1, -1)
+	else:
+		var at: PackedInt64Array = Notifier.share_candidates(real_now, offset, prefs.time_min)
+		var debug_in: int = share_nudge_debug_in_s()
+		if debug_in > 0:
+			# P8-Q1: one candidate, debug_in seconds from now; every other rule still applies.
+			at = PackedInt64Array([real_now + debug_in])
+		var forward: ForwardRun = ForwardRun.run(_starter, _env, at, real_now, offset)
+		_share_plan = Notifier.plan_share(_starter, _env, forward, prefs, real_now, offset, _notifier.scheduled_unix,
+			at if debug_in > 0 else PackedInt64Array())
+		_log_timing(share_timing_text(_share_plan, true, debug_in), forward.steps, Time.get_ticks_usec() - t0)
+	var fire: int = _notifier.update_share(_share_plan, _starter.name)
+	if fire != _settings.share_planned_unix:
+		_settings.share_planned_unix = fire
+		_settings.save_settings()
+
+
+## Phase 8: the share plan's [timing] line text at background (architecture §18.3's cost probe, wave 1 ruling 6).
+## `ran` is false when Notifier.share_gate() stopped it before the forward run. No name, no device data.
+## `debug_in_s` > 0 marks a --share-nudge-in run (P8-Q1).
+static func share_timing_text(plan: ShareNudgePlan, ran: bool, debug_in_s: int = 0) -> String:
+	if not ran:
+		return "share nudge plan (background, not run: %s)" % plan.skip_reason
+	var debug: String = ", debug fire in %d s" % debug_in_s if debug_in_s > 0 else ""
+	if plan.fire_unix > 0:
+		return "share nudge plan (background%s, fires at %d, %s)" % [debug, plan.fire_unix, plan.variant]
+	return "share nudge plan (background%s, none: %s)" % [debug, plan.skip_reason]
+
+
+## Phase 8 (mechanics §17.3): at launch and on resume the pending share nudge is canceled. One whose time passed
+## (share_planned_unix at or before now) was delivered: share_unanswered counts it, and the third in a row starts the
+## SHARE_PAUSE_S pause from its fire time (the count starts again after it). A completed share resets both
+## (_on_native_share_finished()).
+func _settle_share_nudge() -> void:
+	_notifier.cancel_share()
+	if _settings == null or _clock == null or _settings.share_planned_unix <= 0:
+		return
+	var planned: int = _settings.share_planned_unix
+	if planned <= _clock.real_now_unix():
+		_settings.share_unanswered += 1
+		if _settings.share_unanswered >= SettingsStore.SHARE_UNANSWERED_MAX:
+			_settings.share_pause_until_unix = planned + Notifier.SHARE_PAUSE_S
+			_settings.share_unanswered = 0
+	_settings.share_planned_unix = 0
+	_settings.save_settings()
+
+
+## Phase 8: the share nudge's latest plan (made at background), for tests and the F3 overlay.
+func share_nudge_plan() -> ShareNudgePlan:
+	return _share_plan
 
 
 ## The backend's permission changed or iOS answered. A pending request from the player turns the setting on
@@ -2181,11 +2631,52 @@ func _send_test_notification(delay_s: int) -> int:
 
 
 ## One debug line for device timings (Mac numbers are estimates, D-004). Silent in tests and release builds.
+## `elapsed_us` below 0 prints the line with no time.
 func _log_timing(what: String, steps: int, elapsed_us: int) -> void:
-	if not _log_timings:
+	if not _log_timings or not OS.is_debug_build():
 		return
 	var step_text: String = "" if steps < 0 else " %d steps," % steps
-	print("[timing] %s:%s %.1f ms" % [what, step_text, float(elapsed_us) / 1000.0])
+	var line: String = "[timing] %s" % what
+	if elapsed_us >= 0 or steps >= 0:
+		line += ":%s" % step_text
+	if elapsed_us >= 0:
+		line += " %.1f ms" % (float(elapsed_us) / 1000.0)
+	print(line)
+
+
+# ------------------------------------------------------------------ off-frame forecasts (QA-P6-57, D-126)
+## Starts the last feed's reference run (PlayerHistory.feed_ref_pending()) on a worker thread. Outside the tree
+## (unit tests) nothing polls, so the first read runs it instead, as it does on any read before the thread is done.
+func _start_feed_ref_run() -> void:
+	var input: StarterState = _history.feed_ref_pending()
+	if input == null or not is_inside_tree():
+		return
+	_finish_feed_ref_run()
+	_ref_run = _off_frame.start("feed reference", Forecast.reference_at_peak_s.bind(input.copy()),
+		_on_feed_ref_run.bind(input))
+	set_process(true)
+
+
+## Takes the reference run back now, waiting for its thread if it is still running. Nothing without one.
+func _finish_feed_ref_run() -> void:
+	if _ref_run != null:
+		_off_frame.finish(_ref_run)
+
+
+func _on_feed_ref_run(run: OffFrameWork.Run, input: StarterState) -> void:
+	if _ref_run == run:
+		_ref_run = null
+	var value: int = run.result
+	var kept: bool = _history.settle_feed_ref(input, value)
+	_log_timing("feed reference (worker thread, %s, main thread waited %.1f ms)" % [
+		"kept" if kept else "already read", float(run.waited_us) / 1000.0], -1, run.elapsed_us)
+
+
+func _on_preview_run(run: OffFrameWork.Run, preview: FeedPreview, input: StarterState) -> void:
+	var forecast: PeakForecast = run.result
+	var kept: bool = preview.settle_forecast(input, forecast)
+	_log_timing("feed preview forecast (worker thread, %s, main thread waited %.1f ms)" % [
+		"kept" if kept else "already read", float(run.waited_us) / 1000.0], -1, run.elapsed_us)
 
 
 func _feed_entry(feed: FeedAction, before: StarterState, derived_before: DerivedState) -> JournalEntry:
@@ -2226,11 +2717,35 @@ static func feed_line_args(feed: FeedAction, hydration_after: float) -> Dictiona
 	}
 
 
+## Phase 8 (mechanics §17.4, spec §23.3): one line for everything that ran over since the last action, from the
+## state before the action (Sim.overflow_g()), or null under SimConstants.SPILL_LINE_G. From 10 g up,
+## JOURNAL_LOG_SPILL with {grams} rounded to 10 g (half up); from 5 g to under 10 g, JOURNAL_LOG_SPILL_LITTLE. Both
+## carry body JOURNAL_LOG_SPILL_BODY, the wipe-up line, and the exact total in data.spilled_g.
+func _spill_entry(before: StarterState) -> JournalEntry:
+	if before == null or before.empty:
+		return null
+	var spilled: float = Sim.overflow_g(before)
+	if spilled < SimConstants.SPILL_LINE_G:
+		return null
+	var key: StringName = &"JOURNAL_LOG_SPILL" if spilled >= 10.0 else &"JOURNAL_LOG_SPILL_LITTLE"
+	var entry: JournalEntry = _make_entry(&"spill", key,
+		{"spilled_g": spilled, "body_key": "JOURNAL_LOG_SPILL_BODY"})
+	if key == &"JOURNAL_LOG_SPILL":
+		entry.args = {"grams": spill_grams(spilled)}
+	return entry
+
+
+## The spill line's {grams}: the total rounded to 10 g, half up (narrative's rule).
+static func spill_grams(spilled_g: float) -> int:
+	return int(floor(spilled_g / 10.0 + 0.5)) * 10
+
+
 ## 6D (architecture §17.6, game-copy §11): an adjust's one entry, kind `adjust`. {grams} is everything poured out,
-## hooch included (mass before less the keep), {water_g} the water added, both whole grams. Pick: out and water
+## hooch included (Sim.jar_g() before less the keep: a spill has its own line), {water_g} the water added, both
+## whole grams. Pick: out and water
 ## _OUT_WATER, water _WATER, out and stirred _OUT_STIR, out _OUT, else _STIR.
 func _adjust_entry(feed: FeedAction, before: StarterState) -> JournalEntry:
-	var grams: int = maxi(0, roundi(before.mass_g - feed.kept_g))
+	var grams: int = maxi(0, roundi(Sim.jar_g(before) - feed.kept_g))
 	var water: int = roundi(feed.water_g)
 	var stirred: bool = _open_draft != null and _open_draft.stirred
 	var key: StringName = &"JOURNAL_LOG_ADJUST_STIR"

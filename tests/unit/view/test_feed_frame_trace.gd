@@ -160,20 +160,114 @@ func test_the_commit_is_pending_until_its_frame_is_recorded() -> void:
 	check(t.line().contains("commit 8.3 ms"), "in the line: %s" % t.line())
 
 
-## QA-P6-55: DeviceProbe's look goes last, after the GPU times, so feed_pace_line.gd reads the rest unchanged.
-## Without one (feed_pace) the line is as before.
-func test_the_look_goes_last_after_the_gpu_times() -> void:
+## QA-P6-55: DeviceProbe's look goes after the GPU times, so feed_pace_line.gd reads the rest unchanged. Without
+## one the line goes straight on to Phase 7's fields. Phase 7's fields (QA-P6-57, 58) always come last.
+func test_the_look_goes_after_the_gpu_times() -> void:
 	var t := FeedFrameTrace.new("look", 120.0)
 	var pos: Dictionary[StringName, Vector3] = {}
 	t.record(0, 0.0, 120, &"counter", pos)
 	t.record(8333, 0.0083, 120, &"counter", pos)
-	check(t.line().ends_with("GPU n/a"), "no look unless one is set: %s" % t.line())
+	check(t.line().ends_with("GPU n/a, " + t.phase7_text()), "no look unless one is set: %s" % t.line())
 	var v := VisualParams.new()
 	v.crumb = 1.0
 	v.liquid = 0.0
 	t.look = FeedFrameTrace.look_text(v)
 	check_eq(t.look, "crumb 1.00 liquid 0.00", "the look's text")
-	check(t.line().ends_with("GPU n/a, crumb 1.00 liquid 0.00"), "last, after the GPU: %s" % t.line())
+	check(t.line().ends_with("GPU n/a, crumb 1.00 liquid 0.00, " + t.phase7_text()),
+			"after the GPU, before Phase 7's fields: %s" % t.line())
+
+
+## QA-P6-58: the Feed tap's own frame. start_after() gives the frame drawn before it, so the trace's first
+## record() measures the tap's interval as tap_ms. It stays out of the stats (the first frame only starts the
+## clock, as before). Without start_after(), or once the trace has started, there is none: "tap n/a".
+func test_qa_p6_58_the_tap_frame_is_recorded_apart() -> void:
+	var pos: Dictionary[StringName, Vector3] = {}
+	var t := FeedFrameTrace.new("tap", 120.0)
+	t.start_after(1000)
+	t.record(1000 + 41700, 0.0417, 120, &"counter", pos)
+	check_close(t.tap_ms, 41.7, 0.0, 1e-3, "the tap's frame")
+	check_eq(t.frames(), 0, "out of the stats")
+	t.record(1000 + 41700 + 8333, 0.0083, 120, &"counter", pos)
+	check_eq(t.frames(), 1, "the next frame is the first interval")
+	check_close(float(t.summary()["max"]), 8.333, 0.0, 1e-3, "the tap's 41.7 ms is not the max")
+	check(t.line().contains(", tap 41.7 ms, "), "in the line: %s" % t.line())
+	check_close(float(t.summary()["tap_ms"]), 41.7, 0.0, 1e-3, "and in the summary")
+	var none := FeedFrameTrace.new("none", 120.0)
+	none.record(5000, 0.0, 120, &"counter", pos)
+	check_eq(none.tap_ms, -1.0, "no frame before it given")
+	check(none.line().contains(", tap n/a, "), "n/a: %s" % none.line())
+	var late := FeedFrameTrace.new("late", 120.0)
+	late.record(5000, 0.0, 120, &"counter", pos)
+	late.start_after(1000)
+	late.record(13333, 0.0083, 120, &"counter", pos)
+	check_eq(late.tap_ms, -1.0, "start_after() after the start changes nothing")
+	var same := FeedFrameTrace.new("same", 120.0)
+	same.start_after(5000)
+	same.record(5000, 0.0, 120, &"counter", pos)
+	check_eq(same.tap_ms, -1.0, "no interval from the same instant")
+
+
+## QA-P6-57: the cuts' cost, by name and always with the same keys, "none" when nothing ran. "on none" is a set
+## swapped with no frame taken (headless).
+func test_qa_p6_57_cut_cost_text() -> void:
+	check_eq(CutCost.text_of(null, "begin"), "begin cut none", "no record")
+	var c := CutCost.new()
+	check_eq(c.text("end"), "end cut none", "nothing ran")
+	c.swaps = 1
+	c.set_ms = 0.25
+	check_eq(c.text("begin"), "begin cut 0.25 ms on none (copy 0.00, read 0.00, convert 0.00, upload 0.00, set 0.25)",
+			"a set swap with no frame")
+	c.cuts = 1
+	c.gpu = true
+	c.copy_ms = 0.15
+	check_close(c.frame_ms(), 0.15, 0.0, 1e-9, "the frame is the copy")
+	check_close(c.total_ms(), 0.4, 0.0, 1e-9, "and the set")
+	check_eq(c.text("begin"), "begin cut 0.40 ms on gpu (copy 0.15, read 0.00, convert 0.00, upload 0.00, set 0.25)",
+			"a GPU copy")
+	var r := CutCost.new()
+	r.cuts = 2
+	r.read_ms = 4.5
+	r.convert_ms = 1.0
+	r.upload_ms = 0.5
+	check_eq(r.text("end"), "end cut 6.00 ms on cpu (copy 0.00, read 4.50, convert 1.00, upload 0.50, set 0.00)",
+			"two readbacks add up")
+
+
+## QA-P6-57, 58: the new fields go after the look, last on the line, in this order, and QA's parser reads every
+## field before them as before (feed_pace_line.gd cuts the GPU text at ", crumb ").
+func test_qa_p6_57_58_phase7_fields_go_last_and_qa_still_parses() -> void:
+	var pos: Dictionary[StringName, Vector3] = {}
+	var t := FeedFrameTrace.new("p7", 120.0)
+	t.start_after(0)
+	t.record(9100, 0.0091, 120, &"counter", pos)
+	t.record(17433, 0.0083, 120, &"counter", pos)
+	t.record(25766, 0.0083, 120, &"counter", pos)
+	t.mark_commit()
+	t.record(34099, 0.0083, 120, &"exit", pos)
+	t.staged = true
+	t.cut_begin = CutCost.new()
+	t.cut_begin.cuts = 1
+	t.cut_begin.gpu = true
+	t.cut_begin.copy_ms = 0.1
+	t.cut_begin.swaps = 1
+	t.cut_begin.set_ms = 0.2
+	t.cut_end = CutCost.new()
+	var v := VisualParams.new()
+	v.crumb = 0.5
+	v.liquid = 0.25
+	t.look = FeedFrameTrace.look_text(v)
+	var line: String = t.line()
+	var tail: String = ", crumb 0.50 liquid 0.25, tap 9.1 ms, begin cut 0.30 ms on gpu (copy 0.10, read 0.00, " \
+		+ "convert 0.00, upload 0.00, set 0.20), end cut none"
+	check(line.ends_with(tail), "the tail: %s" % line)
+	var f: Dictionary = preload("res://tests/perf/feed_pace_line.gd").parse(line)
+	check(not f.is_empty(), "QA's parser reads the line")
+	if not f.is_empty():
+		check_close(float(f["commit_ms"]), 8.333, 0.0, 0.05, "the commit frame")
+		check_eq(int(f["staged"]), 1, "staged")
+		check_eq(String(f["gpu"]), "GPU n/a", "the GPU text stops at the look")
+		check_eq(int(f["frames"]), 2, "the tap's frame stays out of the count")
+		check_close(float(f["max_ms"]), 8.333, 0.0, 0.05, "and out of the max")
 
 
 ## OD-67: at 120 a frame that slips one refresh carries two refreshes' motion. The per-refresh step reads it as a

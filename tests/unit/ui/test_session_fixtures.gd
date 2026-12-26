@@ -12,6 +12,14 @@ var _ui: UiRoot = null
 var _session: GameSession = null
 
 
+## The iPhone at its xxxL Text Size (TextSizeMap: 150%).
+class LargestTextBridge:
+	extends NativeBridgeBackend
+
+	func text_size_category() -> String:
+		return "UICTContentSizeCategoryXXXL"
+
+
 func before_each() -> void:
 	I18nLoader.load_all()
 	UiMotion.reduce = true
@@ -72,17 +80,19 @@ func test_settings_from_the_session_apply() -> void:
 	_session = GameSession.new()
 	_tree.root.add_child(_session)
 	var store := SettingsStore.new(TMP + "/settings_apply.cfg")
-	store.text_scale = 1.5
 	store.reduce_motion = true
 	_session.setup(FakeClock.new(), SaveStore.new(TMP), store)
+	# Phase 8 (D-128, architecture §18.4): the text step is the iPhone's Text Size, read by the Session.
+	_session.use_native_bridge(NativeBridge.new(LargestTextBridge.new()))
 	_session.boot_from_fixture(FIXTURES + "/hungry.json")
 	UiMotion.reduce = false
 	_ui = H.mount(_tree.root, "iphone_se_375x667")
 	_ui.bind_session(_session)
 	await H.settle(_tree)
-	check_eq(_ui.text_scale, 1.5, "text size comes from the stored settings")
+	check_eq(_session.text_size_step(), 1.5, "the Session reads XXXL as 150%")
+	check_eq(_ui.text_scale, 1.5, "text size comes from the iPhone's Text Size (Session.text_size_step())")
 	check(UiMotion.reduce, "reduce motion comes from the stored settings")
 	check_eq(_ui.hud.hint_label.get_theme_font_size(&"font_size"), 24, "hint at 150% is 24 pt")
-	check(_ui.settings_sheet.size_chips[2].button_pressed, "the Largest chip shows as selected")
+	check(_ui.settings_sheet.find_child("TextSizes", true, false) == null, "Settings has no text size chips (D-128)")
 	check(_ui.settings_sheet.reduce_motion_row.button_pressed, "the reduce motion row shows on")
 	_ui.set_text_scale(1.0)

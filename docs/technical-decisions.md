@@ -1,6 +1,6 @@
 # Technical decisions
 
-Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011).
+Owner: `tech-architect`. Status: **v1**, Phase 3 amendments synced to `phase-3-slice` at e94b644 (2026-11-27): ADR-001, 004, 005, 006, 010, 012 and 013 (D-040 to D-050). Phase 6 (2026-12-06, `phase-6-hands-on`): ADR-016 to ADR-018 for 6B and 6C (D-088, D-089, D-094). 6B exit on 27c2436: ADR-019, the screen-ray trap (D-102); ADR-016 and ADR-017 synced to what was built (D-101, D-104). 6D (2026-12-18): ADR-020, free feeding, which amends ADR-011 (the feed holds 60 fps) and ADR-018 (the draft's shape and limits) (D-115). 2026-12-19: D-124 raises the feed's cap to 120 on a 120 Hz screen (ADR-020, ADR-011). Phase 8 design round (2026-12-22, `arch-p8-design`): ADR-021 to ADR-027, accepted in D-128 and updated for wave 0 on `arch-p8-w0`. Phase 7 (D-126, D-129): ADR-028, the forecasts off the commit frame, and ADR-029, the dev scenes in the pack. Phase 8 wave 1 docs pass (`arch-p8-w1`): ADR-023 (the honest-day skip and the `round_day` body), ADR-025 (`rose_over_top` in danger and under the info cap) and ADR-028 (the early exit, accepted for wave 1). Phase 8 closing docs pass (`arch-p8-docs`, 2026-12-23, the merged code at f05dfdf): ADR-017 (D-133's mold peek), ADR-021 (the build script), ADR-023 (its own forward run, the permission flow, the taps), ADR-024 (the removal done), ADR-025 (`spill_dry` and when the spill eases or snaps), ADR-026 (the spot turns as built), and two new entries: ADR-030 (the F3 line's layering) and ADR-031 (first-use pipeline compiles on Vulkan, proposed for the Android phase).
 Each entry maps to a row in `decisions.md` where one exists. Status: **accepted** (evidence in hand), **proposed** (our bet, evidence pending), **amends D-0xx** (changes a logged decision; the director updates the log).
 Evidence tags: **[ran]** = headless run in a scratch project (see the verification log at the end), **[src]** = read in the `4.7.2-stable` source, **[web]** = cited page, **[spike]** = `godot-developer`'s jar spike, **[unverified]**.
 
@@ -28,6 +28,17 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 | 018 | 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` | D-088, D-094, D-096 | **accepted** (the lid exception is in spec §21.5 and mechanics §14) |
 | 019 | Screen rays go through `OrbitCamera`, never `Camera3D.project_ray_normal()` (a 4.7.2 trap) | D-102 | **accepted** (**[ran]**; HOLD-07 in the gate; LINT-16 on QA's branch) |
 | 020 | 6D: the draft is the jar's contents, the limits are physical, the feed holds its full rate (120 on a 120 Hz screen, else 60) | D-115, D-124 | **accepted** for the interfaces (agreed with ux, the game designer, the scientist and t2-smooth) and for the frame rate (D-124, measured on the iPhone 13 Pro (device)) |
+| 021 | Phase 8: one first-party iOS plugin (`SourdoughIOS`) for the share sheet and the text size | D-128 | **accepted** (Godot API absence **[ran]**; the source download approved; device checks in the wave 2 to 3 iPhone session) |
+| 022 | Phase 8: a share card leaves only through the OS share sheet, at the player's tap (rule 6) | D-128 | **accepted** (P8-OD-4: the image alone, no caption or link) |
+| 023 | Phase 8: the share nudge is one planned one-shot, never a repeating notification | D-057, D-128 | **accepted** (agreed with game-designer and ux; plugin behavior **[src]**; the cold-start tap is a device check) |
+| 024 | Phase 8: the text size follows iOS, in our three tested steps | D-109, D-128 | **accepted** (D-109 adjusted: the SE 3 at 150% joins the layout checks) |
+| 025 | Phase 8: the jar fills to the brim (776.5 g), and overflow is derived from stored state | D-091, D-093, D-128 | **accepted** (spec §23 v1.4); `rose_over_top` fires in danger and may be dropped by the info cap (director) |
+| 026 | Phase 8: the 360° turn turns the jar, never the camera | D-023, D-078, D-096, D-128 | **accepted** (agreed with ux and game-designer) |
+| 027 | Phase 8: the UI rework lands token-first, in slices | D-062, D-109, D-128 | **accepted** (direction B, "Cobalt Morning") |
+| 028 | Phase 7: the feed's forecasts run on worker threads, settled by identity, with a 4-frame save wait | D-126, D-129 | **accepted** (T1's e625f5b and 35144ce; the scientist's sign-off; Mac estimates). The reference's early exit (spec §23.10) is accepted for T1 in wave 1 (director, after the proof and V39 **[ran]**); the crumb's wait is still read on the iPhone |
+| 029 | Phase 7 and 8: the dev scenes stay in the pack until store submission | D-129 | **accepted** for Phase 8 (the exclude's failure **[ran]**; tech-architect's call, which D-129 asked for) |
+| 030 | Phase 8: the F3 overlay's A/B line is core naming a view class; accepted for now, moved to `src/main/dev/` later | D-129 | **accepted** for Phase 8 (the only such reference **[ran]**); the move is proposed (P8-OD-11) |
+| 031 | Android: a material warm-up for first-use pipeline compiles on Vulkan | D-054 | **proposed** for the Android phase (Mac estimate: Vulkan cold compiles 1 to 2 pipelines a pour, Metal none) |
 
 ---
 
@@ -255,7 +266,8 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 - **Why the cause.** At `APPLICATION_PAUSED` several nodes react, and their order follows the main scene's child order: a rule that depends on it breaks when someone reorders `main.tscn`. With a cause, a background snap can never apply a feed, whatever the order.
 - **Consequences.** `LidOpener` was deleted when `JarLid` merged (4600383). Two trip times (D-101): the one-tap assist takes 0.8 s (ux), a holder's own trip 0.7 s, so smell and inspect take about 0.2 s longer than the old 0.5 s lift (until ux and art time it on the phone). Lid gestures exist only for the loose and tight lids, not the cloth cover (D-104). The sim's `cover` stays `loose_lid` (scientist).
 - **Status.** Accepted (D-096). Built by t2-view (merged at 4600383).
-- **Revisit if** a feature needs the lid partly open as a held pose (none does today).
+- **Phase 8, D-133 (amends D-079 for the view only).** A moldy jar filled above about 142 mm hides its top behind the lid's skirt from every pitch the mold close-up tries, and rule 5 says the mold must be seen. The view lifts the **locked** lid along its trip's path (`World._peek_t`, apart from `JarLid.t`), with no twist and no sound, and puts it back as the camera releases. It is not a holder and not a state change: `JarLid` stays on and locked, so there's no `Bus.lid_changed`, no cause, no gesture, no spoon and no smell, feeding stays blocked, and the sim never sees it. That keeps this ADR's rule (one owner, every state change with a cause) whole. Tests in `tests/unit/view/test_lid_sight.gd` pin 135 mm (no lift), 150 and 162 mm (lift), a cancel and reduce motion (architecture §18.7).
+- **Revisit if** a feature needs the lid partly open as a held pose (none does today), or a second view-only lift appears (then it becomes a holder kind with its own cause).
 
 ## ADR-018 6C: the hand-feed draft lives in the UI's memory and commits through `apply()` (D-088, D-094)
 - **Context.** D-088: the sim applies one feed with the measured grams when the lid closes, and a feed cut short by the app closing applies nothing. D-094: a background under 10 minutes resumes the feed; 10 minutes or more, or a kill, drops it.
@@ -360,6 +372,219 @@ Evidence tags: **[ran]** = headless run in a scratch project (see the verificati
 
 ---
 
+## ADR-021 Phase 8: one first-party iOS plugin for the share sheet and the text size
+- **Context.** The user wants to share a card of the starter, and wants the text size to follow the phone's own setting. Godot 4.7.2 can do neither: no `OS`, `DisplayServer` or `Window` method matches **[ran]**, and the iOS engine library has no `ContentSizeCategory`, `UIFontMetrics` or `ActivityView` strings **[ran, string search]**. ADR-009 allows a dependency only with a stated need, alternatives, license, maintenance, version support, size and a wrapper.
+- **Options.**
+  - (a) A third-party share plugin, plus something else for the text size. That's two binaries built for other Godot versions, and still no Dynamic Type.
+  - (b) GDExtension with godot-cpp. A newer path for us, with a larger download and a dynamic framework.
+  - (c) One classic iOS plugin of our own, `SourdoughIOS`, about 150 lines of Objective-C++ (180 as built), built against the 4.7.2 headers, using the same `.gdip` shape as the notification plugin (D-072).
+- **Decision.** (c) **accepted** (D-128). The API is three members and nothing more: `share_image(path)`, signal `share_finished(completed)` and `text_size_category()` (architecture §18.1). The design round's `caption` argument went when D-128 ruled that the image goes alone. The source lives in `native/ios/`, and the binaries in `ios/plugins/`. GDScript sees it only through `NativeBridge` and a desktop stand-in.
+- **Consequences.**
+  - We own a native build. It needs the Godot 4.7.2 source for its headers. The user approved the download (D-128): `godot-4.7.2-stable.tar.xz`, 47,744,300 bytes, with its SHA-256 and SHA-512 matching the release's files. It's kept outside the repo. As built, `tools/build/build_sourdough_ios.sh` (T1) never downloads: it checks the archive's size and SHA-256, extracts only the folders the headers need, uses the 4.7.2 iOS template's own flags, and is reproducible (`-ffile-prefix-map`, `ZERO_AR_DATE=1`). `--check` rebuilds into a temp folder and compares with the committed binaries; it's a line in the Phase 8 exit (D-132).
+  - Built against 4.7.2 itself, so it carries less version risk than the notification plugin's rc2 build.
+  - The first OS-shown string, `NSPhotoLibraryAddUsageDescription`, can't go through `tr()`. D-128 made it rule 3's second exception (P8-OD-3). The 4.7.2 exporter has only `privacy/photolibrary_usage_description`, which writes the read-access key, so the add-only key comes from our `.gdip`'s `[plist]` **[ran, string search]**.
+  - Android needs its own share and font-scale code later (D-054).
+- **Evidence.** The probes above, and the notification plugin's `.gdip` as the working pattern (D-072, Phase 5 on the iPhone). Docs pass: `tools/build/build_sourdough_ios.sh --check` at f05dfdf, "identical to the committed one" for both libraries, which use only `NSArray`, `NSFileManager`, `NSString`, `NSThread`, `NSURL`, `UIActivityViewController`, `UIApplication` and `UIWindowScene` **[ran]**. LINT-NET's native list gains P8-Q3's `WKWebView`, `SFSafariViewController`, `ASWebAuthenticationSession`, `\w*WithContentsOfURL` and `openURL` (QA, `qa-p8-w3b`), with one allowed `openURL` in the vendored notification plugin, which opens iOS Settings (architecture §18.1).
+- **Status.** Accepted (D-128). The device checks are in architecture §18.11's checklist.
+- **Revisit if:** a later Godot adds a share or font-scale API, or the Android phase picks a cross-platform plugin.
+
+---
+
+## ADR-022 Phase 8: a share card leaves the app only through the OS share sheet, at the player's tap
+- **Context.** Hard rule 6: offline only, no network calls, accounts or analytics. Sharing to social media moves data out of the app.
+- **Options.**
+  - (a) Post through each network's API or SDK. That's network calls and accounts, against rule 6.
+  - (b) Hand one local file to the OS share sheet and let the player pick the target.
+  - (c) Only save the image to Photos.
+- **Decision.** (b) **accepted** (D-128, P8-OD-4).
+  - The game writes one JPEG to its cache directory and calls `UIActivityViewController` with that file alone (no caption, no link), only after the player's Share tap.
+  - No URL, tracking id or device data goes on the card.
+  - The completion comes back as a boolean only, never the target app.
+  - LINT-NET blocks networking classes in `src/` and networking APIs in `native/`.
+  - The privacy page gets one line in the same commit (mechanics §17.2).
+- **Consequences.**
+  - The app still makes no network call. The target app the player chooses does the sending, as with a screenshot.
+  - "Save Image" needs the photo-library-add usage string.
+- **Evidence.** The design in architecture §18.2. The picture renders in its own `World3D`, with art's fixed card rig and a plain backdrop (the director's ruling, P8-OD-8), from the same `VisualParams` the card's words come from, the live state only (rule 2).
+- **Status.** Accepted (D-128): the director confirmed this reading of rule 6.
+- **Revisit if:** the user wants a store link or a hashtag on the card (still no network call, but it's marketing copy, so narrative and the director decide), or wants direct posting.
+
+---
+
+## ADR-023 Phase 8: the share nudge is one planned one-shot, never a repeating notification
+- **Context.** The user wants a daily reminder to share, with an off switch. The plugin's repeating mode (`interval` of 60 s or more) schedules 64 one-shot triggers at once (`schedule_repeating_sequence(data, 64)`) **[src]**. That's iOS's whole 64-pending budget, and they keep firing for a player who stopped playing.
+- **Options.**
+  - (a) The plugin's repeating mode.
+  - (b) A week of one-shots, replanned on each visit. That was my first proposal: 21 native ids.
+  - (c) One pending one-shot per kind, planned at background and canceled at launch and resume, the D-057 model (gd-p8's product rule).
+- **Decision.** (c) **accepted** (D-128). `Notifier.plan_share()` is pure and applies mechanics §17.3's skip rules and backoff (architecture §18.3). It reads **its own 48 h `ForwardRun`** (`src/sim/forward_run.gd`; T1's call, accepted in D-132), not the warning plan's run as first designed: the warning's code stays unchanged, and `Notifier.share_gate()` checks the cheap rules first, so the run steps only for a player who opted in. A `[timing]` line at background gives its steps and milliseconds for the iPhone session. Since wave 1's docs pass (director's rulings): it skips every day the card would be honest (`shows_danger` or `mold_risk` >= 0.3, the same test as `ShareCardData.honest`), and its body is `round_day`, else `at_peak`, else `plain`. It's a third native pool, `share_nudge`, at 4300 to 4302. A tap that arrives before the game is ready waits in Session until `session_ready`, and the preview opens only at an idle main screen, else it's dropped (ux §26.5).
+- **Permission, as built (D-134, ux §26.5).** One iOS permission covers both kinds. The Settings toggle and the offer card ask iOS in context only while it hasn't been asked, and never after a no; the toggle then shows off and disabled, with a note. `Session.request_share_permission()` never turns the warning alert on, now or on a late answer, so each kind stays the player's own choice (D-025). The offer card is skipped when iOS can't say yes (no plugin, or a no).
+- **Taps, as built.** The dev overlay's test notification reads as the warning, whose text it sends. A notification delivered while the game is in front counts as opened (D-131): Session cancels both kinds at launch and resume, so that's only a race at the fire time, and treating it as a tap is harmless.
+- **Consequences.**
+  - At most 2 game notifications are pending, and at most 1 is delivered per local day (the warning wins).
+  - Two forward runs at background instead of one shared run. The nudge's is at most 48 h of 60 s steps **[cost unverified on the phone; the `[timing]` line reads it]**.
+  - A player who stops opening the app gets one nudge, then silence. The backoff pauses 7 days after 3 unanswered.
+  - Tapping it opens the share preview through `notification_opened` **[src; the cold-start path is unverified on the device]**.
+- **Evidence.** The plugin source read above, and gd-p8's mechanics §17. Docs pass: read `notifier.gd`, `forward_run.gd`, `game_session.gd` (`_update_share_nudge()`, `request_share_permission()`), `device_native_bridge_backend.gd`, `ui_root.gd` and `settings_sheet.gd` at f05dfdf; tests in `test_phase8_share_nudge.gd`, `test_phase8_device_bridge.gd`, `test_phase8_wave2.gd` ("a late grant never turns the warning alert on") and `test_phase8_share_offer.gd` **[read]**.
+- **Status.** Accepted (D-128; agreed with game-designer and ux).
+- **Revisit if:** players say they miss the nudge after a few days away, or iOS changes its pending limit.
+
+---
+
+## ADR-024 Phase 8: the text size follows iOS, in our three tested steps
+- **Context.** The user asked to remove the in-app selector and use the system font size. D-109 limits layout checks to the SE 3 and the 17 Pro Max, and adds no new accessibility work.
+- **Options.**
+  - (a) Continuous scaling by `UIFontMetrics`. Every size is a new layout to test.
+  - (b) Map the iOS categories onto our 100%, 125% and 150% steps.
+  - (c) Keep the in-app selector.
+- **Decision.** (b) **accepted** (D-128), with ux's table (architecture §18.4). It's read at boot and on focus-in. The map, `TextSizeMap`, lives in `src/core/` (T1), because Session emits the step and core can't call ui. The in-app row and `SettingsStore.text_scale` are removed, and the old key drops quietly (D-081 pattern).
+- **Consequences.**
+  - More players land on 150%, because the iOS setting is global. D-128 adds the SE 3 at 150% to the layout checks (D-109 adjusted).
+  - The desktop and tests default to 100%, and `UiRoot.set_text_scale()` stays as the test hook.
+- **Evidence.** The probes in ADR-021. The type scale is unchanged (`src/ui/theme/type_scale.gd`). Docs pass: the removal is done (T1 and T3b, wave 2; no `text_scale` field, `TEXT_SCALES`, row or `text_scale_chosen` left in `src/`), and QA's SAVE-22 proves an old `settings.cfg` loads quietly **[read]**.
+- **Status.** Accepted (D-128). Built.
+- **Revisit if:** the 150% cap clips text for players at accessibility sizes, or Android's font scale needs a different mapping.
+
+---
+
+## ADR-025 Phase 8: the jar fills to the brim, and overflow is derived from stored state
+- **Context.** The user wants pours to stop only at the glass edge (about 777 g), not at 200 g. A full jar that rises 2 to 3x spills.
+- **Options.**
+  - (A) Visual only. The weight stays at the fed grams. That was my first proposal.
+  - (B) A per-step clamp that lowers `mass_g`, plus a stored `overflow_g` (gd-p8).
+  - (C) Derived: `jar_g = min(mass_g, BRIM_G / peak_rise)` and `overflow_g = mass_g - jar_g`, with no new field (sci-p8).
+- **Decision.** (C) **accepted** (D-128, spec §23 v1.4).
+- **Why not (A).** gd-p8 and sci-p8 both objected, and they're right. After the fall, the info line would read 777 g against a half-full jar. That contradicts the jar (rule 2, D-086's kitchen-scale reading).
+- **Why not (B).** It needs a new stored field and lowers `mass_g` between actions. (C) gives exactly the same numbers: equal to 1e-9 on every 60 s step in sci-p8's four scenarios. That works because mass only falls by spilling, and `peak_rise` is already the highest rise since the last feed (`sim.gd` sets it to 1.0 at a feed and to `maxf(old, rise)` each step) **[read]**.
+- **Consequences.**
+  - No save change, and catch-up stays exact.
+  - All 31 traces are byte-identical, and only V33's capacity check changes. V38 is new, 12 cases (spec §23.5; QA reruns at the merge).
+  - Every reader of the jar's contents moves to `Sim.jar_g()` in wave 1: the info line, `hooch_g`, `FeedLimits`, `JarDraft` and `VisualMapper`. Missing one is the main risk, so a test guards it.
+  - The level, the risen surface and the hooch layer come from art's merged fill table (`ContainerProfile.fill_table`, 146 heights), not a straight line, because the jar's shoulder starts at 129 mm.
+  - The starter's draw range and `custom_aabb` grow to the brim (art).
+  - The hooch layer (`hooch_m`) uses art's confirmed formula with its two fixes, the inner clamp and today's floor ramp, and one density, 1.074 g/ml (data-models §11.5). T1 built and tested it.
+  - **The smear dries without a new field.** `spill_dry` is `smoothstep(7 h, 12 h, since_feed_s)` (D-131, the scientist's window), derived like `spill_g`. The view eases a spill in only when it happens now, and snaps it on boot, resume, a place change and the time-lapse's end, with `spill_dry` always moving with `spill_g` (`VisualEaser.SPILL_FIELDS`; the coordinator's ruling of 2026-12-23, architecture §18.5). So a spill that happened while the player was away is just there, and a fresh one flows down.
+  - **`rose_over_top` fires in danger, and the daily info cap can drop it** (accepted by the director, wave 1). A spill is a neutral physical fact, not good news, so the good-news `shows_danger` guard doesn't apply. As an `info` event it counts toward the cap of 4 a day. Nothing is lost when the cap drops it: the `spill` journal line at the next action reads `Sim.overflow_g()` from the state, not from the event, so it carries the spill either way (architecture §18.5).
+- **Evidence.** sci-p8's message and scratch run. The `sim.gd` lines read above. For wave 1: `RuleRoseOverTop` has no danger guard, and `Session._spill_entry()` reads `Sim.overflow_g()` **[read]**; `tests/run.sh -- --filter=phase8` passed, `test_hooch_m_follows_arts_two_fixes` included **[ran]**.
+- **Status.** Accepted (D-128; agreed with game-designer and the scientist).
+- **Revisit if:** a second container ships (the brim moves to `ContainerProfile`), or the paste density (1.074 g/ml, low confidence) is revised.
+
+---
+
+## ADR-026 Phase 8: the 360° turn turns the jar, never the camera
+- **Context.** The user wants to turn the jar all the way round. Free orbit stops at ±70° (D-023, D-036), and the kitchen wall is baked only to ±82° of camera yaw (D-078).
+- **Options.**
+  - (a) Orbit the camera 360°. That needs a whole room to look at: a large art bake, and a new wall test.
+  - (b) Turn the jar on the table, keep the camera's yaw, and keep pitch on the vertical drag.
+- **Decision.** (b) **accepted** (D-128).
+  - It's view-only, and the turn is unbounded with inertia. The lid turns with the jar only while it's on.
+  - It needs no Bus signal: the drag, the turn and the jar are all in the view. D-128's list named `jar_turned`; the director dropped it and amends D-128 (architecture §18.7).
+  - The jar root splits into `JarAnchor` and `JarTurn`, so the spoon and anything else facing the camera never turns.
+  - Framed spots turn the jar over the camera's move (architecture §18.7). As built: the mold close-up turns to 0 over the focus time; the bubbles close-up turns to 175° over 0.9 s, a cut under reduce motion, only with side mask v2 and `big_bubble` on (art §25.9.2).
+  - This extends ADR-016's held turn to the counter.
+- **Consequences.**
+  - The set-down no longer eases to a whole turn.
+  - Visual goldens stay at turn 0.
+  - The orbit yaw tests change to pitch-only.
+- **Evidence.** The held turn has run on the iPhone since 6B (D-089). The side bubble mask wraps (2048 x 512).
+- **Status.** Accepted (D-128; agreed with ux and game-designer).
+- **Revisit if:** players miss seeing the room from the side (then (a), with art's full bake).
+
+---
+
+## ADR-027 Phase 8: the UI rework lands token-first, in slices that each keep the gate green
+- **Context.** The user wants a brighter, more modern UI, a full rework chosen from 2 or 3 directions. The layout matrix and the UI unit tests guard today's layout.
+- **Options.**
+  - (a) One big-bang branch.
+  - (b) Slices: tokens with no visible change (U0), palette (U1), type (U2), components (U3), HUD and the share entry (U4), each one merge.
+- **Decision.** (b) **accepted** (D-128), in direction B, "Cobalt Morning" (architecture §18.10). LINT-COLOR keeps colors in `UiPalette`'s 12 roles (ux §26.2.1), and a contrast test checks every role, with B's butter accent checked by its ink edge.
+- **Consequences.**
+  - U0 can land before the user picks a direction.
+  - Each slice runs the matrix at 100% and 150%.
+  - `ui_root.gd` is edited only by T3b, in waves 2 and 3 (D-128).
+- **Evidence.** 10 color literals sit outside `src/ui/theme/` today, in 8 files, and `UiPalette` has 16 colors **[ran, grep]**.
+- **Status.** Accepted (D-128).
+- **Revisit if:** the chosen direction changes layout so much that U3 and U4 can't keep the jar region rules (D-062). Then ux and the director rule on the rules first.
+
+---
+
+## ADR-028 Phase 7: the feed's forecasts run on worker threads, settled by identity, with a 4-frame save wait
+- **Context.** QA-P6-57 (D-126): a feed's commit frame ran the preview's peak forecast and the feed's 22 °C reference inline. A crumb's reference never peaks and runs all 2,880 steps. Determinism is a feature: the same save plus the same elapsed time must give the same result.
+- **Options.**
+  - (a) Skip the reference for a crumb only. That fixes one case and leaves a normal feed's cost.
+  - (b) Run both on `WorkerThreadPool` with copied inputs, hand the results back on the main thread, and let any early reader wait for the thread.
+  - (c) Split the forecast across frames on the main thread. It's more code in the sim, and still on the main thread.
+- **Decision.** (b) **accepted** (D-126, D-129). T1 built it as `OffFrameWork` (architecture §17.11):
+  - the worker reads only copies;
+  - a result is kept only when its input is the very object still waiting (an identity check), so a late one is refused;
+  - every reader settles the waiting value first, or runs the same pure call inline;
+  - the lid-on save waits at most `SAVE_WAIT_MAX_FRAMES = 4` frames for the reference, then waits on the thread.
+  - `FeedPreview` keeps its `wait_with(hook)` seam. The hook is an opaque `Callable` that core injects, and the answer is the same with a no-op hook, so rule 1 holds (my ruling on D-129's question).
+- **Consequences.**
+  - The commit frame runs no forecast. On the Mac at 35144ce (Mac estimate), the commit frames at 120 took 10.3 ms and 9.6 ms, and the main thread waited 0.0 ms.
+  - D-121's save window grows from 1 frame to at most 4. A kill in that window loses that one feed.
+  - A crumb's 2,880-step reference (about 35 ms on the Mac, estimate) can still land on the save's frame.
+  - **The early exit is accepted for T1 in wave 1** (the director, after the scientist's proof and V39). D-129 had made it wait for the iPhone's reading. `Forecast.reference_at_peak_s()` checks two upper bounds on every later rise before each step and returns -1 when either is at or under the `at_peak` floor less 1e-6 (spec §23.10). The spec proves the answer is identical: same value, and the same steps whenever a time comes back. It's scoped to the 22 °C reference only, because the proof needs a constant temperature. T1 adds the spec's 17 tests. A few feeds still run all 2,880 steps (they rise past 1.15 but never reach `at_peak`).
+- **Evidence.** The scientist's sign-off (D-129: no sim, spec, reference or golden change; `sim.py vectors` "Checks: 1879 run, 0 failed"). T1's tests in `tests/unit/sim/test_phase7_off_frame.gd` and `tests/unit/core/test_phase7_off_frame_session.gd`, including "a hook that settles nothing: the read runs the forecast itself". For the early exit: spec §23.10's proof, and `sim.py vectors` at `sci-p8-w1` (32a896c), which I ran: "Checks: 2058 run, 0 failed", and the V39 sweep "693 cases, 334 return -1; their full runs take 961920 steps, 19220 with the exit", largest Φ rise and largest rise above an earlier M both 0.0 **[ran]**.
+- **Status.** Accepted. The early exit is T1's in wave 1. The crumb's wait is still read in the wave 2 iPhone session, now as a check.
+- **Revisit if:** the device's "main thread waited" line on a crumb is still over a frame with the exit (then the scientist looks at the runs it can't catch), a change to the §7 rates, the `at_peak` rule, `RANGES` or the 22 °C reference (then the proof is redone, spec §23.10), or a third forecast needs the same seam (then it gets the same no-op hook test).
+
+---
+
+## ADR-029 Phase 7 and 8: the dev scenes stay in the pack until store submission
+- **Context.** `src/**/dev/*` (the F3 overlay, the device probe, capture and look tools, about 108 KiB of `.gd` and `.tscn` source) ships in every pack. D-129 left excluding it to this ADR, since T1 now owns `export_presets.cfg`.
+- **Options.**
+  - (a) Add the dev folders to `exclude_filter` now.
+  - (b) Keep them, with QA's release flag check (AC-35.5) as the guard.
+  - (c) A release-only preset that excludes them, with the dev classes loaded by path.
+- **Decision.** (b) **accepted** for Phase 8. Then (c) at store submission.
+- **Why not (a).** It breaks the boot. Three dev classes are named by `class_name` in game files: `DevOverlay` in `src/main/main.gd`, `DeviceProbe` in `src/view/world.gd` and `DevFlags` in `src/core/game_session.gd` (in every build). A script that names an excluded `class_name` fails to parse, even inside `if OS.is_debug_build():` **[ran]**. Device builds are also `--export-debug` exports of the same preset, so (a) would strip the `[render]`, `[feed]` and `[share]` probe lines the iPhone sessions read.
+- **Consequences.**
+  - The release pack carries dev code that nothing opens. AC-35.5 shows every dev flag inert in a release build.
+  - (c) needs `main.gd` (T1) and `world.gd` (T2) to load the overlay and the probe by path inside their debug branches, `dev_flags.gd` to stay in, and a check that the release pack boots.
+- **Evidence.** The scratch export below (verification log, Phase 8 wave 0). `tools/build/export_ios_device.sh` uses `--export-debug "$PRESET"`.
+- **Status.** Accepted (D-129 asked for this call).
+- **Revisit if:** store submission starts, or a dev tool ever holds something that must not ship.
+
+---
+
+## ADR-030 Phase 8: the F3 overlay's A/B line names a view class from core; accepted for now, moved to `src/main/dev/` later
+- **Context.** Architecture §1: core never references `src/view` or `src/ui`. T2 asked for QA's A/B switches on the F3 overlay, so T1's 7566e43 has `DevOverlay` (`src/core/dev/dev_overlay.gd`) call `QualityTier.dev_line()` (`src/view/quality_tier.gd`). It's a static read of a developer string ("A/B: streams off, close bubbles off"), shown only when a switch is on. Main adds the overlay only when `OS.is_debug_build()`.
+- **Options.**
+  - (a) Accept it as a named, dev-only exception.
+  - (b) Move `dev_overlay.gd` (with its `.uid`) to `src/main/dev/`, and its test to `tests/unit/main/`. Main is the composition root that may see every layer, and T1 owns both folders (D-129). No code changes: `Main` names the class, not the path.
+  - (c) The view pushes its line to the overlay through `Bus` or a registered `Callable`. One more signal and contract, just for a dev label.
+- **Decision.** (a) **accepted for Phase 8**, then (b) at T1's next change to the overlay (P8-OD-11). (c) is rejected as more contract than the label is worth.
+- **Why not leave (a) for good.** It is the only reference from core or sim to a view or ui class **[ran]**, so today the rule has exactly one exception, which is easy to remove. Leaving it invites a second one in game code.
+- **Consequences.**
+  - Nothing changes in a release build: no overlay node exists there, and `QualityTier.streams_off()` and `close_bubbles_off()` already ignore the switches outside debug builds.
+  - (b) also fits ADR-029's (c): the release preset already plans to exclude `src/main/dev/*`. `dev_flags.gd` stays in core, because Session reads it.
+  - A layer lint (P8-OD-12, QA's if accepted) would keep it at zero exceptions after the move.
+- **Evidence.** A search of `src/core` and `src/sim` for each `class_name` declared under `src/view` and `src/ui`, with comments stripped, finds only `src/core/dev/dev_overlay.gd:184` (`QualityTier.dev_line()`) **[ran]**. `src/main/main.gd` adds the overlay only inside `if OS.is_debug_build():`, and LINT-10 (`tests/lint/test_lint_04_10.gd`) fails any `DevOverlay.new(` outside that guard; it skips `/dev/` folders, so it still covers `main.gd` after the move **[read]**.
+- **Status.** Accepted for Phase 8; the move is proposed.
+- **Revisit if:** another dev tool needs data from several layers (then it goes to `src/main/dev/` from the start), or ADR-029's release preset is built.
+
+---
+
+## ADR-031 Android: a material warm-up for first-use pipeline compiles on Vulkan
+- **Context.** A stream's material is drawn for the first time at the first pour of each kind. T2's `feed_pace --pipelines` (70603b1) prints one line per frame that compiled a render pipeline. The coordinator ran the paced hand feed cold (an empty `user://` shader and pipeline cache) and warm, on Metal and on Vulkan through MoltenVK, on the Mac (Apple M4, 120 Hz, Mac estimate, 2026-12-23).
+- **What it showed.**
+  - Vulkan cold: each pour's first 2 frames compile 1 or 2 draw and specialization pipelines (starter 2, flour 4, water 3 in all). Those frames take 13 to 43 ms, with 2 frames over 33.4 ms (flour's 43.2 and 36.8 ms).
+  - Vulkan warm: the same compiles, now from the cache; the slowest pour frame is 8.8 ms, none over 33.4 ms.
+  - Metal, cold and warm: no draw pipeline compiles at all (specialization only); the slowest pour frame is 11.0 ms cold and 9.3 ms warm.
+  - Every run also compiles 3 surface pipelines at the counter's entry, the tap frame QA-P6-58 watches (Vulkan 71.1 ms cold, 38.8 ms warm; Metal 42.2 and 23.3 ms).
+- **Options (for the Android phase, D-054).**
+  - (a) Nothing: the hitch is once per install, per pour kind, until the cache fills.
+  - (b) A warm-up: draw each stream's material once, off screen or at zero size, at boot or at the counter's entry, so first pours find their pipelines.
+  - (c) Godot's own pipeline pre-compilation, if 4.7.2 exposes one that covers these specializations **[unverified]**.
+- **Decision.** **Proposed:** (b) is the likely Android item, after an Android device shows the hitch. Nothing for iOS: Metal compiles no draw pipelines on first pours, and the 6D feed already holds 120 on the iPhone (D-124).
+- **Consequences.** A warm-up costs boot or entry time once per launch, so it must be measured against the hitch it saves. MoltenVK on the Mac is a stand-in for Android's Vulkan drivers, which compile differently, so these numbers only say where to look.
+- **Evidence.** The coordinator's `w3cold/` runs (`metal_cold`, `metal_warm`, `vulkan_cold`, `vulkan_warm` logs and CSVs, `run_cold.sh`), which I read (verification log, docs pass). They're in a scratch folder, not the repo. Their perf gate lines all fail on cadence and the spoon's step, the open item in D-134, not on these compiles.
+- **Status.** Proposed for the Android phase (P8-OD-13).
+- **Revisit if:** an Android device shows no hitch (then drop it), or the iPhone shows one after a shader change (then it comes to iOS too).
+
+---
+
 ## Verification log (what I ran)
 
 Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `/private/tmp/claude-502/.../scratchpad/tech-architect/` (`proj/`, and `fresh1/`, a copy without `.godot/`). Command form: `Godot --headless --path . -s res://tests/<probe>.gd`, exit code read with `echo $?` after a redirect (not through a pipe).
@@ -389,3 +614,59 @@ Godot `4.7.2.stable.official.ed1daf0bf` on an Apple M4, scratch projects under `
 | 6D, `scratchpad/sim13c/`: `git archive 3d2ad3e tools/sim-reference tests/golden/reference_traces`, then `vectors` and `trace out` | `== Checks: 1872 run, 0 failed`, exit 0. `wrote 31 traces, 4619 rows`. `diff -rq` against `sim13b/out`: only `manifest.json` (`dry_ramp` 0.1), so T01 to T31 are unchanged by the crumb fix. Against 3d2ad3e's goldens: only `manifest.json` |
 
 Source reads (`gh api repos/godotengine/godot/contents/<path>?ref=4.7.2-stable`): `core/io/dir_access.cpp` (`rename_absolute`, `create_for_path`), `drivers/unix/dir_access_unix.cpp` (`::rename`), `drivers/unix/file_access_unix.cpp` (no fsync, backup save), `drivers/unix/os_unix.cpp` and `drivers/apple_embedded/os_apple_embedded.*` (iOS uses the Unix drivers), `platform/android/os_android.cpp` (`ACCESS_USERDATA` is `DirAccessUnix`, `ACCESS_FILESYSTEM` is `DirAccessJAndroid`), and the Android Java files `FilesystemDirectoryAccess.kt`, `FileAccessHandler.kt`, `DataAccess.kt` and `FileData.kt` (`File.renameTo`). 6D (2026-12-18): `drivers/metal/rendering_device_driver_metal.cpp` (`timestamp_query_pool_get_results()` zeroes its buffer, line 2342) and `drivers/apple_embedded/os_apple_embedded.mm` (`iterate()` calls `Main::iteration()` and never `add_frame_delay`, line 221).
+
+### Phase 8 design round (2026-12-22, `arch-p8-design`)
+
+Scratch project `/private/tmp/claude-502/.../scratchpad/p8probe/` (just a `project.godot`), Godot 4.7.2 headless, Apple M4. Every timing is a Mac estimate.
+
+| Probe | What it showed |
+|---|---|
+| `probe.gd`: `ClassDB.class_get_method_list()` on `DisplayServer`, `OS`, `Engine`, `Window`, `SubViewport`, `Viewport`, `Image`, `TextServer`, filtered for share, font, text, access, content size and scale | No share method anywhere. No system font-scale or content-size method. `DisplayServer` has `accessibility_should_increase_contrast`, `_reduce_animation`, `_reduce_transparency` and `_screen_reader_active`, but nothing for text size |
+| `unzip -p ios.zip libgodot.ios.release.xcframework/ios-arm64/libgodot.a \| strings`, grepped for `ContentSizeCategory`, `UIFontMetrics`, `preferredFont`, `ActivityView`, `ReduceMotion` | No match for any of them (a string search of the shipped 4.7.2 template, not a device run). Control strings such as `UIApplication` selectors are present, so the search works |
+| `probe2.gd` | `OS.get_cache_dir()` exists (`/Users/dev/Library/Caches` on the Mac). `Image.save_png_to_buffer`, `save_jpg` and `save_webp` exist |
+| `enc.gd`: a 1080 x 1350 RGB8 image (FastNoiseLite plus grain), 2 runs | PNG 154.4 and 161.8 ms, 1,038 KiB. JPEG at 0.9: 8.2 and 6.9 ms, 345 KiB. WebP lossy at 0.9: 96.8 and 96.5 ms, 439 KiB. PNG through `WorkerThreadPool.add_task`: 155.8 and 154.7 ms, with posting under 0.1 ms on the calling thread |
+| Read `third_party/godot-notification-scheduler/ios/src/notification_scheduler_plugin.mm` and `nsp_service.mm` (v6.0) | `interval` of 60 s or more takes `schedule_repeating_sequence(data, 64)`: 64 one-shot `UNCalendarNotificationTrigger`s with `repeats:NO`. At `initialize()` it reschedules a repeating set when sequence 63 isn't pending. `cancel()` removes every `<id>_` sequence. `notification_opened` is emitted with the id, and taps during load are queued (`_process_queued_notifications`) |
+| Read `src/sim/sim.gd` | A feed sets `peak_rise = 1.0` (line 231), and each step sets `peak_rise = maxf(old_peak_rise, rise)` (line 175). That's the basis of ADR-025's derived `jar_g` |
+| `grep` in `src/ui` | 10 `Color(` or hex literals outside `src/ui/theme/`. `UiPalette` has 16 `Color(` values. 26 files under `src/`, `tests/` and `tools/` (besides `type_scale.gd`) reference `text_scale`, `TEXT_SCALES` or `TypeScale.` |
+
+### Phase 8 wave 0 (2026-12-22, `arch-p8-w0`)
+
+Scratch project `/private/tmp/claude-502/.../scratchpad/p8w0_exclude/proj/` (a `project.godot`, `main.tscn`, `main.gd`, `dev/dev_thing.gd` with `class_name DevThing`, and a macOS `export_presets.cfg` with `exclude_filter="dev/*"`). Godot 4.7.2 headless, Apple M4.
+
+| Probe | What it showed |
+|---|---|
+| `--import`, then `--export-pack mac out_excl.pck`, with `main.gd` naming `DevThing` inside `if OS.is_debug_build():` | Import and export exit 0. `strings out_excl.pck \| grep -c dev_thing`: 0, so the file was excluded |
+| `Godot --headless --main-pack out_excl.pck` (the editor binary, a debug build) | `SCRIPT ERROR: Parse Error: Identifier "DevThing" not declared in the current scope.` at `res://main.gd:6`, then `Failed to load script "res://main.gd" with error "Parse error"`. The scene never ran (ADR-029) |
+| The same, with `main.gd` loading `res://dev/dev_thing.gd` by path behind `ResourceLoader.exists()` | From the excluded pack: `BOOT main ready, debug=true`, `BOOT OK`, exit 0. From source: `DEVTHING ready` as well |
+| `strings` of the 4.7.2 editor binary, grepped for `NSPhotoLibrary` and `photolibrary_usage` | Only `NSPhotoLibraryUsageDescription` with `privacy/photolibrary_usage_description` (and `_localized`). No `NSPhotoLibraryAddUsageDescription`, so the add-only key must come from our `.gdip` (ADR-021) |
+| `wc -c` over `src/**/dev/*` `.gd` and `.tscn` | 111,082 bytes |
+| Read `assets/3d/classic_jar_fill_table.json` (merged at 08f976d) | 146 `heights_m`, the first 0.0 and the last 0.162; `step_ml` 5.0, `brim_ml` 723.4, `brim_snap_ml` 723.0, `inner_floor_y_m` 0.008 |
+| `grep` in `src/` | `DevOverlay` named in `src/main/main.gd`, `DeviceProbe` in `src/view/world.gd`, `DevFlags` in `src/core/game_session.gd`. `src/view/hand_feed_view.gd` keeps a single `_stream_kind`, so one stream at a time. `WorldView.prop_rect(id)` already reaches the counter UI as a `Callable` (`ui_root.gd`), so the bag name tags need no new signal |
+
+### Phase 8 wave 1 docs pass (2026-12-22, `arch-p8-w1`)
+
+Worktree at `phase-8-share-refresh` 0b50be0, Godot 4.7.2 headless, Apple M4. Timings are Mac estimates.
+
+| Probe | What it showed |
+|---|---|
+| `tests/run.sh -- --filter=phase8` | `RUN: PASS (godot 37 passed, 0 failed, 0 skipped; lints 7 passed, 0 failed, 0 skipped)`. It includes `test_hooch_m_follows_arts_two_fixes` (11 checks), `test_rose_over_top_fires_once_between_actions`, `test_rose_over_top_has_no_journal_line_at_admission`, `test_share_card_is_null_when_there_is_nothing_to_share` (it checks `is_feeding()`) and `test_share_card_stage_keys_come_from_a_table` |
+| `git archive sci-p8-w1 tools/sim-reference tests/golden/reference_traces` into a scratch folder, then `python3 -I tools/sim-reference/sim.py vectors` | Exit 0 in 34.9 s. `== Checks: 2058 run, 0 failed`. `V39 sweep: 693 cases, 334 return -1; their full runs take 961920 steps, 19220 with the exit. Largest Phi rise in a step 0.0e+00, largest rise above an earlier M 0.0e+00` (ADR-028) |
+| Read `src/core/game_session.gd` at 12526fc | `share_card()` returns null on `is_feeding()`, which returns `_feed_cap`. `_open_draft` is set to null only at a feed's commit in `apply()` (line 824) and in `shutdown()` (line 717), not in `erase_all_data()`. `apply()` refuses a retired discard on `is_first_run() or is_feeding()`. `_spill_entry()` reads `Sim.overflow_g(before)` |
+| Read `src/sim/visual_mapper.gd` and `src/sim/events/rules/rule_rose_over_top.gd` at 073e2e3 | `hooch_m_of()` is `min(max(m, 0.0008 * smoothstep(0.05, 0.1, hooch_depth)), 0.025)` with the inner `max(v - hooch_ml, 0)`. `RuleRoseOverTop` has no `shows_danger` guard (ADR-025) |
+| Read `src/core/share_card_data.gd` and `share_nudge_plan.gd` | The 16 fields in data-models §11.2, `ROUND_DAYS`, `STAGE_KEYS` with `seasoned` to `CARD_STAGE_MATURE`, and `ShareNudgePlan.variant`'s comment already naming `round_day` |
+
+### Phase 8 closing docs pass (2026-12-23, `arch-p8-docs`)
+
+Worktree at `phase-8-share-refresh` f05dfdf (the gate at 1354 passed, per the brief; I didn't rerun it). Apple M4. Timings are Mac estimates.
+
+| Probe | What it showed |
+|---|---|
+| `tools/build/build_sourdough_ios.sh --check` | About 5 s, exit 0. "Check: SourdoughIOS.debug.xcframework identical to the committed one" and the same for release. ObjC classes used: `NSArray NSFileManager NSString NSThread NSURL UIActivityViewController UIApplication UIWindowScene` (ADR-021) |
+| `grep -rnE "WKWebView\|SFSafariViewController\|ASWebAuthenticationSession\|WithContentsOfURL\|openURL" native third_party ios`, binaries left out | One hit: `third_party/godot-notification-scheduler/ios/src/notification_scheduler_plugin.mm:504`, `openURL:` with the iOS Settings URL (lines 495 to 504). QA then built the five names, Swift's `URLSession` and one allow entry on `qa-p8-w3b`, and reported "RESULT: 6 passed, 0 failed, 0 skipped" (QA's run, not mine) |
+| For each `class_name` under `src/view` and `src/ui`, `grep -rnw` in `src/core` and `src/sim`, then strip `#` comments | Only `src/core/dev/dev_overlay.gd:184: var ab: String = QualityTier.dev_line()` (ADR-030) |
+| Read `src/core/notifier.gd`, `share_nudge_plan.gd`, `share_nudge_prefs.gd`, `src/sim/forward_run.gd` | `share_gate()`'s 6 reasons, `plan_share()`'s 5 per-candidate reasons and `no_candidate`, the `candidates` argument, `ShareNudgePlan.day`, `ForwardRun.HORIZON_S` 48 h and `steps` (architecture §18.3, data-models §11.3) |
+| Read `src/core/game_session.gd` | `_update_share_nudge()` and `share_timing_text()`; `request_share_permission()` never sets `_asking_for_intent`; `share_card()`'s `best_rise = maxf(_history.best_rise, _starter.rise)`; `start_over_row()`; `_on_native_notification_opened()` buffers until booted, in front and with no job |
+| Read `src/core/device_native_bridge_backend.gd`, `src/ui/ui_root.gd`, `src/ui/sheets/settings_sheet.gd` | The test pool reads as the warning; foreground delivery counts as opened; `share_offer_due()` and the offer's buttons; the denied toggle off, disabled, with `NOTIF_PERM_DENIED_NOTE` |
+| Read `src/sim/visual_params.gd`, `visual_mapper.gd`, `src/view/visual_easer.gd`, `world.gd`, `jar_view.gd`, `orbit_camera.gd`, `pour_streams.gd`, `hand_feed_view.gd`, `shaders/smear.gdshader`, `pour_flour.gdshader`, `starter.gdshader` | `PENDING_FIELDS` empty; `spill_dry`, `side_density`, `side_size`; `SPILL_FIELDS` and `_snap_spill()`; `BUBBLE_SPOT_DEG` 175 and `BUBBLE_TURN_S` 0.9; `close_depth_for()` = `smoothstep(1.1, 1.5, zoom)`; `mold_blocked()` and the peek; `aim()`; `FILL_BASE * tint`; the smear's `mix(tint, DRIED, spill_dry)`; `TAP_SIDE` |
+| Read the coordinator's `w3cold/` logs and gate lines | The pipeline table in ADR-031 |
+| `python3 -I tools/i18n/check_copy.py .` after these edits | Exit 0, last line "OK: lengths, line wraps, keys, em dashes, banned words, QA lint lists, Phase 8 lints, coverage, variant rule, pending CSVs, OS strings". `grep -c` finds 0 em dashes in the three docs |

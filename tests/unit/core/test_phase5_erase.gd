@@ -38,7 +38,7 @@ func test_erase_all_data_returns_to_a_first_launch() -> void:
 	check(s.set_notifications_enabled(true), "alert on")
 	var settings: SettingsStore = s.get_settings()
 	settings.haptics = false
-	settings.text_scale = 1.5
+	settings.reduce_motion = true
 	settings.alert_offer = SettingsStore.ALERT_OFFER_ARMED_AWAY
 	s.save_settings()
 	s.on_background()
@@ -68,7 +68,8 @@ func test_erase_all_data_returns_to_a_first_launch() -> void:
 	check(not DirAccess.dir_exists_absolute(sandbox), "the time-travel sandbox is gone")
 	check(not FileAccess.file_exists(cfg), "settings.cfg is gone")
 	var defaults := SettingsStore.new()
-	check(settings.haptics == defaults.haptics and settings.text_scale == defaults.text_scale, "settings at defaults")
+	check(settings.haptics == defaults.haptics and settings.reduce_motion == defaults.reduce_motion,
+		"settings at defaults")
 	check(not settings.notifications and not settings.notifications_asked, "the alert is off and never asked")
 	check_eq(settings.alert_offer, SettingsStore.ALERT_OFFER_NONE, "the offer can come again")
 	check(s.is_first_run() and not s.is_jar_empty(), "a new gifted starter with no name")

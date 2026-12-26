@@ -1,0 +1,7 @@
+FAIL res://tests/lint/test_lint_color.gd::test_lint_color_ui_has_no_color_literals_outside_theme
+res://src/ui/hud/planted_colors.gd:8 Color(
+res://src/ui/hud/planted_colors.gd:9 Color.CONSTANT
+res://src/ui/hud/planted_colors.gd:10 Color8
+res://src/ui/hud/planted_colors.gd:11 Color constructor, hex color
+res://src/ui/hud/scene_override.tscn:4 Color(
+PASS res://tests/lint/test_lint_color.gd::test_lint_color_catches_literals_and_skips_the_type_name

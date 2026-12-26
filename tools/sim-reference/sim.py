@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.3.
+"""Sourdough starter reference model. Implements docs/starter-simulation-spec.md v1.4.
 
 Owner: sourdough-scientist. Pure Python 3, standard library only, one file.
 This is the oracle the GDScript sim is tested against. It is not game code.
 
-    python3 -I sim.py vectors       # test vectors V1 to V37 (spec §18)
+    python3 -I sim.py vectors       # test vectors V1 to V39 (spec §18, §23.5, §23.10)
     python3 -I sim.py calibration   # calibration rows (spec §15)
     python3 -I sim.py all           # both
     python3 -I sim.py trace OUTDIR  # golden JSON traces for the GDScript port
@@ -144,10 +144,38 @@ def flour_props(mix):
     return sp, ac, ab, rt
 
 
+# ------------------------------------------------------------------ the jar to the brim (spec §23, v1.4)
+BRIM_ML = 723.0          # §23.1: the jar's volume to the lip top (art, jar_v0.glb)
+PASTE_G_PER_ML = 1.074   # §23.1: stirred paste, about 10% air (SCI §14.1); one value for every mix
+BRIM_G = 776.5           # §23.1: BRIM_ML * PASTE_G_PER_ML is 776.502; stored as its own literal, never the product
+SPILL_LINE_G = 5.0       # §23.3: the smallest overflow that is an event (rose_over_top) and a journal line (tuned)
+
+
+def jar_g(s):
+    """Spec §23.2. Grams in the jar now. The paste that rose past the brim has left with the jar's own composition,
+    so this is mass_g capped at what fits at the highest rise since the last action. Equal to mass_g whenever
+    mass_g * peak_rise <= BRIM_G (every save before v1.4, and every golden trace). Pure; no stored field."""
+    return min(s.mass_g, BRIM_G / s.peak_rise)
+
+
+def overflow_g(s):
+    """Spec §23.2. Grams that ran down the outside since the last action. Never falls between actions;
+    the next action makes the loss permanent (its keep is clamped to jar_g)."""
+    return s.mass_g - jar_g(s)
+
+
+def rose_over_top(before, after):
+    """Spec §23.3 event rule, evaluated on each 60 s step (catch-up included): True on the one step where the
+    overflow since the last action first reaches SPILL_LINE_G. overflow_g never falls between actions, so this is
+    true at most once between two actions. An action resets the overflow to 0 (it stirs: peak_rise 1)."""
+    return overflow_g(before) < SPILL_LINE_G <= overflow_g(after)
+
+
 # ------------------------------------------------------------------ feeding (spec §6, §22)
 def _kept(s, kept_g):
-    """Grams kept, clamped to the jar. The 0.001 g floor is a numeric guard; the 5 g scrape is a UI limit (§22.1)."""
-    return max(P['kept_min_g'], min(kept_g, s.mass_g))
+    """Grams kept, clamped to what is in the jar (jar_g, §23.2). The 0.001 g floor is a numeric guard; the 5 g
+    scrape is a UI limit (§22.1)."""
+    return max(P['kept_min_g'], min(kept_g, jar_g(s)))
 
 
 def feed_strength(s, kept_g, flour_g):
@@ -449,8 +477,8 @@ def temp_trend(s, env):
 
 
 def hooch_g(s):
-    """Spec §21.3. Grams of hooch in the jar. It is part of mass_g; pouring it off lowers the scale by this much."""
-    return HOOCH_MASS_FRAC * s.hooch * s.mass_g
+    """Spec §21.3, §23.2. Grams of hooch in the jar. It is part of jar_g; pouring it off lowers the scale by this much."""
+    return HOOCH_MASS_FRAC * s.hooch * jar_g(s)
 
 
 def cap_hand_feed(jar_g, kept, flour, water):
@@ -480,18 +508,26 @@ def hand_feed_notes(kept, flour, water):
 
 
 # ------------------------------------------------------------------ Phase 6D free feeding (spec §22)
-FREE = dict(capacity_g=200.0, scrape_g=5.0, usual_ratio_min=1.0, usual_ratio_max=10.0,
+FREE = dict(capacity_g=BRIM_G, scrape_g=5.0, usual_ratio_min=1.0, usual_ratio_max=10.0,   # v1.4: 200 g -> BRIM_G
             usual_hyd_min=60.0, usual_hyd_max=125.0,
             usual_eps=1e-9)   # §22.7 QA-P6-51: absolute, in the ratio's and the % hydration's own units; float noise only
 DRY_H_EFF = P['dry_zero'] + P['dry_dormant'] * (P['dry_full'] - P['dry_zero'])   # 30: dormant (dry) below this
 RISE_MAX = RANGES['rise'][1]   # 3.0, the clamp in step()
 LINER_TOP_MM = 125.0           # art-direction jar: liner top above the floor; the level is 0.2 mm per gram
+LITTLE_ROOM_G = BRIM_G / RISE_MAX   # §23.3: 258.83 g; at or under this, even RISE_MAX fits under the brim
 
 
-def free_feed_bounds(jar_g):
-    """Spec §22.1: the only hard limits in 6D. A 5 g scrape always stays (all of it when the jar holds less),
-    and the jar holds 200 g in all. Everything else is the player's choice."""
-    return dict(kept_min=min(FREE['scrape_g'], jar_g), kept_max=jar_g, capacity_g=FREE['capacity_g'])
+def free_feed_bounds(in_jar_g):
+    """Spec §22.1, §23.3: the only hard limits. A 5 g scrape always stays (all of it when the jar holds less), and
+    the jar holds BRIM_G in all (v1.4; it was 200 g in 6D). in_jar_g is jar_g(s), less hooch_g(s) after a pour-off.
+    Everything else is the player's choice."""
+    return dict(kept_min=min(FREE['scrape_g'], in_jar_g), kept_max=in_jar_g, capacity_g=FREE['capacity_g'])
+
+
+def little_room(total_g):
+    """Spec §23.3: the quiet "little room to rise" note, never a stop. total_g is the stirred grams after the action
+    (= jar_g then, since the action resets peak_rise to 1)."""
+    return total_g > LITTLE_ROOM_G
 
 
 def jar_hydration(s, kept_g, flours, water_g, stir_in=False):
@@ -528,6 +564,56 @@ def usual_notes(s, kept_g, flours, water_g, stir_in=False):
 
 # ------------------------------------------------------------------ fixtures and scenario helpers (spec §18)
 COUNTER = location('counter')
+
+
+# ------------------------------------------------------------------ the reference forecast and its early exit (spec §23.10)
+REF_TEMP_C = 22.0            # §14.1 warm_and_quick: the same feed at the counter, 22 C
+REF_HORIZON_STEPS = 48 * 60  # Forecast.HORIZON_STEPS
+AT_PEAK_RISE_MIN = 1.15      # §12.1: at_peak needs rise > 1.15 (the literal in rise_phase)
+EXIT_MARGIN = 1e-6           # §23.10: far above float rounding (Phi rose at most 2.2e-16 a step, measured)
+
+
+def early_exit_bounds(s):
+    """Spec §23.10: (C, K), constant between actions at 22 C. G <= C x D (gas gain against food use), and
+    G <= K x sf for every state reachable before the next action (yeast, lab <= 1.5; vigor, mat_f <= 1)."""
+    sp, ac, ab, rt = flour_props(s.flour_mix)
+    h_eff = clamp(s.culture_hydration / ab, P['h_eff_min'], P['h_eff_max'])
+    dry_f, liq_f, thin_f = hyd_extremes(h_eff)
+    dry_k = dry_ferm(dry_f)
+    hyd_ret = clamp((100.0 / h_eff) ** 0.5, 0.6, 1.35)
+    c = P['gas_gain'] * rt * hyd_ret * liq_f * dry_k / (P['eat'] * sp * thin_f)
+    k = (P['gas_gain'] * rt * hyd_ret * liq_f * dry_k * dry_k * ferm(REF_TEMP_C)
+         * (RANGES['yeast'][1] + P['lab_gas'] * RANGES['lab'][1]))
+    return c, k
+
+
+def rise_bounds(s, c, k):
+    """Spec §23.10: (Phi, M), two upper bounds on every later rise of a run at 22 C with no action."""
+    phi = s.rise + c * s.food
+    m = max(s.rise, 1.0 + k * (s.food / (P['ks_food'] + s.food)) / P['leak'])
+    return phi, m
+
+
+def reference_at_peak_s(after_feed, early_exit=True, on_step=None):
+    """Forecast.reference_at_peak_s (spec §14.1, §23.10): seconds from the post-feed state to its first at_peak step at
+    the counter at 22 C, or -1 within 48 h. Returns (value, steps run). With early_exit, -1 as soon as either bound of
+    §23.10 is at or under the at_peak floor: the identical value, proven there and checked by V39."""
+    if after_feed.moldy:
+        return -1, 0
+    s = copy_state(after_feed, temp_c=REF_TEMP_C)
+    c, k = early_exit_bounds(s)
+    floor = AT_PEAK_RISE_MIN - EXIT_MARGIN
+    for i in range(REF_HORIZON_STEPS):
+        if on_step:
+            on_step(i, s, c, k)
+        if early_exit:
+            phi, m = rise_bounds(s, c, k)
+            if phi <= floor or m <= floor:
+                return -1, i
+        if derive(s, COUNTER)[1] == 'at_peak':
+            return int(round(i * P['dt_s'])), i
+        s = step(s, COUNTER)
+    return -1, REF_HORIZON_STEPS
 
 
 def mature():
@@ -668,7 +754,7 @@ def _in_range(s):
 
 
 def vectors():
-    """Prints V1 to V37 and asserts them against spec §18. Returns the number of failed checks."""
+    """Prints V1 to V39 and asserts them against spec §18, §23.5 and §23.10. Returns the number of failed checks."""
     c = Checker()
     base = mature()
     print("== Test vectors (spec §18). Ranges cover feed_u 0, 0.5, 1 (jitter 0.95 to 1.05). Peak = max-rise time.")
@@ -863,6 +949,8 @@ def vectors():
     _v26(c, base)
     _free(c, base)
     _v37(c, base)
+    _v38(c, base)
+    _v39(c, base)
     print(f"== Checks: {c.n} run, {len(c.fails)} failed")
     for msg in c.fails:
         print("FAIL " + msg)
@@ -1264,9 +1352,10 @@ def _free(c, base):
     c.within('V32 half rye peak time', [x[0] for x in ph], 5.5, 5.9, TOL_T)
     c.within('V32 half rye peak height', [x[1] for x in ph], 1.96, 2.00, TOL_R)
 
-    # V33 physical limits: capacity, scrape, the kept floor
+    # V33 physical limits: capacity, scrape, the kept floor. v1.4 (§23): the capacity is BRIM_G, 776.5 g.
     c.true('V33 scrape: under 5 g in the jar, keep it all', free_feed_bounds(3.0)['kept_min'] == 3.0)
-    c.true('V33 scrape: 5 g otherwise; capacity 200 g', free_feed_bounds(150.0) == dict(kept_min=5.0, kept_max=150.0, capacity_g=200.0))
+    c.true('V33 scrape: 5 g otherwise; capacity 776.5 g to the brim (v1.4)',
+           free_feed_bounds(150.0) == dict(kept_min=5.0, kept_max=150.0, capacity_g=776.5))
     tiny = feed(start, 0.0, {W: 10.0}, 10.0)
     c.true('V33 kept floor 0.001 g: mass is the total, the culture is near the floor',
            abs(tiny.mass_g - 20.001) < 1e-12 and tiny.yeast < 0.01 and _in_range(tiny))
@@ -1407,6 +1496,340 @@ def _v37(c, base):
     print('V37 crumb states: ' + '; '.join(f'{a}: {b} ({d}), mold {e}' for a, b, d, e in rows))
     print(f"V37 crumb amount: 33.3% {crumb_amount(st33):.3f}, 50 g + 100 g + 12 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 12.0)):.3f}, "
           f"+ 13 g {crumb_amount(feed(start, 50.0, {W: 100.0}, 13.0)):.3f}")
+
+
+def _spill_run(s, segments, on_step=None):
+    """Spec §23: steps through [(hours, env)], evaluating the rose_over_top rule on every step as the game does
+    (catch-up included). Returns (end state, [event times in h], every-step checks ok). The checks: mass_g never
+    changes between actions (D-091), overflow_g never falls, so jar_g never rises."""
+    t, events, ok = 0, [], True
+    for hours, env in segments:
+        for _ in range(int(round(hours * 3600.0 / P['dt_s']))):
+            b = s
+            s = step(s, env)
+            t += 1
+            if rose_over_top(b, s):
+                events.append(t * P['dt_s'] / 3600.0)
+            ok = ok and s.mass_g == b.mass_g and overflow_g(s) >= overflow_g(b) and jar_g(s) <= jar_g(b)
+            if on_step:
+                on_step(t * P['dt_s'] / 3600.0, s)
+    return s, events, ok
+
+
+def _v38(c, base):
+    """Spec §23.5 V38: the jar filled to the brim (v1.4, D-128). jar_g, overflow_g, the rose_over_top rule, and the
+    readers that move to jar_g (the keep clamp, hooch_g). MATURE at 22 C, the counter, white flour, feed_u 0.5 unless
+    named. A brim-full start is MATURE's culture with more of it in the jar (mass_g raised to BRIM_G): every
+    concentration is MATURE's, so only the grams differ (V23: only ratios drive the rates)."""
+    start = at_temp(base, 22.0)
+    W = 'white_bread'
+    k3 = BRIM_G / 3.0                                   # 258.8333... g; three of them sum to exactly 776.5
+    big = copy_state(start, mass_g=BRIM_G)
+    brim = {u: feed(big, k3, {W: k3}, k3, u) for u in U3}
+    fr = location('fridge')
+
+    # 1. Brim-full 1:1:1, feed_u 0.5
+    f = brim[0.5]
+    c.true('V38.1 brim-full 1:1:1 is exactly 776.5 g, all in the jar at rise 1', f.mass_g == BRIM_G and jar_g(f) == BRIM_G
+           and overflow_g(f) == 0.0)
+    marks = {}
+    end, ev, ok = _spill_run(f, [(72.0, COUNTER)], lambda h, x: marks.setdefault(round(h, 4), (jar_g(x), overflow_g(x), x.peak_rise)))
+    c.true('V38.1 overflow from the first step', marks[round(1.0 / 60.0, 4)][1] > 0.0, str(marks[round(1.0 / 60.0, 4)]))
+    c.within('V38.1 jar_g at 1 h', marks[1.0][0], 670.0, 680.0)
+    c.within('V38.1 jar_g at 4 h', marks[4.0][0], 440.0, 447.0)
+    c.within('V38.1 jar_g at 24 h', marks[24.0][0], 355.0, 359.0)
+    c.within('V38.1 overflow_g at 24 h', marks[24.0][1], 417.0, 422.0)
+    c.within('V38.1 peak_rise', marks[24.0][2], 2.17, 2.19)
+    c.true('V38.1 mass_g never changes between actions, overflow_g never falls, jar_g never rises', ok)
+    c.true('V38.1 rose_over_top fires once, 3 min after the feed (the spill reaches 5 g)', ev == [0.05], str(ev))
+    print(f"V38.1 brim-full 1:1:1 (3 x {k3:.3f} g = {f.mass_g} g): jar_g {marks[1.0][0]:.1f} g at 1 h, {marks[4.0][0]:.1f} g "
+          f"at 4 h, {marks[24.0][0]:.2f} g at 24 h; overflow {marks[24.0][1]:.2f} g; peak {marks[24.0][2]:.4f}x; "
+          f"rose_over_top at {ev} h")
+
+    # 2. The same at feed_u 0 and 1
+    for u, want in ((0.0, 358.0), (1.0, 355.6)):
+        e, ev2, ok2 = _spill_run(brim[u], [(24.0, COUNTER)])
+        c.within(f'V38.2 brim-full u={u}: jar_g at 24 h', jar_g(e), want - 1.0, want + 1.0)
+        c.true(f'V38.2 brim-full u={u}: one rose_over_top, 3 min in; jar_g never rises', ev2 == [0.05] and ok2, str(ev2))
+        print(f"V38.2 brim-full u={u}: jar_g at 24 h {jar_g(e):.2f} g, peak {e.peak_rise:.4f}x")
+
+    # 3. A spill changes no state: derive() every hour for 48 h equals a small 1:1:1 at the same ratio
+    k9 = BRIM_G / 9.0                                   # 86.28 g each, 258.83 g in all: never spills (case 11)
+    small = feed(start, k9, {W: k9}, k9, 0.5)
+    a, b, same = f, small, True
+    for hour in range(49):
+        if derive(a, COUNTER) != derive(b, COUNTER) or smells(a, COUNTER) != smells(b, COUNTER) \
+                or smell_check(a, COUNTER) != smell_check(b, COUNTER) or abs(a.rise - b.rise) > 1e-12:
+            same = False
+        a, b = advance(a, 1.0, COUNTER), advance(b, 1.0, COUNTER)
+    c.true('V38.3 brim-full vs 3 x 86.28 g: derive(), smells and the smell check identical every hour for 48 h', same)
+    c.true('V38.3 the small feed never spills', overflow_g(b) == 0.0)
+
+    # 4. Hooch grams read jar_g
+    c.true('V38.4 72 h: hooch 1.0', end.hooch == 1.0)
+    c.within('V38.4 72 h: hooch_g on jar_g (not 232.95 g on mass_g)', hooch_g(end), 106.5, 107.5)
+    c.true('V38.4 hooch_g is HOOCH_MASS_FRAC x hooch x jar_g exactly', hooch_g(end) == HOOCH_MASS_FRAC * end.hooch * jar_g(end))
+    print(f"V38.4 brim-full at 72 h: hooch {end.hooch}, hooch_g {hooch_g(end):.2f} g on jar_g {jar_g(end):.2f} g "
+          f"(on mass_g it would be {HOOCH_MASS_FRAC * end.hooch * end.mass_g:.2f} g)")
+
+    # 5. The keep clamp reads jar_g, and the next action makes the loss permanent
+    s24 = advance(f, 24.0, COUNTER)
+    kept_all = feed(s24, 500.0, {}, 0.0)
+    c.true('V38.5 a keep of 500 g after 24 h is clamped to jar_g', kept_all.mass_g == jar_g(s24) and _kept(s24, 500.0) == jar_g(s24),
+           f'{kept_all.mass_g} vs {jar_g(s24)}')
+    c.within('V38.5 jar_g after 24 h', jar_g(s24), 356.2, 357.3)
+    c.true('V38.5 after the action: overflow 0, mass_g = jar_g (the loss is now permanent)',
+           overflow_g(kept_all) == 0.0 and jar_g(kept_all) == kept_all.mass_g)
+    c.true('V38.5 free_feed_bounds: the keep tops out at jar_g; capacity 776.5 g',
+           free_feed_bounds(jar_g(s24)) == dict(kept_min=5.0, kept_max=jar_g(s24), capacity_g=776.5))
+    kf = jar_g(s24) * 100.0 / (100.0 + s24.culture_hydration)
+    c.true('V38.5 feed strength reads the clamped keep', feed_strength(s24, 500.0, 50.0) == clamp((50.0 / (kf + 50.0)) / P['fresh_full']))
+    print(f"V38.5 keep 500 g after 24 h: kept {kept_all.mass_g:.3f} g = jar_g")
+
+    # 6. Fits, or spills under the line: no event
+    recs = [_spill_run(feed(start, 50.0, {W: 100.0}, 100.0, u), [(48.0, COUNTER)]) for u in U3]
+    c.true('V38.6 50 g + 100 g + 100 g (250 g): no overflow and no event in 48 h',
+           all(overflow_g(e) == 0.0 and not evs and okk for e, evs, okk in recs))
+    c.within('V38.6 50 g + 100 g + 100 g peak', [e.peak_rise for e, _, _ in recs], 2.34, 2.37)
+    near = copy_state(start, mass_g=400.0)
+    for tot, n_ev, lo, hi in ((361.0, 0, 3.5, 4.9), (362.0, 1, 5.0, 6.0)):
+        e, evs, _ = _spill_run(feed(near, tot / 3.0, {W: tot / 3.0}, tot / 3.0, 0.5), [(48.0, COUNTER)])
+        c.within(f'V38.6 1:1:1 of {tot:g} g: spill at 48 h', overflow_g(e), lo, hi)
+        c.true(f'V38.6 1:1:1 of {tot:g} g: rose_over_top {n_ev} time(s)', len(evs) == n_ev, str(evs))
+        print(f"V38.6 1:1:1 of {tot:g} g: spill {overflow_g(e):.3f} g, rose_over_top at {evs} h")
+    print(f"V38.6 50 g + 100 g + 100 g: peak {rng([e.peak_rise for e, _, _ in recs])}x, "
+          f"{rng([e.peak_rise * 250.0 for e, _, _ in recs])} g-equivalent, never spills")
+
+    # 7. 50 g + 250 g + 250 g (550 g): spills from about 5.4 h
+    starts, totals, evts = [], [], []
+    for u in U3:
+        n = feed(start, 50.0, {W: 250.0}, 250.0, u)
+        starts.append(_first_time(n, 48.0, COUNTER, lambda x: overflow_g(x) > 0.0))
+        e, evs, okk = _spill_run(n, [(48.0, COUNTER)])
+        totals.append(overflow_g(e))
+        evts.append(evs)
+        c.true(f'V38.7 550 g u={u}: one rose_over_top; jar_g never rises', len(evs) == 1 and okk, str(evs))
+    c.within('V38.7 550 g: overflow starts', starts, 5.25, 5.6, TOL_T)
+    c.within('V38.7 550 g: overflow at 48 h', totals, 235.0, 240.0)
+    print(f"V38.7 50 g + 250 g + 250 g: overflow starts {rng(starts)} h, rose_over_top at {rng([x[0] for x in evts])} h, "
+          f"{rng(totals)} g at 48 h")
+
+    # 8. Brim-full, 1 h at the counter, then the fridge 48 h
+    ov1, ov24, ov48, prs, evs8 = [], [], [], [], []
+    for u in U3:
+        a1, ev_a, ok_a = _spill_run(brim[u], [(1.0, COUNTER)])
+        a24, ev_b, ok_b = _spill_run(a1, [(24.0, fr)])
+        a48, ev_c, ok_c = _spill_run(a24, [(24.0, fr)])
+        ov1.append(overflow_g(a1)); ov24.append(overflow_g(a24)); ov48.append(overflow_g(a48)); prs.append(a48.peak_rise)
+        evs8.append(ev_a + ev_b + ev_c)
+        c.true(f'V38.8 fridge u={u}: jar_g never rises', ok_a and ok_b and ok_c)
+        c.true(f'V38.8 fridge u={u}: one rose_over_top, in the first hour at the counter (3 min)',
+               ev_a == [0.05] and not ev_b and not ev_c, str((ev_a, ev_b, ev_c)))
+    c.within('V38.8 fridge: overflow at 48 h in the fridge', ov48, 181.0, 187.0)
+    c.true('V38.8 fridge: it keeps creeping while the jar cools, and is final by 24 h in the fridge',
+           all(a < b for a, b in zip(ov1, ov24)) and all(abs(a - b) < 1e-9 for a, b in zip(ov24, ov48)), str((ov1, ov24, ov48)))
+    c.within('V38.8 fridge: peak_rise', prs, 1.30, 1.32)
+    print(f"V38.8 brim-full, 1 h counter, fridge: overflow {rng(ov1)} g at 1 h, {rng(ov24)} g at 24 h and {rng(ov48)} g at "
+          f"48 h in the fridge, peak {rng(prs)}x")
+
+    # 9. The same, after 24 h in the fridge, back to the counter 12 h: a second rise with no feed
+    peaks9, at9, fin9 = [], [], []
+    for u in U3:
+        a = advance(advance(brim[u], 1.0, COUNTER), 24.0, fr)
+        before = overflow_g(a)
+        top = [0.0, a.rise]
+
+        def on(h, x, top=top):
+            if x.rise > top[1]:
+                top[0], top[1] = h, x.rise
+        e, evs, okk = _spill_run(a, [(12.0, COUNTER)], on)
+        peaks9.append(top[1]); at9.append(top[0]); fin9.append(overflow_g(e))
+        c.true(f'V38.9 back to the counter u={u}: the spill grows, jar_g never rises, no second rose_over_top',
+               overflow_g(e) > before and okk and not evs, str(evs))
+    c.within('V38.9 second peak with no feed', peaks9, 1.72, 1.76)
+    c.within('V38.9 second peak, hours after the move', at9, 5.2, 5.4, TOL_T)
+    c.within('V38.9 overflow 12 h after the move', fin9, 328.0, 333.0)
+    print(f"V38.9 fridge 24 h, then the counter: second peak {rng(peaks9)}x at {rng(at9)} h after the move; overflow "
+          f"{rng(fin9)} g. The spill total is final only at the next action")
+
+    # 10. Brim-full at 30 C
+    hot = []
+    for u in U3:
+        e = advance(feed(at_temp(big, 30.0), k3, {W: k3}, k3, u), 24.0, env_at(30.0, 60.0))
+        hot.append((jar_g(e), e.peak_rise))
+    c.within('V38.10 30 C: jar_g at 24 h', [x[0] for x in hot], 346.0, 350.0)
+    c.within('V38.10 30 C: peak_rise', [x[1] for x in hot], 2.22, 2.24)
+    print(f"V38.10 brim-full at 30 C: jar_g at 24 h {rng([x[0] for x in hot])} g, peak {rng([x[1] for x in hot])}x")
+
+    # 11. At or under BRIM_G / RISE_MAX, nothing can spill (rise is clamped at 3.0)
+    c.within('V38.11 LITTLE_ROOM_G', LITTLE_ROOM_G, 258.83, 258.84)
+    c.true('V38.11 little_room: 258.8 g no, 258.9 g yes', not little_room(258.8) and little_room(258.9))
+    rye3 = converted(start, 'rye')
+    hun = advance(feed_ratio(start), 36.0, COUNTER)
+    bad, n_cases = [], 0
+    for s0 in (start, rye3, hun):
+        for kept in (5.0, 50.0, 150.0):
+            for flours in ({W: 1.0}, {'rye': 1.0}, {'rye': 0.5, 'whole_wheat': 0.25, 'spelt': 0.25}):
+                for hyd in (40.0, 60.0, 100.0, 200.0):
+                    room = 258.8 - kept
+                    fl = room / (1.0 + hyd / 100.0)
+                    n = feed(s0, kept, {k: fl * w for k, w in flours.items()}, room - fl)
+                    for env, hours in ((COUNTER, 48.0), (env_at(30.0), 24.0)):
+                        n_cases += 1
+                        e, evs, okk = _spill_run(n, [(hours, env)],
+                                                 lambda h, x: bad.append((kept, hyd, env.temp_c, h)) if overflow_g(x) != 0.0 else None)
+                        if evs:
+                            bad.append((kept, hyd, env.temp_c, 'event'))
+    c.true(f'V38.11 {n_cases} actions of 258.8 g in all (3 starts, 3 keeps, 3 flour mixes, 40 to 200%): overflow_g exactly 0 '
+           f'at every step, no event', not bad, str(bad[:5]))
+
+    # 12. Split invariance (V17): jar_g, overflow_g and the event count are the same however the run is cut
+    r = random.Random(38)
+    for name, s0, segs in (('brim-full 5 d at the counter', f, [(120.0, COUNTER)]),
+                           ('the fridge case', f, [(1.0, COUNTER), (24.0, fr), (95.0, COUNTER)])):
+        one, ev_one, _ = _spill_run(s0, segs)
+        cut, n_ev = s0, 0
+        for hours, env in segs:
+            left = int(round(hours * 60))
+            while left > 0:
+                k = min(left, r.randint(1, 180))
+                cut, evs, _ = _spill_run(cut, [(k / 60.0, env)])
+                n_ev += len(evs)
+                left -= k
+        c.true(f'V38.12 {name}: one run equals random splits (jar_g, overflow_g, every field, events)',
+               one == cut and jar_g(one) == jar_g(cut) and overflow_g(one) == overflow_g(cut) and len(ev_one) == n_ev == 1)
+    print("V38.12 split runs: jar_g, overflow_g and the rose_over_top count identical")
+
+
+def _v39_starts(start):
+    """The start states of spec §23.10's tests and of V39's sweep, all at 22 C."""
+    return {
+        'MATURE': start,
+        'young': copy_state(start, maturity=0.2),
+        '36 h unfed': advance(feed_ratio(start), 36.0, COUNTER),
+        '120 h unfed': advance(feed_ratio(start), 120.0, COUNTER),
+        '14 d fridge': advance(advance(feed_ratio(start), 1.0, COUNTER), 336.0, location('fridge')),
+        'crumb 1 d': advance(feed(start, 50.0, {'white_bread': 100.0}, 0.0), 24.0, COUNTER),
+        'rye': converted(start, 'rye'),
+        'seed': State(temp_c=22.0),
+        '3 h into 1:1:1': advance(feed_ratio(start), 3.0, COUNTER),
+        'vigor 0.15': copy_state(start, vigor=0.15, vigor_at_feed=0.15),
+        'brim': copy_state(start, mass_g=BRIM_G),
+    }
+
+
+def _v39_actions(s):
+    """(kept, flours, water) for V39's sweep: ordinary feeds, pinches, no-flour actions, the crumb and its edge, the
+    soups, blends and a brim-full feed. The keep is clamped to what is in the jar."""
+    W, j, k3 = 'white_bread', jar_g(s), BRIM_G / 3.0
+    return {
+        '1:1:1': (min(50.0, j), {W: 50.0}, 50.0), '1:10:10': (min(10.0, j), {W: 100.0}, 100.0),
+        '1:50:50': (min(2.0, j), {W: 99.0}, 99.0), 'pinch': (j, {W: 2.0}, 2.0),
+        '1:0.1': (min(100.0, j), {W: 10.0}, 10.0), '1:0.25': (min(100.0, j), {W: 25.0}, 25.0),
+        'water only': (min(100.0, j), {}, 50.0), 'stir only': (j, {}, 0.0), 'pour-out': (min(60.0, j), {}, 0.0),
+        'crumb': (min(50.0, j), {W: 100.0}, 0.0), 'crumb + 12 g': (min(50.0, j), {W: 100.0}, 12.0),
+        'crumb + 13 g': (min(50.0, j), {W: 100.0}, 13.0), 'crumb + 14 g': (min(50.0, j), {W: 100.0}, 14.0),
+        '1:1 at 33%': (min(20.0, j), {W: 20.0}, 0.0), '1:1 at 300%': (min(20.0, j), {W: 20.0}, 80.0),
+        '1:1 at 567%': (min(20.0, j), {W: 20.0}, 160.0), 'soup 1000%': (min(40.0, j), {}, 120.0),
+        'rye 1:1:1': (min(50.0, j), {'rye': 50.0}, 50.0),
+        'mix 1:1:1': (min(50.0, j), {'rye': 25.0, 'whole_wheat': 15.0, W: 10.0}, 50.0),
+        'all water': (0.001, {}, 199.999), 'brim 1:1:1': (min(k3, j), {W: k3}, k3),
+    }
+
+
+def _v39(c, base):
+    """Spec §23.10 V39: the reference forecast's early exit returns exactly what the full 48 h run returns. The 17
+    tests of §23.10 (exit step and value for each draw), a sweep of 11 starts x 21 actions x 3 draws, and the two
+    bounds checked at every step of the sweep's full runs."""
+    start = at_temp(base, 22.0)
+    st = _v39_starts(start)
+    FLOOR = AT_PEAK_RISE_MIN - EXIT_MARGIN
+
+    def both(s0, kept, flours, water, u):
+        after = feed(s0, kept, flours, water, u)
+        return after, reference_at_peak_s(after, True), reference_at_peak_s(after, False)
+
+    # The 17 tests: (start, action, expected value per draw, expected exit step per draw; None = the exit never fires)
+    rows = [
+        (1, 'MATURE', (50.0, {'white_bread': 100.0}, 0.0), (-1, -1, -1), (0, 0, 0)),
+        (2, 'MATURE', (50.0, {'white_bread': 100.0}, 12.0), (-1, -1, -1), (0, 0, 0)),
+        (3, 'MATURE', (50.0, {'white_bread': 100.0}, 13.0), (-1, -1, -1), (0, 0, 0)),
+        (4, 'MATURE', (150.0, {'white_bread': 2.0}, 2.0), (-1, -1, -1), (0, 0, 0)),
+        (5, '36 h unfed', (150.0, {'white_bread': 2.0}, 2.0), (-1, -1, -1), (0, 0, 0)),
+        (6, 'MATURE', (150.0, {}, 0.0), (-1, -1, -1), (0, 0, 0)),
+        (7, 'MATURE', (100.0, {}, 50.0), (-1, -1, -1), (0, 0, 0)),
+        (8, 'MATURE', (20.0, {'white_bread': 20.0}, 160.0), (-1, -1, -1), (0, 0, 0)),
+        (9, 'MATURE', (0.001, {}, 199.999), (-1, -1, -1), (0, 0, 0)),
+        (10, 'vigor 0.15', (100.0, {'white_bread': 10.0}, 10.0), (-1, -1, -1), (140, 140, 140)),
+        (11, 'rye', (20.0, {'white_bread': 20.0}, 0.0), (-1, -1, -1), (1478, 1465, 1453)),
+        (12, 'MATURE', (50.0, {'white_bread': 50.0}, 50.0), (22380, 21960, 21600), (None, None, None)),
+        (13, 'MATURE', (10.0, {'white_bread': 100.0}, 100.0), (49200, 47640, 46200), (None, None, None)),
+        (14, 'MATURE', (100.0, {'white_bread': 10.0}, 10.0), (5280, 5280, 5220), (None, None, None)),
+        (15, '14 d fridge', (50.0, {'white_bread': 100.0}, 14.0), (-1, 171120, 167220), (None, None, None)),
+        (16, '120 h unfed', (50.0, {'white_bread': 100.0}, 14.0), (-1, -1, -1), (None, None, None)),
+    ]
+    for n, sname, (kept, flours, water), values, exits in rows:
+        got = []
+        for u, want, ex in zip(U3, values, exits):
+            after, (v_on, n_on), (v_off, n_off) = both(st[sname], kept, flours, water, u)
+            got.append((v_on, n_on))
+            c.true(f'V39.{n} {sname} {kept:g}+{sum(flours.values()):g}+{water:g} u={u}: the same value with and without '
+                   f'the exit ({want})', v_on == v_off == want, f'{v_on} {v_off}')
+            if ex is None:
+                c.true(f'V39.{n} u={u}: the exit never fires (same steps)', n_on == n_off, f'{n_on} {n_off}')
+            else:
+                c.true(f'V39.{n} u={u}: the exit fires at step {ex}', n_on == ex and n_off == REF_HORIZON_STEPS, f'{n_on}')
+        print(f"V39.{n} {sname}, {kept:g} + {sum(flours.values()):g} + {water:g}: {[g[0] for g in got]}, steps "
+              f"{[g[1] for g in got]}")
+    a3 = feed(start, 50.0, {'white_bread': 100.0}, 13.0)
+    phi3, m3 = rise_bounds(copy_state(a3, temp_c=22.0), *early_exit_bounds(a3))
+    c.true('V39.3 the 13 g crumb exits by M only (Phi 1.3159, M 1.1338)', phi3 > FLOOR and m3 <= FLOOR
+           and abs(phi3 - 1.3159) < 1e-4 and abs(m3 - 1.1338) < 1e-4, f'{phi3} {m3}')
+    a4 = feed(start, 150.0, {'white_bread': 2.0}, 2.0)
+    phi4, m4 = rise_bounds(copy_state(a4, temp_c=22.0), *early_exit_bounds(a4))
+    c.true('V39.4 the pinch exits by Phi only (Phi 1.0731)', phi4 <= FLOOR and m4 > FLOOR and abs(phi4 - 1.0731) < 1e-4,
+           f'{phi4} {m4}')
+    cb = early_exit_bounds(feed(start, 50.0, {'white_bread': 100.0}, 0.0))
+    c.true('V39.1 the crumb: C = K = 0', cb == (0.0, 0.0), str(cb))
+    v17 = reference_at_peak_s(copy_state(start, moldy=True), True), reference_at_peak_s(copy_state(start, moldy=True), False)
+    c.true('V39.17 moldy: -1 before the loop', v17 == ((-1, 0), (-1, 0)), str(v17))
+
+    # The sweep, with both bounds audited at every step of every full run
+    audit = dict(phi_up=0.0, over_m=-1.0)
+
+    def watch(i, s, cc, kk, last=[None, 9.0]):
+        phi, m = rise_bounds(s, cc, kk)
+        if i == 0:
+            last[0], last[1] = None, 9.0
+        if last[0] is not None:
+            audit['phi_up'] = max(audit['phi_up'], phi - last[0])
+        audit['over_m'] = max(audit['over_m'], s.rise - last[1])
+        last[0], last[1] = phi, min(last[1], m)
+    n_cases = n_neg = full_steps = exit_steps = 0
+    bad = []
+    for sname, s0 in st.items():
+        for aname, (kept, flours, water) in _v39_actions(s0).items():
+            for u in U3:
+                after = feed(s0, kept, flours, water, u)
+                v_on, n_on = reference_at_peak_s(after, True)
+                v_off, n_off = reference_at_peak_s(after, False, watch)
+                n_cases += 1
+                if v_on != v_off:
+                    bad.append((sname, aname, u, v_on, v_off))
+                if v_off == -1:
+                    n_neg += 1
+                    full_steps += n_off
+                    exit_steps += n_on
+                elif n_on != n_off:
+                    bad.append((sname, aname, u, 'steps', n_on, n_off))
+    c.true(f'V39 sweep: {n_cases} cases (11 starts x 21 actions x 3 draws), the same value with and without the exit, '
+           f'and the same steps whenever a time is returned', not bad, str(bad[:3]))
+    c.true('V39 sweep: Phi never rises by more than float rounding (1e-12), and rise never passes an earlier M',
+           audit['phi_up'] <= 1e-12 and audit['over_m'] <= 1e-12, str(audit))
+    c.true('V39 sweep: the exit cuts the -1 runs to under a tenth of their steps', exit_steps * 10 < full_steps,
+           f'{exit_steps} of {full_steps}')
+    print(f"V39 sweep: {n_cases} cases, {n_neg} return -1; their full runs take {full_steps} steps, {exit_steps} with "
+          f"the exit. Largest Phi rise in a step {audit['phi_up']:.1e}, largest rise above an earlier M {audit['over_m']:.1e}")
 
 
 def calibration():
@@ -1575,7 +1998,7 @@ def write_traces(outdir):
     import json
     import os
     os.makedirs(outdir, exist_ok=True)
-    manifest = {'spec': 'starter-simulation-spec.md v1.3', 'dt_s': P['dt_s'],
+    manifest = {'spec': 'starter-simulation-spec.md v1.4', 'dt_s': P['dt_s'],
                 'row_rule': 'every whole hour, after that minute\'s events, before that minute\'s step',
                 'start_states': {'seed': 'State() defaults, temp_c 22',
                                  'mature': 'mature(): seed fed 50 g + 50 g white_bread + 50 g water, 12 h at the counter',

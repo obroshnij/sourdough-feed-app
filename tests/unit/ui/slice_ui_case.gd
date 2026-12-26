@@ -37,6 +37,8 @@ func before_each() -> void:
 				cb = _record1.bind(sig_name)
 			elif argc == 2:
 				cb = _record2.bind(sig_name)
+			elif argc == 3:
+				cb = _record3.bind(sig_name)
 			bus.connect(sig_name, cb)
 			_links.append([bus, sig_name, cb])
 
@@ -178,3 +180,8 @@ func _record1(arg: Variant, signal_name: StringName) -> void:
 ## Two-argument signals (event_presented) record both, as an array.
 func _record2(a: Variant, b: Variant, signal_name: StringName) -> void:
 	bus_heard.append([signal_name, [a, b]])
+
+
+## Three-argument signals (jar_picture_requested) record all three, as an array.
+func _record3(a: Variant, b: Variant, c: Variant, signal_name: StringName) -> void:
+	bus_heard.append([signal_name, [a, b, c]])

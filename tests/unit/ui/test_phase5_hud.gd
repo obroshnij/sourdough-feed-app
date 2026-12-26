@@ -5,6 +5,8 @@ extends SliceUiCase
 ## frame, and never goes past either end. One jar_region_changed per change, with the end region. No row draws
 ## outside the plate. Reduce motion takes H1 on the first frame. While tucked, a growing change waits for the
 ## plate to come back, then grows, and B4's toast waits for the grow.
+## U5 (ux §26.3): B's tag has the name row (with Share and ⚙) and the readings; the status and its hint live in the
+## strip under the jar, one line, so a hint never grows the plate.
 
 const EPS: float = 0.51
 const FRAME_SLACK_MS: int = 50
@@ -117,14 +119,16 @@ func test_variant_change_eases_the_plate_height() -> void:
 	await tree.process_frame
 	check(ui.hud.is_resizing(), "the empty variant shrinks the plate with a tween")
 	var h1: float = ui.hud.plate_target_height()
-	check(h1 < h0 - 10.0, "the empty plate is shorter (%.0f to %.0f)" % [h0, h1])
+	# The chips (30 tall) give way to the empty jar's place line (20 tall at 100%).
+	check(h1 < h0 - 5.0, "the empty plate is shorter (%.0f to %.0f)" % [h0, h1])
 	check_close(ui.hud.plate_bottom(), ui.insets().hud_top() + h1, 0.0, EPS, "plate_bottom() is the target mid-tween")
 	var samples: Array[Vector3] = await _sample()
 	_check_tween(samples, h0, h1, "normal to empty")
 	await H.settle(tree, 2)
 	check_eq(_regions() - before, 1, "one jar_region_changed for the change: %s" % [heard(&"jar_region_changed").slice(before)])
 	check_close(ui.jar_region().position.y, ui.insets().hud_top() + h1, 0.0, EPS, "with the end region")
-	check(not ui.hud.status_slot.visible and not ui.hud.hint_slot.visible, "the pill and hint rows close")
+	check(not ui.hud.status_strip.visible, "the empty jar has no strip (ux §26.3)")
+	check(not ui.hud.info_chips.visible and ui.hud.info_line.visible, "the chips give way to the place line")
 	# Back to normal on screen: it grows the same way.
 	before = _regions()
 	ui.apply_snapshot(H.snapshot(&"at_peak"))
@@ -142,39 +146,43 @@ func test_entering_row_fades_in_late_and_leaving_row_fades_out_early() -> void:
 	_hold()
 	ui.hud.set_variant(&"unnamed")
 	await tree.process_frame
-	var name_row: Control = ui.hud.name_slot.row()
+	# U5: before the name the readings leave; the name row stays with ⚙ alone (ux §26.3).
+	var info_row: Control = ui.hud.info_slot.row()
 	await _step_for(0.11)
-	check(name_row.modulate.a < 0.05, "a leaving row has faded out by 100 ms (%.2f)" % name_row.modulate.a)
-	check(ui.hud.name_slot.visible, "but its slot is still closing")
-	# ux 6A: the gear sits at the end of the pill row in both variants, so it never changes rows at B4.
-	check(ui.hud.settings_button.get_parent() == ui.hud.status_row, "the gear stays in the pill row")
+	check(info_row.modulate.a < 0.05, "a leaving row has faded out by 100 ms (%.2f)" % info_row.modulate.a)
+	check(ui.hud.info_slot.visible, "but its slot is still closing")
+	check(ui.hud.settings_button.get_parent() == ui.hud.name_slot.row(), "the gear stays in the name row")
 	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_STOP, "and stays tappable mid-change")
 	await _sample()
-	check(not ui.hud.name_slot.visible, "the name row's slot closed")
+	check(not ui.hud.info_slot.visible, "the readings' slot closed")
+	check(ui.hud.name_slot.visible, "the name row stays, with the gear")
 	check_eq(ui.hud.settings_button.mouse_filter, Control.MOUSE_FILTER_STOP, "the gear is tappable at the end")
 	ui.hud.set_variant(&"normal")
 	await tree.process_frame
 	await _step_for(0.08)
-	check(name_row.modulate.a < 0.05, "an entering row is still clear before 120 ms (%.2f)" % name_row.modulate.a)
+	check(info_row.modulate.a < 0.05, "an entering row is still clear before 120 ms (%.2f)" % info_row.modulate.a)
+	check(ui.hud.name_label.modulate.a < 0.05, "and the name with it (B4)")
 	await _sample()
-	check_close(name_row.modulate.a, 1.0, 0.0, 0.001, "and fully in at the end")
+	check_close(info_row.modulate.a, 1.0, 0.0, 0.001, "and fully in at the end")
+	await _until(func() -> bool: return ui.hud.name_label.modulate.a >= 0.999, "the name fades in")
 
 
-func test_hint_gaining_a_line_eases() -> void:
+func test_a_long_hint_never_grows_the_strip_or_the_plate() -> void:
 	UiMotion.reduce = false
 	UiMotion.time_scale = 1.0
-	await _mount_plain(1.5)
-	var h0: float = ui.hud.top_plate.size.y
+	await _mount_plain()
+	var plate0: float = ui.hud.top_plate.size.y
+	var strip0: float = ui.hud.status_pill.size.y
+	var region0: Rect2 = ui.jar_region()
 	var before: int = _regions()
-	_hold()
 	ui.hud.set_hint_override(tr(&"STATUS_AT_PEAK_HINT") + " " + tr(&"STATUS_AT_PEAK_HINT"))
-	await tree.process_frame
-	check(ui.hud.is_resizing(), "a hint that gains a line at Largest eases the plate")
-	var h1: float = ui.hud.plate_target_height()
-	check(h1 > h0 + 10.0, "the plate grows by a line (%.0f to %.0f)" % [h0, h1])
-	var samples: Array[Vector3] = await _sample()
-	_check_tween(samples, h0, h1, "hint wrap")
-	check_eq(_regions() - before, 1, "one jar_region_changed")
+	await H.settle(tree, 3)
+	check(not ui.hud.is_resizing(), "no plate tween for a hint (it lives in the strip, U5)")
+	check_close(ui.hud.top_plate.size.y, plate0, 0.0, EPS, "the plate keeps its height")
+	check_close(ui.hud.status_pill.size.y, strip0, 0.0, EPS, "the strip keeps its height: one line, clipped")
+	check_eq(ui.hud.hint_label.autowrap_mode, TextServer.AUTOWRAP_OFF, "the hint never wraps")
+	check_eq(ui.jar_region(), region0, "the jar region stays")
+	check_eq(_regions() - before, 0, "no jar_region_changed")
 
 
 func test_reduce_motion_takes_the_end_height_at_once() -> void:

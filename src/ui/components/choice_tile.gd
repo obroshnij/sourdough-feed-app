@@ -2,7 +2,7 @@ class_name ChoiceTile
 extends Button
 ## ChoiceTile (ux-design §8.1 and §17): one choice in a row of equal tiles. At least 44 tall, padding 8.
 ## Rest: surface_alt fill, outline border, ink title 16 semibold centered (wraps at words, 2 lines, 3 at 150%),
-## an optional sub line in ink_muted. Selected: accent fill, on_accent title and sub, and a 14 pt on_accent
+## an optional sub line in ink_muted. Selected: select fill, on_select title and sub, and a 14 pt on_select
 ## check in the top-right corner, so selection never relies on color alone. A tile never changes size when
 ## selected. A newly unlocked choice shows a 10 pt "new" dot at the top-left until it is first selected.
 ## Tiles in one ButtonGroup act as radio choices. Text comes from the owner, through tr() keys.
@@ -177,17 +177,17 @@ func _changed() -> void:
 func _draw() -> void:
 	var on: bool = button_pressed
 	var alt: Color = get_theme_color(&"surface_alt", ThemeBuilder.PALETTE_TYPE)
-	var accent: Color = get_theme_color(&"accent", ThemeBuilder.PALETTE_TYPE)
+	var sel: Color = get_theme_color(&"select", ThemeBuilder.PALETTE_TYPE)
 	var outline: Color = get_theme_color(&"outline", ThemeBuilder.PALETTE_TYPE)
 	var ink: Color = get_theme_color(&"ink", ThemeBuilder.PALETTE_TYPE)
 	var muted: Color = get_theme_color(&"ink_muted", ThemeBuilder.PALETTE_TYPE)
-	var on_accent: Color = get_theme_color(&"on_accent", ThemeBuilder.PALETTE_TYPE)
+	var on_sel: Color = get_theme_color(&"on_select", ThemeBuilder.PALETTE_TYPE)
 	var disabled_c: Color = get_theme_color(&"disabled", ThemeBuilder.PALETTE_TYPE)
 	var box := StyleBoxFlat.new()
 	box.set_corner_radius_all(RADIUS)
 	box.corner_detail = 8
-	box.bg_color = accent if on else alt
-	box.border_color = accent if on else outline
+	box.bg_color = sel if on else alt
+	box.border_color = sel if on else outline
 	box.set_border_width_all(BORDER)
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	if has_focus():
@@ -197,8 +197,8 @@ func _draw() -> void:
 		ring.border_color = ink
 		ring.set_border_width_all(2)
 		draw_style_box(ring, Rect2(Vector2(-4, -4), size + Vector2(8, 8)))
-	var title_c: Color = on_accent if on else (disabled_c if disabled else ink)
-	var sub_c: Color = on_accent if on else muted
+	var title_c: Color = on_sel if on else (disabled_c if disabled else ink)
+	var sub_c: Color = on_sel if on else muted
 	if one_line:
 		_draw_one_line(title_c, sub_c)
 	else:
@@ -207,9 +207,9 @@ func _draw() -> void:
 		var tex: Texture2D = UiIcon.texture(&"ui_check")
 		if tex != null:
 			draw_texture_rect(tex, Rect2(Vector2(size.x - CHECK_INSET - CHECK, CHECK_INSET), Vector2(CHECK, CHECK)),
-				false, on_accent)
+				false, on_sel)
 	if show_new_dot:
-		draw_circle(Vector2(CHECK_INSET + DOT * 0.5, CHECK_INSET + DOT * 0.5), DOT * 0.5, accent if not on else on_accent)
+		draw_circle(Vector2(CHECK_INSET + DOT * 0.5, CHECK_INSET + DOT * 0.5), DOT * 0.5, sel if not on else on_sel)
 
 
 func _draw_one_line(title_c: Color, sub_c: Color) -> void:

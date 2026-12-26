@@ -241,21 +241,23 @@ func test_hold_03_held_puts_back_from_anywhere_and_a_set_down_re_lifts() -> void
 	check(world.hold.is_on_counter(), "T3's jar_hold_allowed(false): both presses on the jar don't lift")
 
 
-func test_hold_03_a_press_during_orbit_inertia_stops_the_camera_and_the_second_lifts() -> void:
+## §18.7: the free turn's inertia is the jar's now (JarHold), so a press stops the jar's spin.
+func test_hold_03_a_press_during_turn_inertia_stops_the_jar_and_the_second_lifts() -> void:
 	_new_world()
-	world.rig.yaw_velocity = 240.0
-	var yaw0: float = world.rig.yaw
+	world.hold.release_turn(480.0)
+	var turn0: float = world.hold.turn_deg
 	_frames(0.1)
-	check(absf(world.rig.yaw - yaw0) > 1.0, "the camera coasts (%.1f degrees)" % (world.rig.yaw - yaw0))
+	check(absf(world.hold.turn_deg - turn0) > 1.0, "the jar coasts (%.1f degrees)" % (world.hold.turn_deg - turn0))
 	var first: Rect2 = world.jar_hit_rect()
 	var c: Vector2 = first.get_center()
 	world.rig.press(0, c)
-	check_eq(world.rig.yaw_velocity, 0.0, "the first press stops the inertia")
+	check_eq(world.hold.turn_vel_deg_s, 0.0, "the first press stops the jar's spin")
 	_ms += 60
 	world.rig.gestures.release(0, c * world.rig.pt_per_unit(), _ms)
-	var yaw_stop: float = world.rig.yaw
+	var turn_stop: float = world.hold.turn_deg
 	_frames(0.1)
-	check_close(world.rig.yaw, yaw_stop, 0.0, 1e-6, "the jar stays still between the presses")
+	check_close(world.hold.turn_deg, turn_stop, 0.0, 1e-6, "the jar stays still between the presses")
+	check_eq(world.rig.yaw, OrbitCamera.HOME_YAW, "the camera never turned")
 	var second: Rect2 = world.jar_hit_rect()
 	check(second.has_point(c), "the second press is judged by its own frame's rect")
 	world.rig.press(0, c + Vector2(3.0, 0.0))

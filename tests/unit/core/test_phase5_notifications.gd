@@ -134,14 +134,14 @@ func test_the_schedule_dictionary_matches_the_plugin() -> void:
 	check_eq(int(late["delay"]), 1, "a fire time already past still gets 1 s: iOS rejects 0")
 	var keys: Array[String] = []
 	keys.assign(DeviceNotifierBackend.POOL_BASE.keys())
-	var ours: Array[String] = [Notifier.WARNING_ID, Notifier.TEST_ID]
+	var ours: Array[String] = [Notifier.WARNING_ID, Notifier.TEST_ID, Notifier.SHARE_ID]
 	check_eq(keys, ours, "a native id pool for each of our ids")
 
 
 func test_native_ids_rotate_and_the_init_sweep_clears_ghosts() -> void:
 	var plugin := FakePlugin.new()
 	var b := DeviceNotifierBackend.new(plugin, FakeClock.new(T0))
-	var all: Array[int] = [4100, 4101, 4102, 4200, 4201, 4202]
+	var all: Array[int] = [4100, 4101, 4102, 4200, 4201, 4202, 4300, 4301, 4302]
 	check_eq(DeviceNotifierBackend.all_native_ids(), all, "3 native ids per id")
 	check_eq(plugin.cancelled, all, "initialize() is followed by one cancel of every native id we own")
 	plugin.cancelled.clear()

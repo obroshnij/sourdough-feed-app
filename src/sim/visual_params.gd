@@ -9,7 +9,7 @@ const UNIFORMS: Array[StringName] = [
 	&"hooch_depth", &"bubble_size", &"streak_amount", &"surface_dryness", &"sheen", &"tint",
 	&"fleck", &"dullness", &"mold", &"big_bubble", &"time_override", &"crack",
 	&"feed_active", &"feed_flour_m", &"feed_water_m", &"feed_mix",
-	&"crumb", &"liquid",
+	&"crumb", &"liquid", &"surface_m", &"hooch_m", &"spill_g", &"spill_dry", &"side_density", &"side_size",
 ]
 ## Fields the starter shaders declare that T1 hasn't moved into UNIFORMS yet. StarterUniforms.apply() sets them,
 ## and T2's test_starter_uniforms checks them against the shaders (since fb6163a). copy() and to_dict() carry
@@ -17,8 +17,11 @@ const UNIFORMS: Array[StringName] = [
 ## never comes here.
 const PENDING_UNIFORMS: Array[StringName] = []
 ## Contract fields that no shader declares yet. copy() and to_dict() carry them; StarterUniforms never sets them.
-## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. Empty again since
-## 6D's crumb and liquid (D-116, OD-21; spec v1.3 §22.9; art §24.7.2) moved into UNIFORMS with T2's shader.
+## T2 declares each in the starter shaders, then T1 moves it into UNIFORMS in one small commit. 6D's crumb and
+## liquid moved into UNIFORMS with T2's shader. Phase 8 (data-models §11.5, wave 0) added surface_m, spill_g and
+## hooch_m, and wave 2 (art §25.8.6, D-131) side_density and side_size, then spill_dry (art §25.8.1, T2's ask).
+## surface_m and hooch_m moved into UNIFORMS in wave 2, and the other four in wave 3, each once T2's
+## starter_common.gdshaderinc declared it. Empty again.
 const PENDING_FIELDS: Array[StringName] = []
 
 ## 0..0.042 m. Fed level above the starter floor at rise 1.0. Also the rubber band height.
@@ -74,6 +77,26 @@ var feed_mix: float = 0.0
 var crumb: float = 0.0
 ## 6D. 0..1, the wet end: smoothstep(125, 250, h_eff). Exactly 1 when consistency reads `watery` (h_eff >= 250).
 var liquid: float = 0.0
+## Phase 8. 0..0.162 m above the inner floor: the risen surface without the dome, JarFill's height of
+## Sim.jar_g() * rise / PASTE_G_PER_ML. Exact in the shoulder; JarGeometry and the shader read it instead of
+## level_m * rise once T2 declares it. Equal to level_m * rise (within the table's step) below the 129 mm shoulder.
+var surface_m: float = 0.0
+## Phase 8. Grams that ran down the outside since the last action, Sim.overflow_g(). 0 hides the smear. It clears at
+## the next commit, because the action resets peak_rise.
+var spill_g: float = 0.0
+## Phase 8 wave 2 (art §25.8.1, D-131, the scientist's option 2). 0 wet to 1 dry: how far the overflow smear has
+## dried, smoothstep(7 h, 12 h) of the time since the feed (VisualMapper.spill_dry_of()). Read only while spill_g > 0.
+var spill_dry: float = 0.0
+## Phase 8. 0..0.025 m: the hooch layer's thickness, measured down from the risen top through the fill table (hooch
+## grams at PASTE_G_PER_ML), with art §24's 0.8 mm floor once hooch_depth >= 0.1. 0 with no hooch. hooch_depth stays
+## for the look.
+var hooch_m: float = 0.0
+## Phase 8 wave 2 (art §25.8.6, D-131). 0..1: the side layer's pocket density on side mask v2, from the rise
+## (VisualMapper.side_density_of()). The cap and the pops keep bubble_density.
+var side_density: float = 0.0
+## Phase 8 wave 2 (art §25.8.6). 0..1: the side layer's pocket size on side mask v2, read from art's rise table
+## with today's flour and liquid factors on top (VisualMapper.side_size_of()). The cap and the pops keep bubble_size.
+var side_size: float = 0.0
 ## Not a uniform: which lid node is visible.
 var cover: StringName = &"loose_lid"
 

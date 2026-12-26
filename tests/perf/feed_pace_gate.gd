@@ -7,7 +7,8 @@ extends SceneTree
 ## and D-124's rule from the line's "Hz screen" (feed_pace_line.gd feed_cap(): the screen's rate when it reports
 ## 120 Hz or more, at most 120, else 60, and a --max-fps wins) when the line has no "feed fps". N must equal the
 ## rule either way. The prop step is judged per refresh when the [feed] line has it, else per frame (OD-67).
-## Exit 0 on PASS, 1 on FAIL, 2 when the log has no [feed] line or can't be read.
+## Exit 0 on PASS, 1 on FAIL, 2 when the log has no [feed] line or can't be read. A FAIL also prints
+## `PERF_6D_FAIL_KIND <mode> load|code`: "load" when every reason is a frame-time bar a busy Mac can miss (D-135).
 
 const Line := preload("res://tests/perf/feed_pace_line.gd")
 
@@ -71,6 +72,8 @@ func _initialize() -> void:
 		% [mode, cap, active, str(chosen) if chosen > 0 else "not printed", float(f["hz"]),
 		str(max_fps) if max_fps > 0 else "none", rule, cadence, Line.ONE_REFRESH_MIN * 100.0, step[3], float(step[0]),
 		step[1], float(step[2]), ["no", "yes"][int(f["staged"])] if int(f["staged"]) >= 0 else "not printed"])
+	print("PERF_6D %s %s (QA-P6-58's tap frame is a watch item, not a bar; QA-P6-57's cuts must be on gpu)"
+		% [mode, Line.phase7_text(f)])
 	var slip: String = Line.slip_note(f, cap)
 	if not slip.is_empty():
 		print("PERF_6D %s note: %s" % [mode, slip])
@@ -82,4 +85,6 @@ func _initialize() -> void:
 		quit(0)
 	else:
 		print("PERF_6D_RESULT FAIL %s: %s (Mac estimate)" % [mode, "; ".join(bad)])
+		# D-135: perf_6d_mac.sh calls a fail NOISY, never PASS, only when the machine was busy and this says "load".
+		print("PERF_6D_FAIL_KIND %s %s" % [mode, "load" if Line.load_sensitive_only(bad) else "code"])
 		quit(1)

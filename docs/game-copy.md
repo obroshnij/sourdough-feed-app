@@ -1,6 +1,6 @@
 # Game copy
 
-Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15). Phase 6A, 2026-12-06: the info line (§3.7, D-086) and the feed amounts (§7, D-087). Phase 6D, 2026-12-18 (D-115 to D-117): the counter (§7.4), the dry crumb and the watery starter (§2, §5.5, §6), the free feed and adjust journal lines (§11) and the flour and water lessons (§14.2).
+Owner: `narrative-designer`. Status: Phase 1 wave A draft, 2026-11-26. Phase 5 additions 2026-12-03 (§3.4 to §3.6, §14.1, §15). Phase 6A, 2026-12-06: the info line (§3.7, D-086) and the feed amounts (§7, D-087). Phase 6D, 2026-12-18 (D-115 to D-117): the counter (§7.4), the dry crumb and the watery starter (§2, §5.5, §6), the free feed and adjust journal lines (§11) and the flour and water lessons (§14.2). Phase 8, 2026-12-22 (D-128): the share card and preview (§3.9), start over (§3.10), the share reminder (§15.1), the new Settings rows (§3.2), the privacy lines (§3.5), the brim and the spill (§7.4, §11) and the photo permission line, the one string iOS shows itself (§3.9.3).
 
 Every player-facing string with its `tr()` key, ready for `en.csv`. Voice: [`narrative.md`](narrative.md) §4. Events: [`events-catalog.md`](events-catalog.md). Onboarding, naming, traits and the memorial: [`narrative.md`](narrative.md) §6 to §9.
 
@@ -59,6 +59,12 @@ Hard maximums from [`ux-design.md`](ux-design.md) §18, spaces included. The `Ma
 | Feed result card: what to expect, the timing comparison (Phase 6D) | 60 |
 | Journal feed line with blends (Phase 6D, within the journal body's 200) | 120 |
 | Lesson line / body (Phase 6D, journal only, as the unlock lines) | 60 / 200 |
+| Share card: since line / Day sticker / tile label / stage word / round-day ribbon / short flour / wordmark (Phase 8, ux §26.11) | 20 / 4 / 12 / 10 / 12 / 6 / 12 |
+| Share preview title / button / note under the card (Phase 8) | 28 / 16 / 60 |
+| Settings note under a group (Phase 8, the text size note) | 70 |
+| Start over: page title / body / list heading / list item / buttons (Phase 8) | 32 / 160 / 24 / 48 / 24 |
+| Counter note: little room to rise (Phase 8) | 34 |
+| An OS-shown string (Phase 8, iOS's photo permission alert) | 100 |
 
 ### 1.3 Placeholders
 
@@ -226,7 +232,7 @@ The status pill's `accessibility_name` is the status word itself (12, within 40)
 
 ### 3.2 Shared controls and settings
 
-Used by the UI component inventory (ux-design §14 and §17). Settings rows so far: text size and reduce motion.
+Used by the UI component inventory (ux-design §14 and §17).
 
 | Key | Text | Max |
 |---|---|---|
@@ -237,10 +243,6 @@ Used by the UI component inventory (ux-design §14 and §17). Settings rows so f
 | `UI_DECREASE_A11Y` | Decrease | 40 |
 | `UI_INCREASE_A11Y` | Increase | 40 |
 | `SETTINGS_TITLE` | Settings | 26 |
-| `SETTINGS_TEXT_SIZE` | Text size | 24 |
-| `SETTINGS_TEXT_STANDARD` | Standard | 12 |
-| `SETTINGS_TEXT_LARGE` | Large | 12 |
-| `SETTINGS_TEXT_LARGEST` | Largest | 12 |
 | `SETTINGS_REDUCE_MOTION` | Reduce motion | 24 |
 | `SETTINGS_TIME_LAPSE` | Time-lapse on return | 24 |
 | `SETTINGS_WARNING_ALERT` | Warning alert | 24 |
@@ -250,6 +252,18 @@ Used by the UI component inventory (ux-design §14 and §17). Settings rows so f
 | `SETTINGS_PRIVACY` | Privacy | 24 |
 | `SETTINGS_CREDITS` | Credits and licenses | 24 |
 | `SETTINGS_ERASE` | Erase all data | 24 |
+| `SETTINGS_SHARE_REMINDER` | Daily share reminder | 24 |
+| `SETTINGS_SHARE_TIME` | Reminder time | 24 |
+| `SETTINGS_TEXT_SIZE_NOTE` | Text size follows your iPhone's Text Size setting. | 70 |
+| `SETTINGS_START_OVER` | Start a new starter | 24 |
+
+**Phase 8 rows (D-128, ux §26.6).** The new order is group 1 share reminder and its time, group 2 warning alert, group 3 vibration, reduce motion, keep messages and time-lapse, then the text size note, group 4 privacy and credits, group 5 start over and erase.
+- `SETTINGS_SHARE_REMINDER` is the toggle, and `SETTINGS_SHARE_TIME` the row under it, with the time as its value ("6:00 PM", built from `{time}`'s parts, §1.5). The time row shows only while the toggle is on. The time picker sub-page reuses `SETTINGS_SHARE_TIME` as its header, and its 28 chips are times with no key.
+- **The toggle shows on only when reminders are planned:** the intent is on, the offer is answered (`share_offer_seen`) and iOS allows (the coordinator's final ruling, 2026-12-23, ux §26.5, mechanics §17.3; built in T3b's 1a8cd4c, `SettingsSheet.sync_share()`). Before the offer is answered it shows off. Turning it on in Settings counts as answering the offer, so the offer card (§15.1) never shows after it, and it asks iOS in context if iOS hasn't been asked. While iOS is asking, it shows off and takes no taps, and iOS's answer slides it. Turning it off answers the offer too. No new line: the toggle and the offer say the same thing either way.
+- When iOS says no, the share toggle is off and disabled, with `NOTIF_PERM_DENIED_NOTE` under it, as the warning alert's row (§15). It never asks again. `NOTIF_OPEN_SETTINGS_BTN` stays on the warning alert row just below, because one iOS permission covers both. So no new line.
+- `SETTINGS_TEXT_SIZE_NOTE` sits under group 3 with the "Aa" icon. It names the iPhone's own setting ("Text Size", as iOS spells it), because that's where the player changes it.
+- `SETTINGS_START_OVER` opens the confirm page (§3.10). While `moldy`, it opens the mold flow instead (mechanics §17.5).
+- **Retired, 2026-12-23 (the coordinator's OK):** `SETTINGS_TEXT_SIZE`, `SETTINGS_TEXT_STANDARD`, `_LARGE` and `_LARGEST`, the old text size row and its 3 chips. T3b's 5242279 removed the row (D-128). On `4d8aee5`, a grep of every file in `src/`, `tests/` and `tools/` finds them only in the generated `en.csv`, and no code builds a `SETTINGS_TEXT_` key at run time.
 
 `SETTINGS_HAPTICS` says "Vibration" because "haptics" is jargon. The key keeps its name. `SETTINGS_KEEP_MESSAGES` is 23 characters, so it fits one line at 100% and wraps to two at 150%.
 
@@ -292,6 +306,7 @@ What the erase does, confirmed by `t1-core` (2026-12-03): it deletes the saves (
 - Step 2's buttons name the outcome both ways, so a player who reads only the buttons still knows what each one does.
 - `ERASE_ITEM_SETTINGS` names the unlocks because the erase closes them again (a new player). `ERASE_CONFIRM_WARN` says "the game keeps no other copy", never "there's no copy anywhere": the phone's own backups may hold one (§3.5).
 - `ERASE_FAILED` doesn't say whether anything was deleted, because a failure can come partway through. Trying again finishes the job.
+- **Phase 8:** `ERASE_ITEM_SETTINGS` stays as it is. ux §26.11 asked for a rewrite because it was thought to say "like text size", but it never named text size, and "your settings" already covers the share reminder. Erase also deletes the cached share card (architecture §18.2), which needs no line: the player never saw it as saved data. Start a new starter (§3.10) is the gentler way to a new starter, and its page points here for wiping everything.
 
 ### 3.5 Privacy page (Phase 5)
 
@@ -302,12 +317,17 @@ A lead line in the title style (60), then one short paragraph per key (120), in 
 | `PRIVACY_TITLE` | Privacy | 26 |
 | `PRIVACY_BODY_1` | Sourdough collects nothing about you. | 60 |
 | `PRIVACY_BODY_2` | It works fully offline and never uses the internet. No accounts, no sign-in, no ads, no analytics, no tracking. | 120 |
-| `PRIVACY_BODY_3` | Your starter, its journal and your settings are saved only on this phone. Nothing is sent to us or anyone else. | 120 |
-| `PRIVACY_BODY_4` | The warning alert is off unless you turn it on. Your phone schedules it from the game's own forecast. Nothing is sent. | 120 |
+| `PRIVACY_BODY_3` | Your starter and its journal stay on this phone. The game sends nothing. A card you share goes only where you send it. | 120 |
+| `PRIVACY_BODY_4` | The warning alert and share reminder come only if you allow them. Your phone schedules both. Nothing is sent. | 120 |
 | `PRIVACY_BODY_5` | Your phone's own backups, like iCloud Backup, can include the game's save, as they can for any app. | 120 |
 | `PRIVACY_BODY_6` | To remove it from this phone, use Erase all data in Settings, or delete the app. | 120 |
 
 `PRIVACY_BODY_5` is there so `_3` never overclaims: iOS device backups can copy app data, and that's the phone's doing, not the game's. Never write "there's no copy anywhere". `_6` says "from this phone" for the same reason: until T1 reports on iOS backups, the page doesn't claim the data exists nowhere else after an erase (D-074). If a network feature is ever added, this page changes in the same commit.
+
+**Phase 8 (D-128, ADR-022, rule 6).** Sharing ships with two rewrites, in the same commit as the copy for sharing:
+- `PRIVACY_BODY_3` keeps fact F3 and adds sharing. "The game sends nothing" stays true: the game hands one image to iOS's share sheet at the player's tap, gets back only "completed" or not, and never learns where it went (architecture §18.1). "Where you send it" covers every choice in that sheet, Save Image included. It says "starter and its journal" rather than listing settings, to fit the 120.
+- `PRIVACY_BODY_4` covers both notification kinds (F4). It says "come only if you allow them" rather than "off unless you turn it on", because the share reminder's stored intent starts on, and nothing is scheduled until the player answers the offer card (or sets the toggle in Settings) and iOS allows it (mechanics §17.3, §3.2). "Allow" covers both steps. "Your phone schedules both" keeps the on-device fact.
+- `PRIVACY_BODY_2` ("never uses the internet") stays true of the game. Whatever app the player picks in the share sheet is that app's doing.
 
 ### 3.6 Credits and licenses (Phase 5)
 
@@ -400,6 +420,123 @@ Holding is for close looking (mechanics §13). It makes no reading, card or jour
 - **`INSPECT_CHIP_HOLD`** fills Inspect's empty sixth slot and lifts the jar. It makes no reading, so it has no observation or meaning line.
 - **The lid.** A tap on the lid opens it or puts it back on, so the only lid button is the pill that shows while the lid is off. "Closed" means screwed on loosely, so gas can escape. No string says "tighten" or "seal", or that the starter needs air or breathes (scientist #12, mechanics §14). The hand feed's last step (§7.3) says "loosely".
 - **A locked lid.** A tap on the lid of a `moldy` starter reuses `REASON_MOLDY_LOCKED` ("Not while there's mold. Please discard it.") and an empty jar reuses `REASON_EMPTY_JAR` (§3.1). No new lines, so the mold wording stays the one the scientist signed.
+
+### 3.9 Sharing (Phase 8, D-128)
+
+The share button in the top plate opens a preview of a 1080 × 1350 card, then iOS's share sheet (ux §26.4, mechanics §17.2, architecture §18.2). **The image goes alone:** no caption, no hashtag and no link (D-128). `share_image(path)` takes only the card's file, so there's no caption to write. The card is a keepsake, never a scoreboard: no share counts, and nothing is unlocked by sharing.
+
+**Words no share line uses** (sci-p8, mechanics §17.2): "safe", "healthy", "ready to bake", "ready to eat", any health or probiotic claim, pH, a smell line, "older" or "older is better", "seasoned", "immortal" and "doubled". Age is a record of care, not a ranking: King Arthur's bakers (2024) say age doesn't make a starter better, care does. The share lint (§16) holds these out of every `CARD_*`, `SHARE_*`, `NOTIF_SHARE_*` and `FLOUR_SHORT_*` line.
+
+#### 3.9.1 The button and the preview
+
+| Key | Text | Max |
+|---|---|---|
+| `SHARE_A11Y` | Share | 20 |
+| `SHARE_TITLE` | Share {name} | 28 |
+| `SHARE_BTN` | Share | 16 |
+| `SHARE_DONE_TOAST` | Done. | 40 |
+| `SHARE_FAILED` | Couldn't open sharing. Please try again. | 60 |
+| `SHARE_REASON_MOLD` | No card while there's mold. Please discard the starter. | 60 |
+| `SHARE_NOTE_HONEST` | The card shows {name} as it is today. | 60 |
+
+- `SHARE_DONE_TOAST` shows when iOS returns `completed`. It says "Done.", not "Shared.", because Save Image and Copy also return `completed`. It has no praise, because the same toast follows an honest card.
+- `SHARE_FAILED` shows above Share when the hand-off fails (`Session.share_file()` returns false: the bridge answered `ERR_BUSY` or `ERR_UNAVAILABLE`, or the card file couldn't be written), and when no jar picture has arrived 5 s after the request (ux §26.4, steps 3c and 3d). Share stays enabled as the retry, and the line goes on the next tap. It follows `ERASE_FAILED`'s pattern. Desktop and tests always land here, because the stand-in bridge has no share sheet.
+- `SHARE_REASON_MOLD`: while `moldy` the button is dimmed with the lock badge, and a tap shows this toast. It follows `REASON_MOLDY_LOCKED`'s words and must say "discard" (§16). It names what to discard, "the starter", because on the share button "it" could read as the card (sci-p8's review, 2026-12-22). Nothing ever renders a moldy jar.
+- The empty jar hides the button (ux §26.4), so it has no reason line. If the button ever shows there, reuse `REASON_EMPTY_JAR` (§3.1).
+- The preview's ✕ reuses `UI_CLOSE_A11Y`.
+- `SHARE_NOTE_HONEST` sits under the honest card with the care icon (§3.9.2). It states what the card is, and never reassures.
+
+#### 3.9.2 The card
+
+The layout is ux §26.4.1 (direction B). Every word on the card comes from the same state as the picture (rule 2).
+
+| Slot | Built from |
+|---|---|
+| Name | `{name}`, no key |
+| Line under the name | The stage word, then " · ", then `CARD_SINCE`, joined by code as the live plate is ("Steady · since Nov 11, 2026"). The stage word is `CARD_STAGE_YOUNG`, `_STEADY` or `_MATURE`; the `seasoned` stage also shows `CARD_STAGE_MATURE` (below). The honest card puts `INFO_AGE` ("Day 42", §3.7) in place of the stage word |
+| Day sticker | `CARD_DAY_BADGE` over the day number (a numeral, no key) |
+| Ribbon | `CARD_RIBBON_<DAY>`, on Day 7, 30, 100 or 365 only, and never on the honest card |
+| Status | `STATUS_<STATE>_WORD` with its icon, the HUD's winner (§2) |
+| Tallest rise tile | Value "2.4×" (one decimal and ×, the `{height}` form of narrative §9.3), label `MEMORIAL_STAT_BEST` ("Tallest rise", narrative §9.3). Left out before the first peak, and on the honest card |
+| Last feed tile | Value `{ratio}`, then " · ", then `FLOUR_SHORT_<FLOUR>`, or `FLOUR_SHORT_BLEND` for 2 or more flours ("1:2:2 · rye"). Label `CARD_STAT_LAST_FEED`. Left out before this starter's first feed |
+| Place tile | Value `PLACE_TEMP_C` ("22 °C", §13), label `LOC_<LOCATION>` ("Counter"). The game's place word, never a real location |
+| Wordmark | `CARD_WORDMARK` |
+
+| Key | Text | Max |
+|---|---|---|
+| `CARD_SINCE` | since {start_date} | 20 |
+| `CARD_DAY_BADGE` | Day | 4 |
+| `CARD_STAT_LAST_FEED` | Last feed | 12 |
+| `CARD_STAGE_YOUNG` | Young | 10 |
+| `CARD_STAGE_STEADY` | Steady | 10 |
+| `CARD_STAGE_MATURE` | Mature | 10 |
+| `CARD_RIBBON_7` | First week | 12 |
+| `CARD_RIBBON_30` | First month | 12 |
+| `CARD_RIBBON_100` | 100 days | 12 |
+| `CARD_RIBBON_365` | First year | 12 |
+| `CARD_WORDMARK` | Sourdough | 12 |
+| `FLOUR_SHORT_WHITE_BREAD` | bread | 6 |
+| `FLOUR_SHORT_WHOLE_WHEAT` | wheat | 6 |
+| `FLOUR_SHORT_RYE` | rye | 6 |
+| `FLOUR_SHORT_SPELT` | spelt | 6 |
+| `FLOUR_SHORT_BLEND` | blend | 6 |
+
+- **Stage words** come from `ShareCardData.maturity_stage`, which holds `SimConstants.maturity_stage()`'s ids (data-models §11). Code maps the id to a key with a table, never by building `"CARD_STAGE_" + id`:
+
+  | `maturity_stage` | Key | Card shows |
+  |---|---|---|
+  | `young` | `CARD_STAGE_YOUNG` | Young |
+  | `steady` | `CARD_STAGE_STEADY` | Steady |
+  | `mature` | `CARD_STAGE_MATURE` | Mature |
+  | `seasoned` | `CARD_STAGE_MATURE` | Mature |
+
+- **No "Seasoned" on the card** (director's ruling on sci-p8's review, 2026-12-22). `seasoned` is a game label with no sim effect (spec §9), and on a card shown to others it reads as age making a starter better, which the card never says (SCI §14.3). So the card stops at "Mature", and the share lint (§16) bans "seasoned". The word stays in the game's own journal and inspection lines (`MILESTONE_STAGE_SEASONED_*`, §14.1; `INSPECT_DEVELOPMENT_SEASONED_*`, §6.5), which nobody else sees. `CARD_STAGE_SEASONED` is removed, so a built key would miss.
+- Stage words aren't the milestone titles, because `MILESTONE_STAGE_MATURE_TITLE` is "Ready to bake", a phrase the card never uses. "Mature" never sits beside warning signs: the honest card drops the stage word.
+- **`CARD_SINCE`** uses `{start_date}` (§1.3, "Nov 26, 2026"), the adoption day. It's ux's "since {date}".
+- **`CARD_DAY_BADGE`** is written "Day". The sticker shows "DAY", as ux's mockup does: its label sets the word in capitals with the `uppercase` flag (as built, ux §26.4.1). The copy itself has no all caps (narrative §4.1, rule 7), and every other "Day" reads in sentence case.
+- **Ribbons** mark time together, never quality: no "older", "aged" or "better". Day N counts local calendar days from Day 1, the adoption day (D-090), so "First week" lands on its seventh day. "First month" on Day 30 is a round figure, not a calendar month.
+- **Short flours** are lowercase, as they follow a ratio. "wheat" is whole wheat, as in American "wheat bread". Bread flour is "bread", not "white", so the two never look alike at a glance. Keys are built from the canonical flour ids, as `FLOUR_<ID>` is (§7.1). `BLEND` is not a flour id, so the two can't collide.
+- **The honest card** (`honest` true: `unhealthy`, or `mold_risk` ≥ 0.3 in any state, data-models §11.2): the HUD's own status word and icon, so `unhealthy` shows `STATUS_UNHEALTHY_WORD` ("At risk"), never a card-only word like mechanics §17.2's "Needs care" (the architect's cross-check, 2026-12-22). Then "Day N" in place of the stage word, no ribbon, no Tallest rise, and `SHARE_NOTE_HONEST` under the preview. No line on the card says why: the pill and the picture show it. At the watch stage (`mold_risk` ≥ 0.3 outside `unhealthy`) the pill can say Hungry or Dormant, so it's the picture that shows the signs that can appear then, such as dark hooch or a dry skin (spec §23.7). Any extra line could read as reassurance (rule 5).
+- **`CARD_WORDMARK`** is a `tr()` key like every other word on the card (rule 3). "Sourdough" until the store name is set (D-128).
+- **Not added:** `CARD_DAY_TOGETHER` ("days together") was direction C's numeral label, and D-128 picked B.
+
+#### 3.9.3 The photo permission line (shown by iOS)
+
+D-128 makes this rule 3's second exception (P8-OD-3). iOS shows `NSPhotoLibraryAddUsageDescription` itself, in English, in its own alert the first time the player picks Save Image. It can't go through `tr()`, so it's not in `en.csv`. Its row has a fourth column, where it ships, which keeps it out of the catalog builder's 3-column rows. `check_copy.py` lints it like any other line (length, banned words, no placeholder, no exclamation mark, no double quote or backslash), and once the file exists it checks that the `[plist]` line in `ios/plugins/SourdoughIOS.gdip` holds exactly this text (§16).
+
+| Key | Text | Max | Ships in |
+|---|---|---|---|
+| `NSPhotoLibraryAddUsageDescription` | Lets you save a picture of your starter to Photos when you choose Save Image. | 100 | `ios/plugins/SourdoughIOS.gdip`, `[plist]` |
+
+- iOS's own alert title already names the game and Photos, so the line only says why, in one plain sentence.
+- It has no apostrophe or quote, so the plist and this doc can't drift on curly against straight quotes. T1's line: `NSPhotoLibraryAddUsageDescription:string="Lets you save a picture of your starter to Photos when you choose Save Image."`
+- It claims only what the game does: it adds one picture when the player asks, and never reads Photos.
+
+### 3.10 Start a new starter (Phase 8, D-128)
+
+Settings, group 5, opens one confirm page (ux §26.7, mechanics §17.5). Nothing is lost for good: the journal keeps the old chapter and a memorial page with the cause `retired` ([`narrative.md`](narrative.md) §9.5). The body is also the new starter's story, so there's no restart page after it.
+
+| Key | Text | Max |
+|---|---|---|
+| `START_OVER_TITLE` | Start a new starter? | 32 |
+| `START_OVER_BODY` | {name} retires. It's poured away, and the jar is washed. Then a friend's starter, freshly fed, comes home at its peak, ready for your first feed. | 160 |
+| `START_OVER_KEEP_HEAD` | What you keep | 24 |
+| `START_OVER_KEEP_1` | The journal, with a page for {name} | 48 |
+| `START_OVER_KEEP_2` | Everything you've learned and unlocked | 48 |
+| `START_OVER_KEEP_3` | Your settings and reminders | 48 |
+| `START_OVER_FRESH_HEAD` | What starts fresh | 24 |
+| `START_OVER_FRESH_1` | The starter, from Day 1 | 48 |
+| `START_OVER_FRESH_2` | The jar goes back on the counter | 48 |
+| `START_OVER_ERASE_HINT` | To wipe everything instead, use Erase all data. | 60 |
+| `START_OVER_YES` | Start a new starter | 24 |
+| `START_OVER_NO` | Keep {name} | 24 |
+
+- "Keep {name}" is the primary, the safe choice and the way out. "Start a new starter" is the secondary, with the 500 ms guard. Both buttons name their outcome, like Erase's step 2.
+- **No guilt and no "abandon"** (mechanics §17.5). "Retires" and "poured away" say what happens, plainly. Nothing implies the old starter was unsafe: only fuzz, or pink, orange or red streaks, means discard, and that's the mold flow, which this row opens instead while `moldy`. The start-over lint (§16) enforces it.
+- "A friend's starter, freshly fed" and "at its peak" are true of the `restart` preset: fed, then risen to `at_peak` (`StarterPresets`), maturity 0.2, at the counter, Day 1. It was "a friend's spoonful" until sci-p8's review (2026-12-22): the weight line shows the preset's 150 g, which no spoonful weighs. "Ready for your first feed" says whose feed comes next, since the friend already fed it. `RESTART_BODY_LATER`, the restart page after a later mold loss, offers the same preset and now uses the same words ([`narrative.md`](narrative.md) §9.4).
+- **Not added:** a line that hunger, hooch and the fridge all come back with a feed. It's true (SCI §14.5, spec §23.8), and mechanics §17.5 allows it, but the page is for a choice the player has already made, and there it reads as second-guessing them. The status lines already teach it where it helps, while the starter is hungry, cold or starved (`STATUS_HUNGRY_TAP`, `STATUS_DORMANT_COLD_TAP`, `STATUS_DORMANT_STARVED_TAP`, §2). Narrative's call, per the director (2026-12-22).
+- What stays: the journal and its memorials, unlocks, lessons, achievements and the last-feed recipe ("learned and unlocked"), settings, the tour flags and the reminder's state. What starts fresh: the starter (a new name, Day 1, its own history) and its place.
+- After the tap, the jar is washed, and naming opens in its restart version (ux §26.7, §14.5): "Pick for me" confirms in one tap, and there's no "Not today", because "Keep {name}" was the way out. Then the jar fills. Naming ends on the usual `NAME_DONE_TOAST` ("{name} it is."), the same confirmation every naming gets, not the mold flow's `MOLD_DONE_TOAST` (T3b, 5334ee3, `UiRoot._on_flow_finished()`). There's still no restart page, and no line marks the start over itself: no sympathy and no joke. A choice isn't a loss, and the farewell is on the memorial page (narrative §9.5).
 
 ## 4. Forecast
 
@@ -849,6 +986,8 @@ Feed opens the counter: the jar on the scale, all four flour bags, the jug, the 
 
 `COUNTER_BTN_LID_ON` is its own key rather than `LID_BTN_CLOSE` ("Put lid on", §3.8), so the pill row's two lid labels match ("Lid off", "Lid on") and the 6B pill can change without touching the counter.
 
+**Names on the bags and the jug (Phase 8, ux §26.10, art §24.8).** No new keys. The screen-space name tags and the printed `Label3D` words both use the flour names (`FLOUR_WHITE_BREAD`, `FLOUR_WHOLE_WHEAT`, `FLOUR_RYE`, `FLOUR_SPELT`, §7.1) and, for the jug, `COUNTER_BTN_WATER` ("Water"). The jug's word is the same thing the Water button pours, so one key keeps the button, the tag and the print in step. Art's look-dev measured "Water" at 7.8 mm cap on the jug. A separate key would only matter if the print ever needed a different word from the button, and nothing asks for that.
+
 **The live plate** (ux §25.7). Line 1 is the ratio, built by code as `{ratio_text}` (" : " between parts, mechanics §16.4's rounding), then " · ", then `COUNTER_LINE_WATER`. The middle dot is code's joiner, because the doc tables trim a leading space. Before anything is added, line 1 is `COUNTER_LINE_START`, and there's no water part while there's no flour. Line 2, only with 2 or more flours in this feed, is one `COUNTER_LINE_SHARE` per flour, largest first, joined with " · ". The shares are whole percents summing to 100 (largest remainder, at least 1% for any flour present, mechanics §16.4). The flour names are the `FLOUR_*` names, with no short forms, since ux measured "Bread flour 50% · Whole wheat 50%" on one line.
 
 | Key | Text | Max |
@@ -880,12 +1019,16 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 
 | Key | Text | Max |
 |---|---|---|
-| `COUNTER_NOTE_FULL` | That's full. The rest is room to rise. | 40 |
+| `COUNTER_NOTE_FULL` | Full to the brim. | 40 |
 | `COUNTER_NOTE_SCRAPE` | The last little bit clings to the glass. | 40 |
 | `COUNTER_NOTE_LAST_TIME` | Last time: {ratio_text}, {pct}% water | 40 |
 | `COUNTER_NOTE_ROUTINE` | Once a day? Keep less and feed more. | 40 |
+| `COUNTER_NOTE_ROOM` | Little room to rise | 34 |
+| `COUNTER_NOTE_ROOM_TAP` | Past a third full. A jar about three times the starter leaves room for a big rise. | 86 |
 
-- `COUNTER_NOTE_FULL` at 200 g in the jar, and `COUNTER_NOTE_SCRAPE` at the 5 g that always stays (ux §25.8). Both are facts about the jar, never errors. "Scrape" stays banned (§7.3), so the second says "clings".
+- `COUNTER_NOTE_FULL` at the brim, and `COUNTER_NOTE_SCRAPE` at the 5 g that always stays (ux §25.8). Both are facts about the jar, never errors. "Scrape" stays banned (§7.3), so the second says "clings".
+- **Phase 8, the brim (D-128, ux §26.9, mechanics §17.4).** A pour now stops only when the stirred starter meets the brim (`BRIM_G`, 776.5 g), not at 200 g, so `COUNTER_NOTE_FULL` says "Full to the brim." for 3 s. It used to add "The rest is room to rise", which is no longer true at the brim, so the room note below says it instead.
+- **`COUNTER_NOTE_ROOM`** shows above 258.8 g in the jar (`BRIM_G` ÷ 3, spec §23), right after the usual-range words in the same slot, and only when the stream stops, never during a pour. It's a note, never a stop. Its tap line follows the usual-range tap rules (2 lines at 307 pt, §16). It says why the note shows and never "it will overflow": at 258.8 g even the sim's highest rise (3.0x) just fits, and most rises stay well under that (spec §23). The practice is King Arthur's: a jar should hold about three times the starter. It's under the usual-range lint and the spill lint (§16).
 - `COUNTER_NOTE_LAST_TIME` shows when the counter opens, so "Do it for me" is never a mystery. It shows last time's ratio and the jar's hydration then. It doesn't show before the player's first feed ever (the B7 tour), because there is no last time.
 - `COUNTER_NOTE_ROUTINE` replaces `FEED_ROUTINE_NOTE` under game-designer's rule (mechanics §2.2, progression §2): the last 3 feeds each at least 20 h apart, the last feed's flour ÷ kept under 3.2, its forecast peak under 10 h, at most once in 7 days. It drops "hearty" and points at more flour for the starter kept. It's about feeding rhythm, never a time of day or time away.
 
@@ -937,6 +1080,9 @@ Science (sci-6d, spec §22.4, §22.5, §22.7): small, sooner and lower and hungr
 | `FEED_EXPECT_STIFF` | A stiff feed. Expect little hooch, and a bit more sour. | 60 |
 | `FEED_EXPECT_RUNNY` | A runny feed. Expect less rise and more hooch. | 60 |
 | `FEED_EXPECT_DRY` | Too dry to rise. Water and flour get it going again. | 60 |
+| `RESULT_SPILL_FORECAST` | It may rise over the top. | 40 |
+
+**Phase 8, the spill forecast (ux §26.9, mechanics §17.4).** `RESULT_SPILL_FORECAST` shows only when this feed's forecast spill is at least 5 g (`SPILL_LINE_G`) in the higher jitter run: the forecast's two runs (jitter 0.95 and 1.05, `Forecast.peak_window`) give two peak rises, and the line reads the taller (`peak_rise_max`), so the spill is the grams in the jar after the feed less `BRIM_G` ÷ that rise (spec §23.2's closed form). That's the same 5 g line as the `rose_over_top` event and the journal's spill line (§11), so the card never forecasts a spill that the toast and the journal would then stay silent about. Narrative's reading, ux and T3b to confirm: where the card shows no forecast (`FEED_FIT_FRIDGE` in the fridge, `FEED_EXPECT_DRY` for a crumb), it shows no spill line either, and a spill there still gets the toast and the journal line. "May" is the forecast's own uncertainty, the jitter, and never a promise that the player can stop it: a brim-full jar spills from its first minutes (the toast fires about 3 minutes after the feed), and moving it to the fridge after 1 h still spills 183.6 g (spec §23.5, V38 cases 1 and 8). So no line suggests moving the jar or pouring some out to prevent it. It never says "will overflow", "explode" or "burst" (spill lint, §16). Narrative's proposal for the order, ux and T3b to confirm: it takes the first of the two extra lines, because it's the only one about the jar itself, and when that would make 3 extra lines, the timing comparison drops first.
 
 **An adjust** (the lid goes on with no flour, but starter was poured out, water went in, or it was stirred) has no result card. Its journal line (§11, `JOURNAL_LOG_ADJUST_*`) shows as an info toast. A canceled counter (✕, or the lid back on with nothing done) keeps `HAND_TOAST_STOPPED` from 6C, only when the jar visibly reverts (ux §25.9).
 
@@ -1099,6 +1245,18 @@ So: "Fed 1:2:2 at 100% water, Bread flour. Kept 30 g." and "Fed at its peak. 1:2
 5. otherwise (a stir alone, a stir-down): `_STIR`.
 
 `{grams}` is everything poured out, hooch included, and `{water_g}` the water added, both whole grams. Water is always stirred in before the lid seats (ux §25.9), so the water lines don't mention the stir. Hooch handling stays in the entry's data (`had_hooch`, `hooch_choice`), not in the line.
+
+**The spill (Phase 8, D-128, mechanics §17.4, spec §23).** One `spill` entry for everything that ran down the jar since the last action, when that's 5 g or more. It's written at the next commit (a feed or an adjust) or discard (mold or start over), from `spilled_g`, just before that action's own entry. The `rose_over_top` toast ([`events-catalog.md`](events-catalog.md) §4.12) writes no line of its own.
+
+| Key | Text | Max |
+|---|---|---|
+| `JOURNAL_LOG_SPILL` | About {grams} g ran down the jar. | 60 |
+| `JOURNAL_LOG_SPILL_LITTLE` | A little ran down the jar. | 60 |
+| `JOURNAL_LOG_SPILL_BODY` | Wipe the rim, the screw threads, the lid and the outside of the jar. What ran out is discard, so it stays out. | 200 |
+
+- Pick: from 10 g, `JOURNAL_LOG_SPILL` with `{grams}` = `spilled_g` rounded to the nearest 10 g, half up (`int(floor(spilled_g / 10.0 + 0.5)) * 10`, so 14.9 g reads "About 10 g"). From 5 g to under 10 g, `JOURNAL_LOG_SPILL_LITTLE`. The most that can spill is 517.7 g, a brim-full jar at the sim's highest rise (776.5 g − 776.5 g ÷ 3.0, spec §23.3), which reads "About 520 g". So `{grams}` stays at 3 digits.
+- Both lines carry `JOURNAL_LOG_SPILL_BODY` as `data.body_key`, the line the entry shows when opened (T1's names, confirmed 2026-12-22).
+- The body is real practice: wipe the rim, the threads, the lid and the outside. What ran out is discard (`GLOSS_DISCARD`, §12), never scooped back in, tasted or used. There's no health effect, so it says none. "Ran down the jar" and "wipe" are the allowed words. The spill lint (§16) keeps out explode, burst, popped, cracked, ruined, scoop, taste and eat.
 
 ## 12. Glossary
 
@@ -1293,6 +1451,50 @@ The note says "Notifications" because that's the word on the iOS Settings screen
 - `_BODY_AWAY` looks ahead to the next absence and never mentions the one that just ended. No guilt, no counting (narrative §4.1).
 - "Settings" in `_ON` and `_OFF` is the game's own Settings, where the row is. `_OFF` sends no one to iOS Settings: the player just said no (ux §21.10). If they turn the row on later, the row's denied note (above) takes them there.
 
+### 15.1 The share reminder (Phase 8, D-128)
+
+The second notification kind, `share_nudge` (mechanics §17.3, ux §26.5, architecture §18.3): at most one a day, at the player's time (08:00 to 21:30, 6:00 PM by default). It skips every day the card would be honest (§3.9.2): `RuleFacts.shows_danger` (`unhealthy` or `moldy`), or `mold_risk` ≥ 0.3, the watch stage, in any state (OD-N7, the director's ruling). So no nudge ever invites a share of a starter with warning signs. It also skips a day in the fridge, a day with a share in the last 20 h, a day the warning alert is planned, and the empty jar or an unnamed starter. Nothing is planned at all until the player has answered the offer card (or set the toggle in Settings, §3.2) and iOS allows it, and the offer never shows in the tour. After 3 with no share it pauses 7 days. A tap opens the share preview once the main screen is idle. If the return flow, an attention sheet, the tour or naming comes first, they run, and the tap is dropped, not queued (ux §26.5). **The intent is an invitation, never a chore.** iOS permission covers both kinds, so if this one annoys someone they lose the warning alert too. That's why it has to be the easiest notification to keep.
+
+**The offer card** (a §21.10-style card, once per player, ux §26.5 as built). It rises at the next idle main screen after the player's first completed share, or from Day 3 if they never shared. Never in the tour, before naming, or while `moldy` or empty, and never in a run of the app that already showed the alert offer: that one wins, and this one waits for a later run. It rises only while iOS can still say yes (not asked yet, or allowed). After iOS's no, or in a build with no notification plugin, a reminder could never fire, so the card never shows.
+- **It needs an answer.** No swipe, tap outside or timer dismisses it.
+- **"Turn on reminder"** asks iOS in context if iOS hasn't been asked, else it just turns the reminder on. Then the body crossfades to `_ON` (allowed) or `_OFF` (iOS said no), and the card leaves on the toast timing, as the alert offer does. If iOS gives no answer in 10 s, the reminder stays on and the card leaves with no line.
+- **"Not now"** turns the reminder off, and the card leaves with no line.
+- Either answer marks the offer answered, so the card never comes back. So does any change to the Settings toggle (§3.2).
+
+| Key | Text | Max |
+|---|---|---|
+| `SHARE_OFFER_TITLE` | Want a share reminder? | 26 |
+| `SHARE_OFFER_BODY` | A reminder at {time}, at most once a day, to show off {name}. You can change it or turn it off in Settings. | 120 |
+| `SHARE_OFFER_YES` | Turn on reminder | 18 |
+| `SHARE_OFFER_NO` | Not now | 18 |
+| `SHARE_OFFER_ON` | Reminder on. You can change it any time in Settings. | 60 |
+| `SHARE_OFFER_OFF` | No reminder, then. It's in Settings if you change your mind. | 60 |
+
+- `{time}` is the reminder's time as Settings shows it (6:00 PM unless the player changed it, §1.5).
+- `SHARE_OFFER_NO` repeats `ALERT_OFFER_NO`'s words under its own key, so either card can change alone.
+- `_OFF` shows only after iOS's no, never after "Not now". It follows `ALERT_OFFER_OFF`: it sends no one to iOS Settings. Later, the Settings toggle shows the denied note, and the warning alert row just below it has Open iOS Settings (§3.2). The player's yes is kept, so the reminder starts once iOS allows it.
+
+**The notification.** The title names the starter and its Day. The body is one of three, picked when the nudge is planned, from the forward run at the fire time, in this order (OD-N6 and OD-N7, the director's ruling, mechanics §17.3):
+
+1. `_ROUND_DAY` on Days 7, 30, 100 and 365 (the fire time's local day).
+2. Else `_AT_PEAK`, when the run says `near_peak` or `at_peak` at the fire time.
+3. Else `_PLAIN`.
+
+Keys follow the plan's `variant` id, `round_day`, `at_peak` or `plain`: `NOTIF_SHARE_BODY_<VARIANT>`.
+
+| Key | Text | Max |
+|---|---|---|
+| `NOTIF_SHARE_TITLE` | {name}, Day {day} | 30 |
+| `NOTIF_SHARE_BODY_PLAIN` | Tap to see today's card. Share it, or just admire it. | 90 |
+| `NOTIF_SHARE_BODY_AT_PEAK` | Standing tall in the jar right now. A good moment for a picture. | 90 |
+| `NOTIF_SHARE_BODY_ROUND_DAY` | {day} days together today. Want a picture to mark it? | 90 |
+
+- `{day}` is the info line's Day count at the fire time (D-090). The title uses the general notification slot (30 / 90, §1.2), inside ux's 40 / 110.
+- **Never** hunger, guilt, "don't forget", "miss", streaks or counts (mechanics §17.3). Each line is an invitation the player can ignore: "or just admire it". The nudge lint (§16) enforces it.
+- `_AT_PEAK` says "standing tall", true at `near_peak` and `at_peak` alike, and never "doubled" or a number.
+- **No body fires beside warning signs.** Every day the card would be honest at the fire time is skipped, the watch stage included (OD-N7), so a round day or a peak day with warning signs gets no nudge at all. None of the lines names mold or warning signs (the nudge lint, §16).
+- Each line is true at the fire time and promises nothing about the card. The card is built when the player opens it, which can be hours later or the next day, and it shows the starter as it is then, the honest card included. So `_ROUND_DAY` doesn't mention the ribbon, which shows only on the round day itself and never on the honest card.
+
 ## 16. Copy check
 
 [`tools/i18n/check_copy.py`](../tools/i18n/check_copy.py) checks every `Key | Text | Max` row in the three narrative docs. It is the build gate for the generated `en.csv` (ADR-014, D-028). Run it from the repo root: `python3 -I tools/i18n/check_copy.py .`. Exit 0 means clean.
@@ -1311,9 +1513,14 @@ The note says "Notifications" because that's the word on the iOS Settings screen
 | Watery lint (6D, sci-6d) | `INSPECT_CONSISTENCY_WATERY*`, `COUNTER_NOTE_RUNNY*`, `FEED_EXPECT_RUNNY` never say wrong, broken, sick, weak, drain, "pour off" or "pour the water". |
 | Usual-range lint (6D, D-115) | `COUNTER_NOTE_*`, `FEED_EXPECT_*`, `FEED_COMPARE_*` never say wrong, mistake, error, incorrect, should, bad, "too much", "too little", better, worse, best or ideal. Numbers are an indication, never a grade (§7.4). |
 | Line wraps (6D, QA-P6-46) | A `COUNTER_NOTE_*_TAP` line, with placeholders at their worst case, wraps to at most 2 lines at 307 pt in 16 pt Figtree (ux §25.7: the SE's 311 pt slot less a 4 pt margin). The checker reads the advance widths from `assets/fonts/figtree/Figtree-Variable.ttf` and wraps on spaces, as a Label does. Its widths match ux's Godot measurements within 1% (`COUNTER_NOTE_DRY_TAP` 579 pt here, 576 pt in Godot). A missing font fails the check. |
+| Share lint (Phase 8, sci-p8) | `CARD_*`, `SHARE_*`, `NOTIF_SHARE_*`, `FLOUR_SHORT_*` never say health or healthy, "ready to bake", "ready to eat", "ready to use", older, oldest, aged, seasoned, immortal, doubled (any form), pH, best, better or perfect. The card is a record of care, never a ranking or a safety claim (§3.9). |
+| Nudge lint (Phase 8, mechanics §17.3) | `NOTIF_SHARE_*`, `SHARE_OFFER_*` never say forget, forgot, miss (any form), streak, hungry, hunger, lonely, neglect, waiting, "in a row", "haven't", "been a while", "come back", mold or warning. An invitation, never guilt (§15.1). |
+| Spill lint (Phase 8, sci-p8) | `EVENT_ROSE_OVER_TOP*`, `JOURNAL_LOG_SPILL*`, `COUNTER_NOTE_ROOM*`, `COUNTER_NOTE_FULL`, `RESULT_SPILL*` never say explode, burst, pop, crack, ruin, scoop, taste, eat, overflow, "use it" or disaster. |
+| Start-over lint (Phase 8, mechanics §17.5) | `START_OVER_*`, `SETTINGS_START_OVER`, `MEMORIAL_CAUSE_RETIRED` never say abandon, unsafe, "give up", fail, guilt, sorry, spoil, contaminated, ruin, "throw away", "gone bad", deserve or sad. |
+| OS-shown strings (Phase 8, D-128) | A `NS*UsageDescription` row has a 4th column, the file it ships in. It gets the length, banned-word, exclamation and QA any-word checks, no placeholder or brace, and no double quote or backslash. Once the file exists, its `Key="..."` or `Key:string="..."` line must equal the doc text exactly. The row never reaches `en.csv` (§3.9.3). |
 | Pending CSVs | Every row in `src/i18n/pending_*.csv` (header `keys,en`) gets the key format, placeholder, banned-word, exclamation, em dash and safety checks, but no length check (no `Max`). A pending key that is also in the docs or `en.csv`, or in two pending files, is an error (LINT-11). |
 
-It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes (safety: `STATUS_MOLDY`, `STATUS_UNHEALTHY`, `SMELL_MUSTY`, `SMELL_MOLDY`, `INSPECT_*_MOLDY*`, `INSPECT_*_UNHEALTHY*`, `INSPECT_SURFACE_HOOCH_DARK`, `EVENT_WARNING_SIGNS`, `EVENT_MOLD_FOUND`, `MOLD_`, `MEMORIAL_`, `NOTIF_WARNING`, `REASON_MOLDY`, `REASON_NOT_MOLDY`; hunger: `STATUS_HUNGRY`, `STATUS_DORMANT_STARVED`, `SMELL_ACETONE`, `SMELL_ALCOHOL`, `SMELL_STRONGLY_ACIDIC`, `EVENT_HOOCH_FORMING`, `EVENT_HUNGRY_AGAIN`, `EVENT_FIRST_ACETONE`, `INSPECT_SURFACE_HOOCH`, `INSPECT_*_HUNGRY*`, `FEED_HOOCH`, `GLOSS_HOOCH`). Every moldy *message* (`STATUS_MOLDY_HINT` and `_TAP`, `SMELL_MOLDY_BODY`, `INSPECT_*MOLDY*_MEAN`, `MOLD_SHEET_BODY*`, `MOLD_FEED_BLOCKED`, `REASON_MOLDY_LOCKED`, `EVENT_MOLD_FOUND_JOURNAL_BODY`) must contain "discard". Titles, status words, observations and buttons are exempt because they always appear beside one of those.
+It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes (safety: `STATUS_MOLDY`, `STATUS_UNHEALTHY`, `SMELL_MUSTY`, `SMELL_MOLDY`, `INSPECT_*_MOLDY*`, `INSPECT_*_UNHEALTHY*`, `INSPECT_SURFACE_HOOCH_DARK`, `EVENT_WARNING_SIGNS`, `EVENT_MOLD_FOUND`, `MOLD_`, `MEMORIAL_`, `NOTIF_WARNING`, `REASON_MOLDY`, `REASON_NOT_MOLDY`, `SHARE_REASON_MOLD`; hunger: `STATUS_HUNGRY`, `STATUS_DORMANT_STARVED`, `SMELL_ACETONE`, `SMELL_ALCOHOL`, `SMELL_STRONGLY_ACIDIC`, `EVENT_HOOCH_FORMING`, `EVENT_HUNGRY_AGAIN`, `EVENT_FIRST_ACETONE`, `INSPECT_SURFACE_HOOCH`, `INSPECT_*_HUNGRY*`, `FEED_HOOCH`, `GLOSS_HOOCH`). Every moldy *message* (`STATUS_MOLDY_HINT` and `_TAP`, `SMELL_MOLDY_BODY`, `INSPECT_*MOLDY*_MEAN`, `MOLD_SHEET_BODY*`, `MOLD_FEED_BLOCKED`, `REASON_MOLDY_LOCKED`, `EVENT_MOLD_FOUND_JOURNAL_BODY`, `SHARE_REASON_MOLD`) must contain "discard". Titles, status words, observations and buttons are exempt because they always appear beside one of those.
 
 **Last run, 2026-11-26:** `python3 -I tools/i18n/check_copy.py .` over 614 strings (narrative 123, events 69, game copy 422). First run found 3 over-length strings, all fixed. Second run: 0 problems. After the scientist's wave B review (21 fixes, 3 strings removed, 6 added, net 612 strings), the run still finds 0 problems. It also confirmed the smell rule shows all 3 variants within 300 feeds and never repeats a line on consecutive cycles. Phase 2, 2026-11-26: after adding `AWAY_CAPPED`, the checker reports 613 strings (narrative 123, events 68, game copy 422) and 0 problems, and `build_catalog.py` writes all 613 to `en.csv`. The T1 copy pass added the 13 `REASON_*` lines (§3.1), `JOURNAL_LOG_MOVE_FRIDGE` and `JOURNAL_LOG_RENAME`: 628 strings. The T3 copy pass added 12 UI keys (§2, §3.2, §6): 640 strings. The checker now also lints `pending_*.csv`. Phase 4 ended at 689 strings.
 
@@ -1330,3 +1537,11 @@ It also runs `qa-engineer`'s LINT-06 word lists, mapped to the real key prefixes
 **QA-P6-46, 2026-12-19:** the plate sits closer to the props than planned, so a `_TAP` line gets at most 2 lines, not 3 (ux §25.7, §25.13, 00e9401). The 5 `_TAP` rows' Max drops from 90 to 86, today's longest (`COUNTER_NOTE_DRY_TAP`). The new line-wrap check measures them: small feed 520 pt, big feed 515, stiff 489, runny 540, dry 579, each 2 lines at 307 pt. A scratch line of 93 characters (Max 120, so only this check could catch it) failed at 3 lines, and a scratch tree without the font failed on every `_TAP` row. `python3 -I tools/i18n/check_copy.py .` reports 901 strings and `OK`.
 
 **Wave 3 retirements, 2026-12-19 (b51acf6):** `ONBOARD_HAND_FLOUR` is retired from [`narrative.md`](narrative.md) §8.2. A grep of every file in `src/`, `tests/` and `tools/` finds no reader, and no code builds `ONBOARD_HAND_` keys at run time. The 10 `HAND_NOTE_*` keys stay, because `sim/feed_draft.gd` still returns them and `test_phase6c_contracts.gd::test_the_draft_keys_are_narratives_copy_keys` (run on b51acf6: PASS, 20 checks) requires each in `en.csv` (§7.4's retire list). The 10 `HAND_NOTE_*` keys then retired too. A scratch merge of b51acf6, 0135504 and 4945e8f (`git merge-tree`, clean, tree ae7cbc69) has no `feed_draft.gd`, `test_phase6c_sim.gd` or `test_prop_hand_feed_draft.gd`, and its trimmed `test_phase6c_contracts.gd` no longer checks `en.csv` for them. Its one `HAND_NOTE_` hit is `GONE_CONSTANTS`, which asserts that `SimConstants.HAND_NOTE_RATIO_MIN` and `_MAX` are gone, and lint 14 only scans whichever `HAND_` keys exist. This removal must merge with or after 0135504, never before it. `check_copy.py` reports 890 strings (narrative 142, events 70, game copy 678). On local `phase-6-hands-on` at a55eb2b, the rest of the retire list (§7.4) went too: 66 keys, 58 from this file and 8 coaches from [`narrative.md`](narrative.md) §8.2. `ONBOARD_FEED_AMOUNT` stays, because lint 14 requires it (`tests/lint/test_lint_14_no_schedule.gd:101`, qa-engineer). §7 to §7.3 keep only the keys in use and the reasons behind them. `check_copy.py` reports 824 strings (narrative 134, events 70, game copy 620). Last, on QA's 10d3643, which drops lint 14's check on it, `ONBOARD_FEED_AMOUNT` retired too. A grep of every file in `src/`, `tests/` and `tools/` finds no reader and no builder of `ONBOARD_FEED_` keys. `check_copy.py` reports 823 strings (narrative 133, events 70, game copy 620). `python3 -I tools/i18n/check_copy.py .` reports 900 strings (narrative 142, events 70, game copy 688) and `OK`.
+
+**Phase 8, 2026-12-22 (D-128):** 59 new keys. Game copy adds 56: 4 Settings rows (§3.2), 7 share preview lines and 17 card words (§3.9), 12 start-over lines (§3.10), `COUNTER_NOTE_ROOM` and its `_TAP` line (§7.4), `RESULT_SPILL_FORECAST` (§7.4), 3 spill journal lines (§11), and 6 offer lines and 4 notification lines for the share reminder (§15.1). Events adds `EVENT_ROSE_OVER_TOP_TOAST` and `_AWAY` ([`events-catalog.md`](events-catalog.md) §4.12), and narrative adds `MEMORIAL_CAUSE_RETIRED` ([`narrative.md`](narrative.md) §9.3). Reworded in place: `PRIVACY_BODY_3`, `PRIVACY_BODY_4` and `COUNTER_NOTE_FULL`. Tests and code read these by key, and a grep of `src/`, `tests/` and `tools/` finds no copy of the old text. Five checks are new (the share, nudge, spill and start-over lints, and the OS-shown strings), and `SHARE_REASON_MOLD` joins the safety lint and the must-say-discard list. A scratch copy with 7 planted rows and a mismatched `.gdip` raised all 25 expected problems and exited 1. `python3 -I tools/i18n/check_copy.py .` reports 882 strings (narrative 134, events 72, game copy 676), 1 OS string (`NSPhotoLibraryAddUsageDescription`, not compared yet because `ios/plugins/SourdoughIOS.gdip` doesn't exist) and `OK`. `build_catalog.py .` wrote `en.csv` (882 strings, 54386 bytes, sha256 `67d3f1197a8d40b6`), and `--check` then printed `OK, up to date.` `SETTINGS_TEXT_SIZE` and its 3 values retire after T3a's U2 (§3.2).
+
+**Phase 8 fixes, 2026-12-22 (the director's rulings on sci-p8's review):** `SHARE_REASON_MOLD` names what to discard, "the starter" (§3.9.1). `CARD_STAGE_SEASONED` is removed: the card shows the `seasoned` stage as "Mature" through a mapping table, and the share lint now bans "seasoned" (§3.9.2). `START_OVER_BODY` says "a friend's starter, freshly fed", which fits the preset's 150 g (§3.10). Notes only: the honest card's reason (§3.9.2), `RESULT_SPILL_FORECAST`'s 5 g rule and why it says "may" (§7.4), and the most a spill can be, 517.7 g, "About 520 g" (§11). A grep of `src/`, `tests/` and `tools/` finds no reader of the removed key and no copy of the old text. A scratch copy with `CARD_STAGE_SEASONED` put back, a planted `SHARE_*` row saying "seasoned" and a `SHARE_REASON_MOLD` without "discard" raised all 3 expected problems and exited 1. `python3 -I tools/i18n/check_copy.py .` reports 881 strings (narrative 134, events 72, game copy 675) and `OK`. `build_catalog.py .` wrote `en.csv` (881 strings, 54365 bytes, sha256 `0a67b3e400f498ba`), and `--check` then printed `OK, up to date.`
+
+**Phase 8 wave 2, 2026-12-22 (OD-N6 and OD-N7, the director's rulings):** §15.1's notes now say the share reminder skips every day the card would be honest, the watch stage included, and give the body order: `_ROUND_DAY`, then `_AT_PEAK`, then `_PLAIN`. `RESTART_BODY_LATER` drops "a spoonful" for `START_OVER_BODY`'s "freshly fed" and "at its peak", since both pages offer the same 150 g `restart` preset ([`narrative.md`](narrative.md) §9.4). No key is added or removed. A grep of `src/`, `tests/` and `tools/` finds the key read only by `flow_sheet.gd` and no copy of the old text, apart from one code comment in `game_session.gd`. `python3 -I tools/i18n/check_copy.py .` reports 881 strings (narrative 134, events 72, game copy 675) and `OK`. `build_catalog.py .` wrote `en.csv` (881 strings, 54400 bytes, sha256 `990b922feea65059`), and `--check` then printed `OK, up to date.`
+
+**Phase 8 docs pass, 2026-12-23 (matched to the build at `032c2fc`):** §3.10 now says restart naming ends on the usual `NAME_DONE_TOAST`, with no restart page and no sympathy or joke (the director accepted T3b's build). §3.2 gives the share toggle's states: on only when reminders are planned, off before the offer is answered, and on or off in Settings answers the offer (the coordinator's ruling, built in T3b's 1a8cd4c and merged at `4d8aee5`), and the denied row keeps Open iOS Settings on the warning alert row. §3.5's `PRIVACY_BODY_4` note, §3.9's caption, `SHARE_FAILED` and Day sticker notes, and §15.1's offer card and tap rules follow ux §26.4 and §26.5 as built. No key or text changed in that pass (af8c361). Then, at `4d8aee5`, the four text size keys left over from the old row retire with the coordinator's OK (§3.2): `SETTINGS_TEXT_SIZE`, `_STANDARD`, `_LARGE` and `_LARGEST`. The catalog drops from 881 to 877 strings.

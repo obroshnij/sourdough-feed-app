@@ -1,6 +1,6 @@
 class_name ScreenCover
 extends ColorRect
-## The full-screen cover (ux-design §21.11 launch, §21.2 erase): `launch_bg` #C2B79E over everything, with no
+## The full-screen cover (ux-design §21.11 launch, §21.2 erase): `launch_bg` (UiPalette) over everything, with no
 ## text, so it reads as a fresh launch. It takes every touch (STOP) while it is up or fading in, and none
 ## (IGNORE) from the moment it starts to lift, so the jar is live during the reveal. Its owner (UiRoot) keeps
 ## it the last child, on top of the sheets, cards and coach marks.

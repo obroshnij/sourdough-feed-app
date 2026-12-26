@@ -14,11 +14,13 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	# free(), not queue_free(): the runner doesn't idle between tests, and a World left in the tree still answers
+	# the Bus (a share request, for one).
 	if rig != null:
-		rig.queue_free()
+		rig.free()
 		rig = null
 	if world != null:
-		world.queue_free()
+		world.free()
 		world = null
 
 

@@ -1,0 +1,5 @@
+FAIL res://tests/lint/test_lint_net.gd::test_lint_net_src_has_no_network_classes
+res://src/core/phones_home.gd:7 HTTPRequest
+res://src/core/phones_home.gd:8 WebSocket
+res://src/core/phones_home.gd:9 IP singleton
+PASS res://tests/lint/test_lint_net.gd::test_lint_net_catches_planted_calls_and_skips_comments

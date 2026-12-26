@@ -126,14 +126,16 @@ func test_the_privacy_manifest_options() -> void:
 
 
 ## D-076 (art §23): both iOS presets use art's icon master and the flat launch_bg launch screen, and the boot
-## splash and clear color are the same oat, so Godot's logo never shows at launch. The files live in a .gdignore
-## folder: the iOS export reads them raw (checked by export, Phase 5: Icon-1024.png is the master byte for byte).
+## splash and clear color are the same launch color, so Godot's logo never shows at launch. The files live in a
+## .gdignore folder: the iOS export reads them raw (checked by export, Phase 5: Icon-1024.png is the master byte for
+## byte). Phase 8 (D-130): the launch color moves from the oat #C2B79E to direction B's #B1B4B5 in one step (art's
+## launch_fill.png and icon, T1's presets and project.godot, T3a's UiPalette.LAUNCH_BG).
 func test_the_icon_and_launch_screen() -> void:
-	const OAT: Color = Color(0.7607843, 0.7176471, 0.61960787, 1)
+	const LAUNCH: Color = Color(0.6941176, 0.7058824, 0.7098039, 1)
 	const ICON: String = "res://assets/icons/app/app_icon_1024.png"
 	const FILL: String = "res://assets/icons/app/launch_fill.png"
 	check(FileAccess.file_exists(ICON) and FileAccess.file_exists(FILL), "art's files are there")
-	check(Color.html("#C2B79E").is_equal_approx(OAT), "the oat is launch_bg #C2B79E")
+	check(Color.html("#B1B4B5").is_equal_approx(LAUNCH), "the launch color is B's launch_bg #B1B4B5")
 	var cfg := ConfigFile.new()
 	check_eq(cfg.load("res://export_presets.cfg"), OK, "presets load")
 	var seen: int = 0
@@ -148,13 +150,13 @@ func test_the_icon_and_launch_screen() -> void:
 		check_eq(str(cfg.get_value(opts, "storyboard/custom_image@3x", "")), FILL, "%s: launch @3x" % name)
 		check(bool(cfg.get_value(opts, "storyboard/use_custom_bg_color", false)), "%s: a custom launch color" % name)
 		var bg: Variant = cfg.get_value(opts, "storyboard/custom_bg_color", Color.BLACK)
-		check(bg is Color and (bg as Color).is_equal_approx(OAT), "%s: the launch color is the oat" % name)
+		check(bg is Color and (bg as Color).is_equal_approx(LAUNCH), "%s: the launch color is #B1B4B5" % name)
 	check_eq(seen, 2, "both iOS presets")
 	check(not bool(ProjectSettings.get_setting("application/boot_splash/show_image", true)), "no boot logo")
 	var splash: Variant = ProjectSettings.get_setting("application/boot_splash/bg_color", Color.BLACK)
-	check(splash is Color and (splash as Color).is_equal_approx(OAT), "the boot splash is the oat")
+	check(splash is Color and (splash as Color).is_equal_approx(LAUNCH), "the boot splash is #B1B4B5")
 	var clear: Variant = ProjectSettings.get_setting("rendering/environment/defaults/default_clear_color", Color.BLACK)
-	check(clear is Color and (clear as Color).is_equal_approx(OAT), "and so is the clear color")
+	check(clear is Color and (clear as Color).is_equal_approx(LAUNCH), "and so is the clear color")
 
 
 ## T3's launch and erase cover tells T2 when it lifts (ux-design §21.2 and §21.11).

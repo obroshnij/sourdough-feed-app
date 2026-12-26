@@ -1,16 +1,18 @@
 class_name Memorial
 extends RefCounted
-## A starter that was lost to mold (data-models.md §6, D-002). Saved list, never trimmed.
+## A starter that was lost to mold, or retired by a start over (data-models.md §6, D-002; Phase 8 §11.5). Saved
+## list, never trimmed.
 ## The memorial page (narrative.md §9.2 step 5, §9.3) reads these fields: MEMORIAL_TITLE {name},
 ## MEMORIAL_DATES from `dates_args()`, the stats, `epitaph_key()`, `cause_key()` with `cause_args()`, and
-## MEMORIAL_TIP. Fields added in Phase 3 are optional on load, so Phase 2 saves still load (0 for unknown).
+## MEMORIAL_TIP when shows_tip(). Fields added in Phase 3 are optional on load, so Phase 2 saves still load (0 for
+## unknown).
 
 var starter_id: String = ""
 var name: String = ""
 var born_unix: int = 0
 var ended_unix: int = 0
 var feeds_count: int = 0
-## &"mold" is the only cause.
+## DiscardStarterAction.CAUSES: &"mold", or &"retired" (Phase 8 start over). Optional on load, default mold.
 var cause: StringName = &"mold"
 ## Times it reached its peak (MEMORIAL_STAT_PEAKS).
 var peaks_count: int = 0
@@ -37,12 +39,18 @@ func epitaph_key() -> StringName:
 	return StringName("MEMORIAL_EPITAPH_%d" % (1 + posmod(StarterState.seed_of(starter_id), 3)))
 
 
+## MEMORIAL_CAUSE_UNFED for mold; MEMORIAL_CAUSE_RETIRED (no args, no unfed line) for a start over.
 func cause_key() -> StringName:
-	return &"MEMORIAL_CAUSE_UNFED"
+	return &"MEMORIAL_CAUSE_RETIRED" if cause == &"retired" else &"MEMORIAL_CAUSE_UNFED"
 
 
 func cause_args() -> Dictionary:
-	return {"days": unfed_days}
+	return {} if cause == &"retired" else {"days": unfed_days}
+
+
+## MEMORIAL_TIP is the fridge tip about avoiding mold: shown only on a mold memorial (narr-p8).
+func shows_tip() -> bool:
+	return cause != &"retired"
 
 
 ## Args for MEMORIAL_DATES: Keys.format turns them into {start_date} and {end_date}.
@@ -66,7 +74,9 @@ static func from_dict(d: Dictionary) -> Memorial:
 	m.born_unix = r.integer("born_unix")
 	m.ended_unix = r.integer("ended_unix")
 	m.feeds_count = r.integer("feeds_count")
-	m.cause = r.id("cause")
+	m.cause = StringName(r.text_or("cause", "mold"))
+	if not DiscardStarterAction.CAUSES.has(m.cause):
+		return null
 	m.peaks_count = r.integer_or("peaks_count", 0)
 	m.best_rise = r.num_or("best_rise", 0.0)
 	m.unfed_days = r.integer_or("unfed_days", 0)

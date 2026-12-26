@@ -239,7 +239,18 @@ func test_the_put_lid_on_pill() -> void:
 	check_eq(pill.text, tr(&"LID_BTN_CLOSE"), "Put lid on")
 	var r: Rect2 = pill.get_global_rect()
 	check(is_equal_approx(r.size.y, 44.0), "44 tall (%.1f)" % r.size.y)
-	check(is_equal_approx(r.end.y, ui.hud.bar_top() - 12.0), "12 pt above the bar")
+	# U5: 12 pt above B's status strip, the jar region's bottom right (bar_top() is the strip's top), so it's clear
+	# of the strip and the raised Feed under it.
+	var strip: Rect2 = ui.hud.status_pill.get_global_rect()
+	check(ui.hud.status_strip.visible, "the SE shows the strip")
+	check(is_equal_approx(r.end.y, strip.position.y - 12.0), "12 pt above the strip (%.1f, %.1f)" % [r.end.y, strip.position.y])
+	check(is_equal_approx(r.end.y, ui.hud.bar_top() - 12.0), "12 pt above bar_top()")
+	check(not r.intersects(strip), "clear of the strip (%s, %s)" % [r, strip])
+	var feed: ActionBarButton = ui.hud.bar_button(&"feed")
+	if feed.raised:
+		var disc: Rect2 = feed.disc_rect()
+		disc.position += feed.global_position
+		check(not r.intersects(disc), "clear of the raised Feed (%s, %s)" % [r, disc])
 	check(is_equal_approx(r.end.x, ui.size.x - H.device_insets(SE).gutter_right()), "at the jar region's right")
 	check(r.position.y >= ui.hud.plate_bottom(), "inside the jar region")
 	bus_heard.clear()

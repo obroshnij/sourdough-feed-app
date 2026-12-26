@@ -12,6 +12,9 @@ const PRESENT_TOAST: StringName = &"toast"
 ## D-073: the stage toasts (RuleStageToast). Their copy is MILESTONE_<ID>_<PART>, and they have no journal line of
 ## their own: the stage line written on the same feed is the record.
 const STAGE_TOAST_IDS: Array[StringName] = [&"stage_mature", &"stage_seasoned"]
+## Phase 8 (game-mechanics §17.4): events with no journal line at admission. Their line is written at the next
+## action from the state then (rose_over_top: Session's JOURNAL_LOG_SPILL line before the action's own entry).
+const JOURNAL_AT_NEXT_ACTION_IDS: Array[StringName] = [&"rose_over_top"]
 ## nudge: a card above the action bar with one action and a dismiss. Pending until acknowledged.
 const PRESENT_CARD: StringName = &"card"
 ## attention: a half sheet that must be acknowledged. Pending until acknowledged; never more than 1.
