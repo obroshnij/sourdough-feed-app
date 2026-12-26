@@ -2,7 +2,7 @@ class_name Stepper
 extends HBoxContainer
 ## Stepper (ux-design §17): [-] value [+], each button 48, outline buttons, value 20 semibold.
 ## At a limit the button disables. Holding repeats at 8 per second after 400 ms. The value text comes from
-## the owner (format_key with {value}), so the stepper never builds player-facing text itself.
+## the owner (format_key and its value_arg), so the stepper never builds player-facing text itself.
 ## Used by the P1 proofing box dial; built now so the inventory is complete.
 
 signal value_changed(value: int)
@@ -17,8 +17,16 @@ const REPEAT_RATE: float = 1.0 / 8.0
 	set(v):
 		value = clampi(v, min_value, max_value)
 		_refresh()
-## A key whose text holds {value}, for example "{value} °C".
-@export var format_key: StringName = &""
+## A key whose text holds {value_arg}, for example PLACE_TEMP_C, "{temp} °C", with value_arg "temp".
+@export var format_key: StringName = &"":
+	set(v):
+		format_key = v
+		_refresh()
+## The name format_key's text gives the number.
+@export var value_arg: String = "value":
+	set(v):
+		value_arg = v
+		_refresh()
 
 var minus: StepButton = null
 var plus: StepButton = null
@@ -90,7 +98,7 @@ func _on_repeat() -> void:
 func _refresh() -> void:
 	if value_label == null:
 		return
-	value_label.text = tr(format_key).format({"value": value}) if format_key != &"" else str(value)
+	value_label.text = tr(format_key).format({value_arg: value}) if format_key != &"" else str(value)
 	minus.disabled = value <= min_value
 	plus.disabled = value >= max_value
 	if minus.disabled or plus.disabled:
