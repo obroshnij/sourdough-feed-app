@@ -112,7 +112,6 @@ signal notification_permission_changed(state: StringName)
 ## Phase 5: erase_all_data() finished. The game is at its first launch: restart the UI at B1.
 signal data_erased()
 
-const APP_VERSION: String = "0.2.0"
 const SAVE_DIR: String = "user://saves"
 const FIXTURE_SAVE_DIR: String = "user://fixture_saves"
 ## QA's kill-mid-save run (--qa-save-loop, debug builds only): its own folder, never the real save.
@@ -437,6 +436,8 @@ func print_device_report(print_lines: bool = true) -> PackedStringArray:
 		"[device] licenses: license text %d chars, copyright entries %d, license entries %d" % [
 			Engine.get_license_text().length(), Engine.get_copyright_info().size(), Engine.get_license_info().size()],
 		"[device] user dir: %s" % masked_path(OS.get_user_data_dir()),
+		"[device] native bridge: supported %s, text size category %s" % [
+			get_native_bridge().supported, get_native_bridge().text_size_category()],
 	]
 	if OS.is_debug_build() and print_lines:
 		for l: String in lines:
@@ -2265,7 +2266,7 @@ func _save() -> Error:
 	var now: int = _clock.now_unix()
 	_meta.save_count += 1
 	_meta.saved_unix = now
-	_meta.app_version = APP_VERSION
+	_meta.app_version = SaveMeta.current_version()
 	var err: Error = _store.save(build_payload())
 	# Every save but QA's save loop (thousands a second): from the payload's build to the rename.
 	if not _qa_save_loop:
@@ -2310,7 +2311,7 @@ func _begin_new_game(now: int, preset: StringName) -> void:
 	_journal_uid = 0
 	_meta = SaveMeta.new()
 	_meta.created_unix = now
-	_meta.app_version = APP_VERSION
+	_meta.app_version = SaveMeta.current_version()
 	var bytes: PackedByteArray = Crypto.new().generate_random_bytes(8)
 	_rng_seed = bytes.decode_s64(0)
 	_rng = RandomNumberGenerator.new()
