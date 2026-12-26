@@ -8,12 +8,13 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 
 | Step | State |
 |---|---|
-| Release build with no development tools inside, version 1.0.0 | Built unsigned on `t1-p9-release` (286d80e). To merge |
+| Release build with no development tools inside, version 1.0.0 | Merged (286d80e). Built unsigned |
 | An archive Xcode can upload (`--release --archive`) | In progress, `t1-p9` |
-| The first-Share freeze | Fixed on `t2-p9-share` (e263b6b). Not yet seen on the phone. To merge |
-| `{temp} °C` in the Place menu, and the cut-off text on the share card | In progress, `t2-p9` |
-| Safety wording in the notification, the journal and the support page | In progress, `narr-p9` |
-| `python3 -I tools/build/check_release.py` after the last merge | To do |
+| The first-Share freeze | Merged (e263b6b). Not yet seen on the phone |
+| `{temp} °C` in the Place menu, and the cut-off text on the share card | Merged (bdfb7db) |
+| Safety wording in the notification, the journal and the support page | Merged (6d9a4d5) |
+| The help address on the game's Privacy page | The text is merged (32c037c). The page shows it with `t2-p9`'s next commit |
+| `python3 -I tools/build/check_release.py` after the last merge | PASS at 6f6fdeb. Again after the last merge |
 | Tests for the changed parts, by `--filter`, and the 7 lints | With each merge |
 | Full test run | **Skipped at the user's request (D-144).** Last full pass: a9ec0af, 2026-12-26, before this phase's code changes |
 
@@ -23,7 +24,7 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 |---|---|
 | Name, subtitle, description, keywords | Drafted, [`docs/store-listing.md`](../docs/store-listing.md) |
 | 7 screenshots and the preview video | In progress, `art-p9`. The user picks |
-| Privacy page and support page | Drafted, not published |
+| Privacy page, support page and a short home page | Final drafts in `docs/store/`, not published |
 | Age rating | Alcohol "Infrequent" (D-143). The other answers are drafted in store-listing §3 |
 | Privacy label | "Data Not Collected" (store-listing §4) |
 | Countries | Everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141) |
