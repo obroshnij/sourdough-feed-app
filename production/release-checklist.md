@@ -32,7 +32,7 @@ Nothing is uploaded, submitted or published without the user's yes to that step.
 
 | Decision | Why it matters |
 |---|---|
-| The app id. Suggested: `io.github.obroshnij.sourdough` | Players don't see it in the app. It can't change after the first upload (D-139) |
+| ~~The app id~~: `io.github.obroshnij.sourdough` (D-145) | Done. It can't change after the first upload |
 | A contact email made only for the game | It would be public. Apple's Support URL text asks for real contact information |
 | Yes to publishing the privacy and support pages | The store page needs both addresses |
 | The EU trader statement | A legal statement, so only the user can make it |
@@ -43,6 +43,7 @@ One short session on the release build. Each check but the last takes under a mi
 
 | Check | Pass when |
 |---|---|
+| Install the signed release build | It sits beside the development app. This registers the app id with Apple (D-145) |
 | Open the app | It starts and keeps running, with no developer panel |
 | Share, first time after opening | No visible freeze |
 | Place, proofing box | The Warmth row shows a temperature |

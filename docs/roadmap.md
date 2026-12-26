@@ -300,7 +300,7 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 | Decision | Needed by |
 |---|---|
 | ~~App name, seller name, price~~: "Sourdough Simulator", the user's own name, free (D-140) | done |
-| The final app id. It can't change after the first upload | wave 3 |
+| ~~The final app id~~: `io.github.obroshnij.sourdough` (D-145) | done |
 | ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140). The user's OK to publish them | wave 3 |
 | The age-rating answers. ~~Alcohol~~: "Infrequent", the lines stay (D-143). The rest are confirmed in App Store Connect | wave 3 |
 | ~~Countries~~: everywhere except Russia, Belarus, mainland China, Hong Kong and Macau (D-141) | done |
