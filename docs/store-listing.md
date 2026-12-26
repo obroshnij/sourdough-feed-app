@@ -127,3 +127,38 @@ These are not Phase 5 work. They are listed so nothing is missed later.
 | Screenshots and an app preview | Required at upload | `art-director`, `ux-designer` |
 | Category | Proposed: Games, with Simulation first and Casual second | director |
 | The age-rating answers, the alcohol one above all | §3. Drafted as "Infrequent" (D-075). The user confirms them at submission | the user |
+
+## 7. Screenshots and the preview video
+
+Captions for `art-director` to shoot. This list is final unless the user changes it.
+
+### 7.1 Six screenshots, in order
+
+| # | Headline | The picture shows | True because |
+|---|---|---|---|
+| 1 | Meet your sourdough starter | The main screen by day, the jar at its peak | The player names one starter and keeps it |
+| 2 | Feed it by hand | The counter, with flour pouring from a bag into the open jar | 6D: hold a bag or a jug to pour, stir with the spoon (D-115) |
+| 3 | It rises in real time | The jar far above its rubber band | The sim runs on the phone's clock. The band marks the level after the last feed |
+| 4 | Get close to every bubble | The jar picked up, at full zoom | 6B: a double tap lifts the jar, a pinch zooms to 3× (D-088) |
+| 5 | Choose where it lives | Another place, in evening light | Five places, each with its own temperature. The sheet's title is "Where it lives" |
+| 6 | Share its best days | The share card | The Share button makes a picture card (D-128) |
+
+### 7.2 The preview video, about 25 s
+
+| # | Caption | Small line under it | Footage |
+|---|---|---|---|
+| 1 | Meet your sourdough starter | | The jar turning on the counter |
+| 2 | Feed it by hand | | Flour, water, a stir, the lid going back on |
+| 3 | It rises in real time | Hours of rising, sped up here | The time-lapse of one rise. **Both lines stay up for the whole shot** |
+| 4 | Pick it up, look closer | | The jar lifted, then the zoom on the bubbles |
+| 5 | Choose where it lives | | Another place |
+| 6 | Share its best days | | The share card, then the name "Sourdough Simulator" over the last footage |
+
+### 7.3 Rules for both
+
+- The name goes in its own layer, so a fallback name can replace it (§1).
+- Only footage and pictures of the game itself, with captions over them. No title art on its own and no filmed hands (guidelines 2.3.3 and 2.3.4, and Apple's app previews page).
+- Everything must suit the youngest rating (guideline 2.3.8): no mold, no warning signs, no boozy smell line.
+- The starter's name in every shot is an invented one: "Bramble".
+- No price words, no exclamation marks, no other product's name, no Android.
+- Nothing may show a feature through a cut that the game doesn't have.
