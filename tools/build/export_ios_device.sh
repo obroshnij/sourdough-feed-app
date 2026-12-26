@@ -23,7 +23,7 @@
 # commit or share them.
 # Shader baker: the script reads the preset's shader_baker/enabled in export_presets.cfg. With the baker on (preset
 #   "iOS", the default) the export runs windowed, without --headless, because the baker needs a rendering device; a Godot window
-#   opens on the Mac for a few seconds. The baker also needs Xcode's Metal Toolchain (D-072); without it the script
+#   opens on the Mac for about a minute. The baker also needs Xcode's Metal Toolchain (D-072); without it the script
 #   stops before the import with exit 2. With the baker off the export runs headless. The import is always headless.
 #   A windowed export rewrites project.godot, so the script snapshots it first and puts it back.
 # Exit codes: 0 done, 1 failed, 2 bad usage or settings (also: unknown preset, baker on without the Metal Toolchain,
@@ -273,6 +273,9 @@ if [[ "$MODE" != launch ]]; then
 		|| { echo "ERROR: Godot import failed (log: build/logs/ios-device-import.log)"; exit 1; }
 	# The shader baker needs a rendering device, so a baker preset exports windowed (section 1b checked the toolchain).
 	if [[ "$BAKER" == on ]]; then EXPORT_FLAGS=(); EXPORT_KIND="windowed, shader baker on"; else EXPORT_FLAGS=(--headless); EXPORT_KIND="headless"; fi
+	# Godot's export cache compares only a scene's own file, so after a shader edit it packs the old shader again and
+	# never bakes the new one. Clearing it costs about a minute and always bakes what is in the project now.
+	if [[ "$BAKER" == on ]]; then rm -rf "$ROOT/.godot/exported"; fi
 	T0=$(date +%s)
 	set +e
 	"$GODOT" ${EXPORT_FLAGS[@]+"${EXPORT_FLAGS[@]}"} --path . --export-debug "$PRESET" "$OUT/Sourdough.ipa" \
@@ -287,6 +290,12 @@ if [[ "$MODE" != launch ]]; then
 	sed 's/\x1b\[[0-9;]*m//g' "$LOGS/ios-device-export.log" | grep -E "^(ERROR|WARNING)" | sort | uniq -c || true
 	[[ $RC -eq 0 && -d "$OUT/Sourdough.xcodeproj" ]] || { echo "ERROR: export failed"; exit 1; }
 	echo "PCK: $(( $(stat -f %z "$OUT/Sourdough.pck") / 1024 )) KiB"
+	if [[ "$BAKER" == on ]]; then
+		python3 -I tools/build/check_shader_bake.py "$OUT/Sourdough.pck" || {
+			echo "ERROR: the iPhone would compile shaders on its first launch, which takes seconds (tools/build/README.md, Shader baker)."
+			exit 1
+		}
+	fi
 
 	XB=(xcodebuild -project "$OUT/Sourdough.xcodeproj" -scheme Sourdough -configuration Debug -destination "$DEST" -derivedDataPath "$DD")
 	if [[ "$MODE" == verify ]]; then
