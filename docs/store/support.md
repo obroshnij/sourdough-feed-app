@@ -6,7 +6,7 @@ title: Sourdough Simulator support
 
 Help for **Sourdough Simulator** on iPhone. On your phone it is called "Sourdough".
 
-**This is a game.** It is inspired by real sourdough starters, and it is simplified for play. It isn't baking, food-safety or medical advice, and it can't tell you anything about a real jar in your kitchen. For a real starter, follow a trusted baking source.
+**This is a game.** It is inspired by real sourdough starters, and it is simplified for play. It isn't baking, food-safety or medical advice, and it can't tell you how a real jar is doing. For a real starter, follow a trusted baking source.
 
 - [My starter looks bad](#my-starter-looks-bad)
 - [Notifications](#notifications)

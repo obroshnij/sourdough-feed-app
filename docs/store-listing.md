@@ -34,6 +34,8 @@ Sourdough Simulator is a calm game about keeping a sourdough starter in a glass 
 
 A starter is flour and water, alive with wild yeast and bacteria. Bakers use one to raise bread. Yours rises after a feed, peaks, then slowly falls back, all on the real clock. Look in whenever it suits you.
 
+Thinking about a real one someday? This is a relaxed way to get a feel for it first. You'll see how a starter rises, falls, smells and gets hungry, with no flour on your counter.
+
 What you do
 • Feed it by hand. Pour in flour and water, stir, and put the lid back on. Any order, any amounts the jar will hold. There are buttons too, if you'd rather tap.
 • Mix your flours: bread flour, whole wheat, rye and spelt.
@@ -60,7 +62,7 @@ Private and offline
 • Text follows your iPhone's Text Size setting. You can turn on reduced motion in the game.
 
 A game, not a guide
-Sourdough Simulator is inspired by how real starters behave, simplified for play. It isn't baking, food-safety or medical advice, and it can't tell you anything about a real jar. For a real starter, follow a trusted baking source.
+Sourdough Simulator is inspired by how real starters behave, simplified for play. It isn't baking, food-safety or medical advice, and it can't tell you how a real jar is doing. For a real starter, follow a trusted baking source.
 ```
 
 Checks against the game on 2026-12-26. "Sim" is a run of the reference simulation (`tools/sim-reference/sim.py`) by me on that date.
@@ -88,7 +90,8 @@ Checks against the game on 2026-12-26. "Sim" is a run of the reference simulatio
 | "Works fully offline. No accounts, no analytics, no tracking." | LINT-NET runs in the test gate, and a search of the code found no network class. Same words as the in-app privacy page | |
 | "Two optional notifications ... Neither comes unless you say yes." | The warning alert is off until the player turns it on. The share reminder waits for a yes to its offer or its switch. iOS then asks too | |
 | "Text follows your iPhone's Text Size setting. You can turn on reduced motion in the game." | D-128: the old three-size selector is gone. Settings has "Reduce motion". No VoiceOver claim (D-055) | |
-| "it can't tell you anything about a real jar" | New, for the name "Simulator". The timings are tuned for play (SCI §9.2) | check |
+| "Thinking about a real one someday? This is a relaxed way to get a feel for it first. You'll see how a starter rises, falls, smells and gets hungry" | New, the user's wish. The four things it names are states and smells the sim produces. It promises a feel for how a starter behaves, not a skill, a result or a safety lesson | check |
+| "it can't tell you how a real jar is doing" | New, for the name "Simulator". The timings are tuned for play (SCI §9.2). It fits the line above: the game shows how starters behave in general and says nothing about the one on a player's counter | check |
 
 ## 3. Age rating questionnaire (draft answers)
 
@@ -152,6 +155,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 |---|---|---|
 | App name | "Sourdough Simulator" (D-140). Availability shows only in App Store Connect. Fallbacks in §1 | the user, when the record is made |
 | Price | Done: free, no ads, no purchases (D-140) | |
+| Countries | Done: every App Store country and region except Russia, Belarus, mainland China, Hong Kong and Macau (D-141). South Korea is open there, because Apple may ask for a business number | the user, at submission |
 | Seller name | Done: the user's own legal name, which an individual account shows. It stays out of this repo | |
 | Copyright line | Apple's format is the year and the owner, so it needs the same name. Type it in App Store Connect only, never here | the user |
 | Privacy policy page | Written: [`store/privacy-policy.md`](store/privacy-policy.md). Not published | the user's OK, then the director |
@@ -164,7 +168,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 | Screenshots and the video | Captions done (§7). Being shot | `art-director` |
 | Category | Proposed: Games, with Simulation first and Casual second | the user |
 | Age rating | §3. Two answers need a decision: alcohol, and content made by users | the user |
-| Science lines | The "check" rows in §2, all of `store/support.md`, and `MEMORIAL_CAUSE_UNFED` | `sourdough-scientist` |
+| Science lines | The "check" rows in §2, caption 3 in §7.1, all of `store/support.md`, and the new words for `MEMORIAL_CAUSE_UNFED` and `NOTIF_WARNING_BODY` | `sourdough-scientist` |
 
 **Does a page need the developer's name?** Not by the Apple rules I read. The guidelines ask for a way to make contact, not a name, and the store page shows the seller by itself. European privacy law (GDPR article 13) asks for the identity and contact details of whoever collects personal data. The game collects none, so "the developer of Sourdough" is what both pages say. This is my reading, not legal advice.
 
@@ -172,7 +176,7 @@ Checked on 2026-12-26 against Apple's own pages (§8). App Store Connect shows t
 
 | Key | Text now | Problem | State |
 |---|---|---|---|
-| `MEMORIAL_CAUSE_UNFED` | It went a while without a proper feed, and mold took hold. | It could say "about 0 days without a feed at room temperature. That's long enough for mold" after a tiny feed or a long stay in the fridge | **Changed**, narrative §9.3 |
+| **`MEMORIAL_CAUSE_UNFED`** | It went about {days} days without a feed at room temperature. That's long enough for mold to take hold. | **False in two cases.** After a tiny feed on a run-down jar, or a long stay in the fridge, it says "about 0 days". Suggestion: "It went a while without a proper feed, and mold took hold." | **Not changed.** D-070 and AC-27.5 set the day count, and a QA test fails without it (`test_memorial_pages.gd`, line 110). For the director, then QA and the scientist (narrative §9.3) |
 | `REASON_MASS` | That's more than the jar can hold. | It said "Try one of the ratios", and there are none since 6D | **Changed**, game-copy §3.1 |
 | `NOTIF_WARNING_BODY` | Away? That's OK. {name} is showing warning signs. A feed soon turns it around. | It skips "look for mold first", which every in-app warning says. Suggestion: "Away? That's OK. {name} is showing warning signs. Look it over soon, then feed it." | For the scientist |
 | `CREDITS_NOTIF_PLUGIN_LINE` | Schedules the warning alert on iPhone. MIT License. | True but incomplete. It schedules the share reminder too | Listed |
@@ -194,16 +198,20 @@ Thank you for giving it a home.
 
 Captions for `art-director` to shoot. This list is final unless the user changes it.
 
-### 7.1 Six screenshots, in order
+### 7.1 Seven screenshots, in order
 
 | # | Headline | The picture shows | True because |
 |---|---|---|---|
 | 1 | Meet your sourdough starter | The main screen by day, the jar at its peak | The player names one starter and keeps it |
 | 2 | Feed it by hand | The counter, with flour pouring from a bag into the open jar | 6D: hold a bag or a jug to pour, stir with the spoon (D-115) |
-| 3 | It rises in real time | The jar far above its rubber band | The sim runs on the phone's clock. The band marks the level after the last feed |
-| 4 | Get close to every bubble | The jar picked up, at full zoom | 6B: a double tap lifts the jar, a pinch zooms to 3× (D-088) |
-| 5 | Choose where it lives | Another place, in evening light | Five places, each with its own temperature. The sheet's title is "Where it lives" |
-| 6 | Share its best days | The share card | The Share button makes a picture card (D-128) |
+| 3 | New to sourdough? Play first | A real smell or inspect result, with the jar in view. A yeasty or tangy smell, never the boozy one | The game shows how a starter smells and looks, and what each sign means. "Play" keeps it a game, not a course |
+| 4 | It rises in real time | The jar far above its rubber band | The sim runs on the phone's clock. The band marks the level after the last feed |
+| 5 | Get close to every bubble | The jar picked up, at full zoom | 6B: a double tap lifts the jar, a pinch zooms to 3× (D-088) |
+| 6 | Choose where it lives | Another place, in evening light | Five places, each with its own temperature. The sheet's title is "Where it lives" |
+| 7 | Share its best days | The share card | The Share button makes a picture card (D-128) |
+
+- **Third by the user's choice.** The headline has to make sense beside 1 and 2 alone, so it names sourdough again.
+- **Search results.** Apple says the first one to three screenshots show there "when no app preview is available". The video always comes before the screenshots, so with a video, 3 may not show in search. Check it in App Store Connect.
 
 ### 7.2 The preview video, about 25 s
 

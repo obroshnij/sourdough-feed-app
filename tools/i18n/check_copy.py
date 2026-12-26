@@ -269,11 +269,16 @@ for d in DOCS:
             os_notes.append(f"{key}: {ships} not there yet, so the shipped text isn't compared")
             continue
         found = []
+        # In export_presets.cfg the line has Godot's option name, the row's second code span, not the plist key.
+        opt = re.search(r"`export_presets\.cfg`,\s*`([\w/]+)`", line)
+        name = opt.group(1) if opt else key
         for j, sl in enumerate(target.read_text(encoding="utf-8").splitlines(), 1):
-            sm = re.match(r"^\s*" + key + r"(?::(\w+))?\s*=\s*\"(.*)\"\s*$", sl)
+            sm = re.match(r"^\s*" + re.escape(name) + r"(?::(\w+))?\s*=\s*\"(.*)\"\s*$", sl)
             if sm:
                 found.append((j, sm.group(1), sm.group(2)))
-        if not found:
+        if not found and opt:
+            os_notes.append(f"{key}: no {name} in {ships} yet, so the shipped text isn't compared")
+        elif not found:
             errors.append(f"{ships}: no {key} line, but {where} says it ships there")
         for j, typ, shipped in found:
             if typ not in (None, "string"):
