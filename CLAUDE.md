@@ -21,7 +21,7 @@ A cozy 3D virtual pet for iOS and Android. The player keeps a living sourdough s
 
 **Phase 7, polish and fixes (D-125, D-126),** is in progress on branch `phase-7-polish` (PR #6): no new features, only QA's backlog and one iPhone session. Wave 1, the Mac fixes, is done (D-129): the forecast moved off the feed's commit frame, the gate runs in about 5 minutes, and the release export check is in. Wave 2, the iPhone session with the user, is next. See [`docs/roadmap.md`](docs/roadmap.md) Phase 7.
 
-**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 to 3 are done (D-130 to D-135): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 added start over, the spill and its forecast, pour streams, container labels, close-up bubbles, B's type, buttons and dock with a Share button, the share preview and card, the reminder settings and the system text size. Wave 3 added the status strip and info chips, Share wired with start over and the offer card, the reminder toggle that shows its true state, and the docs pass. The Mac exit pass is done (D-135), and so is the iPhone session (D-136): the feed runs at 120 fps on the phone, and some rows weren't tested there. One finding is open before the merge: the first launch after an install takes 8.6 s. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
+**Phase 8, share and refresh (D-128),** is in progress on branch `phase-8-share-refresh`, started from `phase-7-polish`. It covers the user's list of 2026-12-22: a share card and daily reminder, pouring to the brim, pour streams, container labels, a full UI rework in direction B "Cobalt Morning", a free 360° turn, close-up bubbles, the system text size and start over. Waves 0 to 3 are done (D-130 to D-135): T1's contracts, the Phase 8 copy, palette B on the UI, pours to the brim, the reminder plan, the iOS share plugin, the free 360° turn, the jar picture for the card, the art assets and QA's lints. Wave 2 added start over, the spill and its forecast, pour streams, container labels, close-up bubbles, B's type, buttons and dock with a Share button, the share preview and card, the reminder settings and the system text size. Wave 3 added the status strip and info chips, Share wired with start over and the offer card, the reminder toggle that shows its true state, and the docs pass. The Mac exit pass is done (D-135), and so is the iPhone session (D-136): the feed runs at 120 fps on the phone, and some rows weren't tested there. The slow first launch it found (8.6 s) is fixed (D-137) and waits for one launch on the phone with an empty shader cache. See [`docs/roadmap.md`](docs/roadmap.md) Phase 8.
 
 iOS comes first (D-054), with no screen-reader work (D-055), and device builds run on the user's iPhone 13 Pro (D-058). Start with [`docs/mvp-scope.md`](docs/mvp-scope.md), [`docs/roadmap.md`](docs/roadmap.md) and [`production/board.md`](production/board.md).
 
@@ -59,7 +59,7 @@ python3 -I tools/sim-reference/sim.py trace OUTDIR   # "wrote 31 traces, 4619 ro
 # (OD-57; RUN_SHARDS=1 runs one process as before). The run is killed after 1200 s. PERF-03 is a Mac estimate with a
 # 250 ms budget; under heavy load it can miss, so rerun the perf tests alone before calling it a regression:
 # tests/run.sh -- --filter=perf
-tests/run.sh --strict   # "RUN: PASS (godot 1368 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 266 s wall" (d55fdd3, 2026-12-23)
+tests/run.sh --strict   # "RUN: PASS (godot 1371 passed, 0 failed, 0 skipped; lints 7 passed ...)" and "SHARDS: ... in 277 s wall" (a9ec0af, 2026-12-26)
 
 # Layout matrix (D-109, D-128: the SE 3 and the 17 Pro Max at 100%, the SE 3 at 150%; other sizes by --devices= and --texts=). Windowed.
 tools/qa/layout_matrix.sh   # "RESULT: PASS (27 views, 0 failed, 0 crashed) Mac estimate" (SE 3 and 17 Pro Max at 100%, SE 3 at 150%, D-128) and a TAPS line with 0 opened nothing
@@ -85,12 +85,15 @@ tools/build/export_ios_sim.sh --run          # boot check only; crashes in the G
 
 # iPhone build, install and launch (D-058; signing from the keychain or tools/build/local.env, never committed).
 # Phone unlocked and connected. "renderer: Metal 4.0 - Forward Mobile ... Apple A15 GPU", 0 script errors (2026-12-05).
-# The default preset bakes shaders (D-084): a windowed export of 15 to 25 s and a 16,312 KiB PCK (73cc85e). The 3 "en.csv" ERROR
+# The default preset bakes shaders (D-084): a windowed export of about 70 s and a PCK of about 41,800 KiB (a9ec0af, D-137). The 3 "en.csv" ERROR
 # lines in that export are harmless. PRESET="iOS (no shader baker)" is the headless fallback. With 2 iPhones paired,
 # set IOS_DEVICE or the script exits 2. Build logs in build/logs/ are not masked: never commit or share them.
 tools/build/export_ios_device.sh --run
 tools/build/export_ios_device.sh --launch-only   # relaunch the installed build and read the probe lines
 tools/build/export_ios_device.sh --verify        # unsigned build only, proves export and compile
+# After a new shader or a new stock material in code, list it for the shader baker, or the phone compiles it on first use (D-137).
+# Every baked export runs check_shader_bake.py by itself: "SHADER_BAKE_PCK PASS: 31 3D shaders in the iPhone's group ..."
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . -s res://tools/build/shader_bake.gd -- --check   # "SHADER_BAKE PASS 29 materials ..."; -- --write updates the list
 tools/build/build_sourdough_ios.sh --check        # rebuilds the SourdoughIOS plugin from ~/dev/godot-4.7.2-src headers; "identical to the committed one" for both (about 4 s)
 
 # Jar GLB contract and triangle budgets: "PASS: contract nodes ..." and exit 0

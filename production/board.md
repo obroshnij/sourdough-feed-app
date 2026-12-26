@@ -37,7 +37,7 @@ The user's list of 2026-12-22, planned in `roadmap.md` Phase 8: the share card a
 | Wave 3: QA's exit pass, the busy-Mac perf rule, the iPhone session list | `qa-p8w3` | done, merged at 73cc85e, gate 1362 passed; Mac perf NOISY, so the iPhone decides (D-135) |
 | Before the iPhone session: QA-P8-13 (capture line label, T2) and QA-P8-14 (bag tag under the pour tag, T3b; also the pour tag and tooltip now leave again) | `t2-p8fix`, `t3b-p8fix` | done, merged at f175370 and d55fdd3, gate 1368 passed |
 | Exit: the iPhone session with the user (test plan §6 MAN-P8, in QA's order) | the user, director | done 2026-12-26 on 90abb80, ended by the user with some rows not tested on the phone (D-136) |
-| Before the merge: the first launch after an install takes 8.6 s, baked shaders miss on the phone (D-136) | `t1-p8bake` | in progress on `t1-p8-bake` |
+| Before the merge: the first launch after an install takes 8.6 s, baked shaders miss on the phone (D-136, D-137) | `t1-p8bake` | fixed, merged at 00ae125, gate 1371 passed; needs one phone launch with an empty shader cache |
 | After that fix: MAN-P8 results into the test plan, one phone install to read the first launch | `qa-engineer`, director, the user | next |
 | Wave 2: start over and text size (T1), spill, streams, bubbles and `TAP_SIDE` (T2), U2 and U3 (T3a), share preview and settings rows (T3b), about 25 keys and `PRIVACY_BODY_3` (narrative) | all tracks | after wave 1 |
 | Wave 3: U4 HUD and share entry (T3a), start-over flow (T3b), full pass (QA) | T3a, T3b, `qa-engineer` | after wave 2 |
