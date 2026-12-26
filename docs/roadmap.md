@@ -303,6 +303,8 @@ The user called the game ready for release on 2026-12-26 and asked to start. iOS
 | The final app id. It can't change after the first upload | wave 3 |
 | ~~Where the privacy and support pages live~~: GitHub Pages, questions through GitHub issues (D-140). The user's OK to publish them | wave 3 |
 | The age-rating answers, alcohol above all (D-075) | wave 3 |
+| ~~Countries~~: everywhere except Russia, Belarus and China (D-141) | done |
+| The EU trader declaration, which only the user can make (D-141) | wave 3 |
 
 ### Done when
 
