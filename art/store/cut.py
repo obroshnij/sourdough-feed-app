@@ -129,10 +129,11 @@ def main():
             a, length - out_s, out_s)
         target = out / "app_preview.mp4"
         run(cmd + ["-filter_complex", graph, "-map", "[ov]", "-map", "[oa]", "-r", str(FPS), "-c:v", "libx264",
-                   "-preset", "slow", "-profile:v", "high", "-level:v", "4.0", "-b:v", "11M", "-minrate", "10M",
-                   "-maxrate", "12M", "-bufsize", "12M", "-g", "30", "-color_primaries", "bt709",
-                   "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-c:a", "aac",
-                   "-b:a", "256k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(target)])
+                   "-preset", "slow", "-profile:v", "high", "-level:v", "4.0", "-b:v", "11M", "-minrate", "11M",
+                   "-maxrate", "11M", "-bufsize", "11M", "-x264-params", "nal-hrd=cbr:force-cfr=1", "-g", "30",
+                   "-color_primaries", "bt709",
+                   "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-c:a", "aac_at",
+                   "-aac_at_mode", "cbr", "-b:a", "256k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(target)])
     print("app_preview.mp4: %.2f s" % length)
     rows = -(-(int(length) + 1) // 7)
     run(["-i", str(target), "-vf", "fps=1:round=down:start_time=0,scale=300:-1:flags=lanczos,"

@@ -17,12 +17,12 @@
      "shot": "held_3_zoom_2.25", "top": 0, "crop_y": 0, "hold": 330, "melt": 390},
     {"file": "screenshot_6", "lines": ["Choose where", "it lives"], "size": 176, "layout": "melt", "bg": "night", "ink": "yellow",
      "shot": "place_sill_evening_window_sill", "top": 430, "crop_y": 0, "melt": 205},
-    {"file": "screenshot_7", "lines": ["Share its", "best days"], "size": 236, "text_y": 130, "layout": "window", "bg": "yellow", "ink": "navy",
-     "shot": "share", "top": 680, "crop_y": 680, "scale": 1.0}
+    {"file": "screenshot_7", "lines": ["Share its", "best days"], "size": 252, "text_y": 150, "layout": "window", "bg": "yellow", "ink": "navy",
+     "shot": "share", "top": 808, "crop_y": 808, "scale": 1.0}
   ],
   "video": {
     "_about": "Marks come from the driver's log. offset and secs are seconds of film. name: true prints the app's name from the top of this file.",
-    "fade_out_s": 0.5,
+    "fade_out_s": 0.35,
     "segments": [
       {"lines": ["Meet your", "sourdough starter"], "bg": "cobalt", "ink": "cream",
        "pieces": [{"take": "v_hero", "mark": "turn", "offset": 0.8, "secs": 5.2}]},
@@ -34,11 +34,11 @@
          {"take": "v_feed", "mark": "stir", "offset": 0.7, "secs": 1.9},
          {"take": "v_feed", "mark": "lid_on", "offset": 0.2, "secs": 1.1}]},
       {"lines": ["It rises in real time"], "small": "Hours of rising, sped up here", "bg": "navy", "ink": "yellow", "size": 82,
-       "pieces": [{"take": "v_rise", "mark": "lapse", "offset": 0.4, "secs": 4.4}]},
+       "pieces": [{"take": "v_rise", "mark": "lapse", "offset": 0.5, "secs": 4.2}]},
       {"lines": ["Pick it up,", "look closer"], "bg": "cobalt", "ink": "cream", "size": 104,
        "pieces": [{"take": "v_hold", "mark": "lift", "offset": 0.0, "secs": 4.7}]},
       {"lines": ["Choose", "where it lives"], "bg": "night", "ink": "yellow", "size": 104,
-       "pieces": [{"take": "v_place", "mark": "choose", "offset": -0.4, "secs": 2.6}]},
+       "pieces": [{"take": "v_place", "mark": "choose", "offset": -0.25, "secs": 2.9}]},
       {"lines": ["Share", "its best days"], "bg": "yellow", "ink": "navy", "size": 104,
        "pieces": [{"take": "v_share", "mark": "tap", "offset": 0.2, "secs": 2.1}]},
       {"name": true, "bg": "cobalt", "ink": "cream", "size": 116, "dissolve": 0.3,
